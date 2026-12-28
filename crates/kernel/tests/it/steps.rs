@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use kernel::{
     approvals::{Answer, Answered},
-    gates::{Approval, Builder, Gap},
+    gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
-    issues::IssueState,
+    issues::{Builder, IssueState},
     repos::Change,
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
     steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
@@ -49,10 +49,10 @@ fn an_issue_goes_from_plan_to_closed() {
     assert_eq!(landed, [Purpose::Change, Purpose::Publish]);
     assert!(matches!(
         factory.asked[..],
-        [Question::Approve {
+        [Question::Approve(Unapproved {
             approval: Approval::Merge,
             ..
-        }]
+        })]
     ));
 }
 
@@ -196,7 +196,7 @@ fn a_change_in_the_parts_of_two_people_needs_both_to_merge() {
     let step = factory.run_until(|step| matches!(step, Step::Ask(_)));
     assert!(matches!(
         step,
-        Step::Ask(Question::Approve { approval: Approval::Merge, owners, .. })
+        Step::Ask(Question::Approve(Unapproved { approval: Approval::Merge, owners, .. }))
             if owners == BTreeSet::from([ADA, BOB])
     ));
 }
@@ -580,10 +580,10 @@ fn a_new_goal_needs_a_new_yes_and_a_new_interface_needs_new_checks() {
     assert_eq!(wrote(&factory), 1);
     assert!(factory.asked.iter().any(|question| matches!(
         question,
-        Question::Approve {
+        Question::Approve(Unapproved {
             approval: Approval::Goal,
             ..
-        }
+        })
     )));
 
     let mut changed = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);

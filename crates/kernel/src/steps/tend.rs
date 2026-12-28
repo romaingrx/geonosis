@@ -1,0 +1,81 @@
+use crate::{
+    gates::{Gap, gaps},
+    issues::{Issue, IssueState},
+    runs::{Cause, Job, Outcome, Place, Run, Status},
+    steps::{Seen, Step, World},
+};
+
+/// Brings one run in line with what happened outside.
+pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
+    let seen = world.seen.get(&run.id);
+    if !run.is_open() {
+        return (run.place == Place::Pod && seen.is_some()).then_some(Step::Remove(run.id));
+    }
+    let end = |outcome| Some(Step::End(run.id, outcome));
+    if issue.state == IssueState::Closed {
+        return stop(run, world);
+    }
+    match (seen, &run.job) {
+        (Some(Seen::Finished(outcome)), _) if run.accept(outcome).is_ok() => end(outcome.clone()),
+        (Some(Seen::Finished(_)), _) => end(Outcome::Broken(Cause::Unusable)),
+        (Some(Seen::Running), _) if run.status == Status::Asked => Some(Step::MarkStarted(run.id)),
+        // The code host can still land it, so only its answer ends the run.
+        (Some(Seen::Running), job) if !job.facts().can_be_stopped => None,
+        (Some(Seen::Running) | None, _) if run.expires_at <= world.now => {
+            end(Outcome::Broken(Cause::TimedOut))
+        }
+        (Some(Seen::Running), _) => None,
+        (None, _) => tend_unseen(issue, run, world),
+    }
+}
+
+/// A run without a trace outside: it has to start, or it is gone.
+fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
+    let end = |outcome| Some(Step::End(run.id, outcome));
+    let job = &run.job;
+    match run.place {
+        Place::Local(_) => None,
+        Place::Pod if run.status == Status::Started => end(Outcome::Broken(Cause::Lost)),
+        Place::Pod | Place::Core if issue.is_held() && !job.runs_while_held() => None,
+        Place::Pod | Place::Core => match job {
+            Job::Land(_) => match gaps(&without(issue, run), &world.main).as_slice() {
+                [Gap::Missing(wanted)] if wanted == job => Some(Step::Launch(run.id)),
+                [Gap::UnknownMain(_) | Gap::Busy(_)] => None,
+                _ => end(Outcome::Stopped),
+            },
+            Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. }
+            | Job::TryAccess
+            | Job::Build { .. }
+            | Job::Check { .. }
+            | Job::Judge { .. }
+            | Job::Review { .. }
+            | Job::Combine { .. }
+            | Job::LiveCheck => Some(Step::Launch(run.id)),
+        },
+    }
+}
+
+/// The issue before this run was saved. A landing that nobody sent yet has to pass its
+/// gate again, because a yes can be taken back until then.
+fn without(issue: &Issue, run: &Run) -> Issue {
+    let mut before = issue.clone();
+    before.runs.retain(|other| other.id != run.id);
+    before
+}
+
+pub(super) fn stop_open_run(runs: &[Run], world: &World) -> Option<Step> {
+    let run = runs.iter().find(|run| run.is_open())?;
+    Some(stop(run, world).unwrap_or(Step::Wait))
+}
+
+/// A landing that the code host knows can still move main, so it is not stopped.
+fn stop(run: &Run, world: &World) -> Option<Step> {
+    let outcome = match world.seen.get(&run.id) {
+        Some(Seen::Running) if !run.job.facts().can_be_stopped => return None,
+        Some(Seen::Finished(outcome)) if !run.job.facts().can_be_stopped => outcome.clone(),
+        Some(_) | None => Outcome::Stopped,
+    };
+    Some(Step::End(run.id, outcome))
+}

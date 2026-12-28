@@ -12,9 +12,9 @@ use kernel::{
     approvals::{Answer, Answered, Owners, Version},
     commits::CommitHash,
     criteria::Covered,
-    gates::{Approval, Builder, Goal, Issue, Main, MapApproval},
+    gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
-    issues::IssueState,
+    issues::{Builder, Goal, Issue, IssueState, MapApproval},
     repos::{Commits, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
@@ -136,7 +136,8 @@ impl Factory {
 
     /// Stops when the gate of this state is open, before the issue moves on.
     pub(crate) fn at_open_gate(mut self, state: IssueState) -> Self {
-        self.run_until(|step| *step == Step::Advance(state.next()));
+        let next = state.next().expect("a closed issue has no gate");
+        self.run_until(|step| *step == Step::Advance(next));
         assert_eq!(self.issue.state, state);
         self
     }
@@ -193,11 +194,11 @@ impl Factory {
     }
 
     fn ask(&mut self, question: Question) {
-        if let Question::Approve {
+        if let Question::Approve(Unapproved {
             approval,
             version,
             owners,
-        } = &question
+        }) = &question
         {
             let answers = match approval {
                 Approval::Merge => &mut self.issue.merge_answers,

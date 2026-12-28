@@ -2,8 +2,7 @@
 
 use kernel::{
     actors::Actor,
-    gates::Builder,
-    issues::IssueState,
+    issues::{Builder, IssueState},
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
 use sqlx::{AssertSqlSafe, PgPool};
