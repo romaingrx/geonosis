@@ -92,7 +92,8 @@ class Provider:
     def stream(self, exchange: Exchange) -> None:
         exchange.start_events()
         exchange.event("message_start", message={**MESSAGE, "content": [], "stop_reason": None})
-        self.go_on.wait(20)
+        if not self.go_on.wait(10):
+            raise TimeoutError
         exchange.event("content_block_start", index=0, content_block={"type": "text", "text": ""})
         exchange.event("content_block_delta", index=0, delta={"type": "text_delta", "text": "secret-answer"})
         exchange.event("content_block_stop", index=0)
