@@ -7,31 +7,31 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=block">
 <style>
 *{box-sizing:border-box;margin:0;min-width:0}
-:root{--p:#8440c4;--on:#fff;--ground:#f4f4f5;--panel:#fff;--sel:#f3f3f5;--line:#ececee;--edge:#dededf;--track:#e4e4e7;--bar:#a6a6ae;--ink:#19191c;--mid:#5d5d66;--dim:#6e6e77;--no:#c93440;--sh:0 1px 1px #0000000a,0 8px 24px -6px #00000014,0 24px 60px -20px #00000024}
-[data-theme=dark]{--p:#bd8cf2;--on:#1d0b30;--ground:#09090a;--panel:#121214;--sel:#1c1c20;--line:#1d1d21;--edge:#2a2a2f;--track:#232328;--bar:#62626c;--ink:#f0f0f2;--mid:#a0a0aa;--dim:#8a8a94;--no:#f2707a;--sh:0 24px 60px -20px #000}
+/* --p: small marks. --fill: the one main button. Everything else is neutral, and red marks only what was refused. */
+:root{--p:#6e56cf;--fill:#6e56cf;--on:#fff;--ground:#f7f7f7;--panel:#fff;--sel:#f6f6f6;--line:#efefef;--edge:#e2e2e3;--track:#e4e4e6;--bar:#a5a5aa;--ink:#1b1b1d;--mid:#5e5e63;--dim:#6f6f75;--no:#c93440}
+[data-theme=dark]{--p:#a493f0;--fill:#6c55c9;--ground:#0a0a0b;--panel:#111113;--sel:#17171a;--line:#1c1c1f;--edge:#29292d;--track:#2b2b30;--bar:#64646b;--ink:#ededee;--mid:#9c9ca3;--dim:#85858d;--no:#f2707a}
 body{font:13px/1.4 Geist;color:var(--ink);background:transparent;-webkit-font-smoothing:antialiased;letter-spacing:-.006em}
 #h{position:relative;overflow:hidden;background:var(--ground);border-radius:14px;padding:40px 44px 0;height:640px}
 #h:after{content:"";position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
 svg{display:block;flex:none;overflow:visible}
 .brand{display:flex;gap:8px;align-items:center;font-weight:550;font-size:15px;letter-spacing:-.015em}
 h1{font-size:36px;font-weight:540;letter-spacing:-.03em;line-height:1.12;margin:18px 0 28px;text-wrap:balance}
-.win{background:var(--panel);border:1px solid var(--edge);border-bottom:0;border-radius:10px 10px 0 0;box-shadow:var(--sh);height:490px;display:grid;grid-template:40px 1fr/1fr 268px;overflow:hidden}
+.win{background:var(--panel);border:1px solid var(--edge);border-bottom:0;border-radius:10px 10px 0 0;height:490px;display:grid;grid-template:40px 1fr/1fr 268px;overflow:hidden}
 .bar{grid-column:1/3;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px;padding:0 18px;color:var(--mid)}
 .bar b{font-weight:500;color:var(--ink)}.g{flex:1}
 .main{padding:20px 10px 0}
 .goal{padding:0 10px;display:flex;align-items:flex-end;gap:20px;margin-bottom:16px}
 h2{font-size:17px;font-weight:550;letter-spacing:-.018em;line-height:1.3}
 .meta{color:var(--mid);margin-top:3px}
-.res{text-align:right;white-space:nowrap}.res b{display:block;font-size:24px;line-height:1.15;font-weight:550;letter-spacing:-.03em;color:var(--p)}.res span{color:var(--mid);font-size:12px}
+.res{text-align:right;white-space:nowrap}.res b{display:block;font-size:24px;line-height:1.15;font-weight:550;letter-spacing:-.03em}.res span{color:var(--mid);font-size:12px}
 .r{display:grid;grid-template-columns:16px 1fr 100px 100px;gap:10px;align-items:center;height:33px;padding:0 10px;border-radius:6px}
 .r.s{background:var(--sel)}.r .a{color:var(--mid)}
 .r .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:450}
 .tr{height:4px;border-radius:9px;background:var(--track);position:relative}.tr i{position:absolute;height:4px;border-radius:9px;background:var(--bar)}
-.r.s i{background:var(--no)}
 .cap{height:28px;font-size:12px;color:var(--dim);align-items:end;padding-bottom:4px}.ax{display:flex}
-.btn{background:var(--p);color:var(--on);border-radius:6px;font-weight:500;font-size:12px;padding:3px 10px;justify-self:end}
+.btn{background:var(--fill);color:var(--on);border-radius:6px;font-weight:500;font-size:12px;padding:3px 10px;justify-self:end}
 .side{border-left:1px solid var(--line);padding:20px 20px 0}
-.st{display:flex;gap:7px;align-items:center;font-weight:500;color:var(--no);margin-bottom:8px}
+.st{display:flex;gap:7px;align-items:center;font-weight:500;margin-bottom:8px}
 .side h2{font-size:15px}
 .chk{margin-top:18px;color:var(--mid)}
 .chk p{color:var(--ink);font-size:13px;margin-top:3px;line-height:1.45}
@@ -54,7 +54,7 @@ const row=(k,t,a,s,e)=>`<div class="r ${k=='no'?'s':''}">${i(k)}<span class=t>${
 const rows=[['ok','Load images later','Claude Code','23:20','00:40'],['ok','Drop unused scripts','Codex','23:20','01:05'],['ok','Fetch the address once','Pi','23:25','02:05'],['ok','Look up prices together','Claude Code','00:50','02:35'],['no','Remember prices','Codex','01:15','02:41'],['ok','Shrink the payment form','Your own agent','02:20','06:05'],['ok','Remember prices, second try','Claude Code','02:50','04:40'],['ok','Skip a repeated tax check','Codex','03:00','05:10']]
 const ts=[['23:14',3.8],['00:40',3.4],['01:05',3.1],['02:05',2.8],['02:35',2.5],['04:40',2.2],['05:10',1.9],['06:05',1.8],['07:00',1.8]]
 const SW=N?0:104,sy=v=>4+(3.8-v)/2*34
-const spark=N?'':`<svg width=${SW} height=42 fill=none><path d="M${T('23:14')/100*SW} ${sy(3.8)}${ts.slice(1).map(([t,v])=>`H${T(t)/100*SW}V${sy(v)}`).join('')}" stroke="var(--p)" stroke-width=1.5 stroke-linejoin=round /></svg>`
+const spark=N?'':`<svg width=${SW} height=42 fill=none><path d="M${T('23:14')/100*SW} ${sy(3.8)}${ts.slice(1).map(([t,v])=>`H${T(t)/100*SW}V${sy(v)}`).join('')}" stroke="var(--bar)" stroke-width=1.5 stroke-linejoin=round /></svg>`
 const side=`<div class=side><div class=st>${i('no')}${N?'Remember prices: refused':'Refused at 02:41'}</div><h2>Remember prices</h2><div class=chk><div class=l>A hidden check failed</div><p>When a price changes, checkout shows the new one.</p><div class=eg><div>Expected<b>$24.00</b></div><div>Got<b class=bad>$19.00</b></div></div></div>
 <div class=nx><div>${i('no')}Built by Codex<span>02:41</span></div><div>${i('re')}Rebuilt by Claude Code<span>02:50</span></div><div>${i('ok')}Merged with proof<span>04:40</span></div></div></div>`
 const list=(N?[rows[6],rows[5],rows[7],rows[3],rows[2],rows[1]]:rows).map(r=>row(...r)).join('')
