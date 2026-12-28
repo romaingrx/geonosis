@@ -55,4 +55,11 @@ describe("SelectableRow", () => {
 			"title",
 		);
 	});
+
+	it("does not accept a disclosure without a name", () => {
+		// @ts-expect-error -- the toggle would be a button without a name.
+		const nameless = <SelectableRow title="Rank" detail={<p>Details</p>} />;
+
+		expect(nameless.props).not.toHaveProperty("detailToggleLabel");
+	});
 });

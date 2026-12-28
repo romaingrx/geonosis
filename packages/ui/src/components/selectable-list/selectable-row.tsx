@@ -10,7 +10,7 @@ import {
 import { CollapsibleChevron } from "../collapsible-chevron";
 import { Text } from "../text";
 
-export interface SelectableRowProps {
+interface RowProps {
 	/** Optional leading icon, rendered in a rounded tile. Pass the bare
 	 *  component (`icon={ListIcon}`). */
 	icon?: IconLike;
@@ -23,17 +23,23 @@ export interface SelectableRowProps {
 	 *  When `detail` is set it becomes part of the disclosure trigger, so
 	 *  keep it non-interactive there. */
 	trailing?: ReactNode;
+	className?: string;
+}
+
+interface DisclosureProps {
 	/** Disclosure body. When present a chevron toggle renders and the node
 	 *  mounts in a `<Collapsible>` below the row. */
-	detail?: ReactNode;
+	detail: ReactNode;
+	/** Accessible label for the disclosure toggle, e.g. "Show details". */
+	detailToggleLabel: string;
 	/** Controlled disclosure; uncontrolled (internal) when omitted. */
 	expanded?: boolean;
 	onExpandedChange?: (expanded: boolean) => void;
-	/** Accessible label for the disclosure toggle, e.g. "Show details". */
-	detailToggleLabel?: string;
-
-	className?: string;
 }
+
+/** A disclosure needs the name of its toggle, which shows only a chevron. */
+export type SelectableRowProps = RowProps &
+	(DisclosureProps | { [Key in keyof DisclosureProps]?: undefined });
 
 /**
  * A row of a settings list — title, optional description and icon, a
