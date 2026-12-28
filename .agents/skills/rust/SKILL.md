@@ -17,7 +17,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | What core does next | `crates/kernel/src/steps/` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
-| A decision or a write | `crates/server/src/<subject>/service.rs`, or a file with the name of one long step, such as `runs/hand_in.rs` |
+| A decision or a write | `crates/server/src/<subject>/service.rs`, or a file with the name of one long step, such as `runs/hand_in.rs`. A subject of one file, such as `claims.rs`, holds its own. |
 | The stored model and its facts | `crates/server/src/<subject>.rs` |
 | All SQL of a subject | `crates/server/src/<subject>/store.rs` |
 | A conversion that several subjects need | `crates/server/src/wire.rs` |
@@ -64,7 +64,7 @@ async fn create_issue(
   service takes only such types. What needs the saved state to be judged, such as a
   plan or the result of a run, is checked under the lock, in its own module.
 - Give a value its own type, with a named constructor for each way to make it, such
-  as `Choice::yes()`. A column with text goes through `columns.rs`.
+  as `Choice::yes()`. A text column with a rule goes through `columns.rs`.
 - What a service does inside the change of another one is a function that takes the
   connection. It returns an `Entry` for each fact that the history has to keep.
 - A fact is built next to its model, as in `goal.created()`.

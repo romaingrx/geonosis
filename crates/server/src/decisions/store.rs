@@ -103,15 +103,15 @@ pub(crate) async fn is_paused(
     db: impl PgExecutor<'_>,
     product: &ProductName,
 ) -> sqlx::Result<bool> {
-    let is_paused = sqlx::query_scalar!(
-        r#"select answer = 'yes' as "is_paused!" from decision
+    let newest = sqlx::query_scalar!(
+        r#"select answer as "answer!: Choice" from decision
         where product = $1 and subject = 'pause' and answer is not null
         order by answered_at desc, id desc limit 1"#,
         product.as_str(),
     )
     .fetch_optional(db)
     .await?;
-    Ok(is_paused == Some(true))
+    Ok(newest == Some(Choice::yes()))
 }
 
 /// None when this person has the same question already.

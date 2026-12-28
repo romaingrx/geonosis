@@ -14,8 +14,8 @@ pub(crate) struct People {
     pub(crate) person: PersonId,
 }
 
-/// A service for this request, as in `Depends(issues): Depends<Issues>`. Each listener says
-/// once how it makes the [`Context`], and that is where it learns who the caller is.
+/// A service for this request, as in `Depends(issues): Depends<Issues>`. A listener with
+/// services says once how it makes the [`Context`], and learns there who the caller is.
 pub(crate) struct Depends<T>(pub(crate) T);
 
 impl<S, T> FromRequestParts<S> for Depends<T>

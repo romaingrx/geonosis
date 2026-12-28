@@ -51,6 +51,12 @@ refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${servic
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
 refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
+# The gateway only asks whether a run is at work, and has no service.
+asking=()
+for file in "${routes[@]}"; do
+  [[ $file == ./gateway/routes.rs ]] || asking+=("$file")
+done
+refuse '\bstore\b' 'A route asks a service, never a store.' "${asking[@]}"
 refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" lib.rs state.rs
 
 ((failed == 0)) || exit 1

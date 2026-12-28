@@ -45,6 +45,19 @@ async fn a_wrong_or_busy_address_is_named_before_the_database_is_opened() {
     }
 }
 
+#[tokio::test]
+async fn an_empty_login_is_refused_before_the_database_is_opened() {
+    let mut command = program(
+        "127.0.0.1:0",
+        "127.0.0.1:0",
+        "postgres://127.0.0.1:1/geonosis",
+    );
+    let output = command.env("GEONOSIS_PERSON", "").output().await.unwrap();
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(error, "GEONOSIS_PERSON is wrong: a login cannot be empty\n");
+    assert!(!output.status.success());
+}
+
 async fn free_address() -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     listener.local_addr().unwrap()

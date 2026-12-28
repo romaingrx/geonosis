@@ -43,7 +43,7 @@ use time::OffsetDateTime;
 use crate::client::{ada, post};
 
 pub(crate) const REPO: &str = "ada/poggle";
-/// Seconds that each run gets.
+/// The time that each run gets.
 pub(crate) const LIMIT: Duration = Duration::from_hours(1);
 
 pub(crate) struct Work {
