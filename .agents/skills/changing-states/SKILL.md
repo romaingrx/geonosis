@@ -13,17 +13,13 @@ These changes fail in the order of events, which example tests do not cover.
    "A worker that lost its claim can write nothing."
 2. Change the pure function in `crates/kernel`. Match every state by name. The
    time, the claim number and the commit come in as arguments.
-3. Add the rule and the new step to the stateright model in the same change.
-   The model calls the real functions of the kernel. Never copy the logic into
-   the model.
+3. Add the rule and the new step to the stateright model in
+   `crates/kernel/tests/it/orders.rs`, in the same change. The model calls the
+   real functions of the kernel. Never copy the logic into the model.
 4. Run the model with two workers, a lost claim, and a restart between any two
    steps.
 5. Plant one mistake that breaks the rule. The model must find it. Remove the
    mistake, and show both results in the pull request.
-
-If there is no model yet, test each order of events that you can name in
-`crates/kernel/tests`, and say in the pull request that the orders were not
-explored.
 
 ## Steps with an effect outside
 

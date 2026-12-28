@@ -6,6 +6,7 @@ mod factory;
 mod gates;
 mod issues;
 mod models;
+mod orders;
 mod products;
 mod proofs;
 mod repos;

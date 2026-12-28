@@ -17,6 +17,7 @@ kernel = { path = "crates/kernel" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
+stateright = "0.31.0"
 time = { version = "0.3.55", features = ["serde-well-known"] }
 thiserror = { version = "2.0.27", default-features = false }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread"] }
@@ -24,6 +25,10 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 tower = { version = "0.5.3", features = ["util"] }
 utoipa = { version = "6.0.0", features = ["time", "uuid"] }
 uuid = { version = "1.30.0", features = ["serde"] }
+
+# The tests of the kernel visit a million states.
+[profile.dev.package.kernel]
+opt-level = 2
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

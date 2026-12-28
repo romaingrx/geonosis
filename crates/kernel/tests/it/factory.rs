@@ -16,7 +16,7 @@ use kernel::{
     ids::{PersonId, RunId},
     issues::IssueState,
     repos::{Commits, Repo},
-    runs::{Job, Landing, Moment, Outcome, Output, Run, Status},
+    runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
 };
 
@@ -26,6 +26,7 @@ pub(crate) const BOB: PersonId = PersonId::new(2);
 /// A result for the next job of this kind, instead of the usual one.
 type Surprise = (fn(&Job) -> bool, Outcome);
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Factory {
     pub(crate) issue: Issue,
     pub(crate) world: World,
@@ -236,18 +237,30 @@ impl Factory {
         for id in running {
             let job = self.job(id);
             let outcome = self.outcome(&job);
-            if let (Job::Land(landing), Outcome::Passed(Output::Landed(commit))) = (&job, &outcome)
-            {
-                self.world
-                    .main
-                    .commits
-                    .insert(landing.repo.clone(), commit.clone());
-            }
             self.world.seen.insert(id, Seen::Finished(outcome));
         }
     }
 
-    fn outcome(&mut self, job: &Job) -> Outcome {
+    /// The code host moves main only from the commit that the landing names.
+    fn land(&mut self, landing: &Landing) -> Outcome {
+        let main = self.world.main.commits.get_mut(&landing.repo);
+        match main.filter(|main| **main == landing.base) {
+            Some(main) => {
+                main.clone_from(&landing.head);
+                Outcome::Passed(Output::Landed(landing.head.clone()))
+            }
+            None => Outcome::Broken(Cause::Refused),
+        }
+    }
+
+    /// Another issue lands.
+    pub(crate) fn move_main(&mut self, repo: Repo) {
+        let commit = self.new_commit();
+        self.world.main.commits.insert(repo, commit);
+    }
+
+    /// Does the work of a run, and says how it ended.
+    pub(crate) fn outcome(&mut self, job: &Job) -> Outcome {
         if let Some(index) = self
             .surprises
             .iter()
@@ -271,7 +284,7 @@ impl Factory {
             // Main has a part of the map change as soon as a part of the change landed.
             Job::Check { .. } if self.issue.has_landed() => Output::Map(None),
             Job::Check { .. } => Output::Map(self.issue.map.planned.clone()),
-            Job::Land(landing) => Output::Landed(landing.head.clone()),
+            Job::Land(landing) => return self.land(landing),
         })
     }
 
