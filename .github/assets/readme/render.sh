@@ -15,6 +15,6 @@ render() {
 }
 
 for theme in light dark; do
-  render "hero-$theme" "$theme" 880 540
-  render "hero-$theme-phone" "$theme" 400 520
+  render "hero-$theme" "$theme" 880 640
+  render "hero-$theme-phone" "$theme" 400 680
 done
