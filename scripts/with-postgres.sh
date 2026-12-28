@@ -14,8 +14,8 @@ command -v docker >/dev/null || {
   exit 1
 }
 
-# 19.0-alpine. uuidv7() needs Postgres 18.
-image=postgres@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+# uuidv7() needs Postgres 18.
+image=postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
 container=$(docker run --detach --rm --tmpfs /var/lib/postgresql \
   --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD=postgres "$image" \
   -c fsync=off -c max_connections=500)
