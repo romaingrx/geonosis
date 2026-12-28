@@ -10,7 +10,7 @@ const buttonVariants = cva(
 		"transition-[color,background-color,border-color,opacity,scale] duration-100 ease-out",
 		"focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
 		"disabled:pointer-events-none disabled:opacity-disabled data-disabled:pointer-events-none data-disabled:opacity-disabled",
-		"aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+		"aria-invalid:border-destructive aria-invalid:ring-destructive",
 		"[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		// Tactile press feedback. Disabled via the `static` prop for cases
 		// where the surrounding motion would be distracting.
