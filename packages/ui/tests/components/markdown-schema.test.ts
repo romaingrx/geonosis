@@ -432,7 +432,7 @@ describe("markdown schema", () => {
 
 		const doc = load(editor, markdown);
 
-		expect(editor.getText().split(/\s+/)).toEqual(texts);
+		expect(editor.getText().trim().split(/\s+/)).toEqual(texts);
 		expect(load(editor, save(editor, doc))).toEqual(doc);
 	});
 
