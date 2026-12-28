@@ -14,7 +14,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | --- | --- |
 | A state, gate or rule | `crates/kernel/src/<subject>.rs`, as a pure function |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
-| An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. `lib.rs` adds a new subject to `app()` and `openapi()`. |
+| An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs` |
 | SQL | `crates/server/src/<subject>/store.rs` |
 | A command | `crates/geo/src/<subject>.rs`, started from `main.rs` |

@@ -94,6 +94,17 @@ async fn a_number_that_is_not_one_is_an_invalid_request(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_wrong_path_or_method_gets_an_error_body(pool: PgPool) {
+    let (status, error): (_, ErrorBody) = get(&pool, "/api/nothing").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(error.code, ErrorCode::UnknownPath);
+
+    let (status, error): (_, ErrorBody) = get(&pool, "/api/issues").await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(error.code, ErrorCode::MethodNotAllowed);
+}
+
+#[sqlx::test]
 async fn an_invalid_title_creates_nothing(pool: PgPool) {
     for title in ["  ", "a\0b", &"a".repeat(201)] {
         let (status, error): (_, ErrorBody) = create(&pool, &json!({"title": title})).await;

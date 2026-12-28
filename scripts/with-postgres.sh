@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Runs a command with DATABASE_URL set to an empty Postgres that ends with it.
 # Each run gets its own, so several clones can test at the same time.
+# Without Docker, set GEONOSIS_TEST_DATABASE_URL. It is not DATABASE_URL, because
+# a shell may hold that for a real server, and tests must never write there.
 set -euo pipefail
 
-if [[ -n ${DATABASE_URL:-} ]]; then
-  exec "$@"
+if [[ -n ${GEONOSIS_TEST_DATABASE_URL:-} ]]; then
+  DATABASE_URL=$GEONOSIS_TEST_DATABASE_URL exec "$@"
 fi
 
 command -v docker >/dev/null || {
-  echo 'Install Docker, or set DATABASE_URL to an empty Postgres 18.' >&2
+  echo 'Install Docker, or set GEONOSIS_TEST_DATABASE_URL to an empty Postgres 18.' >&2
   exit 1
 }
 

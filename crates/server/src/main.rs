@@ -26,12 +26,13 @@ enum Command {
 
 #[derive(Debug, Error)]
 enum CommandError {
-    #[error("set {name}, for example to {example}: {source}")]
-    Setting {
+    #[error("set {name}, for example to {example}")]
+    MissingSetting {
         name: &'static str,
         example: &'static str,
-        source: VarError,
     },
+    #[error("{0} is not UTF-8 text")]
+    UnreadableSetting(&'static str),
     #[error(transparent)]
     Database(#[from] OpenError),
     #[error("cannot serve: {0}")]
@@ -74,9 +75,9 @@ fn print_openapi() -> Result<(), CommandError> {
 }
 
 fn setting(name: &'static str, example: &'static str) -> Result<String, CommandError> {
-    env::var(name).map_err(|source| CommandError::Setting {
-        name,
-        example,
-        source,
+    env::var(name).map_err(|error| match error {
+        VarError::NotPresent => CommandError::MissingSetting { name, example },
+        // The value may be a secret.
+        VarError::NotUnicode(_) => CommandError::UnreadableSetting(name),
     })
 }

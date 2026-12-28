@@ -71,15 +71,12 @@ async fn get_issue(
 
 impl From<IssueError> for Failure {
     fn from(error: IssueError) -> Self {
-        match error {
-            IssueError::NotFound(_) => {
-                Self::new(StatusCode::NOT_FOUND, ErrorCode::IssueNotFound, &error)
-            }
-            IssueError::InvalidTitle(_) => {
-                Self::new(StatusCode::BAD_REQUEST, ErrorCode::InvalidTitle, &error)
-            }
-            IssueError::Database(_) => Self::internal(&error),
-        }
+        let code = match error {
+            IssueError::NotFound(_) => ErrorCode::IssueNotFound,
+            IssueError::InvalidTitle(_) => ErrorCode::InvalidTitle,
+            IssueError::Database(_) => ErrorCode::Internal,
+        };
+        Self::new(code, &error)
     }
 }
 

@@ -17,6 +17,9 @@ pub enum ErrorCode {
     /// The path or the body does not match the contract.
     InvalidRequest,
     InvalidTitle,
+    /// The API has nothing at this path.
+    UnknownPath,
+    MethodNotAllowed,
     IssueNotFound,
     /// The server failed. The request was not wrong.
     Internal,
