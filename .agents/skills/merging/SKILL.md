@@ -42,8 +42,10 @@ the commit.
 ## Merge
 
 ```bash
-gh pr merge <number> --merge --match-head-commit <approved commit>
+gh pr merge <number> --merge --match-head-commit <commit>
 ```
+
+The commit is the approved one, or the rebased one that kept the approval.
 
 GitHub refuses if the branch moved. Do not retry without the commit check, and
 do not turn on automatic merging.
