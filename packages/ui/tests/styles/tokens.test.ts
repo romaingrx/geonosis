@@ -63,7 +63,7 @@ function contrast(a: Rgb, b: Rgb): number {
 const TEXT = 4.5;
 const SHAPE = 3;
 
-const SOURCES = join(__dirname, "../../src");
+const SOURCES = join(import.meta.dirname, "../../src");
 const CODE = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
 	.filter((file) => /\.tsx?$/.test(file))
 	.map((file) => readFileSync(join(SOURCES, file), "utf8"))
