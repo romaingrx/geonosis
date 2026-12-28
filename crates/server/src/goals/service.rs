@@ -28,7 +28,9 @@ pub enum GoalError {
     Incomplete,
     #[error("the criterion `{0}` is there twice")]
     Repeated(String),
-    #[error("a new meaning of `{0}` needs the number of this edit as its revision")]
+    #[error(
+        "`{0}` is new or means something else, so its revision is 1 in a new goal, and else one more than the edit that you read"
+    )]
     WrongRevision(String),
     #[error("only a person on the web page can say that the new words of `{0}` mean the same")]
     Reworded(String),
