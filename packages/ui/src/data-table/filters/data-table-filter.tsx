@@ -45,6 +45,9 @@ export function DataTableFilter({
 		() => new PopoverSheetHandle<string>(),
 	);
 	const searchRef = useRef<HTMLInputElement>(null);
+	// A panel focuses its input when it opens, so the focus alone does not
+	// say that a person types there.
+	const isEdited = useRef(false);
 
 	function close() {
 		onOpenChange(false);
@@ -100,16 +103,26 @@ export function DataTableFilter({
 					handle={panel}
 					modal={false}
 					onOpenChange={(next, details) => {
+						const input = document.querySelector<HTMLElement>(
+							"[data-slot=data-table-filter-sub] :focus",
+						);
+						// A pointer that only crosses another field must not take the
+						// panel from a person who types in it.
+						const isTyping = input !== null && isEdited.current;
 						// Base UI closes the panel when the pointer leaves a hovered
 						// row, also after a press inside the panel, and on a second
 						// press on the row. Keep the panel and its input open.
 						if (
-							!next &&
-							(details.reason === "trigger-hover" ||
-								details.reason === "trigger-press")
+							(details.reason === "trigger-hover" && (!next || isTyping)) ||
+							(details.reason === "trigger-press" && !next)
 						) {
 							details.cancel();
+							return;
 						}
+						isEdited.current = false;
+						// The input that another field replaces gets no blur, so blur it
+						// here to apply its draft.
+						if (next) input?.blur();
 					}}
 				>
 					{({ payload }) => {
@@ -128,24 +141,31 @@ export function DataTableFilter({
 								initialFocus={false}
 								finalFocus={searchRef}
 							>
-								<FilterValuePanel
-									key={field.key}
-									field={field}
-									current={
-										state.find((s) => s.key === field.key) ??
-										emptyStateFor(field)
-									}
-									onCommit={upsert}
-									onApply={(next) => {
-										upsert(next);
-										close();
+								<div
+									className="contents"
+									onInput={() => {
+										isEdited.current = true;
 									}}
-									onClear={() => {
-										remove(field.key);
-										close();
-									}}
-									onBack={() => panel.close()}
-								/>
+								>
+									<FilterValuePanel
+										key={field.key}
+										field={field}
+										current={
+											state.find((s) => s.key === field.key) ??
+											emptyStateFor(field)
+										}
+										onCommit={upsert}
+										onApply={(next) => {
+											upsert(next);
+											close();
+										}}
+										onClear={() => {
+											remove(field.key);
+											close();
+										}}
+										onBack={() => panel.close()}
+									/>
+								</div>
 							</PopoverSheetContent>
 						);
 					}}

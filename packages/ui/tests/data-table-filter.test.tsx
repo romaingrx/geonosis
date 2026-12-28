@@ -76,6 +76,19 @@ const AMOUNT_FIELD: UiFilterField = {
 	decimals: 2,
 };
 
+const POINTS_FIELD = {
+	key: "points",
+	label: "Points",
+	kind: "range",
+} as const satisfies UiFilterField;
+
+const MIN_FIVE: FilterState = {
+	kind: "range",
+	key: "points",
+	operator: "between",
+	value: { min: 5, max: null },
+};
+
 const URGENT_FIELD: UiFilterField = {
 	key: "flags.urgent",
 	label: "Urgent",
@@ -681,6 +694,109 @@ describe("DataTableFilter — close-on-select policy", () => {
 	});
 });
 
+/** Rests the pointer for longer than the hover delay of a field. */
+async function restOn(user: ReturnType<typeof userEvent.setup>, name: string) {
+	await user.hover(screen.getByRole("option", { name }));
+	await new Promise((resolve) => {
+		setTimeout(resolve, 400);
+	});
+}
+
+describe("DataTableFilter — the pointer over another field", () => {
+	it.each([
+		{ field: NOTES_FIELD, input: "Filter notes…", text: "one", state: [] },
+		{ field: SCORE_FIELD, input: "exact value", text: "5", state: [] },
+		{
+			field: POINTS_FIELD,
+			input: "no lower bound",
+			text: "",
+			state: [MIN_FIVE],
+		},
+	])(
+		'keeps the panel and the text "$text" of a $field.kind field',
+		async ({ field, input, text, state }) => {
+			const user = userEvent.setup();
+			renderWithTooltip(
+				<Harness fields={[field, TAGS_FIELD]} initialState={state} />,
+			);
+			await openFieldPicker(user);
+			await user.click(
+				await screen.findByRole("option", { name: field.label }),
+			);
+			const box = await screen.findByPlaceholderText(input);
+			await user.clear(box);
+			if (text !== "") await user.type(box, text);
+
+			await restOn(user, "Tags");
+
+			expect(box).toHaveFocus();
+			expect(box).toHaveValue(text);
+			expect(screen.getByTestId("state")).toHaveTextContent(
+				JSON.stringify(state),
+			);
+		},
+	);
+
+	it("moves on from a field whose applied value is unchanged", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(
+			<Harness fields={[POINTS_FIELD, TAGS_FIELD]} initialState={[MIN_FIVE]} />,
+		);
+		await openFieldPicker(user);
+		await restOn(user, "Points");
+		await waitFor(() => expect(screen.getByLabelText("Minimum")).toHaveFocus());
+
+		await restOn(user, "Tags");
+
+		expect(
+			await screen.findByPlaceholderText("Filter tags…"),
+		).toBeInTheDocument();
+		expect(screen.getByTestId("state")).toHaveTextContent('"min":5');
+	});
+
+	it("moves on by hover again after typed text was applied", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(
+			<Harness fields={[NOTES_FIELD, SCORE_FIELD, TAGS_FIELD]} />,
+		);
+		await openFieldPicker(user);
+		await user.click(await screen.findByRole("option", { name: "Notes" }));
+		await user.type(
+			await screen.findByPlaceholderText("Filter notes…"),
+			"one{Enter}",
+		);
+
+		await openFieldPicker(user);
+		await restOn(user, "Score");
+		await waitFor(() =>
+			expect(screen.getByPlaceholderText("exact value")).toHaveFocus(),
+		);
+		await restOn(user, "Tags");
+
+		expect(
+			await screen.findByPlaceholderText("Filter tags…"),
+		).toBeInTheDocument();
+	});
+
+	it("applies both bounds when a press opens another field", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<Harness fields={[POINTS_FIELD, NOTES_FIELD]} />);
+		await openFieldPicker(user);
+		await user.click(await screen.findByRole("option", { name: "Points" }));
+		await user.type(await screen.findByLabelText("Minimum"), "2");
+		await user.type(screen.getByLabelText("Maximum"), "9");
+
+		await user.click(screen.getByRole("option", { name: "Notes" }));
+
+		expect(
+			await screen.findByPlaceholderText("Filter notes…"),
+		).toBeInTheDocument();
+		expect(screen.getByTestId("state")).toHaveTextContent(
+			'"value":{"min":2,"max":9}',
+		);
+	});
+});
+
 describe("ActiveFilters — Clear in the panel of a value", () => {
 	it.each([
 		{
@@ -735,6 +851,84 @@ describe("ActiveFilters — Clear in the panel of a value", () => {
 			expect(onChange).toHaveBeenCalledOnce();
 		},
 	);
+});
+
+function RangeHarness({ initial }: { initial: FilterState }) {
+	const [state, setState] = useState<ReadonlyArray<FilterState>>([initial]);
+	return (
+		<>
+			<ActiveFilters
+				fields={[NOTES_FIELD, POINTS_FIELD]}
+				state={state}
+				onChange={setState}
+			/>
+			<output data-testid="state">{JSON.stringify(state)}</output>
+		</>
+	);
+}
+
+describe("ActiveFilters — a range with a changed draft", () => {
+	const NOTES_ONLY: FilterState = {
+		kind: "text",
+		key: "notes",
+		operator: "contains",
+		value: "one",
+	};
+
+	it("stays open between its two inputs, and applies both on Enter", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<RangeHarness initial={MIN_FIVE} />);
+		await user.click(screen.getByRole("button", { name: "Points value" }));
+		await user.clear(await screen.findByLabelText("Minimum"));
+
+		await user.click(screen.getByLabelText("Maximum"));
+		await user.keyboard("9{Enter}");
+
+		expect(screen.getByTestId("state")).toHaveTextContent(
+			'"value":{"min":null,"max":9}',
+		);
+	});
+
+	it("takes both bounds when a pill switches to a range", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<RangeHarness initial={NOTES_ONLY} />);
+		await user.click(screen.getByRole("button", { name: "Notes field" }));
+		await user.click(await screen.findByRole("option", { name: "Points" }));
+		await user.type(await screen.findByLabelText("Minimum"), "2");
+
+		await user.click(screen.getByLabelText("Maximum"));
+		await user.keyboard("9{Enter}");
+
+		expect(screen.getByTestId("state")).toHaveTextContent(
+			'"value":{"min":2,"max":9}',
+		);
+	});
+
+	it("stays open on a press beside its inputs", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<RangeHarness initial={NOTES_ONLY} />);
+		await user.click(screen.getByRole("button", { name: "Notes field" }));
+		await user.click(await screen.findByRole("option", { name: "Points" }));
+		await user.type(await screen.findByLabelText("Minimum"), "2");
+
+		await user.click(screen.getByText("≤"));
+
+		expect(screen.getByLabelText("Minimum")).toHaveFocus();
+		expect(screen.getByTestId("state")).toHaveTextContent('"key":"notes"');
+	});
+
+	it("applies the draft when the focus leaves the panel", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<RangeHarness initial={MIN_FIVE} />);
+		await user.click(screen.getByRole("button", { name: "Points value" }));
+		await user.type(await screen.findByLabelText("Maximum"), "9");
+
+		await user.click(document.body);
+
+		expect(screen.getByTestId("state")).toHaveTextContent(
+			'"value":{"min":5,"max":9}',
+		);
+	});
 });
 
 describe("ActiveFilters — missing field", () => {

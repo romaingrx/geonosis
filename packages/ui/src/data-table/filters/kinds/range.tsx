@@ -117,7 +117,21 @@ function RangePanel({
 	// the inputs; intercepting ArrowLeft would steal cursor movement.
 	// Users dismiss via Escape (popover-level) or by clicking out.
 	return (
-		<div className="flex flex-col gap-2 p-2">
+		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- the handlers only keep and follow the focus of the inputs.
+		<div
+			className="flex flex-col gap-2 p-2"
+			onMouseDown={(event) => {
+				// A press beside the inputs must not blur them, because a blur
+				// applies the draft.
+				if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+			}}
+			onBlur={(event) => {
+				// A step to the other bound is still the same edit. An apply there
+				// can close the panel before the user types that bound.
+				if (event.currentTarget.contains(event.relatedTarget)) return;
+				commit({ closeOnApply: false });
+			}}
+		>
 			<div className="flex items-center gap-1">
 				<RangeBoundInput
 					bound="min"
@@ -128,7 +142,7 @@ function RangePanel({
 					autoFocus={autoFocus}
 					invalid={hasInversion || isMinUnreadable}
 					onChange={(value) => setDraft((prev) => ({ ...prev, min: value }))}
-					onCommit={commit}
+					onEnter={() => commit({ closeOnApply: true })}
 				/>
 				<span aria-hidden="true" className="px-0.5 text-muted-foreground">
 					–
@@ -140,7 +154,7 @@ function RangePanel({
 					value={draft.max}
 					invalid={hasInversion || isMaxUnreadable}
 					onChange={(value) => setDraft((prev) => ({ ...prev, max: value }))}
-					onCommit={commit}
+					onEnter={() => commit({ closeOnApply: true })}
 				/>
 			</div>
 			{hasInversion && (
@@ -158,8 +172,6 @@ function RangePanel({
 					type="button"
 					variant="ghost"
 					size="xs"
-					// The press must not blur the input, because a blur applies the draft.
-					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => {
 						setCommitted(rangeKey(EMPTY_VALUE));
 						setDraft(valueToDraft(EMPTY_VALUE));
@@ -182,7 +194,7 @@ function RangeBoundInput({
 	autoFocus,
 	invalid,
 	onChange,
-	onCommit,
+	onEnter,
 }: {
 	bound: "min" | "max";
 	fieldKey: string;
@@ -191,7 +203,7 @@ function RangeBoundInput({
 	autoFocus?: boolean;
 	invalid?: boolean;
 	onChange: (value: string) => void;
-	onCommit: (opts: { closeOnApply: boolean }) => void;
+	onEnter: () => void;
 }) {
 	const id = `${fieldKey}-range-${bound}`;
 	const ariaLabel = bound === "min" ? t`Minimum` : t`Maximum`;
@@ -213,10 +225,9 @@ function RangeBoundInput({
 			onKeyDown={(event) => {
 				if (event.key === "Enter") {
 					event.preventDefault();
-					onCommit({ closeOnApply: true });
+					onEnter();
 				}
 			}}
-			onBlur={() => onCommit({ closeOnApply: false })}
 		/>
 	);
 }
