@@ -92,6 +92,13 @@ describe("selection", () => {
 		expect(kept?.range).toBeNull();
 		expect(shownSelection(range, { view: VIEW, items: [] })).toBeNull();
 	});
+
+	it("does not bring back an item that left the list when the range grows", () => {
+		const both = toggleItem(toggleItem(NONE, VIEW, "a"), VIEW, "c");
+		const list = { view: VIEW, items: ITEMS.slice(1) };
+		const kept = shownSelection(both, list);
+		expect(ids(selectRangeTo(list, kept, "d"))).toEqual(["c", "d"]);
+	});
 });
 
 type Command =
@@ -99,7 +106,8 @@ type Command =
 	| { kind: "extend"; from: string; to: string }
 	| { kind: "click"; to: string }
 	| { kind: "all" }
-	| { kind: "clear" };
+	| { kind: "clear" }
+	| { kind: "render"; items: HighlightItem[] };
 
 const id = fc.constantFrom(...ITEMS.map((item) => item.id));
 const command: fc.Arbitrary<Command> = fc.oneof(
@@ -113,42 +121,79 @@ const command: fc.Arbitrary<Command> = fc.oneof(
 	id.map((to) => ({ kind: "click", to }) as const),
 	fc.constant({ kind: "all" } as const),
 	fc.constant({ kind: "clear" } as const),
+	fc.subarray(ITEMS).map((items) => ({ kind: "render", items }) as const),
 );
 
-function run(selection: Selection | null, step: Command): Selection | null {
+/** Long runs: a bug can need a selection, a row that leaves, and a range. */
+const commandRuns = fc.array(command, { maxLength: 30, size: "max" });
+
+interface State {
+	items: ReadonlyArray<HighlightItem>;
+	selection: Selection | null;
+}
+
+const START: State = { items: ITEMS, selection: NONE };
+
+/** Runs `step` as the list does: a click or a key reaches only a rendered
+ *  item, and each write starts from the shown selection. */
+function run({ items, selection }: State, step: Command): State {
+	const list: ShownList = { view: VIEW, items };
+	const renders = (target: string) => items.some((item) => item.id === target);
+	const next = (after: Selection | null): State => ({
+		items,
+		selection: after,
+	});
 	switch (step.kind) {
 		case "toggle":
-			return toggleItem(selection, VIEW, step.id);
+			return next(
+				renders(step.id) ? toggleItem(selection, VIEW, step.id) : selection,
+			);
 		case "extend":
-			return extendSelection(LIST, selection, step.from, step.to);
+			return next(
+				renders(step.from) && renders(step.to)
+					? extendSelection(list, selection, step.from, step.to)
+					: selection,
+			);
 		case "click":
-			return selectRangeTo(LIST, selection, step.to);
+			return next(
+				renders(step.to) ? selectRangeTo(list, selection, step.to) : selection,
+			);
 		case "all":
-			return selectAllItems(LIST);
+			return next(selectAllItems(list));
 		case "clear":
-			return null;
+			return next(null);
+		case "render":
+			return {
+				items: step.items,
+				selection: shownSelection(selection, { view: VIEW, items: step.items }),
+			};
 		default:
 			return step satisfies never;
 	}
 }
 
 describe("selection model", () => {
-	it("holds one item of the list or more, and a range always holds its anchor and head", async () => {
+	it("holds only rendered items, and a range holds its anchor, head, and base", async () => {
 		await fc.assert(
-			fc.property(fc.array(command, { maxLength: 30 }), (commands) => {
-				const known = new Set(ITEMS.map((item) => item.id));
-				commands.reduce<Selection | null>((before, step) => {
+			fc.property(commandRuns, (commands) => {
+				commands.reduce<State>((before, step) => {
 					const after = run(before, step);
-					if (after !== null) expect(after.ids.size).toBeGreaterThan(0);
-					expect(ids(after).every((item) => known.has(item))).toBe(true);
-					if (step.kind === "toggle") {
-						expect(ids(after).includes(step.id)).toBe(
-							!ids(before).includes(step.id),
+					const { items, selection } = after;
+					const rendered = new Set(items.map((item) => item.id));
+					if (selection !== null) {
+						expect(selection.ids.size).toBeGreaterThan(0);
+					}
+					expect(ids(selection).every((item) => rendered.has(item))).toBe(true);
+					if (step.kind === "toggle" && rendered.has(step.id)) {
+						expect(ids(selection).includes(step.id)).toBe(
+							!ids(before.selection).includes(step.id),
 						);
 					}
-					if (step.kind === "extend" || step.kind === "click") {
-						if (after === null) throw new Error("A range selects its end.");
-						const { range, ids: held } = after;
+					if (step.kind === "click" && rendered.has(step.to)) {
+						if (selection === null) {
+							throw new Error("A range selects its end.");
+						}
+						const { range, ids: held } = selection;
 						expect(range && held.has(range.anchor)).toBe(true);
 						expect(range && held.has(range.head)).toBe(true);
 						// A range only adds to the selection before it.
@@ -157,8 +202,9 @@ describe("selection model", () => {
 						).toBe(true);
 					}
 					return after;
-				}, NONE);
+				}, START);
 			}),
+			{ numRuns: 1000 },
 		);
 	});
 
@@ -169,9 +215,9 @@ describe("selection model", () => {
 				fc.integer({ min: 0, max: ITEMS.length - 2 }),
 				fc.integer({ min: 1, max: ITEMS.length - 1 }),
 				(commands, start, steps) => {
-					const ran = commands.reduce<Selection | null>(
-						(selection, step) => run(selection, step),
-						NONE,
+					const { selection: ran } = commands.reduce<State>(
+						(state, step) => run(state, step),
+						START,
 					);
 					const before = ran && { ...ran, range: null };
 					const anchor = ITEMS[start]?.id;
