@@ -45,6 +45,11 @@
 			"enabled": false
 		},
 		{
+			"description": "@tiptap/markdown needs marked 17, and the editor breaks with another one. Remove this rule when it accepts 18",
+			"matchPackageNames": ["marked"],
+			"allowedVersions": "<18"
+		},
+		{
 			"description": "One pull request for the small updates of what runs the checks",
 			"matchManagers": ["github-actions", "custom.regex"],
 			"matchUpdateTypes": ["minor", "patch", "digest"],
