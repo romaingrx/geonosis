@@ -6,17 +6,26 @@ const TAG_TYPES: ReadonlyMap<string, string> = new Map([
 	["s", "del"],
 ]);
 
+/** Code and escaped characters, where a closing tag is text. */
+const LITERAL = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\./gs;
+
 /** The tags that `withMarkTags` writes. Each other tag stays text. */
 const MARK_TAG: TokenizerAndRendererExtension = {
 	name: "markTag",
 	level: "inline",
 	start: (src) => /<(?:strong|em|s)>/.exec(src)?.index,
 	tokenizer(src) {
-		const match = /^<(strong|em|s)>(.+?)<\/\1>/s.exec(src);
-		const [raw, tag = "", text] = match ?? [];
+		const [open, tag = ""] = /^<(strong|em|s)>/.exec(src) ?? [];
 		const type = TAG_TYPES.get(tag);
-		if (raw === undefined || type === undefined || text === undefined)
+		const close = `</${tag}>`;
+		if (open === undefined || type === undefined || !src.includes(close))
 			return undefined;
+		const end = src
+			.replaceAll(LITERAL, (literal) => " ".repeat(literal.length))
+			.indexOf(close);
+		if (end <= open.length) return undefined;
+		const raw = src.slice(0, end + close.length);
+		const text = src.slice(open.length, end);
 		return {
 			type,
 			raw,

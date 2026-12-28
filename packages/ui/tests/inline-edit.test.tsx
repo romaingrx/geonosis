@@ -1,6 +1,12 @@
 import { InlineEdit } from "@geonosis/ui/components/inline-edit";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -129,6 +135,20 @@ describe("InlineEdit", () => {
 		expect(onKeyDown).not.toHaveBeenCalled();
 	});
 
+	it("stays closed while the Enter that ended it is held", async () => {
+		const user = userEvent.setup();
+		render(
+			<InlineEdit value="Hello" onSave={vi.fn()} ariaLabel="Edit title" />,
+		);
+		await user.click(screen.getByRole("button", { name: "Edit title: Hello" }));
+		await user.keyboard("{Enter}");
+		const display = screen.getByRole("button", { name: "Edit title: Hello" });
+
+		fireEvent.keyDown(display, { key: "Enter", repeat: true });
+
+		expect(display).toBeInTheDocument();
+	});
+
 	it("gives the focus back to the text after Enter saves", async () => {
 		const user = userEvent.setup();
 		const onSave = vi.fn().mockResolvedValue(undefined);
@@ -159,7 +179,7 @@ describe("InlineEdit", () => {
 		await user.clear(input);
 		await user.type(input, "{Enter}");
 		expect(onSave).not.toHaveBeenCalled();
-		expect(screen.getByText("Required")).toBeInTheDocument();
+		expect(input).toHaveAccessibleDescription("Required");
 	});
 
 	it("surfaces server error and stays in edit mode", async () => {

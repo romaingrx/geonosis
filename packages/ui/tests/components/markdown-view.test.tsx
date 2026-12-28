@@ -100,11 +100,24 @@ describe("MarkdownView", () => {
 		expect(container).not.toHaveTextContent("[");
 	});
 
-	it("keeps the brackets of a numbered list, as the editor does", () => {
-		const { container } = render(<MarkdownView source={"1. [ ] a\n\n2. b"} />);
+	it("shows a task without a text as a checkbox", () => {
+		const { container } = render(<MarkdownView source={"- [ ] \n- [x] b"} />);
 
-		expect(container).toHaveTextContent("[ ] a");
+		expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+		expect(container).not.toHaveTextContent("[");
 	});
+
+	it.each(["1. a\n2. [x] b", "1. a\n\n2. [x] b"])(
+		"keeps the brackets of the numbered list %j in its text",
+		(source) => {
+			render(<MarkdownView source={source} />);
+
+			expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(/^\[x\] b$/);
+			expect(screen.queryByRole("checkbox")).toBeNull();
+			const paragraphs = document.querySelectorAll("li:last-child p");
+			expect(paragraphs.length).toBeLessThan(2);
+		},
+	);
 
 	it("shows a mark that the editor writes with a tag", () => {
 		render(<MarkdownView source="ab:<strong>cd.</strong>ef <b>g</b>" />);

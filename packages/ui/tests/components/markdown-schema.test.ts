@@ -183,6 +183,28 @@ describe("markdown schema", () => {
 				}
 	});
 
+	it.each([
+		"The <em> tag closes with `</em>` here",
+		"The <em> tag closes with \\</em> here",
+		"Use <s> here, and ``</s>`` there",
+	])("keeps the text of %j, whose closing tag is text", (markdown) => {
+		const editor = createEditor();
+		load(editor, markdown);
+		const before = editor.getText();
+
+		load(editor, editor.getMarkdown());
+
+		expect(before).toMatch(/<(em|s)>.*<\/\1>/);
+		expect(editor.getText()).toBe(before);
+	});
+
+	it("keeps code with a closing tag inside a mark", () => {
+		const editor = createEditor();
+		load(editor, "<em>a `</em>` b</em> c");
+
+		expect(editor.getText()).toBe("a </em> b c");
+	});
+
 	it("keeps a link whose target has one bracket", () => {
 		const editor = createEditor();
 		const link = {

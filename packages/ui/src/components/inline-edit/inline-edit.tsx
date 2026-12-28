@@ -318,6 +318,8 @@ function InlineEditor({
 
 function handleDisplayKeyDown(startEdit: () => void) {
 	return (e: KeyboardEvent<HTMLElement>) => {
+		// The Enter that ended an edit can still be held.
+		if (e.repeat) return;
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
 			startEdit();
