@@ -56,12 +56,18 @@ pub enum Gap {
 /// Everything that keeps the issue in its state. The gate is open when this is empty.
 #[must_use]
 pub fn gaps(issue: &Issue, main: &Main) -> Vec<Gap> {
-    match (issue.state, plan::overtaken(issue)) {
-        (IssueState::Closed, _) => Vec::new(),
-        (IssueState::Plan, _) => plan::gaps(issue),
-        (_, Some(gap)) => [gap].into(),
-        (IssueState::Build, None) => build::built(issue, main).err().into_iter().collect(),
-        (IssueState::Prove, None) => prove::gaps(issue, main),
-        (IssueState::Ship, None) => ship::shipped(issue, main).err().into_iter().collect(),
+    let is_planned = matches!(
+        issue.state,
+        IssueState::Build | IssueState::Prove | IssueState::Ship
+    );
+    if is_planned && let Some(gap) = plan::overtaken(issue) {
+        return [gap].into();
+    }
+    match issue.state {
+        IssueState::Plan => plan::gaps(issue),
+        IssueState::Build => build::built(issue, main).err().into_iter().collect(),
+        IssueState::Prove => prove::gaps(issue, main),
+        IssueState::Ship => ship::shipped(issue, main).err().into_iter().collect(),
+        IssueState::Closed => Vec::new(),
     }
 }

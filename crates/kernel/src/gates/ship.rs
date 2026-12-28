@@ -6,7 +6,7 @@ use crate::{
 
 pub(super) fn shipped(issue: &Issue, main: &Main) -> Evidence<()> {
     let change = built(issue, main)?;
-    if issue.can_still_be_refused()
+    if approval::can_still_be_refused(issue)
         && let Some(gap) = approval::merge(issue, &change)
     {
         return Err(gap);

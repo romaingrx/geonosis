@@ -59,6 +59,12 @@ pub(crate) fn is_refused(issue: &Issue, unapproved: &Unapproved) -> bool {
     }
 }
 
+/// Until a part is on main, a no stops the change. After a revert there is nothing left
+/// to approve.
+pub(super) fn can_still_be_refused(issue: &Issue) -> bool {
+    !issue.has_landed() && issue.reverted_because().is_none()
+}
+
 /// Everyone whose parts the change touches, and the owner of the issue.
 fn merge_owners(issue: &Issue) -> Owners {
     issue.map.owners.and(issue.owner)

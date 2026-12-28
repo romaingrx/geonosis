@@ -82,7 +82,7 @@ fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
 }
 
 /// None when only time or another person closes this gap, so the next gap can go on.
-/// `Wait` stops the gaps after it too.
+/// After a `Wait` no later gap starts work, but a `Back` still wins.
 fn close(issue: &Issue, gap: Gap) -> Option<Step> {
     match gap {
         Gap::Open(_) | Gap::UnknownMain(_) | Gap::Busy(_) => None,

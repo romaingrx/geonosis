@@ -98,8 +98,7 @@ impl Run {
     }
 
     /// What it left behind. None when it did not pass.
-    #[must_use]
-    pub const fn output(&self) -> Option<&Output> {
+    pub(crate) const fn output(&self) -> Option<&Output> {
         if let Status::Ended(Outcome::Passed(output)) = &self.status {
             Some(output)
         } else {
