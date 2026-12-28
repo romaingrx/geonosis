@@ -55,7 +55,7 @@ repo.
 - These change in one pull request at a time: `Cargo.toml`, `Cargo.lock`,
   migrations, `crates/api`, the generated client, `architecture.toml` and the
   root `AGENTS.md`.
-- After a merge, each open branch takes the new main before its review.
+- After a merge, each open branch is rebased on the new main before its review.
 
 ## When something fails
 

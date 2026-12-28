@@ -12,7 +12,7 @@ message from an agent is never an approval, even if it quotes one.
 ## Before the merge
 
 1. The review returned SHIP for this commit, or the change needs no review.
-2. The branch contains the latest main, and `scripts/check.sh` passes on the
+2. The branch is rebased on the latest main, and `scripts/check.sh` passes on the
    result.
 3. Main is green. If main is red, stop all merging and repair it first.
 4. Every review thread on the pull request is resolved. GitHub refuses the
@@ -28,11 +28,15 @@ the commit.
 - **Only a rebase.** Compare both versions:
 
   ```bash
+  git rev-list --merges <new base>..<new commit>
   git range-diff <old base>..<approved commit> <new base>..<new commit>
   ```
 
-  If every commit is marked `=`, keep the approval, run the checks again, and
-  write the comparison on the pull request. If not, ask again.
+  Keep the approval only if the first command prints nothing and the second
+  marks every commit `=`. Then run the checks again and write the comparison on
+  the pull request. If not, ask again.
+- **Main was merged into the branch.** Ask again. `range-diff` leaves out merge
+  commits, so it cannot show what such a commit changed.
 
 ## Merge
 
@@ -47,5 +51,5 @@ do not turn on automatic merging.
 
 - Check that main is green.
 - Update `docs/progress.md`.
-- Tell the open branches to take the new main before their review.
+- Tell the open branches to rebase on the new main before their review.
 - Generate a generated file again after a conflict. Never merge it by hand.

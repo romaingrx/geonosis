@@ -13,7 +13,6 @@ row.
 
 ## Consequences
 
-- Until then, each merge waits for him, and the approval is for one exact
-  commit.
+- Until then, each merge waits for him.
 - What counts as a good merge, and what resets the count, is still a proposal
   in the plan.

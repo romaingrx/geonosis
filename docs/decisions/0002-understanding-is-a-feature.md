@@ -14,4 +14,5 @@ the product.
 
 ## Consequences
 
-- Automatic changes with trusted results come first when the two compete.
+- The main reason is the main promise in
+  [0001](0001-one-product-for-teams.md).

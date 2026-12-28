@@ -21,13 +21,14 @@ A (project setup) and B (test the ideas). Gate 1 is not passed.
 | Issue | Branch | State |
 | --- | --- | --- |
 | [A2 Walls between crates](https://github.com/romaingrx/geonosis/issues/3) | `romaingrx/a2-crate-walls` | [Pull request 4](https://github.com/romaingrx/geonosis/pull/4) is open |
-| [A4 Instructions, review rules and skills](https://github.com/romaingrx/geonosis/issues/5) | `romaingrx/a4-agent-instructions` | In review |
+| [A3 One check command, hooks and CI](https://github.com/romaingrx/geonosis/issues/7) | `romaingrx/a3-check-command` | [Pull request 8](https://github.com/romaingrx/geonosis/pull/8) is open |
+| [A4 Instructions, review rules and skills](https://github.com/romaingrx/geonosis/issues/5) | `romaingrx/a4-agent-instructions` | [Pull request 6](https://github.com/romaingrx/geonosis/pull/6) is in review |
 
-A3, A5, A6 and B0 to B7 have no issue yet.
+A5, A6 and B0 to B7 have no issue yet.
 
 ## Waits for Romain
 
-- Approval of the A2 and A4 merges.
+- Approval of the A2, A3 and A4 merges.
 - Read access to `romaingrx/kamino` for the workers of A5 and A6.
 - An Anthropic API key, saved as an environment secret, for B5.
 - A clear yes before `geonosis` becomes public. He is open to it, with
@@ -45,6 +46,6 @@ A3, A5, A6 and B0 to B7 have no issue yet.
 
 ## Next steps
 
-1. Merge A2 and A4.
-2. Start A3, which adds `scripts/check.sh`. `AGENTS.md` already names it.
+1. Merge A2, A3 and A4. `AGENTS.md` names `scripts/check.sh`, which A3 adds.
+2. Start A5, then A6.
 3. Start B0 and B1.

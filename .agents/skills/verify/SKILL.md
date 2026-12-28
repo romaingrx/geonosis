@@ -15,12 +15,15 @@ works.
 3. Start the product as a user does. For the server and the command line:
 
    ```bash
-   GEONOSIS_LISTEN=127.0.0.1:4000 cargo run --package server
+   GEONOSIS_LISTEN=127.0.0.1:<free port> cargo run --package server
    ```
 
    ```bash
-   curl --silent --fail http://127.0.0.1:4000/issues/1 | cargo run --package geo -- show
+   curl --silent --fail http://127.0.0.1:<free port>/issues/1 | cargo run --package geo -- show
    ```
+
+   If the server does not start, stop. Another server on that port would answer
+   for other code.
 
    For the web page, open it in a browser and complete the task from its entry
    point. Then use the `reviewing-ui-changes` skill.

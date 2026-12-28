@@ -14,5 +14,5 @@ and reuses the UI components of Kamino.
 ## Consequences
 
 - The Django backend of Kamino is not used.
-- The UI components are copied as source. The other Kamino conventions are
-  still a proposal.
+- How the UI components are taken over, and the other Kamino conventions, are
+  still a proposal in the plan.
