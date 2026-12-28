@@ -16,7 +16,7 @@ use tokio::time::{error::Elapsed, timeout};
 use utoipa::IntoResponses;
 
 /// How long a request may take, with its body and the database.
-const REQUEST_LIMIT: Duration = Duration::from_secs(10);
+pub(crate) const REQUEST_LIMIT: Duration = Duration::from_secs(10);
 
 /// How long a body may take to arrive. It is shorter than the limit of the request, so
 /// that a slow caller does not count as a failure of the server.

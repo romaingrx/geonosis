@@ -1,6 +1,16 @@
 //! Starts the real program, because only it has settings, signals and an exit code.
 
-use tokio::{net::TcpListener, process::Command};
+use std::net::SocketAddr;
+
+use sqlx::{ConnectOptions as _, PgPool};
+use tokio::{
+    io::{AsyncReadExt as _, AsyncWriteExt as _},
+    net::{TcpListener, TcpStream},
+    process::{Child, Command},
+    time::{Duration, sleep},
+};
+
+use crate::limits::{run_lock, until_a_query_waits};
 
 fn program(people: &str, pods: &str, database: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_geonosis"));
@@ -32,5 +42,58 @@ async fn a_wrong_or_busy_address_is_named_before_the_database_is_opened() {
             assert!(error.starts_with(&expected), "{error}");
             assert!(!output.status.success());
         }
+    }
+}
+
+async fn free_address() -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    listener.local_addr().unwrap()
+}
+
+async fn accepts(address: SocketAddr) -> bool {
+    TcpStream::connect(address).await.is_ok()
+}
+
+/// Another program can take a free address before ours does. Then ours ends, and this
+/// tries again.
+#[expect(clippy::panic, reason = "it fails the test that called it")]
+async fn start(pool: &PgPool) -> (Child, SocketAddr, SocketAddr) {
+    let database = pool.connect_options().to_url_lossy();
+    for _ in 0..3 {
+        let (people, pods) = (free_address().await, free_address().await);
+        let mut command = program(&people.to_string(), &pods.to_string(), database.as_str());
+        let mut child = command.spawn().unwrap();
+        while child.try_wait().unwrap().is_none() {
+            if accepts(people).await && accepts(pods).await {
+                return (child, people, pods);
+            }
+            sleep(Duration::from_millis(5)).await;
+        }
+    }
+    panic!("the program does not start");
+}
+
+#[sqlx::test]
+async fn a_signal_to_stop_lets_an_open_request_end_first(pool: PgPool) {
+    for signal in ["-TERM", "-INT"] {
+        let (mut child, people, pods) = start(&pool).await;
+        let blocked = run_lock(&pool, "lock table issue").await;
+        let mut stream = TcpStream::connect(people).await.unwrap();
+        let request = "GET /api/issues HTTP/1.1\r\nhost: geonosis\r\n\r\n";
+        stream.write_all(request.as_bytes()).await.unwrap();
+        until_a_query_waits(&pool).await;
+
+        let id = child.id().unwrap().to_string();
+        let sent = Command::new("kill").args([signal, &id]).status().await;
+        assert!(sent.unwrap().success());
+        while accepts(people).await || accepts(pods).await {
+            sleep(Duration::from_millis(5)).await;
+        }
+        blocked.rollback().await.unwrap();
+
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 200"), "{signal}: {answer}");
+        assert!(child.wait().await.unwrap().success(), "{signal}");
     }
 }
