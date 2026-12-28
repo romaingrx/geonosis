@@ -3,6 +3,7 @@ import {
 	InputRule,
 	type JSONContent,
 	type MarkdownParseHelpers,
+	type MarkdownToken,
 	type MarkdownTokenizer,
 } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
@@ -249,6 +250,12 @@ const NumberedList = OrderedList.extend({
 	},
 });
 
+/** In a tight item, each line of text is a `text` block. TipTap reads the
+ *  marks of the first one only. */
+function asParagraph(block: MarkdownToken): MarkdownToken {
+	return block.type === "text" ? { ...block, type: "paragraph" } : block;
+}
+
 const parseListItem = ListItem.config.parseMarkdown;
 const renderListItem = ListItem.config.renderMarkdown;
 
@@ -256,10 +263,8 @@ const renderListItem = ListItem.config.renderMarkdown;
  *  writes it only at the levels below the first one. */
 const FilledListItem = ListItem.extend({
 	parseMarkdown(token, helpers) {
-		// In a tight item, each line of text is a `text` block. TipTap reads
-		// the marks of the first one only.
 		const [first, ...rest] = (token.tokens ?? []).map((block) =>
-			block.type === "text" ? { ...block, type: "paragraph" } : block,
+			asParagraph(block),
 		);
 		const isEmpty = first && isBlankLine(first);
 		const item = isEmpty
