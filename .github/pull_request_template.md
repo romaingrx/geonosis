@@ -1,6 +1,6 @@
 ## <!-- What changed, in one line -->
 
-<!-- One to three sentences: what this does and why. Drop any section below that has nothing to say. -->
+<!-- One to three sentences: what this does and why. Always keep the criteria and their evidence. Drop another section if it has nothing to say. -->
 
 Closes #
 

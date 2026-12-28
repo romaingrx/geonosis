@@ -10,8 +10,8 @@ GitHub holds all the work and its state:
 - **A milestone** is one phase of the plan.
 - **The project board** is the roadmap: Now, Next or Later.
 - **`Blocked by`** links an issue to the issues that it needs.
-- **The label `needs-decision`** marks what waits for Romain. The question is in
-  the issue, with a recommendation.
+- **The label `needs-decision`** marks what waits for Romain. The issue holds
+  the question with a recommendation, or says what Romain must provide.
 
 Do not copy a state into a file.
 
