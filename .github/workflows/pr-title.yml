@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   title:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 2
     steps:
       # A squash merge makes the title the commit message, which the commit-msg hook never sees.
