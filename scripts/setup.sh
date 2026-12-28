@@ -99,4 +99,7 @@ fi
 cargo fetch --locked --quiet
 pnpm install --frozen-lockfile --silent
 
+# check.sh compares this copy, to refuse the tools of an older version.
+cp scripts/setup.sh .tools/setup.sh
+
 echo 'setup ok'

@@ -3,12 +3,10 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export PATH="$PWD/.tools/bin:$PATH"
 
-for program in prek just cargo-nextest cargo-deny cargo-sqlx; do
-  command -v "$program" >/dev/null || {
-    echo "$program is missing. Run scripts/setup.sh first." >&2
-    exit 1
-  }
-done
+cmp --silent scripts/setup.sh .tools/setup.sh || {
+  echo 'The tools are missing or old. Run scripts/setup.sh first.' >&2
+  exit 1
+}
 [[ -d node_modules ]] || {
   echo "node_modules is missing. Run scripts/setup.sh first." >&2
   exit 1

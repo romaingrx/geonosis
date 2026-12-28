@@ -29,6 +29,8 @@ while IFS= read -r manifest; do
     [[ $module == main ]] || grep --quiet --line-regexp "mod $module;" "$crate/tests/it/main.rs" \
       || refuse "$file never runs. Add 'mod $module;' to main.rs."
   done
+  nested=$(find "$crate/tests" -mindepth 3 -name '*.rs')
+  [[ -z $nested ]] || refuse "Move these files into tests/it itself, where main.rs must name them:"$'\n'"$nested"
 done <<<"$manifests"
 [[ $failed == 0 ]] || exit 1
 
