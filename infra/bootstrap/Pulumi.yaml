@@ -1,0 +1,9 @@
+name: geonosis-bootstrap
+description: The bucket for the Pulumi state, and the key that encrypts its secrets
+main: src/index.ts
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+    # Node runs TypeScript by itself.
+    typescript: false

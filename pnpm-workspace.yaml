@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - infra
 
 # A new release waits three days, so a compromised one is found before it lands here.
 minimumReleaseAge: 4320
@@ -9,6 +10,7 @@ minimumReleaseAge: 4320
 # needs its script. Set a new entry to `false` unless the package must run code at install time.
 allowBuilds:
   msw: false
+  protobufjs: false
 
 # pnpm needs an answer for each dependency that ships agent skills. The repository keeps its
 # own skills, so refuse them.
