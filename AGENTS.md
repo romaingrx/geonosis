@@ -21,7 +21,11 @@ everything else is.
   Match every case by name.
 - Fail with a clear error. No empty strings, invented defaults or silent
   fallbacks.
-- One subject for each module. `issues` is the example to copy.
+- One subject for each module, and one reason to change for each part.
+  `issues` is the example to copy.
+- Write each rule once. Share code when two places must change together, not
+  when they only look alike.
+- Keep interfaces small. Pass in what the code needs, such as a connection.
 - Services own the writes. Routes and the store make no decisions.
 - The kernel has no clock, network or database. Pass the time in.
 - Never edit a generated file. Run `just generate`.
