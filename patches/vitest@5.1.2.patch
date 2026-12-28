@@ -1,0 +1,40 @@
+diff --git a/dist/chunks/index.C7Nn66Gy.js b/dist/chunks/index.C7Nn66Gy.js
+index c1f16ae09126e00f7183957867ff0d38d0aa6bbb..a99cf97056334c2ba5f29a4fef5af50cb931ca9d 100644
+--- a/dist/chunks/index.C7Nn66Gy.js
++++ b/dist/chunks/index.C7Nn66Gy.js
+@@ -1384,6 +1384,7 @@ function catchWindowErrors(window) {
+ }
+ let NodeFormData_;
+ let NodeBlob_;
++let NodeFile_;
+ let NodeRequest_;
+ function getResourceOptions(jsdom, resources, userAgent) {
+ 	const ResourceLoader = jsdom.ResourceLoader;
+@@ -1401,6 +1402,7 @@ var jsdom = {
+ 		// delay initialization because it takes ~1s
+ 		NodeFormData_ = globalThis.FormData;
+ 		NodeBlob_ = globalThis.Blob;
++		NodeFile_ = globalThis.File;
+ 		NodeRequest_ = globalThis.Request;
+ 		const jsdomModule = await import('jsdom');
+ 		const { CookieJar, JSDOM, VirtualConsole } = jsdomModule;
+@@ -1469,6 +1471,7 @@ var jsdom = {
+ 		// delay initialization because it takes ~1s
+ 		NodeFormData_ = globalThis.FormData;
+ 		NodeBlob_ = globalThis.Blob;
++		NodeFile_ = globalThis.File;
+ 		NodeRequest_ = globalThis.Request;
+ 		const jsdomModule = await import('jsdom');
+ 		const { CookieJar, JSDOM, VirtualConsole } = jsdomModule;
+@@ -1570,7 +1573,10 @@ function createCompatUtils(window) {
+ 			const impl = getBlobImpl(blob);
+ 			if (!impl) throw new TypeError("Vitest cannot read the bytes of a jsdom Blob. This is a Vitest bug, please report it with your jsdom version.");
+ 			// jsdom 28 renamed `_buffer` to `_bytes`
+-			return new NodeBlob_([impl._bytes ?? impl._buffer], { type: blob.type });
++			const bytes = impl._bytes ?? impl._buffer;
++			// Node 26 wraps a Blob in the global File, which is the jsdom File here
++			if (blob instanceof window.File) return new NodeFile_([bytes], blob.name, { type: blob.type, lastModified: blob.lastModified });
++			return new NodeBlob_([bytes], { type: blob.type });
+ 		}
+ 	};
+ 	return utils;

@@ -1,0 +1,94 @@
+import { Marked, Tokenizer } from "marked";
+
+/**
+ * Raw HTML, GFM tables and link definitions stay literal text. An image
+ * gives no image, so a text loads nothing: its `!` stays text before the link.
+ * `undefined` skips a tokenizer; `false` would fall back to the default one.
+ */
+export function createMarked(): Marked {
+	return new Marked({
+		gfm: true,
+		breaks: true,
+		tokenizer: {
+			html: () => undefined,
+			tag: () => undefined,
+			table: () => undefined,
+			def: () => undefined,
+			// No page opens an FTP address, so it stays text.
+			url(src) {
+				return /^ftp:/i.test(src)
+					? undefined
+					: Tokenizer.prototype.url.call(this, src);
+			},
+			link(src) {
+				const token = Tokenizer.prototype.link.call(this, src);
+				return token?.type === "image" ? undefined : token;
+			},
+		},
+	});
+}
+
+/** The editor writes a blank line as a paragraph with one of these texts
+ *  (the `Paragraph` extension of TipTap). */
+export const BLANK_LINES: ReadonlySet<string> = new Set(["&nbsp;", "\u00A0"]);
+
+interface TextTokenLike {
+	readonly type?: string;
+	readonly text?: string;
+	readonly tokens?: readonly TextTokenLike[];
+}
+
+/** Flattens inline Markdown tokens into plain text. */
+export function plainTokenText(tokens: readonly TextTokenLike[]): string {
+	return tokens
+		.map((token) => {
+			if (token.tokens) return plainTokenText(token.tokens);
+			if (token.type === "br") return " ";
+			const text = token.text ?? "";
+			return token.type === "codespan" ? text : decodeEntities(text);
+		})
+		.join("");
+}
+
+/**
+ * Decodes the entities that the editor writes for a character of a text,
+ * as `decodeHtmlEntities` of TipTap does. MarkdownView must not import
+ * `@tiptap/core`, which brings ProseMirror.
+ */
+export function decodeEntities(text: string): string {
+	return text.replaceAll(
+		/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(lt|gt|quot|amp));/g,
+		(entity, decimal?: string, hex?: string, name?: string) => {
+			if (decimal !== undefined) return fromCodePoint(Number(decimal));
+			if (hex !== undefined) return fromCodePoint(Number.parseInt(hex, 16));
+			const character =
+				name === undefined ? undefined : NAMED_ENTITIES.get(name);
+			if (character === undefined)
+				throw new Error(`Unexpected entity ${entity}.`);
+			return character;
+		},
+	);
+}
+
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
+	["lt", "<"],
+	["gt", ">"],
+	["quot", '"'],
+	["amp", "&"],
+]);
+
+const WINDOWS_1252 = new TextDecoder("windows-1252");
+
+/** HTML maps a reference in the C1 range to its Windows-1252 character. */
+function fromCodePoint(codePoint: number): string {
+	if (
+		codePoint === 0 ||
+		codePoint > 0x10ffff ||
+		(codePoint >= 0xd800 && codePoint <= 0xdfff)
+	) {
+		return "\uFFFD";
+	}
+	return codePoint >= 0x80 && codePoint <= 0x9f
+		? WINDOWS_1252.decode(Uint8Array.of(codePoint))
+		: String.fromCodePoint(codePoint);
+}

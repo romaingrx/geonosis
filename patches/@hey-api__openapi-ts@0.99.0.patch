@@ -1,0 +1,48 @@
+diff --git a/dist/init-D6Y8JFUS.mjs b/dist/init-D6Y8JFUS.mjs
+index 8a1c4f9652f2a57086f4ecdeb88c02e7e55edc76..56bf68b5982486655810aef556e25d03c9965f6e 100644
+--- a/dist/init-D6Y8JFUS.mjs
++++ b/dist/init-D6Y8JFUS.mjs
+@@ -11972,6 +11972,30 @@ function createHandlerNode({ baseUrl, bodyType, operation, paramsType, plugin, r
+ 	plugin.node(handlerFunc);
+ 	return symbol;
+ }
++/**
++* The body that a resolver may send: the body of each response of the
++* operation, or `null` for a response without content.
++*/
++function getResolverResponseBodyType({ operation, plugin }) {
++	const bodyTypes = [];
++	for (const statusCode in operation.responses) {
++		const { kind } = computeResponse({
++			plugin,
++			response: operation.responses[statusCode],
++			statusCode
++		});
++		const symbolResponsesType = plugin.querySymbol({
++			category: "type",
++			resource: "operation",
++			resourceId: operation.id,
++			role: statusCodeToGroup({ statusCode }) === "2XX" ? "responses" : "errors"
++		});
++		if (kind === "void") bodyTypes.push($.type("null"));
++		else if (symbolResponsesType && /^\d+$/.test(statusCode)) bodyTypes.push($.type(symbolResponsesType).idx($.type.literal(Number(statusCode))));
++		else bodyTypes.push($.type(plugin.imports.DefaultBodyType));
++	}
++	return bodyTypes.length ? $.type.or(...bodyTypes) : $.type(plugin.imports.DefaultBodyType);
++}
+ function getHandler({ baseUrl, operation, plugin }) {
+ 	const response = computeDominantResponse({
+ 		operation,
+@@ -11999,8 +12023,11 @@ function getHandler({ baseUrl, operation, plugin }) {
+ 		for (const parameter of Object.values(operation.parameters.path ?? {})) objType.prop(sanitizeParamName(parameter.name), (p) => p.type("string"));
+ 		paramsType = objType;
+ 	} else paramsType = $.type("never");
+-	const resolverType = $.type(plugin.imports.HttpResponseResolver).generics(paramsType, bodyType);
+ 	if (!plugin.config.source.includes("@hey-api/examples")) response.example = void 0;
++	const resolverType = $.type(plugin.imports.HttpResponseResolver).generics(paramsType, bodyType, getResolverResponseBodyType({
++		operation,
++		plugin
++	}));
+ 	const responseType = $.type.object().prop("body", (p) => p.type(response.statusCode !== void 0 && symbolResponsesType ? $.type(symbolResponsesType).idx($.type.literal(response.statusCode)) : $.type(plugin.imports.DefaultBodyType))).prop("status", (p) => p.optional().type(response.statusCode !== void 0 ? $.type.literal(response.statusCode) : $.type("number")));
+ 	const symbolResponseType = plugin.symbol(applyNaming(`handle-${operation.id}-response`, { casing: "PascalCase" }));
+ 	plugin.node($.type.alias(symbolResponseType).export().type(responseType));

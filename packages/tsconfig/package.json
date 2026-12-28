@@ -1,0 +1,14 @@
+{
+	"name": "@geonosis/tsconfig",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./base": "./base.json",
+		"./react-library": "./react-library.json",
+		"./vite-app": "./vite-app.json"
+	},
+	"files": [
+		"*.json"
+	]
+}

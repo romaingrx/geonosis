@@ -1,0 +1,130 @@
+{
+	"name": "@geonosis/ui",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": [
+		"**/*.css",
+		"./src/testing/jsdom-polyfills.ts"
+	],
+	"exports": {
+		"./styles": "./src/styles/globals.css",
+		"./styles/brand.css": "./src/styles/brand.css",
+		"./styles/theme.css": "./src/styles/theme.css",
+		"./constants": "./src/constants.ts",
+		"./icons": "./src/icons/index.ts",
+		"./value": "./src/value/index.ts",
+		"./lib/*": "./src/lib/*.ts",
+		"./hooks/*": "./src/hooks/*.ts",
+		"./providers/*": "./src/providers/*.tsx",
+		"./components/*": "./src/components/*/index.ts",
+		"./*": "./src/ui/*.tsx",
+		"./data-table": "./src/data-table/index.ts",
+		"./data-table/filters": "./src/data-table/filters/index.ts",
+		"./data-table/views": "./src/data-table/views/index.ts",
+		"./forms": "./src/forms/index.ts",
+		"./forms/*": "./src/forms/*.tsx",
+		"./commands": "./src/commands/index.ts",
+		"./commands/*": "./src/commands/*.ts",
+		"./commands/components": "./src/commands/components.tsx",
+		"./commands/bridge": "./src/commands/bridge.tsx",
+		"./commands/sidebar-commands": "./src/commands/sidebar-commands.tsx",
+		"./patterns/*": "./src/patterns/*/index.ts",
+		"./testing": "./src/testing/index.ts",
+		"./testing/axe": "./src/testing/axe.ts",
+		"./testing/jsdom-polyfills": "./src/testing/jsdom-polyfills.ts",
+		"./testing/viewport": "./src/testing/viewport.ts"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@base-ui/react": "catalog:",
+		"@date-fns/tz": "^1.5.0",
+		"@fontsource-variable/geist": "catalog:",
+		"@fontsource-variable/geist-mono": "^5.3.1",
+		"@geonosis/contracts": "workspace:*",
+		"@geonosis/i18n": "workspace:*",
+		"@lingui/core": "catalog:",
+		"@tanstack/hotkeys": "catalog:",
+		"@tanstack/match-sorter-utils": "^9.2.6",
+		"@tanstack/react-hotkeys": "catalog:",
+		"@tanstack/react-store": "catalog:",
+		"@tanstack/react-table": "catalog:",
+		"@tiptap/core": "^3.35.3",
+		"@tiptap/extension-hard-break": "^3.35.3",
+		"@tiptap/extension-code-block": "^3.35.3",
+		"@tiptap/extension-heading": "^3.35.3",
+		"@tiptap/extension-link": "^3.35.3",
+		"@tiptap/extension-list": "^3.35.3",
+		"@tiptap/extension-paragraph": "^3.35.3",
+		"@tiptap/extension-placeholder": "^3.35.3",
+		"@tiptap/markdown": "^3.35.3",
+		"@tiptap/pm": "^3.35.3",
+		"@tiptap/react": "^3.35.3",
+		"@tiptap/starter-kit": "^3.35.3",
+		"class-variance-authority": "catalog:",
+		"clsx": "catalog:",
+		"lucide-react": "catalog:",
+		"marked": "^17.0.6",
+		"react-day-picker": "^10.0.3",
+		"react-error-boundary": "^6.1.7",
+		"sonner": "^2.0.8",
+		"tailwind-merge": "catalog:",
+		"tw-animate-css": "catalog:",
+		"zustand": "catalog:"
+	},
+	"peerDependencies": {
+		"@hookform/resolvers": "catalog:",
+		"@testing-library/react": "catalog:",
+		"@testing-library/user-event": "catalog:",
+		"axe-core": "catalog:",
+		"jsdom-testing-mocks": "^1.13.1",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"react-hook-form": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	},
+	"peerDependenciesMeta": {
+		"@testing-library/react": {
+			"optional": true
+		},
+		"@testing-library/user-event": {
+			"optional": true
+		},
+		"axe-core": {
+			"optional": true
+		},
+		"jsdom-testing-mocks": {
+			"optional": true
+		},
+		"vitest": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@oxlint/plugins": "1.99.0",
+		"@tailwindcss/typography": "^0.5.20",
+		"@testing-library/jest-dom": "catalog:",
+		"@testing-library/react": "catalog:",
+		"@testing-library/user-event": "catalog:",
+		"@types/node": "^26.6.12",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"axe-core": "catalog:",
+		"eslint-plugin-better-tailwindcss": "4.12.0",
+		"fast-check": "catalog:",
+		"jsdom-testing-mocks": "^1.17.0",
+		"react-hook-form": "catalog:",
+		"tailwindcss": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

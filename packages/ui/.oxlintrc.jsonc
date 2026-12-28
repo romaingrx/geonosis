@@ -1,0 +1,152 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"extends": ["../../.oxlintrc.jsonc"],
+	"jsPlugins": ["./oxlint-plugins/tiers.ts"],
+	"rules": {
+		"ui-tiers/tiers": "error",
+		"ui-tiers/no-hooks-in-value": "error",
+		"no-restricted-imports": [
+			"error",
+			{
+				"paths": [
+					{
+						"name": "@tanstack/react-hotkeys",
+						"message": "Import via @geonosis/ui/commands instead. The TSH library is confined to src/commands/bridge.tsx, src/commands/shortcut-prefixes.ts and src/lib/shortcut-format.ts, so a swap of the hotkey library changes only these files.",
+					},
+					{
+						"name": "lucide-react",
+						"message": "Import icons from @geonosis/ui/icons instead. Aliased exports (SortIcon, PinIcon, CloseIcon, …) keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if the icon you need isn't there yet. Raw lucide-react is only allowed inside src/icons/** (where the aliases are declared) and src/ui/** (shadcn-generated primitives that may be regenerated).",
+					},
+				],
+				"patterns": [
+					{
+						"group": ["**/ui/sheet"],
+						"message": "Compose <AppSheet> (src/components/app-sheet) instead — it owns the app's single sheet chrome: floating frame, header rhythm, pinned toolbar/footer, scrolling body. Dropping to the raw shadcn primitive forks that chrome and it drifts. Only components/app-sheet/ (AppSheet, and FullScreenSheet for a phone) and components/sidebar/sidebar.tsx (mobile drawer — needs the unopinionated shape) may import it.",
+					},
+				],
+			},
+		],
+	},
+	"overrides": [
+		{
+			// NoValue owns the placeholder glyph.
+			"files": ["src/value/no-value.tsx"],
+			"rules": { "composition/no-fake-empty-value": "off" },
+		},
+		{
+			// The type scale lives in the recipes, and Heading renders the
+			// heading tags.
+			"files": ["src/lib/typography.ts", "src/ui/heading.tsx"],
+			"rules": { "composition/no-raw-typography": "off" },
+		},
+		{
+			// These shadcn registry files size the chrome of their own
+			// controls as upstream does, so a regeneration does not drift. A
+			// registry file that is not listed here sets type through the
+			// recipes.
+			"files": [
+				"src/ui/alert.tsx",
+				"src/ui/avatar.tsx",
+				"src/ui/badge.tsx",
+				"src/ui/breadcrumb.tsx",
+				"src/ui/button.tsx",
+				"src/ui/calendar.tsx",
+				"src/ui/combobox.tsx",
+				"src/ui/context-menu.tsx",
+				"src/ui/dropdown-menu.tsx",
+				"src/ui/input-group.tsx",
+				"src/ui/input.tsx",
+				"src/ui/kbd.tsx",
+				"src/ui/label.tsx",
+				"src/ui/popover.tsx",
+				"src/ui/select.tsx",
+				"src/ui/spinner.tsx",
+				"src/ui/table.tsx",
+				"src/ui/tabs.tsx",
+				"src/ui/textarea.tsx",
+				"src/ui/toggle.tsx",
+				"src/ui/tooltip.tsx",
+			],
+			"rules": { "composition/no-raw-typography": "off" },
+		},
+		{
+			// The date formatters.
+			"files": [
+				"src/lib/date.ts",
+				"src/lib/timezone.ts",
+				"src/components/date-picker/date-text.ts",
+			],
+			"rules": { "composition/no-local-date-format": "off" },
+		},
+		{
+			// The named hooks wrap the effects. The registry calendar stays as
+			// shadcn writes it.
+			"files": ["src/hooks/**", "src/ui/calendar.tsx"],
+			"rules": { "effects/no-direct-effect": "off" },
+		},
+		// `src/ui/` is the shadcn registry — regeneratable vendored code. Do
+		// not fork it to satisfy the complexity gate; hand-written code keeps
+		// the strict limit.
+		{
+			"files": ["src/ui/**"],
+			"rules": { "complexity": ["error", { "max": 25 }] },
+		},
+		{
+			"files": [
+				"src/commands/bridge.tsx",
+				"src/commands/shortcut-prefixes.ts",
+				"src/lib/shortcut-format.ts",
+				"src/components/app-sheet/**",
+			],
+			"rules": { "no-restricted-imports": "off" },
+		},
+		{
+			// src/icons/** declares the icon aliases, and src/ui/**
+			// holds shadcn primitives that stay regenerable. The promoted
+			// sidebar composite keeps its registry-era freedoms: raw
+			// lucide-react and the raw sheet (mobile drawer). None of them
+			// may reach a workspace package. An override replaces the whole
+			// rule option, so this states the narrower wall in full.
+			"files": [
+				"src/icons/**",
+				"src/ui/**",
+				"src/components/sidebar/sidebar.tsx",
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@tanstack/react-hotkeys",
+								"message": "Import via @geonosis/ui/commands instead.",
+							},
+						],
+						"patterns": [
+							{
+								"group": [
+									"@geonosis/api",
+									"@geonosis/api/**",
+									"@geonosis/logic",
+									"@geonosis/logic/**",
+									"@geonosis/web",
+									"@geonosis/web/**",
+								],
+								"message": "@geonosis/ui must not depend on workspace packages or on any app.",
+							},
+						],
+					},
+				],
+			},
+		},
+		{
+			"files": ["src/lib/clipboard.ts"],
+			"rules": { "no-restricted-properties": "off" },
+		},
+		{
+			// The shadcn registry files keep the upstream spacing.
+			"files": ["src/ui/**"],
+			"rules": { "design-tokens/no-arbitrary-spacing": "off" },
+		},
+	],
+}

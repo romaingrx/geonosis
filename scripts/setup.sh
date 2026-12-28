@@ -33,7 +33,7 @@ install() {
   touch "$stamp"
 }
 
-for program in cargo curl git jq tar; do
+for program in cargo curl git jq pnpm tar; do
   command -v "$program" >/dev/null || fail "install $program first"
 done
 
@@ -97,5 +97,6 @@ if ! errors=$("$bin/prek" install --quiet --allow-missing-config --prepare-hooks
   echo 'setup: no new hooks for this worktree, because they need git 2.54.' >&2
 fi
 cargo fetch --locked --quiet
+pnpm install --frozen-lockfile --silent
 
 echo 'setup ok'

@@ -1,0 +1,49 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"proseWrap": "preserve",
+	"useTabs": true,
+	"tabWidth": 4,
+	"endOfLine": "lf",
+	"sortImports": {
+		"partitionByNewline": true,
+		"newlinesBetween": false
+	},
+	"sortPackageJson": false,
+	"sortTailwindcss": {
+		"stylesheet": "./packages/ui/src/styles/globals.css",
+		"functions": ["cn", "cva"]
+	},
+	"overrides": [
+		{
+			"files": ["*.{yml,yaml}"],
+			"options": {
+				"useTabs": false,
+				"tabWidth": 2
+			}
+		},
+		{
+			"files": ["*.toml"],
+			"options": {
+				"useTabs": false,
+				"tabWidth": 4
+			}
+		},
+		{
+			"files": ["*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css}"],
+			"options": {
+				"tabWidth": 2,
+				"printWidth": 80
+			}
+		}
+	],
+	"ignorePatterns": [
+		"**/*.{md,toml,html}",
+		"/.agents",
+		"/.claude",
+		"/.github",
+		"/.sqlx",
+		"/crates",
+		"/docs",
+		"packages/i18n/src/locales"
+	]
+}

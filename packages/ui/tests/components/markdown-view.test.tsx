@@ -1,0 +1,131 @@
+import { MarkdownView } from "@geonosis/ui/components/markdown";
+import { render, screen } from "@testing-library/react";
+import { decodeHtmlEntities, Editor } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
+import { decodeEntities } from "../../src/components/markdown/marked";
+import { createMarkdownExtensions } from "../../src/components/markdown/schema";
+
+const paragraph = (text: string) => ({
+	type: "paragraph",
+	content: [{ type: "text", text }],
+});
+
+describe("MarkdownView", () => {
+	it("renders formatted text synchronously without mounting TipTap", () => {
+		render(
+			<MarkdownView
+				source={"Call **Dupont**\nthen *the group* with ~~old~~ `code`"}
+			/>,
+		);
+
+		expect(screen.getByText("Dupont").tagName).toBe("STRONG");
+		expect(screen.getByText("the group").tagName).toBe("EM");
+		expect(screen.getByText("old").tagName).toBe("S");
+		expect(screen.getByText("code").tagName).toBe("CODE");
+		expect(document.querySelector("br")).not.toBeNull();
+		expect(document.querySelector(".ProseMirror")).toBeNull();
+	});
+
+	it("renders headings, blockquotes, code blocks, and task lists", () => {
+		const source = [
+			"# Heading one",
+			"",
+			"> Quoted note",
+			"",
+			"```",
+			"const x = 1;",
+			"```",
+			"",
+			"- [x] Done item",
+			"- [ ] Open item",
+		].join("\n");
+		render(<MarkdownView source={source} />);
+
+		expect(
+			screen.getByRole("heading", { level: 1, name: "Heading one" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Quoted note").closest("blockquote"),
+		).not.toBeNull();
+		expect(screen.getByText("const x = 1;").closest("pre")).not.toBeNull();
+		const checkboxes = screen.getAllByRole("checkbox");
+		expect(checkboxes).toHaveLength(2);
+		expect(checkboxes[0]).toBeChecked();
+		expect(checkboxes[1]).not.toBeChecked();
+	});
+
+	it("shows the characters and the blank lines that the editor writes as entities", () => {
+		const editor = new Editor({ extensions: createMarkdownExtensions() });
+		const text = "Dupont & Fils, < 5 km, > 3 h, &lt;";
+		editor.commands.setContent({
+			type: "doc",
+			content: [
+				paragraph(text),
+				{ type: "paragraph" },
+				paragraph("b"),
+				{ type: "paragraph" },
+				{ type: "paragraph" },
+				{
+					type: "codeBlock",
+					content: [{ type: "text", text: "a &amp; b" }],
+				},
+			],
+		});
+		const markdown = editor.getMarkdown();
+		editor.commands.setContent(markdown, { contentType: "markdown" });
+		const paragraphs = editor
+			.getJSON()
+			.content.filter((node) => node.type === "paragraph");
+		editor.destroy();
+
+		const { container } = render(<MarkdownView source={markdown} />);
+
+		expect(screen.getByText(text).tagName).toBe("P");
+		expect(screen.queryByText("&nbsp;")).not.toBeInTheDocument();
+		expect(screen.getByText("a &amp; b").tagName).toBe("CODE");
+		expect(container.querySelectorAll("p")).toHaveLength(5);
+		expect(paragraphs).toHaveLength(5);
+	});
+
+	it("decodes entities as the editor does", () => {
+		const c1Range = Array.from(
+			{ length: 32 },
+			(_, index) => `&#${128 + index};`,
+		);
+		const text = `&amp;lt; &lt;&gt;&quot;&amp; &#65;&#x42;&#X43; &#0; &#xD800; &#1114112; &nbsp; &copy; ${c1Range.join("")}`;
+
+		expect(decodeEntities(text)).toBe(decodeHtmlEntities(text));
+	});
+
+	it("opens allowed links in a new tab and keeps disallowed URLs as raw text", () => {
+		render(
+			<MarkdownView
+				source={
+					"Visit [Geonosis](https://example.com) and [bad](javascript:alert(1))"
+				}
+			/>,
+		);
+
+		const link = screen.getByRole("link", { name: "Geonosis" });
+		expect(link).toHaveAttribute("href", "https://example.com");
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveAttribute("rel", "noopener noreferrer nofollow");
+		expect(
+			screen.getByText(/\[bad\]\(javascript:alert\(1\)\)/),
+		).toBeInTheDocument();
+	});
+
+	it("shows raw HTML as text and loads nothing", () => {
+		const source = "<img src=x onerror=alert(1)>";
+		render(<MarkdownView source={source} />);
+
+		expect(screen.getByText(source)).toBeInTheDocument();
+		expect(document.querySelector("img")).toBeNull();
+	});
+
+	it("falls back to <NoValue /> for an empty source", () => {
+		const { container } = render(<MarkdownView source={""} />);
+
+		expect(container.textContent).toBe("—");
+	});
+});

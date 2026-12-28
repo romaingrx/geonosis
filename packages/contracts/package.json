@@ -1,0 +1,21 @@
+{
+	"name": "@geonosis/contracts",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./errors": "./src/errors/index.d.ts",
+		"./filters": "./src/filters/index.d.ts"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"typescript": "catalog:"
+	}
+}
