@@ -19,6 +19,7 @@
 
 ## Layout
 
+- Check the page against [the page rules](../../ui-design-system/references/page-rules.md).
 - Inspect narrow/wide viewports and both themes.
 - Inspect long titles, URLs, translated labels, and missing values.
 - Verify no unintended horizontal overflow or nested scrolling.

@@ -9,6 +9,11 @@ Read `packages/ui/AGENTS.md` before adding a shared component.
 Use existing Base UI primitives and semantic tokens.
 Search shared components and the current feature before creating a visual primitive.
 
+## Pages
+
+Read [the page rules](references/page-rules.md) before building or changing a page.
+They say where the accent and red may appear, and how a list, a phone page and an empty page look.
+
 ## Structure and presentation
 
 Keep primitives in `ui`, reusable composites in `components`, and page layouts in `patterns`.
@@ -30,14 +35,13 @@ Use one localized enum metadata map for repeated status or category presentation
 `theme.css` maps those values to the roles that components use.
 To change the identity, change only `brand.css`. The tests in `packages/ui/tests/styles/` check the contrast.
 
-- `primary` is the accent, for a text or a dot. `primary-fill` is the fill of the main button, with `primary-fill-foreground` on it.
+- `primary` is the accent, for a text or a dot that rule 5 of the page rules allows. `primary-fill` is the fill of the main button, with `primary-fill-foreground` on it.
 - `accent` is the fill of a hovered or selected row, not the accent color. On a `well` or `muted` fill, a hover is `track`.
 - `icon-muted` is for a quiet icon, never for a text.
-- `destructive` marks only what is refused or failed, always beside an icon or a word.
 - Done is a gray check. There is no success or warning color: add one when a screen needs it.
 - Checkboxes, switches and selected dates use the text color.
 - `shadow-float` is for floating windows only. Everything else has a border.
-- An icon is 16 px. A list row is `h-row`: 32 px, and 44 px on a phone.
+- An icon is 16 px. A list row is `h-row`, which grows on a phone.
 
 ## States
 
