@@ -6,7 +6,8 @@ repo = "builtin"
 hooks = [
   { id = "check-merge-conflict" },
   { id = "check-toml" },
-  { id = "check-yaml" },
+  # The pnpm lockfile holds two documents.
+  { id = "check-yaml", exclude = '^pnpm-lock\.yaml$' },
   { id = "end-of-file-fixer" },
   { id = "trailing-whitespace" },
 ]
@@ -42,4 +43,5 @@ hooks = [
   { id = "walls", name = "walls between crates", language = "system", entry = "scripts/check-walls.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
   { id = "tests", name = "place of the tests", language = "system", entry = "scripts/check-tests.sh", files = '^crates/', pass_filenames = false },
   { id = "lints", name = "workspace lints", language = "system", entry = "scripts/check-lints.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
+  { id = "oxfmt", name = "oxfmt", language = "system", entry = "pnpm exec oxfmt --check", types_or = ["ts", "tsx", "javascript", "css", "json", "yaml"], pass_filenames = false },
 ]

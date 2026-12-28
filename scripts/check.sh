@@ -9,6 +9,10 @@ for program in prek just cargo-nextest cargo-deny cargo-sqlx; do
     exit 1
   }
 done
+[[ -d node_modules ]] || {
+  echo "node_modules is missing. Run scripts/setup.sh first." >&2
+  exit 1
+}
 
 step() {
   echo "== $*"
@@ -28,5 +32,8 @@ step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --d
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
 step cargo deny --all-features --locked check
+step pnpm run check
+step scripts/check-licenses.sh
+step pnpm audit
 
 echo 'check ok'

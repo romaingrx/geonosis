@@ -1,0 +1,134 @@
+/* ============================================================
+ * Layer 1 — brand primitives.
+ * The visual identity in one file: the raw palette, the type and
+ * the radius. Components never read these; only theme.css may
+ * reference them. A new identity changes this file alone, with the
+ * font packages that globals.css imports.
+ * ============================================================ */
+:root {
+	--brand-font-sans:
+		"Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+	--brand-font-mono:
+		"Geist Mono Variable", "Geist Mono Fallback", ui-monospace, monospace;
+	--brand-radius: 0.25rem;
+	/* Chrome text is 13px, and the section and card title step is 15px */
+	--brand-text: 0.8125rem;
+	--brand-text-line-height: calc(18 / 13);
+	--brand-text-title: 0.9375rem;
+	--brand-text-title-line-height: calc(20 / 15);
+
+	/* Light neutrals */
+	--brand-paper: #ffffff;
+	--brand-panel: #f7f7f8;
+	--brand-hover: #f2f2f3;
+	--brand-border: #e8e8e9;
+	--brand-faint: #898c92;
+	--brand-muted: #686c73;
+	--brand-ink: #17181c;
+
+	/* Dark neutrals */
+	--brand-night: #101114;
+	--brand-night-panel: #16171b;
+	--brand-night-hover: #1c1d22;
+	--brand-night-border: #26272c;
+	--brand-night-faint: #6c6f77;
+	--brand-night-muted: #9b9ea6;
+	--brand-night-ink: #ececee;
+	--brand-night-on-solid: #16181c;
+
+	/* Iris — the only brand hue */
+	--brand-iris-text: #5138c2;
+	--brand-iris-ring: #6247d6;
+	--brand-iris-text-dark: #a794ff;
+	--brand-iris-ring-dark: #8a75f0;
+
+	/* Status cuts — Radix step 3 ground / step 11 text (light text
+	 * darkened one notch for 4.5:1) */
+	--brand-neutral-text: #5b5f66;
+	/* The neutral ground is the text at 8 %: a solid neutral vanishes on the
+	 * neutral hover, highlight, and popover fills. */
+	--brand-neutral-tint: color-mix(
+		in oklab,
+		var(--brand-neutral-text) 8%,
+		transparent
+	);
+	--brand-neutral-tint-dark: color-mix(
+		in oklab,
+		var(--brand-night-muted) 8%,
+		transparent
+	);
+	--brand-jade-text: #1d7760;
+	--brand-jade-tint: #e6f7ed;
+	--brand-jade-text-dark: #1fd8a4;
+	--brand-jade-tint-dark: #0f2e22;
+	--brand-gold-text: #9d5c00;
+	--brand-gold-tint: #fff7c2;
+	--brand-gold-text-dark: #e2a33c;
+	--brand-gold-tint-dark: #302008;
+	--brand-red-text: #ce2c31;
+	--brand-red-tint: #feebec;
+	--brand-red-text-dark: #ff9592;
+	--brand-red-tint-dark: #3b1219;
+	--brand-red-solid: #ce2c31;
+	--brand-red-solid-dark: #f0656c;
+	--brand-blue-text: #0b69bb;
+	--brand-blue-tint: #e6f4fe;
+	--brand-blue-text-dark: #70b8ff;
+	--brand-blue-tint-dark: #0d2847;
+
+	/* Tag cuts — the status-safe Radix 8, same recipe as the status cuts */
+	--brand-orange-text: #bc4800;
+	--brand-orange-tint: #ffefd6;
+	--brand-orange-text-dark: #ffa057;
+	--brand-orange-tint-dark: #331e0b;
+	--brand-brown-text: #815e46;
+	--brand-brown-tint: #f6eee7;
+	--brand-brown-text-dark: #dbb594;
+	--brand-brown-tint-dark: #28211d;
+	--brand-teal-text: #007d6c;
+	--brand-teal-tint: #e0f8f3;
+	--brand-teal-text-dark: #0bd8b6;
+	--brand-teal-tint-dark: #0d2d2a;
+	--brand-cyan-text: #0f7892;
+	--brand-cyan-tint: #def7f9;
+	--brand-cyan-text-dark: #4ccce6;
+	--brand-cyan-tint-dark: #082c36;
+	--brand-indigo-text: #3a5bc7;
+	--brand-indigo-tint: #edf2fe;
+	--brand-indigo-text-dark: #9eb1ff;
+	--brand-indigo-tint-dark: #182449;
+	--brand-violet-text: #6550b9;
+	--brand-violet-tint: #f4f0fe;
+	--brand-violet-text-dark: #baa7ff;
+	--brand-violet-tint-dark: #291f43;
+	--brand-plum-text: #953ea3;
+	--brand-plum-tint: #fbebfb;
+	--brand-plum-text-dark: #e796f3;
+	--brand-plum-tint-dark: #351a35;
+	--brand-pink-text: #c2298a;
+	--brand-pink-tint: #fee9f5;
+	--brand-pink-text-dark: #ff8dcc;
+	--brand-pink-tint-dark: #37172f;
+
+	/* Elevation — border-first; light shadows are ink-tinted */
+	--brand-shadow-rest-light: 0 1px 1px rgb(23 24 28 / 0.09);
+	--brand-shadow-float-light:
+		0 4px 16px -4px rgb(23 24 28 / 0.08), 0 1px 2px -1px rgb(23 24 28 / 0.04);
+	--brand-shadow-overlay-light:
+		0 16px 40px -8px rgb(23 24 28 / 0.14), 0 4px 12px -4px rgb(23 24 28 / 0.06);
+	--brand-shadow-rest-dark: 0 1px 2px rgb(0 0 0 / 0.25);
+	--brand-shadow-float-dark:
+		0 4px 16px -4px rgb(0 0 0 / 0.35), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+	--brand-shadow-overlay-dark:
+		0 16px 40px -8px rgb(0 0 0 / 0.5), 0 4px 12px -4px rgb(0 0 0 / 0.3);
+	--brand-scrim-light: rgb(23 24 28 / 0.45);
+	--brand-scrim-dark: rgb(0 0 0 / 0.6);
+	--brand-scrim-subtle-light: rgb(23 24 28 / 0.15);
+	--brand-scrim-subtle-dark: rgb(0 0 0 / 0.3);
+
+	/* Motion durations — micro/fast/medium/slow, exits one step faster */
+	--duration-micro: 100ms;
+	--duration-fast: 160ms;
+	--duration-medium: 240ms;
+	--duration-slow: 400ms;
+}

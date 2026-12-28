@@ -1,0 +1,36 @@
+{
+	"name": "@geonosis/i18n",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/index.ts",
+		"./activate": "./src/activate.ts",
+		"./detect": "./src/detect.ts",
+		"./locales/en.po": "./src/locales/en.po",
+		"./locales/fr.po": "./src/locales/fr.po"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"messages": "lingui extract --clean",
+		"messages:check": "lingui extract --clean && git diff --exit-code -- src/locales",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@lingui/core": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@lingui/cli": "catalog:",
+		"@lingui/format-po": "catalog:",
+		"jsdom": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

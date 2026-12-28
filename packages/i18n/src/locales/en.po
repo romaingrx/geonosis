@@ -1,0 +1,946 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-11 22:08+0200\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: \n"
+"X-Generator: @lingui/cli\n"
+
+#. placeholder {0}: state.length
+#: ../ui/src/data-table/filters/active-filters.tsx
+msgid "{0, plural, one {# active filter} other {# active filters}}"
+msgstr "{0, plural, one {# active filter} other {# active filters}}"
+
+#. placeholder {0}: Number(decimals)
+#: src/zod.ts
+msgid "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.} other {Enter a number with at most # decimals, such as 1234.56.}}"
+msgstr "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.} other {Enter a number with at most # decimals, such as 1234.56.}}"
+
+#. placeholder {0}: i18n._(THEMES[next].label)
+#: ../ui/src/components/theme/theme-toggle.tsx
+msgid "{0} mode"
+msgstr "{0} mode"
+
+#. placeholder {0}: field.label
+#: ../ui/src/data-table/filters/active-filters.tsx
+msgid "{0} operator"
+msgstr "{0} operator"
+
+#. placeholder {0}: field.label
+#: ../ui/src/data-table/filters/active-filters.tsx
+msgid "{0} value"
+msgstr "{0} value"
+
+#: ../ui/src/components/inline-edit/inline-edit.tsx
+msgid "{ariaLabel}: {shown}"
+msgstr "{ariaLabel}: {shown}"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "{columnLabel} options"
+msgstr "{columnLabel} options"
+
+#: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
+msgid "{count, plural, one {# selected} other {# selected}}"
+msgstr "{count, plural, one {# selected} other {# selected}}"
+
+#: ../ui/src/components/date-picker/date-time-picker.tsx
+#: ../ui/src/lib/calendar-day.ts
+msgid "{dayText}, {timeText}"
+msgstr "{dayText}, {timeText}"
+
+#: ../ui/src/data-table/core/data-table-pagination.tsx
+msgid "{from}–{to} of {total} {label}"
+msgstr "{from}–{to} of {total} {label}"
+
+#: ../ui/src/components/show-more/show-more-fields-button.tsx
+msgid "{hidden, plural, one {Show # more field} other {Show # more fields}}"
+msgstr "{hidden, plural, one {Show # more field} other {Show # more fields}}"
+
+#: ../ui/src/forms/composer.tsx
+msgid "{label}: {message}"
+msgstr "{label}: {message}"
+
+#: src/zod.ts
+msgid "{maximum, plural, one {Choose at most # value.} other {Choose at most # values.}}"
+msgstr "{maximum, plural, one {Choose at most # value.} other {Choose at most # values.}}"
+
+#: src/zod.ts
+msgid "{maximum, plural, one {Enter at most # character.} other {Enter at most # characters.}}"
+msgstr "{maximum, plural, one {Enter at most # character.} other {Enter at most # characters.}}"
+
+#: src/zod.ts
+msgid "{minimum, plural, one {Choose at least # value.} other {Choose at least # values.}}"
+msgstr "{minimum, plural, one {Choose at least # value.} other {Choose at least # values.}}"
+
+#: src/zod.ts
+msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
+msgstr "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
+
+#: ../ui/src/value/truncated-labels.tsx
+msgid "{shown} +{overflow} more"
+msgstr "{shown} +{overflow} more"
+
+#: ../ui/src/data-table/filters/filter-readout.tsx
+msgid "+{hidden} more"
+msgstr "+{hidden} more"
+
+#: ../ui/src/value/value-label.tsx
+msgid "+{overflow} more"
+msgstr "+{overflow} more"
+
+#: ../ui/src/data-table/filters/kinds/number.tsx
+msgid "="
+msgstr "="
+
+#: ../ui/src/commands/palette-dialog.tsx
+#: ../ui/src/commands/palette-hints.tsx
+#: ../ui/src/components/action-menu/action-sheet.tsx
+#: ../ui/src/data-table/core/row-actions-column.tsx
+msgid "Actions"
+msgstr "Actions"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Actions for {label}"
+msgstr "Actions for {label}"
+
+#: ../ui/src/data-table/filters/kinds/date-range.tsx
+msgid "after"
+msgstr "after"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Ascending"
+msgstr "Ascending"
+
+#: ../ui/src/commands/palette-hints.tsx
+msgid "Back"
+msgstr "Back"
+
+#: ../ui/src/data-table/filters/kinds/date-range.tsx
+msgid "before"
+msgstr "before"
+
+#: ../ui/src/data-table/filters/kinds/date-range.tsx
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "between"
+msgstr "between"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Block quote"
+msgstr "Block quote"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Bold"
+msgstr "Bold"
+
+#: ../ui/src/patterns/page-header/page-header.tsx
+#: ../ui/src/ui/breadcrumb.tsx
+msgid "Breadcrumb"
+msgstr "Breadcrumb"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Bulleted list"
+msgstr "Bulleted list"
+
+#: ../ui/src/components/confirm-dialog/confirm-provider.tsx
+#: ../ui/src/forms/form-dialog.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: ../logic/src/errors/display.ts
+msgid "Check your connection and try again. Your changes have not been sent."
+msgstr "Check your connection and try again. Your changes have not been sent."
+
+#: ../logic/src/errors/display.ts
+msgid "Check your input."
+msgstr "Check your input."
+
+#: ../ui/src/components/date-picker/day-panel.tsx
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+#: ../ui/src/data-table/filters/kinds/number.tsx
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "Clear"
+msgstr "Clear"
+
+#. placeholder {0}: field.label.toLowerCase()
+#: ../ui/src/data-table/filters/kinds/boolean.tsx
+#: ../ui/src/data-table/filters/kinds/date-range.tsx
+#: ../ui/src/data-table/filters/kinds/date.tsx
+#: ../ui/src/data-table/filters/kinds/text.tsx
+msgid "Clear {0}"
+msgstr "Clear {0}"
+
+#. placeholder {0}: field.label.toLowerCase()
+#. placeholder {1}: selected.length
+#: ../ui/src/data-table/filters/kinds/multi-option.tsx
+msgid "Clear {0} ({1})"
+msgstr "Clear {0} ({1})"
+
+#. placeholder {0}: field.label.toLowerCase()
+#: ../ui/src/data-table/filters/active-filters.tsx
+msgid "Clear {0} filter"
+msgstr "Clear {0} filter"
+
+#: ../ui/src/components/search-input/search-input.tsx
+msgid "Clear search"
+msgstr "Clear search"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Clear sort"
+msgstr "Clear sort"
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Click to collapse"
+msgstr "Click to collapse"
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Click to expand"
+msgstr "Click to expand"
+
+#: ../ui/src/commands/palette-hints.tsx
+#: ../ui/src/components/app-sheet/app-sheet.tsx
+#: ../ui/src/components/bottom-sheet/bottom-sheet-content.tsx
+#: ../ui/src/ui/dialog.tsx
+#: ../ui/src/ui/sheet.tsx
+msgid "Close"
+msgstr "Close"
+
+#: ../ui/src/data-table/filters/kinds/text.tsx
+msgid "contains"
+msgstr "contains"
+
+#: ../ui/src/components/confirm-dialog/confirm-provider.tsx
+msgid "Continue"
+msgstr "Continue"
+
+#: ../ui/src/lib/clipboard.ts
+msgid "Copied to clipboard."
+msgstr "Copied to clipboard."
+
+#: ../ui/src/components/copy-chip/copy-chip.tsx
+msgid "Copied."
+msgstr "Copied."
+
+#. placeholder {0}: label ?? value
+#: ../ui/src/components/copy-chip/copy-chip.tsx
+msgid "Copy {0}"
+msgstr "Copy {0}"
+
+#: ../ui/src/lib/clipboard.ts
+msgid "Could not copy to clipboard."
+msgstr "Could not copy to clipboard."
+
+#: ../ui/src/data-table/views/views-load-error.tsx
+msgid "Could not load views"
+msgstr "Could not load views"
+
+#: ../ui/src/components/file-fallback/file-fallback.tsx
+msgid "Could not open this document."
+msgstr "Could not open this document."
+
+#: ../ui/src/commands/groups.ts
+msgid "Create"
+msgstr "Create"
+
+#: ../ui/src/data-table/filters/filter-save-actions.tsx
+msgid "Create new view…"
+msgstr "Create new view…"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Current"
+msgstr "Current"
+
+#: ../ui/src/components/theme/theme.ts
+msgid "Dark"
+msgstr "Dark"
+
+#: ../ui/src/components/date-picker/date-picker.tsx
+#: ../ui/src/components/date-picker/day-panel.tsx
+msgid "Date"
+msgstr "Date"
+
+#: ../ui/src/components/date-picker/date-time-picker.tsx
+msgid "Date and time"
+msgstr "Date and time"
+
+#: ../ui/src/data-table/filters/kinds/week-switcher.tsx
+msgid "Day of the week"
+msgstr "Day of the week"
+
+#: ../ui/src/components/date-picker/date-text.ts
+msgctxt "date field pattern"
+msgid "dd"
+msgstr "dd"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Default"
+msgstr "Default"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Descending"
+msgstr "Descending"
+
+#: ../ui/src/forms/form-navigation-guard.tsx
+msgid "Discard"
+msgstr "Discard"
+
+#: ../ui/src/forms/form-navigation-guard.tsx
+msgid "Discard changes?"
+msgstr "Discard changes?"
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Displays the mobile sidebar."
+msgstr "Displays the mobile sidebar."
+
+#: ../ui/src/components/file-fallback/file-fallback.tsx
+msgid "Download"
+msgstr "Download"
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Drag or click to expand"
+msgstr "Drag or click to expand"
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Drag to resize, click to collapse"
+msgstr "Drag to resize, click to collapse"
+
+#: ../ui/src/components/date-picker/day-panel.tsx
+msgid "Enter a date as {pattern}."
+msgstr "Enter a date as {pattern}."
+
+#: src/zod.ts
+msgid "Enter a number of at least {minimum}."
+msgstr "Enter a number of at least {minimum}."
+
+#: src/zod.ts
+msgid "Enter a number of at most {maximum}."
+msgstr "Enter a number of at most {maximum}."
+
+#: ../ui/src/components/date-picker/date-time-picker.tsx
+msgid "Enter a time such as {example}."
+msgstr "Enter a time such as {example}."
+
+#: src/zod.ts
+msgid "Enter a valid email address."
+msgstr "Enter a valid email address."
+
+#: src/zod.ts
+msgid "Enter a valid value."
+msgstr "Enter a valid value."
+
+#: src/zod.ts
+msgid "Enter a whole number."
+msgstr "Enter a whole number."
+
+#: ../ui/src/data-table/filters/kinds/number.tsx
+msgid "exact value"
+msgstr "exact value"
+
+#: ../ui/src/commands/chrome-commands.ts
+msgid "Exit input"
+msgstr "Exit input"
+
+#: ../ui/src/data-table/filters/active-filters.tsx
+#: ../ui/src/data-table/filters/data-table-filter.tsx
+#: ../ui/src/data-table/filters/field-picker.tsx
+msgid "Filter"
+msgstr "Filter"
+
+#. placeholder {0}: field.label.toLowerCase()
+#. placeholder {0}: label.toLowerCase()
+#: ../ui/src/data-table/filters/kinds/option-combobox.tsx
+#: ../ui/src/data-table/filters/kinds/text.tsx
+msgid "Filter {0}…"
+msgstr "Filter {0}…"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "Filter the table, then save it as a view."
+msgstr "Filter the table, then save it as a view."
+
+#: ../ui/src/data-table/filters/field-picker.tsx
+msgid "Filter…"
+msgstr "Filter…"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "Find view"
+msgstr "Find view"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "Find view…"
+msgstr "Find view…"
+
+#: ../ui/src/commands/groups.ts
+msgid "Focus"
+msgstr "Focus"
+
+#: ../ui/src/commands/groups.ts
+msgid "General"
+msgstr "General"
+
+#: ../ui/src/commands/groups.ts
+msgid "Go to"
+msgstr "Go to"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Group by"
+msgstr "Group by"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Heading 1"
+msgstr "Heading 1"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Heading 2"
+msgstr "Heading 2"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Heading 3"
+msgstr "Heading 3"
+
+#: ../ui/src/commands/groups.ts
+msgid "Help"
+msgstr "Help"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Hide all"
+msgstr "Hide all"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Hide all in {label}"
+msgstr "Hide all in {label}"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "Hide column"
+msgstr "Hide column"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Inline code"
+msgstr "Inline code"
+
+#: ../ui/src/data-table/filters/kinds/boolean.tsx
+#: ../ui/src/data-table/filters/kinds/date-range.tsx
+#: ../ui/src/data-table/filters/kinds/date.tsx
+msgid "is"
+msgstr "is"
+
+#: ../ui/src/data-table/filters/kinds/multi-option.tsx
+msgid "is any of"
+msgstr "is any of"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Italic"
+msgstr "Italic"
+
+#: ../ui/src/data-table/core/data-table-pagination.tsx
+msgid "items"
+msgstr "items"
+
+#: ../ui/src/lib/date.ts
+msgid "just now"
+msgstr "just now"
+
+#: ../ui/src/forms/form-navigation-guard.tsx
+msgid "Keep editing"
+msgstr "Keep editing"
+
+#: ../ui/src/commands/shortcuts-sheet.tsx
+msgid "Keyboard shortcuts"
+msgstr "Keyboard shortcuts"
+
+#: ../ui/src/commands/groups.ts
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Layout"
+msgstr "Layout"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "Left"
+msgstr "Left"
+
+#: ../ui/src/components/theme/theme.ts
+msgid "Light"
+msgstr "Light"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "List"
+msgstr "List"
+
+#: ../ui/src/components/load-more/load-more-button.tsx
+msgid "Load more"
+msgstr "Load more"
+
+#: ../ui/src/ui/spinner.tsx
+msgid "Loading"
+msgstr "Loading"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Loading actions…"
+msgstr "Loading actions…"
+
+#: ../ui/src/data-table/filters/kinds/option-combobox.tsx
+msgid "Loading…"
+msgstr "Loading…"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Locked"
+msgstr "Locked"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Map"
+msgstr "Map"
+
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "Maximum"
+msgstr "Maximum"
+
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "Min must be ≤ Max."
+msgstr "Min must be ≤ Max."
+
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "Minimum"
+msgstr "Minimum"
+
+#: ../ui/src/components/date-picker/date-text.ts
+msgctxt "date field pattern"
+msgid "mm"
+msgstr "mm"
+
+#: ../ui/src/ui/breadcrumb.tsx
+msgid "More"
+msgstr "More"
+
+#: ../ui/src/commands/palette-hints.tsx
+msgid "Move"
+msgstr "Move"
+
+#: ../ui/src/data-table/views/view-tabs.tsx
+msgid "New view"
+msgstr "New view"
+
+#: ../ui/src/data-table/core/data-table-pagination.tsx
+msgid "Next page"
+msgstr "Next page"
+
+#: ../ui/src/data-table/filters/kinds/week-switcher.tsx
+msgid "Next week"
+msgstr "Next week"
+
+#: ../ui/src/components/segmented-control/bool-segmented-control.tsx
+#: ../ui/src/data-table/filters/kinds/boolean.tsx
+#: ../ui/src/value/bool-value.tsx
+msgid "No"
+msgstr "No"
+
+#: ../ui/src/patterns/empty-state/empty-state.tsx
+msgid "No {resourceLabel} found"
+msgstr "No {resourceLabel} found"
+
+#: ../ui/src/data-table/filters/field-picker.tsx
+msgid "No filters match."
+msgstr "No filters match."
+
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "no lower bound"
+msgstr "no lower bound"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "No matching column."
+msgstr "No matching column."
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "No matching field."
+msgstr "No matching field."
+
+#: ../ui/src/data-table/filters/kinds/option-combobox.tsx
+msgid "No options match."
+msgstr "No options match."
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "No results"
+msgstr "No results"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "No results for “{query}”"
+msgstr "No results for “{query}”"
+
+#: ../ui/src/patterns/empty-state/empty-state.tsx
+msgid "No results found"
+msgstr "No results found"
+
+#: ../ui/src/components/combobox/combobox.tsx
+msgid "No results."
+msgstr "No results."
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "No saved views yet"
+msgstr "No saved views yet"
+
+#: ../ui/src/commands/shortcuts-sheet.tsx
+msgid "No shortcuts available in the current context."
+msgstr "No shortcuts available in the current context."
+
+#: ../ui/src/commands/shortcuts-sheet.tsx
+msgid "No shortcuts match “{query}”."
+msgstr "No shortcuts match “{query}”."
+
+#: ../ui/src/data-table/filters/kinds/range.tsx
+msgid "no upper bound"
+msgstr "no upper bound"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "No views match."
+msgstr "No views match."
+
+#: ../ui/src/patterns/section/section-header.tsx
+msgid "None"
+msgstr "None"
+
+#: ../ui/src/components/save-status/save-status.tsx
+msgid "Not saved"
+msgstr "Not saved"
+
+#: ../ui/src/patterns/empty-state/empty-state.tsx
+msgid "Nothing matches “{query}”. Try a different search."
+msgstr "Nothing matches “{query}”. Try a different search."
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Numbered list"
+msgstr "Numbered list"
+
+#: ../ui/src/components/file-fallback/partial-file-note.tsx
+msgid "Only the start of this file shows. Download the file to see all of it."
+msgstr "Only the start of this file shows. Download the file to see all of it."
+
+#. placeholder {0}: item.name
+#: ../ui/src/data-table/views/view-tabs.tsx
+msgid "Open {0}"
+msgstr "Open {0}"
+
+#: ../ui/src/data-table/views/view-tabs.tsx
+msgid "Open {allLabel}"
+msgstr "Open {allLabel}"
+
+#: ../ui/src/components/action-menu/action-menu.tsx
+msgid "Open menu"
+msgstr "Open menu"
+
+#: ../ui/src/commands/shortcuts-sheet.tsx
+msgctxt "keyboard shortcut alternatives"
+msgid "or"
+msgstr "or"
+
+#: ../ui/src/commands/palette-hints.tsx
+msgid "Pick"
+msgstr "Pick"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "Pin"
+msgstr "Pin"
+
+#: ../ui/src/data-table/core/data-table-pagination.tsx
+msgid "Previous page"
+msgstr "Previous page"
+
+#: ../ui/src/data-table/filters/kinds/week-switcher.tsx
+msgid "Previous week"
+msgstr "Previous week"
+
+#: ../ui/src/components/stepper/stepper.tsx
+msgid "Progress"
+msgstr "Progress"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Properties"
+msgstr "Properties"
+
+#: ../ui/src/lib/calendar-day.ts
+msgid "Q{quarter} {year}"
+msgstr "Q{quarter} {year}"
+
+#: ../ui/src/components/record-stepper/record-stepper.tsx
+msgid "Record {position} of {total}"
+msgstr "Record {position} of {total}"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Records"
+msgstr "Records"
+
+#: ../ui/src/data-table/views/views-load-error.tsx
+msgid "Reload the page to open this view."
+msgstr "Reload the page to open this view."
+
+#. placeholder {0}: error.status
+#: ../logic/src/errors/display.ts
+msgid "Request failed (HTTP {0})."
+msgstr "Request failed (HTTP {0})."
+
+#: ../ui/src/commands/components.tsx
+#: ../ui/src/data-table/views/views-load-error.tsx
+#: ../ui/src/patterns/query-error/query-error.tsx
+msgid "Retry"
+msgstr "Retry"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "Right"
+msgstr "Right"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Rows per page"
+msgstr "Rows per page"
+
+#: ../ui/src/data-table/filters/filter-save-actions.tsx
+msgid "Save"
+msgstr "Save"
+
+#: ../ui/src/data-table/filters/filter-save-actions.tsx
+msgid "Save to this view"
+msgstr "Save to this view"
+
+#: ../ui/src/components/save-status/save-status.tsx
+msgid "Saved"
+msgstr "Saved"
+
+#: ../ui/src/data-table/views/view-tabs.tsx
+msgid "Saved views"
+msgstr "Saved views"
+
+#: ../ui/src/components/save-status/save-status.tsx
+msgid "Saving…"
+msgstr "Saving…"
+
+#: ../ui/src/commands/chrome-commands.ts
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Search"
+msgstr "Search"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Search actions…"
+msgstr "Search actions…"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Search columns"
+msgstr "Search columns"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Search columns…"
+msgstr "Search columns…"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Search field…"
+msgstr "Search field…"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Search records…"
+msgstr "Search records…"
+
+#: ../ui/src/commands/shortcuts-sheet.tsx
+msgid "Search shortcuts"
+msgstr "Search shortcuts"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Search sort fields"
+msgstr "Search sort fields"
+
+#: ../ui/src/components/combobox/combobox.tsx
+#: ../ui/src/components/search-input/search-input.tsx
+msgid "Search…"
+msgstr "Search…"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Searching records…"
+msgstr "Searching records…"
+
+#: ../ui/src/components/combobox/combobox.tsx
+msgid "Searching…"
+msgstr "Searching…"
+
+#: ../ui/src/commands/palette-hints.tsx
+msgid "Select"
+msgstr "Select"
+
+#: ../ui/src/data-table/highlight/selection-checkbox.tsx
+msgid "Select {title}"
+msgstr "Select {title}"
+
+#: ../ui/src/data-table/highlight/selection-checkbox.tsx
+msgid "Select row"
+msgstr "Select row"
+
+#: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
+msgid "Selection"
+msgstr "Selection"
+
+#: ../logic/src/errors/display.ts
+msgid "Service temporarily unavailable."
+msgstr "Service temporarily unavailable."
+
+#: ../ui/src/commands/chrome-commands.ts
+msgid "Shortcuts"
+msgstr "Shortcuts"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Show all"
+msgstr "Show all"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Show all in {label}"
+msgstr "Show all in {label}"
+
+#: ../ui/src/components/show-more/show-more-fields-button.tsx
+msgid "Show fewer fields"
+msgstr "Show fewer fields"
+
+#: ../ui/src/patterns/partial-list-note/partial-list-note.tsx
+msgid "Showing {shown} of {total}."
+msgstr "Showing {shown} of {total}."
+
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Sidebar"
+msgstr "Sidebar"
+
+#: ../logic/src/errors/display.ts
+msgid "Sign in again to continue."
+msgstr "Sign in again to continue."
+
+#: ../ui/src/components/skip-link/skip-link.tsx
+msgid "Skip to content"
+msgstr "Skip to content"
+
+#: ../logic/src/errors/display.ts
+#: ../ui/src/lib/errors.ts
+msgid "Something went wrong."
+msgstr "Something went wrong."
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Sort by"
+msgstr "Sort by"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Strikethrough"
+msgstr "Strikethrough"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Switch to ascending"
+msgstr "Switch to ascending"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "Switch to descending"
+msgstr "Switch to descending"
+
+#: ../ui/src/components/theme/theme.ts
+msgid "System"
+msgstr "System"
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "The record search failed. Type again to retry."
+msgstr "The record search failed. Type again to retry."
+
+#: ../ui/src/components/theme/theme-submenu.tsx
+msgid "Theme"
+msgstr "Theme"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "this column"
+msgstr "this column"
+
+#: src/zod.ts
+msgid "This field is required."
+msgstr "This field is required."
+
+#: ../ui/src/components/date-picker/date-time-picker.tsx
+msgid "Time"
+msgstr "Time"
+
+#: ../ui/src/commands/chrome-commands.ts
+#: ../ui/src/components/sidebar/sidebar.tsx
+msgid "Toggle sidebar"
+msgstr "Toggle sidebar"
+
+#: ../ui/src/patterns/empty-state/empty-state.tsx
+msgid "Try a different search or clear your filters."
+msgstr "Try a different search or clear your filters."
+
+#: ../logic/src/errors/display.ts
+msgid "Try again in a moment."
+msgstr "Try again in a moment."
+
+#: ../ui/src/commands/palette-dialog.tsx
+msgid "Type a command or search…"
+msgstr "Type a command or search…"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Underline"
+msgstr "Underline"
+
+#: ../ui/src/forms/field-suggestions.tsx
+msgid "Undo"
+msgstr "Undo"
+
+#: ../ui/src/components/segmented-control/bool-segmented-control.tsx
+msgid "Unknown"
+msgstr "Unknown"
+
+#: ../ui/src/data-table/core/data-table-column-header.tsx
+msgid "Unpin"
+msgstr "Unpin"
+
+#: ../ui/src/components/save-status/save-status.tsx
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+#: ../ui/src/forms/field-suggestions.tsx
+msgid "Use them"
+msgstr "Use them"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "View actions"
+msgstr "View actions"
+
+#: ../ui/src/data-table/views/view-settings-popover.tsx
+msgid "View settings"
+msgstr "View settings"
+
+#: ../ui/src/data-table/views/view-switcher.tsx
+msgid "Views"
+msgstr "Views"
+
+#: ../logic/src/errors/display.ts
+msgid "We hit an unexpected problem."
+msgstr "We hit an unexpected problem."
+
+#: ../ui/src/components/app-sheet/app-sheet.tsx
+msgid "Wide panel"
+msgstr "Wide panel"
+
+#: ../ui/src/components/segmented-control/bool-segmented-control.tsx
+#: ../ui/src/data-table/filters/kinds/boolean.tsx
+#: ../ui/src/value/bool-value.tsx
+msgid "Yes"
+msgstr "Yes"
+
+#: ../logic/src/errors/display.ts
+msgid "You appear to be offline."
+msgstr "You appear to be offline."
+
+#: ../ui/src/forms/form-navigation-guard.tsx
+msgid "You’ll lose anything you’ve entered in this form."
+msgstr "You’ll lose anything you’ve entered in this form."
+
+#: ../logic/src/errors/display.ts
+msgid "Your session ended."
+msgstr "Your session ended."
+
+#: ../ui/src/components/date-picker/date-text.ts
+msgctxt "date field pattern"
+msgid "yyyy"
+msgstr "yyyy"
