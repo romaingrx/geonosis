@@ -63,6 +63,7 @@ export function useAutosave<T>({
 	const [failure, setFailure] = useState<Failure<T> | null>(null);
 	const lastSaved = useRef(value);
 	const cancelled = useRef<{ value: T } | null>(null);
+	const attempted = useRef(value);
 	const running = useRef<Promise<void> | null>(null);
 	/** The value that a flush asks to save, until a save takes it or a newer one. */
 	const flushed = useRef<{ value: T } | null>(null);
@@ -92,6 +93,7 @@ export function useAutosave<T>({
 				!Object.is(next, cancelled.current?.value)
 			) {
 				const pendingValue = next;
+				attempted.current = pendingValue;
 				setHandled(pendingValue);
 				// oxlint-disable-next-line no-await-in-loop -- each save must finish before the next value saves, in order.
 				await latest.current.save(pendingValue).catch((error: unknown) => {
@@ -144,8 +146,16 @@ export function useAutosave<T>({
 		return () => clearTimeout(id);
 	}, [value, pending, delay, start]);
 	useUnmountEffect(() => {
-		// No component is left to show the failure.
-		if (pending) start().catch(() => undefined);
+		const last = pending ? start() : running.current;
+		last
+			// No timer is left to save a change that came during the failed save.
+			?.catch(() =>
+				Object.is(latest.current.value, attempted.current)
+					? undefined
+					: start(),
+			)
+			// No component is left to show the failure.
+			.catch(() => undefined);
 	});
 
 	if (saving) return { status: "saving", flush, cancel };

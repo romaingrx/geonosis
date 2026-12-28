@@ -338,6 +338,51 @@ describe("useAutosave", () => {
 		expect(save.mock.calls).toEqual([["last"]]);
 	});
 
+	it("saves a newer change once when it unmounts and the save in progress fails", async () => {
+		const { save, settle } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "a", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "b", enabled: true });
+
+		unmount();
+		await settle("reject");
+		expect(save.mock.calls).toEqual([["a"], ["b"]]);
+
+		await settle("reject");
+		await wait(DELAY * 2);
+		expect(save).toHaveBeenCalledTimes(2);
+	});
+
+	it("saves a flushed value when it unmounts and the save in progress fails", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender, unmount } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			result.current.flush().catch(() => undefined);
+		});
+		rerender({ value: "", enabled: false });
+
+		unmount();
+		await settle("reject");
+
+		expect(save.mock.calls).toEqual([["first"], ["flushed"]]);
+	});
+
+	it("does not save a failed value again when it unmounts during the save", async () => {
+		const { save, settle } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "a", enabled: true });
+		await wait(DELAY);
+
+		unmount();
+		await settle("reject");
+
+		expect(save.mock.calls).toEqual([["a"]]);
+	});
+
 	it.each(["held", "cancelled", "failed", "saved"])(
 		"saves nothing when it unmounts with a %s value",
 		async (state) => {
