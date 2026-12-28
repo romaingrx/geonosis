@@ -42,35 +42,39 @@ const FALLBACK_SIZE = {
 } as const;
 
 export type PersonAvatarSize = keyof typeof FALLBACK_SIZE;
-export type PersonKind = "person" | "company" | "application" | "service";
 
-export interface PersonAvatarProps extends Omit<
-	ComponentProps<typeof Avatar>,
-	"children" | "size"
-> {
+/** The initials of a person, a company or an application. */
+interface InitialsIdentity {
 	/** Two letters, from {@link personInitials} or from the server. An
 	 *  empty string shows a dot. */
 	initials: string;
-	/** A company and an application show a square. A service shows its
-	 *  `icon` in place of the initials and the image. */
-	kind?: PersonKind;
-	/** The icon of a service. */
-	icon?: IconLike;
+	/** A company and an application show a square. */
+	kind?: "person" | "company" | "application";
 	/** The URL of the photo. A 404 falls back to the initials. */
 	src?: string;
-	size?: PersonAvatarSize;
+	icon?: undefined;
+}
+
+/** A service shows its icon in place of the initials and the image. */
+interface ServiceIdentity {
+	kind: "service";
+	icon?: IconLike;
+	initials?: undefined;
+	src?: undefined;
 }
 
 /** The props that name the person of a `PersonAvatar`. */
-export type PersonIdentity = Pick<
-	PersonAvatarProps,
-	"initials" | "kind" | "icon" | "src"
->;
+export type PersonIdentity = InitialsIdentity | ServiceIdentity;
+export type PersonKind = NonNullable<PersonIdentity["kind"]>;
+
+export type PersonAvatarProps = PersonIdentity &
+	Omit<ComponentProps<typeof Avatar>, "children" | "size"> & {
+		size?: PersonAvatarSize;
+	};
 
 /**
- * The mark of a person or a company: a photo, or two initials on a tint
- * that the id fixes. Assistive technology skips it: each call site prints
- * the name next to it.
+ * The mark of a person or a company: a photo, or two initials. Assistive
+ * technology skips it: each call site prints the name next to it.
  */
 export function PersonAvatar({
 	initials,
@@ -81,7 +85,6 @@ export function PersonAvatar({
 	className,
 	...rest
 }: PersonAvatarProps) {
-	const image = kind === "service" ? undefined : src;
 	return (
 		<Avatar
 			aria-hidden="true"
@@ -89,9 +92,9 @@ export function PersonAvatar({
 			className={cn(personAvatarVariants({ size, kind }), className)}
 			{...rest}
 		>
-			{image ? <AvatarImage src={image} alt="" /> : null}
+			{src ? <AvatarImage src={src} alt="" /> : null}
 			<AvatarFallback
-				delay={image ? FALLBACK_DELAY_MS : undefined}
+				delay={src ? FALLBACK_DELAY_MS : undefined}
 				className={cn(
 					FALLBACK_SIZE[size],
 					kind === "service"
@@ -99,7 +102,13 @@ export function PersonAvatar({
 						: "bg-muted text-foreground",
 				)}
 			>
-				{kind === "service" ? <Icon aria-hidden /> : initials || UNNAMED}
+				{kind === "service" ? (
+					<Icon aria-hidden />
+				) : initials === "" ? (
+					UNNAMED
+				) : (
+					initials
+				)}
 			</AvatarFallback>
 		</Avatar>
 	);

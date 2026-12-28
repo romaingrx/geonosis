@@ -17,7 +17,7 @@ interface ChipText {
 	className?: string;
 }
 
-export interface PersonChipProps extends PersonIdentity, ChipText {}
+export type PersonChipProps = PersonIdentity & ChipText;
 
 interface ActorChipProps extends ChipText {
 	actor: ActorIdentity;

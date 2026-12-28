@@ -86,7 +86,6 @@ export function ActorAvatar({
 		case "system":
 			return (
 				<PersonAvatar
-					initials=""
 					kind="service"
 					icon={actor.icon}
 					size={size}
