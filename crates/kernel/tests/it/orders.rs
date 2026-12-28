@@ -9,7 +9,9 @@ use kernel::{
     ids::{PersonId, RunId},
     issues::IssueState,
     repos::{Change, Repo},
-    runs::{Cause, Job, Landing, Moment, NotAccepted, Outcome, Place, Purpose, Run, Status},
+    runs::{
+        Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
+    },
     steps::{Question, Seen, Step, World, claim, next_step},
 };
 use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
@@ -157,13 +159,21 @@ impl Model for Orders {
         vec![
             Property::<Self>::always(LOST_CLAIM, |_, state| !state.wrote_late),
             Property::<Self>::always(CHECKED_COMMIT, |_, state| {
-                state.every_landing_has_a_check(|_, _| true)
+                state
+                    .landed()
+                    .all(|(_, landing)| state.has_check(landing, |_| true))
             }),
             Property::<Self>::always(CHECKED_MAIN, |_, state| {
-                state.every_landing_has_a_check(|landing, change| {
-                    change.base.get(&landing.repo) == Some(&landing.base)
+                state.landed().all(|(_, landing)| {
+                    state.has_check(landing, |change| {
+                        change.base.get(&landing.repo) == Some(&landing.base)
+                    })
                 })
             }),
+            Property::<Self>::always(
+                "core sends only what was checked on the main of every repo",
+                |model, state| state.sends_what_was_checked(&model.rules),
+            ),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
             Property::<Self>::always("one worker builds at a time", |_, state| {
                 let is_building =
@@ -171,7 +181,7 @@ impl Model for Orders {
                 state.factory.issue.runs.iter().filter(is_building).count() <= 1
             }),
             Property::<Self>::always(
-                "a pause lets only live checks and reverts start",
+                "core decides to start only live checks and reverts while paused",
                 |model, state| {
                     !state.factory.issue.paused || state.starts_nothing_new(&model.rules)
                 },
@@ -187,7 +197,7 @@ impl Model for Orders {
                 },
             ),
             Property::<Self>::always(
-                "a closed issue is on main and passed its live check",
+                "a closed issue passed its live check after all of it landed",
                 |_, state| state.factory.issue.state != IssueState::Closed || state.is_live(),
             ),
             Property::<Self>::always("an issue never waits for nothing", |model, state| {
@@ -217,12 +227,15 @@ impl State {
         match (rules.next_step)(&self.factory.issue, &world) {
             Step::Wait => {}
             Step::Launch(id) => self.core = Core::Sending(id),
-            Step::Ask(Question::Help(gap)) => self.help(&gap),
+            // A person looks at the problem and lets the factory try again.
+            Step::Ask(Question::Help(Gap::Failed(id) | Gap::Stuck(id))) => {
+                self.factory.issue.retried.insert(id);
+            }
             step @ (Step::Start(_)
             | Step::MarkStarted(_)
             | Step::End(..)
             | Step::Remove(_)
-            | Step::Ask(Question::Approve { .. })
+            | Step::Ask(_)
             | Step::Advance(_)
             | Step::Back { .. }) => self.factory.carry_out(step),
         }
@@ -234,17 +247,6 @@ impl State {
             && !self.factory.world.seen.contains_key(&id)
         {
             self.factory.carry_out(Step::Launch(id));
-        }
-    }
-
-    /// A person looks at the problem and lets the factory try again.
-    fn help(&mut self, gap: &Gap) {
-        let issue = &mut self.factory.issue;
-        if let Gap::Failed(id) | Gap::Stuck(id) = gap {
-            issue.retried.insert(*id);
-        } else {
-            issue.failures = 0;
-            issue.returns = 0;
         }
     }
 
@@ -339,18 +341,46 @@ impl State {
         on_main
     }
 
+    /// The changes that passed the newest hidden checks of their time.
+    fn checked(&self) -> Vec<&Change> {
+        let mut newest = None;
+        let mut checked = Vec::new();
+        for run in &self.factory.issue.runs {
+            match (&run.job, &run.status) {
+                (_, Status::Ended(Outcome::Passed(Output::Checks(written)))) => {
+                    newest = Some(written);
+                }
+                (Job::Check { change, checks }, Status::Ended(Outcome::Passed(_)))
+                    if newest == Some(checks) =>
+                {
+                    checked.push(change);
+                }
+                _ => {}
+            }
+        }
+        checked
+    }
+
     /// A revert lands without a check, because a broken main cannot wait for one.
-    fn every_landing_has_a_check(&self, on_right_main: fn(&Landing, &Change) -> bool) -> bool {
-        self.landed()
-            .filter(|(_, landing)| landing.purpose != Purpose::Revert)
-            .all(|(_, landing)| {
-                self.factory.issue.runs.iter().any(|run| {
-                    matches!(&run.job, Job::Check { change, .. }
-                        if change.head.get(&landing.repo) == Some(&landing.head)
-                            && on_right_main(landing, change))
-                        && matches!(run.status, Status::Ended(Outcome::Passed(_)))
-                })
+    fn has_check(&self, landing: &Landing, is_right_main: impl Fn(&Change) -> bool) -> bool {
+        landing.purpose == Purpose::Revert
+            || self.checked().into_iter().any(|change| {
+                change.head.get(&landing.repo) == Some(&landing.head) && is_right_main(change)
             })
+    }
+
+    /// The code host guards only the repo that lands, so core has to compare the others.
+    fn sends_what_was_checked(&self, rules: &Rules) -> bool {
+        let Core::Looked(world) = &self.core else {
+            return true;
+        };
+        let Step::Launch(id) = (rules.next_step)(&self.factory.issue, world) else {
+            return true;
+        };
+        let run = self.factory.issue.run(id);
+        run.and_then(landing).is_none_or(|landing| {
+            self.has_check(landing, |change| change.base == world.main.commits)
+        })
     }
 
     fn nothing_lands_twice(&self) -> bool {
@@ -363,12 +393,13 @@ impl State {
 
     fn is_live(&self) -> bool {
         let Factory { issue, .. } = &self.factory;
+        let on_main = self.on_main();
         let is_checked = |run: &Run| {
             run.job == Job::LiveCheck
-                && run.attempt == Some(issue.attempt)
                 && matches!(run.status, Status::Ended(Outcome::Passed(_)))
+                && on_main.iter().all(|(landed, _)| landed.id < run.id)
         };
-        self.on_main().len() == issue.repos.len() && issue.runs.iter().any(is_checked)
+        on_main.len() == issue.repos.len() && issue.runs.iter().any(is_checked)
     }
 
     fn next_step(&self, rules: &Rules) -> Step {
@@ -407,7 +438,7 @@ impl State {
         let Factory { issue, world, .. } = &self.factory;
         issue.state != IssueState::Closed
             && !issue.paused
-            && !issue.runs.iter().any(Run::is_open)
+            && !self.at_work().any(Run::is_open)
             && self.next_step(rules) == Step::Wait
             && claim(issue, &world.main).is_err()
     }
@@ -471,10 +502,14 @@ fn finds(mistake: Rules, rule: &'static str) {
 
 #[test]
 fn a_lost_claim_that_still_writes_is_found() {
-    let hand_in = |run: &Run, _, _, outcome: &Outcome| {
-        let mut run = run.clone();
-        run.status = Status::Started;
-        run.accept(outcome)
+    let hand_in = |run: &Run, caller, now, outcome: &Outcome| {
+        if run.status == ended(Cause::TimedOut) {
+            let mut run = run.clone();
+            run.status = Status::Started;
+            run.accept(outcome)
+        } else {
+            run.hand_in(caller, now, outcome)
+        }
     };
     finds(Rules { hand_in, ..KERNEL }, LOST_CLAIM);
 }
@@ -531,7 +566,8 @@ fn a_check_on_an_old_main_is_found() {
 
 #[test]
 fn a_merge_repeated_after_a_restart_is_found() {
-    // Core does not ask the code host about a landing that it has not marked as started.
+    // Core does not ask the code host about a landing that it has not marked as started. After
+    // a send it holds nothing in memory, so this is all that it knows after a restart too.
     let next_step = |issue: &Issue, world: &World| {
         let mut world = world.clone();
         for run in &issue.runs {
