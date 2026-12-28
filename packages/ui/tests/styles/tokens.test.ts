@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const STYLES = join(__dirname, "../../src/styles");
+const STYLES = join(import.meta.dirname, "../../src/styles");
 
 /** A stylesheet without its comments. */
 function read(file: string): string {
@@ -189,7 +189,7 @@ describe("the style files", () => {
 		"%s declares each color again where a color scheme starts",
 		(file) => {
 			const colors = [...read(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
-				([, , body = ""]) => /light-dark\(|--card:/.test(body),
+				(rule) => /light-dark\(|--card:/.test(rule[2] ?? ""),
 			);
 
 			expect(

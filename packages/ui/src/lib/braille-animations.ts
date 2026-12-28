@@ -129,7 +129,7 @@ function genPulse(): string[] {
 			const gridRow = g[row];
 			if (!gridRow) continue;
 			for (let col = 0; col < W; col++) {
-				const dist = Math.sqrt((col - cx) ** 2 + (row - cy) ** 2);
+				const dist = Math.hypot(col - cx, row - cy);
 				if (Math.abs(dist - r) < 0.9) gridRow[col] = true;
 			}
 		}

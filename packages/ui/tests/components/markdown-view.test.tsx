@@ -151,11 +151,7 @@ describe("MarkdownContent", () => {
 
 	it("opens allowed links in a new tab and keeps disallowed URLs as raw text", () => {
 		render(
-			<MarkdownContent
-				source={
-					"Visit [Geonosis](https://example.com) and [bad](javascript:alert(1))"
-				}
-			/>,
+			<MarkdownContent source="Visit [Geonosis](https://example.com) and [bad](javascript:alert(1))" />,
 		);
 
 		const link = screen.getByRole("link", { name: "Geonosis" });
@@ -201,7 +197,7 @@ describe("MarkdownView", () => {
 	});
 
 	it("falls back to <NoValue /> for an empty source", () => {
-		const { container } = render(<MarkdownView source={""} />);
+		const { container } = render(<MarkdownView source="" />);
 
 		expect(container.textContent).toBe("—");
 	});

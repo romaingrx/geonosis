@@ -9,7 +9,7 @@ const LETTER = /[\p{L}\p{N}]/u;
 export function personInitials(name: string): string {
 	const words = name
 		.split(/\s+/)
-		.map((word) => Array.from(word).filter((char) => LETTER.test(char)))
+		.map((word) => [...word].filter((char) => LETTER.test(char)))
 		.filter((letters) => letters.length > 0);
 	const [first, second] = words;
 	if (first === undefined) return "";

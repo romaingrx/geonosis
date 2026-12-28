@@ -3,6 +3,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 declare module "react" {
 	interface CSSProperties {
+		// oxlint-disable-next-line typescript/consistent-indexed-object-style -- only an index signature can add to the interface of React.
 		[variable: `--${string}`]: string | number | undefined;
 	}
 }

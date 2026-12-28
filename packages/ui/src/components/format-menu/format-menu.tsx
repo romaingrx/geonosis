@@ -133,7 +133,7 @@ export function FormatBubbleMenu({ editor, groups }: FormatBubbleMenuProps) {
 			className="flex items-center gap-0.5 rounded-md border bg-popover p-0.5 shadow-float"
 		>
 			{groups.map((group, index) => (
-				<Fragment key={group.join()}>
+				<Fragment key={group.join(",")}>
 					{index > 0 ? <ToolbarDivider /> : null}
 					{group.map((name) => (
 						<ToolButton

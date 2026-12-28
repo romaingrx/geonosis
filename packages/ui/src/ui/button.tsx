@@ -76,7 +76,8 @@ function Button({
 		/** Disable the scale-on-press feedback (useful inside animated lists). */
 		static?: boolean;
 	}) {
-	const focusableDisabled = loading || (focusableWhenDisabled && !!disabled);
+	const focusableDisabled =
+		loading || (focusableWhenDisabled && Boolean(disabled));
 	return useRender({
 		defaultTagName: "button",
 		render,

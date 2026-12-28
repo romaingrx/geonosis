@@ -30,7 +30,7 @@ function wrapInTag(inner: string, mark: string): string {
 
 /** Each character that is not a space, with its marks. */
 function describeText(text: string, marks: readonly string[]): string[] {
-	const names = [...new Set(marks)].toSorted().join();
+	const names = [...new Set(marks)].toSorted().join(",");
 	return Array.from(text.replaceAll(/\s/g, ""), (letter) => letter + names);
 }
 
@@ -58,7 +58,7 @@ function describeTokens(
 
 function parsesBack(markdown: string, nodes: readonly JSONContent[]): boolean {
 	const tokens = new PARSER.Lexer(PARSER.defaults).inlineTokens(markdown);
-	return describeTokens(tokens).join() === describeNodes(nodes).join();
+	return describeTokens(tokens).join(",") === describeNodes(nodes).join(",");
 }
 
 /**

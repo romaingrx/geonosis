@@ -109,6 +109,7 @@ export function InlineInput({
 			return;
 		}
 		let pending: string | null = next;
+		let focusTarget = refocus;
 		while (pending !== null) {
 			// oxlint-disable-next-line no-await-in-loop -- a queued draft saves only after the save before it ends.
 			const result = await commit(pending);
@@ -117,12 +118,12 @@ export function InlineInput({
 				return;
 			}
 			if (result === "saved") setCommitted(pending);
-			else if (mountedRef.current) refocus?.focus();
+			else if (mountedRef.current) focusTarget?.focus();
 			else onDiscard?.();
 			const queued = queuedRef.current;
 			queuedRef.current = null;
 			pending = queued === pending ? null : queued;
-			refocus = null;
+			focusTarget = null;
 		}
 	}
 

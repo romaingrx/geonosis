@@ -6,9 +6,9 @@ describe("MetaRow", () => {
 	it("shows the visible items in order, with a hidden dot between two", () => {
 		const { container } = render(
 			<MetaRow>
-				{"GEO-42"}
+				GEO-42
 				{null}
-				{"Open"}
+				Open
 			</MetaRow>,
 		);
 

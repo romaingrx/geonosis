@@ -1,4 +1,4 @@
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { ComboboxEmpty } from "../../ui/combobox";
 
 /** The "no match" row of a combobox or an autocomplete list. */

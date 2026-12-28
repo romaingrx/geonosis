@@ -188,5 +188,5 @@ export function instantAt(
 		timeZone === undefined
 			? new Date(...fields)
 			: new TZDate(...fields, timeZone);
-	return new Date(instant.getTime()).toISOString();
+	return new Date(instant).toISOString();
 }

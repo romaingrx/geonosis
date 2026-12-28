@@ -1,6 +1,6 @@
 import { flexRender } from "@tanstack/react-table";
 import type { Column, Header, RowData } from "@tanstack/react-table";
-import { type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";

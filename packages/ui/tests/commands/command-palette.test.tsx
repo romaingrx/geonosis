@@ -62,7 +62,9 @@ beforeEach(() => {
 	otherScope = declareScope(OTHER, ["other"]);
 });
 
-type Office = { id: number };
+interface Office {
+	id: number;
+}
 
 /** A toy command that asks for a typed value. */
 function moveSpec(onPick: (office: Office) => void = () => {}): CommandSpec {
@@ -221,7 +223,9 @@ const MEMBERS_FAILED: QueryErrorDisplay = {
 };
 
 /** A load that a retry cannot fix, as a 404 is. */
-class GoneError extends Error {}
+class GoneError extends Error {
+	override name = "GoneError";
+}
 
 function describeError(error: unknown): QueryErrorDisplay {
 	if (!(error instanceof Error)) throw error;
@@ -643,7 +647,11 @@ function Theme() {
 		})),
 		scope: catalog.global.id,
 	});
-	return <button onClick={() => setTheme("dark")}>Go dark</button>;
+	return (
+		<button type="button" onClick={() => setTheme("dark")}>
+			Go dark
+		</button>
+	);
 }
 
 function OpenOrganizations() {

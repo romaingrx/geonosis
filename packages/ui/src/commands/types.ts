@@ -36,7 +36,7 @@ export function declareScope(
 	chain: ReadonlyArray<string>,
 ): ScopeId {
 	const existing = SCOPE_CHAINS.get(id);
-	if (existing !== undefined && existing.join() !== chain.join()) {
+	if (existing !== undefined && existing.join(",") !== chain.join(",")) {
 		throw new Error(
 			`Scope "${id}" is declared twice, with different contexts.`,
 		);

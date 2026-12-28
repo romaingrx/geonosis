@@ -27,8 +27,8 @@ export function useInlineCommit(
 			await onSave(next);
 			setError(undefined);
 			result = "saved";
-		} catch (err) {
-			setError(extractErrorMessage(err));
+		} catch (error_) {
+			setError(extractErrorMessage(error_));
 			result = "refused";
 		}
 		savingRef.current = false;

@@ -24,11 +24,11 @@ export function heldResponse(): {
 	promise: Promise<Response>;
 	resolve: (response: Response) => void;
 } {
-	let resolve: (response: Response) => void = unresolved;
-	const promise = new Promise<Response>((settle) => {
-		resolve = settle;
+	let settle: (response: Response) => void = unresolved;
+	const promise = new Promise<Response>((resolve) => {
+		settle = resolve;
 	});
-	return { promise, resolve };
+	return { promise, resolve: settle };
 }
 
 export interface RequestCapture<TBody> {

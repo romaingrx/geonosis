@@ -85,7 +85,7 @@ describe("unwrapSdk", () => {
 		const error: unknown = await unwrapSdk(
 			answer(404, { error: body }),
 			z.string(),
-		).catch((thrown: unknown) => thrown);
+		).catch((error_: unknown) => error_);
 		expect(error).toBeInstanceOf(ApiError);
 		expect(error).toMatchObject({ status: 404, body, message: "Gone." });
 	});
