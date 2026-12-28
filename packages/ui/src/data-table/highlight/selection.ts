@@ -96,12 +96,11 @@ function keepItems(
 ): Selection | null {
 	const keep = (all: ReadonlySet<string>) =>
 		new Set([...all].filter((id) => keeps(id)));
-	const kept = keep(ids);
-	const keepsRange =
-		range !== null && kept.has(range.anchor) && kept.has(range.head);
+	// Not `kept.has`: a toggle that takes an item out leaves the anchor there.
+	const keepsRange = range !== null && keeps(range.anchor) && keeps(range.head);
 	return selected(
 		view,
-		kept,
+		keep(ids),
 		keepsRange ? { ...range, base: keep(range.base) } : null,
 	);
 }

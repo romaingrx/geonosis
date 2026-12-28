@@ -122,4 +122,18 @@ describe("the selection of a rendered list", () => {
 		rerender(<Probe data={ROWS} />);
 		expect(checkbox("A")).not.toBeChecked();
 	});
+
+	it("starts a Shift click from a row that the last click took out", async () => {
+		const user = userEvent.setup();
+		render(<Probe data={ROWS} />);
+		await user.click(checkbox("A"));
+		await user.click(checkbox("B"));
+		await user.click(checkbox("B"));
+
+		await user.keyboard("{Shift>}");
+		await user.click(checkbox("D"));
+		await user.keyboard("{/Shift}");
+
+		expect(selected()).toHaveTextContent("a,b,c,d");
+	});
 });
