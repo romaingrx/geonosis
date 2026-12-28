@@ -30,6 +30,8 @@ A3, A5, A6 and B0 to B7 have no issue yet.
 - Approval of the A2 and A4 merges.
 - Read access to `romaingrx/kamino` for the workers of A5 and A6.
 - An Anthropic API key, saved as an environment secret, for B5.
+- A clear yes before `geonosis` becomes public. He is open to it, with
+  protections and the AGPL-3.0 license.
 - An answer to each question below.
 
 ## Questions about the plan

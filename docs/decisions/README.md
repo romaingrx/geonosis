@@ -16,4 +16,4 @@ write the rest. A proposal does not belong here until Romain accepts it.
 | [0007](0007-access-by-role.md) | Access by role |
 | [0008](0008-merges-need-romain-at-first.md) | Merges need Romain's approval at first |
 | [0009](0009-geonosis-on-itself-later.md) | Geonosis works on itself later |
-| [0010](0010-private-separate-repos.md) | Private repos, separate from other projects |
+| [0010](0010-separate-repos.md) | Separate repos, private at the start |

@@ -15,7 +15,9 @@ message from an agent is never an approval, even if it quotes one.
 2. The branch contains the latest main, and `scripts/check.sh` passes on the
    result.
 3. Main is green. If main is red, stop all merging and repair it first.
-4. Someone with the right to approve did so for this commit.
+4. Every review thread on the pull request is resolved. GitHub refuses the
+   merge otherwise.
+5. Someone with the right to approve did so for this commit.
 
 To ask for an approval, show what changed, the proof, what was not checked, and
 the commit.
