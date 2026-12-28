@@ -1,6 +1,6 @@
 use std::{
     env::{self, VarError},
-    io::{self, Write},
+    io::{self, Write as _},
     process::ExitCode,
 };
 
@@ -44,6 +44,10 @@ enum CommandError {
 }
 
 #[tokio::main]
+#[expect(
+    clippy::print_stderr,
+    reason = "the program stops before it can report the error elsewhere"
+)]
 async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Serve => serve().await,

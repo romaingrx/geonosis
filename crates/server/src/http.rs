@@ -3,7 +3,7 @@ use std::error::Error;
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     extract::{
-        FromRequest, FromRequestParts,
+        self, FromRequest, FromRequestParts,
         rejection::{JsonRejection, PathRejection},
     },
     http::StatusCode,
@@ -24,7 +24,7 @@ impl<T: Serialize> IntoResponse for Json<T> {
 
 /// Like the one of axum, but a wrong path gives an [`ErrorBody`].
 #[derive(FromRequestParts)]
-#[from_request(via(axum::extract::Path), rejection(Failure))]
+#[from_request(via(extract::Path), rejection(Failure))]
 pub(crate) struct Path<T>(pub(crate) T);
 
 /// An error on its way to the caller.
@@ -33,6 +33,7 @@ pub(crate) struct Failure(ErrorBody);
 impl Failure {
     /// The caller gets the text of the error, except when the server failed. Then
     /// only the operator does.
+    #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
     pub(crate) fn new(code: ErrorCode, error: &dyn Error) -> Self {
         let message = if code == ErrorCode::Internal {
             eprintln!("{error}");

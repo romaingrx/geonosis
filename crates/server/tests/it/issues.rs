@@ -9,7 +9,7 @@ use axum::{
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 async fn send<T: DeserializeOwned>(pool: &PgPool, request: Request<Body>) -> (StatusCode, T) {
     let Ok(response) = server::app(pool.clone()).oneshot(request).await;
@@ -44,8 +44,9 @@ async fn a_created_issue_can_be_read_again(pool: PgPool) {
     assert_eq!(created.title, "Fold constants");
     assert_eq!(created.state, IssueState::Plan);
 
-    let (status, found): (_, Issue) = get(&pool, &format!("/api/issues/{}", created.number)).await;
-    assert_eq!(status, StatusCode::OK);
+    let (found_status, found): (_, Issue) =
+        get(&pool, &format!("/api/issues/{}", created.number)).await;
+    assert_eq!(found_status, StatusCode::OK);
     assert_eq!(found, created);
 }
 
@@ -95,13 +96,22 @@ async fn a_number_that_is_not_one_is_an_invalid_request(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_wrong_path_or_method_gets_an_error_body(pool: PgPool) {
-    let (status, error): (_, ErrorBody) = get(&pool, "/api/nothing").await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    assert_eq!(error.code, ErrorCode::UnknownPath);
-
-    let (status, error): (_, ErrorBody) = get(&pool, "/api/issues").await;
-    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
-    assert_eq!(error.code, ErrorCode::MethodNotAllowed);
+    for (path, wanted_status, wanted_code) in [
+        (
+            "/api/nothing",
+            StatusCode::NOT_FOUND,
+            ErrorCode::UnknownPath,
+        ),
+        (
+            "/api/issues",
+            StatusCode::METHOD_NOT_ALLOWED,
+            ErrorCode::MethodNotAllowed,
+        ),
+    ] {
+        let (status, error): (_, ErrorBody) = get(&pool, path).await;
+        assert_eq!(status, wanted_status);
+        assert_eq!(error.code, wanted_code);
+    }
 }
 
 #[sqlx::test]
