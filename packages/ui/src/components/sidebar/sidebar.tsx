@@ -64,6 +64,9 @@ type SidebarContextProps = {
 	setIsDraggingRail: (isDragging: boolean) => void;
 };
 
+/** The side of the sidebar that holds the component. */
+const SidebarSideContext = React.createContext<"left" | "right">("left");
+
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
 function useSidebar() {
@@ -329,7 +332,9 @@ function Sidebar({
 					data-slot="sidebar-inner"
 					className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
 				>
-					{children}
+					<SidebarSideContext.Provider value={side}>
+						{children}
+					</SidebarSideContext.Provider>
 				</div>
 			</div>
 		</div>
@@ -379,8 +384,9 @@ function SidebarRail({
 		setIsDraggingRail,
 	} = useSidebar();
 
+	const side = React.useContext(SidebarSideContext);
 	const { dragRef, handlePointerDown } = useSidebarResize({
-		direction: "right",
+		direction: side === "left" ? "right" : "left",
 		enableDrag,
 		currentWidth: width,
 		onResize: setWidth,
@@ -434,7 +440,9 @@ function SidebarRail({
 					/>
 				}
 			/>
-			<TooltipContent side="right">{hint}</TooltipContent>
+			<TooltipContent side={side === "left" ? "right" : "left"}>
+				{hint}
+			</TooltipContent>
 		</Tooltip>
 	);
 }

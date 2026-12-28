@@ -64,6 +64,7 @@ describe("SidebarRail", () => {
 
 	it.each([
 		["left", 256, 320],
+		["right", WINDOW_WIDTH - 256, WINDOW_WIDTH - 320],
 	] as const)("widens the %s sidebar on a drag", (side, from, to) => {
 		const { rail, onOpenChange, onWidthChange } = renderRail(side);
 
@@ -84,6 +85,7 @@ describe("SidebarRail", () => {
 
 	it.each([
 		["left", 256, 100],
+		["right", WINDOW_WIDTH - 256, WINDOW_WIDTH - 100],
 	] as const)(
 		"collapses the %s sidebar on a drag far below the smallest width",
 		(side, from, to) => {
@@ -97,12 +99,16 @@ describe("SidebarRail", () => {
 
 	it.each([
 		["left", 0, 260],
-	] as const)("expands the collapsed %s sidebar on a drag", (side, from, to) => {
-		const { rail, onOpenChange, onWidthChange } = renderRail(side, false);
+		["right", WINDOW_WIDTH, WINDOW_WIDTH - 260],
+	] as const)(
+		"expands the collapsed %s sidebar on a drag",
+		(side, from, to) => {
+			const { rail, onOpenChange, onWidthChange } = renderRail(side, false);
 
-		drag(rail, from, to);
+			drag(rail, from, to);
 
-		expect(onOpenChange.mock.calls).toEqual([[true]]);
-		expect(onWidthChange.mock.calls).toEqual([["16.3rem"]]);
-	});
+			expect(onOpenChange.mock.calls).toEqual([[true]]);
+			expect(onWidthChange.mock.calls).toEqual([["16.3rem"]]);
+		},
+	);
 });
