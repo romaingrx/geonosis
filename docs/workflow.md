@@ -5,9 +5,13 @@ before the product runs it.
 
 GitHub holds all the work and its state:
 
-- **An issue** is one change. Its pull request closes it with `Closes #<number>`.
+- **An issue** is one change, in the repo where that change lands. Its pull
+  request closes it with `Closes #<number>`.
 - **A milestone** is one phase of the plan.
 - **The project board** is the roadmap: Now, Next or Later.
+- **`Blocked by`** links an issue to the issues that it needs.
+- **The label `needs-decision`** marks what waits for Romain. The issue holds
+  the question with a recommendation, or says what Romain must provide.
 
 Do not copy a state into a file.
 

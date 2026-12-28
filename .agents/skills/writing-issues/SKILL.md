@@ -8,34 +8,12 @@ description: Writes a Geonosis issue that a fresh agent can build without asking
 The reader is a fresh agent that knows only the repo and this issue.
 One issue is one pull request. Split it if it needs more.
 
-Use the issue template of the repo if there is one. Its headings win over these.
+Start from [the issue template](../../../.github/ISSUE_TEMPLATE/change.md), and
+keep all its headings. With `gh issue create`, pass the filled copy with
+`--body-file`, without the block between the `---` lines and the comments.
+
 Put the issue in the milestone of its phase, and in Now, Next or Later on the
 project board.
-
-## Template
-
-```markdown
-## Goal
-<One or two sentences: what will be true, and for whom.>
-
-## Context
-<What a fresh agent cannot find in the repo. Link decisions.>
-
-## Criteria and evidence
-- When <this happens>, the system <does that>. Evidence: <test, screenshot or output>.
-
-## Parts of the map that change
-<Parts, links, interfaces, data, access or libraries. Or "none".>
-
-## Files it owns
-<Paths. One open issue owns a file at a time.>
-
-## Out of scope
-<What a builder could think is included.>
-
-## Open questions
-<"None" before the issue leaves Plan.>
-```
 
 ## Criteria
 
