@@ -22,6 +22,15 @@ export function SaveStatus({ status, reason, className }: SaveStatusProps) {
 		failed: t`Not saved`,
 	}[status];
 	const line = (
+		<>
+			{status === "saved" && <CheckIcon aria-hidden className="size-3.5" />}
+			{failed && <AlertIcon aria-hidden className="size-3.5" />}
+			{label}
+		</>
+	);
+	// The live region stays mounted: a screen reader announces only a change
+	// inside a region that it knows.
+	return (
 		<output
 			aria-live="polite"
 			data-slot="save-status"
@@ -33,11 +42,13 @@ export function SaveStatus({ status, reason, className }: SaveStatusProps) {
 				className,
 			)}
 		>
-			{status === "saved" && <CheckIcon aria-hidden className="size-3.5" />}
-			{failed && <AlertIcon aria-hidden className="size-3.5" />}
-			{label}
+			{failed && reason !== undefined ? (
+				<Infotip content={reason} className="items-center gap-1">
+					{line}
+				</Infotip>
+			) : (
+				line
+			)}
 		</output>
 	);
-	if (!failed || reason === undefined) return line;
-	return <Infotip content={reason}>{line}</Infotip>;
 }
