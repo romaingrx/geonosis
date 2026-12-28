@@ -27,6 +27,7 @@ safeguards = [
   "REVIEW.md",
   "clippy.toml",
   "deny.toml",
+  "infra/cloud/src/github.ts",
   "knip.ts",
   "package.json",
   "packages/tsconfig",
@@ -38,6 +39,12 @@ safeguards = [
   "rustfmt.toml",
   "scripts",
 ]
+
+[systems.aws]
+purpose = "Rents the machine, keeps the backups and sends the alert"
+
+[systems.github]
+purpose = "Holds the code, and the rules of its main branch"
 
 [systems.postgres]
 purpose = "Stores the state and its history"
@@ -97,6 +104,13 @@ uses = ["api"]
 [parts.geo.promises.safe-terminal]
 text = "A title cannot send commands to the terminal"
 check = "geo::it issues::a_title_cannot_add_a_line_or_command_the_terminal"
+
+[parts.infra]
+purpose = "What Geonosis rents, and the rules of its main branch, as code"
+owner = "romaingrx"
+folders = ["infra"]
+uses = []
+calls = ["aws", "github"]
 
 [parts.web]
 purpose = "The pages that people use"
