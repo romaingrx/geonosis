@@ -42,7 +42,7 @@ describe("toDisplayableError", () => {
 
 	it.each([
 		[new HttpError(502, "<html>"), "Request failed (HTTP 502)."],
-		[new Error("The reason."), "The reason."],
+		[new Error("x is undefined"), undefined],
 		["a thrown string", undefined],
 	])("gives the fallback title to %s", (error, description) => {
 		const display = toDisplayableError(error, {
