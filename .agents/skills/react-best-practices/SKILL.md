@@ -20,9 +20,7 @@ Use event handlers for writes. Do not initiate user-triggered mutations from eff
 ## Effects and state
 
 Do not call effect hooks directly for derived state, fetching, or event-driven work.
-The `effects/no-direct-effect` lint rule guards direct effects. The
-`dom/no-element-search` rule refuses a search of the page, such as
-`document.querySelector`: use a ref, a context or a typed handle.
+The `effects/no-direct-effect` lint rule guards direct effects.
 Read [effect replacements](references/no-use-effect.md) before adding a synchronization effect.
 Keep genuine external synchronization in a narrowly scoped hook with a reason.
 
@@ -32,6 +30,14 @@ Use functional updates when the next value depends on the previous value.
 Use refs for transient values that do not drive rendering.
 Subscribe to the specific store value a component needs.
 Do not use memoization for a trivial primitive expression.
+
+## Elements and focus
+
+A component reads only its own element, through a ref.
+Do not search the page, for example with `document.querySelector`. The `dom/no-element-search` lint rule refuses it.
+A part gives its parent what it holds through a prop, a context or a typed handle, such as `usePanelDraft` in the table filters.
+An action that a key starts is a command of `@geonosis/ui/commands`. The component takes only `open` and `onOpenChange`.
+A search that no ref can replace carries a disable comment with its reason.
 
 ## Composition
 
