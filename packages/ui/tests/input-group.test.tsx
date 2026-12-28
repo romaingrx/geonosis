@@ -3,7 +3,7 @@ import {
 	InputGroupAddon,
 	InputGroupButton,
 	InputGroupInput,
-} from "@geonosis/ui/ui/input-group";
+} from "@geonosis/ui/input-group";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";

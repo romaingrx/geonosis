@@ -11,13 +11,15 @@ const SEARCHES: ReadonlySet<string> = new Set([
 	"getElementsByTagNameNS",
 	"elementFromPoint",
 	"elementsFromPoint",
+	"createTreeWalker",
+	"evaluate",
 ]);
 
 const MESSAGE =
 	"Do not search the page for an element. A component reads its own element " +
 	"through a ref, and a part gives its parent what it holds through a prop, " +
 	"a context or a typed handle. An action that a key starts is a command of " +
-	"@geonosis/ui/commands. A search that no ref can replace carries " +
+	"@geonosis/ui/commands. `closest` is only for the target of an event. A search that no ref can replace carries " +
 	"`oxlint-disable-next-line dom/no-element-search -- <reason>`.";
 
 const noElementSearch = defineRule({

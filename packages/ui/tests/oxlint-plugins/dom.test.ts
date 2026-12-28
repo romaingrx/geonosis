@@ -48,6 +48,11 @@ tester.run("no-element-search", rule, {
 			errors: [search],
 		},
 		{
+			name: "a walk through the page",
+			code: "document.createTreeWalker(document.body);",
+			errors: [search],
+		},
+		{
 			name: "a computed name",
 			code: 'document["getElementsByClassName"]("row");',
 			errors: [search],
