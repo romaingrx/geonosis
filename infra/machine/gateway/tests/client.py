@@ -2,7 +2,7 @@
 
 import http.client
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import closing, contextmanager
 from typing import Any, NamedTuple
 
@@ -25,7 +25,7 @@ def opened(
     method: str = "POST",
     headers: dict[str, str] | None = None,
     **fields: Any,
-) -> Iterator[http.client.HTTPResponse]:
+) -> Generator[http.client.HTTPResponse]:
     sent = {"content-type": "application/json", "anthropic-version": "2023-06-01"}
     if headers is not None:
         sent.update(headers)

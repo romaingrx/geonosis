@@ -2,12 +2,12 @@
 
 import json
 import time
+from base64 import urlsafe_b64encode
 from pathlib import Path
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
-from jwt.algorithms import OKPAlgorithm
 
 KEYS = Path("/keys")
 PROVIDER_KEY = KEYS / "anthropic"
@@ -40,9 +40,9 @@ def write_for_the_gateway(path: Path, text: str) -> None:
 def make_keys() -> None:
     signer = Ed25519PrivateKey.generate()
     SIGNER.write_bytes(signer.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()))
-    public = OKPAlgorithm.to_jwk(signer.public_key(), as_dict=True)
-    jwks = {"keys": [{**public, "kid": "runs", "alg": "EdDSA", "use": "sig"}]}
-    write_for_the_gateway(KEYS / "runs.jwks.json", json.dumps(jwks))
+    public = urlsafe_b64encode(signer.public_key().public_bytes_raw()).decode().rstrip("=")
+    key = {"kty": "OKP", "crv": "Ed25519", "x": public, "kid": "runs", "alg": "EdDSA", "use": "sig"}
+    write_for_the_gateway(KEYS / "runs.jwks.json", json.dumps({"keys": [key]}))
     write_for_the_gateway(PROVIDER_KEY, FIRST_KEY)
 
 

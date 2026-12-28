@@ -14,7 +14,6 @@ class Exchange(BaseHTTPRequestHandler):
     """One request, and the ways to answer it."""
 
     protocol_version = "HTTP/1.1"
-    server: Server
 
     @override
     def log_message(self, format: str, *args: object) -> None:
@@ -22,6 +21,7 @@ class Exchange(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         body = self.rfile.read(int(self.headers.get("content-length", 0)))
+        assert isinstance(self.server, Server)
         self.server.stand_in.answer(self, json.loads(body) if body else {})
 
     do_POST = do_PUT = do_DELETE = do_HEAD = do_GET
