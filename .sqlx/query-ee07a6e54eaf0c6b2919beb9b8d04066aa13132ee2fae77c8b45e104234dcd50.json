@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue.id as \"id: KeyColumn\", issue.number, issue.product, title,\n            state as \"state: StateColumn\", login as owner, goal.number as \"goal?\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where issue.number = $1",
+  "query": "with created as (\n            insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)\n            returning id, number, product, title, state, owner_id\n        )\n        select created.id as \"id: KeyColumn\", number as \"number: IssueNumber\",\n            product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            null::integer as \"goal: GoalNumber\"\n        from created join person on person.id = owner_id",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "number",
+        "name": "number: IssueNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "title",
+        "name": "title: TitleColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -73,7 +73,7 @@
       },
       {
         "ordinal": 5,
-        "name": "owner",
+        "name": "owner: LoginColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -84,19 +84,16 @@
       },
       {
         "ordinal": 6,
-        "name": "goal?",
+        "name": "goal: GoalNumber",
         "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "goal",
-            "name": "number"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Int4"
+        "Text",
+        "Text",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -106,8 +103,8 @@
       false,
       false,
       false,
-      true
+      null
     ]
   },
-  "hash": "9962b87cfe32dbfeff1141dfc20dac476202b28b55e0d3b2190de17d72566073"
+  "hash": "ee07a6e54eaf0c6b2919beb9b8d04066aa13132ee2fae77c8b45e104234dcd50"
 }

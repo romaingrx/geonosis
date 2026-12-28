@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue.id as \"id: KeyColumn\", issue.number, issue.product, title,\n            state as \"state: StateColumn\", login as owner, goal.number as \"goal?\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where $1::integer is null or issue.number < $1\n        order by issue.number desc\n        limit $2",
+  "query": "select issue.id as \"id: KeyColumn\", issue.number as \"number: IssueNumber\",\n            issue.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where issue.number = $1",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "number",
+        "name": "number: IssueNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "title",
+        "name": "title: TitleColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -73,7 +73,7 @@
       },
       {
         "ordinal": 5,
-        "name": "owner",
+        "name": "owner: LoginColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -84,7 +84,7 @@
       },
       {
         "ordinal": 6,
-        "name": "goal?",
+        "name": "goal?: GoalNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -96,8 +96,7 @@
     ],
     "parameters": {
       "Left": [
-        "Int4",
-        "Int8"
+        "Int4"
       ]
     },
     "nullable": [
@@ -107,8 +106,8 @@
       false,
       false,
       false,
-      false
+      true
     ]
   },
-  "hash": "f7e58332f6c5e23608c41dbcbcb9644447d07af3ba6080efb10390efaf5be3de"
+  "hash": "eacdffb9ae4b691010fae82deb63e342b2397a9464d043ff0c5e219ff89bfba6"
 }

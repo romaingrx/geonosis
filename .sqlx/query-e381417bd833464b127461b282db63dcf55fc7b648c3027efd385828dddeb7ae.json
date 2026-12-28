@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update goal set edit = edit + 1, outcome = $3, why = $4, horizon = $5, interface = $6,\n            criteria = $7\n        where id = $1 and edit = $2\n        returning edit as \"edit: EditNumber\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "edit: EditNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "edit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "horizon",
+            "kind": {
+              "Enum": [
+                "now",
+                "next",
+                "later"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e381417bd833464b127461b282db63dcf55fc7b648c3027efd385828dddeb7ae"
+}

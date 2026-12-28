@@ -3,7 +3,7 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use server::people::{self, EnrollError};
+use server::people::{self, EnrollError, Login};
 use sqlx::{PgPool, Postgres, Transaction};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -59,7 +59,7 @@ async fn a_start_that_cannot_save_the_person_fails(pool: PgPool) {
     let blocked = run_lock(&pool, "lock table person").await;
     let saving = tokio::spawn({
         let pool = pool.clone();
-        async move { people::enroll(&pool, "ada").await }
+        async move { people::enroll(&pool, &Login::parse("ada").unwrap()).await }
     });
     until_a_query_waits(&pool).await;
 

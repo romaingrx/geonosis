@@ -8,14 +8,19 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people;
+use server::people::{self, Login};
 use sqlx::PgPool;
 use tower::ServiceExt as _;
 
 use crate::contract;
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
-    people::enroll(pool, "ada").await.unwrap()
+    enroll(pool, "ada").await
+}
+
+pub(crate) async fn enroll(pool: &PgPool, login: &str) -> PersonId {
+    let login = Login::parse(login).unwrap();
+    people::enroll(pool, &login).await.unwrap()
 }
 
 pub(crate) async fn send<T: DeserializeOwned>(

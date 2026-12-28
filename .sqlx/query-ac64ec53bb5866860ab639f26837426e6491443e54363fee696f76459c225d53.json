@@ -1,0 +1,147 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            edit as \"edit: EditNumber\", outcome, why, horizon as \"horizon: HorizonColumn\", interface,\n            criteria as \"criteria: Json<Vec<Criterion>>\"\n        from goal where number = $1 for no key update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number: GoalNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "owner_id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "edit: EditNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "edit"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "why",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "why"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "horizon: HorizonColumn",
+        "type_info": {
+          "Custom": {
+            "name": "horizon",
+            "kind": {
+              "Enum": [
+                "now",
+                "next",
+                "later"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "horizon"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "interface",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "interface"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "criteria: Json<Vec<Criterion>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "criteria"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ac64ec53bb5866860ab639f26837426e6491443e54363fee696f76459c225d53"
+}

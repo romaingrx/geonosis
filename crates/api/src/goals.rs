@@ -66,6 +66,8 @@ pub struct Criterion {
     #[schema(min_length = 1)]
     pub id: String,
     /// Rises only when the meaning changes. Then its proof does not count any more.
+    /// A new criterion, or a new meaning, takes the edit that the caller read plus one, and
+    /// 1 in a new goal. So a revision never comes back.
     #[schema(minimum = 1)]
     pub revision: u32,
     #[schema(min_length = 1)]

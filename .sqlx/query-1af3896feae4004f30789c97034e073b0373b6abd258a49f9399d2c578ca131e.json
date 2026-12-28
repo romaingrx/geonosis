@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists(\n            select from run\n            join run earlier using (issue_id, attempt)\n            where run.id = $1 and earlier.job = 'write_checks'\n                and earlier.output ->> 'commit' = $2\n        ) as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1af3896feae4004f30789c97034e073b0373b6abd258a49f9399d2c578ca131e"
+}

@@ -1,0 +1,287 @@
+use api::runs::RunResult;
+use kernel::{
+    commits::CommitHash,
+    ids::{IssueId, PersonId, RunId},
+    products::ProductName,
+    repos::Repo,
+    runs::{Job, Moment, Outcome, Place, Run},
+};
+use sqlx::{PgConnection, PgExecutor, types::Json};
+
+use super::{
+    columns::{
+        CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
+        Row, StatusColumn,
+    },
+    results::{HandedIn, Written},
+};
+use crate::{
+    columns::{CommitColumn, RepoColumn},
+    issues::Saved,
+    keys::{Key as _, KeyColumn},
+    moments::timestamp,
+};
+
+const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub(crate) struct NewRun<'a> {
+    pub(crate) job: &'a Job,
+    pub(crate) place: Place,
+    pub(crate) expires_at: Moment,
+}
+
+/// A run that nobody else changes, with what is no concern of the kernel.
+pub(super) struct Locked {
+    pub(super) run: Run,
+    pub(super) issue: Option<IssueId>,
+    pub(super) report: Option<RunResult>,
+    pub(super) summary: Option<String>,
+}
+
+pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
+    sqlx::query_as!(
+        Row,
+        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
+            status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
+            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
+            repo as "repo: RepoColumn", base_commit as "base_commit: CommitColumn",
+            head_commit as "head_commit: CommitColumn",
+            landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
+            expires_at
+        from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_optional(db)
+    .await?
+    .map(Run::try_from)
+    .transpose()
+}
+
+/// From old to new.
+pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Vec<Run>> {
+    sqlx::query_as!(
+        Row,
+        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
+            status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
+            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
+            repo as "repo: RepoColumn", base_commit as "base_commit: CommitColumn",
+            head_commit as "head_commit: CommitColumn",
+            landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
+            expires_at
+        from run where issue_id = $1 order by id"#,
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(Run::try_from)
+    .collect()
+}
+
+/// Locks the issue before its run, as everything that writes both does. None when the
+/// product has no such run.
+pub(super) async fn lock(
+    db: &mut PgConnection,
+    product: &ProductName,
+    run: RunId,
+) -> sqlx::Result<Option<Locked>> {
+    sqlx::query!(
+        "select id from issue
+        where id = (select issue_id from run where id = $1 and product = $2)
+        for no key update",
+        run.uuid(),
+        product.as_str(),
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    let row = sqlx::query!(
+        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary
+        from run where id = $1 and product = $2 for no key update"#,
+        run.uuid(),
+        product.as_str(),
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    let (Some(row), Some(run)) = (row, find(db, run).await?) else {
+        return Ok(None);
+    };
+    Ok(Some(Locked {
+        run,
+        issue: row.issue.map(IssueId::from),
+        report: row.report.map(|report| report.0),
+        summary: row.summary,
+    }))
+}
+
+/// The checks that were written into this commit.
+pub(super) async fn written(
+    db: &mut PgConnection,
+    issue: IssueId,
+    commit: &CommitHash,
+) -> sqlx::Result<Written> {
+    let row = sqlx::query!(
+        r#"select id as "id: KeyColumn", report as "report!: Json<RunResult>" from run
+        where issue_id = $1 and job = 'write_checks' and output ->> 'commit' = $2
+        order by id desc limit 1"#,
+        issue.uuid(),
+        commit.as_str(),
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    let run = find(db, row.id.into()).await?.map(|run| run.job);
+    match (run, row.report.0) {
+        (Some(Job::WriteChecks { covers, .. }), RunResult::ChecksWritten { checks, .. }) => {
+            Ok(Written { covers, checks })
+        }
+        _ => Err(sqlx::Error::Decode("these checks have no list".into())),
+    }
+}
+
+/// Whether an earlier run of this attempt wrote these checks. Then they were tried for what
+/// that run had to prove, and nobody would try them again.
+pub(super) async fn is_written(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+    commit: &CommitHash,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"select exists(
+            select from run
+            join run earlier using (issue_id, attempt)
+            where run.id = $1 and earlier.job = 'write_checks'
+                and earlier.output ->> 'commit' = $2
+        ) as "exists!""#,
+        run.uuid(),
+        commit.as_str(),
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// The repos where another issue is landing.
+pub(crate) async fn landing_beside(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Vec<Repo>> {
+    let repos = sqlx::query_scalar!(
+        r#"select repo as "repo!: RepoColumn" from run
+        where job = 'land' and status <> 'ended' and issue_id <> $1"#,
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(repos.into_iter().map(Repo::from).collect())
+}
+
+/// None when another open run is in the way: a build of this issue, or a landing in the
+/// same repo.
+#[expect(
+    clippy::as_conversions,
+    reason = "sqlx reads this `as` as the type of the parameter"
+)]
+pub(super) async fn insert(
+    db: impl PgExecutor<'_>,
+    about: &Saved,
+    new: &NewRun<'_>,
+) -> sqlx::Result<Option<RunId>> {
+    let job = JobColumns::new(new.job)?;
+    let owner = if let Place::Local(person) = new.place {
+        Some(person)
+    } else {
+        None
+    };
+    let attempt =
+        i32::try_from(about.issue.attempt).map_err(|error| sqlx::Error::Encode(error.into()))?;
+    let id = sqlx::query_scalar!(
+        "insert into run
+            (product, issue_id, attempt, job, input, place, person_id, purpose, repo,
+             base_commit, head_commit, proof_id, core_version, expires_at)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        on conflict do nothing
+        returning id",
+        about.product.as_str(),
+        about.id.uuid(),
+        attempt,
+        job.job as JobColumn,
+        job.input,
+        PlaceColumn::from(&new.place) as PlaceColumn,
+        owner.map(PersonId::uuid),
+        job.purpose as Option<PurposeColumn>,
+        job.landing.map(|landing| landing.repo.as_str()),
+        job.landing.map(|landing| landing.base.as_str()),
+        job.landing.map(|landing| landing.head.as_str()),
+        job.proof.map(RunId::uuid),
+        CORE_VERSION,
+        timestamp(new.expires_at)?,
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(id.map(RunId::from_uuid))
+}
+
+/// Whether the run was only asked for until now.
+pub(super) async fn start(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<bool> {
+    let started = sqlx::query!(
+        "update run set status = 'started', started_at = clock_timestamp()
+        where id = $1 and status = 'asked'",
+        run.uuid(),
+    )
+    .execute(db)
+    .await?;
+    Ok(started.rows_affected() == 1)
+}
+
+/// Whether the claim was still held, so that it could be made longer.
+pub(super) async fn renew(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+    person: PersonId,
+    now: Moment,
+    until: Moment,
+) -> sqlx::Result<bool> {
+    let renewed = sqlx::query!(
+        "update run set expires_at = greatest(expires_at, $4)
+        where id = $1 and person_id = $2 and status <> 'ended' and expires_at > $3",
+        run.uuid(),
+        person.uuid(),
+        timestamp(now)?,
+        timestamp(until)?,
+    )
+    .execute(db)
+    .await?;
+    Ok(renewed.rows_affected() == 1)
+}
+
+/// Whether the run was still open.
+#[expect(
+    clippy::as_conversions,
+    reason = "sqlx reads this `as` as the type of the parameter"
+)]
+pub(super) async fn end(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+    outcome: &Outcome,
+    handed_in: Option<&HandedIn>,
+) -> sqlx::Result<bool> {
+    let end = EndColumns::new(outcome)?;
+    let ended = sqlx::query!(
+        "update run set status = 'ended', ended_at = clock_timestamp(), outcome = $2, cause = $3,
+            output = $4, landed_commit = $5, report = $6, summary = $7, model_answered = $8,
+            cost_micro_usd = $9
+        where id = $1 and status <> 'ended'",
+        run.uuid(),
+        end.outcome as OutcomeColumn,
+        end.cause as Option<CauseColumn>,
+        end.output,
+        end.landed.map(CommitHash::as_str),
+        handed_in.map(|handed_in| Json(handed_in.result())) as Option<Json<&RunResult>>,
+        handed_in.map(HandedIn::summary),
+        handed_in.and_then(HandedIn::model),
+        handed_in.and_then(HandedIn::cost_micro_usd),
+    )
+    .execute(db)
+    .await?;
+    Ok(ended.rows_affected() == 1)
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update run set status = 'started', started_at = clock_timestamp()\n        where id = $1 and status = 'asked'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ceed0643e3dc1cea836029a5f76327404ea5d292927d95c27060f9e47ed6834"
+}

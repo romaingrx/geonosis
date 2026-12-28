@@ -1,3 +1,5 @@
+use core::time::Duration;
+
 use thiserror::Error;
 
 use crate::{
@@ -15,6 +17,13 @@ pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};
 /// Seconds since 1970. The caller reads the clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Moment(pub u64);
+
+impl Moment {
+    #[must_use]
+    pub const fn plus(self, time: Duration) -> Self {
+        Self(self.0.saturating_add(time.as_secs()))
+    }
+}
 
 /// One attempt at one step, done by a pod, a person's own machine or core.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

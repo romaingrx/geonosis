@@ -17,7 +17,8 @@ everything else is.
 
 ## Code
 
-- Make wrong states impossible to write: enums, not optional fields.
+- Prefer an error at compile time to one at runtime. Give each value its exact
+  type, and make wrong states impossible to write: enums, not optional fields.
   Match every case by name.
 - Fail with a clear error. No empty strings, invented defaults or silent
   fallbacks.

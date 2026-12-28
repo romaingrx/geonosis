@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive waits_for (id) as (\n            select blocker_id from issue_blocker where issue_id = $1\n            union\n            select blocker_id from issue_blocker join waits_for on issue_id = id\n        )\n        select exists(select from waits_for where id = $1) as \"exists!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a718132376ca54ed42c1bf5a4604f46542ebf1ecda3b5defa1b064d0cc800ddf"
+}

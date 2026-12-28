@@ -7,6 +7,7 @@
 | The parts, what links them, and what each one promises | [architecture.md](../architecture.md) |
 | What Geonosis rents, and how to create it | [infra/README.md](../infra/README.md) |
 | Which crate may use which | [check-walls.sh](../scripts/check-walls.sh) |
+| What each layer of the server may do | [check-layers.sh](../scripts/check-layers.sh) |
 | The path from issue to merge | [workflow.md](workflow.md) |
 | What a reviewer looks for | [REVIEW.md](../REVIEW.md) |
 | How to do one kind of work | [.agents/skills/](../.agents/skills) |
