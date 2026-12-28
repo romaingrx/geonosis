@@ -3,6 +3,8 @@
 //! A claim is an open build with an owner, and its id is the number of the claim. Whoever
 //! lost it holds the id of a run that has ended, so they can write nothing.
 
+use std::time::Duration;
+
 use kernel::{
     ids::{PersonId, RunId},
     repos::Commits,
@@ -21,8 +23,8 @@ use crate::{
     steps::see_landings,
 };
 
-/// Seconds until a claim ends that nobody renews: one day.
-const LIFETIME: u64 = 86_400;
+/// A claim that nobody renews ends after this time.
+const LIFETIME: Duration = Duration::from_hours(24);
 
 /// What a caller can do with claims.
 #[derive(Clone, Debug)]

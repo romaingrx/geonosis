@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select product as \"product: ProductColumn\", subject as \"subject: SubjectColumn\", issue_id as \"issue: KeyColumn\",\n            version, options as \"options: Json<Vec<Choice>>\"\n        from decision where id = $1 and answer is null for no key update",
+  "query": "select product as \"product: ProductColumn\", subject as \"subject: SubjectColumn\",\n            issue_id as \"issue: KeyColumn\", version, options as \"options: Json<Vec<Choice>>\"\n        from decision where id = $1 and answer is null for no key update",
   "describe": {
     "columns": [
       {
@@ -87,5 +87,5 @@
       false
     ]
   },
-  "hash": "b3c21c2bb5dd2d94d95f008065d63a456a2e1bc11fa9d6aee007eff1057891e7"
+  "hash": "7d6843c1ba1286464016fee43a47bbf53c50c1850769429f902d3f166c698dc5"
 }

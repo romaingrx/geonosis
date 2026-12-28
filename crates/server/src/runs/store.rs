@@ -16,7 +16,7 @@ use super::{
     results::{HandedIn, Written},
 };
 use crate::{
-    columns::RepoColumn,
+    columns::{CommitColumn, RepoColumn},
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::timestamp,
@@ -44,8 +44,11 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
-            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn", repo,
-            base_commit, head_commit, landed_commit, proof_id, expires_at
+            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
+            repo as "repo: RepoColumn", base_commit as "base_commit: CommitColumn",
+            head_commit as "head_commit: CommitColumn",
+            landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
+            expires_at
         from run where id = $1"#,
         run.uuid(),
     )
@@ -62,8 +65,11 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
-            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn", repo,
-            base_commit, head_commit, landed_commit, proof_id, expires_at
+            cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
+            repo as "repo: RepoColumn", base_commit as "base_commit: CommitColumn",
+            head_commit as "head_commit: CommitColumn",
+            landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
+            expires_at
         from run where issue_id = $1 order by id"#,
         issue.uuid(),
     )
@@ -203,10 +209,10 @@ pub(super) async fn insert(
         PlaceColumn::from(&new.place) as PlaceColumn,
         owner.map(PersonId::uuid),
         job.purpose as Option<PurposeColumn>,
-        job.repo,
-        job.base,
-        job.head,
-        job.proof,
+        job.landing.map(|landing| landing.repo.as_str()),
+        job.landing.map(|landing| landing.base.as_str()),
+        job.landing.map(|landing| landing.head.as_str()),
+        job.proof.map(RunId::uuid),
         CORE_VERSION,
         timestamp(new.expires_at)?,
     )
@@ -269,7 +275,7 @@ pub(super) async fn end(
         end.outcome as OutcomeColumn,
         end.cause as Option<CauseColumn>,
         end.output,
-        end.landed,
+        end.landed.map(CommitHash::as_str),
         handed_in.map(|handed_in| Json(handed_in.result())) as Option<Json<&RunResult>>,
         handed_in.map(HandedIn::summary),
         handed_in.and_then(HandedIn::model),

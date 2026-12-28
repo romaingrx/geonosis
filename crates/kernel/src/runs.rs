@@ -1,3 +1,5 @@
+use core::time::Duration;
+
 use thiserror::Error;
 
 use crate::{
@@ -18,8 +20,8 @@ pub struct Moment(pub u64);
 
 impl Moment {
     #[must_use]
-    pub const fn plus(self, seconds: u64) -> Self {
-        Self(self.0.saturating_add(seconds))
+    pub const fn plus(self, time: Duration) -> Self {
+        Self(self.0.saturating_add(time.as_secs()))
     }
 }
 

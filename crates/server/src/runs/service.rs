@@ -15,7 +15,6 @@ use super::{
 use crate::{
     history::{Entry, Subject, changed},
     issues::Saved,
-    keys::Key as _,
 };
 
 /// None when another open run is in the way.
@@ -27,10 +26,7 @@ pub(crate) async fn ask(
     let Some(run) = store::insert(db, about, new).await? else {
         return Ok(None);
     };
-    let asked = Asked {
-        issue: about.id.uuid(),
-        job: new.job.into(),
-    };
+    let asked = Asked::new(about.id, new.job);
     let entry = Entry::new(&about.product, Subject::Run(run), &asked)?;
     Ok(Some((run, entry)))
 }
@@ -52,16 +48,7 @@ pub(crate) async fn end(
     handed_in: Option<&HandedIn>,
 ) -> sqlx::Result<Entry> {
     changed(store::end(db, run, outcome, handed_in).await?)?;
-    let cause = if let Outcome::Broken(cause) = outcome {
-        Some(cause.into())
-    } else {
-        None
-    };
-    let ended = Ended {
-        outcome: outcome.into(),
-        cause,
-    };
-    Entry::new(product, Subject::Run(run), &ended)
+    Entry::new(product, Subject::Run(run), &Ended::new(outcome))
 }
 
 /// None when this person does not hold the run any more.

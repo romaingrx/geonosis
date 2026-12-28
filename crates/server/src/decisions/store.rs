@@ -54,7 +54,7 @@ pub(crate) async fn answers(
 ) -> sqlx::Result<Answers> {
     let rows = sqlx::query!(
         r#"select subject as "subject: SubjectColumn", run_id as "run: KeyColumn",
-            asked_id as "asked: KeyColumn", version, answer
+            asked_id as "asked: KeyColumn", version, answer as "answer: Choice"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
         issue.uuid(),
@@ -70,9 +70,9 @@ pub(crate) async fn answers(
             SubjectColumn::Merge => &mut answers.merge,
             SubjectColumn::Question | SubjectColumn::Access => {
                 let helps = row.subject == SubjectColumn::Question;
-                match (row.answer.as_deref(), row.run) {
+                match (row.answer, row.run) {
                     (None, _) => answers.undecided = true,
-                    (Some(answer), Some(run)) if helps || answer == "yes" => {
+                    (Some(answer), Some(run)) if helps || answer == Choice::yes() => {
                         answers.retried.insert(run.into());
                     }
                     (Some(_), _) => {}
@@ -81,8 +81,8 @@ pub(crate) async fn answers(
             }
             SubjectColumn::Pause | SubjectColumn::Trust => continue,
         };
-        let answer = match row.answer.as_deref() {
-            Some("yes") => Answer::Yes,
+        let answer = match row.answer {
+            Some(answer) if answer == Choice::yes() => Answer::Yes,
             Some(_) => Answer::No,
             None => continue,
         };
@@ -131,10 +131,10 @@ pub(super) async fn insert(
         on conflict do nothing
         returning id",
         new.product.as_str(),
-        new.subject as SubjectColumn,
-        new.goal.map(GoalId::uuid),
-        new.issue.map(IssueId::uuid),
-        new.run.map(RunId::uuid),
+        new.about.subject() as SubjectColumn,
+        new.about.goal().map(GoalId::uuid),
+        new.about.issue().map(IssueId::uuid),
+        new.about.run().map(RunId::uuid),
         new.version.as_str(),
         new.text,
         Json(&new.choices) as Json<&Vec<Choice>>,
@@ -166,8 +166,8 @@ pub(super) async fn lock(
     .fetch_optional(&mut *db)
     .await?;
     let row = sqlx::query!(
-        r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn", issue_id as "issue: KeyColumn",
-            version, options as "options: Json<Vec<Choice>>"
+        r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
+            issue_id as "issue: KeyColumn", version, options as "options: Json<Vec<Choice>>"
         from decision where id = $1 and answer is null for no key update"#,
         decision.uuid(),
     )

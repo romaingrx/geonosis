@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", attempt, job as \"job: JobColumn\", input,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\", repo,\n            base_commit, head_commit, landed_commit, proof_id, expires_at\n        from run where id = $1",
+  "query": "select id as \"id: KeyColumn\", attempt, job as \"job: JobColumn\", input,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where issue_id = $1 order by id",
   "describe": {
     "columns": [
       {
@@ -203,7 +203,7 @@
       },
       {
         "ordinal": 11,
-        "name": "repo",
+        "name": "repo: RepoColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -214,7 +214,7 @@
       },
       {
         "ordinal": 12,
-        "name": "base_commit",
+        "name": "base_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -225,7 +225,7 @@
       },
       {
         "ordinal": 13,
-        "name": "head_commit",
+        "name": "head_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -236,7 +236,7 @@
       },
       {
         "ordinal": 14,
-        "name": "landed_commit",
+        "name": "landed_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -247,7 +247,7 @@
       },
       {
         "ordinal": 15,
-        "name": "proof_id",
+        "name": "proof_id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -293,5 +293,5 @@
       false
     ]
   },
-  "hash": "4155d23a8ed6cdc1f754a57cee27c6aa403418d94bfa7aed3dd00fa7d9df127e"
+  "hash": "4a1620d47855abae17f2307110c92742c6a2d8107ffef4255b585e633b190848"
 }

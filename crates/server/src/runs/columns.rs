@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
-    columns::json,
+    columns::{CommitColumn, RepoColumn, json},
     keys::{Key as _, KeyColumn},
     moments::moment,
     wire,
@@ -54,22 +54,20 @@ column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, S
 column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable);
 
 /// The columns that say what a run does.
-pub(super) struct JobColumns {
+pub(super) struct JobColumns<'a> {
     pub(super) job: JobColumn,
     pub(super) input: Value,
     pub(super) purpose: Option<PurposeColumn>,
-    pub(super) repo: Option<String>,
-    pub(super) base: Option<String>,
-    pub(super) head: Option<String>,
-    pub(super) proof: Option<Uuid>,
+    pub(super) landing: Option<&'a Landing>,
+    pub(super) proof: Option<RunId>,
 }
 
 /// The columns that say how a run ended.
-pub(super) struct EndColumns {
+pub(super) struct EndColumns<'a> {
     pub(super) outcome: OutcomeColumn,
     pub(super) cause: Option<CauseColumn>,
     pub(super) output: Option<Value>,
-    pub(super) landed: Option<String>,
+    pub(super) landed: Option<&'a CommitHash>,
 }
 
 /// Everything that the kernel needs to know about a saved run.
@@ -85,11 +83,11 @@ pub(super) struct Row {
     pub(super) cause: Option<CauseColumn>,
     pub(super) output: Option<Value>,
     pub(super) purpose: Option<PurposeColumn>,
-    pub(super) repo: Option<String>,
-    pub(super) base_commit: Option<String>,
-    pub(super) head_commit: Option<String>,
-    pub(super) landed_commit: Option<String>,
-    pub(super) proof_id: Option<Uuid>,
+    pub(super) repo: Option<RepoColumn>,
+    pub(super) base_commit: Option<CommitColumn>,
+    pub(super) head_commit: Option<CommitColumn>,
+    pub(super) landed_commit: Option<CommitColumn>,
+    pub(super) proof_id: Option<KeyColumn>,
     pub(super) expires_at: OffsetDateTime,
 }
 
@@ -153,8 +151,8 @@ struct Found {
     map: Option<String>,
 }
 
-impl JobColumns {
-    pub(super) fn new(job: &Job) -> sqlx::Result<Self> {
+impl<'a> JobColumns<'a> {
+    pub(super) fn new(job: &'a Job) -> sqlx::Result<Self> {
         let input = match job {
             Job::Plan | Job::TryAccess | Job::Land(_) | Job::LiveCheck => {
                 Ok(Value::Object(Map::new()))
@@ -209,27 +207,32 @@ impl JobColumns {
             job: job.into(),
             input,
             purpose: purpose.as_ref().map(PurposeColumn::from),
-            repo: landing.map(|landing| landing.repo.as_str().to_owned()),
-            base: landing.map(|landing| landing.base.as_str().to_owned()),
-            head: landing.map(|landing| landing.head.as_str().to_owned()),
-            proof: proof.map(RunId::uuid),
+            landing,
+            proof,
         })
     }
 }
 
-impl EndColumns {
-    pub(super) fn new(outcome: &Outcome) -> sqlx::Result<Self> {
+impl CauseColumn {
+    pub(super) fn of(outcome: &Outcome) -> Option<Self> {
+        if let Outcome::Broken(cause) = outcome {
+            Some(cause.into())
+        } else {
+            None
+        }
+    }
+}
+
+impl<'a> EndColumns<'a> {
+    pub(super) fn new(outcome: &'a Outcome) -> sqlx::Result<Self> {
         let mut end = Self {
             outcome: outcome.into(),
-            cause: None,
+            cause: CauseColumn::of(outcome),
             output: None,
             landed: None,
         };
         match outcome {
-            Outcome::Broken(cause) => end.cause = Some(cause.into()),
-            Outcome::Passed(Output::Landed(commit)) => {
-                end.landed = Some(commit.as_str().to_owned());
-            }
+            Outcome::Passed(Output::Landed(commit)) => end.landed = Some(commit),
             Outcome::Passed(Output::Checks(commit)) => {
                 end.output = Some(json(Written {
                     commit: commit.as_str().to_owned(),
@@ -246,6 +249,7 @@ impl EndColumns {
             Outcome::Passed(Output::Nothing)
             | Outcome::Failed
             | Outcome::WrongCheck
+            | Outcome::Broken(_)
             | Outcome::Stopped => {}
         }
         Ok(end)
@@ -327,17 +331,17 @@ impl Row {
                     Purpose::Change => Intent::Change,
                     Purpose::Publish => Intent::Publish,
                     Purpose::Revert => Intent::Revert {
-                        because: RunId::from_uuid(present(self.proof_id)?),
+                        because: present(self.proof_id)?.into(),
                     },
                 },
                 base: commits(&read::<Based>(&self.input)?.base)?,
             },
             JobColumn::Land => Job::Land(Landing {
                 purpose: self.purpose()?,
-                repo: Repo::parse(present(self.repo.as_deref())?)?,
-                base: CommitHash::parse(present(self.base_commit.as_deref())?)?,
-                head: CommitHash::parse(present(self.head_commit.as_deref())?)?,
-                proof: RunId::from_uuid(present(self.proof_id)?),
+                repo: present(self.repo.clone())?.into(),
+                base: present(self.base_commit.clone())?.into(),
+                head: present(self.head_commit.clone())?.into(),
+                proof: present(self.proof_id)?.into(),
             }),
             JobColumn::LiveCheck => Job::LiveCheck,
         })
@@ -357,7 +361,7 @@ fn outcome(
     outcome: Option<OutcomeColumn>,
     cause: Option<CauseColumn>,
     output: Option<Value>,
-    landed: Option<String>,
+    landed: Option<CommitColumn>,
 ) -> Read<Outcome> {
     Ok(match present(outcome)? {
         OutcomeColumn::Failed => Outcome::Failed,
@@ -385,7 +389,7 @@ fn outcome(
             JobColumn::Check => {
                 Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
             }
-            JobColumn::Land => Output::Landed(CommitHash::parse(&present(landed)?)?),
+            JobColumn::Land => Output::Landed(present(landed)?.into()),
         }),
     })
 }

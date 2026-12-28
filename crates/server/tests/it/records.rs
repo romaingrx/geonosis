@@ -1,5 +1,6 @@
 //! What Postgres refuses, whatever the code does.
 
+use server::people::{InvalidLogin, Login};
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
@@ -401,4 +402,9 @@ async fn the_goal_of_an_issue_is_of_its_product(pool: PgPool) {
 async fn a_login_in_capital_letters_is_the_same_person(pool: PgPool) {
     let person = ada(&pool).await;
     assert_eq!(enroll(&pool, "Ada").await, person);
+}
+
+#[test]
+fn a_login_cannot_be_empty() {
+    assert_eq!(Login::parse(""), Err(InvalidLogin));
 }

@@ -1,6 +1,9 @@
 //! One issue on its way, with pods and a code host that do what they are asked.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 use api::{
     changes::Covered,
@@ -41,7 +44,7 @@ use crate::client::{ada, post};
 
 pub(crate) const REPO: &str = "ada/poggle";
 /// Seconds that each run gets.
-pub(crate) const LIMIT: u64 = 3600;
+pub(crate) const LIMIT: Duration = Duration::from_hours(1);
 
 pub(crate) struct Work {
     pub(crate) pool: PgPool,

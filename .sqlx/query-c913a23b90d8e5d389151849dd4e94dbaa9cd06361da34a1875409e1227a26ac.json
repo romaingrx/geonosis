@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select subject as \"subject: SubjectColumn\", run_id as \"run: KeyColumn\",\n            asked_id as \"asked: KeyColumn\", version, answer\n        from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)\n        order by answered_at, id",
+  "query": "select subject as \"subject: SubjectColumn\", run_id as \"run: KeyColumn\",\n            asked_id as \"asked: KeyColumn\", version, answer as \"answer: Choice\"\n        from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)\n        order by answered_at, id",
   "describe": {
     "columns": [
       {
@@ -64,7 +64,7 @@
       },
       {
         "ordinal": 4,
-        "name": "answer",
+        "name": "answer: Choice",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -88,5 +88,5 @@
       true
     ]
   },
-  "hash": "4cceb50cfcd4a5522053e0c562b72b3bc7565f20a38de4b9f682064d4fbb13d0"
+  "hash": "c913a23b90d8e5d389151849dd4e94dbaa9cd06361da34a1875409e1227a26ac"
 }

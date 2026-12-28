@@ -17,7 +17,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | What core does next | `crates/kernel/src/steps/` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
-| A decision or a write | `crates/server/src/<subject>/service.rs`, as a method of its service |
+| A decision or a write | `crates/server/src/<subject>/service.rs`, or a file with the name of one long step, such as `runs/hand_in.rs` |
 | The stored model and its facts | `crates/server/src/<subject>.rs` |
 | All SQL of a subject | `crates/server/src/<subject>/store.rs` |
 | A conversion that several subjects need | `crates/server/src/wire.rs` |
@@ -51,18 +51,23 @@ async fn create_issue(
 }
 ```
 
-- Each listener says once, in `state.rs`, how a request becomes a `Context`. A route
-  of a listener without that does not compile. What all services need next joins
-  `Context`. What one route needs next is another extractor.
-- Core and the tests call the same methods, with `Context::new(pool, caller).into()`.
+- A listener says once, in `state.rs`, how a request becomes a `Context`. Today only
+  the one for people does. A route of another listener that asks for a service does not
+  compile before its listener says so too. What all services need next joins `Context`.
+  What one route needs next is another extractor.
+- Without a request, such as in a test, `Context::new(pool, caller).into()` gives the
+  same service. Core is no caller: `steps::take` begins its own `Change` as `Actor::Core`,
+  and shares the functions below the services.
 - A service reads as a list of steps: ask the caller, `begin`, lock, decide, write,
   record, save. Parsing, wording, facts and longer rules have their own places.
 - Parse at the edge into a type with a private field, such as `Title::parse`. A
-  service takes only such types, so it never checks a text again.
+  service takes only such types. What needs the saved state to be judged, such as a
+  plan or the result of a run, is checked under the lock, in its own module.
 - Give a value its own type, with a named constructor for each way to make it, such
   as `Choice::yes()`. A column with text goes through `columns.rs`.
 - What a service does inside the change of another one is a function that takes the
-  connection and returns its `Entry`.
+  connection. It returns an `Entry` for each fact that the history has to keep.
+- A fact is built next to its model, as in `goal.created()`.
 
 ## Contract
 

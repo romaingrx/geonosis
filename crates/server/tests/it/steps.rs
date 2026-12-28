@@ -121,10 +121,9 @@ async fn a_paused_product_starts_nothing_until_it_goes_on(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let decisions: Decisions = service(&pool, Caller::Web(work.ada));
     let (name, look) = (work.product.name.clone(), reason("Look"));
-    let set = async |is_paused| decisions.pause(&name, is_paused, &look).await;
-    set(true).await.unwrap();
+    decisions.pause(&name, &look).await.unwrap();
     assert_eq!(work.take().await.unwrap(), Step::Wait);
-    set(false).await.unwrap();
+    decisions.resume(&name, &look).await.unwrap();
     assert_eq!(work.step().await, Step::Start(Job::Plan));
 }
 

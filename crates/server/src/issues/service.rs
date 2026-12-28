@@ -9,18 +9,16 @@ use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
-    Advanced, Created, Dropped, Issue, WentBack,
+    Advanced, Dropped, Issue, WentBack,
     saved::{Saved, lock},
     store,
 };
 use crate::{
     context::Context,
-    history::{Entry, Subject, changed},
-    keys::Key as _,
+    history::{Entry, changed},
     numbers::IssueNumber,
     pages::Slice,
     products::Product,
-    wire::issue_state,
 };
 
 /// What a caller can do with issues.
@@ -75,11 +73,7 @@ impl Issues {
         let owner = self.0.caller().person().ok_or(IssueError::NoOwner)?;
         let mut change = self.0.begin().await?;
         let issue = store::insert(change.connection(), product, title, owner).await?;
-        let created = Created {
-            id: issue.id.uuid(),
-        };
-        let entry = Entry::new(product, Subject::Issue(issue.number), &created)?;
-        change.record(entry).save().await?;
+        change.record(issue.created()?).save().await?;
         Ok(issue)
     }
 
@@ -104,8 +98,7 @@ impl Issues {
             return Err(DropError::TooLate);
         }
         changed(store::drop(db, saved.id, reason).await?)?;
-        let entry = Entry::new(&saved.product, Subject::Issue(number), &Dropped)?;
-        change.record(entry).save().await?;
+        change.record(saved.entry(&Dropped)?).save().await?;
         Ok(())
     }
 }
@@ -118,10 +111,7 @@ impl Saved {
         to: IssueState,
     ) -> sqlx::Result<Entry> {
         changed(store::advance(db, self.id, self.issue.state, to).await?)?;
-        let advanced = Advanced {
-            to: issue_state(to),
-        };
-        Entry::new(&self.product, Subject::Issue(self.number), &advanced)
+        self.entry(&Advanced::new(to))
     }
 
     /// Begins the next attempt.
@@ -132,10 +122,6 @@ impl Saved {
         blame: Blame,
     ) -> sqlx::Result<Entry> {
         changed(store::go_back(db, self.id, self.issue.state, to, blame).await?)?;
-        let went_back = WentBack {
-            to: issue_state(to),
-            failed: blame == Blame::Build,
-        };
-        Entry::new(&self.product, Subject::Issue(self.number), &went_back)
+        self.entry(&WentBack::new(to, blame))
     }
 }

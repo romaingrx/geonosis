@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::{Entry, Subject, changed},
+    history::{Entry, changed},
     issues::{self, Saved},
 };
 
@@ -61,44 +61,49 @@ impl Decisions {
         if let (SubjectColumn::Question, Some(issue)) = (open.subject, open.issue) {
             issues::forget_failures(db, issue).await?;
         }
-        let answered = Answered {
-            subject: open.subject,
-        };
-        let entry = Entry::new(&open.product, Subject::Decision(decision), &answered)?;
-        change.record(entry).save().await?;
+        let answered = Answered::entry(&open.product, open.subject, decision)?;
+        change.record(answered).save().await?;
         Ok(())
     }
 
-    /// Stops or continues all new work and merges of a product.
+    /// Stops all new work and merges of a product.
     ///
     /// # Errors
     ///
     /// Returns an error when an agent could have asked for it.
-    pub async fn pause(
+    pub async fn pause(&self, product: &ProductName, reason: &Reason) -> Result<(), DecisionError> {
+        self.answer_pause(product, &Choice::yes(), reason).await
+    }
+
+    /// Lets the work of a product go on after a pause.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when an agent could have asked for it.
+    pub async fn resume(
         &self,
         product: &ProductName,
-        is_paused: bool,
+        reason: &Reason,
+    ) -> Result<(), DecisionError> {
+        self.answer_pause(product, &Choice::no(), reason).await
+    }
+
+    async fn answer_pause(
+        &self,
+        product: &ProductName,
+        choice: &Choice,
         reason: &Reason,
     ) -> Result<(), DecisionError> {
         let person = self.0.caller().answers()?;
-        let choice = if is_paused {
-            Choice::yes()
-        } else {
-            Choice::no()
-        };
         let question = NewQuestion::pause(product);
-
         let mut change = self.0.begin().await?;
         let db = change.connection();
         let decision = store::insert(&mut *db, &question, person)
             .await?
             .ok_or(DecisionError::Outdated)?;
-        changed(store::answer(db, decision, person, &choice, reason).await?)?;
-        let answered = Answered {
-            subject: question.subject,
-        };
-        let entry = Entry::new(product, Subject::Decision(decision), &answered)?;
-        change.record(entry).save().await?;
+        changed(store::answer(db, decision, person, choice, reason).await?)?;
+        let answered = Answered::entry(product, question.about.subject(), decision)?;
+        change.record(answered).save().await?;
         Ok(())
     }
 }
@@ -109,18 +114,15 @@ pub(crate) async fn ask(
     about: &Saved,
     question: &Question,
 ) -> sqlx::Result<Vec<Entry>> {
-    let new = NewQuestion::about(about, question);
+    let new = NewQuestion::new(about, question)?;
     let people = match question {
         Question::Approve(unapproved) => unapproved.owners.clone(),
         Question::Help(_) => [about.issue.owner].into(),
     };
-    let asked = Asked {
-        subject: new.subject,
-    };
     let mut entries = Vec::new();
     for person in people {
-        if let Some(id) = store::insert(&mut *db, &new, person).await? {
-            entries.push(Entry::new(new.product, Subject::Decision(id), &asked)?);
+        if let Some(decision) = store::insert(&mut *db, &new, person).await? {
+            entries.push(Asked::entry(&new, decision)?);
         }
     }
     Ok(entries)

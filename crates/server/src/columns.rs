@@ -1,7 +1,7 @@
 //! Values with rules, as Postgres stores them. The rules are checked again when one is read,
 //! so a model never holds bare text.
 
-use kernel::{issues::Title, products::ProductName, repos::Repo};
+use kernel::{commits::CommitHash, issues::Title, products::ProductName, repos::Repo};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::{
@@ -52,6 +52,7 @@ macro_rules! texts {
 
 // Read them in a query as `product as "product: ProductColumn"`.
 texts!(
+    CommitColumn: CommitHash,
     LoginColumn: Login,
     ProductColumn: ProductName,
     RepoColumn: Repo,

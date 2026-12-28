@@ -9,14 +9,17 @@ use kernel::{
     ids::IssueId,
     issues::{IssueState, Title},
     products::ProductName,
+    steps::Blame,
 };
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
-    history::Fact,
+    history::{Entry, Fact, Subject},
+    keys::Key as _,
     numbers::{GoalNumber, IssueNumber},
     people::Login,
+    wire::issue_state,
 };
 
 pub use self::{
@@ -40,6 +43,19 @@ pub(crate) struct Issue {
     pub(crate) goal: Option<GoalNumber>,
 }
 
+impl Issue {
+    fn created(&self) -> sqlx::Result<Entry> {
+        let created = Created { id: self.id.uuid() };
+        Entry::new(&self.product, Subject::Issue(self.number), &created)
+    }
+}
+
+impl Saved {
+    fn entry(&self, fact: &impl Fact) -> sqlx::Result<Entry> {
+        Entry::new(&self.product, Subject::Issue(self.number), fact)
+    }
+}
+
 #[derive(Serialize)]
 struct Created {
     id: Uuid,
@@ -55,6 +71,14 @@ struct Advanced {
     to: wire::IssueState,
 }
 
+impl Advanced {
+    const fn new(to: IssueState) -> Self {
+        Self {
+            to: issue_state(to),
+        }
+    }
+}
+
 impl Fact for Advanced {
     const NAME: &'static str = "issue.advanced";
     const VERSION: i32 = 1;
@@ -65,6 +89,15 @@ struct WentBack {
     to: wire::IssueState,
     /// Whether it counts as a failure of the builder.
     failed: bool,
+}
+
+impl WentBack {
+    fn new(to: IssueState, blame: Blame) -> Self {
+        Self {
+            to: issue_state(to),
+            failed: blame == Blame::Build,
+        }
+    }
 }
 
 impl Fact for WentBack {

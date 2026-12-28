@@ -6,7 +6,10 @@ mod results;
 mod service;
 mod store;
 
-use kernel::{ids::RunId, runs::Moment};
+use kernel::{
+    ids::{IssueId, RunId},
+    runs::{Job, Moment, Outcome},
+};
 use serde::Serialize;
 use sqlx::PgExecutor;
 use uuid::Uuid;
@@ -20,8 +23,8 @@ pub(crate) use self::{
     service::{ask, end, renew, start},
     store::{NewRun, landing_beside, of_issue},
 };
-use crate::history::Fact;
 pub use crate::wire::InvalidCommits;
+use crate::{history::Fact, keys::Key as _};
 
 /// Whether this run may still act: it has not ended and its time is not over. A run that
 /// does not exist may not.
@@ -38,6 +41,15 @@ pub async fn is_current(db: impl PgExecutor<'_>, run: RunId, now: Moment) -> sql
 struct Asked {
     issue: Uuid,
     job: JobColumn,
+}
+
+impl Asked {
+    fn new(issue: IssueId, job: &Job) -> Self {
+        Self {
+            issue: issue.uuid(),
+            job: job.into(),
+        }
+    }
 }
 
 impl Fact for Asked {
@@ -57,6 +69,15 @@ impl Fact for Started {
 struct Ended {
     outcome: OutcomeColumn,
     cause: Option<CauseColumn>,
+}
+
+impl Ended {
+    fn new(outcome: &Outcome) -> Self {
+        Self {
+            outcome: outcome.into(),
+            cause: CauseColumn::of(outcome),
+        }
+    }
 }
 
 impl Fact for Ended {

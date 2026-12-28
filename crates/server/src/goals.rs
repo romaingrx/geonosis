@@ -14,7 +14,11 @@ use kernel::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::{history::Fact, numbers::GoalNumber};
+use crate::{
+    history::{Entry, Fact, Subject},
+    keys::Key as _,
+    numbers::GoalNumber,
+};
 
 pub(crate) use self::store::{find, find_by_number};
 pub use self::{
@@ -37,6 +41,18 @@ pub struct Goal {
 }
 
 impl Goal {
+    fn created(&self) -> sqlx::Result<Entry> {
+        let created = Created { id: self.id.uuid() };
+        Entry::new(&self.product, Subject::Goal(self.number), &created)
+    }
+
+    fn edited(&self) -> sqlx::Result<Entry> {
+        let edited = Edited {
+            edit: self.edit.get(),
+        };
+        Entry::new(&self.product, Subject::Goal(self.number), &edited)
+    }
+
     /// Names exactly what its owner approves.
     pub(crate) fn version(&self) -> sqlx::Result<Version> {
         wire::version(&self.text)

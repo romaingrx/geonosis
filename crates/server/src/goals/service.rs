@@ -1,13 +1,8 @@
 use kernel::products::ProductName;
 use thiserror::Error;
 
-use super::{Created, EditNumber, Edited, Goal, InvalidRevision, Words, store};
-use crate::{
-    context::Context,
-    history::{Entry, Subject},
-    keys::Key as _,
-    numbers::GoalNumber,
-};
+use super::{EditNumber, Goal, InvalidRevision, Words, store};
+use crate::{context::Context, numbers::GoalNumber};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -45,9 +40,7 @@ impl Goals {
 
         let mut change = self.0.begin().await?;
         let goal = store::insert(change.connection(), product, owner, words).await?;
-        let created = Created { id: goal.id.uuid() };
-        let entry = Entry::new(product, Subject::Goal(goal.number), &created)?;
-        change.record(entry).save().await?;
+        change.record(goal.created()?).save().await?;
         Ok(goal)
     }
 
@@ -80,13 +73,12 @@ impl Goals {
         let edit = store::update(change.connection(), old.id, read, &words)
             .await?
             .ok_or(GoalError::Outdated)?;
-        let edited = Edited { edit: edit.get() };
-        let entry = Entry::new(&old.product, Subject::Goal(number), &edited)?;
-        change.record(entry).save().await?;
-        Ok(Goal {
+        let goal = Goal {
             edit,
             text: words.into_text(),
             ..old
-        })
+        };
+        change.record(goal.edited()?).save().await?;
+        Ok(goal)
     }
 }

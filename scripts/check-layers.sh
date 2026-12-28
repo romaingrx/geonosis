@@ -5,43 +5,53 @@ CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../crates/server/src"
 failed=0
 
 # Prints each line of the files that matches, with the reason why it is not allowed there.
+# A comment may name anything.
 refuse() {
-  local pattern=$1 reason=$2
+  local pattern=$1 reason=$2 found
   shift 2
-  if (($# > 0)) && grep --with-filename --line-number --extended-regexp "$pattern" "$@"; then
+  (($# > 0)) || return 0
+  found=$(grep --with-filename --line-number --extended-regexp "$pattern" "$@" \
+    | grep --invert-match --extended-regexp '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+  if [[ -n $found ]]; then
+    echo "$found"
     echo "$reason" >&2
     failed=1
   fi
 }
 
-# Every file that opens a transaction is a service, whatever its name is.
-services=() stores=() routes=() others=()
+# A service is service.rs, and every other file that opens a transaction. `inner` files
+# belong to a subject and are not <subject>.rs itself.
+services=() stores=() routes=() plain=() inner=()
 while IFS= read -r file; do
   case $file in
-    ./context.rs | ./history.rs | ./history/*) ;;
+    ./context.rs | ./history.rs | ./history/*) continue ;;
     */store.rs) stores+=("$file") ;;
     */routes.rs) routes+=("$file") ;;
     */service.rs) services+=("$file") ;;
+    # These start the program, or know HTTP or the database for all the others.
+    ./main.rs | ./lib.rs | ./http.rs | ./state.rs | ./pages.rs | ./database.rs | ./people.rs) ;;
     *)
       if grep --quiet --extended-regexp 'Change::(begin|receive)|\.begin\(\)' "$file"; then
         services+=("$file")
       else
-        others+=("$file")
+        plain+=("$file")
       fi
       ;;
   esac
+  [[ $file != ./*/* ]] || inner+=("$file")
 done < <(find . -name '*.rs' | sort)
 
-sql='sqlx::(raw_sql|query)|query(_as|_scalar)?!'
+sql='sqlx::(raw_sql|query)|query(_as|_scalar)?!|\.execute\('
+http='axum|StatusCode|\bhttp::'
 
-refuse '::parse\(' 'A service takes types that are valid already. Parse where the value comes in.' "${services[@]}"
+refuse '::parse\b|\.parse(::<.*>)?\(' 'A service takes types that are valid already. Parse where the value comes in.' "${services[@]}"
 refuse 'format!\(' 'A service writes no text. The type that the text is about does.' "${services[@]}"
-refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}"
-refuse 'axum|StatusCode|http::' 'Only routes, http.rs and state.rs know HTTP.' "${services[@]}" "${stores[@]}" context.rs
+refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[@]}"
+refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
-refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${services[@]}" "${stores[@]}" "${routes[@]}"
-refuse '\b(Change|Caller)\b' 'A store takes a connection and what it saves, and decides nothing.' "${stores[@]}"
-refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${others[@]}"
+refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
+refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
+refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" lib.rs state.rs
 
 ((failed == 0)) || exit 1
 echo 'layers ok'

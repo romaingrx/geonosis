@@ -1,7 +1,10 @@
 //! The steps of core. Each one is decided and saved in one transaction, so nothing can
 //! change in between, and core can stop after any of them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 use kernel::{
     actors::Actor,
@@ -45,7 +48,7 @@ pub enum StepError {
 /// [`Step::Remove`] is done then. The caller does those two outside, and they come out
 /// again until `sight` shows that they happened.
 ///
-/// A new run has to end `limit` seconds from now.
+/// A new run has to end within `limit`.
 ///
 /// # Errors
 ///
@@ -56,7 +59,7 @@ pub async fn take(
     product: &Product,
     number: IssueNumber,
     sight: Sight,
-    limit: u64,
+    limit: Duration,
 ) -> Result<Step, StepError> {
     let mut change = Change::begin(pool, Actor::Core).await?;
     let db = change.connection();
