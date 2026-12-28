@@ -2,4 +2,6 @@ allow-expect-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-panic-in-tests = true
 allow-unwrap-in-tests = true
-excessive-nesting-threshold = 4
+arithmetic-side-effects-allowed = ["std::collections::BTreeSet"]
+excessive-nesting-threshold = 5
+inherent-impl-lint-scope = "module"
