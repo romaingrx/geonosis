@@ -106,10 +106,9 @@ function RangePanel({
 	}
 
 	usePanelDraft({
-		isEdited: () => {
-			const applied = valueToDraft(current.value);
-			return draft.min !== applied.min || draft.max !== applied.max;
-		},
+		// Unreadable text is `NaN`, which differs from each bound.
+		isEdited: () =>
+			parsed.min !== current.value.min || parsed.max !== current.value.max,
 		commit: () => commit({ closeOnApply: false }),
 	});
 

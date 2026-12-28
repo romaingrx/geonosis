@@ -1,6 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { t } from "@lingui/core/macro";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
 	ComboboxListEmpty,
 	ComboboxListItem,
@@ -63,8 +63,12 @@ export function useOptionComboboxProps(field: OptionSourceExt) {
 		onChange: field.onSearchChange ?? NOOP_SEARCH,
 		delay: DEFAULT_SEARCH_DEBOUNCE_MS,
 	});
+	const [searchAtOpen] = useState(search.value);
 	// A search is no value, so there is nothing to apply.
-	usePanelDraft({ isEdited: () => search.value !== "", commit: () => {} });
+	usePanelDraft({
+		isEdited: () => search.value !== searchAtOpen,
+		commit: () => {},
+	});
 	return {
 		inline: true,
 		// With `inline` alone, Base UI keeps `open` false: Enter then picks

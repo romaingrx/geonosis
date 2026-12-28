@@ -79,10 +79,8 @@ function NumberPanel({
 		});
 	}
 
-	usePanelDraft({
-		isEdited: () => draft !== valueToDraft(current.value),
-		commit,
-	});
+	// Unreadable text is `NaN`, which differs from each value.
+	usePanelDraft({ isEdited: () => parsed !== current.value, commit });
 
 	// ArrowLeft → onBack isn't wired here on purpose. See `range.tsx`
 	// for the rationale — same issue applies.

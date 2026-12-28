@@ -8,7 +8,7 @@ import {
 /** What a person typed in a value panel and did not apply yet. */
 export interface PanelDraft {
 	isEdited: () => boolean;
-	/** Applies the draft and keeps the panel open. */
+	/** Applies the draft as a blur of its input does. */
 	commit: () => void;
 }
 
