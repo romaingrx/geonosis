@@ -1,5 +1,9 @@
 use server::database::{self, OpenError};
 use sqlx::{ConnectOptions as _, PgPool, migrate::MigrateError};
+use tokio::{
+    net::TcpListener,
+    time::{Duration, Instant, pause, resume, timeout},
+};
 
 #[sqlx::test(migrations = false)]
 async fn opening_twice_migrates_once_and_limits_each_statement(empty: PgPool) {
@@ -13,6 +17,37 @@ async fn opening_twice_migrates_once_and_limits_each_statement(empty: PgPool) {
         .await
         .unwrap();
     assert_eq!(limit, "5s");
+    pool.close().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn opening_a_database_that_never_answers_fails() {
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("postgres://{}/geonosis", silent.local_addr().unwrap());
+    let result = timeout(Duration::from_mins(1), database::open(&url)).await;
+    assert_eq!(
+        result.unwrap().unwrap_err().to_string(),
+        "cannot open the database: it did not answer in time"
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn waiting_for_a_connection_has_a_limit(empty: PgPool) {
+    let url = empty.connect_options().to_url_lossy();
+    let pool = database::open(url.as_str()).await.unwrap();
+    let mut held = Vec::new();
+    for _ in 0..pool.options().get_max_connections() {
+        held.push(pool.acquire().await.unwrap());
+    }
+
+    pause();
+    let start = Instant::now();
+    let result = pool.acquire().await;
+    assert!(matches!(result, Err(sqlx::Error::PoolTimedOut)));
+    assert_eq!(start.elapsed().as_secs(), 5);
+    resume();
+
+    drop(held);
     pool.close().await;
 }
 

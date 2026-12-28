@@ -1,5 +1,8 @@
 use api::errors::{ErrorBody, ErrorCode};
-use axum::http::StatusCode;
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use serde_json::json;
 use server::Listeners;
 use sqlx::PgPool;
@@ -17,6 +20,22 @@ async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
     let (status, error): (_, ErrorBody) = send(server::pods_app(pool), request).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(error.code, ErrorCode::UnknownPath);
+}
+
+#[sqlx::test]
+async fn an_unknown_page_gives_the_usual_error_on_both_sides(pool: PgPool) {
+    let person = ada(&pool).await;
+    for app in [
+        server::people_app(pool.clone(), person),
+        server::pods_app(pool),
+    ] {
+        for path in ["/", "/api", "/api/", "/unknown"] {
+            let request = Request::get(path).body(Body::empty()).unwrap();
+            let (status, error): (_, ErrorBody) = send(app.clone(), request).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(error.code, ErrorCode::UnknownPath, "{path}");
+        }
+    }
 }
 
 #[sqlx::test]

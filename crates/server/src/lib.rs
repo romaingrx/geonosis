@@ -1,9 +1,15 @@
 use std::io;
 
-use axum::Router;
+use axum::{Router, middleware};
 use kernel::ids::PersonId;
 use sqlx::PgPool;
-use tokio::{net::TcpListener, try_join};
+use tokio::{
+    net::TcpListener,
+    select,
+    signal::unix::{SignalKind, signal},
+    time::sleep,
+    try_join,
+};
 use utoipa::{OpenApi, openapi};
 
 use self::state::People;
@@ -56,9 +62,11 @@ fn nest<S: Clone + Send + Sync + 'static>(
     let api = subjects
         .into_iter()
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
-        .fallback(http::unknown_path)
         .method_not_allowed_fallback(http::method_not_allowed);
-    Router::new().nest(PREFIX, api)
+    Router::new()
+        .nest(PREFIX, api)
+        .fallback(http::unknown_path)
+        .layer(middleware::from_fn(http::limit_time))
 }
 
 /// The `OpenAPI` document of both sides as JSON.
@@ -82,12 +90,35 @@ pub struct Listeners {
     pub pods: TcpListener,
 }
 
+/// Answers requests until the program gets a signal to stop. Open requests end first.
+///
 /// # Errors
 ///
-/// Returns an error when a listener stops accepting connections.
+/// Returns an error when the program cannot wait for signals.
 pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::Result<()> {
-    let people = axum::serve(listeners.people, people_app(pool.clone(), person));
-    let pods = axum::serve(listeners.pods, pods_app(pool));
-    try_join!(people.into_future(), pods.into_future())?;
-    Ok(())
+    let people = axum::serve(listeners.people, people_app(pool.clone(), person))
+        .with_graceful_shutdown(stop_signal()?);
+    let pods = axum::serve(listeners.pods, pods_app(pool)).with_graceful_shutdown(stop_signal()?);
+    let stop = stop_signal()?;
+    // By then every request that arrived before the signal has its answer. axum would wait
+    // forever for a connection that never sends the rest of its request.
+    let last_answer = async {
+        stop.await;
+        sleep(http::REQUEST_LIMIT).await;
+    };
+    select! {
+        ended = async { try_join!(people.into_future(), pods.into_future()) } => ended.map(|_| ()),
+        () = last_answer => Ok(()),
+    }
+}
+
+fn stop_signal() -> io::Result<impl Future<Output = ()>> {
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    Ok(async move {
+        select! {
+            _ = terminate.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+    })
 }
