@@ -1,4 +1,10 @@
-import { Children, type ReactNode, useCallback } from "react";
+import {
+	Children,
+	type ReactNode,
+	type RefObject,
+	useCallback,
+	useRef,
+} from "react";
 import { cn } from "../../lib/utils";
 
 export interface EntityListRowsProps {
@@ -25,8 +31,10 @@ export function EntityListRows({
 	bleed = false,
 	maxRows,
 }: EntityListRowsProps) {
+	const listRef = useRef<HTMLUListElement>(null);
 	const list = (
 		<ul
+			ref={listRef}
 			aria-labelledby={labelledBy}
 			className={cn(
 				"flex flex-col",
@@ -40,21 +48,26 @@ export function EntityListRows({
 	if (maxRows === undefined || Children.toArray(children).length <= maxRows) {
 		return list;
 	}
-	return <RowsScroll maxRows={maxRows}>{list}</RowsScroll>;
+	return (
+		<RowsScroll maxRows={maxRows} listRef={listRef}>
+			{list}
+		</RowsScroll>
+	);
 }
 
 interface RowsScrollProps {
 	maxRows: number;
+	listRef: RefObject<HTMLUListElement | null>;
 	children: ReactNode;
 }
 
 // No `overscroll-contain`: at either end the scroll chains to the page, so
 // a phone user who swipes past the last row is not trapped in the card.
 // The scroll padding keeps a row that takes the focus clear of the fades.
-function RowsScroll({ maxRows, children }: RowsScrollProps) {
+function RowsScroll({ maxRows, listRef, children }: RowsScrollProps) {
 	const capHeight = useCallback(
 		(scroll: HTMLDivElement) => {
-			const list = scroll.querySelector(":scope > ul");
+			const list = listRef.current;
 			if (!list) {
 				throw new Error("EntityListRows: the list is missing.");
 			}
@@ -74,7 +87,7 @@ function RowsScroll({ maxRows, children }: RowsScrollProps) {
 			observer.observe(list);
 			return () => observer.disconnect();
 		},
-		[maxRows],
+		[maxRows, listRef],
 	);
 	return (
 		<div
