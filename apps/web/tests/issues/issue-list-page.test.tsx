@@ -30,10 +30,12 @@ const ISSUES = [issue(3), issue(2, { state: "ship" }), issue(1)];
 const row = (number: number) =>
 	screen.findByRole("link", { name: new RegExp(`Issue ${number}`) });
 
-const serverFailure = () =>
-	HttpResponse.json(
-		{ code: "internal", message: "the server failed" },
-		{ status: 500 },
+const failedList = () =>
+	handleListIssues(() =>
+		HttpResponse.json(
+			{ code: "internal", message: "the server failed" },
+			{ status: 500 },
+		),
 	);
 
 beforeEach(() => {
@@ -69,7 +71,7 @@ describe("the list of issues", () => {
 	});
 
 	it("loads again after a failure", async () => {
-		server.use(handleListIssues(serverFailure));
+		server.use(failedList());
 		openApp("/issues");
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		server.use(handleListIssues({ body: { items: ISSUES, next: null } }));
@@ -89,7 +91,7 @@ describe("the list of issues", () => {
 		// The count of a state is not known before the last page.
 		expect(screen.getByRole("list", { name: "Build" })).toBeVisible();
 
-		server.use(handleListIssues(serverFailure));
+		server.use(failedList());
 		await userEvent.click(more);
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		expect(await row(2)).toBeVisible();
