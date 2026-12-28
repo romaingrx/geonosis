@@ -418,6 +418,24 @@ describe("markdown schema", () => {
 		expect(editor.getHTML()).not.toContain("<table");
 	});
 
+	it.each([
+		["a second paragraph", "- [ ] a\n\n  b\n- [x] c", ["a", "b", "c"]],
+		["a code block", "- [ ] a\n\n  ```\n  b\n  ```\n- [x] c", ["a", "b", "c"]],
+		[
+			"a nested list",
+			"- [ ] a\n  - [x] b\n    - c\n- [ ] d",
+			["a", "b", "c", "d"],
+		],
+		["a plain item before it", "- a\n- [x] b\n\n  c", ["a", "b", "c"]],
+	])("keeps a task with %s", (_, markdown, texts) => {
+		const editor = createEditor();
+
+		const doc = load(editor, markdown);
+
+		expect(editor.getText().split(/\s+/)).toEqual(texts);
+		expect(load(editor, save(editor, doc))).toEqual(doc);
+	});
+
 	it("gives a task list its own node", () => {
 		const editor = createEditor();
 

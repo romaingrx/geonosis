@@ -1,8 +1,15 @@
-import { type Extensions, InputRule, type JSONContent } from "@tiptap/core";
+import {
+	type Extensions,
+	InputRule,
+	type JSONContent,
+	type MarkdownParseHelpers,
+	type MarkdownTokenizer,
+} from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { Link } from "@tiptap/extension-link";
 import {
+	BulletList,
 	ListItem,
 	OrderedList,
 	TaskItem,
@@ -16,7 +23,13 @@ import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
 import { withMarkTags } from "./mark-tags";
-import { checkboxAsText, createMarked, isBlankLine } from "./marked";
+import {
+	checkboxAsText,
+	createMarked,
+	isBlankLine,
+	splitTasks,
+	withoutCheckbox,
+} from "./marked";
 import { tokenString } from "./token-string";
 
 /**
@@ -187,17 +200,17 @@ const SingleLineHeading = Heading.extend({
 	},
 });
 
+/** Skips a tokenizer of TipTap, so `marked` reads the block. */
+function skipTokenizer(name: string): MarkdownTokenizer {
+	return { name, level: "block", start: () => -1, tokenize: () => undefined };
+}
+
 /**
  * Markdown has no lettered list. TipTap reads and pastes "C. difficile" as an
  * item C, so `marked` reads the lists, and a list has no letters.
  */
 const NumberedList = OrderedList.extend({
-	markdownTokenizer: {
-		name: "orderedList",
-		level: "block",
-		start: () => -1,
-		tokenize: () => undefined,
-	},
+	markdownTokenizer: skipTokenizer("orderedList"),
 
 	addAttributes() {
 		return {
@@ -259,9 +272,51 @@ const FilledListItem = ListItem.extend({
 	},
 });
 
+function parseTask(
+	item: Tokens.ListItem,
+	helpers: MarkdownParseHelpers,
+): JSONContent {
+	const [parsed] = helpers.parseChildren([withoutCheckbox(item)]);
+	return helpers.createNode(
+		"taskItem",
+		{ checked: item.checked === true },
+		parsed?.content ?? [],
+	);
+}
+
+/** Markdown has one list for bullets and tasks. The document has two. */
+const MixedList = BulletList.extend({
+	parseMarkdown(token, helpers) {
+		if (token.ordered) return [];
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lexer of marked makes each item of a list.
+		const items = (token.items ?? []) as Tokens.ListItem[];
+		return splitTasks(items).map((list) =>
+			list.isTaskList
+				? helpers.createNode(
+						"taskList",
+						{},
+						list.items.map((item) => parseTask(item, helpers)),
+					)
+				: helpers.createNode(
+						"bulletList",
+						{},
+						helpers.parseChildren(list.items),
+					),
+		);
+	},
+});
+
+/** The tokenizer of TipTap drops each block of a task after its first line.
+ *  `MixedList` parses the tasks, from the token that `marked` gives a list. */
+const MarkedTaskList = TaskList.extend({
+	markdownTokenName: "list",
+	markdownTokenizer: skipTokenizer("taskList"),
+	parseMarkdown: () => [],
+});
+
 const renderTaskItem = TaskItem.config.renderMarkdown;
 
-// The task list tokenizer reads one line for each item.
+/** A task stays on one line, so a list of tasks reads as one. */
 const SingleLineTaskItem = TaskItem.extend({
 	renderMarkdown(node, helpers, context) {
 		const [first, ...rest]: JSONContent[] = node.content ?? [];
@@ -329,6 +384,7 @@ const SafeLink = Link.extend({
 /** The nodes and marks of a Markdown text, for the editor and the view. */
 export const markdownSchema: Extensions = [
 	StarterKit.configure({
+		bulletList: false,
 		codeBlock: false,
 		heading: false,
 		paragraph: false,
@@ -346,7 +402,8 @@ export const markdownSchema: Extensions = [
 	SafeLink,
 	FilledListItem,
 	NumberedList,
-	TaskList,
+	MixedList,
+	MarkedTaskList,
 	SingleLineTaskItem.configure({ nested: true }),
 ];
 

@@ -80,6 +80,42 @@ export function checkboxAsText(item: Tokens.ListItem): Tokens.ListItem {
 	return { ...item, tokens: item.tokens.map((block) => withText(block)) };
 }
 
+const EMPTY_TASK = /^\[([ x])\]\s*$/i;
+
+/** The parser reads a task without a text as a plain item. */
+function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
+	const mark = item.task ? undefined : EMPTY_TASK.exec(item.text)?.[1];
+	if (mark === undefined) return item;
+	return { ...item, task: true, checked: mark !== " ", tokens: [] };
+}
+
+/** Splits a bullet list into runs of tasks and runs of plain items. */
+export function splitTasks(
+	items: readonly Tokens.ListItem[],
+): { isTaskList: boolean; items: Tokens.ListItem[] }[] {
+	const lists: { isTaskList: boolean; items: Tokens.ListItem[] }[] = [];
+	for (const item of items.map((each) => withEmptyTask(each))) {
+		const list = lists.at(-1);
+		if (list?.isTaskList === item.task) list.items.push(item);
+		else lists.push({ isTaskList: item.task, items: [item] });
+	}
+	return lists;
+}
+
+/** The parser puts the checkbox in the item, or in its first paragraph. */
+export function withoutCheckbox(item: Tokens.ListItem): Tokens.ListItem {
+	const drop = (tokens: readonly Token[]) =>
+		tokens.filter((token) => token.type !== "checkbox");
+	return {
+		...item,
+		tokens: drop(item.tokens).map((block) =>
+			block.type === "paragraph" && "tokens" in block && block.tokens
+				? { ...block, tokens: drop(block.tokens) }
+				: block,
+		),
+	};
+}
+
 function withText(block: Token): Token {
 	if (!("tokens" in block) || block.tokens?.[0]?.type !== "checkbox")
 		return block;
