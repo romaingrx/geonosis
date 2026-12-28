@@ -5,6 +5,8 @@ import { NumberInput, type NumberInputProps } from "./number-input";
 type TextProps = Omit<NumberInputProps, "value" | "onChange">;
 
 export interface WholeNumberInputProps extends TextProps {
+	/** Only a new value replaces the text. A blank and a text such as "1a" are
+	 *  both `NaN`, so a reset from one to the other needs a new `key`. */
 	value: number | undefined;
 	onChange: (value: number) => void;
 }
