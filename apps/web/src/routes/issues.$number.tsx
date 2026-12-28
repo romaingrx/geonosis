@@ -36,7 +36,7 @@ function IssueRoute() {
 	const { number } = Route.useParams();
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
-		<Page title={issue.title}>
+		<Page title={issue.title} place={`#${issue.number}`}>
 			<IssueDetail issue={issue} />
 		</Page>
 	);

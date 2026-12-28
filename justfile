@@ -10,7 +10,7 @@ setup:
 dev $GEONOSIS_LISTEN="127.0.0.1:4000" $GEONOSIS_PODS_LISTEN="127.0.0.1:4001" $GEONOSIS_PERSON="dev":
     scripts/with-postgres.sh cargo run --package server -- serve
 
-# Start the page at /issues/<number>. It asks the server of `just dev`
+# Start the web app. It asks the server of `just dev`
 web:
     pnpm --filter @geonosis/web run dev
 

@@ -441,6 +441,13 @@ msgstr "is"
 msgid "is any of"
 msgstr "is any of"
 
+#: ../../apps/web/src/commands/catalog.ts
+#: ../../apps/web/src/components/page.tsx
+#: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/routes/issues.index.tsx
+msgid "Issues"
+msgstr "Issues"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Italic"
 msgstr "Italic"
@@ -473,11 +480,16 @@ msgstr "Left"
 msgid "Light"
 msgstr "Light"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "List"
+msgstr "List"
+
 #: ../ui/src/components/load-more/load-more-button.tsx
 msgid "Load more"
 msgstr "Load more"
 
 #: ../../apps/web/src/routes/issues.$number.tsx
+#: ../../apps/web/src/routes/issues.index.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"
@@ -527,6 +539,10 @@ msgstr "New view"
 msgid "Next page"
 msgstr "Next page"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Next row"
+msgstr "Next row"
+
 #: ../ui/src/data-table/filters/kinds/week-switcher.tsx
 msgid "Next week"
 msgstr "Next week"
@@ -544,6 +560,10 @@ msgstr "No {resourceLabel} found"
 #: ../ui/src/data-table/filters/field-picker.tsx
 msgid "No filters match."
 msgstr "No filters match."
+
+#: ../../apps/web/src/features/issues/issue-list.tsx
+msgid "No issues yet"
+msgstr "No issues yet"
 
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
@@ -613,6 +633,10 @@ msgstr "Nothing is at this address."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Nothing matches “{query}”. Try a different search."
 
+#: ../../apps/web/src/features/issues/issue-list.tsx
+msgid "Number"
+msgstr "Number"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Numbered list"
 msgstr "Numbered list"
@@ -634,10 +658,18 @@ msgstr "Open {allLabel}"
 msgid "Open menu"
 msgstr "Open menu"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Open the row"
+msgstr "Open the row"
+
 #: ../ui/src/commands/shortcuts-sheet.tsx
 msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "or"
+
+#: ../../apps/web/src/features/issues/issue-list.tsx
+msgid "Owner"
+msgstr "Owner"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Page {page} is empty ({total} {label})"
@@ -663,9 +695,17 @@ msgstr "Plan"
 msgid "Previous page"
 msgstr "Previous page"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Previous row"
+msgstr "Previous row"
+
 #: ../ui/src/data-table/filters/kinds/week-switcher.tsx
 msgid "Previous week"
 msgstr "Previous week"
+
+#: ../../apps/web/src/features/issues/issue-list.tsx
+msgid "Product"
+msgstr "Product"
 
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Progress"
@@ -885,6 +925,10 @@ msgstr "This field is required."
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Time"
+
+#: ../../apps/web/src/features/issues/issue-list.tsx
+msgid "Title"
+msgstr "Title"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/components/sidebar/sidebar.tsx
