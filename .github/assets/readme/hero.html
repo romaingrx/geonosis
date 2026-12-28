@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Geonosis README image</title>
+<!-- The source of the images in this folder. Change it, then run render.sh. -->
+<!-- To look at it: hero.html?theme=dark&w=400 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=block">
+<style>
+*{box-sizing:border-box;margin:0;min-width:0}
+:root{--ground:#f4f4f3;--panel:#fff;--side:#fafaf9;--ink:#18181a;--mid:#66666d;--dim:#9b9ba2;--line:#e7e7e6;--soft:#f3f3f2;--you:#c8501c;--youbg:#fdf1ea;--youline:#f3cfba;--ok:#2c7a55;--edge:#dcdcda;--shadow:0 1px 2px #0000000a,0 12px 32px -8px #0000001a}
+[data-theme=dark]{--ground:#0a0a0b;--panel:#131315;--side:#0f0f11;--ink:#ededef;--mid:#a0a0a8;--dim:#6b6b74;--line:#222226;--soft:#1b1b1e;--you:#f08a56;--youbg:#251711;--youline:#4c2b1b;--ok:#5fb88c;--edge:#29292d;--shadow:0 1px 0 #ffffff0a inset,0 20px 50px -10px #000}
+html,body{background:transparent}
+body{font:13px/1.4 Geist,system-ui;color:var(--ink);-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+#hero{container-type:inline-size;position:relative;overflow:hidden;background:var(--ground);border-radius:14px}#hero:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none}
+svg{display:block;flex:none}
+h1{text-wrap:balance;font-weight:600;letter-spacing:-.035em;line-height:1.08;font-size:36px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.02em}
+.mid{color:var(--mid)}.dim{color:var(--dim)}.you{color:var(--you)}.ok{color:var(--ok)}
+.mono{font-family:"Geist Mono";font-size:11.5px;letter-spacing:-.02em}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win{background:var(--panel);border:1px solid var(--edge);border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+.btn{background:var(--you);color:#fff;border-radius:6px;padding:3px 10px;font-weight:500;font-size:12px}
+[data-theme=dark] .btn{color:#1a0d06}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:2px 9px 2px 7px;font-size:12px;color:var(--mid);white-space:nowrap;background:var(--panel)}
+.av{width:18px;height:18px;border-radius:99px;display:grid;place-items:center;font-size:9.5px;font-weight:600;flex:none}
+.av.p{background:var(--you);color:#fff}[data-theme=dark] .av.p{color:#1a0d06}
+.av.a{border-radius:5px;background:var(--soft);border:1px solid var(--edge);color:var(--mid)}
+.narrow{display:none}
+@container (max-width:600px){.wide{display:none!important}.narrow{display:revert}h1{font-size:29px}}
+
+/* The board */
+.board{height:540px;padding:44px 48px 0}
+.board h1{margin:18px 0 26px}
+.board .win{display:grid;grid-template-columns:168px 1fr;height:440px;border-radius:10px 10px 0 0}
+.board aside{background:var(--side);border-right:1px solid var(--line);padding:14px 10px;font-size:12.5px;color:var(--mid)}
+.board aside div{padding:5px 8px;border-radius:6px;display:flex;gap:8px;align-items:center}
+.board aside .on{background:var(--soft);color:var(--ink);font-weight:500}
+.board aside .cap{color:var(--dim);font-size:11.5px;margin-top:16px;padding-bottom:3px}
+.board .head{height:42px;padding:0 16px;border-bottom:1px solid var(--line);font-weight:500}
+.board .grp{height:31px;padding:0 16px;background:var(--side);border-bottom:1px solid var(--line);font-weight:500;font-size:12.5px}
+.board .grp.y{background:var(--youbg);border-color:var(--youline)}
+.board .is{height:37px;padding:0 16px;border-bottom:1px solid var(--line)}
+@container (max-width:600px){.board{height:520px;padding:30px 20px 0}.board h1{margin:16px 0 22px}.board .win{grid-template-columns:1fr;height:420px}.board .is,.board .grp,.board .head{padding:0 12px}}
+</style>
+</head>
+<body>
+<div id="hero"></div>
+<script>
+const query = new URLSearchParams(location.search)
+document.documentElement.dataset.theme = query.get('theme') || 'light'
+const hero = document.getElementById('hero')
+hero.style.width = `${query.get('w') || 880}px`
+
+const mark=(s=20)=>`<svg width=${s} height=${s} viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2.6 stroke-linecap=round stroke-linejoin=round><path d="M20.7 7 12 2 3.3 7v10l8.7 5 8.7-5v-5H13"/><circle cx=12 cy=12 r=2.4 fill="var(--you)" stroke=none /></svg>`
+const st=(k,s=15)=>{const r='<circle cx=8 cy=8 r=6.2 fill=none stroke=currentColor stroke-width=1.5 '
+const pie=f=>{const a=f*2*Math.PI,x=8+4.1*Math.sin(a),y=8-4.1*Math.cos(a);return `<path d="M8 8V3.9A4.1 4.1 0 ${f>.5?1:0} 1 ${x} ${y}Z" fill=currentColor />`}
+const b={build:r+'/>'+pie(.4),prove:r+'/>'+pie(.72),merged:'<circle cx=8 cy=8 r=7 fill=currentColor /><path d="m5.2 8.2 2 2 3.7-4.1" fill=none stroke="var(--panel)" stroke-width=1.6 stroke-linecap=round stroke-linejoin=round />',you:r+'/><circle cx=8 cy=8 r=2.6 fill=currentColor />'}[k]
+return `<svg class="${k=='you'?'you':k=='merged'?'ok':'mid'}" width=${s} height=${s} viewBox="0 0 16 16">${b}</svg>`}
+const ag={cc:['C','Claude Code'],cx:['X','Codex'],pi:['π','Pi'],own:['›_','Your own']}
+const av=k=>k=='you'?'<span class="av p"><svg width=10 height=10 viewBox="0 0 10 10" fill=currentColor><circle cx=5 cy=3 r=2 /><path d="M1.2 9.2a3.8 3.4 0 0 1 7.6 0z"/></svg></span>':`<span class="av a">${ag[k][0]}</span>`
+const brand=`<div class=brand>${mark(21)}Geonosis</div>`
+const is=(id,t,s,a,x='')=>`<div class="is row"><span class="mono dim">${id}</span>${st(s)}<span class="grow cut">${t}</span>${x}${a=='you'?'':`<span class="chip wide">${av(a)}${ag[a][1]}</span><span class=narrow>${av(a)}</span>`}</div>`
+const g=(k,t,n)=>`<div class="grp row ${k=='you'?'y':''}">${st(k)}<span class="${k=='you'?'you':''}">${t}</span><span class=dim>${n}</span></div>`
+
+hero.innerHTML = `<div class=board>${brand}<h1>Project management<br class=wide> where the work also gets done.</h1><div class=win><aside class=wide><div style="color:var(--ink);font-weight:600;margin-bottom:10px">${mark(15)}Compiler</div><div>Today<span class=grow></span><span class=you>1</span></div><div class=on>Issues</div><div>Roadmap</div><div>Map</div><div class=cap>Agents</div>${Object.keys(ag).map(k=>`<div>${av(k)}${ag[k][1]}</div>`).join('')}</aside><div><div class="head row">Issues<span class=grow></span><span class="chip">${st('build',12)}3 agents at work</span></div>
+${g('you','Needs you',1)}${is('27','Add text values to the language','you','you','<span class="mid wide" style="font-size:12px">Adds a part to the map</span><span class=btn>Review</span>')}
+${g('build','Build',2)}${is('28','Work out constant sums while compiling','build','cc')}${is('31','Read files with Windows line endings','build','cx')}
+${g('prove','Prove',1)}${is('26','Point type errors at the exact word','prove','pi')}
+${g('merged','Merged',14)}${is('25','Keep comments when formatting','merged','cc')}${is('24','Reject a number that is too large','merged','own')}</div></div></div>`
+</script>
+</body>
+</html>
