@@ -17,7 +17,7 @@ import type { DataTableFeatures } from "./table-features";
 // not the row: a `<tr>` inside a `border-collapse: collapse` table
 // (Tailwind's preflight default) paints no box-shadow.
 const FOCUS_RING_CLASS =
-	"focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40";
+	"focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 // One anchor cannot span a `<tr>`, so each linked cell gets an empty
 // anchor over it. The cell content stays outside the anchor, so screen

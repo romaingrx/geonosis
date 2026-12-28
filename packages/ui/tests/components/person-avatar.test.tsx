@@ -12,53 +12,25 @@ import {
  * `src` is set. The tests therefore pin the fallback, not an `<img>`.
  */
 
-const fallbackOf = (container: HTMLElement) =>
-	container.querySelector('[data-slot="avatar-fallback"]');
-
 describe("<PersonAvatar>", () => {
 	it("shows the two initials at once when no src is given", () => {
-		render(<PersonAvatar seed="u1" initials="SL" />);
+		render(<PersonAvatar initials="SL" />);
 		expect(screen.getByText("SL")).toBeInTheDocument();
 	});
 
 	it("waits before it falls back to the initials when src is given", async () => {
-		render(
-			<PersonAvatar seed="u1" initials="AL" src="https://example.test/a.png" />,
-		);
+		render(<PersonAvatar initials="AL" src="https://example.test/a.png" />);
 		expect(screen.queryByText("AL")).not.toBeInTheDocument();
 		expect(await screen.findByText("AL")).toBeInTheDocument();
 	});
 
-	it("gives the same tint to the same id on every render", () => {
-		const first = render(<PersonAvatar seed="user-42" initials="SL" />);
-		const firstClass = fallbackOf(first.container)?.className;
-		first.unmount();
-		const second = render(<PersonAvatar seed="user-42" initials="XY" />);
-		expect(fallbackOf(second.container)?.className).toBe(firstClass);
-	});
-
-	it("gives other ids other tints", () => {
-		const { container } = render(
-			<>
-				<PersonAvatar seed="a" initials="AA" />
-				<PersonAvatar seed="b" initials="BB" />
-			</>,
-		);
-		const [first, second] = container.querySelectorAll(
-			'[data-slot="avatar-fallback"]',
-		);
-		expect(first?.className).not.toBe(second?.className);
-	});
-
 	it("shows a dot for a person without initials", () => {
-		render(<PersonAvatar seed="u1" initials="" />);
+		render(<PersonAvatar initials="" />);
 		expect(screen.getByText("·")).toBeInTheDocument();
 	});
 
 	it("shows a machine icon, not the initials, for a service actor", () => {
-		const { container } = render(
-			<PersonAvatar seed="s1" initials="NS" kind="service" />,
-		);
+		const { container } = render(<PersonAvatar initials="NS" kind="service" />);
 		expect(container.querySelector("svg")).toBeInTheDocument();
 		expect(screen.queryByText("NS")).not.toBeInTheDocument();
 	});
@@ -66,8 +38,8 @@ describe("<PersonAvatar>", () => {
 	it("draws a company as a square and a person as a circle", () => {
 		const { container } = render(
 			<>
-				<PersonAvatar seed="c1" initials="GC" kind="company" />
-				<PersonAvatar seed="p1" initials="LD" />
+				<PersonAvatar initials="GC" kind="company" />
+				<PersonAvatar initials="LD" />
 			</>,
 		);
 		const [company, person] = container.querySelectorAll(
@@ -78,7 +50,7 @@ describe("<PersonAvatar>", () => {
 	});
 
 	it("hides the avatar from assistive technology", async () => {
-		const { container } = render(<PersonAvatar seed="u1" initials="AL" />);
+		const { container } = render(<PersonAvatar initials="AL" />);
 		expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
 		await expectNoAxeViolations(container);
 	});
@@ -87,12 +59,7 @@ describe("<PersonAvatar>", () => {
 describe("<PersonChip>", () => {
 	it("shows the avatar, the name and the role", async () => {
 		const { container } = render(
-			<PersonChip
-				seed="p1"
-				initials="LD"
-				name="Luc Dupont"
-				roleLabel="Author"
-			/>,
+			<PersonChip initials="LD" name="Luc Dupont" roleLabel="Author" />,
 		);
 		expect(screen.getByText("LD")).toBeInTheDocument();
 		expect(screen.getByText("Luc Dupont")).toBeInTheDocument();

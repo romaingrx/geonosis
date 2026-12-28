@@ -107,12 +107,10 @@ const DEADLINE_HORIZON_DAYS = 7;
 
 /**
  * The urgency of an open deadline `days` calendar days away: danger after
- * its day, warning on its day, neutral before it. Only the deadlines that
- * need an action today take a color.
+ * its day, neutral until then.
  */
 export function deadlineTone(days: number): Tone {
-	if (days < 0) return "danger";
-	return days === 0 ? "warning" : "neutral";
+	return days < 0 ? "danger" : "neutral";
 }
 
 /**

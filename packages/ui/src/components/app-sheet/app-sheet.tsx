@@ -152,7 +152,7 @@ export function AppSheet({
 					"flex flex-col gap-0 p-0",
 					SIZE_CLASS[size],
 					initialFocus === "sheet" &&
-						"focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset",
+						"focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 					className,
 					wide && SIZE_CLASS.wide,
 				)}

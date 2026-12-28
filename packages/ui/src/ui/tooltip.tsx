@@ -41,7 +41,7 @@ function TooltipTrigger({
 /**
  * Floating label/description bound to a trigger. Uses the same surface
  * tokens (`bg-popover`, `text-popover-foreground`, `border`,
- * `shadow-md`) as the other floating primitives, so floating chrome shares
+ * `shadow-float`) as the other floating primitives, so floating chrome shares
  * one visual vocabulary across the app.
  *
  * No arrow — the canonical Linear / Vercel / GitHub / Notion choice.
@@ -77,7 +77,7 @@ function TooltipContent({
 					data-slot="tooltip-content"
 					className={cn(
 						POPUP_MOTION,
-						"z-50 w-fit rounded-md border bg-popover px-2.5 py-1.5 text-xs text-balance text-popover-foreground shadow-md data-instant:transition-none data-instant:duration-0 data-instant:data-ending-style:duration-0",
+						"z-50 w-fit rounded-md border bg-popover px-2.5 py-1.5 text-xs text-balance text-popover-foreground shadow-float data-instant:transition-none data-instant:duration-0 data-instant:data-ending-style:duration-0",
 						className,
 					)}
 					{...props}

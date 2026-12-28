@@ -6,12 +6,6 @@ import { type ClassName, classesOf } from "./class-names.ts";
 // scale.
 
 const DURATION_STEPS = new Set(["0", "100", "160", "240", "400"]);
-const DELETED_SHADOWS = new Set([
-	"shadow-2xs",
-	"shadow-xs",
-	"shadow-xl",
-	"shadow-2xl",
-]);
 const SIZED_CONTROLS = new Set(["Button", "SelectTrigger", "Toggle"]);
 // The properties that a transition may animate: the compositor runs the
 // first group, and the color group repaints without a layout.
@@ -33,14 +27,32 @@ const TRANSITION_PROPERTIES = new Set([
 const DELETED_EASES = new Set(["ease-in", "ease-in-out"]);
 
 const COLOR_UTILITY =
-	"(bg|text|border|ring|fill|stroke|from|via|to|shadow|outline|decoration|accent|caret|divide|placeholder)";
+	"(bg|text|border(-[xytrblse]|-b[se])?|ring|ring-offset|inset-ring|fill|stroke|from|via|to|shadow|inset-shadow|drop-shadow|text-shadow|outline|decoration|accent|caret|divide|placeholder)";
 const STOCK_HUE =
 	"(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)";
-const HEX_UTILITY = new RegExp(`^${COLOR_UTILITY}-\\[#[0-9a-fA-F]{3,8}\\]`);
-const BARE_HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
-const STOCK_PALETTE = new RegExp(
-	`^${COLOR_UTILITY}-${STOCK_HUE}-\\d{2,3}(/\\d{1,3})?$`,
+const RAW_COLOR_UTILITY = new RegExp(
+	`^${COLOR_UTILITY}-\\[(#|(rgb|hsl|oklch|oklab|lab|lch|color|color-mix|light-dark)a?\\()`,
 );
+/** A whole string that is a hex color, or a CSS value with a color function. */
+const RAW_COLOR_VALUE =
+	/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$|(^|\s)(rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
+const STOCK_PALETTE = new RegExp(
+	`^${COLOR_UTILITY}-(white|black|${STOCK_HUE}-\\d{2,3})(/\\d{1,3})?$`,
+);
+const RADIUS = /^rounded(-(?:[trblse]|tl|tr|bl|br|ss|se|es|ee))?(?:-(.+))?$/;
+const RADIUS_STEPS = new Set([
+	"sm",
+	"md",
+	"lg",
+	"xl",
+	"full",
+	"none",
+	"inherit",
+]);
+const TRANSLUCENT_RING = /^(ring|border|outline)-(ring|sidebar-ring)\//;
+const FOCUS_RING =
+	/(^|:)(focus|focus-visible|focus-within):(ring|outline)-[a-z-]+\/\d/;
+const SHADOW = /^(inset-|drop-|text-)?shadow(-|$)/;
 const RAW_HEIGHT = /^(h|size)-(\d|\[)/;
 const ARBITRARY_SPACING =
 	/^-?(([mp]|scroll-[mp])[trblxyse]?|gap(-[xy])?|space-[xy]|inset(-[xyse])?|top|right|bottom|left|start|end)-\[-?(\d*\.)?\d+(px|r?em)\]$/;
@@ -49,10 +61,32 @@ interface ClassRule {
 	description: string;
 	offends: (cls: ClassName) => boolean;
 	message: (cls: ClassName) => string;
+	/** Tests a string that holds a CSS value and not classes. */
+	offendsValue?: (value: string) => boolean;
+}
+
+/** Whether a string is a text for a person, such as `title="..."`. */
+function isAttributeText(node: ESTree.Node): boolean {
+	const { parent } = node;
+	return (
+		parent?.type === "JSXAttribute" &&
+		parent.name.type === "JSXIdentifier" &&
+		!/class/i.test(parent.name.name)
+	);
+}
+
+/** Whether a template is a translated text, as t`...`. */
+function isTranslated(node: ESTree.TemplateLiteral): boolean {
+	const { parent } = node;
+	return (
+		parent.type === "TaggedTemplateExpression" &&
+		parent.tag.type === "Identifier" &&
+		["t", "msg"].includes(parent.tag.name)
+	);
 }
 
 /** A rule that reports every offending class in every string of the file. */
-function classRule({ description, offends, message }: ClassRule) {
+function classRule({ description, offends, message, offendsValue }: ClassRule) {
 	return defineRule({
 		meta: { type: "problem", docs: { description } },
 		create(context) {
@@ -64,9 +98,16 @@ function classRule({ description, offends, message }: ClassRule) {
 			};
 			return {
 				Literal(node) {
-					if (typeof node.value === "string") inspect(node, node.value);
+					if (typeof node.value !== "string") return;
+					if (offendsValue?.(node.value))
+						context.report({
+							node,
+							message: `${message({ raw: node.value, utility: node.value })}.`,
+						});
+					else if (!isAttributeText(node)) inspect(node, node.value);
 				},
 				TemplateLiteral(node) {
+					if (isTranslated(node)) return;
 					for (const quasi of node.quasis) {
 						inspect(quasi, quasi.value.cooked ?? quasi.value.raw);
 					}
@@ -115,19 +156,18 @@ const CLASS_RULES: Record<string, ClassRule> = {
 		message: ({ raw }) =>
 			`\`${raw}\` is off the easing scale. Use ease-out for an element that enters or leaves, ease-standard for an element that moves on screen, ease-linear for a loop`,
 	},
-	"no-raw-hex": {
-		description: "Reference a color token, never a hex value",
-		offends: ({ utility }) =>
-			HEX_UTILITY.test(utility) || BARE_HEX.test(utility),
+	"no-raw-color": {
+		description: "Reference a color token, never a raw color",
+		offends: ({ utility }) => RAW_COLOR_UTILITY.test(utility),
+		offendsValue: (value) => RAW_COLOR_VALUE.test(value),
 		message: ({ raw }) =>
-			`\`${raw}\` is a raw hex color. Reference a token; hand-picked values live only in brand.css and globals.css`,
+			`\`${raw}\` is a raw color. Reference a token; raw values live only in brand.css`,
 	},
 	"no-stock-palette": {
-		description:
-			"Use the semantic and tag tokens, not the stock Tailwind palette",
+		description: "Use a color role, not the stock Tailwind palette",
 		offends: ({ utility }) => STOCK_PALETTE.test(utility),
 		message: ({ raw }) =>
-			`\`${raw}\` is the stock Tailwind palette. Use a status token or a tag tone from lib/tone.ts`,
+			`\`${raw}\` is the stock Tailwind palette. Use a role of theme.css, such as bg-card, or a tone of lib/tone.ts`,
 	},
 	"no-arbitrary-z": {
 		description: "Use the z-index scale, never an arbitrary value",
@@ -142,10 +182,33 @@ const CLASS_RULES: Record<string, ClassRule> = {
 			`\`${raw}\` is off the spacing scale. Use a spacing step, such as mt-3 or gap-1`,
 	},
 	"shadow-scale": {
-		description: "Use the three elevation shadows",
-		offends: ({ utility }) => DELETED_SHADOWS.has(utility),
+		description: "Only a floating window has a shadow",
+		offends: ({ utility }) =>
+			SHADOW.test(utility) && utility !== "shadow-float",
 		message: ({ raw }) =>
-			`\`${raw}\` produces no CSS: theme.css deletes that token. Use shadow-sm, shadow-md or shadow-lg`,
+			`\`${raw}\` is not a shadow of the design. Use shadow-float for a floating window, and a border elsewhere`,
+	},
+	"radius-scale": {
+		description: "Use the radius of a control, an inset box or a window",
+		offends: ({ utility }) => {
+			const step = RADIUS.exec(utility);
+			return step !== null && !RADIUS_STEPS.has(step[2] ?? "");
+		},
+		message: ({ raw }) =>
+			`\`${raw}\` is off the radius scale. Use rounded-md for a control or a row, rounded-lg for an inset box, rounded-xl for a window, rounded-sm inside a control`,
+	},
+	"opaque-focus-ring": {
+		description: "Keep the focus ring opaque, so that it reaches 3:1",
+		offends: ({ raw, utility }) =>
+			TRANSLUCENT_RING.test(utility) || FOCUS_RING.test(raw),
+		message: ({ raw }) =>
+			`\`${raw}\` makes the focus ring faint. Use the ring color without an opacity`,
+	},
+	"no-brand-value": {
+		description: "Use a role of theme.css, never a value of brand.css",
+		offends: ({ utility }) => utility.includes("--brand-"),
+		message: ({ raw }) =>
+			`\`${raw}\` skips theme.css. Use the role, such as bg-card or text-muted-foreground`,
 	},
 };
 

@@ -6,7 +6,7 @@ import { Text } from "../text";
 
 const ROW_SIZE = {
 	card: "gap-2.5 px-4 py-2.5",
-	list: cn(textVariants(), "h-9 gap-3 px-4"),
+	list: cn(textVariants(), "h-row gap-3 px-4"),
 	phone: cn(textVariants(), "min-h-14 gap-3 px-3 py-2"),
 } as const;
 
@@ -46,7 +46,7 @@ export interface EntityListRowProps {
 	 */
 	render?: useRender.RenderProp;
 	/** `card` is a bordered row inside an {@link EntityListCard}. `list` is
-	 *  a 36 px row of a main list, with no divider. `phone` is the
+	 *  a row of a main list, with no divider. `phone` is the
 	 *  two-line row of a list on a phone, with a divider. */
 	size?: keyof typeof ROW_SIZE;
 	/** `link` is the default with `render`, and `none` without it.

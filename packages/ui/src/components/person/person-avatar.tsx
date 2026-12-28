@@ -1,7 +1,6 @@
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { type IconLike, ServiceIcon } from "../../icons";
-import { tagToneFromSeed, toneSurfaceClass } from "../../lib/tone";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../ui/avatar";
@@ -49,9 +48,6 @@ export interface PersonAvatarProps extends Omit<
 	ComponentProps<typeof Avatar>,
 	"children" | "size"
 > {
-	/** The id of the person. The same id gives the same tint on every
-	 *  page. */
-	seed: string;
 	/** Two letters, from {@link personInitials} or from the server. An
 	 *  empty string shows a dot. */
 	initials: string;
@@ -68,7 +64,7 @@ export interface PersonAvatarProps extends Omit<
 /** The props that name the person of a `PersonAvatar`. */
 export type PersonIdentity = Pick<
 	PersonAvatarProps,
-	"seed" | "initials" | "kind" | "icon" | "src"
+	"initials" | "kind" | "icon" | "src"
 >;
 
 /**
@@ -77,7 +73,6 @@ export type PersonIdentity = Pick<
  * the name next to it.
  */
 export function PersonAvatar({
-	seed,
 	initials,
 	kind = "person",
 	icon: Icon = ServiceIcon,
@@ -101,7 +96,7 @@ export function PersonAvatar({
 					FALLBACK_SIZE[size],
 					kind === "service"
 						? "bg-muted text-muted-foreground"
-						: toneSurfaceClass(tagToneFromSeed(seed)),
+						: "bg-muted text-foreground",
 				)}
 			>
 				{kind === "service" ? <Icon aria-hidden /> : initials || UNNAMED}

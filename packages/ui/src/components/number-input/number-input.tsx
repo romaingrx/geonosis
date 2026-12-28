@@ -61,8 +61,8 @@ export function NumberInput({
 	return (
 		<div
 			className={cn(
-				"flex h-8 w-full min-w-0 items-center rounded-md border border-input bg-transparent shadow-sm transition-colors max-md:min-h-11 dark:bg-input/30",
-				"focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+				"flex h-8 w-full min-w-0 items-center rounded-md border border-input bg-transparent transition-colors max-md:min-h-11 dark:bg-well",
+				"focus-within:border-ring focus-within:ring-2 focus-within:ring-ring",
 				"has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40",
 				frameClassName,
 			)}
@@ -83,7 +83,7 @@ export function NumberInput({
 				inputMode="decimal"
 				autoComplete="off"
 				className={cn(
-					"h-full border-0 bg-transparent tabular-nums shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent",
+					"h-full border-0 bg-transparent tabular-nums focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent",
 					prefix !== undefined && "pl-0",
 					suffix !== undefined && "pr-0",
 					className,

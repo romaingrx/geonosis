@@ -130,7 +130,7 @@ export function FormatBubbleMenu({ editor, groups }: FormatBubbleMenuProps) {
 	return (
 		<BubbleMenu
 			editor={editor}
-			className="flex items-center gap-0.5 rounded-md border bg-popover p-0.5 shadow-md"
+			className="flex items-center gap-0.5 rounded-md border bg-popover p-0.5 shadow-float"
 		>
 			{groups.map((group, index) => (
 				<Fragment key={group.join()}>

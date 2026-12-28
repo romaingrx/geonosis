@@ -96,7 +96,7 @@ function StepIndicator({
 	switch (status) {
 		case "current":
 			return (
-				<span className={cn(base, "bg-primary text-primary-foreground")}>
+				<span className={cn(base, "bg-foreground text-background")}>
 					{ordinal}
 				</span>
 			);

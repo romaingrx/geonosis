@@ -230,7 +230,7 @@ export function FieldSuggestions<
 
 	return (
 		// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the Alert lays out the callout; a polite status does not cut into the typing of the user.
-		<Alert variant="info" role="status" data-slot="field-suggestions">
+		<Alert role="status" data-slot="field-suggestions">
 			<InfoIcon aria-hidden />
 			<AlertTitle className="line-clamp-none">{title}</AlertTitle>
 			{description ? <AlertDescription>{description}</AlertDescription> : null}

@@ -52,8 +52,8 @@ export function ListGroup({
 			>
 				<CollapsibleTrigger
 					className={cn(
-						"flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg bg-muted px-4 text-left outline-none",
-						"transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+						"flex h-row w-full cursor-pointer items-center gap-2 rounded-lg bg-muted px-4 text-left outline-none",
+						"transition-colors hover:bg-track focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 					)}
 				>
 					<CollapsibleChevron className="size-3.5 text-muted-foreground" />

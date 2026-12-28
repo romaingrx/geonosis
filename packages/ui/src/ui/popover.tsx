@@ -77,7 +77,7 @@ function PopoverContent({
 				<PopoverPrimitive.Popup
 					data-slot="popover-content"
 					className={cn(
-						"z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden",
+						"z-50 w-72 rounded-xl border bg-popover p-4 text-popover-foreground shadow-float outline-hidden",
 						POPUP_MOTION,
 						className,
 					)}

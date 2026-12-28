@@ -221,7 +221,7 @@ function SidebarDrawerContent({
 					data-mobile="true"
 					{...modal.popupProps}
 					className={cn(
-						"overlay-dim fixed inset-y-0 z-50 flex h-full w-(--sidebar-width) transform-[translateX(var(--drawer-swipe-movement-x))] flex-col bg-sidebar text-sidebar-foreground shadow-lg outline-hidden transition-transform duration-240 ease-out data-ending-style:duration-160 data-swiping:duration-0 data-swiping:select-none",
+						"overlay-dim fixed inset-y-0 z-50 flex h-full w-(--sidebar-width) transform-[translateX(var(--drawer-swipe-movement-x))] flex-col bg-sidebar text-sidebar-foreground shadow-float outline-hidden transition-transform duration-240 ease-out data-ending-style:duration-160 data-swiping:duration-0 data-swiping:select-none",
 						side === "left"
 							? "left-0 border-r data-ending-style:transform-[translateX(calc(-100%-2px))] data-starting-style:transform-[translateX(calc(-100%-2px))]"
 							: "right-0 border-l data-ending-style:transform-[translateX(calc(100%+2px))] data-starting-style:transform-[translateX(calc(100%+2px))]",
@@ -327,7 +327,7 @@ function Sidebar({
 				<div
 					data-sidebar="sidebar"
 					data-slot="sidebar-inner"
-					className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm"
+					className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
 				>
 					{children}
 				</div>
@@ -415,7 +415,7 @@ function SidebarRail({
 						// a scroll gesture on touch devices — the rail owns the gesture.
 						style={{ touchAction: "none" }}
 						className={cn(
-							"absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] after:rounded-full after:transition-colors after:duration-160 after:ease-out group-data-[dragging=true]:after:bg-faint/50! hover:after:bg-sidebar-border sm:flex",
+							"absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] after:rounded-full after:transition-colors after:duration-160 after:ease-out group-data-[dragging=true]:after:bg-control! hover:after:bg-sidebar-border sm:flex",
 							// The rail is centred on the main pane's edge. The line sits
 							// just outside the pane, so it reads as the pane's border.
 							"group-data-[side=left]:after:-translate-x-full",
@@ -456,7 +456,7 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
 				// the sibling sidebar's reserved space and the inner
 				// scroll container does its job.
 				"relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-background",
-				"md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm",
+				"md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl",
 				// In dark mode the shadow does not show, so a hairline
 				// separates the panel from the shell.
 				"md:dark:peer-data-[variant=inset]:border",
@@ -576,14 +576,14 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 const sidebarMenuButtonVariants = cva(
 	cn(
 		textVariants(),
-		"peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left ring-sidebar-ring outline-hidden transition-colors group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-popup-open:hover:bg-sidebar-accent data-popup-open:hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+		"peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left ring-sidebar-ring outline-hidden transition-colors group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled data-popup-open:hover:bg-sidebar-accent data-popup-open:hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
 	),
 	{
 		variants: {
 			variant: {
 				default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
 				outline:
-					"bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
+					"border border-sidebar-border bg-background hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
 			},
 			size: {
 				// A row on a touch screen is as tall as a finger. The
@@ -854,7 +854,7 @@ function SidebarMenuSubButton({
 			"data-size": size,
 			"data-active": isActive,
 			className: cn(
-				"flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 pointer-coarse:h-11 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
+				"flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled pointer-coarse:h-11 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
 				"data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
 				size === "sm" && textVariants({ size: "caption" }),
 				size === "md" && textVariants(),

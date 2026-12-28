@@ -105,7 +105,7 @@ export function SelectableRow({
 			className={cn(
 				textVariants({ size: "caption", tone: "muted" }),
 				"flex shrink-0 items-center gap-1 rounded-md px-2 py-1 transition-colors",
-				"hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+				"hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
 			)}
 		>
 			{trailing}
@@ -125,7 +125,7 @@ export function SelectableRow({
 			className={cn(
 				"group rounded-lg border text-left transition-colors",
 				"hover:bg-accent/40",
-				"has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50",
+				"has-focus-visible:ring-2 has-focus-visible:ring-ring",
 				className,
 			)}
 		>

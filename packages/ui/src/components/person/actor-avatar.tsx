@@ -3,9 +3,8 @@ import { cn } from "../../lib/utils";
 import { Avatar, AvatarImage } from "../../ui/avatar";
 import { PersonAvatar, type PersonAvatarSize } from "./person-avatar";
 
-/** The mark of a person or an application: its id fixes the tint. */
+/** The mark of a person or an application. */
 export interface ActorMark {
-	seed: string;
 	initials: string;
 	/** The URL of the photo or the logo. A 404 falls back to the
 	 *  initials. */
@@ -87,7 +86,6 @@ export function ActorAvatar({
 		case "system":
 			return (
 				<PersonAvatar
-					seed=""
 					initials=""
 					kind="service"
 					icon={actor.icon}

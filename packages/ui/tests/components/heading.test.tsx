@@ -12,7 +12,7 @@ describe("<Heading>", () => {
 	it("takes its look from size, independent of its rank", () => {
 		render(<Heading size="page">Issues</Heading>);
 		const heading = screen.getByRole("heading", { level: 2, name: "Issues" });
-		expect(heading).toHaveClass("text-xl");
+		expect(heading).toHaveClass("text-page");
 	});
 
 	it("lets a caller class override the recipe", () => {

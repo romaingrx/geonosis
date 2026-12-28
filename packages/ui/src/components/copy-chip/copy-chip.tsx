@@ -3,7 +3,6 @@ import { type ComponentProps, useRef, useState } from "react";
 import { useUnmountEffect } from "../../hooks/use-unmount-effect";
 import { CheckIcon, CopyIcon } from "../../icons";
 import { copyToClipboard } from "../../lib/clipboard";
-import { toneIconClass } from "../../lib/tone";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { CodeValue } from "../../value/code-value";
@@ -82,7 +81,7 @@ export function CopyChip({
 					"shrink-0 transition-opacity duration-100",
 					size === "inline" ? "size-3" : "size-3.5",
 					justCopied
-						? cn(toneIconClass("success"), "opacity-100")
+						? "text-foreground opacity-100"
 						: "opacity-50 group-hover:opacity-100",
 				)}
 			/>

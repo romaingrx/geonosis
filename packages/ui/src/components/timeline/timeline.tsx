@@ -64,7 +64,7 @@ export function TimelineItem({
 			className={cn(
 				"group/timeline-item relative isolate flex gap-3",
 				"before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:rounded-lg before:transition-colors before:duration-400",
-				"data-focused:before:bg-primary/10",
+				"data-focused:before:bg-foreground/10",
 				className,
 			)}
 			{...props}

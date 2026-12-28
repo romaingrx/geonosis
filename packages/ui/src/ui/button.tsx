@@ -8,8 +8,8 @@ const buttonVariants = cva(
 	cn(
 		"touch-hit-area relative inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap outline-none",
 		"transition-[color,background-color,border-color,opacity,scale] duration-100 ease-out",
-		"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-		"disabled:pointer-events-none disabled:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
+		"focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
+		"disabled:pointer-events-none disabled:opacity-disabled data-disabled:pointer-events-none data-disabled:opacity-disabled",
 		"aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
 		"[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		// Tactile press feedback. Disabled via the `static` prop for cases
@@ -21,14 +21,13 @@ const buttonVariants = cva(
 			variant: {
 				default: "bg-primary text-primary-foreground hover:bg-primary/90",
 				destructive:
-					"bg-destructive-action text-destructive-action-foreground hover:bg-destructive-action/90 focus-visible:ring-destructive/30",
+					"bg-destructive text-destructive-foreground hover:bg-destructive/95",
 				outline:
-					"border bg-background shadow-sm hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-				secondary:
-					"bg-secondary text-secondary-foreground hover:bg-secondary/80",
+					"border bg-background hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-well dark:hover:bg-track",
+				secondary: "bg-secondary text-secondary-foreground hover:bg-track",
 				ghost:
 					"hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-				link: "text-link underline-offset-4 hover:underline active:scale-100",
+				link: "underline underline-offset-4 active:scale-100",
 			},
 			// A finger needs 44 px. Below 768 px a text button
 			// grows to it. On a touch screen, `touch-hit-area` extends the hit

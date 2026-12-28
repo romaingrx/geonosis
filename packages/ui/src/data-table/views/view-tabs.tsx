@@ -280,7 +280,7 @@ function ViewTabChip({
 						}),
 						active
 							? "bg-muted text-foreground"
-							: "border-border/60 text-muted-foreground hover:text-foreground",
+							: "border-divider text-muted-foreground hover:text-foreground",
 						invalid && "opacity-50",
 					)}
 				/>

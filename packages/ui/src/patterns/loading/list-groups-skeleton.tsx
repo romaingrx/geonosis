@@ -11,7 +11,7 @@ interface ListGroupsSkeletonProps {
 
 const DEFAULT_GROUPS: ReadonlyArray<number> = [5, 3];
 
-/** The shape of a grouped list: a 36 px group header, then 36 px rows of
+/** The shape of a grouped list: a group header, then rows of
  *  an identifier, a title, and meta values. */
 export function ListGroupsSkeleton({
 	groups = DEFAULT_GROUPS,
@@ -25,12 +25,12 @@ export function ListGroupsSkeleton({
 			{groups.map((rows, group) => (
 				// oxlint-disable-next-line react/no-array-index-key -- a skeleton list has a fixed length and never reorders
 				<div key={group} className="flex flex-col">
-					<div className="flex h-9 items-center gap-2 rounded-lg bg-muted px-4">
+					<div className="flex h-row items-center gap-2 rounded-lg bg-muted px-4">
 						<Skeleton className="size-4 bg-background" />
 						<Skeleton className="h-3.5 w-24 bg-background" />
 					</div>
 					{Array.from({ length: rows }, (_, index) => (
-						<div key={index} className="flex h-9 items-center gap-3 px-4">
+						<div key={index} className="flex h-row items-center gap-3 px-4">
 							<Skeleton className="h-3 w-20 shrink-0" />
 							<Skeleton
 								className={cn("h-3.5", WIDTHS[(group + index) % WIDTHS.length])}

@@ -9,12 +9,7 @@ const alertVariants = cva(
 			variant: {
 				default: "bg-card text-card-foreground",
 				destructive:
-					"border-destructive/20 bg-destructive-tint text-foreground [&>svg]:text-destructive",
-				success:
-					"border-success/20 bg-success-tint text-foreground [&>svg]:text-success",
-				warning:
-					"border-warning/20 bg-warning-tint text-foreground [&>svg]:text-warning",
-				info: "border-info/20 bg-info-tint text-foreground [&>svg]:text-info",
+					"border-destructive/30 bg-card text-card-foreground [&>svg]:text-destructive",
 			},
 			size: {
 				default: "px-4 py-3",

@@ -29,7 +29,7 @@ describe("<DueDate>", () => {
 	it.each([
 		[YESTERDAY, "danger"],
 		["2026-10-15T08:00:00Z", "danger"],
-		["2026-10-15T23:00:00Z", "warning"],
+		["2026-10-15T23:00:00Z", "neutral"],
 		[TOMORROW, "neutral"],
 		["2026-10-22T12:00:00Z", "neutral"],
 	] as const)("gives an open item due %s the %s tone", (date, tone) => {
@@ -99,7 +99,7 @@ describe("<DueDate>", () => {
 			});
 
 			expect(element).toHaveTextContent("today");
-			expect(element).toHaveAttribute("data-tone", "warning");
+			expect(element).toHaveAttribute("data-tone", "neutral");
 		} finally {
 			vi.useRealTimers();
 		}

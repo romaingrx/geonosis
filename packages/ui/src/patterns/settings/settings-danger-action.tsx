@@ -19,7 +19,7 @@ export function SettingsDangerAction({
 			size="sm"
 			data-slot="settings-danger-action"
 			className={cn(
-				"border-destructive/30 text-destructive hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive",
+				"border-destructive/30 text-destructive hover:border-destructive/50",
 				className,
 			)}
 			{...props}

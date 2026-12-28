@@ -12,12 +12,12 @@ import { cn } from "../lib/utils";
  *   • Fill (solid disk + negative-space symbol) — `Done`, `Failed`.
  *     Reads as "terminal".
  *
- * Each icon bakes in its canonical semantic color (`text-success`,
+ * Each icon bakes in its canonical semantic color (`text-muted-foreground`,
  * `text-destructive`, …) as a default className. Consumers just
  * `<DoneStatusIcon className="size-4" />` and get the right color —
  * no need to remember to pass `iconClassName`. Override is via
- * `className`: `<DoneStatusIcon className="text-white" />` resolves
- * to `text-white` because `tailwind-merge` collapses conflicting
+ * `className`: `<DoneStatusIcon className="text-foreground" />` resolves
+ * to `text-foreground` because `tailwind-merge` collapses conflicting
  * `text-*` classes (last wins).
  *
  * NOT for icons used in multiple semantic contexts (filter triggers,
@@ -136,7 +136,7 @@ export function RunningStatusIcon({
 			viewBox="0 0 256 256"
 			aria-hidden="true"
 			className={cn(
-				"text-info",
+				"text-foreground",
 				isIndeterminate && "motion-safe:animate-spin",
 				className,
 			)}
@@ -173,7 +173,7 @@ export function DoneStatusIcon({
 			height={24}
 			viewBox="0 0 256 256"
 			aria-hidden="true"
-			className={cn("text-success", className)}
+			className={cn("text-muted-foreground", className)}
 			{...props}
 		>
 			<path

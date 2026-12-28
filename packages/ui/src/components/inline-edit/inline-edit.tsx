@@ -272,10 +272,10 @@ function InlineEditor({
 					placeholder={placeholder}
 					className={cn(
 						fieldTextClass,
-						"-mx-1.5 w-full rounded-md border border-input bg-transparent px-1.5 shadow-sm outline-none",
-						"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+						"-mx-1.5 w-full rounded-md border border-input bg-transparent px-1.5 outline-none",
+						"focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
 						"aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-						"read-only:opacity-50",
+						"read-only:opacity-disabled",
 						editorClassName,
 					)}
 				/>

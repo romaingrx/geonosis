@@ -4,22 +4,18 @@ import type { ComponentProps } from "react";
 import { cn } from "../lib/utils";
 
 const badgeVariants = cva(
-	"inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+	"inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
 	{
 		variants: {
 			variant: {
 				default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-				destructive:
-					"bg-destructive-tint text-destructive [a&]:hover:bg-destructive-tint/80",
-				success: "bg-success-tint text-success [a&]:hover:bg-success-tint/80",
-				warning: "bg-warning-tint text-warning [a&]:hover:bg-warning-tint/80",
-				info: "bg-info-tint text-info [a&]:hover:bg-info-tint/80",
+				destructive: "border-destructive/30 text-destructive",
 				muted:
-					"border-transparent bg-muted text-muted-foreground [a&]:hover:bg-muted/80",
+					"border-transparent bg-muted text-muted-foreground [a&]:hover:bg-track",
 				outline:
 					"border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
 				ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-				link: "text-link underline-offset-4 [a&]:hover:underline",
+				link: "underline underline-offset-4",
 			},
 		},
 		defaultVariants: {

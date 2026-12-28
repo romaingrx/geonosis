@@ -23,7 +23,21 @@ Use `@geonosis/ui/value` for scalar values and `<NoValue />` for missing display
 Do not render an empty string, a fake zero, or a custom dash as a missing value.
 Read [value primitives](references/value-primitives.md) before adding another icon/value wrapper.
 Use one localized enum metadata map for repeated status or category presentation.
-Use semantic lifecycle/status tokens rather than arbitrary per-feature colors.
+
+## Color and shape
+
+`packages/ui/src/styles/brand.css` holds every raw color, size and font, one line per color with its light and its dark value.
+`theme.css` maps those values to the roles that components use.
+To change the identity, change only `brand.css`. The tests in `packages/ui/tests/styles/` check the contrast.
+
+- `primary` is the accent. Use it only for the result, the decision that waits for the person, and the primary action.
+- `accent` is the fill of a hovered or selected row, not the accent color. On a `well` or `muted` fill, a hover is `track`.
+- `icon-muted` is for a quiet icon, never for a text.
+- `destructive` marks only what is refused or failed, always beside an icon or a word.
+- Done is a gray check. There is no success or warning color: add one when a screen needs it.
+- Checkboxes, switches and selected dates use the text color.
+- `shadow-float` is for floating windows only. Everything else has a border.
+- An icon is 16 px. A list row is `h-row`: 32 px, and 44 px on a phone.
 
 ## States
 

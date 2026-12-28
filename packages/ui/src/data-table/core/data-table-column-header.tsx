@@ -102,7 +102,7 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
 							// the row stripe.
 							"group/column-header -ml-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-left transition-colors",
 							textVariants({ size: "inherit", weight: "medium" }),
-							"hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+							"hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
 							"data-popup-open:bg-muted/40",
 							sorted && "text-foreground",
 							align === "right" && "ml-auto",
@@ -120,8 +120,8 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
 						// Resting chevron is dim but visible — Linear shows
 						// the affordance instead of relying on hover
 						// archaeology.
-						"text-muted-foreground/40",
-						"group-hover/column-header:text-muted-foreground/70",
+						"text-icon-muted",
+						"group-hover/column-header:text-muted-foreground",
 						"group-data-popup-open/column-header:text-muted-foreground",
 					)}
 					aria-hidden="true"
@@ -159,9 +159,7 @@ function PlainHeader({
 
 function SortIndicator({ sort }: { sort: "asc" | "desc" }) {
 	const Icon = sort === "asc" ? SortAscIcon : SortDescIcon;
-	return (
-		<Icon className="size-3 text-muted-foreground/80" aria-hidden="true" />
-	);
+	return <Icon className="size-3 text-muted-foreground" aria-hidden="true" />;
 }
 
 function HeaderMenuItems<TData extends RowData, TValue>({

@@ -7,18 +7,11 @@ import { Text } from "../text";
 import { THEME_NAMES, THEMES, type Theme } from "./theme";
 import { useTheme } from "./use-theme";
 
-const previewColors = {
-	light: {
-		bg: "bg-(--brand-panel)",
-		card: "bg-(--brand-paper)",
-		skeleton: "bg-(--brand-border)",
-	},
-	dark: {
-		bg: "bg-(--brand-night)",
-		card: "bg-(--brand-night-hover)",
-		skeleton: "bg-(--brand-night-muted)",
-	},
-};
+/** Each preview shows the tokens of its own color scheme. */
+const PREVIEW_SCHEME = {
+	light: "scheme-light",
+	dark: "scheme-dark",
+} as const;
 
 function ThemePreview({
 	variant,
@@ -29,34 +22,27 @@ function ThemePreview({
 	className?: string;
 	style?: CSSProperties;
 }) {
-	const c = previewColors[variant];
 	return (
 		<div
-			className={cn("h-16 overflow-hidden rounded-sm p-1.5", c.bg, className)}
+			className={cn(
+				"h-16 overflow-hidden rounded-sm bg-background p-1.5",
+				PREVIEW_SCHEME[variant],
+				className,
+			)}
 			style={style}
 		>
-			<div className={cn("h-6 rounded-sm p-1.5 shadow-sm", c.card)}>
-				<div className={cn("h-1.5 w-16 rounded-full", c.skeleton)} />
-				<div className={cn("mt-1 h-1.5 w-20 rounded-full", c.skeleton)} />
+			<div className="h-6 rounded-sm bg-card p-1.5">
+				<div className="h-1.5 w-16 rounded-full bg-control" />
+				<div className="mt-1 h-1.5 w-20 rounded-full bg-control" />
 			</div>
 			<div className="mt-1 flex gap-1">
-				<div
-					className={cn(
-						"flex h-6 flex-1 items-center gap-1 rounded-sm p-1 shadow-sm",
-						c.card,
-					)}
-				>
-					<div className={cn("size-2.5 rounded-full", c.skeleton)} />
-					<div className={cn("h-1.5 w-10 rounded-full", c.skeleton)} />
+				<div className="flex h-6 flex-1 items-center gap-1 rounded-sm bg-card p-1">
+					<div className="size-2.5 rounded-full bg-control" />
+					<div className="h-1.5 w-10 rounded-full bg-control" />
 				</div>
-				<div
-					className={cn(
-						"flex h-6 flex-1 items-center gap-1 rounded-sm p-1 shadow-sm",
-						c.card,
-					)}
-				>
-					<div className={cn("size-2.5 rounded-full", c.skeleton)} />
-					<div className={cn("h-1.5 w-10 rounded-full", c.skeleton)} />
+				<div className="flex h-6 flex-1 items-center gap-1 rounded-sm bg-card p-1">
+					<div className="size-2.5 rounded-full bg-control" />
+					<div className="h-1.5 w-10 rounded-full bg-control" />
 				</div>
 			</div>
 		</div>
@@ -107,7 +93,7 @@ export function ThemeRadioGroup({ onValueChange }: ThemeRadioGroupProps) {
 				<div key={value} className="min-w-0">
 					<Label className="group/theme relative block cursor-pointer">
 						<RadioGroupItem value={value} className="sr-only absolute" />
-						<div className="space-y-1.5 rounded-md border border-border bg-muted/20 p-2 transition-colors group-has-focus-visible/theme:ring-2 group-has-focus-visible/theme:ring-ring group-has-data-checked/theme:border-primary group-has-data-checked/theme:bg-primary/5 hover:bg-muted/40 hover:text-accent-foreground sm:w-36">
+						<div className="space-y-1.5 rounded-md border border-border bg-muted/20 p-2 transition-colors group-has-focus-visible/theme:ring-2 group-has-focus-visible/theme:ring-ring group-has-data-checked/theme:border-foreground group-has-data-checked/theme:bg-foreground/5 hover:bg-muted/40 hover:text-accent-foreground sm:w-36">
 							<div className="rounded-sm border bg-background p-1">
 								<ThemeTilePreview variant={value} />
 							</div>

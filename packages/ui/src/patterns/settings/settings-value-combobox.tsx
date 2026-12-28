@@ -32,7 +32,7 @@ export function SettingsValueCombobox<T>({
 					className={cn(
 						"group inline-flex w-fit max-w-full cursor-pointer items-center justify-end gap-2 rounded-md px-2 py-1.5 text-right transition-colors",
 						"hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-						"disabled:cursor-not-allowed disabled:opacity-50",
+						"disabled:cursor-not-allowed disabled:opacity-disabled",
 						triggerClassName,
 					)}
 				>

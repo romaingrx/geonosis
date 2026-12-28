@@ -9,7 +9,6 @@ export interface SegmentedControlOption<T extends string> {
 	label: ReactNode;
 	/** Defaults to a string version of `label` if it's text. */
 	ariaLabel?: string;
-	tone?: "warning";
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -32,12 +31,8 @@ const SIZE_CLASSES = {
 
 const SEGMENT_BASE = cn(
 	textVariants({ size: "inherit", weight: "medium" }),
-	"inline-flex h-[calc(100%-2px)] cursor-pointer items-center justify-center gap-1 rounded-sm px-2.5 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-sm",
+	"inline-flex h-[calc(100%-2px)] cursor-pointer items-center justify-center gap-1 rounded-sm border border-transparent px-2.5 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 data-pressed:border-input data-pressed:bg-card data-pressed:text-foreground",
 );
-
-const SEGMENT_TONE_CLASSES = {
-	warning: "data-pressed:bg-warning-tint data-pressed:text-warning",
-} as const;
 
 /**
  * A toggle group, not a radio group: a radio group selects on each arrow
@@ -64,7 +59,7 @@ export function SegmentedControl<T extends string>({
 			data-slot="segmented-control"
 			className={cn(
 				"inline-flex items-center gap-0.5 rounded-md bg-muted p-0.5",
-				"data-disabled:pointer-events-none data-disabled:opacity-50",
+				"data-disabled:pointer-events-none data-disabled:opacity-disabled",
 				SIZE_CLASSES[size],
 				className,
 			)}
@@ -74,10 +69,7 @@ export function SegmentedControl<T extends string>({
 					key={option.value}
 					value={option.value}
 					aria-label={option.ariaLabel}
-					className={cn(
-						SEGMENT_BASE,
-						option.tone && SEGMENT_TONE_CLASSES[option.tone],
-					)}
+					className={cn(SEGMENT_BASE)}
 				>
 					{option.label}
 				</Toggle>
