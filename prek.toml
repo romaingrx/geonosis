@@ -35,6 +35,11 @@ rev = "c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8" # v1.33.1
 hooks = [{ id = "zizmor", args = ["--no-progress", "--offline"] }]
 
 [[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "580f4ecf88124e8226fb96231fe92f115d14b339" # v0.17.8
+hooks = [{ id = "ruff-check" }, { id = "ruff-format", args = ["--check"] }]
+
+[[repos]]
 repo = "https://github.com/gitleaks/gitleaks"
 rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" # v8.30.1
 hooks = [

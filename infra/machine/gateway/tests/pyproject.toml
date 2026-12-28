@@ -1,0 +1,22 @@
+[project]
+name = "gateway-tests"
+version = "0.0.0"
+requires-python = ">=3.14"
+dependencies = ["mypy", "pyjwt[crypto]", "pytest"]
+
+[tool.uv]
+package = false
+
+[tool.mypy]
+strict = true
+cache_dir = "/dev/null"
+
+[tool.pytest]
+addopts = ["-p", "no:cacheprovider"]
+strict = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "PT", "RUF", "SIM", "TRY", "UP", "W"]

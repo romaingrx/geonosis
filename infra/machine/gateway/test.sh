@@ -3,25 +3,24 @@
 set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-# 3.14-slim
-python=python@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 name=geonosis-gateway-$$
 keys=$(mktemp -d)
 clean() {
   docker rm --force "$name" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
-  docker image rm "$name" >/dev/null 2>&1 || true
+  docker image rm "$name" "$name-tests" >/dev/null 2>&1 || true
   rm -rf "$keys"
 }
 trap clean EXIT
 
 docker build --quiet --tag "$name" . >/dev/null
+docker build --quiet --tag "$name-tests" tests >/dev/null
+docker run --rm "$name-tests" mypy .
 docker network create --internal "$name" >/dev/null
 
 # The gateway runs as another user than the owner of the folder.
 chmod 755 "$keys"
-docker run --rm --user "$(id -u):$(id -g)" --volume "$keys:/keys" --volume "$PWD/tests:/tests:ro" \
-  "$python" python /tests/gateway_test.py make-keys
+docker run --rm --user "$(id -u):$(id -g)" --volume "$keys:/keys" "$name-tests" python runs.py
 
 addresses=(--env CORE_ADDRESS=tests:9001 --env ANTHROPIC_URL=http://tests:9000)
 settings=(--volume "$keys:/keys:ro" "${addresses[@]}")
@@ -50,7 +49,7 @@ done
 
 docker run --detach --name "$name" --network "$name" --network-alias gateway "${settings[@]}" "$name" >/dev/null
 docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g)" \
-  --volume "$keys:/keys" --volume "$PWD/tests:/tests:ro" "$python" python /tests/gateway_test.py || {
+  --volume "$keys:/keys" "$name-tests" pytest --quiet || {
   docker logs "$name" >&2
   exit 1
 }
