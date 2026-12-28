@@ -427,6 +427,24 @@ describe("FormDialog", () => {
 		expect(onOpenChange).not.toHaveBeenCalledWith(false);
 	});
 
+	it("announces the refusal of the server", () => {
+		let form: UseFormReturn<FormValues> | undefined;
+		render(
+			<Host>
+				<Probe
+					onOpenChange={vi.fn()}
+					expose={(exposed) => {
+						form = exposed;
+					}}
+				/>
+			</Host>,
+		);
+
+		act(() => form?.setError("root.serverError", { message: "Name taken" }));
+
+		expect(screen.getByRole("alert")).toHaveTextContent("Name taken");
+	});
+
 	it("submit fires onSubmit with the form values", async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();

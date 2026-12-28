@@ -25,7 +25,13 @@ import {
 	SelectValue,
 } from "@geonosis/ui/select";
 import { testCommandId } from "@geonosis/ui/testing";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -267,6 +273,32 @@ describe("useCommandHotkey — chord sequences", () => {
 });
 
 describe("useCommandHotkey — several keys", () => {
+	it("runs once while a key with Mod is held", () => {
+		const run = vi.fn();
+		const id = testCommandId("test.held-mod-key");
+		function Probe() {
+			useRegisterCommand({
+				id,
+				label: "Toggle",
+				scope: SCOPE_A,
+				shortcuts: ["Control+J"],
+				run,
+			});
+			useActivateScope({ id: SCOPE_A });
+			return null;
+		}
+		render(
+			<Harness>
+				<Probe />
+			</Harness>,
+		);
+
+		for (const repeat of [false, true, true])
+			fireEvent.keyDown(document.body, { key: "j", ctrlKey: true, repeat });
+
+		expect(run).toHaveBeenCalledTimes(1);
+	});
+
 	it("fires on each key of the list", async () => {
 		const run = vi.fn();
 		function Probe() {

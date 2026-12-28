@@ -31,11 +31,16 @@ const COLOR_UTILITY =
 const STOCK_HUE =
 	"(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)";
 const RAW_COLOR_UTILITY = new RegExp(
-	`^${COLOR_UTILITY}-\\[(#|(rgb|hsl|oklch|oklab|lab|lch|color|color-mix|light-dark)a?\\()`,
+	`^(${COLOR_UTILITY}-\\[|\\[[a-z-]*color:)(#|(rgb|hsl|oklch|oklab|lab|lch|color|color-mix|light-dark)a?\\()`,
 );
-/** A whole string that is a hex color, or a CSS value with a color function. */
+/** A hex color, or a color function. Digits alone can be an issue number. */
 const RAW_COLOR_VALUE =
-	/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$|(^|\s)(rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
+	/^#(?=.*[a-f]|.{6})([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$|(^|[\s(,])((rgb|hsl|oklch|oklab|lab|lch)a?|color|color-mix)\(/i;
+/** A hex color anywhere, for a value that sets a color. */
+const HEX = /#[\da-f]{3,8}\b/i;
+const COLOR_PROPERTY =
+	/color|background|fill|stroke|shadow|border|outline|^--/i;
+const COLOR_ATTRIBUTE = /color$|^fill$|^stroke$/i;
 const STOCK_PALETTE = new RegExp(
 	`^${COLOR_UTILITY}-(white|black|${STOCK_HUE}-\\d{2,3})(/\\d{1,3})?$`,
 );
@@ -62,12 +67,39 @@ interface ClassRule {
 	offends: (cls: ClassName) => boolean;
 	message: (cls: ClassName) => string;
 	/** Tests a string that holds a CSS value and not classes. */
-	offendsValue?: (value: string) => boolean;
+	offendsValue?: (value: string, setsColor: boolean) => boolean;
 }
 
-/** Whether a string is a text for a person, such as `title="..."`. */
-function isAttributeText(node: ESTree.Node): boolean {
+/** Whether a string is the value of a color, as `{ color: "#123" }`. */
+function setsColor(node: ESTree.Node): boolean {
 	const { parent } = node;
+	switch (parent?.type) {
+		case "ConditionalExpression":
+		case "LogicalExpression":
+		case "JSXExpressionContainer":
+			return setsColor(parent);
+		case "Property": {
+			const { key } = parent;
+			if (key.type === "Identifier") return COLOR_PROPERTY.test(key.name);
+			return key.type === "Literal" && COLOR_PROPERTY.test(String(key.value));
+		}
+		case "JSXAttribute":
+			return (
+				parent.name.type === "JSXIdentifier" &&
+				COLOR_ATTRIBUTE.test(parent.name.name)
+			);
+		default:
+			return false;
+	}
+}
+
+/** Whether a string is a text for a person: `title="..."`, or an error. */
+function isPlainText({ parent }: ESTree.Node): boolean {
+	if (parent?.type === "NewExpression")
+		return (
+			parent.callee.type === "Identifier" &&
+			parent.callee.name.endsWith("Error")
+		);
 	return (
 		parent?.type === "JSXAttribute" &&
 		parent.name.type === "JSXIdentifier" &&
@@ -99,12 +131,12 @@ function classRule({ description, offends, message, offendsValue }: ClassRule) {
 			return {
 				Literal(node) {
 					if (typeof node.value !== "string") return;
-					if (offendsValue?.(node.value))
+					if (offendsValue?.(node.value, setsColor(node)))
 						context.report({
 							node,
 							message: `${message({ raw: node.value, utility: node.value })}.`,
 						});
-					else if (!isAttributeText(node)) inspect(node, node.value);
+					else if (!isPlainText(node)) inspect(node, node.value);
 				},
 				TemplateLiteral(node) {
 					if (isTranslated(node)) return;
@@ -159,7 +191,8 @@ const CLASS_RULES: Record<string, ClassRule> = {
 	"no-raw-color": {
 		description: "Reference a color token, never a raw color",
 		offends: ({ utility }) => RAW_COLOR_UTILITY.test(utility),
-		offendsValue: (value) => RAW_COLOR_VALUE.test(value),
+		offendsValue: (value, isColor) =>
+			RAW_COLOR_VALUE.test(value) || (isColor && HEX.test(value)),
 		message: ({ raw }) =>
 			`\`${raw}\` is a raw color. Reference a token; raw values live only in brand.css`,
 	},

@@ -13,11 +13,11 @@ import {
 	CredenzaHeader,
 	CredenzaTitle,
 } from "../components/credenza/credenza";
-import { Text } from "../components/text";
 import { useIsMobile } from "../hooks/use-mobile";
 import { CloseIcon } from "../icons";
 import { cn } from "../lib/utils";
 import { Button } from "../ui/button";
+import { ErrorText } from "./error-text";
 import { Form } from "./form";
 import { useConfirmDiscard } from "./form-navigation-guard";
 import { SubmitButton } from "./submit-button";
@@ -442,9 +442,7 @@ export function FormDialog<
 				>
 					{children}
 					{rootError?.message ? (
-						<Text as="p" data-slot="form-message" className="text-destructive">
-							{rootError.message}
-						</Text>
+						<ErrorText>{rootError.message}</ErrorText>
 					) : null}
 				</form>
 			</Form>

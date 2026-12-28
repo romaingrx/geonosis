@@ -87,6 +87,45 @@ describe("MarkdownView", () => {
 		expect(paragraphs).toHaveLength(5);
 	});
 
+	it.each([
+		["a loose list", "- [ ] one\n\n- [x] two", 2, 0],
+		["a mixed list", "- one\n- [x] two\n- three", 1, 2],
+	])("shows the tasks of %s as checkboxes", (_, source, tasks, items) => {
+		const { container } = render(<MarkdownView source={source} />);
+
+		expect(screen.getAllByRole("checkbox")).toHaveLength(tasks);
+		expect(container.querySelectorAll("ul:not([data-type]) > li")).toHaveLength(
+			items,
+		);
+		expect(container).not.toHaveTextContent("[");
+	});
+
+	it("shows a task without a text as a checkbox", () => {
+		const { container } = render(<MarkdownView source={"- [ ] \n- [x] b"} />);
+
+		expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+		expect(container).not.toHaveTextContent("[");
+	});
+
+	it.each(["1. a\n2. [x] b", "1. a\n\n2. [x] b"])(
+		"keeps the brackets of the numbered list %j in its text",
+		(source) => {
+			render(<MarkdownView source={source} />);
+
+			expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(/^\[x\] b$/);
+			expect(screen.queryByRole("checkbox")).toBeNull();
+			const paragraphs = document.querySelectorAll("li:last-child p");
+			expect(paragraphs.length).toBeLessThan(2);
+		},
+	);
+
+	it("shows a mark that the editor writes with a tag", () => {
+		render(<MarkdownView source="ab:<strong>cd.</strong>ef <b>g</b>" />);
+
+		expect(screen.getByText("cd.").tagName).toBe("STRONG");
+		expect(screen.getByText(/<b>g<\/b>/)).toBeInTheDocument();
+	});
+
 	it("decodes entities as the editor does", () => {
 		const c1Range = Array.from(
 			{ length: 32 },

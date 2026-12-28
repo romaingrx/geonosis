@@ -4,6 +4,7 @@ import {
 	type KeyboardEvent,
 	type ReactNode,
 	useCallback,
+	useId,
 	useRef,
 	useState,
 } from "react";
@@ -40,10 +41,10 @@ export interface InlineEditProps {
  * Keyboard contract:
  *   - Enter (single-line): blur → save.
  *   - ⌘↩ / Ctrl+↩ (multiline): blur → save.
- *   - Escape: marks a cancel intent and lets the global "blur-input"
- *     command fire (registered at app scope). The blur handler observes
- *     the cancel ref and reverts instead of saving.
+ *   - Escape: reverts and leaves the edit. It goes no further, so a sheet
+ *     around the field stays open.
  *   - Blur: save if dirty + valid; otherwise exit edit mode.
+ *   - A key that ends the edit gives the focus back to the text.
  *
  * Permission gating is handled by `disabled` — when true the component
  * renders display mode only, with no hover affordance and no click-to-edit.
@@ -74,6 +75,12 @@ export function InlineEdit({
 	} = useInlineCommit(onSave, validate);
 	const cancelOnBlurRef = useRef(false);
 	const inputRef = useRef<EditorElement | null>(null);
+	const endedByKeyRef = useRef(false);
+	const attachDisplay = useCallback((display: HTMLElement | null) => {
+		if (display === null || !endedByKeyRef.current) return;
+		endedByKeyRef.current = false;
+		if (document.activeElement === document.body) display.focus();
+	}, []);
 	const attachInput = useCallback((input: EditorElement | null) => {
 		inputRef.current = input;
 		input?.focus();
@@ -116,18 +123,23 @@ export function InlineEdit({
 		event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
 	) {
 		if (event.key === "Escape") {
+			event.stopPropagation();
 			cancelOnBlurRef.current = true;
+			endedByKeyRef.current = true;
+			event.currentTarget.blur();
 			return;
 		}
 		if (event.key === "Enter") {
 			if (multiline) {
 				if (event.metaKey || event.ctrlKey) {
 					event.preventDefault();
+					endedByKeyRef.current = true;
 					event.currentTarget.blur();
 				}
 				return;
 			}
 			event.preventDefault();
+			endedByKeyRef.current = true;
 			event.currentTarget.blur();
 		}
 	}
@@ -176,6 +188,7 @@ export function InlineEdit({
 		const shown = isEmpty ? placeholder : value;
 		return (
 			<DisplayTag
+				ref={attachDisplay}
 				// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- DisplayTag renders the caller's block-level tag, which <button> cannot contain; role=button + tabIndex + keyboard handler provide equivalent a11y.
 				role="button"
 				tabIndex={0}
@@ -243,6 +256,7 @@ function InlineEditor({
 	) => void;
 	onBlur: () => void;
 }) {
+	const errorId = useId();
 	return (
 		<div className={cn("w-full", className)}>
 			{multiline ? (
@@ -254,6 +268,7 @@ function InlineEditor({
 					onBlur={onBlur}
 					aria-label={ariaLabel}
 					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? errorId : undefined}
 					readOnly={isSaving}
 					placeholder={placeholder}
 					rows={6}
@@ -268,6 +283,7 @@ function InlineEditor({
 					onBlur={onBlur}
 					aria-label={ariaLabel}
 					aria-invalid={error ? true : undefined}
+					aria-describedby={error ? errorId : undefined}
 					readOnly={isSaving}
 					placeholder={placeholder}
 					className={cn(
@@ -288,7 +304,9 @@ function InlineEditor({
 					)}
 				>
 					{error ? (
-						<span className="text-destructive">{error}</span>
+						<span id={errorId} className="text-destructive">
+							{error}
+						</span>
 					) : (
 						<span className="text-muted-foreground">{hint}</span>
 					)}
@@ -300,6 +318,8 @@ function InlineEditor({
 
 function handleDisplayKeyDown(startEdit: () => void) {
 	return (e: KeyboardEvent<HTMLElement>) => {
+		// The Enter that ended an edit can still be held.
+		if (e.repeat) return;
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
 			startEdit();

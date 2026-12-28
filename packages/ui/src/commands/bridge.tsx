@@ -133,6 +133,8 @@ function useCommandHotkey(command: Command, isLive: boolean): void {
 					if (isUsed || chordSteps.has(event)) return;
 					if (targetUsesKey(event, controls)) return;
 					event.preventDefault();
+					// A held Mod+K would open and close its dialog again and again.
+					if (event.repeat && (event.metaKey || event.ctrlKey)) return;
 					run();
 				},
 				options: { ignoreInputs: false },

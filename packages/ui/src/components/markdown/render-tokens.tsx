@@ -148,13 +148,51 @@ function renderHeading(token: Tokens.Heading): ReactNode {
 	return createElement(tag, undefined, content);
 }
 
-function renderList(token: Tokens.List): ReactNode {
-	const isTaskList =
-		!token.ordered &&
-		token.items.length > 0 &&
-		token.items.every((item) => item.task);
+const EMPTY_TASK = /^\[([ x])\]\s*$/i;
 
-	if (isTaskList) {
+/** The parser reads a task without a text as a plain item. */
+function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
+	const mark = item.task ? undefined : EMPTY_TASK.exec(item.text)?.[1];
+	if (mark === undefined) return item;
+	return { ...item, task: true, checked: mark !== " ", tokens: [] };
+}
+
+/** A numbered list has no tasks, so its checkbox is the start of the text. */
+function withCheckboxText(item: Tokens.ListItem): Tokens.ListItem {
+	const [checkbox, first, ...rest] = item.tokens;
+	if (checkbox?.type !== "checkbox" || !first || !("tokens" in first))
+		return item;
+	const tokens = [checkbox, ...(first.tokens ?? [])];
+	return { ...item, tokens: [{ ...first, tokens }, ...rest] };
+}
+
+/** Splits a list where a task follows a plain item, as TipTap does. */
+function splitTasks(items: readonly Tokens.ListItem[]): Tokens.ListItem[][] {
+	const lists: Tokens.ListItem[][] = [];
+	for (const item of items) {
+		const list = lists.at(-1);
+		if (list?.[0]?.task === item.task) list.push(item);
+		else lists.push([item]);
+	}
+	return lists;
+}
+
+function renderList(token: Tokens.List): ReactNode {
+	if (token.ordered)
+		return renderItems({
+			...token,
+			items: token.items.map((item) => withCheckboxText(item)),
+		});
+	return splitTasks(token.items.map((item) => withEmptyTask(item))).map(
+		(items, index) => (
+			// oxlint-disable-next-line react/no-array-index-key -- static token stream keyed by position
+			<Fragment key={index}>{renderItems({ ...token, items })}</Fragment>
+		),
+	);
+}
+
+function renderItems(token: Tokens.List): ReactNode {
+	if (!token.ordered && token.items[0]?.task) {
 		return (
 			<ul data-type="taskList">
 				{token.items.map((item, index) => (
@@ -194,9 +232,20 @@ function renderList(token: Tokens.List): ReactNode {
 	return <ul>{items}</ul>;
 }
 
+/** The parser puts the checkbox in the item, or in its first paragraph. */
+function withoutCheckbox(tokens: readonly Token[]): Token[] {
+	return tokens.filter((child) => child.type !== "checkbox");
+}
+
+function dropCheckbox(block: Token): Token {
+	if (block.type !== "paragraph" || !("tokens" in block) || !block.tokens)
+		return block;
+	return { ...block, tokens: withoutCheckbox(block.tokens) };
+}
+
 function renderTaskItemContent(item: Tokens.ListItem): ReactNode {
-	const contentTokens = item.tokens.filter(
-		(child) => child.type !== "checkbox",
+	const contentTokens = withoutCheckbox(item.tokens).map((child) =>
+		dropCheckbox(child),
 	);
 	const [first, ...rest] = contentTokens;
 	if (first?.type === "text") {

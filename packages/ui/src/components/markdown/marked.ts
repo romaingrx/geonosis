@@ -1,4 +1,39 @@
-import { Marked, Tokenizer } from "marked";
+import { Marked, Tokenizer, type TokenizerAndRendererExtension } from "marked";
+
+const TAG_TYPES: ReadonlyMap<string, string> = new Map([
+	["strong", "strong"],
+	["em", "em"],
+	["s", "del"],
+]);
+
+/** Code and escaped characters, where a closing tag is text. */
+const LITERAL = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\./gs;
+
+/** The tags that `withMarkTags` writes. Each other tag stays text. */
+const MARK_TAG: TokenizerAndRendererExtension = {
+	name: "markTag",
+	level: "inline",
+	start: (src) => /<(?:strong|em|s)>/.exec(src)?.index,
+	tokenizer(src) {
+		const [open, tag = ""] = /^<(strong|em|s)>/.exec(src) ?? [];
+		const type = TAG_TYPES.get(tag);
+		const close = `</${tag}>`;
+		if (open === undefined || type === undefined || !src.includes(close))
+			return undefined;
+		const end = src
+			.replaceAll(LITERAL, (literal) => " ".repeat(literal.length))
+			.indexOf(close);
+		if (end <= open.length) return undefined;
+		const raw = src.slice(0, end + close.length);
+		const text = src.slice(open.length, end);
+		return {
+			type,
+			raw,
+			text,
+			tokens: this.lexer.inlineTokens(text),
+		};
+	},
+};
 
 /**
  * Raw HTML, GFM tables and link definitions stay literal text. An image
@@ -9,6 +44,7 @@ export function createMarked(): Marked {
 	return new Marked({
 		gfm: true,
 		breaks: true,
+		extensions: [MARK_TAG],
 		tokenizer: {
 			html: () => undefined,
 			tag: () => undefined,
