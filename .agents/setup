@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Delta runs this on a new Cloud Runner, which is Debian Bookworm on x86-64. It
+# installs what scripts/setup.sh expects, and then runs it.
+# https://delta.dev/docs/agents/cloud-runners
+set -euo pipefail
+CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# download <url> <file>
+download() {
+  curl --fail --silent --show-error --location --retry 3 --output "$2" "$1"
+}
+
+sudo apt-get update --quiet
+sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet --no-install-recommends \
+  build-essential ca-certificates curl docker.io git jq
+
+# The programs go to /usr/local/bin, because the shell of an agent reads no profile.
+rustup=1.29.4
+rustup_sum=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+download "https://static.rust-lang.org/rustup/archive/$rustup/x86_64-unknown-linux-gnu/rustup-init" "$work/rustup-init"
+sha256sum --check --quiet <<<"$rustup_sum  $work/rustup-init"
+chmod +x "$work/rustup-init"
+"$work/rustup-init" -y --quiet --no-modify-path --default-toolchain none
+sudo ln -sf "$HOME"/.cargo/bin/* /usr/local/bin/
+# Reads rust-toolchain.toml.
+rustup toolchain install --no-self-update
+
+# The lockfile holds the version and the checksum of pnpm.
+pnpm=$(jq --raw-output '.packageManager | ltrimstr("pnpm@")' package.json)
+pnpm_sum=$(sed -n "/'@pnpm\/exe\.linux-x64@$pnpm':/{n;s/.*sha512-\([^}]*\)}.*/\1/p;}" pnpm-lock.yaml |
+  base64 --decode | od -A n -t x1 -v | tr -d ' \n')
+download "https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-$pnpm.tgz" "$work/pnpm.tgz"
+sha512sum --check --quiet <<<"$pnpm_sum  $work/pnpm.tgz"
+tar -xzf "$work/pnpm.tgz" -C "$work"
+sudo install "$work/package/pnpm" /usr/local/bin/pnpm
+
+scripts/setup.sh
+
+# Commands that run already would not see a new group, so the socket gets theirs.
+sudo mkdir -p /etc/systemd/system/docker.socket.d
+printf '[Socket]\nSocketGroup=%s\n' "$(id -gn)" |
+  sudo tee /etc/systemd/system/docker.socket.d/group.conf >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl restart docker.socket docker.service
+docker info >/dev/null
