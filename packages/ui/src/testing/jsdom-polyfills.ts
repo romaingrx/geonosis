@@ -13,8 +13,8 @@ import { vi } from "vitest";
  *   report an empty rect.
  * - `HTMLElement.isContentEditable` — the hotkeys of `@tanstack/hotkeys`
  *   read it to ignore the keys that the user types in an editor.
- * - `reportError` — the capture store reports a failed photo write with it.
- *   The polyfill dispatches an `error` event on `window`, as a browser does.
+ * - `reportError` — dispatches an `error` event on `window`, as a browser
+ *   does.
  *
  * Tests using `@geonosis/ui` components in jsdom should add this side-effect
  * import to their `vitest` setup file:
