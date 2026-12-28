@@ -15,7 +15,7 @@ trap clean EXIT
 
 docker build --quiet --tag "$name" . >/dev/null
 docker build --quiet --tag "$name-tests" tests >/dev/null
-docker run --rm "$name-tests" mypy .
+docker run --rm "$name-tests" ty check
 docker network create --internal "$name" >/dev/null
 
 # The gateway runs as another user than the owner of the folder.

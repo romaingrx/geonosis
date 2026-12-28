@@ -2,14 +2,13 @@
 name = "gateway-tests"
 version = "0.0.0"
 requires-python = ">=3.14"
-dependencies = ["mypy", "pyjwt[crypto]", "pytest"]
+dependencies = ["cryptography", "pyjwt", "pytest", "ty"]
 
 [tool.uv]
 package = false
 
-[tool.mypy]
-strict = true
-cache_dir = "/dev/null"
+[tool.ty.rules]
+all = "error"
 
 [tool.pytest]
 addopts = ["-p", "no:cacheprovider"]
@@ -19,4 +18,6 @@ strict = true
 line-length = 120
 
 [tool.ruff.lint]
-select = ["B", "C4", "E", "F", "I", "PT", "RUF", "SIM", "TRY", "UP", "W"]
+select = ["ANN", "B", "C4", "E", "F", "I", "PT", "RUF", "SIM", "TRY", "UP", "W"]
+# A harness sends any field.
+ignore = ["ANN401"]

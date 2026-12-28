@@ -26,7 +26,9 @@ def opened(
     headers: dict[str, str] | None = None,
     **fields: Any,
 ) -> Iterator[http.client.HTTPResponse]:
-    sent = {"content-type": "application/json", "anthropic-version": "2023-06-01", **(headers or {})}
+    sent = {"content-type": "application/json", "anthropic-version": "2023-06-01"}
+    if headers is not None:
+        sent.update(headers)
     if run is not None:
         sent["authorization"] = f"Bearer {run}"
     with closing(http.client.HTTPConnection("gateway", 4000, timeout=20)) as connection:
