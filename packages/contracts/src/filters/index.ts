@@ -1,11 +1,5 @@
-/**
- * Cross-package filter contract. Both @geonosis/ui (filter primitives) and
- * @geonosis/logic (URL read/write) declare per-kind handlers that satisfy
- * `{ [K in FilterKind]: Handler<K, ValueOf<K>, …> }` against this map.
- *
- * Single source of truth: adding or changing a kind here forces both
- * sides to update. Drift surfaces as a TS error in both packages.
- */
+// Each kind has one handler in `@geonosis/ui`. A new or changed kind fails its
+// type check until the handler follows.
 
 export type FilterOperator =
 	| "is"
