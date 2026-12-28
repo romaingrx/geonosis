@@ -256,11 +256,15 @@ const renderListItem = ListItem.config.renderMarkdown;
  *  writes it only at the levels below the first one. */
 const FilledListItem = ListItem.extend({
 	parseMarkdown(token, helpers) {
-		const [first, ...rest] = token.tokens ?? [];
+		// In a tight item, each line of text is a `text` block. TipTap reads
+		// the marks of the first one only.
+		const [first, ...rest] = (token.tokens ?? []).map((block) =>
+			block.type === "text" ? { ...block, type: "paragraph" } : block,
+		);
 		const isEmpty = first && isBlankLine(first);
 		const item = isEmpty
 			? { ...token, tokens: [{ type: "paragraph", tokens: [] }, ...rest] }
-			: token;
+			: { ...token, tokens: first ? [first, ...rest] : [] };
 		return parseListItem?.call(this, item, helpers) ?? [];
 	},
 
@@ -327,9 +331,10 @@ const SingleLineTaskItem = TaskItem.extend({
 			),
 		};
 		const content = line ? [line, ...rest] : rest;
-		return (
-			renderTaskItem?.call(this, { ...node, content }, helpers, context) ?? ""
-		);
+		const markdown =
+			renderTaskItem?.call(this, { ...node, content }, helpers, context) ?? "";
+		// An empty first line before another block would end the task.
+		return markdown.replace(/^(- \[[ x]\]) *(?=\n)/, "$1 &nbsp;");
 	},
 });
 

@@ -436,6 +436,48 @@ describe("markdown schema", () => {
 		expect(load(editor, save(editor, doc))).toEqual(doc);
 	});
 
+	it.each([true, false])(
+		"keeps a task without a text and its subtask, checked: %s",
+		(checked) => {
+			const editor = createEditor();
+			const subtasks = {
+				type: "taskList",
+				content: [taskItem(true, text("b"))],
+			};
+			const task = {
+				type: "taskItem",
+				attrs: { checked },
+				content: [{ type: "paragraph" }, subtasks],
+			};
+			const doc = {
+				type: "doc",
+				content: [{ type: "taskList", content: [task] }],
+			};
+
+			expect(load(editor, save(editor, doc))).toEqual(doc);
+			expect(load(editor, `- [${checked ? "x" : " "}] \n  - [x] b`)).toEqual(
+				doc,
+			);
+		},
+	);
+
+	it.each(["- ", "1. ", "- [ ] "])(
+		"reads the marks of a line after a code block in a %j item",
+		(marker) => {
+			const editor = createEditor();
+			const indent = marker === "1. " ? "   " : "  ";
+
+			load(
+				editor,
+				`${marker}a\n${indent}\`\`\`\n${indent}x\n${indent}\`\`\`\n${indent}then **b** &lt;c`,
+			);
+
+			expect(editor.getHTML()).toContain(
+				"<p>then <strong>b</strong> &lt;c</p>",
+			);
+		},
+	);
+
 	it("gives a task list its own node", () => {
 		const editor = createEditor();
 
