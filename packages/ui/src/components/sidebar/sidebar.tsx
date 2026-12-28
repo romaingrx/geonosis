@@ -260,6 +260,12 @@ function Sidebar({
 	const { isMobile, state, openMobile, setOpenMobile, isDraggingRail } =
 		useSidebar();
 
+	const content = (
+		<SidebarSideContext.Provider value={side}>
+			{children}
+		</SidebarSideContext.Provider>
+	);
+
 	if (collapsible === "none") {
 		return (
 			<div
@@ -270,7 +276,7 @@ function Sidebar({
 				)}
 				{...props}
 			>
-				{children}
+				{content}
 			</div>
 		);
 	}
@@ -282,7 +288,7 @@ function Sidebar({
 				onOpenChange={setOpenMobile}
 				swipeDirection={side}
 			>
-				<SidebarDrawerContent side={side}>{children}</SidebarDrawerContent>
+				<SidebarDrawerContent side={side}>{content}</SidebarDrawerContent>
 			</Drawer>
 		);
 	}
@@ -329,9 +335,7 @@ function Sidebar({
 					data-slot="sidebar-inner"
 					className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
 				>
-					<SidebarSideContext.Provider value={side}>
-						{children}
-					</SidebarSideContext.Provider>
+					{content}
 				</div>
 			</div>
 		</div>

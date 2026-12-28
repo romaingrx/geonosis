@@ -10,7 +10,11 @@ import { renderWithTooltip } from "./fixtures/render";
 
 const WINDOW_WIDTH = 1280;
 
-function renderRail(side: "left" | "right" = "left", open = true) {
+function renderRail(
+	side: "left" | "right" = "left",
+	open = true,
+	collapsible: "offcanvas" | "none" = "offcanvas",
+) {
 	const onOpenChange = vi.fn();
 	const onWidthChange = vi.fn();
 	vi.stubGlobal("innerWidth", WINDOW_WIDTH);
@@ -20,7 +24,7 @@ function renderRail(side: "left" | "right" = "left", open = true) {
 			onOpenChange={onOpenChange}
 			onWidthChange={onWidthChange}
 		>
-			<Sidebar side={side}>
+			<Sidebar side={side} collapsible={collapsible}>
 				<SidebarRail />
 			</Sidebar>
 		</SidebarProvider>,
@@ -72,6 +76,14 @@ describe("SidebarRail", () => {
 
 		expect(onWidthChange.mock.calls).toEqual([["20.0rem"]]);
 		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("widens a right sidebar that does not collapse on a drag", () => {
+		const { rail, onWidthChange } = renderRail("right", true, "none");
+
+		drag(rail, WINDOW_WIDTH - 256, WINDOW_WIDTH - 320);
+
+		expect(onWidthChange.mock.calls).toEqual([["20.0rem"]]);
 	});
 
 	it("stops at the smallest and the largest width", () => {
