@@ -97,7 +97,11 @@ function InputGroupButton({
 			type={type}
 			data-size={size}
 			variant={variant}
-			className={cn(inputGroupButtonVariants({ size }), className)}
+			className={cn(
+				inputGroupButtonVariants({ size }),
+				variant === "ghost" && "dark:hover:bg-track",
+				className,
+			)}
 			{...props}
 		/>
 	);
