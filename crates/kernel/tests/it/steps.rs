@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use kernel::{
     approvals::{Answer, Answered},
-    gates::{Approval, Builder, Gap},
+    gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
-    issues::IssueState,
+    issues::{Builder, IssueState},
     repos::Change,
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
     steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
@@ -36,6 +36,14 @@ fn closed(factory: &mut Factory) {
     assert_eq!(factory.next(), Step::Wait);
 }
 
+/// A landing is saved, and nobody sent it yet.
+fn with_saved_landing() -> Factory {
+    let mut factory = Factory::new(&["poggle"]);
+    let landing = factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    factory.carry_out(landing);
+    factory
+}
+
 #[test]
 fn an_issue_goes_from_plan_to_closed() {
     let mut factory = Factory::new(&["poggle"]);
@@ -49,10 +57,10 @@ fn an_issue_goes_from_plan_to_closed() {
     assert_eq!(landed, [Purpose::Change, Purpose::Publish]);
     assert!(matches!(
         factory.asked[..],
-        [Question::Approve {
+        [Question::Approve(Unapproved {
             approval: Approval::Merge,
             ..
-        }]
+        })]
     ));
 }
 
@@ -95,27 +103,18 @@ fn several_repos_land_in_order_and_each_is_checked_on_the_newest_main() {
 #[test]
 fn a_change_is_checked_again_when_main_moved() {
     let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
-    factory
-        .world
-        .main
-        .commits
-        .insert(repo("poggle"), commit(50));
+    factory.move_main(repo("poggle"));
+    let moved = factory.world.main.commits.clone();
     closed(&mut factory);
     let landing = factory.landings().remove(0);
-    assert_eq!(landing.base, commit(50));
+    assert_eq!(moved.get(&landing.repo), Some(&landing.base));
     assert_eq!(factory.asked.len(), 1, "a clean combine needs no new yes");
 }
 
 #[test]
 fn a_landing_is_not_sent_when_main_moved_after_it_was_saved() {
-    let mut factory = Factory::new(&["poggle"]);
-    let saved = factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
-    factory.carry_out(saved);
-    factory
-        .world
-        .main
-        .commits
-        .insert(repo("poggle"), commit(50));
+    let mut factory = with_saved_landing();
+    factory.move_main(repo("poggle"));
     assert!(matches!(factory.next(), Step::End(_, Outcome::Stopped)));
 }
 
@@ -136,9 +135,7 @@ fn a_yes_that_is_taken_back_stops_a_merge_that_nobody_sent_yet() {
         |factory| factory.issue.owner = PersonId::new(3),
     ];
     for take_back in takes_back {
-        let mut factory = Factory::new(&["poggle"]);
-        let saved = factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
-        factory.carry_out(saved);
+        let mut factory = with_saved_landing();
         factory.issue.paused = true;
         assert_eq!(factory.next(), Step::Wait);
         take_back(&mut factory);
@@ -149,9 +146,7 @@ fn a_yes_that_is_taken_back_stops_a_merge_that_nobody_sent_yet() {
 
 #[test]
 fn a_landing_waits_while_nobody_knows_where_main_is() {
-    let mut factory = Factory::new(&["poggle"]);
-    let saved = factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
-    factory.carry_out(saved);
+    let mut factory = with_saved_landing();
     factory.world.main.commits.clear();
     assert_eq!(factory.next(), Step::Wait);
 }
@@ -196,7 +191,7 @@ fn a_change_in_the_parts_of_two_people_needs_both_to_merge() {
     let step = factory.run_until(|step| matches!(step, Step::Ask(_)));
     assert!(matches!(
         step,
-        Step::Ask(Question::Approve { approval: Approval::Merge, owners, .. })
+        Step::Ask(Question::Approve(Unapproved { approval: Approval::Merge, owners, .. }))
             if owners == BTreeSet::from([ADA, BOB])
     ));
 }
@@ -233,7 +228,7 @@ fn a_part_comes_out_while_paused_even_when_main_moves() {
     let revert = factory.run_until(is_revert);
     factory.carry_out(revert);
     factory.issue.paused = true;
-    factory.world.main.commits.insert(repo("web"), commit(50));
+    factory.move_main(repo("web"));
     factory.run_until(is_revert);
 }
 
@@ -352,11 +347,7 @@ fn a_third_failed_build_asks_a_person() {
 #[test]
 fn a_conflict_builds_again_without_blame() {
     let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
-    factory
-        .world
-        .main
-        .commits
-        .insert(repo("poggle"), commit(50));
+    factory.move_main(repo("poggle"));
     factory
         .surprises
         .push((|job| matches!(job, Job::Combine { .. }), Outcome::Failed));
@@ -580,10 +571,10 @@ fn a_new_goal_needs_a_new_yes_and_a_new_interface_needs_new_checks() {
     assert_eq!(wrote(&factory), 1);
     assert!(factory.asked.iter().any(|question| matches!(
         question,
-        Question::Approve {
+        Question::Approve(Unapproved {
             approval: Approval::Goal,
             ..
-        }
+        })
     )));
 
     let mut changed = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);

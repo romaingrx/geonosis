@@ -96,7 +96,7 @@ pub fn weaknesses(covers: &BTreeSet<Covered>, trial: &Trial) -> Vec<Weakness> {
 /// How a run of the hidden checks ends. Each check that was written needs a verdict, so
 /// that a missing one never looks like a pass.
 #[must_use]
-pub fn verdict(
+pub fn check_outcome(
     written: &BTreeSet<String>,
     results: &BTreeMap<String, Verdict>,
     map: Option<Version>,

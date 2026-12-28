@@ -1,6 +1,17 @@
-use alloc::{borrow::ToOwned as _, string::String};
+use alloc::{collections::BTreeSet, vec::Vec};
 
-use thiserror::Error;
+use crate::{
+    approvals::{Answered, Owners, Version},
+    commits::CommitHash,
+    criteria::Covered,
+    ids::{IssueId, PersonId, RunId},
+    repos::{Change, Repo},
+    runs::{Intent, Job, Purpose, Run},
+};
+
+mod title;
+
+pub use self::title::{InvalidTitle, Title};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IssueState {
@@ -11,94 +22,153 @@ pub enum IssueState {
     Closed,
 }
 
+/// Everything that is saved about one issue.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Issue {
+    pub state: IssueState,
+    /// Rises each time the issue goes back.
+    pub attempt: u32,
+    /// Builds that failed since a person last looked at them.
+    pub failures: u32,
+    /// Times that it went back since a person last looked at it.
+    pub returns: u32,
+    pub owner: PersonId,
+    pub covers: BTreeSet<Covered>,
+    /// The repos it may change, in the order in which they land.
+    pub repos: Vec<Repo>,
+    /// The issues it waits for that are still open.
+    pub blocked_by: BTreeSet<IssueId>,
+    /// None for work that restores a promise, which was approved with the map.
+    pub goal: Option<Goal>,
+    pub map: MapApproval,
+    pub merge_answers: Vec<Answered>,
+    pub builder: Builder,
+    /// Whether the product runs somewhere after a merge.
+    pub deployed: bool,
+    /// The product is paused.
+    pub paused: bool,
+    /// A question about this issue waits for a person.
+    pub undecided: bool,
+    /// Runs that a person has looked at and wants to try again.
+    pub retried: BTreeSet<RunId>,
+    /// From old to new.
+    pub runs: Vec<Run>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Goal {
+    pub version: Version,
+    /// What the hidden checks are written from. Names only this part of the goal, so that
+    /// a new criterion for another issue does not make these checks outdated.
+    pub interface: Version,
+    pub owners: Owners,
+    /// From old to new.
+    pub answers: Vec<Answered>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MapApproval {
+    /// None when the shape should stay the same.
+    pub planned: Option<Version>,
+    /// The owners of every part that the plan or the build touches.
+    pub owners: Owners,
+    /// From old to new.
+    pub answers: Vec<Answered>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Builder {
+    /// Core starts a builder.
+    Factory,
+    /// The issue waits until somebody claims it.
+    Claim,
+}
+
 impl IssueState {
+    /// None after the last state.
     #[must_use]
-    pub const fn next(self) -> Self {
+    pub const fn next(self) -> Option<Self> {
         match self {
-            Self::Plan => Self::Build,
-            Self::Build => Self::Prove,
-            Self::Prove => Self::Ship,
-            Self::Ship | Self::Closed => Self::Closed,
+            Self::Plan => Some(Self::Build),
+            Self::Build => Some(Self::Prove),
+            Self::Prove => Some(Self::Ship),
+            Self::Ship => Some(Self::Closed),
+            Self::Closed => None,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Title(String);
-
-#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
-pub enum InvalidTitle {
-    #[error("a title needs at least one visible character")]
-    Blank,
-    #[error("a title is one line without control characters or hidden text")]
-    HiddenCharacter,
-    #[error("a title has at most {} characters", Title::MAX_CHARACTERS)]
-    TooLong,
-}
-
-impl Title {
-    pub const MAX_CHARACTERS: usize = 200;
-
-    /// Drops the spaces around the text.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the text is blank, too long or not one plain line.
-    pub fn parse(text: &str) -> Result<Self, InvalidTitle> {
-        let text = text.trim();
-        if text.chars().all(is_blank) {
-            Err(InvalidTitle::Blank)
-        } else if text.contains(is_hidden) {
-            Err(InvalidTitle::HiddenCharacter)
-        } else if text.chars().count() > Self::MAX_CHARACTERS {
-            Err(InvalidTitle::TooLong)
-        } else {
-            Ok(Self(text.to_owned()))
-        }
+impl Issue {
+    /// New work and merges wait while a person has to look.
+    #[must_use]
+    pub const fn is_held(&self) -> bool {
+        self.paused || self.undecided
     }
 
     #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
+    pub fn run(&self, id: RunId) -> Option<&Run> {
+        self.runs.iter().find(|run| run.id == id)
     }
-}
 
-const fn is_blank(character: char) -> bool {
-    character.is_whitespace() || is_ignorable(character) || character == '\u{2800}'
-}
+    pub(crate) fn attempt_runs(&self) -> impl DoubleEndedIterator<Item = &Run> {
+        self.runs
+            .iter()
+            .filter(|run| run.attempt == Some(self.attempt))
+    }
 
-/// Line breaks and characters that a person cannot see, but an agent reads.
-/// Emoji, joined letters and right-to-left text need a few of them.
-const fn is_hidden(character: char) -> bool {
-    let needed = matches!(
-        character,
-        '\u{61C}' | '\u{200C}'..='\u{200F}' | '\u{FE0E}' | '\u{FE0F}'
-    );
-    character.is_control()
-        || matches!(character, '\u{2028}' | '\u{2029}' | '\u{FFF9}'..='\u{FFFB}')
-        || (is_ignorable(character) && !needed)
-}
+    /// The commits of the newest build, if it passed, before they are combined with main.
+    #[must_use]
+    pub fn built(&self) -> Option<Change> {
+        let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
+        self.attempt_runs().rev().find(is_build)?.change()
+    }
 
-/// The Unicode property `Default_Ignorable_Code_Point`.
-const fn is_ignorable(character: char) -> bool {
-    matches!(
-        character,
-        '\u{AD}'
-            | '\u{34F}'
-            | '\u{61C}'
-            | '\u{115F}'..='\u{1160}'
-            | '\u{17B4}'..='\u{17B5}'
-            | '\u{180B}'..='\u{180F}'
-            | '\u{200B}'..='\u{200F}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{206F}'
-            | '\u{3164}'
-            | '\u{FE00}'..='\u{FE0F}'
-            | '\u{FEFF}'
-            | '\u{FFA0}'
-            | '\u{FFF0}'..='\u{FFF8}'
-            | '\u{1BCA0}'..='\u{1BCA3}'
-            | '\u{1D173}'..='\u{1D17A}'
-            | '\u{E0000}'..='\u{E0FFF}'
-    )
+    /// The hidden checks in force. They outlive an attempt that only failed to build.
+    #[must_use]
+    pub fn hidden_checks(&self) -> Option<&CommitHash> {
+        self.last_checks()?.checks()
+    }
+
+    pub(crate) fn last_checks(&self) -> Option<&Run> {
+        self.runs.iter().rev().find(|run| run.checks().is_some())
+    }
+
+    /// Whether the change, or a part of it, is on main in this attempt.
+    #[must_use]
+    pub fn has_landed(&self) -> bool {
+        self.repos.iter().any(|repo| {
+            self.is_landed(Purpose::Change, repo) && !self.is_landed(Purpose::Revert, repo)
+        })
+    }
+
+    pub(crate) fn is_landed(&self, purpose: Purpose, repo: &Repo) -> bool {
+        self.attempt_runs().any(|run| {
+            run.output().is_some()
+                && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose && landing.repo == *repo)
+        })
+    }
+
+    /// Why the change comes out. It stays the same when main moves in between.
+    pub(crate) fn reverted_because(&self) -> Option<RunId> {
+        self.attempt_runs().find_map(|run| match &run.job {
+            Job::Combine {
+                intent: Intent::Revert { because },
+                ..
+            } => Some(*because),
+            Job::Combine {
+                intent: Intent::Change | Intent::Publish,
+                ..
+            }
+            | Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. }
+            | Job::TryAccess
+            | Job::Build { .. }
+            | Job::Check { .. }
+            | Job::Judge { .. }
+            | Job::Review { .. }
+            | Job::Land(_)
+            | Job::LiveCheck => None,
+        })
+    }
 }
