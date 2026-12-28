@@ -5,7 +5,6 @@ description: Builds create and edit forms with generated schemas, shared fields,
 
 # Forms
 
-Use the `issues` feature in `apps/web` as the reference.
 Reuse shared fields from `@geonosis/ui/forms`.
 Keep requests and wire-derived schemas in logic.
 

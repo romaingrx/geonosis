@@ -1,8 +1,5 @@
 # Where things are
 
-Geonosis is project management where the work also gets done. Agents plan,
-build and prove a change, and plain code decides when it may land.
-
 | Look for | Place |
 | --- | --- |
 | Rules for every change | [AGENTS.md](../AGENTS.md) |
@@ -15,7 +12,7 @@ build and prove a change, and plain code decides when it may land.
 | How to do one kind of work | [.agents/skills/](../.agents/skills) |
 | What was decided, and why | [decisions/](decisions) |
 | What is being built, and what comes next | [Issues](https://github.com/romaingrx/geonosis/issues) and [milestones](https://github.com/romaingrx/geonosis/milestones). Phase B is tracked in the private `poggle` repo. |
-| The full plan | [Geonosis plan](https://claude.ai/artifact/3KcL9tbQQyf5MoCYAmRhYj) |
+| The full plan | [Geonosis plan](https://claude.ai/artifact/3KcL9tbQQyf5MoCYAmRhYj), which only its owner can open |
 
 ## Skills
 

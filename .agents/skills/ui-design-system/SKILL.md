@@ -16,11 +16,8 @@ They say where the accent and red may appear, and how a list, a phone page and a
 
 ## Structure and presentation
 
-Keep primitives in `ui`, reusable composites in `components`, and page layouts in `patterns`.
-A lower tier must not import a higher tier.
 Keep API calls, application routes, and entity permission decisions outside UI.
 Use variants and slots rather than several unrelated boolean props.
-Use the shared icon catalog rather than importing an icon package directly.
 
 ## Values and copy
 

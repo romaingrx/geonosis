@@ -1,6 +1,6 @@
 ---
 name: tanstack-router
-description: Implements file routes, loaders, guards, breadcrumbs, search state, and selected router subscriptions. Use for navigation behavior or route-level rendering.
+description: Implements file routes, loaders, breadcrumbs, search state, and selected router subscriptions. Use for navigation behavior or route-level rendering.
 ---
 
 # TanStack Router
@@ -15,13 +15,6 @@ Use typed `Link`, `navigate`, and `linkOptions` destinations.
 Keep path parameters separate from search state.
 Do not duplicate a destination string in several feature helpers when one typed definition serves them.
 A shared UI component accepts navigation through props instead of importing the application router.
-
-## Guards
-
-Keep the sign-in guard in one place, on the parent of all protected routes.
-Load the required session before a protected page reads its data.
-Validate return destinations through the shared safe-redirect helper.
-A frontend guard improves navigation; permissions on the server still protect the data.
 
 ## Loaders and queries
 
@@ -58,4 +51,4 @@ Include `routeTree.gen.ts` with the source route changes.
 Keep development-only routes behind a runtime development guard if they are added.
 Do not hide route modules from generation to avoid type errors.
 
-Test direct navigation, browser back/forward, invalid search input, safe redirects, and the loader/query-key relationship.
+Test direct navigation, browser back/forward, invalid search input, and the loader/query-key relationship.
