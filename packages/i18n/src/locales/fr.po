@@ -164,6 +164,10 @@ msgstr "Liste à puces"
 msgid "Cancel"
 msgstr "Annuler"
 
+#: ../../apps/web/src/components/load-error.tsx
+msgid "Check your connection, then try again."
+msgstr "Vérifiez votre connexion, puis réessayez."
+
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
 msgstr "Vérifiez votre saisie."
@@ -723,7 +727,7 @@ msgstr "Enregistrer dans cette vue"
 
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Saved"
-msgstr "Défini"
+msgstr "Enregistré"
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"

@@ -164,6 +164,10 @@ msgstr "Bulleted list"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: ../../apps/web/src/components/load-error.tsx
+msgid "Check your connection, then try again."
+msgstr "Check your connection, then try again."
+
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
 msgstr "Check your input."

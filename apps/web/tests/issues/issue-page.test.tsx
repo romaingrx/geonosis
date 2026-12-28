@@ -65,6 +65,15 @@ describe("the page of an issue", () => {
 		).toBeVisible();
 	});
 
+	it("does not talk about a change when the network fails", async () => {
+		server.use(handleGetIssue(() => HttpResponse.error()));
+		open("/issues/7");
+		expect(
+			await screen.findByText("Check your connection, then try again."),
+		).toBeVisible();
+		expect(screen.queryByText(/last change/)).toBeNull();
+	});
+
 	it("loads again after a server failure", async () => {
 		server.use(
 			handleGetIssue(() =>
