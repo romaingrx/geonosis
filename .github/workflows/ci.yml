@@ -4,31 +4,53 @@ on:
   pull_request:
   push:
     branches: [main]
-
-permissions:
-  contents: read
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: true
+  # A newer push cancels the old run of a pull request. On main, every commit keeps its run.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Nothing by default. Each job gets only what it needs.
+permissions: {}
+
+# Naming the shell adds pipefail.
+defaults:
+  run:
+    shell: bash
 
 jobs:
+  # The rules of main ask for a check with this name.
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # gitleaks reads every commit.
           fetch-depth: 0
           persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Cache the tools and the build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: ${{ hashFiles('prek.toml', 'scripts/setup.sh') }}
+          key: ${{ hashFiles('prek.toml', 'scripts/setup.sh', '.github/workflows/ci.yml') }}
           cache-directories: |
             ~/.cache/prek
             .tools
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+          # A pull request reads the cache of main. No other branch could use one of its own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
-      - run: scripts/setup.sh
-      - run: scripts/check.sh
+
+      - name: Set up the tools
+        run: scripts/setup.sh
+
+      - name: Run every check
+        run: scripts/check.sh
