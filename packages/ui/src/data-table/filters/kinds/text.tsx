@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../../ui/button";
 import { Input } from "../../../ui/input";
 import { NoValue } from "../../../value/no-value";
+import { usePanelDraft } from "../panel-draft";
 import type { KindLabelProps, KindPanelProps, UiKindHandler } from "./types";
 import { useFieldAutoFocus } from "./use-field-auto-focus";
 
@@ -34,6 +35,8 @@ function TextPanel({
 			value: trimmed,
 		});
 	}
+
+	usePanelDraft({ isEdited: () => draft !== current.value, commit });
 
 	return (
 		<div className="flex flex-col gap-2 p-2">

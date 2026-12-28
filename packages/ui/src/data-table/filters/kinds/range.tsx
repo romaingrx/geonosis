@@ -12,6 +12,7 @@ import { Button } from "../../../ui/button";
 import { FloatValue } from "../../../value/float-value";
 import { unitSymbol, type Unit } from "../../../value/format";
 import { NoValue } from "../../../value/no-value";
+import { usePanelDraft } from "../panel-draft";
 import type { KindLabelProps, KindPanelProps, UiKindHandler } from "./types";
 import { useFieldAutoFocus } from "./use-field-auto-focus";
 
@@ -103,6 +104,14 @@ function RangePanel({
 		if (closeOnApply) onApply(next);
 		else onCommit(next);
 	}
+
+	usePanelDraft({
+		isEdited: () => {
+			const applied = valueToDraft(current.value);
+			return draft.min !== applied.min || draft.max !== applied.max;
+		},
+		commit: () => commit({ closeOnApply: false }),
+	});
 
 	const hasValue = current.value.min !== null || current.value.max !== null;
 

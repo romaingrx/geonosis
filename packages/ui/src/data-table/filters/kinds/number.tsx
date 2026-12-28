@@ -9,6 +9,7 @@ import { fromWireDecimal } from "../../../lib/decimal";
 import { Button } from "../../../ui/button";
 import { FloatValue } from "../../../value/float-value";
 import { unitSymbol, type Unit } from "../../../value/format";
+import { usePanelDraft } from "../panel-draft";
 import type { KindLabelProps, KindPanelProps, UiKindHandler } from "./types";
 import { useFieldAutoFocus } from "./use-field-auto-focus";
 
@@ -23,6 +24,10 @@ export interface NumberFieldExt {
 	/** Optional unit suffix shown inside the input (right side) and on
 	 *  the pill. */
 	unit?: Unit;
+}
+
+function valueToDraft(value: number | null): string {
+	return value === null ? "" : fromWireDecimal(String(value));
 }
 
 /**
@@ -40,9 +45,7 @@ function NumberPanel({
 	onApply,
 	onClear,
 }: KindPanelProps<"number", number | null, NumberFieldExt>) {
-	const [draft, setDraft] = useState<string>(
-		current.value === null ? "" : fromWireDecimal(String(current.value)),
-	);
+	const [draft, setDraft] = useState(() => valueToDraft(current.value));
 	const autoFocus = useFieldAutoFocus();
 
 	// The draft follows an outside change of the value (a URL edit, the
@@ -51,7 +54,7 @@ function NumberPanel({
 	useValueChange(current.value, (value) => {
 		if (value === committed) return;
 		setCommitted(value);
-		setDraft(value === null ? "" : fromWireDecimal(String(value)));
+		setDraft(valueToDraft(value));
 	});
 
 	const parsed = parseLocaleNumber(draft, field.decimals);
@@ -75,6 +78,11 @@ function NumberPanel({
 			value: parsed,
 		});
 	}
+
+	usePanelDraft({
+		isEdited: () => draft !== valueToDraft(current.value),
+		commit,
+	});
 
 	// ArrowLeft → onBack isn't wired here on purpose. See `range.tsx`
 	// for the rationale — same issue applies.

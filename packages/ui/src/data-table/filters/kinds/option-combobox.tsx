@@ -12,6 +12,7 @@ import { useDebouncedMirror } from "../../../hooks/use-debounced-mirror";
 import { Button } from "../../../ui/button";
 import { Checkbox } from "../../../ui/checkbox";
 import { ComboboxList } from "../../../ui/combobox";
+import { usePanelDraft } from "../panel-draft";
 import { OptionRow } from "./option-row";
 import type {
 	OptionRowRenderer,
@@ -62,6 +63,8 @@ export function useOptionComboboxProps(field: OptionSourceExt) {
 		onChange: field.onSearchChange ?? NOOP_SEARCH,
 		delay: DEFAULT_SEARCH_DEBOUNCE_MS,
 	});
+	// A search is no value, so there is nothing to apply.
+	usePanelDraft({ isEdited: () => search.value !== "", commit: () => {} });
 	return {
 		inline: true,
 		// With `inline` alone, Base UI keeps `open` false: Enter then picks
