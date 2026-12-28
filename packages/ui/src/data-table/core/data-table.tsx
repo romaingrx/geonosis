@@ -28,8 +28,8 @@ import type { DataTableInstance } from "./table-types";
 import { type ColumnSortDirection, useColumnSort } from "./use-column-sort";
 
 interface DataTableProps<TData extends RowData> {
-	/** TanStack table instance — built upstream by `useEntityTable` (or
-	 *  a direct `useTable` call for non-list-page consumers).
+	/** TanStack table instance — built upstream with `useRecordTable` or
+	 *  `useTable`.
 	 *  DataTable is a pure renderer over this handle: sorting,
 	 *  visibility, pinning, pagination state all live on the instance.
 	 *  Per-row context-menu content is read from `table.options.meta.rowActions`. */
@@ -53,9 +53,7 @@ interface DataTableProps<TData extends RowData> {
  * Entity-agnostic data table renderer. Owns no state — sorting,
  * pagination, visibility, pinning all live on the
  * `DataTableInstance<TRow>` instance the caller passes in. Pair with
- * `useEntityTable` (URL-driven server-side lists),
- * `useRecordTable` (a short list inside a page), or a bare `useTable`
- * upstream.
+ * `useRecordTable` (a short list inside a page) or `useTable` upstream.
  *
  * Alignment is declared via `column.meta.align` (left | right | center)
  * so column definitions carry their own presentation rules — no branchy

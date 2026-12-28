@@ -12,11 +12,11 @@ describe("SelectableRow", () => {
 				title="Advanced properties"
 				expanded={false}
 				onExpandedChange={onExpandedChange}
-				detailToggleLabel="Show metrics"
+				detailToggleLabel="Show details"
 				detail={<p>Rank — position in the sorted view.</p>}
 			/>,
 		);
-		await user.click(screen.getByRole("button", { name: "Show metrics" }));
+		await user.click(screen.getByRole("button", { name: "Show details" }));
 		expect(onExpandedChange).toHaveBeenCalledWith(true);
 	});
 
@@ -25,7 +25,7 @@ describe("SelectableRow", () => {
 			<SelectableRow
 				title="Advanced properties"
 				expanded
-				detailToggleLabel="Show metrics"
+				detailToggleLabel="Show details"
 				detail={<p>Rank — position in the sorted view.</p>}
 			/>,
 		);
@@ -35,21 +35,20 @@ describe("SelectableRow", () => {
 	});
 
 	it("surfaces a string label as a `title` tooltip so cropped text is recoverable", () => {
-		const description =
-			"Composite score computed from the run's aggregated metrics.";
+		const description = "The rank of an issue among the issues that wait.";
 		const { rerender } = render(
-			<SelectableRow title="Composite score" description={description} />,
+			<SelectableRow title="Rank of the issue" description={description} />,
 		);
-		expect(screen.getByText("Composite score")).toHaveAttribute(
+		expect(screen.getByText("Rank of the issue")).toHaveAttribute(
 			"title",
-			"Composite score",
+			"Rank of the issue",
 		);
 		expect(screen.getByText(description)).toHaveAttribute("title", description);
 
 		// A composed node has no single string to surface — no tooltip.
 		rerender(
 			<SelectableRow
-				title={<span data-testid="node-title">Composite score</span>}
+				title={<span data-testid="node-title">Rank of the issue</span>}
 			/>,
 		);
 		expect(screen.getByTestId("node-title").parentElement).not.toHaveAttribute(

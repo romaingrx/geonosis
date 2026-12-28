@@ -1216,6 +1216,21 @@ describe("CommandPalette — actions page of a record", () => {
 	});
 });
 
+/** Opens the menu with a click and moves the focus to its only item. The menu
+ *  loses a key that comes before it takes the focus. */
+async function openRowActions(
+	user: ReturnType<typeof userEvent.setup>,
+	item: string,
+) {
+	await user.click(screen.getByRole("button", { name: "Row actions" }));
+	const menu = await screen.findByRole("menu");
+	await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+	await user.keyboard("{ArrowDown}");
+	await waitFor(() =>
+		expect(screen.getByRole("menuitem", { name: item })).toHaveFocus(),
+	);
+}
+
 describe("SpecMenuItem — picker command", () => {
 	it("shows the picker values as a radio submenu", async () => {
 		const onPick = vi.fn<(office: Office) => void>();
@@ -1229,13 +1244,10 @@ describe("SpecMenuItem — picker command", () => {
 			</ActionMenu>,
 		);
 
-		await user.click(screen.getByRole("button", { name: "Row actions" }));
-		await user.keyboard("{ArrowDown}");
-		expect(
-			await screen.findByRole("menuitem", { name: "Move to office" }),
-		).toHaveFocus();
+		await openRowActions(user, "Move to office");
 		await user.keyboard("{ArrowRight}");
 		const rows = await screen.findAllByRole("menuitemradio");
+		await waitFor(() => expect(rows[0]).toHaveFocus());
 		expect(
 			rows.map((row) => [row.textContent, row.getAttribute("aria-checked")]),
 		).toEqual([
@@ -1271,11 +1283,7 @@ describe("SpecMenuItem — picker command", () => {
 			</ActionMenu>,
 		);
 
-		await user.click(screen.getByRole("button", { name: "Row actions" }));
-		await user.keyboard("{ArrowDown}");
-		expect(
-			await screen.findByRole("menuitem", { name: "Assign" }),
-		).toHaveFocus();
+		await openRowActions(user, "Assign");
 		await user.keyboard("{ArrowRight}");
 		await user.click(await screen.findByRole("menuitem", { name: /Retry/ }));
 

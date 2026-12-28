@@ -253,7 +253,7 @@ function InlineEditor({
 					onBlur={onBlur}
 					aria-label={ariaLabel}
 					aria-invalid={error ? true : undefined}
-					disabled={isSaving}
+					readOnly={isSaving}
 					placeholder={placeholder}
 					rows={6}
 					className={cn("font-sans", editorClassName)}
@@ -267,14 +267,14 @@ function InlineEditor({
 					onBlur={onBlur}
 					aria-label={ariaLabel}
 					aria-invalid={error ? true : undefined}
-					disabled={isSaving}
+					readOnly={isSaving}
 					placeholder={placeholder}
 					className={cn(
 						fieldTextClass,
 						"-mx-1.5 w-full rounded-md border border-input bg-transparent px-1.5 shadow-sm outline-none",
 						"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
 						"aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-						"disabled:opacity-50",
+						"read-only:opacity-50",
 						editorClassName,
 					)}
 				/>

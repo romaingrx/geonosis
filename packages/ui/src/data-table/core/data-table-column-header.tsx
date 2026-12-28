@@ -34,16 +34,14 @@ interface DataTableColumnHeaderProps<TData extends RowData, TValue> {
 	title: ReactNode;
 	/** Plain-string label used for `aria-label` on the trigger button.
 	 *  Falls back to extracting text from ``title`` when omitted, but
-	 *  rich titles (e.g. metric column with a unit subtitle) need an
+	 *  rich titles (e.g. a name with its unit) need an
 	 *  explicit label so screen readers announce "Score options" rather
 	 *  than "this column options". */
 	ariaLabel?: string;
 	align?: "left" | "right" | "center";
 	className?: string;
 	/** Extra content rendered at the top of the dropdown, above
-	 *  Sort/Pin/Hide. Opaque node — metric columns pass a description +
-	 *  version block so clicking the header explains what the column
-	 *  measures. Its presence alone makes the header interactive even
+	 *  Sort/Pin/Hide. It can explain what the column holds. Its presence alone makes the header interactive even
 	 *  when sort/pin/hide are all unavailable. */
 	info?: ReactNode;
 }

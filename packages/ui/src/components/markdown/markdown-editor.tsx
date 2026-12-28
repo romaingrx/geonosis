@@ -1,6 +1,6 @@
 import { Placeholder } from "@tiptap/extension-placeholder";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { type Ref, useEffect, useMemo } from "react";
+import { type Ref, useEffect, useMemo, useRef } from "react";
 import { cn } from "../../lib/utils";
 import { type EditorHandle, useEditorHandle } from "../editor-handle";
 import { FormatBubbleMenu, type FormatGroups } from "../format-menu";
@@ -14,8 +14,8 @@ const FORMATS: FormatGroups = [
 ];
 
 export interface MarkdownEditorProps {
-	/** The stored Markdown, or `null` for a blank text. It replaces the content
-	 *  while the editor has no focus. */
+	/** The stored Markdown, or `null` for a blank text. A value that the editor
+	 *  did not report itself replaces the content. */
 	value: string | null;
 	editable?: boolean;
 	/** Moves the focus to the end of the text whenever it turns `true`. */
@@ -56,6 +56,9 @@ export function MarkdownEditor({
 		[placeholder],
 	);
 
+	// The values since the last one that came back as `value`. React can render
+	// an older one after the person typed more, and it must not replace the text.
+	const reported = useRef([value]);
 	const editor = useEditor({
 		content: value ?? "",
 		contentType: "markdown",
@@ -66,7 +69,11 @@ export function MarkdownEditor({
 		onContentError: ({ error }) => {
 			throw error;
 		},
-		onUpdate: ({ editor: updated }) => onChange?.(readMarkdown(updated)),
+		onUpdate: ({ editor: updated }) => {
+			const markdown = readMarkdown(updated);
+			reported.current.push(markdown);
+			onChange?.(markdown);
+		},
 		onFocus: () => onFocus?.(),
 		onBlur: () => onBlur?.(),
 		editorProps: {
@@ -83,8 +90,13 @@ export function MarkdownEditor({
 
 	// oxlint-disable-next-line effects/no-direct-effect -- TipTap holds the document outside React.
 	useEffect(() => {
-		if (!editor || editor.isFocused || editor.getMarkdown() === (value ?? ""))
+		if (!editor) return;
+		const echo = reported.current.lastIndexOf(value);
+		if (echo !== -1) {
+			reported.current.splice(0, echo);
 			return;
+		}
+		reported.current = [value];
 		editor.commands.setContent(value ?? "", {
 			contentType: "markdown",
 			emitUpdate: false,

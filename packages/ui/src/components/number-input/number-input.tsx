@@ -12,7 +12,7 @@ export interface NumberInputProps extends Omit<
 	 *  glyph (`≥`, `≤`, `=`). Muted by default. */
 	prefix?: ReactNode;
 	/** Adornment rendered right of the input — typically a unit
-	 *  (`Da`, `Å²`). Muted by default. */
+	 *  (`min`, `%`). Muted by default. */
 	suffix?: ReactNode;
 	/** Frame-level extra classes — applied to the outer wrapper, not
 	 *  the inner `<input>`. Use `className` for the input itself. */

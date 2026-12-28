@@ -31,8 +31,7 @@ export interface PaginationTooltips {
  * Paginator bar bound to a TanStack `Table` instance. Subscribes to the
  * pagination slice alone, so a sort or visibility change upstream
  * leaves the bar untouched. Renders nothing when the dataset fits on a
- * single page. Pair with `manualPagination: true` + `rowCount` (set
- * upstream by `useEntityTable`) so the page count is derived from the
+ * single page. Pair with `manualPagination: true` + `rowCount` so the page count is derived from the
  * server total rather than the visible page slice.
  */
 function DataTablePagination<TData extends RowData>({

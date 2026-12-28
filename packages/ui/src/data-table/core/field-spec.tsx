@@ -84,13 +84,12 @@ interface TableFieldDef<TRow extends RowData> {
 	/** Render the table cell for this field. */
 	cell: (row: TRow) => ReactNode;
 	/** Override for the column header — falls back to the spec
-	 *  ``label``. Pass a ReactNode for richer headers (e.g. unit
-	 *  subtitle on metric columns). */
+	 *  ``label``. Pass a ReactNode for richer headers (e.g. a unit
+	 *  under the name). */
 	header?: ReactNode;
 	/** Extra content rendered at the top of the column-header dropdown
-	 *  (above Sort/Pin/Hide). Opaque node — used by metric columns to
-	 *  surface the metric description + version when the header is
-	 *  clicked. Falls through to {@link DataTableColumnHeader}'s `info`. */
+	 *  (above Sort/Pin/Hide). It can explain what the column holds.
+	 *  Falls through to {@link DataTableColumnHeader}'s `info`. */
 	headerInfo?: ReactNode;
 	/** Pin/unpin from the column header dropdown. Defaults to true. */
 	pinnable?: boolean;
@@ -128,8 +127,8 @@ export interface DetailFieldDef<TRow> {
 	 *  sections automatically. */
 	condition?: (row: TRow) => boolean;
 	/** Override for the detail-row label. Falls back to the spec
-	 *  ``label``. A ReactNode (not just a string) so a metric row can
-	 *  render a rich `<MetricLabel>` with its description hovercard.
+	 *  ``label``. A ReactNode (not just a string) so a row can
+	 *  add an `<Infotip>` to its label.
 	 *  The spec's top-level ``label`` stays the plain string for the
 	 *  visibility/ordering menus and aria. */
 	label?: ReactNode;
@@ -245,8 +244,7 @@ type ValueFieldRecipe<TValue, TSortId extends string> = {
  *
  * Returns a generic-over-`TRow` function so each call site binds the
  * row type from its `accessor`. A factory that needs an extra dependency,
- * such as a reactive `t`, wraps the returned function — see
- * `apps/web/src/components/tables/fields/timestamp-fields.tsx`.
+ * such as a reactive `t`, wraps the returned function.
  */
 export function defineValueField<TValue, TSortId extends string = never>(
 	recipe: ValueFieldRecipe<TValue, TSortId>,
@@ -633,7 +631,7 @@ export function renderDetailCardSectionHeading(group: ReactNode) {
 }
 
 /** Every column header carries the sort, pin, and hide menu. A rich
- *  title, such as a metric name with its unit, goes in `table.header`. */
+ *  title, such as a name with its unit, goes in `table.header`. */
 function renderHeader<TRow extends RowData>(
 	spec: EntityFieldSpec<TRow, string>,
 ): DataTableColumnDef<TRow>["header"] {

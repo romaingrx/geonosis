@@ -12,7 +12,6 @@ export {
 export {
 	type DisplayPropertiesControl,
 	type GroupingControl,
-	type LayoutControl,
 	type OrderingControl,
 	type PageSizeControl,
 	ViewSettingsPopover,

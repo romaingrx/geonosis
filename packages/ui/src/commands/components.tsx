@@ -114,8 +114,7 @@ export interface SpecMenuItemProps extends Omit<
 	 * Per-step chip array (e.g. `["⌘⇧C"]` or `["G", "L"]`). Pass
 	 * `null`/`undefined` to omit the chip. Typically sourced from
 	 * `useShortcutsByScope(scope)` keyed by `spec.id`, gated by whatever
-	 * "is-active" predicate the feature uses — see `useEntityShortcuts`
-	 * for the canonical pattern.
+	 * "is-active" predicate the feature uses.
 	 */
 	shortcut?: ShortcutChips | null;
 	/**

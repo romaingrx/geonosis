@@ -128,7 +128,7 @@ function useCommandHotkey(command: Command, isLive: boolean): void {
 			return {
 				hotkey: shortcut,
 				callback: (event) => {
-					if (chordSteps.has(event)) return;
+					if (event.defaultPrevented || chordSteps.has(event)) return;
 					if (targetUsesKey(event, controls)) return;
 					event.preventDefault();
 					run();

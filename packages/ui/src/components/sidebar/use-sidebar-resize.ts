@@ -8,7 +8,7 @@ export interface UseSidebarResizeProps {
 	currentWidth: string;
 	/**
 	 * Callback invoked with the next width during drag. Persistence
-	 * (localStorage via ``useUIStore``, any future server) is the
+	 * (localStorage, a server) is the
 	 * caller's concern — this hook is purely drag geometry.
 	 */
 	onResize: (width: string) => void;

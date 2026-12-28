@@ -12,8 +12,7 @@
  *     orphan an in-flight submission.
  *
  * Confirm dialog is an AlertDialog rendered via `<ConfirmProvider>`;
- * we find its action button and click it to confirm, matching the
- * pattern used in `apps/web/tests/hooks/use-confirm-remove.test.tsx`.
+ * we find its action button and click it to confirm.
  */
 
 import { ConfirmProvider } from "@geonosis/ui/components/confirm-dialog";

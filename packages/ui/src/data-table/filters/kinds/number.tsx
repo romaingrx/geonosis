@@ -14,8 +14,7 @@ import { useFieldAutoFocus } from "./use-field-auto-focus";
 
 /**
  * Per-kind extension props for `number`. Same precision override as
- * `range` so a metric-driven number column can pin its display
- * decimals (defaulting to `DEFAULT_FLOAT_DECIMALS` via `formatFloat`).
+ * `range`: a column can set its decimals (defaulting to `DEFAULT_FLOAT_DECIMALS` via `formatFloat`).
  */
 export interface NumberFieldExt {
 	/** Override the pill formatter's default decimal precision. When set,
@@ -104,6 +103,8 @@ function NumberPanel({
 					type="button"
 					variant="ghost"
 					size="xs"
+					// The press must not blur the input, because a blur applies the draft.
+					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => {
 						setCommitted(null);
 						setDraft("");

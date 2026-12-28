@@ -390,6 +390,39 @@ describe("useCommandHotkey — Enter", () => {
 	});
 });
 
+describe("useCommandHotkey — a key that something else used", () => {
+	it("does not run the command", async () => {
+		const run = vi.fn();
+		function Probe() {
+			useRegisterCommand({
+				id: testCommandId("test.bold"),
+				label: "Toggle sidebar",
+				scope: SCOPE_A,
+				shortcuts: ["Control+B"],
+				run,
+			});
+			return (
+				<input
+					aria-label="Text"
+					onKeyDown={(event) => event.preventDefault()}
+				/>
+			);
+		}
+		render(<Probe />, { wrapper: Harness });
+		act(() => {
+			activateScope(SCOPE_A);
+		});
+		const user = userEvent.setup();
+
+		await user.keyboard("{Control>}b{/Control}");
+		expect(run).toHaveBeenCalledOnce();
+		screen.getByRole("textbox", { name: "Text" }).focus();
+		await user.keyboard("{Control>}b{/Control}");
+
+		expect(run).toHaveBeenCalledOnce();
+	});
+});
+
 describe("useCommandHotkey — arrow keys", () => {
 	it.each([
 		{ focus: "the page", Focused: () => <p tabIndex={-1}>Row</p>, fires: 1 },

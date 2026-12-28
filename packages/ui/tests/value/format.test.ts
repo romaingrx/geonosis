@@ -23,8 +23,8 @@ describe("formatFloat", () => {
 	});
 
 	it("appends the unit when supplied", () => {
-		expect(formatFloat({ value: -7.81, decimals: 2, unit: "millimeter" })).toBe(
-			"-7.81 mm",
+		expect(formatFloat({ value: -7.81, decimals: 2, unit: "minute" })).toBe(
+			"-7.81 min",
 		);
 		expect(formatFloat({ value: 0, decimals: 1 })).toBe("0.0");
 	});
@@ -75,7 +75,7 @@ describe("formatInt", () => {
 	});
 
 	it("appends the unit when supplied", () => {
-		expect(formatInt({ value: 5, unit: "kilometer" })).toBe("5 km");
+		expect(formatInt({ value: 5, unit: "minute" })).toBe("5 min");
 	});
 
 	it("does not group the digits of a label such as a year", () => {
@@ -87,13 +87,13 @@ describe("formatInt in the active locale", () => {
 	afterEach(() => activateLocale("en"));
 
 	it.each([
-		{ locale: "en", expected: "123,456 km" },
-		{ locale: "fr", expected: "123\u202F456\u202Fkm" },
+		{ locale: "en", expected: "123,456 min" },
+		{ locale: "fr", expected: "123\u202F456\u00A0min" },
 	] as const)(
 		"uses the $locale group separator",
 		async ({ locale, expected }) => {
 			await activateLocale(locale);
-			expect(formatInt({ value: 123_456, unit: "kilometer" })).toBe(expected);
+			expect(formatInt({ value: 123_456, unit: "minute" })).toBe(expected);
 		},
 	);
 });
@@ -140,7 +140,7 @@ describe("a unit in the active locale", () => {
 
 	it("gives the symbol of a unit for an input suffix", () => {
 		expect(unitSymbol("euro")).toBe("€");
-		expect(unitSymbol("kilometer")).toBe("km");
+		expect(unitSymbol("minute")).toBe("min");
 	});
 });
 

@@ -455,8 +455,7 @@ export interface ComposerErrorsProps<TValues extends FieldValues> {
 	fields: ReadonlyArray<{ name: FieldPath<TValues>; label: string }>;
 }
 
-/** The errors of the chips of a composer, such as a server refusal of the
- *  case. A chip with an error has a red border, and its text shows here. */
+/** The errors of the chips of a composer, such as a refusal of the server. A chip with an error has a red border, and its text shows here. */
 export function ComposerErrors<TValues extends FieldValues>({
 	fields,
 }: ComposerErrorsProps<TValues>) {

@@ -2,7 +2,7 @@ import type { FilterKind } from "@geonosis/contracts/filters";
 import { MissingFilterFieldError } from "./errors";
 import type { UiFilterField } from "./kinds";
 
-/** The wire half of a filter: a `FilterSpec` from `@geonosis/logic/lists`. */
+/** The wire half of a filter: what the server accepts. */
 interface WireFilter {
 	readonly key: string;
 	readonly kind: FilterKind;
