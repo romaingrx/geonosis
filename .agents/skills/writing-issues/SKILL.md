@@ -12,8 +12,13 @@ Start from [the issue template](../../../.github/ISSUE_TEMPLATE/change.md), and
 keep all its headings. With `gh issue create`, pass the filled copy with
 `--body-file`, without the block between the `---` lines and the comments.
 
-Put the issue in the milestone of its phase, and in Now, Next or Later on the
-project board.
+Put the issue in the milestone of its phase and on the project board:
+
+```bash
+gh issue create --title "<title>" --body-file <file> --milestone "<phase>" --project "Geonosis roadmap"
+```
+
+It starts in Later. Move it to Now or Next on the board if it belongs there.
 
 ## Criteria
 
