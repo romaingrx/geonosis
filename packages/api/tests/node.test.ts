@@ -16,7 +16,7 @@ const server = setupMswServer({
 	handlers: [http.get("*/api/notes", () => HttpResponse.json(["A note"]))],
 });
 
-const URL = "https://geonosis.test/api/notes";
+const URL = "http://geonosis.test/api/notes";
 
 describe("setupMswServer", () => {
 	it("answers a request that follows the contract", async () => {

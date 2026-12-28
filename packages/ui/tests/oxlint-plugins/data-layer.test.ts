@@ -136,22 +136,37 @@ tester.run("no-raw-fetch", rule("no-raw-fetch"), {
 		{
 			name: "a call of the global",
 			code: "await fetch(url);",
-			errors: [{ message: /Do not call `fetch` directly/ }],
+			errors: [{ message: /Do not call `fetch`/ }],
 		},
 		{
 			name: "a reference to the global",
 			code: "const load = fetch;",
-			errors: [{ message: /Do not call `fetch` directly/ }],
+			errors: [{ message: /Do not call `fetch`/ }],
 		},
 		{
 			name: "a call through window",
 			code: "await window.fetch(url);",
-			errors: [{ message: /Do not call `fetch` directly/ }],
+			errors: [{ message: /Do not call `fetch`/ }],
+		},
+		{
+			name: "a call through self",
+			code: "await self.fetch(url);",
+			errors: [{ message: /Do not call `fetch`/ }],
+		},
+		{
+			name: "a destructured global",
+			code: "const { fetch: load } = window;",
+			errors: [{ message: /Do not call `fetch`/ }],
+		},
+		{
+			name: "an XMLHttpRequest",
+			code: "const request = new XMLHttpRequest();",
+			errors: [{ message: /Do not call `fetch`/ }],
 		},
 		{
 			name: "a call through globalThis",
 			code: 'await globalThis["fetch"](url);',
-			errors: [{ message: /Do not call `fetch` directly/ }],
+			errors: [{ message: /Do not call `fetch`/ }],
 		},
 	],
 });

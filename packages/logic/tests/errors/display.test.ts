@@ -58,7 +58,7 @@ describe("toDisplayableError", () => {
 
 	it("says that the network failed", () => {
 		expect(toDisplayableError(new NetworkError("Failed"))).toMatchObject({
-			title: "You appear to be offline.",
+			title: "The server did not answer.",
 			severity: "warning",
 			retryable: true,
 		});

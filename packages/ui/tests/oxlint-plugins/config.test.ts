@@ -48,14 +48,10 @@ afterEach(() => {
 	for (const folder of planted.splice(0)) rmSync(folder, { recursive: true });
 });
 
-/** Lints `code` as a new source file of this package. */
-function lint(code: string) {
-	const folder = mkdtempSync(join(UI, "planted-"));
+/** Lints `code` as a new source file in the folder `parent` of `src/`. */
+function lint(code: string, parent = "components/app-sheet") {
+	const folder = mkdtempSync(join(UI, "src", parent, "planted-"));
 	planted.push(folder);
-	writeFileSync(
-		join(folder, "tsconfig.json"),
-		'{ "extends": "../tsconfig.json", "include": ["."] }',
-	);
 	writeFileSync(join(folder, "planted.tsx"), code);
 	return oxlint("--type-aware", "--format=unix", folder);
 }
@@ -76,12 +72,22 @@ describe("the oxlint config", () => {
 		{
 			mistake: "an import of request code",
 			code: 'export { unwrapSdk } from "@geonosis/logic/clients/unwrap";\n',
-			error: "'@geonosis/logic/clients/unwrap' import is restricted",
+			error: "must not import `@geonosis/logic`",
 		},
 		{
 			mistake: "an import of the API client",
 			code: 'export { client } from "@geonosis/api/client";\n',
-			error: "'@geonosis/api/client' import is restricted",
+			error: "must not import `@geonosis/api`",
+		},
+		{
+			mistake: "a raw request",
+			code: 'export const notes = fetch("/api/notes");\n',
+			error: "data-layer(no-raw-fetch)",
+		},
+		{
+			mistake: "a renamed effect",
+			code: 'import { useEffect } from "react";\nexport const useRun = useEffect;\n',
+			error: "effects(no-direct-effect)",
 		},
 		{
 			mistake: "a raw effect",

@@ -24,6 +24,7 @@
 		"./packages/ui/oxlint-plugins/data-layer.ts",
 		"./packages/ui/oxlint-plugins/design-tokens.ts",
 		"./packages/ui/oxlint-plugins/effects.ts",
+		"./packages/ui/oxlint-plugins/package-walls.ts",
 		"./packages/ui/oxlint-plugins/tailwind-classes.ts",
 		"eslint-plugin-lingui",
 	],
@@ -154,6 +155,7 @@
 		"composition/no-fake-empty-value": "error",
 		"composition/no-local-date-format": "error",
 		"effects/no-direct-effect": "error",
+		"package-walls/no-relative-escape": "error",
 		"assertions/no-escape-assertion": "error",
 		// The rules of eslint-plugin-better-tailwindcss. Five stay off:
 		// `enforce-logical-properties` replaces `size-4` with

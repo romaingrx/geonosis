@@ -23,22 +23,6 @@
 						"group": ["**/ui/sheet"],
 						"message": "Compose <AppSheet> (src/components/app-sheet) instead — it owns the app's single sheet chrome: floating frame, header rhythm, pinned toolbar/footer, scrolling body. Dropping to the raw shadcn primitive forks that chrome and it drifts. Only components/app-sheet/ (AppSheet, and FullScreenSheet for a phone) and components/sidebar/sidebar.tsx (mobile drawer — needs the unopinionated shape) may import it.",
 					},
-					{
-						"group": ["@geonosis/api", "@geonosis/api/**"],
-						"message": "@geonosis/ui must not depend on workspace packages — the primitives layer stays portable across consumers.",
-					},
-					{
-						"group": ["@geonosis/logic", "@geonosis/logic/**"],
-						"message": "@geonosis/ui must not depend on the data layer — pass data in via props from the app.",
-					},
-					{
-						"group": ["@geonosis/web", "@geonosis/web/**"],
-						"message": "@geonosis/ui must not import from any app — dependency direction is `lib → app`, never the reverse.",
-					},
-					{
-						"group": ["@tanstack/react-router", "@tanstack/react-router/**"],
-						"message": "@geonosis/ui stays router-agnostic — take hrefs, onSelect callbacks, or render-prop slots instead, and let the app wire navigation.",
-					},
 				],
 			},
 		],
