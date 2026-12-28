@@ -59,9 +59,7 @@ fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
     let public = &signer.public_keys()["keys"][0];
     assert_eq!(decoded(header)["alg"], "EdDSA");
     assert_eq!(decoded(header)["kid"], public["kid"]);
-    let x = URL_SAFE_NO_PAD
-        .decode(public["x"].as_str().unwrap())
-        .unwrap();
+    let x = Base64UrlUnpadded::decode_vec(public["x"].as_str().unwrap()).unwrap();
     let key = VerifyingKey::from_bytes(&x.try_into().unwrap()).unwrap();
     let signature = Signature::from_slice(&Base64UrlUnpadded::decode_vec(proof).unwrap()).unwrap();
     key.verify_strict(content.as_bytes(), &signature).unwrap();
