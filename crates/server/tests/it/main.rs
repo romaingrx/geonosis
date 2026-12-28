@@ -10,5 +10,6 @@ mod database;
 mod history;
 mod issues;
 mod listeners;
+mod maps;
 mod openapi;
 mod records;

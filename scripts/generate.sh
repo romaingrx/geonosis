@@ -7,6 +7,7 @@ export PATH="$PWD/.tools/bin:$PATH"
 cargo sqlx migrate run --source crates/server/migrations
 cargo sqlx prepare --workspace -- --all-targets --all-features
 cargo run --quiet --package server -- openapi >packages/api/openapi.json
+cargo run --quiet --package server -- map write
 pnpm --filter @geonosis/api run generate
 # The build also writes the route tree, and proves that the page can ship.
 pnpm --filter @geonosis/web run build

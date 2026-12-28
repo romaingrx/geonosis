@@ -14,6 +14,7 @@ pub mod history;
 mod http;
 mod issues;
 mod keys;
+pub mod maps;
 mod pages;
 pub mod people;
 pub mod products;

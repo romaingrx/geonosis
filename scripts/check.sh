@@ -24,6 +24,7 @@ step scripts/check-docs.sh
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
 step scripts/with-postgres.sh scripts/check-generated.sh
 step scripts/with-postgres.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
+step scripts/check-map.sh
 # Without --bins, a program with the name of its library is left out.
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --document-private-items --all-features --locked --quiet
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --document-private-items --all-features --locked --quiet

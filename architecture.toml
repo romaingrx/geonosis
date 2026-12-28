@@ -1,0 +1,122 @@
+# The map of Geonosis. Ids are permanent. A change here needs a yes from a person.
+
+unmapped = [
+  ".agents",
+  ".cargo",
+  ".claude",
+  ".github",
+  ".sqlx",
+  "docs",
+  "packages/tsconfig",
+  "packages/vitest-config",
+  "patches",
+  "scripts",
+]
+
+# What decides how a change is checked, or steers the agents that build it.
+safeguards = [
+  ".agents",
+  ".cargo",
+  ".claude",
+  ".github",
+  ".oxlintrc.jsonc",
+  "AGENTS.md",
+  "Cargo.toml",
+  "REVIEW.md",
+  "clippy.toml",
+  "deny.toml",
+  "knip.ts",
+  "packages/tsconfig",
+  "packages/vitest-config",
+  "patches",
+  "pnpm-workspace.yaml",
+  "prek.toml",
+  "rust-toolchain.toml",
+  "scripts",
+]
+
+[systems.postgres]
+purpose = "Stores the state and its history"
+
+[parts.kernel]
+purpose = "Decides what may happen next, without a clock, a network or a database"
+owner = "romaingrx"
+folders = ["crates/kernel"]
+uses = []
+
+[parts.kernel.promises.nothing-lands-unproven]
+text = "Nothing lands without every proof and approval that it needs"
+check = "kernel::it gates::ship_needs_each_part_of_the_way_out"
+
+[parts.kernel.promises.hidden-checks-stay-apart]
+text = "Hidden checks never share a pod with the product"
+check = "kernel::it runs::the_hidden_checks_never_share_a_pod_with_the_product"
+
+[parts.api]
+purpose = "Defines what goes over HTTP"
+owner = "romaingrx"
+folders = ["crates/api"]
+uses = []
+
+[parts.api.promises.one-name-for-one-change]
+text = "The same map change always has the same name, so a yes covers exactly what was shown"
+check = "api::it maps::the_order_of_the_differences_does_not_change_what_was_approved"
+
+[parts.server]
+purpose = "Keeps the state, and answers people and pods"
+owner = "romaingrx"
+folders = ["crates/server"]
+uses = ["api", "kernel"]
+calls = ["postgres"]
+
+[parts.server.promises.people-only]
+text = "What is made for people does not exist for pods"
+check = "server::it listeners::what_is_made_for_people_does_not_exist_for_pods"
+
+[parts.server.promises.history-is-complete]
+text = "A change and its history are saved together"
+check = "server::it issues::an_issue_is_not_saved_when_its_history_is_not"
+
+[parts.server.promises.one-claim]
+text = "Only one of many workers gets a claim"
+check = "server::it records::one_of_many_claims_wins"
+
+[parts.geo]
+purpose = "The command line for people and agents"
+owner = "romaingrx"
+folders = ["crates/geo"]
+uses = ["api"]
+
+[parts.geo.promises.safe-terminal]
+text = "A title cannot send commands to the terminal"
+check = "geo::it issues::a_title_cannot_add_a_line_or_command_the_terminal"
+
+[parts.web]
+purpose = "The pages that people use"
+owner = "romaingrx"
+folders = ["apps/web"]
+uses = ["i18n", "ui", "web-client"]
+
+[parts.web-client]
+purpose = "Talks to the server, and holds what pages share without a screen"
+owner = "romaingrx"
+folders = ["packages/api", "packages/logic"]
+uses = ["i18n"]
+calls = ["server"]
+
+[parts.ui]
+purpose = "The design system"
+owner = "romaingrx"
+folders = ["packages/contracts", "packages/ui"]
+uses = ["i18n"]
+
+[parts.ui.promises.for-everyone]
+text = "Every component works with a keyboard and a screen reader"
+
+[parts.i18n]
+purpose = "The languages, and the format of dates and numbers"
+owner = "romaingrx"
+folders = ["packages/i18n"]
+uses = []
+# Its tool collects the texts to translate from their files.
+calls = ["ui", "web", "web-client"]
