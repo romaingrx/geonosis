@@ -5,9 +5,9 @@ use std::{collections::BTreeSet, mem, num::NonZero, thread::available_parallelis
 
 use kernel::{
     actors::Caller,
-    gates::{Builder, Gap, Issue},
+    gates::Gap,
     ids::{PersonId, RunId},
-    issues::IssueState,
+    issues::{Builder, Issue, IssueState},
     repos::{Change, Repo},
     runs::{
         Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
@@ -233,7 +233,7 @@ impl State {
             | Step::MarkStarted(_)
             | Step::End(..)
             | Step::Remove(_)
-            | Step::Ask(Question::Approve { .. })
+            | Step::Ask(Question::Approve(_))
             | Step::Advance(_)
             | Step::Back { .. }) => self.factory.carry_out(step),
         }

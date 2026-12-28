@@ -12,7 +12,9 @@ When a lint refuses your code, fix the cause. An exception needs
 
 | Code | Place |
 | --- | --- |
-| A state, gate or rule | `crates/kernel/src/<subject>.rs`, as a pure function |
+| A rule | `crates/kernel/src/<subject>.rs`, as a pure function |
+| What a state needs before the next one | `crates/kernel/src/gates/<state>.rs` |
+| What core does next | `crates/kernel/src/steps/` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs` |

@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use kernel::{
     approvals::Owners,
-    gates::{Approval, Gap, Issue},
+    gates::{Approval, Gap, Unapproved, gaps},
     ids::{IssueId, PersonId},
-    issues::IssueState,
+    issues::{Issue, IssueState},
     runs::{Cause, Intent, Job, Outcome, Output, Purpose, Status},
 };
 
@@ -13,9 +13,9 @@ use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version};
 /// Closes the open gate of a state with one change, and returns what is missing.
 fn gaps_after(state: IssueState, change: impl FnOnce(&mut Factory)) -> Vec<Gap> {
     let mut factory = Factory::new(&["poggle"]).at_open_gate(state);
-    assert_eq!(factory.issue.gaps(&factory.world.main), []);
+    assert_eq!(gaps(&factory.issue, &factory.world.main), []);
     change(&mut factory);
-    factory.issue.gaps(&factory.world.main)
+    gaps(&factory.issue, &factory.world.main)
 }
 
 fn forget(issue: &mut Issue, job: impl Fn(&Job) -> bool) {
@@ -65,11 +65,11 @@ fn plan_needs_a_yes_to_the_goal_and_from_each_owner_of_the_map() {
     });
     assert_eq!(
         new_goal,
-        [Gap::Unapproved {
+        [Gap::Unapproved(Unapproved {
             approval: Approval::Goal,
             version: version("a goal that means something else"),
             owners: BTreeSet::from([ADA]),
-        }]
+        })]
     );
 
     let gaps = gaps_after(IssueState::Plan, |factory| {
@@ -81,11 +81,11 @@ fn plan_needs_a_yes_to_the_goal_and_from_each_owner_of_the_map() {
     });
     assert_eq!(
         gaps,
-        [Gap::Unapproved {
+        [Gap::Unapproved(Unapproved {
             approval: Approval::MapChange,
             version: version("map"),
             owners: BTreeSet::from([BOB]),
-        }]
+        })]
     );
 }
 
@@ -136,11 +136,11 @@ fn prove_compares_the_map_in_the_code_with_the_approved_one() {
     assert!(matches!(*found(None), [Gap::MapUnchanged(_)]));
     assert_eq!(
         found(Some("another map")),
-        [Gap::Unapproved {
+        [Gap::Unapproved(Unapproved {
             approval: Approval::MapChange,
             version: version("another map"),
             owners: BTreeSet::from([ADA, BOB]),
-        }]
+        })]
     );
 }
 
@@ -174,10 +174,10 @@ fn ship_needs_each_part_of_the_way_out() {
     assert!(
         matches!(
             *unapproved,
-            [Gap::Unapproved {
+            [Gap::Unapproved(Unapproved {
                 approval: Approval::Merge,
                 ..
-            }]
+            })]
         ),
         "{unapproved:?}"
     );
@@ -263,6 +263,6 @@ fn a_new_owner_of_a_touched_part_has_to_say_yes_too() {
     });
     assert!(matches!(
         &*gaps,
-        [Gap::Unapproved { owners, .. }] if owners.len() == 1
+        [Gap::Unapproved(Unapproved { owners, .. })] if owners.len() == 1
     ));
 }

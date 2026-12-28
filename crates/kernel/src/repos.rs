@@ -2,7 +2,7 @@ use alloc::{borrow::ToOwned as _, collections::BTreeMap, string::String};
 
 use thiserror::Error;
 
-use crate::commits::CommitHash;
+use crate::{approvals::Version, commits::CommitHash};
 
 /// A repo on the code host, as `owner/name`. A planner in a pod can name one.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -43,4 +43,18 @@ pub type Commits = BTreeMap<Repo, CommitHash>;
 pub struct Change {
     pub base: Commits,
     pub head: Commits,
+}
+
+impl Change {
+    /// What a person approves when they approve the merge of these commits.
+    #[must_use]
+    pub fn version(&self) -> Version {
+        let mut text = String::new();
+        for (repo, commit) in &self.head {
+            for part in [repo.as_str(), "@", commit.as_str(), "\n"] {
+                text.push_str(part);
+            }
+        }
+        Version::new(text)
+    }
 }

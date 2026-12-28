@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
     proofs::{
-        CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict, Weakness, verdict, weaknesses,
+        CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict, Weakness, check_outcome,
+        weaknesses,
     },
     runs::{Cause, Outcome, Output},
 };
@@ -104,7 +105,7 @@ fn a_check_run_passes_only_with_a_pass_from_each_check() {
             .iter()
             .map(|(name, found)| ((*name).to_owned(), *found))
             .collect();
-        verdict(&written, &results, None)
+        check_outcome(&written, &results, None)
     };
     assert_eq!(
         end(&[("adds", Passed), ("folds", Passed)]),
@@ -118,5 +119,8 @@ fn a_check_run_passes_only_with_a_pass_from_each_check() {
         end(&[("adds", Passed), ("folds", Passed), ("more", Passed)]),
         unusable
     );
-    assert_eq!(verdict(&BTreeSet::new(), &BTreeMap::new(), None), unusable);
+    assert_eq!(
+        check_outcome(&BTreeSet::new(), &BTreeMap::new(), None),
+        unusable
+    );
 }
