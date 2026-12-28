@@ -1,6 +1,8 @@
 use std::{
     env::{self, VarError},
+    fs,
     io::{self, Write as _},
+    path::{Path, PathBuf},
     process::ExitCode,
 };
 
@@ -8,6 +10,7 @@ use clap::{Parser, Subcommand};
 use server::{
     Listeners,
     database::{self, OpenError},
+    maps::{self, Map, MapError, PAGE, Tree},
     people,
 };
 use thiserror::Error;
@@ -26,6 +29,24 @@ enum Command {
     Serve,
     /// Print the `OpenAPI` document of the API
     Openapi,
+    /// Keep the map of a product and its code the same
+    #[command(subcommand)]
+    Map(MapCommand),
+}
+
+/// Each one reads the repo in the current folder, from its root.
+#[derive(Subcommand)]
+enum MapCommand {
+    /// Fail when the code does not follow the map, or when the drawing is old
+    Check {
+        /// A file with one test that runs on each line, as the promises name them
+        #[arg(long)]
+        tests: PathBuf,
+    },
+    /// Draw the map again
+    Write,
+    /// Print what changed on the map between two commits as JSON
+    Diff { before: String, after: String },
 }
 
 #[derive(Debug, Error)]
@@ -45,8 +66,16 @@ enum CommandError {
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
     Openapi(#[from] serde_json::Error),
+    #[error("cannot write JSON: {0}")]
+    Json(#[source] serde_json::Error),
     #[error("cannot print: {0}")]
     Print(io::Error),
+    #[error(transparent)]
+    Map(#[from] MapError),
+    #[error("{}: {source}", path.display())]
+    File { path: PathBuf, source: io::Error },
+    #[error("{PAGE} is old, run `geonosis map write`")]
+    OldDrawing,
 }
 
 #[tokio::main]
@@ -58,6 +87,7 @@ async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Serve => serve().await,
         Command::Openapi => print_openapi(),
+        Command::Map(command) => map(command),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -89,6 +119,38 @@ async fn listen(address: String) -> Result<TcpListener, CommandError> {
     TcpListener::bind(address)
         .await
         .map_err(CommandError::Serve)
+}
+
+fn map(command: MapCommand) -> Result<(), CommandError> {
+    let root = Path::new(".");
+    match command {
+        MapCommand::Check { tests } => {
+            let list = fs::read_to_string(&tests).map_err(|source| CommandError::File {
+                path: tests,
+                source,
+            })?;
+            let tree = Tree::of_folder(root)?;
+            let map = maps::check(&tree, &list.lines().map(str::to_owned).collect())?;
+            if tree.text(PAGE)? != Some(maps::page(&map)) {
+                return Err(CommandError::OldDrawing);
+            }
+            writeln!(io::stdout(), "map ok").map_err(CommandError::Print)
+        }
+        MapCommand::Write => {
+            let page = maps::page(&Map::read(&Tree::of_folder(root)?)?);
+            fs::write(PAGE, page).map_err(|source| CommandError::File {
+                path: PAGE.into(),
+                source,
+            })
+        }
+        MapCommand::Diff { before, after } => {
+            let before = Tree::of_commit(root, &before)?;
+            let after = Tree::of_commit(root, &after)?;
+            let differences = serde_json::to_string_pretty(&maps::differences(&before, &after)?);
+            writeln!(io::stdout(), "{}", differences.map_err(CommandError::Json)?)
+                .map_err(CommandError::Print)
+        }
+    }
 }
 
 fn print_openapi() -> Result<(), CommandError> {

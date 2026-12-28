@@ -7,6 +7,7 @@ build and prove a change, and plain code decides when it may land.
 | --- | --- |
 | Rules for every change | [AGENTS.md](../AGENTS.md) |
 | Which crate and file a piece of code goes in | [The rust skill](../.agents/skills/rust/SKILL.md) |
+| The parts, what links them, and what each one promises | [architecture.md](../architecture.md) |
 | Which crate may use which | [check-walls.sh](../scripts/check-walls.sh) |
 | The path from issue to merge | [workflow.md](workflow.md) |
 | What a reviewer looks for | [REVIEW.md](../REVIEW.md) |
