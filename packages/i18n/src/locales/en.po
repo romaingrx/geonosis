@@ -647,6 +647,10 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "or"
 
+#: ../ui/src/data-table/core/data-table-pagination.tsx
+msgid "Page {page} is empty ({total} {label})"
+msgstr "Page {page} is empty ({total} {label})"
+
 #: ../../apps/web/src/components/not-found.tsx
 msgid "Page not found"
 msgstr "Page not found"
