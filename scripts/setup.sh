@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 bin="$PWD/.tools/bin"
 mkdir -p "$bin"
@@ -87,7 +87,10 @@ install just "$just" "$just_sum" \
 pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 
-"$bin/prek" install --quiet --allow-missing-config
+if ! "$bin/prek" install --quiet --allow-missing-config --prepare-hooks; then
+  [[ $(git rev-parse --git-dir) != "$(git rev-parse --git-common-dir)" ]] || fail 'cannot install the git hooks'
+  echo 'setup: no hooks in this worktree, because they need git 2.54. check.sh still runs them.' >&2
+fi
 cargo fetch --locked --quiet
 
 echo 'setup ok'

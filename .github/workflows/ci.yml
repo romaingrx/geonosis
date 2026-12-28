@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -27,5 +27,4 @@ jobs:
           cache-directories: ~/.cache/prek
       - run: scripts/setup.sh
       - run: scripts/check.sh
-      - run: .tools/bin/prek run --all-files --show-diff-on-failure
       - run: .tools/bin/prek run --all-files --hook-stage manual gitleaks-history

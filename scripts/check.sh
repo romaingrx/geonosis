@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export PATH="$PWD/.tools/bin:$PATH"
 
-command -v cargo-nextest cargo-deny >/dev/null || {
-  echo 'Run scripts/setup.sh first.' >&2
-  exit 1
-}
+for program in prek cargo-nextest cargo-deny; do
+  command -v "$program" >/dev/null || {
+    echo "$program is missing. Run scripts/setup.sh first." >&2
+    exit 1
+  }
+done
 
 step() {
   echo "== $*"
   "$@"
 }
 
-step scripts/check-walls.sh
-step scripts/check-tests.sh
-step scripts/check-lints.sh
-step cargo fmt --all --check
+# The hooks hold the fast checks: formatting, walls, places of tests, lints, scripts.
+step prek run --all-files --show-diff-on-failure
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
 step cargo nextest run --workspace --all-features --locked --cargo-quiet
+# nextest does not run the examples in doc comments.
+step cargo test --doc --workspace --all-features --locked --quiet
 step cargo deny --all-features --locked check
 
 echo 'check ok'
