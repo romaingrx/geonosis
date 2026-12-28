@@ -25,6 +25,7 @@ use server::{
     runs::HandInError,
 };
 use sqlx::{PgPool, types::Uuid};
+use tokio::time::{Duration, timeout};
 
 use crate::{
     client::{ada, enroll, get, get_as, json_post, key, member, send},
@@ -54,7 +55,9 @@ async fn a_right_that_was_removed_while_the_change_waited_does_not_count(pool: P
     let waiting =
         tokio::spawn(async move { issues.drop(&product, issue, &reason("No use")).await });
     until_a_query_waits(&pool).await;
-    leave(&pool, bob).await;
+    // A change that asked before it waited would hold the right.
+    let left = timeout(Duration::from_secs(10), leave(&pool, bob)).await;
+    left.unwrap();
     other.commit().await.unwrap();
 
     let dropped = waiting.await.unwrap();
