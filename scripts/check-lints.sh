@@ -4,8 +4,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 failed=0
 for manifest in crates/*/Cargo.toml; do
-  if ! grep --after-context=1 --line-regexp --fixed-strings '[lints]' "$manifest" \
-    | grep --quiet --line-regexp --fixed-strings 'workspace = true'; then
+  section=$(grep --after-context=1 --line-regexp --fixed-strings '[lints]' "$manifest" || true)
+  if [[ $section != $'[lints]\nworkspace = true' ]]; then
     echo "$manifest must say [lints] workspace = true" >&2
     failed=1
   fi
