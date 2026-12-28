@@ -26,9 +26,8 @@ Rules for every folder:
 - Give each component and each pattern its own folder with an `index.ts`.
   The folder holds its hook, provider, and sub-components too.
 - One folder can hold a family of components that share one context,
-  provider, or helper: `inline-edit/` shares `useInlineCommit`, and `status/`
-  shares the stage tokens. Without a shared part, each component gets its own
-  folder.
+  provider, or helper: `status/` shares the stage tokens. Without a shared
+  part, each component gets its own folder.
 - Name a folder after the concept, never after a category. Do not add
   `inputs/`, `pickers/`, `layout/`, or `feedback/`.
 - Keep wire types and domain vocabulary out of the package. A dispatcher that

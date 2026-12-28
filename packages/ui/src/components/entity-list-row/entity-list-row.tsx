@@ -13,7 +13,7 @@ const ROW_SIZE = {
 const HOVER = "transition-colors hover:bg-muted/40";
 
 /** The class of a row whose main control stretches over it. */
-export const ENTITY_LIST_ROW_STRETCHED = cn(
+const ENTITY_LIST_ROW_STRETCHED = cn(
 	HOVER,
 	"relative has-focus-visible:bg-muted/40",
 );
@@ -30,7 +30,7 @@ const ROW_INTERACTION = {
 
 /** The `after` area of the control that a `stretched` row stretches: it
  *  covers the row, so a click anywhere on the row reaches the control. */
-export const ENTITY_LIST_ROW_OVERLAY =
+const ENTITY_LIST_ROW_OVERLAY =
 	"cursor-pointer outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
 
 /** The class of the main control of a `stretched` row. */

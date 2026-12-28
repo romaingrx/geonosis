@@ -39,7 +39,7 @@ function Calendar({
 		<DayPicker
 			showOutsideDays={showOutsideDays}
 			className={cn(
-				"group/calendar bg-background p-3 [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+				"group/calendar bg-background p-3 [--cell-size:--spacing(8)] in-data-[slot=popover-content]:bg-transparent",
 				RTL_FLIP_ARROWS,
 				className,
 			)}

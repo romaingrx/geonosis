@@ -30,7 +30,7 @@ new RuleTester().run("tiers", ruleOf("tiers"), {
 		},
 		{
 			name: "a composite imports a sibling composite",
-			filename: `${SRC}/components/inline-edit/inline-input.tsx`,
+			filename: `${SRC}/components/segmented-control/segmented-control.tsx`,
 			code: 'import { NumberInput } from "../number-input";',
 		},
 		{
@@ -40,12 +40,12 @@ new RuleTester().run("tiers", ruleOf("tiers"), {
 		},
 		{
 			name: "a composite imports a value primitive",
-			filename: `${SRC}/components/copy-chip/copy-chip.tsx`,
+			filename: `${SRC}/components/property/property-chips.tsx`,
 			code: 'import { CodeValue } from "../../value/code-value";',
 		},
 		{
 			name: "a pattern imports a composite",
-			filename: `${SRC}/patterns/settings/settings-value-combobox.tsx`,
+			filename: `${SRC}/patterns/entity-list-layout/entity-list-layout.tsx`,
 			code: 'import { Combobox } from "../../components/combobox";',
 		},
 		{
@@ -159,7 +159,7 @@ new RuleTester().run("tiers", ruleOf("tiers"), {
 		},
 		{
 			name: "a pattern imports a subsystem",
-			filename: `${SRC}/patterns/settings/settings-row.tsx`,
+			filename: `${SRC}/patterns/empty-state/empty-state.tsx`,
 			code: 'import { useRegisterCommand } from "../../commands/hooks";',
 			errors: upward,
 		},
@@ -267,7 +267,7 @@ new RuleTester().run("tiers", ruleOf("tiers"), {
 		},
 		{
 			name: "a loose file in components",
-			filename: `${SRC}/components/toggle-chips.tsx`,
+			filename: `${SRC}/components/segmented-control.tsx`,
 			code: "export const x = 1;",
 			errors: [{ message: /is a loose file/ }],
 		},
