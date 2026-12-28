@@ -28,15 +28,16 @@ the commit.
 - **Only a rebase.** Compare both versions:
 
   ```bash
+  git rev-list --merges <old base>..<approved commit>
   git rev-list --merges <new base>..<new commit>
   git range-diff <old base>..<approved commit> <new base>..<new commit>
   ```
 
-  Keep the approval only if the first command prints nothing and the second
+  Keep the approval only if the first two commands print nothing and the third
   marks every commit `=`. Then run the checks again and write the comparison on
   the pull request. If not, ask again.
-- **Main was merged into the branch.** Ask again. `range-diff` leaves out merge
-  commits, so it cannot show what such a commit changed.
+- **A merge commit is in either version.** Ask again. `range-diff` leaves out
+  merge commits, so it cannot show what they changed.
 
 ## Merge
 

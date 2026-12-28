@@ -15,7 +15,7 @@ not one of the finders. Severity, evidence and the result are defined in
 | Change | Review |
 | --- | --- |
 | Text, comments, renames | The check script only |
-| Normal feature or fix, `AGENTS.md`, `REVIEW.md`, skills | One finder and one verifier |
+| Normal feature or fix, `AGENTS.md`, `REVIEW.md`, `docs/workflow.md`, skills | One finder and one verifier |
 | States, claims, merges, access, secrets, migrations | One finder each for correctness, security and design, then one verifier |
 
 When a change fits two rows, use the larger review.

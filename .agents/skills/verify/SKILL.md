@@ -22,7 +22,7 @@ works.
    curl --silent --fail http://127.0.0.1:<free port>/issues/1 | cargo run --package geo -- show
    ```
 
-   If the server does not start, stop. Another server on that port would answer
+   If the server does not start or stops, stop here. Another server on that port would answer
    for other code.
 
    For the web page, open it in a browser and complete the task from its entry
