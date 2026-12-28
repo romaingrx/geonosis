@@ -1,7 +1,7 @@
 # Development
 
-You need [Rust](https://rustup.rs) on Linux or on a Mac with Apple silicon.
-Prepare a fresh clone, then run every check:
+You need [Rust](https://rustup.rs), a C compiler, Docker and `jq`, on Linux or on
+a Mac with Apple silicon. Prepare a fresh clone, then run every check:
 
 ```bash
 scripts/setup.sh
