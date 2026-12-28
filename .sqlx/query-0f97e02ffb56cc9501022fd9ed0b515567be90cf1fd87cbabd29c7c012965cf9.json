@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id from issue where id = (select issue_id from run where id = $1)\n        for no key update",
+  "query": "select id from issue\n        where id = (select issue_id from run where id = $1 and product = $2)\n        for no key update",
   "describe": {
     "columns": [
       {
@@ -17,12 +17,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "1a13a7fe72391caa92ee836de3e383081dffee7acfb3f22063aebed462fcebd9"
+  "hash": "0f97e02ffb56cc9501022fd9ed0b515567be90cf1fd87cbabd29c7c012965cf9"
 }

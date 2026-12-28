@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)\n        values ($1, $2, $3, $4, $5, $6, $7)\n        returning id as \"id: KeyColumn\", number, product, owner_id as \"owner_id: KeyColumn\",\n            edit, outcome, why, horizon as \"horizon: HorizonColumn\", interface,\n            criteria as \"criteria: Json<Vec<Criterion>>\"",
+  "query": "insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)\n        values ($1, $2, $3, $4, $5, $6, $7)\n        returning id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            edit as \"edit: EditNumber\", outcome, why, horizon as \"horizon: HorizonColumn\", interface,\n            criteria as \"criteria: Json<Vec<Criterion>>\"",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "number",
+        "name": "number: GoalNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "edit",
+        "name": "edit: EditNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -160,5 +160,5 @@
       false
     ]
   },
-  "hash": "9924fe07fe1fe55608524d6c19b8e2e05c4b303e7bc007245b81a735e7c0e623"
+  "hash": "e49d3d483fdd55aca1aa1c0b49a477c7a4f8c937a1b44266ec873ff0e6f4d674"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with created as (\n            insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)\n            returning id, number, product, title, state, owner_id\n        )\n        select created.id as \"id: KeyColumn\", number, product, title,\n            state as \"state: StateColumn\", login as owner, null::integer as goal\n        from created join person on person.id = owner_id",
+  "query": "select issue.id as \"id: KeyColumn\", issue.number as \"number: IssueNumber\",\n            issue.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where $1::integer is null or issue.number < $1\n        order by issue.number desc\n        limit $2",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "number",
+        "name": "number: IssueNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "title",
+        "name": "title: TitleColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -73,7 +73,7 @@
       },
       {
         "ordinal": 5,
-        "name": "owner",
+        "name": "owner: LoginColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -84,16 +84,20 @@
       },
       {
         "ordinal": 6,
-        "name": "goal",
+        "name": "goal?: GoalNumber",
         "type_info": "Int4",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "number"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text",
-        "Uuid"
+        "Int4",
+        "Int8"
       ]
     },
     "nullable": [
@@ -103,8 +107,8 @@
       false,
       false,
       false,
-      null
+      false
     ]
   },
-  "hash": "3cf490242b0a10b24a2aa105dfbcac7daa916c379928a218c90dd77e1055f34d"
+  "hash": "009ecdc6e476941595072185166e7b20dc21213ad5f774b7f8a6be782a1f70f6"
 }

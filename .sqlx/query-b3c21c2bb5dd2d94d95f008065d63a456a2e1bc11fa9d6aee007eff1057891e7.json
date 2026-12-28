@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select product, subject as \"subject: SubjectColumn\", issue_id as \"issue: KeyColumn\",\n            version, options as \"options: Json<Vec<String>>\"\n        from decision where id = $1 and answer is null for no key update",
+  "query": "select product as \"product: ProductColumn\", subject as \"subject: SubjectColumn\", issue_id as \"issue: KeyColumn\",\n            version, options as \"options: Json<Vec<Choice>>\"\n        from decision where id = $1 and answer is null for no key update",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -64,7 +64,7 @@
       },
       {
         "ordinal": 4,
-        "name": "options: Json<Vec<String>>",
+        "name": "options: Json<Vec<Choice>>",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
@@ -87,5 +87,5 @@
       false
     ]
   },
-  "hash": "25f878029a7a2beb2e360631119b7f76a99bf3e7bbd87b42901cb3ebe16a1b76"
+  "hash": "b3c21c2bb5dd2d94d95f008065d63a456a2e1bc11fa9d6aee007eff1057891e7"
 }

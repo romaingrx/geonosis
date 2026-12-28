@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select repo as \"repo!\" from run\n        where job = 'land' and status <> 'ended' and issue_id <> $1",
+  "query": "select repo as \"repo!: RepoColumn\" from run\n        where job = 'land' and status <> 'ended' and issue_id <> $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "repo!",
+        "name": "repo!: RepoColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -24,5 +24,5 @@
       true
     ]
   },
-  "hash": "04849964010802d305722a71e090f7ab497db7d90a379041da3c7c4dfa28314b"
+  "hash": "54b7e49561955f2fd90b91205ba2fca831695ec40fae56869cfe557106010638"
 }

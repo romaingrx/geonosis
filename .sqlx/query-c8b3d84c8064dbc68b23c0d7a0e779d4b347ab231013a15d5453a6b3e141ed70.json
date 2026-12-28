@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue_id as \"issue: KeyColumn\", product, report as \"report: Json<RunResult>\",\n            summary\n        from run where id = $1 for no key update",
+  "query": "select issue_id as \"issue: KeyColumn\", report as \"report: Json<RunResult>\", summary\n        from run where id = $1 and product = $2 for no key update",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "product",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "run",
-            "name": "product"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
         "name": "report: Json<RunResult>",
         "type_info": "Jsonb",
         "origin": {
@@ -37,7 +26,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 2,
         "name": "summary",
         "type_info": "Text",
         "origin": {
@@ -50,15 +39,15 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
       true,
-      false,
       true,
       true
     ]
   },
-  "hash": "7e6cda36c8d821c9c46db3e1ba25cbb48ae53c73a3c5102cd3e6a0e06a299a4c"
+  "hash": "c8b3d84c8064dbc68b23c0d7a0e779d4b347ab231013a15d5453a6b3e141ed70"
 }

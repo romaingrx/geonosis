@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", number, product, owner_id as \"owner_id: KeyColumn\",\n            edit, outcome, why, horizon as \"horizon: HorizonColumn\", interface,\n            criteria as \"criteria: Json<Vec<Criterion>>\"\n        from goal where id = $1 for share",
+  "query": "select id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            edit as \"edit: EditNumber\", outcome, why, horizon as \"horizon: HorizonColumn\", interface,\n            criteria as \"criteria: Json<Vec<Criterion>>\"\n        from goal where number = $1 for no key update",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "number",
+        "name": "number: GoalNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "product",
+        "name": "product: ProductColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "edit",
+        "name": "edit: EditNumber",
         "type_info": "Int4",
         "origin": {
           "Table": {
@@ -127,7 +127,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Int4"
       ]
     },
     "nullable": [
@@ -143,5 +143,5 @@
       false
     ]
   },
-  "hash": "9bf19dafe9ceb56fb2288d1b48992b67dc1060edf2b701785a5140fe4fcc1808"
+  "hash": "ac64ec53bb5866860ab639f26837426e6491443e54363fee696f76459c225d53"
 }
