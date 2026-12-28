@@ -4,21 +4,23 @@ import { handleGetIssue } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { createTestQueryClient } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { onlineManager } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { App } from "../../src/app";
+import { createQueryClient } from "../../src/query-client";
 import { createAppRouter } from "../../src/router";
 
 const server = setupMswServer({ operations });
 
-function open(path: string) {
+function open(path: string, queryClient = createTestQueryClient()) {
 	const router = createAppRouter(
 		{
 			client: createClient({ baseUrl: "http://geonosis.test" }),
-			queryClient: createTestQueryClient(),
+			queryClient,
 		},
 		createMemoryHistory({ initialEntries: [path] }),
 	);
@@ -72,6 +74,19 @@ describe("the page of an issue", () => {
 			await screen.findByText("Check your connection, then try again."),
 		).toBeVisible();
 		expect(screen.queryByText(/last change/)).toBeNull();
+	});
+
+	it("shows a failure when the browser is offline", async () => {
+		onlineManager.setOnline(false);
+		onTestFinished(() => onlineManager.setOnline(true));
+		server.use(handleGetIssue(() => HttpResponse.error()));
+		open("/issues/7", createQueryClient());
+		// The app sends the request again after one second.
+		expect(
+			await screen.findByText("The server did not answer.", undefined, {
+				timeout: 4000,
+			}),
+		).toBeVisible();
 	});
 
 	it("shows a failure when a proxy answers with its own page", async () => {
