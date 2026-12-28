@@ -72,6 +72,9 @@ case $platform in
   *) fail "no tools are pinned for $platform" ;;
 esac
 
+# check.sh compares the copy that a complete setup leaves, to refuse other tools.
+rm -f .tools/setup.sh
+
 github=https://github.com
 pids=()
 install cargo-nextest "$nextest" "$nextest_sum" \
@@ -99,7 +102,6 @@ fi
 cargo fetch --locked --quiet
 pnpm install --frozen-lockfile --silent
 
-# check.sh compares this copy, to refuse the tools of an older version.
 cp scripts/setup.sh .tools/setup.sh
 
 echo 'setup ok'

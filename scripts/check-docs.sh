@@ -25,7 +25,7 @@ is_gone() {
 
 # A script counts everywhere, also in a command or in a code block.
 names=$({
-  in_docs "\`[^\`]+\`" && in_docs '([[:alnum:]_.-]+/)*scripts/[[:alnum:]_-]+\.sh'
+  in_docs "\`[^\`]+\`" && in_docs '[^[:space:]`"()]*scripts/[[:alnum:]_/-]+\.sh'
 } | tr -d '\`' | sort --unique)
 while IFS=: read -r file line text; do
   case $text in
