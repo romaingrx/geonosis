@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 api.workspace = true
+async-trait.workspace = true
 clap.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }

@@ -1,34 +1,35 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
     issues as wire,
+    pages::{Page, PageQuery},
+    products::ProductName,
 };
-use axum::{
-    Router,
-    extract::State,
-    http::StatusCode,
-    routing::{get, post},
-};
-use kernel::issues::IssueState;
+use axum::{Router, extract::State, http::StatusCode, routing::get};
 use sqlx::PgPool;
 use utoipa::OpenApi;
 
 use super::{
+    Issue,
     service::{self, IssueError},
-    store::Issue,
 };
-use crate::http::{Failure, Json, Path};
+use crate::{
+    http::{Failure, Json, Path, Query, UsualErrors},
+    pages::Slice,
+    state::{People, SignedIn},
+    wire::issue_state,
+};
 
 #[derive(OpenApi)]
-#[openapi(paths(create_issue, get_issue))]
+#[openapi(paths(create_issue, list_issues, get_issue))]
 pub(crate) struct Contract;
 
-pub(crate) fn routes() -> Router<PgPool> {
+pub(crate) fn routes() -> Router<People> {
     Router::new()
-        .route("/issues", post(create_issue))
+        .route("/issues", get(list_issues).post(create_issue))
         .route("/issues/{number}", get(get_issue))
 }
 
-/// Create an issue. It starts in the state `plan`.
+/// Create an issue. It starts in the state `plan`, and the caller owns it.
 #[utoipa::path(
     post,
     path = "/issues",
@@ -36,16 +37,33 @@ pub(crate) fn routes() -> Router<PgPool> {
     request_body = wire::NewIssue,
     responses(
         (status = CREATED, body = wire::Issue),
-        (status = BAD_REQUEST, body = ErrorBody),
-        (status = INTERNAL_SERVER_ERROR, body = ErrorBody),
+        UsualErrors,
     ),
 )]
 async fn create_issue(
     State(pool): State<PgPool>,
+    SignedIn(caller): SignedIn,
     Json(new): Json<wire::NewIssue>,
 ) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
-    let issue = service::create(&pool, &new.title).await?;
+    let issue = service::create(&pool, caller, &new.product.0, &new.title).await?;
     Ok((StatusCode::CREATED, Json(issue.into())))
+}
+
+/// List the issues, from new to old.
+#[utoipa::path(
+    get,
+    path = "/issues",
+    tag = "issues",
+    params(PageQuery),
+    responses((status = OK, body = Page<wire::Issue>), UsualErrors),
+)]
+async fn list_issues(
+    State(pool): State<PgPool>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<wire::Issue>>, Failure> {
+    let slice = Slice::try_from(query)?;
+    let issues = service::list(&pool, &slice).await?;
+    Ok(Json(slice.page(issues, |issue| issue.number)))
 }
 
 /// Get one issue by its number.
@@ -56,9 +74,8 @@ async fn create_issue(
     params(("number" = i32, Path, minimum = 1)),
     responses(
         (status = OK, body = wire::Issue),
-        (status = BAD_REQUEST, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
-        (status = INTERNAL_SERVER_ERROR, body = ErrorBody),
+        UsualErrors,
     ),
 )]
 async fn get_issue(
@@ -74,6 +91,8 @@ impl From<IssueError> for Failure {
         let code = match error {
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
             IssueError::InvalidTitle(_) => ErrorCode::InvalidTitle,
+            IssueError::InvalidProduct(_) => ErrorCode::InvalidProduct,
+            IssueError::NoOwner => ErrorCode::NotAllowed,
             IssueError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
@@ -84,18 +103,11 @@ impl From<Issue> for wire::Issue {
     fn from(issue: Issue) -> Self {
         Self {
             number: issue.number,
+            product: ProductName(issue.product),
             title: issue.title,
-            state: to_wire(issue.state),
+            state: issue_state(issue.state),
+            owner: issue.owner,
+            goal: issue.goal,
         }
-    }
-}
-
-const fn to_wire(state: IssueState) -> wire::IssueState {
-    match state {
-        IssueState::Plan => wire::IssueState::Plan,
-        IssueState::Build => wire::IssueState::Build,
-        IssueState::Prove => wire::IssueState::Prove,
-        IssueState::Ship => wire::IssueState::Ship,
-        IssueState::Closed => wire::IssueState::Closed,
     }
 }

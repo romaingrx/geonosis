@@ -15,13 +15,13 @@ works.
 3. Start the product as a user does. For the server and the command line:
 
    ```bash
-   GEONOSIS_LISTEN=127.0.0.1:<free port> scripts/with-postgres.sh cargo run --package server -- serve
+   .tools/bin/just dev 127.0.0.1:<free port> 127.0.0.1:<another free port>
    ```
 
    The database is empty at each start, so create an issue first:
 
    ```bash
-   curl --silent --fail --json '{"title": "Fold constants"}' http://127.0.0.1:<free port>/api/issues
+   curl --silent --fail --json '{"product": "poggle", "title": "Fold constants"}' http://127.0.0.1:<free port>/api/issues
    ```
 
    ```bash

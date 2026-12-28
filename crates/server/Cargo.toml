@@ -14,15 +14,18 @@ path = "src/main.rs"
 
 [dependencies]
 api.workspace = true
+async-trait.workspace = true
 axum.workspace = true
 clap.workspace = true
 kernel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }
+time.workspace = true
 tokio.workspace = true
 utoipa.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 tower.workspace = true

@@ -1,14 +1,24 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::products::ProductName;
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Issue {
     /// Identifies the issue. It never changes.
     #[schema(minimum = 1)]
     pub number: i32,
+    pub product: ProductName,
     pub title: String,
     pub state: IssueState,
+    /// The login of the person who answers its questions.
+    pub owner: String,
+    /// The number of its goal. None before it is planned, and for work that restores a
+    /// promise.
+    #[schema(minimum = 1)]
+    #[schema(required)]
+    pub goal: Option<i32>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -24,6 +34,7 @@ pub enum IssueState {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewIssue {
+    pub product: ProductName,
     /// One line of text. Spaces around it are dropped.
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,

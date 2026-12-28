@@ -4,12 +4,13 @@ use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     extract::{
         self, FromRequest, FromRequestParts,
-        rejection::{JsonRejection, PathRejection},
+        rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use utoipa::IntoResponses;
 
 /// Like the one of axum, but a wrong body gives an [`ErrorBody`].
 #[derive(FromRequest)]
@@ -26,6 +27,23 @@ impl<T: Serialize> IntoResponse for Json<T> {
 #[derive(FromRequestParts)]
 #[from_request(via(extract::Path), rejection(Failure))]
 pub(crate) struct Path<T>(pub(crate) T);
+
+/// Like the one of axum, but a wrong query gives an [`ErrorBody`].
+#[derive(FromRequestParts)]
+#[from_request(via(extract::Query), rejection(Failure))]
+pub(crate) struct Query<T>(pub(crate) T);
+
+/// The errors that every endpoint can return, for the contract.
+#[derive(IntoResponses)]
+#[expect(dead_code, reason = "only the contract reads it")]
+pub(crate) enum UsualErrors {
+    /// The request does not match the contract.
+    #[response(status = BAD_REQUEST)]
+    BadRequest(ErrorBody),
+    /// The server failed.
+    #[response(status = INTERNAL_SERVER_ERROR)]
+    Internal(ErrorBody),
+}
 
 /// An error on its way to the caller.
 pub(crate) struct Failure(ErrorBody);
@@ -48,8 +66,20 @@ impl Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         let status = match self.0.code {
-            ErrorCode::InvalidRequest | ErrorCode::InvalidTitle => StatusCode::BAD_REQUEST,
-            ErrorCode::UnknownPath | ErrorCode::IssueNotFound => StatusCode::NOT_FOUND,
+            ErrorCode::InvalidRequest | ErrorCode::InvalidTitle | ErrorCode::InvalidProduct => {
+                StatusCode::BAD_REQUEST
+            }
+            ErrorCode::NotAllowed => StatusCode::FORBIDDEN,
+            ErrorCode::UnknownPath
+            | ErrorCode::IssueNotFound
+            | ErrorCode::GoalNotFound
+            | ErrorCode::DecisionNotFound
+            | ErrorCode::RunNotFound => StatusCode::NOT_FOUND,
+            ErrorCode::Outdated
+            | ErrorCode::AlreadyClaimed
+            | ErrorCode::OnHold
+            | ErrorCode::NotReady
+            | ErrorCode::RunEnded => StatusCode::CONFLICT,
             ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
@@ -72,6 +102,12 @@ impl From<PathRejection> for Failure {
             ErrorCode::InvalidRequest
         };
         Self::new(code, &rejection)
+    }
+}
+
+impl From<QueryRejection> for Failure {
+    fn from(rejection: QueryRejection) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &rejection)
     }
 }
 

@@ -16,15 +16,26 @@ When a lint refuses your code, fix the cause. An exception needs
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs` |
-| SQL | `crates/server/src/<subject>/store.rs` |
+| The stored model and its facts | `crates/server/src/<subject>.rs` |
+| All SQL of a subject | `crates/server/src/<subject>/store.rs` |
+| A conversion that several subjects need | `crates/server/src/wire.rs` |
 | A command | `crates/geo/src/<subject>.rs`, started from `main.rs` |
 
-A subject without a decision or a write needs no `service.rs`.
+A subject without a decision or a write needs no `service.rs`. An endpoint for
+pods goes in `pod_subjects()`, never in `subjects()`. Both are in the same contract.
+Read the caller through `SignedIn`, which needs one implementation for each side.
 
 A kernel type never goes over HTTP. The server turns it into the API type with
-one exhaustive `match`. API types use `deny_unknown_fields`.
+one exhaustive `match`. API types use `deny_unknown_fields`, except `PageQuery` and
+the query types with the filters next to it. An optional field that the server always
+sends has `#[schema(required)]`.
 
-Write a trait only when two versions exist.
+The types in `crates/api` are the only source of the contract. A list returns
+`Page<T>` and reads its `PageQuery` through `Slice`. An endpoint names
+`UsualErrors` and adds only its own errors.
+
+Write a trait only when two versions exist. `Source`, `Rule` and `Harness` are the
+exceptions, because they are the places where others add their own.
 
 ## Errors
 
@@ -49,7 +60,18 @@ Write a trait only when two versions exist.
 
 - Use `query!` and `query_as!`, so SQL is checked at compile time. After a
   change, run `just generate` and commit the `.sqlx` folder.
-- The state and its history are written in one transaction.
+- Each write goes through `Change` in `history.rs`, so the state and its history
+  are saved together. A function of a store takes the connection, so that one
+  `Change` can write several subjects. Record one fact for each of them.
+- An event from outside goes through `Change::receive` with everything that it
+  leads to. When `save` returns `Saved::Before`, it was handled already.
+- Read an id as `id as "id: KeyColumn"`, so the model holds its own id type.
+- A new enum in Postgres needs a line in `tests/it/columns.rs`, and a new rule
+  needs a row that breaks it in `tests/it/records.rs`.
+- Share a part between stores only when both need it today. There is no generic
+  store: each query is written out.
+- Lock a row with `for no key update`. The history points at runs and people, so
+  `for update` on them can end in a deadlock.
 - Put the condition in the `UPDATE`, such as the expected state or claim number,
   and check that one row changed. Do not read first and write later.
 - After the first real installation, never edit a migration. Add a new one that
@@ -60,9 +82,11 @@ Write a trait only when two versions exist.
 
 - Tests are modules of `crates/<crate>/tests/it/main.rs`.
 - Do not make a function public for a test.
-- Test an endpoint through `server::app()`, against a real Postgres.
+- Test an endpoint through `server::people_app()` or `server::pods_app()`, against a real Postgres.
   `#[sqlx::test]` gives each test its own database. To run some of them:
   `scripts/with-postgres.sh cargo test --package server <name>`.
+- The client of the tests compares each answer with the contract: its status and
+  its fields. For a new object, also write one whole answer out as JSON.
 - Name a test after the behavior: `an_unknown_issue_is_not_found`.
 - For a rule that holds for every input, use proptest and keep each failing
   case as an example.

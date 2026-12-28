@@ -21,9 +21,19 @@ export type ErrorBody = {
 export const ErrorCode = {
     INVALID_REQUEST: 'invalid_request',
     INVALID_TITLE: 'invalid_title',
+    INVALID_PRODUCT: 'invalid_product',
     UNKNOWN_PATH: 'unknown_path',
     METHOD_NOT_ALLOWED: 'method_not_allowed',
     ISSUE_NOT_FOUND: 'issue_not_found',
+    GOAL_NOT_FOUND: 'goal_not_found',
+    DECISION_NOT_FOUND: 'decision_not_found',
+    RUN_NOT_FOUND: 'run_not_found',
+    NOT_ALLOWED: 'not_allowed',
+    OUTDATED: 'outdated',
+    ALREADY_CLAIMED: 'already_claimed',
+    ON_HOLD: 'on_hold',
+    NOT_READY: 'not_ready',
+    RUN_ENDED: 'run_ended',
     INTERNAL: 'internal'
 } as const;
 
@@ -34,9 +44,19 @@ export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 
 export type Issue = {
     /**
+     * The number of its goal. None before it is planned, and for work that restores a
+     * promise.
+     */
+    goal: number | null;
+    /**
      * Identifies the issue. It never changes.
      */
     number: number;
+    /**
+     * The login of the person who answers its questions.
+     */
+    owner: string;
+    product: ProductName;
     state: IssueState;
     title: string;
 };
@@ -52,11 +72,63 @@ export const IssueState = {
 export type IssueState = typeof IssueState[keyof typeof IssueState];
 
 export type NewIssue = {
+    product: ProductName;
     /**
      * One line of text. Spaces around it are dropped.
      */
     title: string;
 };
+
+/**
+ * One part of a list.
+ */
+export type PageIssue = {
+    items: Array<Issue>;
+    /**
+     * The cursor of the next page. The last page has none.
+     */
+    next: string | null;
+};
+
+/**
+ * The permanent name of a product: small letters, digits and single hyphens.
+ */
+export type ProductName = string;
+
+export type ListIssuesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/issues';
+};
+
+export type ListIssuesErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListIssuesError = ListIssuesErrors[keyof ListIssuesErrors];
+
+export type ListIssuesResponses = {
+    200: PageIssue;
+};
+
+export type ListIssuesResponse = ListIssuesResponses[keyof ListIssuesResponses];
 
 export type CreateIssueData = {
     body: NewIssue;
@@ -66,7 +138,13 @@ export type CreateIssueData = {
 };
 
 export type CreateIssueErrors = {
+    /**
+     * The request does not match the contract.
+     */
     400: ErrorBody;
+    /**
+     * The server failed.
+     */
     500: ErrorBody;
 };
 
@@ -88,8 +166,14 @@ export type GetIssueData = {
 };
 
 export type GetIssueErrors = {
+    /**
+     * The request does not match the contract.
+     */
     400: ErrorBody;
     404: ErrorBody;
+    /**
+     * The server failed.
+     */
     500: ErrorBody;
 };
 

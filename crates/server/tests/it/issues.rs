@@ -1,33 +1,18 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
     issues::{Issue, IssueState},
+    pages::Page,
 };
-use axum::{
-    body::{Body, to_bytes},
-    http::{Request, StatusCode, header::CONTENT_TYPE},
-};
+use axum::http::StatusCode;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use tower::ServiceExt as _;
 
-async fn send<T: DeserializeOwned>(pool: &PgPool, request: Request<Body>) -> (StatusCode, T) {
-    let Ok(response) = server::app(pool.clone()).oneshot(request).await;
-    let status = response.status();
-    let body = to_bytes(response.into_body(), 4096).await.unwrap();
-    (status, serde_json::from_slice(&body).unwrap())
-}
+use crate::client::{ada, get, post};
 
-async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
-    send(pool, Request::get(path).body(Body::empty()).unwrap()).await
-}
-
-async fn create<T: DeserializeOwned>(pool: &PgPool, body: &Value) -> (StatusCode, T) {
-    let request = Request::post("/api/issues")
-        .header(CONTENT_TYPE, "application/json")
-        .body(Body::from(body.to_string()))
-        .unwrap();
-    send(pool, request).await
+async fn create<T: DeserializeOwned>(pool: &PgPool, title: &str) -> (StatusCode, T) {
+    let body = json!({"product": "poggle", "title": title});
+    post(pool, "/api/issues", &body).await
 }
 
 async fn count(pool: &PgPool) -> i64 {
@@ -37,12 +22,36 @@ async fn count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
+/// Written out, because the types and the contract would change together.
+#[sqlx::test]
+async fn an_issue_and_an_error_have_these_names(pool: PgPool) {
+    let (_, issue): (_, Value) = create(&pool, "Fold constants").await;
+    assert_eq!(
+        issue,
+        json!({
+            "number": 1,
+            "product": "poggle",
+            "title": "Fold constants",
+            "state": "plan",
+            "owner": "ada",
+            "goal": null,
+        })
+    );
+    let (_, error): (_, Value) = get(&pool, "/api/issues/2").await;
+    assert_eq!(
+        error,
+        json!({"code": "issue_not_found", "message": "issue 2 does not exist"})
+    );
+}
+
 #[sqlx::test]
 async fn a_created_issue_can_be_read_again(pool: PgPool) {
-    let (status, created): (_, Issue) = create(&pool, &json!({"title": " Fold constants "})).await;
+    let (status, created): (_, Issue) = create(&pool, " Fold constants ").await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(created.title, "Fold constants");
     assert_eq!(created.state, IssueState::Plan);
+    assert_eq!(created.product.0, "poggle");
+    assert_eq!(created.owner, "ada");
 
     let (found_status, found): (_, Issue) =
         get(&pool, &format!("/api/issues/{}", created.number)).await;
@@ -51,14 +60,83 @@ async fn a_created_issue_can_be_read_again(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn each_issue_gets_its_own_number(pool: PgPool) {
-    let (_, first): (_, Issue) = create(&pool, &json!({"title": "First"})).await;
-    let (_, second): (_, Issue) = create(&pool, &json!({"title": "Second"})).await;
-    assert_ne!(first.number, second.number);
+async fn a_list_shows_each_issue_once_from_new_to_old(pool: PgPool) {
+    for title in ["First", "Second", "Third"] {
+        let (status, _): (_, Issue) = create(&pool, title).await;
+        assert_eq!(status, StatusCode::CREATED);
+    }
+    let titles = |page: &Page<Issue>| -> Vec<String> {
+        page.items.iter().map(|issue| issue.title.clone()).collect()
+    };
+    let (_, first): (_, Page<Issue>) = get(&pool, "/api/issues?limit=2").await;
+    assert_eq!(titles(&first), ["Third", "Second"]);
+
+    let cursor = first.next.unwrap();
+    let path = format!("/api/issues?limit=2&cursor={cursor}");
+    let (_, second): (_, Page<Issue>) = get(&pool, &path).await;
+    assert_eq!(titles(&second), ["First"]);
+    assert_eq!(second.next, None);
+}
+
+/// An endpoint reads its filters with a second `Query`.
+#[sqlx::test]
+async fn a_page_leaves_other_fields_to_the_filters(pool: PgPool) {
+    let (_, created): (_, Issue) = create(&pool, "Fold constants").await;
+    let (status, page): (_, Page<Issue>) = get(&pool, "/api/issues?limit=1&filter=any").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(page.items, [created]);
+}
+
+#[sqlx::test]
+async fn a_full_last_page_has_no_next(pool: PgPool) {
+    let (_, _): (_, Issue) = create(&pool, "Only").await;
+    let (_, page): (_, Page<Issue>) = get(&pool, "/api/issues?limit=1").await;
+    assert_eq!((page.items.len(), page.next), (1, None));
+}
+
+#[sqlx::test]
+async fn a_wrong_page_is_an_invalid_request(pool: PgPool) {
+    for query in ["limit=0", "limit=101", "cursor=x"] {
+        let (status, error): (_, ErrorBody) = get(&pool, &format!("/api/issues?{query}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{query}");
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
+    }
+}
+
+#[sqlx::test]
+async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool) {
+    let (_, issue): (_, Issue) = create(&pool, "Fold constants").await;
+    let saved: (String, String, String, uuid::Uuid) =
+        sqlx::query_as("select type, subject, actor::text, person_id from event")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let person = uuid::Uuid::from_u128(ada(&pool).await.get());
+    assert_eq!(
+        saved,
+        (
+            "issue.created".to_owned(),
+            format!("issue/{}", issue.number),
+            "person".to_owned(),
+            person
+        )
+    );
+}
+
+#[sqlx::test]
+async fn an_issue_is_not_saved_when_its_history_is_not(pool: PgPool) {
+    sqlx::query("alter table event rename to another")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, _): (_, ErrorBody) = create(&pool, "Fold constants").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(count(&pool).await, 0);
 }
 
 #[sqlx::test]
 async fn every_state_can_be_read(pool: PgPool) {
+    let owner = uuid::Uuid::from_u128(ada(&pool).await.get());
     for (name, state) in [
         ("plan", IssueState::Plan),
         ("build", IssueState::Build),
@@ -67,8 +145,11 @@ async fn every_state_can_be_read(pool: PgPool) {
         ("closed", IssueState::Closed),
     ] {
         let number: i32 = sqlx::query_scalar(
-            "insert into issue (title, state) values ('Any', $1::text::issue_state) returning number",
+            "insert into issue (product, title, owner_id, state, covers, repos)
+            values ('poggle', 'Any', $1, $2::text::issue_state, '[{}]', '{poggle}')
+            returning number",
         )
+        .bind(owner)
         .bind(name)
         .fetch_one(&pool)
         .await
@@ -96,28 +177,19 @@ async fn a_number_that_is_not_one_is_an_invalid_request(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_wrong_path_or_method_gets_an_error_body(pool: PgPool) {
-    for (path, wanted_status, wanted_code) in [
-        (
-            "/api/nothing",
-            StatusCode::NOT_FOUND,
-            ErrorCode::UnknownPath,
-        ),
-        (
-            "/api/issues",
-            StatusCode::METHOD_NOT_ALLOWED,
-            ErrorCode::MethodNotAllowed,
-        ),
-    ] {
-        let (status, error): (_, ErrorBody) = get(&pool, path).await;
-        assert_eq!(status, wanted_status);
-        assert_eq!(error.code, wanted_code);
-    }
+    let (path_status, unknown): (_, ErrorBody) = get(&pool, "/api/nothing").await;
+    assert_eq!(path_status, StatusCode::NOT_FOUND);
+    assert_eq!(unknown.code, ErrorCode::UnknownPath);
+
+    let (method_status, refused): (_, ErrorBody) = post(&pool, "/api/issues/1", &Value::Null).await;
+    assert_eq!(method_status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(refused.code, ErrorCode::MethodNotAllowed);
 }
 
 #[sqlx::test]
 async fn an_invalid_title_creates_nothing(pool: PgPool) {
     for title in ["  ", "a\0b", &"a".repeat(201)] {
-        let (status, error): (_, ErrorBody) = create(&pool, &json!({"title": title})).await;
+        let (status, error): (_, ErrorBody) = create(&pool, title).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error.code, ErrorCode::InvalidTitle);
     }
@@ -125,9 +197,18 @@ async fn an_invalid_title_creates_nothing(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn an_invalid_product_creates_nothing(pool: PgPool) {
+    let body = json!({"product": "../poggle", "title": "Fold constants"});
+    let (status, error): (_, ErrorBody) = post(&pool, "/api/issues", &body).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(error.code, ErrorCode::InvalidProduct);
+    assert_eq!(count(&pool).await, 0);
+}
+
+#[sqlx::test]
 async fn a_body_with_an_unknown_field_creates_nothing(pool: PgPool) {
-    let body = json!({"title": "Fold constants", "state": "closed"});
-    let (status, error): (_, ErrorBody) = create(&pool, &body).await;
+    let body = json!({"product": "poggle", "title": "Fold constants", "state": "closed"});
+    let (status, error): (_, ErrorBody) = post(&pool, "/api/issues", &body).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(error.code, ErrorCode::InvalidRequest);
     assert_eq!(count(&pool).await, 0);
@@ -135,7 +216,7 @@ async fn a_body_with_an_unknown_field_creates_nothing(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_database_failure_does_not_reach_the_caller(pool: PgPool) {
-    sqlx::query("drop table issue")
+    sqlx::query("alter table issue rename to another")
         .execute(&pool)
         .await
         .unwrap();

@@ -1,13 +1,24 @@
 use std::io;
 
 use axum::Router;
+use kernel::ids::PersonId;
 use sqlx::PgPool;
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, try_join};
 use utoipa::{OpenApi, openapi};
 
+use self::state::People;
+
 pub mod database;
+pub mod events;
+pub mod history;
 mod http;
 mod issues;
+mod keys;
+mod pages;
+pub mod people;
+pub mod products;
+mod state;
+mod wire;
 
 const PREFIX: &str = "/api";
 
@@ -15,35 +26,65 @@ const PREFIX: &str = "/api";
 #[openapi(info(title = "Geonosis", description = "The API of the Geonosis server"))]
 struct Contract;
 
-/// The routes of every subject, each with its part of the contract.
-fn subjects() -> [(Router<PgPool>, openapi::OpenApi); 1] {
-    [(issues::routes(), issues::Contract::openapi())]
+/// The routes of every subject for people, each with its part of the contract.
+fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
+    vec![(issues::routes(), issues::Contract::openapi())]
 }
 
-pub fn app(pool: PgPool) -> Router {
-    let api = subjects()
+/// The same for the pods of runs.
+const fn pod_subjects() -> Vec<(Router<PgPool>, openapi::OpenApi)> {
+    Vec::new()
+}
+
+/// The API for the web page and for `geo` on a person's own machine.
+pub fn people_app(pool: PgPool, person: PersonId) -> Router {
+    nest(subjects()).with_state(People { pool, person })
+}
+
+/// The API for the pods of runs. What is made for people does not exist here, so a
+/// pod cannot approve anything.
+pub fn pods_app(pool: PgPool) -> Router {
+    nest(pod_subjects()).with_state(pool)
+}
+
+fn nest<S: Clone + Send + Sync + 'static>(
+    subjects: Vec<(Router<S>, openapi::OpenApi)>,
+) -> Router<S> {
+    let api = subjects
         .into_iter()
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
         .fallback(http::unknown_path)
         .method_not_allowed_fallback(http::method_not_allowed);
-    Router::new().nest(PREFIX, api).with_state(pool)
+    Router::new().nest(PREFIX, api)
 }
 
-/// The `OpenAPI` document as JSON.
+/// The `OpenAPI` document of both sides as JSON.
 ///
 /// # Errors
 ///
 /// Returns an error when the document cannot be written as JSON.
 pub fn openapi() -> serde_json::Result<String> {
-    subjects()
-        .into_iter()
-        .fold(Contract::openapi(), |all, (_, part)| all.nest(PREFIX, part))
+    let people = subjects().into_iter().map(|(_, part)| part);
+    let pods = pod_subjects().into_iter().map(|(_, part)| part);
+    people
+        .chain(pods)
+        .fold(Contract::openapi(), |all, part| all.nest(PREFIX, part))
         .to_pretty_json()
+}
+
+/// Two addresses, so that the network can keep pods away from the one for people.
+#[derive(Debug)]
+pub struct Listeners {
+    pub people: TcpListener,
+    pub pods: TcpListener,
 }
 
 /// # Errors
 ///
-/// Returns an error when the listener stops accepting connections.
-pub async fn serve(listener: TcpListener, pool: PgPool) -> io::Result<()> {
-    axum::serve(listener, app(pool)).await
+/// Returns an error when a listener stops accepting connections.
+pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::Result<()> {
+    let people = axum::serve(listeners.people, people_app(pool.clone(), person));
+    let pods = axum::serve(listeners.pods, pods_app(pool));
+    try_join!(people.into_future(), pods.into_future())?;
+    Ok(())
 }

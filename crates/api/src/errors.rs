@@ -17,10 +17,26 @@ pub enum ErrorCode {
     /// The path or the body does not match the contract.
     InvalidRequest,
     InvalidTitle,
+    InvalidProduct,
     /// The API has nothing at this path.
     UnknownPath,
     MethodNotAllowed,
     IssueNotFound,
+    GoalNotFound,
+    DecisionNotFound,
+    RunNotFound,
+    /// The caller may not do this. Only a person on the web page can approve.
+    NotAllowed,
+    /// It changed after the caller read it.
+    Outdated,
+    /// Somebody else is building this issue.
+    AlreadyClaimed,
+    /// A pause or an open question stops new work.
+    OnHold,
+    /// The issue is not in a state that allows this.
+    NotReady,
+    /// The run has ended, so it can hand in nothing.
+    RunEnded,
     /// The server failed. The request was not wrong.
     Internal,
 }

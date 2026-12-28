@@ -37,7 +37,11 @@ async fn the_version_before_a_rolled_back_update_opens_the_database(empty: PgPoo
 
 #[sqlx::test(migrations = false)]
 async fn a_migration_that_was_renumbered_after_it_ran_is_refused(empty: PgPool) {
-    let result = change_history(&empty, "update _sqlx_migrations set version = 0").await;
+    let result = change_history(
+        &empty,
+        "update _sqlx_migrations set version = 0 where version = 1",
+    )
+    .await;
     assert!(matches!(
         result,
         Err(OpenError::Migrate(MigrateError::VersionMissing(0)))
@@ -46,7 +50,11 @@ async fn a_migration_that_was_renumbered_after_it_ran_is_refused(empty: PgPool) 
 
 #[sqlx::test(migrations = false)]
 async fn a_newer_database_that_lacks_a_known_migration_is_refused(empty: PgPool) {
-    let result = change_history(&empty, "update _sqlx_migrations set version = 9999").await;
+    let result = change_history(
+        &empty,
+        "update _sqlx_migrations set version = 9999 where version = 1",
+    )
+    .await;
     assert!(matches!(
         result,
         Err(OpenError::Migrate(MigrateError::VersionMissing(9999)))
