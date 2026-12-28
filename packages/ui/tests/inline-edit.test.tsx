@@ -2,7 +2,7 @@ import { InlineEdit } from "@geonosis/ui/components/inline-edit";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 describe("InlineEdit", () => {
 	it("renders value in display mode and enters edit on click", async () => {
@@ -105,16 +105,42 @@ describe("InlineEdit", () => {
 		const input = screen.getByRole("textbox", { name: "Edit title" });
 		await user.clear(input);
 		await user.type(input, "Next");
-		// Escape + blur together mimic the registered global "blur-input" command:
-		// the keydown handler marks cancelOnBlurRef, then the blur fires the cancel
-		// branch. We tab away to produce the blur event without racing React.
 		await user.keyboard("{Escape}");
-		await user.tab();
 		const display = await screen.findByRole("button", {
 			name: "Edit title: Hello",
 		});
 		expect(onSave).not.toHaveBeenCalled();
 		expect(display).toHaveTextContent("Hello");
+		expect(display).toHaveFocus();
+	});
+
+	it("keeps Escape from the sheet around it", async () => {
+		const user = userEvent.setup();
+		const onKeyDown = vi.fn();
+		document.addEventListener("keydown", onKeyDown);
+		onTestFinished(() => document.removeEventListener("keydown", onKeyDown));
+		render(
+			<InlineEdit value="Hello" onSave={vi.fn()} ariaLabel="Edit title" />,
+		);
+		await user.click(screen.getByRole("button", { name: "Edit title: Hello" }));
+
+		await user.keyboard("{Escape}");
+
+		expect(onKeyDown).not.toHaveBeenCalled();
+	});
+
+	it("gives the focus back to the text after Enter saves", async () => {
+		const user = userEvent.setup();
+		const onSave = vi.fn().mockResolvedValue(undefined);
+		render(<InlineEdit value="Hello" onSave={onSave} ariaLabel="Edit title" />);
+		await user.click(screen.getByRole("button", { name: "Edit title: Hello" }));
+		await user.keyboard("Next{Enter}");
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: "Edit title: Hello" }),
+			).toHaveFocus(),
+		);
 	});
 
 	it("shows client validation error and stays in edit mode", async () => {

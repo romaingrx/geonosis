@@ -87,6 +87,32 @@ describe("MarkdownView", () => {
 		expect(paragraphs).toHaveLength(5);
 	});
 
+	it.each([
+		["a loose list", "- [ ] one\n\n- [x] two", 2, 0],
+		["a mixed list", "- one\n- [x] two\n- three", 1, 2],
+	])("shows the tasks of %s as checkboxes", (_, source, tasks, items) => {
+		const { container } = render(<MarkdownView source={source} />);
+
+		expect(screen.getAllByRole("checkbox")).toHaveLength(tasks);
+		expect(container.querySelectorAll("ul:not([data-type]) > li")).toHaveLength(
+			items,
+		);
+		expect(container).not.toHaveTextContent("[");
+	});
+
+	it("keeps the brackets of a numbered list, as the editor does", () => {
+		const { container } = render(<MarkdownView source={"1. [ ] a\n\n2. b"} />);
+
+		expect(container).toHaveTextContent("[ ] a");
+	});
+
+	it("shows a mark that the editor writes with a tag", () => {
+		render(<MarkdownView source="ab:<strong>cd.</strong>ef <b>g</b>" />);
+
+		expect(screen.getByText("cd.").tagName).toBe("STRONG");
+		expect(screen.getByText(/<b>g<\/b>/)).toBeInTheDocument();
+	});
+
 	it("decodes entities as the editor does", () => {
 		const c1Range = Array.from(
 			{ length: 32 },

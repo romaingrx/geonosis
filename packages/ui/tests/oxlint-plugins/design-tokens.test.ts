@@ -113,6 +113,8 @@ tester.run("no-raw-color", rule("no-raw-color"), {
 		'const c = "bg-[var(--chart-1)]";',
 		'const id = "#app";',
 		'const text = "Issue #123456";',
+		'const a = <p title="#456">{"#1234"}</p>;',
+		'const error = new Error("The amount is rounded to cents");',
 	],
 	invalid: [
 		{
@@ -125,18 +127,23 @@ tester.run("no-raw-color", rule("no-raw-color"), {
 			code: 'const c = "dark:text-[#a794ff]";',
 			errors: [{ message: /raw color/ }],
 		},
-		...["border-t-[#ff0000]", "ring-offset-[#fff]"].map((name) => ({
-			name,
-			code: `const c = "${name}";`,
-			errors: [{ message: /raw color/ }],
-		})),
-		...["#fff", "rgb(255 0 0)", "0 1px 2px rgba(0, 0, 0, 0.2)"].map(
-			(value) => ({
-				name: `an inline style with ${value}`,
-				code: `const style = { boxShadow: "${value}" };`,
+		...["border-t-[#ff0000]", "ring-offset-[#fff]", "[color:#ff0000]"].map(
+			(name) => ({
+				name,
+				code: `const c = "${name}";`,
 				errors: [{ message: /raw color/ }],
 			}),
 		),
+		...[
+			"#fff",
+			"rgb(255 0 0)",
+			"0 1px 2px #000000",
+			"color-mix(in oklab, red, blue)",
+		].map((value) => ({
+			name: `an inline style with ${value}`,
+			code: `const style = { boxShadow: "${value}" };`,
+			errors: [{ message: /raw color/ }],
+		})),
 		{
 			name: "a bare hex literal",
 			code: 'const fill = "#17181c";',

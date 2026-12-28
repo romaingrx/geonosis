@@ -1,4 +1,30 @@
-import { Marked, Tokenizer } from "marked";
+import { Marked, Tokenizer, type TokenizerAndRendererExtension } from "marked";
+
+const TAG_TYPES: ReadonlyMap<string, string> = new Map([
+	["strong", "strong"],
+	["em", "em"],
+	["s", "del"],
+]);
+
+/** The tags that `withMarkTags` writes. Each other tag stays text. */
+const MARK_TAG: TokenizerAndRendererExtension = {
+	name: "markTag",
+	level: "inline",
+	start: (src) => /<(?:strong|em|s)>/.exec(src)?.index,
+	tokenizer(src) {
+		const match = /^<(strong|em|s)>(.+?)<\/\1>/s.exec(src);
+		const [raw, tag = "", text] = match ?? [];
+		const type = TAG_TYPES.get(tag);
+		if (raw === undefined || type === undefined || text === undefined)
+			return undefined;
+		return {
+			type,
+			raw,
+			text,
+			tokens: this.lexer.inlineTokens(text),
+		};
+	},
+};
 
 /**
  * Raw HTML, GFM tables and link definitions stay literal text. An image
@@ -9,6 +35,7 @@ export function createMarked(): Marked {
 	return new Marked({
 		gfm: true,
 		breaks: true,
+		extensions: [MARK_TAG],
 		tokenizer: {
 			html: () => undefined,
 			tag: () => undefined,

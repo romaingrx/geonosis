@@ -37,6 +37,17 @@ const taskItem = (checked: boolean, ...content: JSONContent[]) => ({
 	content: [paragraph(...content)],
 });
 
+/** Each character that is not a space, with its marks. */
+function letters(doc: JSONContent): string[] {
+	return (doc.content?.[0]?.content ?? []).flatMap((node) => {
+		const marks = (node.marks ?? []).map(({ type }) => type).toSorted();
+		return Array.from(
+			(node.text ?? "").replaceAll(" ", ""),
+			(letter) => letter + marks.join(),
+		);
+	});
+}
+
 describe("markdown schema", () => {
 	it.each([
 		"# Title\n\n## Section",
@@ -127,6 +138,49 @@ describe("markdown schema", () => {
 		editor.getMarkdown();
 
 		expect(performance.now() - start).toBeLessThan(500);
+	});
+
+	const MARK_SETS = [
+		[],
+		["bold"],
+		["italic"],
+		["strike"],
+		["bold", "italic"],
+		["bold", "strike"],
+		["italic", "strike"],
+		["bold", "italic", "strike"],
+	];
+	it.each([
+		["ab", "cd", "ef"],
+		["ab ", "cd ", "ef"],
+		["ab", " cd", " ef"],
+		["ab:", "cd.", "ef"],
+		["ab", "(cd)", "!ef"],
+		["a*b", "<em>", "_f"],
+	])("keeps each mix of marks on %j, %j, %j", (...texts) => {
+		const editor = createEditor();
+		for (const first of MARK_SETS)
+			for (const second of MARK_SETS)
+				for (const third of MARK_SETS) {
+					const sets = [first, second, third];
+					const doc = {
+						type: "doc",
+						content: [
+							paragraph(
+								...texts.map((value, index) => ({
+									...text(value),
+									marks: (sets[index] ?? []).map((type) => ({ type })),
+								})),
+							),
+						],
+					};
+					const markdown = save(editor, doc);
+
+					const after = load(editor, markdown);
+
+					expect(letters(after), markdown).toEqual(letters(doc));
+					expect(editor.getText(), markdown).toBe(texts.join(""));
+				}
 	});
 
 	it("keeps a link whose target has one bracket", () => {

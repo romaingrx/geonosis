@@ -29,8 +29,16 @@ describe("toWireDecimal", () => {
 		expect(toWireDecimal(raw)).toBe(wire);
 	});
 
-	it("keeps one dot or comma as the decimal separator", () => {
+	it("reads one comma before three digits as the locale shows it", async () => {
 		expect(toWireDecimal("1.234")).toBe("1.234");
+		expect(toWireDecimal("1,234")).toBe("1234");
+		expect(toWireDecimal("-12,345")).toBe("-12345");
+		expect(toWireDecimal("0,234")).toBe("0.234");
+		expect(toWireDecimal("1,23")).toBe("1.23");
+
+		await activateLocale("fr");
+		onTestFinished(() => activateLocale("en"));
+
 		expect(toWireDecimal("1,234")).toBe("1.234");
 	});
 

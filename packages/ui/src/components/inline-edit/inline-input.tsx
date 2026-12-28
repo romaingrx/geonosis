@@ -102,7 +102,8 @@ export function InlineInput({
 	}
 
 	async function save(next: string, refocus: Control | null) {
-		if (next === committed) {
+		// During a save, `committed` is older than the value on its way.
+		if (next === committed && !saving) {
 			setError(undefined);
 			onDiscard?.();
 			return;

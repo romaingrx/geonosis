@@ -10,6 +10,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import type { marked } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
+import { withMarkTags } from "./mark-tags";
 import { createMarked } from "./marked";
 import { tokenString } from "./token-string";
 
@@ -83,7 +84,12 @@ const renderParagraph = Paragraph.config.renderMarkdown;
 const SafeParagraph = Paragraph.extend({
 	renderMarkdown(node, helpers, context) {
 		const markdown =
-			renderParagraph?.call(this, linkAddresses(node), helpers, context) ?? "";
+			renderParagraph?.call(
+				this,
+				linkAddresses(node),
+				withMarkTags(helpers),
+				context,
+			) ?? "";
 		return (
 			markdown
 				.split("\n")
@@ -132,7 +138,12 @@ const SingleLineHeading = Heading.extend({
 
 	renderMarkdown(node, helpers, context) {
 		const markdown =
-			renderHeading?.call(this, linkAddresses(node), helpers, context) ?? "";
+			renderHeading?.call(
+				this,
+				linkAddresses(node),
+				withMarkTags(helpers),
+				context,
+			) ?? "";
 		// A final run of `#` after a space closes an ATX heading. It is not text.
 		return markdown.replace(/(\s)(#+\s*)$/, "$1\\$2");
 	},

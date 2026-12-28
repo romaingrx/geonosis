@@ -23,6 +23,29 @@ function renderField(
 }
 
 describe("InlineInput", () => {
+	it("saves an edit back to the old value during a save", async () => {
+		const user = userEvent.setup();
+		const ends: (() => void)[] = [];
+		const onSave = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					ends.push(resolve);
+				}),
+		);
+		const { input } = renderField({ onSave });
+		await user.type(input, "!");
+		await user.tab();
+		await user.type(input, "{Backspace}");
+		await user.tab();
+
+		await act(() => {
+			ends[0]?.();
+			return Promise.resolve();
+		});
+
+		expect(onSave.mock.calls).toEqual([["Acme!"], ["Acme"]]);
+	});
+
 	it("renders the value in an always-visible input", () => {
 		const { input } = renderField();
 		expect(input).toHaveValue("Acme");
