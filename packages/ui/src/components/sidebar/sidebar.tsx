@@ -27,8 +27,9 @@ import { useSidebarResize } from "./use-sidebar-resize";
 const SIDEBAR_WIDTH_DEFAULT = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
-const SIDEBAR_MIN_WIDTH = "14rem";
-const SIDEBAR_MAX_WIDTH = "22rem";
+/** The limits of a drag of the rail, in rem. */
+const SIDEBAR_MIN_WIDTH = 14;
+const SIDEBAR_MAX_WIDTH = 22;
 /**
  * Inset / floating variants: the outer gap between the sidebar
  * container edge and the visible sidebar pane. Must match the
@@ -166,10 +167,6 @@ function SidebarProvider({
 			setOpen,
 			isMobile,
 			openMobile,
-			// `setOpenMobile`, `setWidth`, `setIsDraggingRail` are
-			// React.useState setters — stable identity across renders —
-			// but listed explicitly to keep the exhaustive-deps rule happy
-			// without an eslint-disable.
 			setOpenMobile,
 			toggleSidebar,
 			width,
@@ -367,51 +364,29 @@ function SidebarTrigger({
 	);
 }
 
-function SidebarRail({
-	className,
-	enableDrag = true,
-	...props
-}: React.ComponentProps<"button"> & {
-	/** Allow the user to drag the rail to resize the sidebar. */
-	enableDrag?: boolean;
-}) {
-	const {
-		toggleSidebar,
-		setWidth,
-		state,
-		width,
-		isDraggingRail,
-		setIsDraggingRail,
-	} = useSidebar();
-
+function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
+	const { toggleSidebar, setWidth, state, isDraggingRail, setIsDraggingRail } =
+		useSidebar();
 	const side = React.useContext(SidebarSideContext);
-	const { dragRef, handlePointerDown } = useSidebarResize({
-		direction: side === "left" ? "right" : "left",
-		enableDrag,
-		currentWidth: width,
+	const isCollapsed = state === "collapsed";
+	const handlePointerDown = useSidebarResize({
+		side,
+		isCollapsed,
+		minWidth: SIDEBAR_MIN_WIDTH,
+		maxWidth: SIDEBAR_MAX_WIDTH,
 		onResize: setWidth,
 		onToggle: toggleSidebar,
-		isCollapsed: state === "collapsed",
-		minResizeWidth: SIDEBAR_MIN_WIDTH,
-		maxResizeWidth: SIDEBAR_MAX_WIDTH,
-		setIsDraggingRail,
+		onDraggingChange: setIsDraggingRail,
 	});
-
-	const collapsed = state === "collapsed";
-	const hint = enableDrag
-		? collapsed
-			? t`Drag or click to expand`
-			: t`Drag to resize, click to collapse`
-		: collapsed
-			? t`Click to expand`
-			: t`Click to collapse`;
+	const hint = isCollapsed
+		? t`Drag or click to expand`
+		: t`Drag to resize, click to collapse`;
 
 	return (
 		<Tooltip disabled={isDraggingRail} trackCursorAxis="y">
 			<TooltipTrigger
 				render={
 					<button
-						ref={dragRef}
 						data-sidebar="rail"
 						data-slot="sidebar-rail"
 						aria-label={t`Toggle sidebar`}

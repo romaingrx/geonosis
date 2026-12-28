@@ -206,14 +206,6 @@ msgstr "Effacer la recherche"
 msgid "Clear sort"
 msgstr "Effacer le tri"
 
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to collapse"
-msgstr "Cliquez pour masquer"
-
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to expand"
-msgstr "Cliquez pour afficher"
-
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 #: ../ui/src/components/bottom-sheet/bottom-sheet-content.tsx

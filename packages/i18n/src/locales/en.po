@@ -206,14 +206,6 @@ msgstr "Clear search"
 msgid "Clear sort"
 msgstr "Clear sort"
 
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to collapse"
-msgstr "Click to collapse"
-
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to expand"
-msgstr "Click to expand"
-
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 #: ../ui/src/components/bottom-sheet/bottom-sheet-content.tsx
