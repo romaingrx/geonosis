@@ -186,12 +186,17 @@ function fieldPaths(values: Record<string, unknown>): Set<string> {
  */
 export function applyValidationErrorsToForm<TFieldValues extends FieldValues>(
 	error: unknown,
-	form: UseFormReturn<TFieldValues>,
+	form: Pick<UseFormReturn<TFieldValues>, "control" | "getValues" | "setError">,
 	opts: ApplyValidationErrorsOpts<TFieldValues> = {},
 ): boolean {
 	if (!isValidationError(error)) return false;
 
-	const knownFields = fieldPaths(form.getValues());
+	// A nested field, such as `address.city`, counts when an input registers it.
+	const knownFields = new Set([
+		...fieldPaths(form.getValues()),
+		// oxlint-disable-next-line no-underscore-dangle -- React Hook Form has no public list of its inputs.
+		...form.control._names.mount,
+	]);
 	const rootKey = opts.rootKey ?? "root.serverError";
 	const routed = routeValidationIssues(error.body.errors, knownFields, {
 		aliases: opts.aliases,
@@ -209,7 +214,7 @@ export function applyValidationErrorsToForm<TFieldValues extends FieldValues>(
 		const shouldFocus = shouldFocusBase && !focusConsumed && !isRootSlot;
 		if (shouldFocus) focusConsumed = true;
 		form.setError(
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `routeValidationIssues` gives a path of `fieldPaths`, an alias or a `root` slot.
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `routeValidationIssues` gives a known field, an alias or a `root` slot.
 			field as Parameters<typeof form.setError>[0],
 			{ type, message },
 			{ shouldFocus },

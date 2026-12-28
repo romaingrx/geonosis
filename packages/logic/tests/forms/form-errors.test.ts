@@ -1,19 +1,29 @@
-import { routeValidationIssues } from "@geonosis/logic/forms";
+import {
+	applyValidationErrorsToForm,
+	routeValidationIssues,
+} from "@geonosis/logic/forms";
+import { validationError } from "@geonosis/logic/testing";
+import { createFormControl } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 
-/**
- * `applyValidationErrorsToForm` is tested at the form level via the
- * consuming packages' `<*Form>` component tests (e.g.
- * `packages/auth/tests/components/forms/login-form.test.tsx`) which
- * use the `<Probe>` + `user-event` pattern — react-hook-form's
- * `formState` is a Proxy that doesn't update inside a bare
- * `renderHook` call without a rendered subscriber, so a unit test of
- * `setError` mid-hook produces stale results.
- *
- * The pure routing logic is extracted into `routeValidationIssues` so
- * the param/alias/combine/rootKey matrix can be asserted directly
- * without touching react-hook-form at all.
- */
+describe("applyValidationErrorsToForm", () => {
+	it("puts an issue on the nested field that it names", () => {
+		const { register, formControl } = createFormControl({
+			defaultValues: { address: { city: "", zip: "" } },
+		});
+		register("address.city");
+		const error = validationError([
+			{ code: "too_short", message: "Required.", param: "address.city" },
+		]);
+
+		expect(applyValidationErrorsToForm(error, formControl)).toBe(true);
+
+		expect(formControl.getFieldState("address.city").error).toMatchObject({
+			message: "Required.",
+		});
+	});
+});
+
 describe("routeValidationIssues", () => {
 	it("returns empty when issues is empty", () => {
 		expect(routeValidationIssues([], new Set(["email", "password"]))).toEqual(

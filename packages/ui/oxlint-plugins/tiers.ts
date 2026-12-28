@@ -94,6 +94,28 @@ function violation(from: Location, to: Location): string | null {
 	return null;
 }
 
+/**
+ * The packages that ui never imports, each with the way around it. A config
+ * override can turn `no-restricted-imports` off, and that rule does not read
+ * `import("...")` types.
+ */
+const REFUSED_PACKAGES: Readonly<Record<string, string>> = {
+	"@geonosis/api": "Take the data as a prop.",
+	"@geonosis/logic": "Take the data as a prop.",
+	"@geonosis/web": "An app imports ui, never the reverse.",
+	"@tanstack/react-query": "Take the data and the callbacks as props.",
+	"@tanstack/react-router":
+		"Take an href, a callback or a render prop, and let the app navigate.",
+};
+
+function refusedPackage(specifier: string): string | null {
+	const name = specifier.split("/").slice(0, 2).join("/");
+	const advice = REFUSED_PACKAGES[name];
+	return advice === undefined
+		? null
+		: `@geonosis/ui must not import \`${name}\`. ${advice}`;
+}
+
 const SELF_IMPORT = /^@geonosis\/ui(\/|$)/;
 
 function selfImport(specifier: string): string {
@@ -135,7 +157,8 @@ const tiers = defineRule({
 	meta: {
 		type: "problem",
 		docs: {
-			description: "Disallow imports from a higher tier of @geonosis/ui",
+			description:
+				"Disallow imports from a higher tier or from the packages above @geonosis/ui",
 		},
 	},
 	create(context) {
@@ -157,7 +180,11 @@ const tiers = defineRule({
 				context.report({ node: source, message: selfImport(specifier) });
 				return;
 			}
-			if (!specifier.startsWith(".")) return;
+			if (!specifier.startsWith(".")) {
+				const message = refusedPackage(specifier);
+				if (message !== null) context.report({ node: source, message });
+				return;
+			}
 			const toPath = posix.join(posix.dirname(fromPath), specifier);
 			if (toPath.startsWith("..")) {
 				context.report({ node: source, message: outsideSrc(specifier) });

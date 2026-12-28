@@ -24,6 +24,11 @@ msgstr "{0, plural, one {# filtre actif} other {# filtres actifs}}"
 msgid "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.} other {Enter a number with at most # decimals, such as 1234.56.}}"
 msgstr "{0, plural, one {Saisissez un nombre avec # décimale au plus, p. ex. 1234,5.} other {Saisissez un nombre avec # décimales au plus, p. ex. 1234,56.}}"
 
+#. placeholder {0}: field.label
+#: ../ui/src/data-table/filters/active-filters.tsx
+msgid "{0} field"
+msgstr "Champ {0}"
+
 #. placeholder {0}: i18n._(THEMES[next].label)
 #: ../ui/src/components/theme/theme-toggle.tsx
 msgid "{0} mode"
@@ -154,10 +159,6 @@ msgstr "Liste à puces"
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
 msgstr "Annuler"
-
-#: ../logic/src/errors/display.ts
-msgid "Check your connection and try again. Your changes have not been sent."
-msgstr "Vérifiez votre connexion et réessayez. Vos modifications n’ont pas été envoyées."
 
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
@@ -457,7 +458,6 @@ msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
 #: ../ui/src/commands/groups.ts
-#: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Layout"
 msgstr "Disposition"
 
@@ -468,10 +468,6 @@ msgstr "À gauche"
 #: ../ui/src/components/theme/theme.ts
 msgid "Light"
 msgstr "Clair"
-
-#: ../ui/src/data-table/views/view-settings-popover.tsx
-msgid "List"
-msgstr "Liste"
 
 #: ../ui/src/components/load-more/load-more-button.tsx
 msgid "Load more"
@@ -492,10 +488,6 @@ msgstr "Chargement…"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Locked"
 msgstr "Verrouillée"
-
-#: ../ui/src/data-table/views/view-settings-popover.tsx
-msgid "Map"
-msgstr "Carte"
 
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "Maximum"
@@ -845,6 +837,10 @@ msgstr "Système"
 msgid "The record search failed. Type again to retry."
 msgstr "La recherche de fiches a échoué. Tapez à nouveau pour réessayer."
 
+#: ../logic/src/errors/display.ts
+msgid "The server did not answer."
+msgstr "Le serveur n’a pas répondu."
+
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Thème"
@@ -928,13 +924,13 @@ msgstr "Panneau large"
 msgid "Yes"
 msgstr "Oui"
 
-#: ../logic/src/errors/display.ts
-msgid "You appear to be offline."
-msgstr "Vous semblez être hors ligne."
-
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."
 msgstr "Tout ce que vous avez saisi dans ce formulaire sera perdu."
+
+#: ../logic/src/errors/display.ts
+msgid "Your last change may not be saved. Check your connection, then reload the page before you try again."
+msgstr "Votre dernière modification n’est peut-être pas enregistrée. Vérifiez votre connexion, puis rechargez la page avant de réessayer."
 
 #: ../logic/src/errors/display.ts
 msgid "Your session ended."

@@ -224,6 +224,30 @@ new RuleTester().run("tiers", ruleOf("tiers"), {
 			errors: [{ message: /is outside packages\/ui\/src/ }],
 		},
 		{
+			name: "a re-export of request code",
+			filename: `${SRC}/components/app-sheet/index.ts`,
+			code: 'export { unwrapSdk } from "@geonosis/logic/clients";',
+			errors: [{ message: /must not import `@geonosis\/logic`/ }],
+		},
+		{
+			name: "an import type of request code",
+			filename: `${SRC}/hooks/use-notes.ts`,
+			code: 'type Result = import("@geonosis/logic/clients").SdkResult;',
+			errors: [{ message: /must not import `@geonosis\/logic`/ }],
+		},
+		{
+			name: "a dynamic import of the client",
+			filename: `${SRC}/hooks/use-notes.ts`,
+			code: 'const load = () => import("@geonosis/api/client");',
+			errors: [{ message: /must not import `@geonosis\/api`/ }],
+		},
+		{
+			name: "an import of the query library",
+			filename: `${SRC}/hooks/use-notes.ts`,
+			code: 'import { useQuery } from "@tanstack/react-query";',
+			errors: [{ message: /must not import `@tanstack\/react-query`/ }],
+		},
+		{
 			name: "commands imports data-table",
 			filename: `${SRC}/commands/components.tsx`,
 			code: 'import { DataTable } from "../data-table/core/data-table";',

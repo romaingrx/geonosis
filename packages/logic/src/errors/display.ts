@@ -71,9 +71,9 @@ function translate(
 	}
 	if (error instanceof NetworkError) {
 		return {
-			title: i18n._(msg`You appear to be offline.`),
+			title: i18n._(msg`The server did not answer.`),
 			description: i18n._(
-				msg`Check your connection and try again. Your changes have not been sent.`,
+				msg`Your last change may not be saved. Check your connection, then reload the page before you try again.`,
 			),
 			severity: "warning",
 		};

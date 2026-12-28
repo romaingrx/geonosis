@@ -12,10 +12,19 @@ const ERROR_TYPE_MESSAGE =
 	"isValidationError or isConflictError.";
 
 const FETCH_MESSAGE =
-	"Do not call `fetch` directly. Read the API through the queries and " +
+	"Do not call `fetch` or `XMLHttpRequest` directly. Read the API through the queries and " +
 	"requests of @geonosis/logic. A component of @geonosis/ui takes its data as a prop.";
 
-const GLOBAL_OBJECTS: ReadonlySet<string> = new Set(["window", "globalThis"]);
+const REQUEST_GLOBALS: ReadonlySet<string> = new Set([
+	"fetch",
+	"XMLHttpRequest",
+]);
+
+const GLOBAL_OBJECTS: ReadonlySet<string> = new Set([
+	"window",
+	"globalThis",
+	"self",
+]);
 
 function unchained(node: ESTree.Node): ESTree.Node {
 	return node.type === "ChainExpression" ? node.expression : node;
@@ -27,6 +36,10 @@ function isBody(node: ESTree.Node): boolean {
 	return (
 		expression.type === "MemberExpression" && memberName(expression) === "body"
 	);
+}
+
+function isGlobalObject(node: ESTree.Node | null): boolean {
+	return node?.type === "Identifier" && GLOBAL_OBJECTS.has(node.name);
 }
 
 type ObjectPatternNode = ESTree.ObjectPattern | ESTree.ObjectAssignmentTarget;
@@ -120,7 +133,7 @@ const noRawFetch = defineRule({
 		type: "problem",
 		docs: {
 			description:
-				"Disallow the global `fetch` outside the data layer of @geonosis/logic",
+				"Disallow the request globals outside the data layer of @geonosis/logic",
 		},
 	},
 	create(context) {
@@ -132,7 +145,7 @@ const noRawFetch = defineRule({
 				if (globalScope === null)
 					throw new Error("oxlint gave the program no global scope.");
 				for (const reference of globalScope.through)
-					if (reference.identifier.name === "fetch")
+					if (REQUEST_GLOBALS.has(reference.identifier.name))
 						context.report({
 							node: reference.identifier,
 							message: FETCH_MESSAGE,
@@ -140,11 +153,20 @@ const noRawFetch = defineRule({
 			},
 			MemberExpression(node) {
 				if (
-					node.object.type === "Identifier" &&
-					GLOBAL_OBJECTS.has(node.object.name) &&
-					memberName(node) === "fetch"
+					isGlobalObject(node.object) &&
+					REQUEST_GLOBALS.has(memberName(node) ?? "")
 				)
 					context.report({ node, message: FETCH_MESSAGE });
+			},
+			// `const { fetch: load } = window`
+			VariableDeclarator(node) {
+				const { id, init } = node;
+				if (id.type !== "ObjectPattern" || !isGlobalObject(init)) return;
+				for (const name of REQUEST_GLOBALS) {
+					const property = propertyOf(id, name);
+					if (property !== null)
+						context.report({ node: property, message: FETCH_MESSAGE });
+				}
 			},
 		};
 	},
