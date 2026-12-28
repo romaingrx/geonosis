@@ -13,16 +13,13 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 const WIDTH = {
-	/** One record, or a message. */
 	record: "mx-auto max-w-4xl",
-	/** A list. */
 	full: "",
 } as const;
 
 interface PageProps {
 	/** The text of the browser tab. */
 	title: string;
-	/** The place of the page under the list of issues, such as `#7`. */
 	place?: string;
 	width?: keyof typeof WIDTH;
 	children: ReactNode;

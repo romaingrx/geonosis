@@ -5,7 +5,6 @@ import { render } from "@testing-library/react";
 import { App } from "../src/app";
 import { createAppRouter } from "../src/router";
 
-/** Opens the app at `path`, as a browser does. */
 export function openApp(path: string, queryClient = createTestQueryClient()) {
 	const router = createAppRouter(
 		{

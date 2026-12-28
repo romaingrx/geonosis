@@ -25,7 +25,6 @@ function issue(number: number, fields: Partial<Issue> = {}): Issue {
 	};
 }
 
-/** In the order of the server. The page shows 3 and 1 first, then 2. */
 const ISSUES = [issue(3), issue(2, { state: "ship" }), issue(1)];
 
 const row = (number: number) =>
@@ -97,7 +96,6 @@ describe("the list of issues", () => {
 		const answer = heldResponse();
 		server.use(handleListIssues(() => answer.promise));
 		await userEvent.click(retry);
-		// The retry shows that it loads, so nobody starts it again.
 		expect(
 			await screen.findByRole("button", { name: "Load more" }),
 		).toHaveAttribute("aria-disabled", "true");
@@ -160,7 +158,6 @@ describe("the keys", () => {
 		expect(within(palette).getByRole("combobox")).toHaveValue("j");
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(palette).not.toBeInTheDocument());
-		// The key typed in the palette did not move the highlight.
 		await user.keyboard("j");
 		expect(await row(1)).toHaveFocus();
 	});

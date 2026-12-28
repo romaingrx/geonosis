@@ -27,7 +27,6 @@ const SCOPE = catalog.scope("issues.list", {
 	context: "list",
 });
 
-/** An issue as a row. The list names its rows with a text. */
 interface IssueRow extends Issue {
 	id: string;
 }
@@ -39,7 +38,6 @@ interface IssueListProps {
 	issues: ReadonlyArray<Issue>;
 	hasMore: boolean;
 	loadingMore: boolean;
-	/** Why the next page did not load. */
 	loadMoreError: RequestError | null;
 	onLoadMore: () => void;
 }

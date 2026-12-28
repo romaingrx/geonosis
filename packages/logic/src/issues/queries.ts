@@ -29,7 +29,6 @@ export function issueQueryOptions(client: Client, number: number) {
 
 type IssuePages = InfiniteData<PageIssue, string | undefined>;
 
-/** The issues from new to old, one page after the other. */
 export function issueListQueryOptions(client: Client) {
 	return infiniteQueryOptions<
 		PageIssue,

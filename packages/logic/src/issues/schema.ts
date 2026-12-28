@@ -9,5 +9,4 @@ export const issueNumberSchema = z
 	.transform(Number)
 	.pipe(zGetIssuePath.shape.number);
 
-/** Every state, in the order that an issue goes through them. */
 export const issueStates = zIssueState.options;

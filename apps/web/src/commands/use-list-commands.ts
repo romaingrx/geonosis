@@ -8,13 +8,10 @@ import type { HighlightCursor } from "@geonosis/ui/data-table";
 import { catalog, type ListContexts } from "./catalog";
 
 interface ListCommands {
-	/** The highlight that the list shows. */
 	cursor: HighlightCursor;
-	/** Opens the row with this id. */
 	open: (id: string) => void;
 }
 
-/** Gives a list its keys while its page is open. */
 export function useListCommands(
 	scope: Scope<ListContexts>,
 	{ cursor, open }: ListCommands,

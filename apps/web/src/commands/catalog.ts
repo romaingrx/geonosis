@@ -10,8 +10,6 @@ import { msg } from "@lingui/core/macro";
 
 const LIST_GROUP: CommandGroup = { id: "list", label: msg`List` };
 
-/** Every command of the app, with its keys. The app does not start when two
- *  commands that are live together share a key. */
 export const catalog = defineCommands({
 	global: {
 		commands: {
@@ -23,8 +21,7 @@ export const catalog = defineCommands({
 			},
 		},
 	},
-	/** A page that shows a list. The palette hides these commands, because
-	 *  they act on the row under the palette. */
+	/** Hidden from the palette, because they act on the row under it. */
 	list: {
 		extends: "global",
 		commands: {
