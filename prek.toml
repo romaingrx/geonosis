@@ -1,0 +1,40 @@
+default_install_hook_types = ["pre-commit", "commit-msg"]
+default_stages = ["pre-commit"]
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-merge-conflict" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "end-of-file-fixer" },
+  { id = "trailing-whitespace" },
+]
+
+[[repos]]
+repo = "https://github.com/shellcheck-py/shellcheck-py"
+rev = "8dc88d495a00d8777322d609d3bbeb32fe16bfda" # v0.12.0.1
+hooks = [{ id = "shellcheck" }]
+
+[[repos]]
+repo = "https://github.com/gitleaks/gitleaks"
+rev = "83d9cd684c87d95d656c1458ef04895a7f1cbd8e" # v8.30.1
+hooks = [
+  { id = "gitleaks" },
+  # check.sh has nothing staged, so it reads the commits instead.
+  { id = "gitleaks", alias = "gitleaks-history", entry = "gitleaks git --redact --verbose", stages = ["manual"] },
+]
+
+[[repos]]
+repo = "https://github.com/compilerla/conventional-pre-commit"
+rev = "33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8" # v4.5.0
+hooks = [{ id = "conventional-pre-commit", args = ["--strict"] }]
+
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "rustfmt", name = "rustfmt", language = "system", entry = "cargo fmt --all --check", types = ["rust"], pass_filenames = false },
+  { id = "walls", name = "walls between crates", language = "system", entry = "scripts/check-walls.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
+  { id = "tests", name = "place of the tests", language = "system", entry = "scripts/check-tests.sh", files = '^crates/', pass_filenames = false },
+  { id = "lints", name = "workspace lints", language = "system", entry = "scripts/check-lints.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
+]

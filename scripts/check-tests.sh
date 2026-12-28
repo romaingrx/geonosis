@@ -3,7 +3,7 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 manifests=$(cargo metadata --format-version 1 --no-deps | jq --exit-status --raw-output '.packages[].manifest_path')
-in_src='^[[:space:]]*#!?\[(cfg\(((all|any)\()?test\b|([a-z_]+::)*test\b)'
+in_src='^[[:space:]]*#!?\[(cfg\(((all|any)\((.*[ (,])?)?test[,)]|([a-z_]+::)*test(_case)?\b)'
 
 failed=0
 refuse() {
@@ -20,9 +20,11 @@ while IFS= read -r manifest; do
 
   [[ -d $crate/tests ]] || continue
   for file in "$crate"/tests/*; do
+    [[ -e $file ]] || continue
     [[ $file == "$crate/tests/it" ]] || refuse "Move $file into tests/it and add it to main.rs."
   done
   for file in "$crate"/tests/it/*.rs; do
+    [[ -e $file ]] || continue
     module=$(basename "$file" .rs)
     [[ $module == main ]] || grep --quiet --line-regexp "mod $module;" "$crate/tests/it/main.rs" \
       || refuse "$file never runs. Add 'mod $module;' to main.rs."
