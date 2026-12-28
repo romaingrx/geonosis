@@ -178,6 +178,23 @@ function fieldPaths(values: Record<string, unknown>): Set<string> {
 }
 
 /**
+ * The fields that can show an error: each registered field, and each path of
+ * the values without a registered field under it. With an input for
+ * `address.city` only, `address` shows nothing.
+ */
+function targetFields<TFieldValues extends FieldValues>(
+	form: Pick<UseFormReturn<TFieldValues>, "control" | "getValues">,
+): Set<string> {
+	// oxlint-disable-next-line no-underscore-dangle -- React Hook Form has no public list of its fields.
+	const { mount, array } = form.control._names;
+	const registered = new Set<string>([...mount, ...array]);
+	const shown = [...fieldPaths(form.getValues())].filter(
+		(path) => ![...mount].some((name) => name.startsWith(`${path}.`)),
+	);
+	return new Set([...shown, ...registered]);
+}
+
+/**
  * Route a validation error's issues into `react-hook-form` field
  * errors. Returns `true` when `error` was a validation error and
  * was applied, `false` for any other error type — call sites can
@@ -191,12 +208,7 @@ export function applyValidationErrorsToForm<TFieldValues extends FieldValues>(
 ): boolean {
 	if (!isValidationError(error)) return false;
 
-	// A nested field, such as `address.city`, counts when an input registers it.
-	const knownFields = new Set([
-		...fieldPaths(form.getValues()),
-		// oxlint-disable-next-line no-underscore-dangle -- React Hook Form has no public list of its inputs.
-		...form.control._names.mount,
-	]);
+	const knownFields = targetFields(form);
 	const rootKey = opts.rootKey ?? "root.serverError";
 	const routed = routeValidationIssues(error.body.errors, knownFields, {
 		aliases: opts.aliases,

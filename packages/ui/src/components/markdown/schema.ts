@@ -26,13 +26,32 @@ function escapeLineStart(line: string): string {
 }
 
 /**
- * GFM reads a web address in a text as a link, up to its final punctuation,
- * and keeps an escape in it as a part of the address. A link mark stores the
- * address apart from its text, so the escapes stay out of it.
+ * GFM reads a web or mail address in a text as a link, and keeps an escape in
+ * it as a part of the address. A link mark stores the address apart from its
+ * text, so the escapes stay out of it. A mail address starts at a word start,
+ * so a long word costs one try and not one for each letter.
  */
-const WEB_ADDRESS = /https?:\/\/[^\s<]*[^\s<?!.,:;*_'"~()]/g;
+const ADDRESS =
+	/(?:https?:\/\/|www\.)[^\s<]*[^\s<?!.,:;*_'"~(]|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z\d]+/gi;
 
-function linkWebAddresses(node: JSONContent): JSONContent {
+/** The address without a final `)` that closes a bracket of the sentence. */
+function trimAddress(match: string): string {
+	let unopened = match.split(")").length - match.split("(").length;
+	let end = match.length;
+	while (unopened > 0 && match[end - 1] === ")") {
+		unopened -= 1;
+		end -= 1;
+		while (/[?!.,:;*_'"~]/.test(match[end - 1] ?? "")) end -= 1;
+	}
+	return match.slice(0, end);
+}
+
+function addressHref(address: string): string {
+	if (/^https?:/i.test(address)) return address;
+	return /^www\./i.test(address) ? `http://${address}` : `mailto:${address}`;
+}
+
+function linkAddresses(node: JSONContent): JSONContent {
 	return {
 		...node,
 		content: node.content?.flatMap((child) => {
@@ -44,11 +63,14 @@ function linkWebAddresses(node: JSONContent): JSONContent {
 				return [child];
 			const parts: JSONContent[] = [];
 			let end = 0;
-			for (const { 0: href, index } of text.matchAll(WEB_ADDRESS)) {
+			for (const { 0: match, index } of text.matchAll(ADDRESS)) {
+				const address = trimAddress(match);
+				const href = addressHref(address);
+				if (!isAllowedHref(href)) continue;
 				if (index > end) parts.push({ ...child, text: text.slice(end, index) });
 				const link = { type: "link", attrs: { href } };
-				parts.push({ ...child, text: href, marks: [...marks, link] });
-				end = index + href.length;
+				parts.push({ ...child, text: address, marks: [...marks, link] });
+				end = index + address.length;
 			}
 			if (end < text.length) parts.push({ ...child, text: text.slice(end) });
 			return parts;
@@ -61,8 +83,7 @@ const renderParagraph = Paragraph.config.renderMarkdown;
 const SafeParagraph = Paragraph.extend({
 	renderMarkdown(node, helpers, context) {
 		const markdown =
-			renderParagraph?.call(this, linkWebAddresses(node), helpers, context) ??
-			"";
+			renderParagraph?.call(this, linkAddresses(node), helpers, context) ?? "";
 		return (
 			markdown
 				.split("\n")
@@ -111,7 +132,7 @@ const SingleLineHeading = Heading.extend({
 
 	renderMarkdown(node, helpers, context) {
 		const markdown =
-			renderHeading?.call(this, linkWebAddresses(node), helpers, context) ?? "";
+			renderHeading?.call(this, linkAddresses(node), helpers, context) ?? "";
 		// A final run of `#` after a space closes an ATX heading. It is not text.
 		return markdown.replace(/(\s)(#+\s*)$/, "$1\\$2");
 	},
@@ -181,7 +202,27 @@ const SafeCodeBlock = CodeBlock.extend({
 	},
 });
 
+function linkAttributes(node: JSONContent): { href?: string; title?: string } {
+	const href: unknown = node.attrs?.href;
+	const title: unknown = node.attrs?.title;
+	return {
+		...(typeof href === "string" && { href }),
+		...(typeof title === "string" && { title }),
+	};
+}
+
 const SafeLink = Link.extend({
+	renderMarkdown(node, helpers) {
+		const { href = "", title } = linkAttributes(node);
+		const label = helpers.renderChildren(node.content ?? []);
+		// An unbalanced bracket would end a target that has no `<` and `>`.
+		const target = /[()\s\\]/.test(href)
+			? `<${href.replaceAll("\\", "\\\\").replaceAll("<", "%3C").replaceAll(">", "%3E")}>`
+			: href;
+		const suffix = title ? ` "${title.replaceAll(/["\\]/g, "\\$&")}"` : "";
+		return `[${label}](${target}${suffix})`;
+	},
+
 	parseMarkdown(token, helpers) {
 		const href = tokenString(token, "href");
 		if (href === undefined || !isAllowedHref(href)) {

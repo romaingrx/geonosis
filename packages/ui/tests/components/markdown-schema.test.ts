@@ -66,26 +66,83 @@ describe("markdown schema", () => {
 	});
 
 	it.each([
-		"https://example.com/a_b_c",
-		"https://example.com/?a=1&b=2",
-		"https://example.com/*a*~b",
-	])("keeps the address %s that a person types in a text", (address) => {
+		["https://example.com/a_b_c"],
+		["https://example.com/?a=1&b=2"],
+		["https://example.com/*a*~b"],
+		["https://example.com/foo_(bar)"],
+		["https://example.com/a)b_c"],
+		["HTTPS://example.com/a_b"],
+		["www.example.com/a_b_c", "http://www.example.com/a_b_c"],
+		["first_last@example.com", "mailto:first_last@example.com"],
+	])(
+		"keeps the address %s that a person types in a text",
+		(address, href = address) => {
+			const editor = createEditor();
+			for (const type of ["paragraph", "heading"]) {
+				const attrs = type === "heading" ? { attrs: { level: 1 } } : {};
+				const doc: JSONContent = {
+					type: "doc",
+					content: [{ type, ...attrs, content: [text(`see ${address}, now`)] }],
+				};
+
+				const block = load(editor, save(editor, doc)).content?.[0];
+
+				expect(block?.content).toMatchObject([
+					text("see "),
+					{ text: address, marks: [{ type: "link", attrs: { href } }] },
+					text(", now"),
+				]);
+			}
+		},
+	);
+
+	it.each([
+		"https://example.com/foo_(bar)",
+		"(https://example.com/foo_(bar))",
+		"(see https://example.com/a_b).",
+		"ftp://example.com/a_b_c",
+		"https://example.com/a\\)",
+		"a_b@c, www. and https:// alone",
+	])("keeps the whole text %j through two saves", (typed) => {
 		const editor = createEditor();
-		for (const type of ["paragraph", "heading"]) {
-			const attrs = type === "heading" ? { attrs: { level: 1 } } : {};
-			const doc: JSONContent = {
-				type: "doc",
-				content: [{ type, ...attrs, content: [text(`see ${address}, now`)] }],
-			};
+		const doc = { type: "doc", content: [paragraph(text(typed))] };
 
-			const block = load(editor, save(editor, doc)).content?.[0];
+		const once = load(editor, save(editor, doc));
+		load(editor, save(editor, once));
 
-			expect(block?.content).toMatchObject([
-				text("see "),
-				{ text: address, marks: [{ type: "link", attrs: { href: address } }] },
-				text(", now"),
-			]);
-		}
+		expect(editor.getText()).toBe(typed);
+	});
+
+	it.each([
+		["a long word", "a".repeat(100_000)],
+		["an address with many brackets", `https://a.com/${")".repeat(20_000)}`],
+	])("saves %s without a delay", (_, typed) => {
+		const editor = createEditor();
+		editor.commands.setContent({
+			type: "doc",
+			content: [paragraph(text(typed))],
+		});
+
+		const start = performance.now();
+		editor.getMarkdown();
+
+		expect(performance.now() - start).toBeLessThan(500);
+	});
+
+	it("keeps a link whose target has one bracket", () => {
+		const editor = createEditor();
+		const link = {
+			type: "link",
+			attrs: { href: "https://example.com/a(b", title: 'A "b"' },
+		};
+		const doc = {
+			type: "doc",
+			content: [paragraph({ ...text("here"), marks: [link] })],
+		};
+
+		expect(load(editor, save(editor, doc)).content?.[0]).toMatchObject({
+			content: [{ text: "here", marks: [link] }],
+		});
 	});
 
 	it.each(["# a", "1. a", "10) a", "- a", "+ a", "* a", "> a", "===", "---"])(

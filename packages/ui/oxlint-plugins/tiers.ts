@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import type { ESTree } from "@oxlint/plugins";
 import { definePlugin, defineRule } from "@oxlint/plugins";
-import { importedName, ReactNamespaces } from "./ast-names.ts";
+import { importedName, ReactNamespaces, staticSpecifier } from "./ast-names.ts";
 
 // A file in packages/ui/src imports only from its own tier or a lower one, and
 // the subsystems never import each other. Each entry of `components/` and
@@ -135,16 +135,6 @@ type ModuleSourceHolder =
 	| ESTree.ExportNamedDeclaration
 	| ESTree.ExportAllDeclaration
 	| ESTree.TSImportType;
-
-function staticSpecifier(source: ESTree.Expression): string | null {
-	if (source.type === "Literal") {
-		return typeof source.value === "string" ? source.value : null;
-	}
-	if (source.type === "TemplateLiteral" && source.expressions.length === 0) {
-		return source.quasis[0]?.value.cooked ?? null;
-	}
-	return null;
-}
 
 /** The path of a file from `packages/ui/src`, or null outside it. */
 function fromSrc(filename: string): string | null {

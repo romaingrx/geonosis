@@ -128,7 +128,9 @@ function useCommandHotkey(command: Command, isLive: boolean): void {
 			return {
 				hotkey: shortcut,
 				callback: (event) => {
-					if (event.defaultPrevented || chordSteps.has(event)) return;
+					// A text editor prevents each Escape, also when it does nothing.
+					const isUsed = event.defaultPrevented && event.key !== "Escape";
+					if (isUsed || chordSteps.has(event)) return;
 					if (targetUsesKey(event, controls)) return;
 					event.preventDefault();
 					run();

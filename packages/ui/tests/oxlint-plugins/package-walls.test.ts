@@ -51,6 +51,12 @@ new RuleTester({
 			errors,
 		},
 		{
+			name: "a dynamic import with a plain template literal",
+			filename,
+			code: "const load = () => import(`../../../ui/src/lib/utils`);",
+			errors,
+		},
+		{
 			name: "an import type",
 			filename,
 			code: 'type X = import("../../../ui/src/lib/utils").X;',

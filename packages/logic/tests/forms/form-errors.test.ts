@@ -4,7 +4,7 @@ import {
 } from "@geonosis/logic/forms";
 import { validationError } from "@geonosis/logic/testing";
 import { createFormControl } from "react-hook-form";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 describe("applyValidationErrorsToForm", () => {
 	it("puts an issue on the nested field that it names", () => {
@@ -21,6 +21,29 @@ describe("applyValidationErrorsToForm", () => {
 		expect(formControl.getFieldState("address.city").error).toMatchObject({
 			message: "Required.",
 		});
+	});
+});
+
+describe("applyValidationErrorsToForm without an input", () => {
+	it("puts the issue in the error of the form", () => {
+		const { register, formControl } = createFormControl({
+			defaultValues: { address: { city: "", zip: "" } },
+		});
+		register("address.city");
+		const setError = vi.spyOn(formControl, "setError");
+
+		applyValidationErrorsToForm(
+			validationError([
+				{ code: "too_short", message: "Required.", param: "address.zip" },
+			]),
+			formControl,
+		);
+
+		expect(setError).toHaveBeenCalledExactlyOnceWith(
+			"root.serverError",
+			{ type: "too_short", message: "Required." },
+			{ shouldFocus: false },
+		);
 	});
 });
 

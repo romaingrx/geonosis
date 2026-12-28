@@ -1,5 +1,6 @@
 import { posix } from "node:path";
 import { definePlugin, defineRule, type ESTree } from "@oxlint/plugins";
+import { staticSpecifier } from "./ast-names.ts";
 
 // A relative path into another package skips its `package.json`, so no other
 // check sees the dependency.
@@ -28,11 +29,10 @@ const noRelativeEscape = defineRule({
 		const filename = context.filename.replaceAll("\\", "/");
 		const root = PACKAGE.exec(filename)?.[1];
 		if (root === undefined) return {};
-		const check = (source: ESTree.Node | null) => {
-			if (source?.type !== "Literal" || typeof source.value !== "string")
-				return;
-			if (!source.value.startsWith(".")) return;
-			const target = posix.join(posix.dirname(filename), source.value);
+		const check = (source: ESTree.Expression | null) => {
+			const specifier = source === null ? null : staticSpecifier(source);
+			if (source === null || !specifier?.startsWith(".")) return;
+			const target = posix.join(posix.dirname(filename), specifier);
 			if (!target.startsWith(`${root}/`))
 				context.report({ node: source, message: MESSAGE });
 		};

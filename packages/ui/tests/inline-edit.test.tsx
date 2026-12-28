@@ -1,6 +1,6 @@
 import { InlineEdit } from "@geonosis/ui/components/inline-edit";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -59,6 +59,31 @@ describe("InlineEdit", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("textbox", { name: "Edit title" })).toHaveFocus(),
 		);
+	});
+
+	it("leaves the focus in another field after the server refuses the text", async () => {
+		const user = userEvent.setup();
+		const refusals: (() => void)[] = [];
+		const onSave = () =>
+			new Promise<void>((_, reject) => {
+				refusals.push(() => reject(new Error("Too long")));
+			});
+		render(
+			<>
+				<InlineEdit value="Hello" onSave={onSave} ariaLabel="Edit title" />
+				<input aria-label="Other" />
+			</>,
+		);
+		await user.click(screen.getByRole("button", { name: "Edit title: Hello" }));
+		await user.keyboard("!{Enter}");
+		await user.click(screen.getByRole("textbox", { name: "Other" }));
+
+		await act(() => {
+			for (const refuse of refusals) refuse();
+			return Promise.resolve();
+		});
+
+		expect(screen.getByRole("textbox", { name: "Other" })).toHaveFocus();
 	});
 
 	it("saves on Enter for single-line", async () => {

@@ -391,6 +391,34 @@ describe("useCommandHotkey — Enter", () => {
 });
 
 describe("useCommandHotkey — a key that something else used", () => {
+	it("runs the command of Escape", async () => {
+		const run = vi.fn();
+		function Probe() {
+			useRegisterCommand({
+				id: testCommandId("test.leave"),
+				label: "Leave the field",
+				scope: SCOPE_A,
+				shortcuts: ["Escape"],
+				run,
+			});
+			return (
+				<input
+					aria-label="Text"
+					onKeyDown={(event) => event.preventDefault()}
+				/>
+			);
+		}
+		render(<Probe />, { wrapper: Harness });
+		act(() => {
+			activateScope(SCOPE_A);
+		});
+		screen.getByRole("textbox", { name: "Text" }).focus();
+
+		await userEvent.setup().keyboard("{Escape}");
+
+		expect(run).toHaveBeenCalledOnce();
+	});
+
 	it("does not run the command", async () => {
 		const run = vi.fn();
 		function Probe() {

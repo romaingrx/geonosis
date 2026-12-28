@@ -24,6 +24,17 @@ export function importedName(specifier: ESTree.ImportSpecifier): string {
 		: specifier.imported.value;
 }
 
+/** The path of an import, or null when the code computes it. */
+export function staticSpecifier(source: ESTree.Expression): string | null {
+	if (source.type === "Literal") {
+		return typeof source.value === "string" ? source.value : null;
+	}
+	if (source.type === "TemplateLiteral" && source.expressions.length === 0) {
+		return source.quasis[0]?.value.cooked ?? null;
+	}
+	return null;
+}
+
 /**
  * The names that hold the `react` module: its default and namespace imports,
  * and the global `React`.

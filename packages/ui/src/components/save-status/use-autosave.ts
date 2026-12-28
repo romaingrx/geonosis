@@ -65,7 +65,12 @@ export function useAutosave<T>({
 	// oxlint-disable-next-line effects/no-direct-effect -- a click calls flush and cancel, and an Effect Event is for effects only, so a ref holds the committed props.
 	useLayoutEffect(() => {
 		latest.current = { value, save };
-	});
+		// The next change ends a cancel, so the cancelled value can save again.
+		if (cancelled.current && !Object.is(value, cancelled.current.value)) {
+			cancelled.current = null;
+			setHandled(lastSaved.current);
+		}
+	}, [value, save]);
 
 	const run = useCallback(async () => {
 		async function saveUntilCurrent() {
@@ -75,7 +80,6 @@ export function useAutosave<T>({
 				!Object.is(next, cancelled.current?.value)
 			) {
 				const pendingValue = next;
-				cancelled.current = null;
 				setHandled(pendingValue);
 				// oxlint-disable-next-line no-await-in-loop -- each save must finish before the next value saves, in order.
 				await latest.current.save(pendingValue).catch((error: unknown) => {

@@ -14,6 +14,12 @@ export function createMarked(): Marked {
 			tag: () => undefined,
 			table: () => undefined,
 			def: () => undefined,
+			// No page opens an FTP address, so it stays text.
+			url(src) {
+				return /^ftp:/i.test(src)
+					? undefined
+					: Tokenizer.prototype.url.call(this, src);
+			},
 			link(src) {
 				const token = Tokenizer.prototype.link.call(this, src);
 				return token?.type === "image" ? undefined : token;

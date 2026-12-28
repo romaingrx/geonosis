@@ -4,6 +4,9 @@
   Copyright (c) 2023 shadcn
 - `src/icons/status.tsx` holds icons in the style of Phosphor Icons, on its
   grid. Copyright (c) 2023 Phosphor Icons
+- `src/styles/brand.css` holds colors from
+  [Radix Colors](https://github.com/radix-ui/colors).
+  Copyright (c) 2021-2022 Modulz
 - `src/lib/braille-animations.ts` comes from
   [unicode-animations](https://github.com/gunnargray-dev/unicode-animations).
   Copyright (c) Gunnar Gray

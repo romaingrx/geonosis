@@ -198,6 +198,18 @@ describe("useAutosave", () => {
 		expect(result.current.status).toBe("unsaved");
 	});
 
+	it("saves a cancelled value when it comes back before another save", async () => {
+		const { save } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "dropped", enabled: true });
+		await act(() => result.current.cancel());
+		rerender({ value: "next", enabled: true });
+		rerender({ value: "dropped", enabled: true });
+		await wait(DELAY);
+
+		expect(save.mock.calls).toEqual([["dropped"]]);
+	});
+
 	it("saves a cancelled value when it comes back after another change", async () => {
 		const { save, settle } = controlledSave();
 		const { result, rerender } = renderAutosave(save);

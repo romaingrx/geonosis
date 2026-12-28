@@ -108,7 +108,8 @@ export function InlineEdit({
 		}
 		const result = await save(next);
 		if (result === "saved") exitEdit();
-		else if (result === "refused") inputRef.current?.focus();
+		else if (result === "refused" && document.activeElement === document.body)
+			inputRef.current?.focus();
 	}
 
 	function handleKeyDown(
