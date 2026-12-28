@@ -4,7 +4,6 @@ import { Skeleton } from "@geonosis/ui/skeleton";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { LoadError } from "../components/load-error";
 import { Page } from "../components/page";
 import { IssueDetail } from "../features/issues/issue-detail";
 
@@ -30,7 +29,6 @@ export const Route = createFileRoute("/issues/$number")({
 	},
 	component: IssueRoute,
 	pendingComponent: IssuePending,
-	errorComponent: LoadError,
 });
 
 function IssueRoute() {
