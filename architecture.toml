@@ -41,6 +41,7 @@ purpose = "Stores the state and its history"
 [parts.kernel]
 purpose = "Decides what may happen next, without a clock, a network or a database"
 owner = "romaingrx"
+group = "Server"
 folders = ["crates/kernel"]
 uses = []
 
@@ -55,6 +56,7 @@ check = "kernel::it runs::the_hidden_checks_never_share_a_pod_with_the_product"
 [parts.api]
 purpose = "Defines what goes over HTTP"
 owner = "romaingrx"
+group = "Server"
 folders = ["crates/api"]
 uses = []
 
@@ -65,6 +67,7 @@ check = "api::it maps::the_order_of_the_differences_does_not_change_what_was_app
 [parts.server]
 purpose = "Keeps the state, and answers people and pods"
 owner = "romaingrx"
+group = "Server"
 folders = ["crates/server"]
 uses = ["api", "kernel"]
 calls = ["postgres"]
@@ -94,12 +97,14 @@ check = "geo::it issues::a_title_cannot_add_a_line_or_command_the_terminal"
 [parts.web]
 purpose = "The pages that people use"
 owner = "romaingrx"
+group = "Web"
 folders = ["apps/web"]
 uses = ["i18n", "ui", "web-client"]
 
 [parts.web-client]
 purpose = "Talks to the server, and holds what pages share without a screen"
 owner = "romaingrx"
+group = "Web"
 folders = ["packages/api", "packages/logic"]
 uses = ["i18n"]
 calls = ["server"]
@@ -107,6 +112,7 @@ calls = ["server"]
 [parts.ui]
 purpose = "The design system"
 owner = "romaingrx"
+group = "Web"
 folders = ["packages/contracts", "packages/ui"]
 uses = ["i18n"]
 
@@ -116,6 +122,7 @@ text = "Every component works with a keyboard and a screen reader"
 [parts.i18n]
 purpose = "The languages, and the format of dates and numbers"
 owner = "romaingrx"
+group = "Web"
 folders = ["packages/i18n"]
 uses = []
 # Its tool collects the texts to translate from their files.

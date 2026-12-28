@@ -43,6 +43,8 @@ struct Part {
     purpose: Line,
     /// A GitHub login.
     owner: Line,
+    /// The frame around it in the drawing.
+    group: Option<Line>,
     folders: BTreeSet<String>,
     /// Links to a part that a manifest shows.
     uses: BTreeSet<Id>,

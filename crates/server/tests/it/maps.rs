@@ -42,12 +42,14 @@ text = "Nobody pays twice"
 [parts.button]
 purpose = "Can be pressed"
 owner = "sam"
+group = "The <shop>"
 folders = ["web/button"]
 uses = []
 
 [parts.web]
 purpose = "Shows the shop"
 owner = "sam"
+group = "The <shop>"
 folders = ["web/page"]
 uses = ["button"]
 calls = ["pay"]
@@ -367,20 +369,31 @@ fn the_page_shows_everything_that_the_map_says() {
 
 # The map
 
-An arrow means "uses". Code cannot prove a dotted one, so a person declared it.
-
 ```mermaid
 flowchart TD
-  part-button["<b>button</b><br/>Can be pressed"]
   part-pay["<b>pay</b><br/>Takes money<br/>⚠ unguarded promises: 1"]
   part-price["<b>price</b><br/>Knows #lt;what#gt; it costs"]
+  subgraph group-1["The #lt;shop#gt;"]
+  part-button["<b>button</b><br/>Can be pressed"]
   part-web["<b>web</b><br/>Shows the shop"]
+  end
+  subgraph outside["Outside the code"]
   part-bank(["<b>bank</b><br/>Moves the money"])
   style part-bank stroke-dasharray:5 5
+  end
   part-pay --> part-price
   part-pay -.-> part-bank
   part-web --> part-button
   part-web -.-> part-pay
+```
+
+## Legend
+
+```mermaid
+flowchart LR
+  a["A part"] -- "uses, and the code shows it" --> b["Another part"]
+  a -. "calls, and a person declared it" .-> c(["Outside the code"])
+  style c stroke-dasharray:5 5
 ```
 
 ## button

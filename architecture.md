@@ -2,20 +2,24 @@
 
 # The map
 
-An arrow means "uses". Code cannot prove a dotted one, so a person declared it.
-
 ```mermaid
 flowchart TD
-  part-api["<b>api</b><br/>Defines what goes over HTTP"]
   part-geo["<b>geo</b><br/>The command line for people and agents"]
-  part-i18n["<b>i18n</b><br/>The languages, and the format of dates and numbers"]
+  subgraph group-1["Server"]
+  part-api["<b>api</b><br/>Defines what goes over HTTP"]
   part-kernel["<b>kernel</b><br/>Decides what may happen next, without a clock, a network or a database"]
   part-server["<b>server</b><br/>Keeps the state, and answers people and pods"]
+  end
+  subgraph group-2["Web"]
+  part-i18n["<b>i18n</b><br/>The languages, and the format of dates and numbers"]
   part-ui["<b>ui</b><br/>The design system<br/>⚠ unguarded promises: 1"]
   part-web["<b>web</b><br/>The pages that people use"]
   part-web-client["<b>web-client</b><br/>Talks to the server, and holds what pages share without a screen"]
+  end
+  subgraph outside["Outside the code"]
   part-postgres(["<b>postgres</b><br/>Stores the state and its history"])
   style part-postgres stroke-dasharray:5 5
+  end
   part-geo --> part-api
   part-i18n -.-> part-ui
   part-i18n -.-> part-web
@@ -29,6 +33,15 @@ flowchart TD
   part-web --> part-web-client
   part-web-client --> part-i18n
   part-web-client -.-> part-server
+```
+
+## Legend
+
+```mermaid
+flowchart LR
+  a["A part"] -- "uses, and the code shows it" --> b["Another part"]
+  a -. "calls, and a person declared it" .-> c(["Outside the code"])
+  style c stroke-dasharray:5 5
 ```
 
 ## api
