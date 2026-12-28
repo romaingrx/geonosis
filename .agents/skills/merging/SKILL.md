@@ -44,12 +44,13 @@ the commit.
 ## Merge
 
 ```bash
-gh pr merge <number> --squash --match-head-commit <commit>
+gh pr merge <number> --squash --match-head-commit <commit> --body "<why>"
 ```
 
 The commit is the head of the branch: the approved one, or the rebased one that
-kept the approval. The title of the pull request becomes the commit message on
-main, so it must be a conventional commit.
+kept the approval. The title of the pull request becomes the first line of the
+commit on main, so it must be a conventional commit. Without `--body`, the whole
+text of the pull request goes to main too, with its private links.
 
 GitHub refuses if the branch moved. Do not retry without the commit check, and
 do not turn on automatic merging.
@@ -63,7 +64,10 @@ do not turn on automatic merging.
   squashed:
 
   ```bash
-  git rebase --onto origin/main <last commit of the merged branch>
+  git rebase --onto origin/main <old base>
   ```
+
+  `<old base>` is the last commit of the merged branch that your branch
+  contains. If the merged branch was rewritten, that is not its final commit.
 
 - Generate a generated file again after a conflict. Never merge it by hand.

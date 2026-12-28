@@ -44,5 +44,5 @@ if none of them can.
 
 ## Ask a person first
 
-A new dependency, a new part on the map, a change to a gate or a proof,
-a migration that loses data, or work outside the issue.
+A new dependency, crate, service or outside system, a change to a gate or a
+proof, a migration that loses data, or work outside the issue.

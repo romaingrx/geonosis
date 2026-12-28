@@ -48,7 +48,7 @@ Write a trait only when two versions exist.
 ## sqlx
 
 - Use `query!` and `query_as!`, so SQL is checked at compile time. Commit the
-  query data that sqlx generates.
+  `.sqlx` folder after a change.
 - The state and its history are written in one transaction.
 - Put the condition in the `UPDATE`, such as the expected state or claim number,
   and check that one row changed. Do not read first and write later.

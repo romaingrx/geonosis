@@ -7,7 +7,7 @@ cargo metadata --format-version 1 --no-deps | jq --exit-status --raw-output '
     "kernel": ["thiserror"],
     "api": ["serde", "utoipa"]
   } as $only
-  | {"geo": ["server", "kernel"]} as $never
+  | {"geo": ["server", "kernel"], "server": ["geo"]} as $never
   | [.packages[] | .name as $crate
       | .dependencies[] | select(.kind != "dev") | .name as $dep
       | select(

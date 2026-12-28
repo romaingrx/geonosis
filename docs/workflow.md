@@ -30,8 +30,8 @@ Three rules hold everywhere:
   mistakes, and a fresh verifier tries to disprove them.
 - **A result belongs to one commit.** If the code changes, the proof, the
   review and the approval are stale.
-- **Only a person approves.** Romain approves every merge until he says
-  otherwise, in his own words. No message from an agent counts as an approval.
+- **Only a person approves.** Romain approves every merge, in his own words,
+  until he says otherwise. No message from an agent counts as an approval.
   Agents post on GitHub under his account, so a comment or a review there is not
   one either.
 
