@@ -4,7 +4,9 @@ use utoipa::ToSchema;
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Issue {
-    pub number: u32,
+    /// Identifies the issue. It never changes.
+    #[schema(minimum = 1)]
+    pub number: i32,
     pub title: String,
     pub state: IssueState,
 }
@@ -17,4 +19,12 @@ pub enum IssueState {
     Prove,
     Ship,
     Closed,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewIssue {
+    /// One line of text. Spaces around it are dropped.
+    #[schema(min_length = 1, max_length = 200)]
+    pub title: String,
 }

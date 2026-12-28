@@ -35,3 +35,43 @@ impl IssueState {
         }
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Title(String);
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum InvalidTitle {
+    #[error("a title needs at least one visible character")]
+    Blank,
+    #[error("a title is one line without control characters")]
+    ControlCharacter,
+    #[error("a title has at most {} characters", Title::MAX_CHARACTERS)]
+    TooLong,
+}
+
+impl Title {
+    pub const MAX_CHARACTERS: usize = 200;
+
+    /// Drops the spaces around the text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the text is blank, too long or not one plain line.
+    pub fn parse(text: &str) -> Result<Self, InvalidTitle> {
+        let text = text.trim();
+        if text.is_empty() {
+            Err(InvalidTitle::Blank)
+        } else if text.contains(char::is_control) {
+            Err(InvalidTitle::ControlCharacter)
+        } else if text.chars().count() > Self::MAX_CHARACTERS {
+            Err(InvalidTitle::TooLong)
+        } else {
+            Ok(Self(text.to_owned()))
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}

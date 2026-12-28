@@ -41,6 +41,7 @@ nextest=0.9.154
 deny=0.22.3
 prek=0.6.2
 just=1.60.0
+sqlx=0.9.1
 
 platform="$(uname -s)-$(uname -m)"
 case $platform in
@@ -84,6 +85,10 @@ install prek "$prek" "$prek_sum" \
 pids+=($!)
 install just "$just" "$just_sum" \
   "$github/casey/just/releases/download/$just/just-$just-$target.tar.gz" &
+pids+=($!)
+# sqlx publishes no built program. This version matches the one in Cargo.toml.
+cargo install --quiet --locked --root .tools --version "=$sqlx" \
+  --no-default-features --features postgres --bin cargo-sqlx sqlx-cli &
 pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 

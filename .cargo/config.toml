@@ -1,0 +1,3 @@
+# With DATABASE_URL set, sqlx would read the schema of that database instead of .sqlx.
+[env]
+SQLX_OFFLINE = "true"
