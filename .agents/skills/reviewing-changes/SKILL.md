@@ -5,9 +5,8 @@ description: Runs the adversarial review of a Geonosis change with fresh agents,
 
 # Adversarial review
 
-The author never reviews their own work. A finder looks for mistakes, then a
-verifier tries to disprove them. Neither wrote the code, and the verifier is
-not one of the finders. Severity, evidence and the result are defined in
+A finder looks for mistakes, then a verifier tries to disprove them. Neither
+wrote the code, and the verifier is not one of the finders. Severity, evidence and the result are defined in
 [REVIEW.md](../../../REVIEW.md).
 
 ## Choose the size
@@ -44,8 +43,6 @@ Use a different model for the finder than for the builder when you can.
 - **A blocker remains after the fixes.** The plan is probably wrong. Go back to
   Plan with the finding.
 - Old mistakes that do not block become new issues.
-
-A change to the code after SHIP makes the result stale.
 
 If you cannot start a fresh agent, say that the review was not independent.
 Never report it as an adversarial review.

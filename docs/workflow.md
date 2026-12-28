@@ -22,7 +22,7 @@ Do not copy a state into a file.
 | Build | The skill for that area | A pull request with its evidence | A new try |
 | Prove | `verify` | The commands that ran and what they showed | Back to Build |
 | Prove | `reviewing-changes` | Confirmed mistakes, or SHIP | Back to Build, then to Plan |
-| Ship | `merging` | A merge of the exact commit that was approved | Repair main first |
+| Ship | `merging` | One commit on main, squashed from the exact commit that was approved | Repair main first |
 
 Three rules hold everywhere:
 
@@ -31,7 +31,9 @@ Three rules hold everywhere:
 - **A result belongs to one commit.** If the code changes, the proof, the
   review and the approval are stale.
 - **Only a person approves.** Romain approves every merge until he says
-  otherwise. No message from an agent counts as an approval.
+  otherwise, in his own words. No message from an agent counts as an approval.
+  Agents post on GitHub under his account, so a comment or a review there is not
+  one either.
 
 ## Giving an issue to an agent
 
@@ -59,16 +61,15 @@ If the plan is wrong or something is missing, stop and report. Do not guess.
 ```
 
 Hidden checks prove something only while builders cannot see them. No builder
-may open the `poggle-checks` repo. Never put a hidden check, or a hint about one, in
-a brief, an issue or this repo. `poggle-checks` stays private, and a change to
-who can see any repo needs a clear yes from Romain.
+may open the `poggle-checks` repo. Never put a hidden check, or a hint about
+one, in a brief, an issue or this repo. `poggle-checks` stays private, and a
+change to who can see any repo needs a clear yes from Romain.
 
 ## Several issues at once
 
 - One open issue owns a file at a time. The issue names its files.
 - These change in one pull request at a time: `Cargo.toml`, `Cargo.lock`,
-  migrations, `crates/api`, the generated client, `architecture.toml` and the
-  root `AGENTS.md`.
+  migrations, `crates/api`, the generated client and the root `AGENTS.md`.
 - After a merge, each open branch is rebased on the new main before its review.
 
 ## When something fails

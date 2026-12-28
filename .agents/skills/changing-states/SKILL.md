@@ -37,4 +37,4 @@ A merge, a pod or a push can succeed just before a crash.
   that was checked.
 
 A new state, or a change to what a gate requires, needs a person's approval
-before you build it. The review of these changes uses three finders.
+before you build it.

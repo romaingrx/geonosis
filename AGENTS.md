@@ -1,6 +1,7 @@
 # Geonosis
 
-Read the AGENTS.md of each folder that you change.
+Read the AGENTS.md of each folder that you change. docs/README.md says where
+everything else is.
 
 ## Work
 
@@ -23,7 +24,7 @@ Read the AGENTS.md of each folder that you change.
 - One subject for each module. `issues` is the example to copy.
 - Services own the writes. Routes and the store make no decisions.
 - The kernel has no clock, network or database. Pass the time in.
-- Never edit a generated file. Run `just generate`.
+- Never edit a generated file. Generate it again.
 - Tests live in `tests/`. Test behavior through the public interface.
 - Write a comment only for a reason that the code cannot show.
 
@@ -33,16 +34,15 @@ Turn a rule into a check, and use the first of these that can hold it:
 types, a lint, the walls script, a test, another script. Write it here only
 if none of them can.
 
+## Docs
+
+- Each fact has one home. Link to it, do not repeat it.
+- Do not write what the code, a check or GitHub already says, or what is only
+  planned.
+- Change a text in the same pull request as the thing it describes. Delete it
+  when nobody needs it.
+
 ## Ask a person first
 
 A new dependency, a new part on the map, a change to a gate or a proof,
 a migration that loses data, or work outside the issue.
-
-## Where things are
-
-- Decisions: docs/decisions/
-- Map: architecture.toml, once the map check exists
-- Review rules: REVIEW.md
-- How a change moves from issue to merge: docs/workflow.md
-- Skills: .agents/skills/
-- Crates, packages and the state of the work: docs/README.md
