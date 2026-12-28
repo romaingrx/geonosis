@@ -1,6 +1,7 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
 import { handleGetIssue } from "@geonosis/api/msw";
+import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { createTestQueryClient } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -44,6 +45,23 @@ describe("the page of an issue", () => {
 		expect(screen.getByText("Build")).toBeVisible();
 		expect(document.title).toBe("Draw the map · Geonosis");
 		await expectNoAxeViolations(container);
+	});
+
+	it("says that it loads until the server answers", async () => {
+		const answer = heldResponse();
+		server.use(handleGetIssue(() => answer.promise));
+		// The test client drops the answer before the page can read it.
+		const { container } = open("/issues/7", createQueryClient());
+		// The router waits one second before it shows this page.
+		expect(
+			await screen.findByRole("status", undefined, { timeout: 3000 }),
+		).toHaveTextContent("Loading");
+		await expectNoAxeViolations(container);
+		answer.resolve(Response.json(ISSUE));
+		expect(
+			await screen.findByRole("heading", { name: "Draw the map" }),
+		).toBeVisible();
+		expect(screen.queryByRole("status")).toBeNull();
 	});
 
 	it("says that an unknown issue does not exist", async () => {
