@@ -27,7 +27,8 @@ export function useListCommands(
 		commandSpec(scope, openRow, {
 			run: () => {
 				const { id } = cursor.store.getState();
-				if (id !== undefined) open(id);
+				// A closed group, or a new load, can hide the highlighted row.
+				if (id !== undefined && cursor.focusHighlighted()) open(id);
 			},
 		}),
 	]);

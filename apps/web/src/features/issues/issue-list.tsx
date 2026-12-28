@@ -14,6 +14,7 @@ import {
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
 import { EntityListLayout } from "@geonosis/ui/patterns/entity-list-layout";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
+import { TruncatedText } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { linkOptions, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -78,7 +79,11 @@ export function IssueList({
 		{
 			id: "product",
 			label: t`Product`,
-			list: { place: "meta", width: 28, render: ({ product }) => product },
+			list: {
+				place: "meta",
+				width: 28,
+				render: ({ product }) => <TruncatedText text={product} />,
+			},
 		},
 		{
 			id: "owner",
@@ -87,7 +92,7 @@ export function IssueList({
 				place: "meta",
 				width: 28,
 				align: "right",
-				render: ({ owner }) => owner,
+				render: ({ owner }) => <TruncatedText text={owner} />,
 			},
 		},
 	];

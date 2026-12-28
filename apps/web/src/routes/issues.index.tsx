@@ -34,7 +34,10 @@ function IssuesRoute() {
 				issues={data.pages.flatMap((page) => page.items)}
 				hasMore={hasNextPage}
 				loadingMore={isFetchingNextPage}
-				loadMoreError={isFetchNextPageError ? error : null}
+				// The error stays while the page loads again.
+				loadMoreError={
+					isFetchNextPageError && !isFetchingNextPage ? error : null
+				}
 				onLoadMore={() => void fetchNextPage()}
 			/>
 		</Page>

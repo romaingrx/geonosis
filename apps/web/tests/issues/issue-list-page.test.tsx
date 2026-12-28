@@ -1,5 +1,6 @@
 import { operations } from "@geonosis/api/contract";
 import { handleGetIssue, handleListIssues } from "@geonosis/api/msw";
+import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { Issue } from "@geonosis/logic/issues";
 import { openCommandPalette } from "@geonosis/ui/testing";
@@ -80,12 +81,9 @@ describe("the list of issues", () => {
 	});
 
 	it("loads the next page, and keeps the issues when that fails", async () => {
-		const pages = handleListIssues(({ request }) =>
-			new URL(request.url).searchParams.get("cursor") === "older"
-				? HttpResponse.json({ items: [issue(1)], next: null })
-				: HttpResponse.json({ items: [issue(2)], next: "older" }),
+		server.use(
+			handleListIssues({ body: { items: [issue(2)], next: "older" } }),
 		);
-		server.use(pages);
 		openApp("/issues");
 		const more = await screen.findByRole("button", { name: "Load more" });
 		// The count of a state is not known before the last page.
@@ -96,8 +94,14 @@ describe("the list of issues", () => {
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		expect(await row(2)).toBeVisible();
 
-		server.use(pages);
+		const answer = heldResponse();
+		server.use(handleListIssues(() => answer.promise));
 		await userEvent.click(retry);
+		// The retry shows that it loads, so nobody starts it again.
+		expect(
+			await screen.findByRole("button", { name: "Load more" }),
+		).toHaveAttribute("aria-disabled", "true");
+		answer.resolve(Response.json({ items: [issue(1)], next: null }));
 		expect(await row(1)).toBeVisible();
 		expect(screen.getByRole("list", { name: "Build 2" })).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
@@ -131,6 +135,19 @@ describe("the keys", () => {
 		expect(
 			await screen.findByRole("heading", { name: "Issue 2" }),
 		).toBeVisible();
+	});
+
+	it("do not open an issue in a closed group", async () => {
+		const user = userEvent.setup();
+		const { router } = openApp("/issues");
+		await row(3);
+		await user.keyboard("j");
+		await user.click(screen.getByRole("button", { name: "Build 2" }));
+		await user.click(screen.getByRole("main"));
+		await user.keyboard("{Enter}");
+		expect(router.state.location.pathname).toBe("/issues");
+		await user.keyboard("j");
+		expect(await row(2)).toHaveFocus();
 	});
 
 	it("of the list do nothing under the palette", async () => {
