@@ -20,32 +20,32 @@ function ActiveStageIcon({ className }: { className?: string }) {
 	return <RunningStatusIcon progress={0.5} className={className} />;
 }
 
-/** Each stage owns one glyph and one set of `--status-*` tokens, so the
+/** Each stage owns one glyph and one set of colors, so the
  *  chip, the glyph and the border of a stage cannot drift apart. */
 export const STAGE = {
 	pending: {
 		icon: QueuedStatusIcon,
-		text: "text-status-pending",
-		tint: "bg-status-pending-tint",
-		border: "border-status-pending",
+		text: "text-muted-foreground",
+		tint: "bg-muted",
+		border: "border-border",
 	},
 	active: {
 		icon: ActiveStageIcon,
-		text: "text-status-active",
-		tint: "bg-status-active-tint",
-		border: "border-status-active",
+		text: "text-foreground",
+		tint: "bg-muted",
+		border: "border-foreground",
 	},
 	done: {
 		icon: DoneStatusIcon,
-		text: "text-status-done",
-		tint: "bg-status-done-tint",
-		border: "border-status-done",
+		text: "text-muted-foreground",
+		tint: "bg-muted",
+		border: "border-border",
 	},
 	cancelled: {
 		icon: FailedStatusIcon,
-		text: "text-status-cancelled",
-		tint: "bg-status-cancelled-tint",
-		border: "border-status-cancelled",
+		text: "text-destructive",
+		tint: "bg-card",
+		border: "border-destructive",
 	},
 } as const satisfies Record<
 	StatusStage,

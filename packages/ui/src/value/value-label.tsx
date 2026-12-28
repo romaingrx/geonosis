@@ -90,7 +90,7 @@ export interface TruncatedValueLabelsProps {
  *
  *     <TruncatedValueLabels
  *       items={[
- *         { label: "Done", icon: DoneStatusIcon, iconClassName: "text-success" },
+ *         { label: "Done", icon: DoneStatusIcon, iconClassName: "text-muted-foreground" },
  *         { label: "Failed", icon: FailedStatusIcon, iconClassName: "text-destructive" },
  *       ]}
  *     />

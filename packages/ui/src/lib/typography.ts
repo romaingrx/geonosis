@@ -15,9 +15,9 @@ export type Tone = keyof typeof TONE;
 export const headingVariants = cva("", {
 	variants: {
 		size: {
-			page: "text-xl font-semibold tracking-tight",
-			section: "text-title font-semibold tracking-tight",
-			group: "text-sm font-semibold tracking-tight",
+			page: "text-page font-semibold",
+			section: "text-title font-semibold",
+			group: "text-sm font-semibold",
 			label: "text-xs font-medium",
 		},
 		tone: TONE,
@@ -31,7 +31,7 @@ export type HeadingSize = NonNullable<
 export const textVariants = cva("", {
 	variants: {
 		size: {
-			display: "text-xl",
+			display: "text-figure",
 			title: "text-title",
 			body: "text-sm",
 			caption: "text-xs",
@@ -73,4 +73,4 @@ export const fieldTextClass = "max-md:text-base";
 /** The look of a link or a trigger inside a line of text: no color of its
  *  own, an underline on hover, and a ring on keyboard focus. */
 export const inlineLinkClass =
-	"min-w-0 rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40";
+	"min-w-0 rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";

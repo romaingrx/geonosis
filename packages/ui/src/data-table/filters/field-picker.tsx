@@ -220,9 +220,12 @@ function FieldRow({
 				{field.label}
 			</ValueLabel>
 			{isActive && (
-				<span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+				<span
+					aria-hidden="true"
+					className="size-1.5 rounded-full bg-foreground"
+				/>
 			)}
-			<ChevronRightIcon className="size-3.5 text-muted-foreground/70" />
+			<ChevronRightIcon className="size-3.5 text-muted-foreground" />
 		</ComboboxListItem>
 	);
 	if (!panel) return row;

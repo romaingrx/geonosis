@@ -27,8 +27,8 @@ interface QueryErrorProps {
 
 const SEVERITY_VARIANT = {
 	error: "destructive",
-	warning: "warning",
-	info: "info",
+	warning: "default",
+	info: "default",
 } as const;
 
 /**

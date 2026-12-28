@@ -32,7 +32,7 @@ export function ComboboxSearchInput({
 				className={cn(
 					textVariants(),
 					fieldTextClass,
-					"flex h-8 w-full rounded-md bg-transparent outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+					"flex h-8 w-full rounded-md bg-transparent outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-disabled",
 					className,
 				)}
 				{...props}

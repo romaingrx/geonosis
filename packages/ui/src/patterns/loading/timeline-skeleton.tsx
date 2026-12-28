@@ -19,7 +19,7 @@ export function TimelineSkeleton({
 			className={cn("flex flex-col", className)}
 		>
 			{Array.from({ length: rows }, (_, index) => (
-				<div key={index} className="flex h-9 items-center gap-3">
+				<div key={index} className="flex h-row items-center gap-3">
 					<Skeleton className="size-5 shrink-0 rounded-full" />
 					<Skeleton className={cn("h-3.5", WIDTHS[index % WIDTHS.length])} />
 					<Skeleton className="ml-auto h-3 w-12 shrink-0" />

@@ -651,7 +651,7 @@ function useIntentPreload(): (preload: (() => void) | undefined) => void {
 }
 
 /** The system row height. A phone keeps the touch height of the item. */
-const ROW = "min-h-9";
+const ROW = "min-h-row";
 
 function PaletteRow({ item }: { item: PaletteItem }) {
 	switch (item.kind) {

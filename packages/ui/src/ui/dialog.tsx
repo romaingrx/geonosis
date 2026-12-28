@@ -83,7 +83,7 @@ function DialogContent({
 					{...modal.popupProps}
 					className={cn(
 						MODAL_MOTION,
-						"overlay-dim relative m-auto grid w-full gap-4 rounded-lg border bg-background p-6 shadow-lg outline-hidden sm:max-w-lg",
+						"overlay-dim relative m-auto grid w-full gap-4 rounded-xl border bg-background p-6 shadow-float outline-hidden sm:max-w-lg",
 						instant &&
 							"transition-none duration-0 data-ending-style:duration-0",
 						className,
@@ -110,7 +110,7 @@ function DialogCloseButton({
 		<DialogPrimitive.Close
 			data-slot="dialog-close"
 			className={cn(
-				"touch-hit-area absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+				"touch-hit-area absolute top-4 right-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			{...props}

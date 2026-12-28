@@ -13,23 +13,19 @@ import {
 } from "../../ui/card";
 import type { PageSection } from "./page-section";
 
-// Linear-style flat card: hairline border, no drop shadow, soft ~11px
-// radius (deliberately overrides the base `Card`'s `shadow-sm`).
+// Linear-style flat card: hairline border.
 // `variant="destructive"` is the restrained danger-zone treatment — a faint
 // destructive hairline, no loud fill; the matching title tint lives in
 // `settingsSectionTitleVariants` so both parts read one `variant`.
-const settingsSectionVariants = cva(
-	"gap-2 rounded-xl border-[0.5px] py-3 shadow-none",
-	{
-		variants: {
-			variant: {
-				default: "",
-				destructive: "border-destructive/30",
-			},
+const settingsSectionVariants = cva("gap-2 rounded-xl border-[0.5px] py-3", {
+	variants: {
+		variant: {
+			default: "",
+			destructive: "border-destructive/30",
 		},
-		defaultVariants: { variant: "default" },
 	},
-);
+	defaultVariants: { variant: "default" },
+});
 
 const settingsSectionTitleVariants = cva("", {
 	variants: {

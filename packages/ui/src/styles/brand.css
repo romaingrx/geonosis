@@ -1,134 +1,92 @@
-/* ============================================================
- * Layer 1 — brand primitives.
- * The visual identity in one file: the raw palette, the type and
- * the radius. Components never read these; only theme.css may
- * reference them. A new identity changes this file alone, with the
- * font packages that globals.css imports.
- * ============================================================ */
+/*
+ * The visual identity, and the only file with a raw color, size or font. Each color is
+ * one line: light first, dark second. Only theme.css reads these names,
+ * so a new identity changes this file, and the font packages that
+ * globals.css imports. `tests/styles/` checks the contrast.
+ */
+/*
+ * A build for older browsers turns `light-dark()` into variables that take
+ * their value where they are declared. So each element that sets a color
+ * scheme declares the colors again.
+ */
+:root,
+.dark,
+.scheme-light,
+.scheme-dark {
+	/* Surfaces, from the page up */
+	--brand-background: light-dark(#f4f4f5, #09090a);
+	--brand-surface: light-dark(#ffffff, #121214);
+	--brand-surface-subtle: light-dark(#f3f3f5, #1c1c20);
+	--brand-hover: light-dark(#ececee, #1d1d21);
+
+	/* Lines */
+	--brand-border-subtle: light-dark(#ececee, #1d1d21);
+	--brand-border: light-dark(#dededf, #2a2a2f);
+	--brand-track: light-dark(#e4e4e7, #232328);
+
+	/* Text and icons. `icon-muted` never carries a meaning alone. */
+	--brand-text: light-dark(#19191c, #f0f0f2);
+	--brand-text-secondary: light-dark(#5d5d66, #a0a0aa);
+	--brand-text-tertiary: light-dark(#6e6e77, #8a8a94);
+	--brand-icon-muted: light-dark(#a6a6ae, #62626c);
+
+	/* For the result, the decision that waits, and the primary action */
+	--brand-accent: light-dark(#8440c4, #bd8cf2);
+	--brand-on-accent: light-dark(#ffffff, #1d0b30);
+
+	/* For refused and failed, always beside an icon or a word */
+	--brand-danger: light-dark(#c93440, #f2707a);
+	--brand-on-danger: light-dark(#ffffff, #09090a);
+
+	/* The shadow of a floating window. Nothing else has one. */
+	--brand-shadow-float:
+		0 1px 1px light-dark(#0000000a, transparent),
+		0 8px 24px -6px light-dark(#00000014, transparent),
+		0 24px 60px -20px light-dark(#00000024, #000000);
+	--brand-scrim: light-dark(rgb(25 25 28 / 0.45), rgb(0 0 0 / 0.6));
+	--brand-scrim-subtle: light-dark(rgb(25 25 28 / 0.15), rgb(0 0 0 / 0.3));
+}
+
 :root {
+	/* Type */
 	--brand-font-sans:
 		"Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
 	--brand-font-mono:
 		"Geist Mono Variable", "Geist Mono Fallback", ui-monospace, monospace;
-	--brand-radius: 0.25rem;
-	/* Chrome text is 13px, and the section and card title step is 15px */
-	--brand-text: 0.8125rem;
-	--brand-text-line-height: calc(18 / 13);
-	--brand-text-title: 0.9375rem;
-	--brand-text-title-line-height: calc(20 / 15);
+	--brand-weight-strong: 550;
+	--brand-size-figure: 1.5rem;
+	--brand-leading-figure: 1.15;
+	--brand-tracking-figure: -0.03em;
+	--brand-size-page: 1.0625rem;
+	--brand-leading-page: 1.3;
+	--brand-tracking-page: -0.018em;
+	--brand-size-title: 0.9375rem;
+	--brand-leading-title: 1.3;
+	--brand-size-body: 0.8125rem;
+	--brand-leading-body: 1.4;
+	--brand-size-caption: 0.75rem;
+	--brand-leading-caption: 1.4;
 
-	/* Light neutrals */
-	--brand-paper: #ffffff;
-	--brand-panel: #f7f7f8;
-	--brand-hover: #f2f2f3;
-	--brand-border: #e8e8e9;
-	--brand-faint: #898c92;
-	--brand-muted: #686c73;
-	--brand-ink: #17181c;
+	/* Shape */
+	--brand-radius-control: 6px;
+	--brand-radius-inset: 8px;
+	--brand-radius-window: 10px;
+	--brand-icon-line: 1.5px;
+	--brand-row: 2rem;
 
-	/* Dark neutrals */
-	--brand-night: #101114;
-	--brand-night-panel: #16171b;
-	--brand-night-hover: #1c1d22;
-	--brand-night-border: #26272c;
-	--brand-night-faint: #6c6f77;
-	--brand-night-muted: #9b9ea6;
-	--brand-night-ink: #ececee;
-	--brand-night-on-solid: #16181c;
+	/* `brand-text` at this opacity still reaches 4.5:1 */
+	--brand-disabled-opacity: 0.65;
 
-	/* Iris — the only brand hue */
-	--brand-iris-text: #5138c2;
-	--brand-iris-ring: #6247d6;
-	--brand-iris-text-dark: #a794ff;
-	--brand-iris-ring-dark: #8a75f0;
-
-	/* Status cuts — Radix step 3 ground / step 11 text (light text
-	 * darkened one notch for 4.5:1) */
-	--brand-neutral-text: #5b5f66;
-	/* The neutral ground is the text at 8 %: a solid neutral vanishes on the
-	 * neutral hover, highlight, and popover fills. */
-	--brand-neutral-tint: color-mix(
-		in oklab,
-		var(--brand-neutral-text) 8%,
-		transparent
-	);
-	--brand-neutral-tint-dark: color-mix(
-		in oklab,
-		var(--brand-night-muted) 8%,
-		transparent
-	);
-	--brand-jade-text: #1d7760;
-	--brand-jade-tint: #e6f7ed;
-	--brand-jade-text-dark: #1fd8a4;
-	--brand-jade-tint-dark: #0f2e22;
-	--brand-gold-text: #9d5c00;
-	--brand-gold-tint: #fff7c2;
-	--brand-gold-text-dark: #e2a33c;
-	--brand-gold-tint-dark: #302008;
-	--brand-red-text: #ce2c31;
-	--brand-red-tint: #feebec;
-	--brand-red-text-dark: #ff9592;
-	--brand-red-tint-dark: #3b1219;
-	--brand-red-solid: #ce2c31;
-	--brand-red-solid-dark: #f0656c;
-	--brand-blue-text: #0b69bb;
-	--brand-blue-tint: #e6f4fe;
-	--brand-blue-text-dark: #70b8ff;
-	--brand-blue-tint-dark: #0d2847;
-
-	/* Tag cuts — the status-safe Radix 8, same recipe as the status cuts */
-	--brand-orange-text: #bc4800;
-	--brand-orange-tint: #ffefd6;
-	--brand-orange-text-dark: #ffa057;
-	--brand-orange-tint-dark: #331e0b;
-	--brand-brown-text: #815e46;
-	--brand-brown-tint: #f6eee7;
-	--brand-brown-text-dark: #dbb594;
-	--brand-brown-tint-dark: #28211d;
-	--brand-teal-text: #007d6c;
-	--brand-teal-tint: #e0f8f3;
-	--brand-teal-text-dark: #0bd8b6;
-	--brand-teal-tint-dark: #0d2d2a;
-	--brand-cyan-text: #0f7892;
-	--brand-cyan-tint: #def7f9;
-	--brand-cyan-text-dark: #4ccce6;
-	--brand-cyan-tint-dark: #082c36;
-	--brand-indigo-text: #3a5bc7;
-	--brand-indigo-tint: #edf2fe;
-	--brand-indigo-text-dark: #9eb1ff;
-	--brand-indigo-tint-dark: #182449;
-	--brand-violet-text: #6550b9;
-	--brand-violet-tint: #f4f0fe;
-	--brand-violet-text-dark: #baa7ff;
-	--brand-violet-tint-dark: #291f43;
-	--brand-plum-text: #953ea3;
-	--brand-plum-tint: #fbebfb;
-	--brand-plum-text-dark: #e796f3;
-	--brand-plum-tint-dark: #351a35;
-	--brand-pink-text: #c2298a;
-	--brand-pink-tint: #fee9f5;
-	--brand-pink-text-dark: #ff8dcc;
-	--brand-pink-tint-dark: #37172f;
-
-	/* Elevation — border-first; light shadows are ink-tinted */
-	--brand-shadow-rest-light: 0 1px 1px rgb(23 24 28 / 0.09);
-	--brand-shadow-float-light:
-		0 4px 16px -4px rgb(23 24 28 / 0.08), 0 1px 2px -1px rgb(23 24 28 / 0.04);
-	--brand-shadow-overlay-light:
-		0 16px 40px -8px rgb(23 24 28 / 0.14), 0 4px 12px -4px rgb(23 24 28 / 0.06);
-	--brand-shadow-rest-dark: 0 1px 2px rgb(0 0 0 / 0.25);
-	--brand-shadow-float-dark:
-		0 4px 16px -4px rgb(0 0 0 / 0.35), 0 1px 2px -1px rgb(0 0 0 / 0.2);
-	--brand-shadow-overlay-dark:
-		0 16px 40px -8px rgb(0 0 0 / 0.5), 0 4px 12px -4px rgb(0 0 0 / 0.3);
-	--brand-scrim-light: rgb(23 24 28 / 0.45);
-	--brand-scrim-dark: rgb(0 0 0 / 0.6);
-	--brand-scrim-subtle-light: rgb(23 24 28 / 0.15);
-	--brand-scrim-subtle-dark: rgb(0 0 0 / 0.3);
-
-	/* Motion durations — micro/fast/medium/slow, exits one step faster */
+	/* Motion: micro, fast, medium, slow. An exit is one step faster. */
 	--duration-micro: 100ms;
 	--duration-fast: 160ms;
 	--duration-medium: 240ms;
 	--duration-slow: 400ms;
+}
+
+@media (width < 48rem) {
+	:root {
+		--brand-size-body: 0.90625rem;
+		--brand-row: 2.75rem;
+	}
 }

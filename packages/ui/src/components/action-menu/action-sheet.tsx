@@ -53,7 +53,7 @@ function useCloseAfter(
 
 const ROW_CLASS = cn(
 	textVariants(),
-	"flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left outline-hidden select-none focus-visible:bg-accent active:bg-accent disabled:pointer-events-none disabled:opacity-50 data-[variant=destructive]:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:**:[svg]:text-destructive!",
+	"flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left outline-hidden select-none focus-visible:bg-accent active:bg-accent disabled:pointer-events-none disabled:opacity-disabled data-[variant=destructive]:text-destructive data-[variant=destructive]:focus-visible:text-accent-foreground data-[variant=destructive]:active:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:**:[svg]:text-destructive!",
 );
 
 export function ActionSheet<Payload>({

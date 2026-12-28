@@ -92,6 +92,14 @@
 		@apply font-mono;
 	}
 
+	/* The same line at each size of an icon. */
+	.lucide {
+		stroke-width: var(--brand-icon-line);
+	}
+	.lucide * {
+		vector-effect: non-scaling-stroke;
+	}
+
 	/*
 	 * Tiptap editor surface — see `components/markdown/markdown-editor.tsx`.
 	 * Strip the default contenteditable outline (focus signal is the

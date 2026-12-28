@@ -1,8 +1,16 @@
-/* Layer 2 of the tokens: the Tailwind theme and the semantic maps. Each
- * entry file declares the `dark` variant: the app uses the `.dark` class,
- * and the site uses the color scheme of the system. */
+/*
+ * The roles that the components use, each one a value of brand.css. The
+ * names follow shadcn/ui: `accent` is the fill of a hovered or selected row,
+ * and `primary` is the accent of the brand.
+ */
 @theme inline {
-	/* Semantic colors — maps to runtime CSS variables from @layer base */
+	/* No color or shadow of Tailwind, only the roles below. */
+	--color-*: initial;
+	--shadow-*: initial;
+	--inset-shadow-*: initial;
+	--drop-shadow-*: initial;
+	--text-shadow-*: initial;
+
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -14,63 +22,37 @@
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-destructive: var(--destructive);
-	--color-destructive-action: var(--destructive-action);
-	--color-destructive-action-foreground: var(--destructive-action-foreground);
-	--color-destructive-tint: var(--destructive-tint);
-	--color-success: var(--success);
-	--color-success-tint: var(--success-tint);
-	--color-warning: var(--warning);
-	--color-warning-tint: var(--warning-tint);
-	--color-info: var(--info);
-	--color-info-tint: var(--info-tint);
-	--color-status-pending: var(--status-pending);
-	--color-status-pending-tint: var(--status-pending-tint);
-	--color-status-active: var(--status-active);
-	--color-status-active-tint: var(--status-active-tint);
-	--color-status-done: var(--status-done);
-	--color-status-done-tint: var(--status-done-tint);
-	--color-status-cancelled: var(--status-cancelled);
-	--color-status-cancelled-tint: var(--status-cancelled-tint);
-	--color-tag-orange: var(--tag-orange);
-	--color-tag-orange-tint: var(--tag-orange-tint);
-	--color-tag-brown: var(--tag-brown);
-	--color-tag-brown-tint: var(--tag-brown-tint);
-	--color-tag-teal: var(--tag-teal);
-	--color-tag-teal-tint: var(--tag-teal-tint);
-	--color-tag-cyan: var(--tag-cyan);
-	--color-tag-cyan-tint: var(--tag-cyan-tint);
-	--color-tag-indigo: var(--tag-indigo);
-	--color-tag-indigo-tint: var(--tag-indigo-tint);
-	--color-tag-violet: var(--tag-violet);
-	--color-tag-violet-tint: var(--tag-violet-tint);
-	--color-tag-plum: var(--tag-plum);
-	--color-tag-plum-tint: var(--tag-plum-tint);
-	--color-tag-pink: var(--tag-pink);
-	--color-tag-pink-tint: var(--tag-pink-tint);
+	--color-destructive-foreground: var(--destructive-foreground);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
-	--color-faint: var(--faint);
+	--color-icon-muted: var(--icon-muted);
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
-	--color-link: var(--link);
 	--color-border: var(--border);
 	--color-input: var(--input);
+	--color-divider: var(--divider);
+	--color-well: var(--well);
+	--color-control: var(--control);
+	--color-track: var(--track);
 	--color-ring: var(--ring);
 	--color-scrim: var(--scrim);
 	--color-sidebar: var(--sidebar);
 	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
 	--color-sidebar-accent: var(--sidebar-accent);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-ring: var(--sidebar-ring);
 
-	/* Elevation — the only three shadows:
-	 * sm = at rest, md = floating, lg = overlay */
-	--shadow-sm: var(--elevation-rest);
-	--shadow-md: var(--elevation-float);
-	--shadow-lg: var(--elevation-overlay);
+	/* `h-row` is the height of a row in a list. */
+	--spacing-row: var(--brand-row);
+
+	--shadow-float: var(--brand-shadow-float);
+
+	--radius-*: initial;
+	--radius-sm: calc(var(--brand-radius-control) - 2px);
+	--radius-md: var(--brand-radius-control);
+	--radius-lg: var(--brand-radius-inset);
+	--radius-xl: var(--brand-radius-window);
 }
 
 @theme {
@@ -87,179 +69,100 @@
 	--default-transition-duration: var(--duration-micro);
 	--default-transition-timing-function: var(--ease-out);
 
-	/* The other stock Tailwind shadows do not exist */
-	--shadow-2xs: initial;
-	--shadow-xs: initial;
-	--shadow-xl: initial;
-	--shadow-2xl: initial;
-
-	--radius-lg: var(--radius);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-sm: calc(var(--radius) - 4px);
-
-	--text-sm: var(--brand-text);
-	--text-sm--line-height: var(--brand-text-line-height);
-	/* The section and card title step */
-	--text-title: var(--brand-text-title);
-	--text-title--line-height: var(--brand-text-title-line-height);
+	/* 16 px, the size of a field on a phone, stays from Tailwind */
+	--text-sm: var(--brand-size-body);
+	--text-sm--line-height: var(--brand-leading-body);
+	--text-xs: var(--brand-size-caption);
+	--text-xs--line-height: var(--brand-leading-caption);
+	--text-title: var(--brand-size-title);
+	--text-title--line-height: var(--brand-leading-title);
+	--text-page: var(--brand-size-page);
+	--text-page--line-height: var(--brand-leading-page);
+	--text-page--letter-spacing: var(--brand-tracking-page);
+	--text-figure: var(--brand-size-figure);
+	--text-figure--line-height: var(--brand-leading-figure);
+	--text-figure--letter-spacing: var(--brand-tracking-figure);
+	--font-weight-semibold: var(--brand-weight-strong);
 
 	--font-sans: var(--brand-font-sans);
 	--font-mono: var(--brand-font-mono);
 }
 
 @layer base {
-	/* ============================================================
-	 * Layer 2 — semantic maps. One UI role per token, one primitive
-	 * per value, mirrored token for token across the two themes.
-	 * ============================================================ */
+	/* `light-dark()` in brand.css follows the color scheme. */
 	:root {
 		color-scheme: light;
-		--background: var(--brand-paper);
-		--foreground: var(--brand-ink);
-		--card: var(--brand-paper);
-		--card-foreground: var(--brand-ink);
+	}
+	.dark {
+		color-scheme: dark;
+	}
+
+	/* The same elements as in brand.css, for the same reason. */
+	:root,
+	.dark,
+	.scheme-light,
+	.scheme-dark {
+		--background: var(--brand-background);
+		--foreground: var(--brand-text);
+		--card: var(--brand-surface);
+		--card-foreground: var(--brand-text);
 		/* The surface under a table. A pinned cell paints it to cover the
 		 * cells that scroll under it. `Card` sets its own. */
 		--table-surface: var(--background);
-		--popover: var(--brand-paper);
-		--popover-foreground: var(--brand-ink);
-		--primary: var(--brand-ink);
-		--primary-foreground: var(--brand-paper);
+		--popover: var(--brand-surface);
+		--popover-foreground: var(--brand-text);
+		--primary: var(--brand-accent);
+		--primary-foreground: var(--brand-on-accent);
 		--secondary: var(--brand-hover);
-		--secondary-foreground: var(--brand-ink);
+		--secondary-foreground: var(--brand-text);
+		--destructive: var(--brand-danger);
+		--destructive-foreground: var(--brand-on-danger);
 		--muted: var(--brand-hover);
-		--muted-foreground: var(--brand-muted);
-		--faint: var(--brand-faint);
+		--muted-foreground: var(--brand-text-secondary);
+		--icon-muted: var(--brand-icon-muted);
 		--accent: var(--brand-hover);
-		--accent-foreground: var(--brand-ink);
-		--link: var(--brand-iris-text);
-		--destructive: var(--brand-red-text);
-		--destructive-action: var(--brand-red-solid);
-		--destructive-action-foreground: var(--brand-paper);
-		--destructive-tint: var(--brand-red-tint);
-		--success: var(--brand-jade-text);
-		--success-tint: var(--brand-jade-tint);
-		--warning: var(--brand-gold-text);
-		--warning-tint: var(--brand-gold-tint);
-		--info: var(--brand-blue-text);
-		--info-tint: var(--brand-blue-tint);
-		--status-pending: var(--brand-neutral-text);
-		--status-pending-tint: var(--brand-neutral-tint);
-		--status-active: var(--brand-blue-text);
-		--status-active-tint: var(--brand-blue-tint);
-		--status-done: var(--brand-jade-text);
-		--status-done-tint: var(--brand-jade-tint);
-		--status-cancelled: var(--brand-red-text);
-		--status-cancelled-tint: var(--brand-red-tint);
-		--tag-orange: var(--brand-orange-text);
-		--tag-orange-tint: var(--brand-orange-tint);
-		--tag-brown: var(--brand-brown-text);
-		--tag-brown-tint: var(--brand-brown-tint);
-		--tag-teal: var(--brand-teal-text);
-		--tag-teal-tint: var(--brand-teal-tint);
-		--tag-cyan: var(--brand-cyan-text);
-		--tag-cyan-tint: var(--brand-cyan-tint);
-		--tag-indigo: var(--brand-indigo-text);
-		--tag-indigo-tint: var(--brand-indigo-tint);
-		--tag-violet: var(--brand-violet-text);
-		--tag-violet-tint: var(--brand-violet-tint);
-		--tag-plum: var(--brand-plum-text);
-		--tag-plum-tint: var(--brand-plum-tint);
-		--tag-pink: var(--brand-pink-text);
-		--tag-pink-tint: var(--brand-pink-tint);
+		--accent-foreground: var(--brand-text);
 		--border: var(--brand-border);
 		--input: var(--brand-border);
-		--ring: var(--brand-iris-ring);
-		--scrim: var(--brand-scrim-light);
-		--scrim-subtle: var(--brand-scrim-subtle-light);
-		--radius: var(--brand-radius);
-		--elevation-rest: var(--brand-shadow-rest-light);
-		--elevation-float: var(--brand-shadow-float-light);
-		--elevation-overlay: var(--brand-shadow-overlay-light);
-		--sidebar: var(--brand-panel);
-		--sidebar-foreground: var(--brand-ink);
-		--sidebar-primary: var(--brand-ink);
-		--sidebar-primary-foreground: var(--brand-paper);
-		--sidebar-accent: var(--brand-hover);
-		--sidebar-accent-foreground: var(--brand-ink);
+		/* The line between two rows, and the fill of a box in a surface */
+		--divider: var(--brand-border-subtle);
+		--well: var(--brand-surface-subtle);
+		--control: var(--brand-text-tertiary);
+		--track: var(--brand-track);
+		--ring: var(--brand-text-tertiary);
+		--scrim: var(--brand-scrim);
+		--scrim-subtle: var(--brand-scrim-subtle);
+		--sidebar: var(--brand-background);
+		--sidebar-foreground: var(--brand-text);
+		--sidebar-accent: var(--brand-track);
+		--sidebar-accent-foreground: var(--brand-text);
 		--sidebar-border: var(--brand-border);
-		--sidebar-ring: var(--brand-iris-ring);
+		--sidebar-ring: var(--brand-text-tertiary);
 	}
+}
 
-	:root,
-	.dark {
-		@variant dark {
-			color-scheme: dark;
-			--background: var(--brand-night);
-			--foreground: var(--brand-night-ink);
-			--card: var(--brand-night-panel);
-			--card-foreground: var(--brand-night-ink);
-			--table-surface: var(--background);
-			--popover: var(--brand-night-hover);
-			--popover-foreground: var(--brand-night-ink);
-			--primary: var(--brand-night-ink);
-			--primary-foreground: var(--brand-night-on-solid);
-			--secondary: var(--brand-night-hover);
-			--secondary-foreground: var(--brand-night-ink);
-			--muted: var(--brand-night-hover);
-			--muted-foreground: var(--brand-night-muted);
-			--faint: var(--brand-night-faint);
-			/* One hover token must stay visible on the page (#101114), the
-			 * panel (#16171b) AND the popover (#1c1d22) — the border step is
-			 * the first value that reads on all three. */
-			--accent: var(--brand-night-border);
-			--accent-foreground: var(--brand-night-ink);
-			--link: var(--brand-iris-text-dark);
-			--destructive: var(--brand-red-text-dark);
-			--destructive-action: var(--brand-red-solid-dark);
-			--destructive-action-foreground: var(--brand-night);
-			--destructive-tint: var(--brand-red-tint-dark);
-			--success: var(--brand-jade-text-dark);
-			--success-tint: var(--brand-jade-tint-dark);
-			--warning: var(--brand-gold-text-dark);
-			--warning-tint: var(--brand-gold-tint-dark);
-			--info: var(--brand-blue-text-dark);
-			--info-tint: var(--brand-blue-tint-dark);
-			--status-pending: var(--brand-night-muted);
-			--status-pending-tint: var(--brand-neutral-tint-dark);
-			--status-active: var(--brand-blue-text-dark);
-			--status-active-tint: var(--brand-blue-tint-dark);
-			--status-done: var(--brand-jade-text-dark);
-			--status-done-tint: var(--brand-jade-tint-dark);
-			--status-cancelled: var(--brand-red-text-dark);
-			--status-cancelled-tint: var(--brand-red-tint-dark);
-			--tag-orange: var(--brand-orange-text-dark);
-			--tag-orange-tint: var(--brand-orange-tint-dark);
-			--tag-brown: var(--brand-brown-text-dark);
-			--tag-brown-tint: var(--brand-brown-tint-dark);
-			--tag-teal: var(--brand-teal-text-dark);
-			--tag-teal-tint: var(--brand-teal-tint-dark);
-			--tag-cyan: var(--brand-cyan-text-dark);
-			--tag-cyan-tint: var(--brand-cyan-tint-dark);
-			--tag-indigo: var(--brand-indigo-text-dark);
-			--tag-indigo-tint: var(--brand-indigo-tint-dark);
-			--tag-violet: var(--brand-violet-text-dark);
-			--tag-violet-tint: var(--brand-violet-tint-dark);
-			--tag-plum: var(--brand-plum-text-dark);
-			--tag-plum-tint: var(--brand-plum-tint-dark);
-			--tag-pink: var(--brand-pink-text-dark);
-			--tag-pink-tint: var(--brand-pink-tint-dark);
-			--border: var(--brand-night-border);
-			--input: var(--brand-night-border);
-			--ring: var(--brand-iris-ring-dark);
-			--scrim: var(--brand-scrim-dark);
-			--scrim-subtle: var(--brand-scrim-subtle-dark);
-			--elevation-rest: var(--brand-shadow-rest-dark);
-			--elevation-float: var(--brand-shadow-float-dark);
-			--elevation-overlay: var(--brand-shadow-overlay-dark);
-			--sidebar: var(--brand-night-panel);
-			--sidebar-foreground: var(--brand-night-ink);
-			--sidebar-primary: var(--brand-night-ink);
-			--sidebar-primary-foreground: var(--brand-night-on-solid);
-			--sidebar-accent: var(--brand-night-hover);
-			--sidebar-accent-foreground: var(--brand-night-ink);
-			--sidebar-border: var(--brand-night-border);
-			--sidebar-ring: var(--brand-iris-ring-dark);
-		}
-	}
+@utility opacity-disabled {
+	opacity: var(--brand-disabled-opacity);
+}
+
+/* Outside a layer, so it wins over the grays of the typography plugin. */
+.prose {
+	--tw-prose-body: var(--foreground);
+	--tw-prose-headings: var(--foreground);
+	--tw-prose-lead: var(--muted-foreground);
+	--tw-prose-links: var(--foreground);
+	--tw-prose-bold: var(--foreground);
+	--tw-prose-counters: var(--muted-foreground);
+	--tw-prose-bullets: var(--control);
+	--tw-prose-hr: var(--border);
+	--tw-prose-quotes: var(--foreground);
+	--tw-prose-quote-borders: var(--border);
+	--tw-prose-captions: var(--muted-foreground);
+	--tw-prose-kbd: var(--foreground);
+	--tw-prose-kbd-shadows: var(--border);
+	--tw-prose-code: var(--foreground);
+	--tw-prose-pre-code: var(--foreground);
+	--tw-prose-pre-bg: var(--well);
+	--tw-prose-th-borders: var(--border);
+	--tw-prose-td-borders: var(--divider);
 }

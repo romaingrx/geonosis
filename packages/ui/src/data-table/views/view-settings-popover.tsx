@@ -615,7 +615,7 @@ function DisplayPropertiesList({
 					)}
 				</ComboboxList>
 			</Combobox>
-			<div className="flex items-center justify-between border-t border-border/50 px-2 py-1.5">
+			<div className="flex items-center justify-between border-t border-divider px-2 py-1.5">
 				<Button
 					type="button"
 					variant="ghost"
@@ -665,7 +665,7 @@ function ColumnRow({
 			<span
 				aria-hidden
 				className={cn(
-					"flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border transition-colors",
+					"flex size-3.5 shrink-0 items-center justify-center rounded-sm border transition-colors",
 					visible
 						? "border-foreground bg-foreground text-background"
 						: "border-muted-foreground/30 bg-transparent",
@@ -677,7 +677,7 @@ function ColumnRow({
 				{column.label}
 			</Text>
 			{required && (
-				<Text as="span" size="caption" className="text-muted-foreground/50">
+				<Text as="span" size="caption" className="text-muted-foreground">
 					{t`Locked`}
 				</Text>
 			)}
@@ -726,7 +726,7 @@ function GroupHeading({
 			<ComboboxLabel
 				className={cn(
 					textVariants({ size: "caption", weight: "medium" }),
-					"truncate p-0 text-muted-foreground/50",
+					"truncate p-0 text-muted-foreground",
 				)}
 			>
 				{label}
@@ -745,7 +745,7 @@ function GroupHeading({
 					}}
 					className={cn(
 						textVariants({ size: "caption" }),
-						"rounded px-1.5 py-0.5 text-muted-foreground/50 tabular-nums transition-colors hover:bg-muted/30 hover:text-foreground",
+						"rounded-sm px-1.5 py-0.5 text-muted-foreground tabular-nums transition-colors hover:bg-muted/30 hover:text-foreground",
 					)}
 					title={tooltip}
 				>

@@ -203,7 +203,7 @@ function ActivePill({
 	return (
 		<div
 			data-slot="active-filter-pill"
-			className="inline-flex h-7 max-w-full items-stretch rounded-md border bg-background whitespace-nowrap shadow-sm"
+			className="inline-flex h-7 max-w-full items-stretch rounded-md border bg-background whitespace-nowrap"
 		>
 			<PopoverSheet
 				open={fieldOpen}

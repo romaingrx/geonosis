@@ -13,7 +13,7 @@ import { describe, it } from "vitest";
 describe("Alert", () => {
 	it("has no axe violations with an icon, a description, and an action", async () => {
 		const { container } = render(
-			<Alert variant="warning">
+			<Alert>
 				<WarningIcon />
 				<AlertTitle>Sync paused</AlertTitle>
 				<AlertDescription>

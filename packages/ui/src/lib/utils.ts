@@ -7,10 +7,17 @@ declare module "react" {
 	}
 }
 
-// tailwind-merge knows only the stock font sizes. Without this entry it reads
+// tailwind-merge knows only the stock scales. Without these entries it reads
 // `text-title` as a color and drops it beside `text-muted-foreground`.
 const twMerge = extendTailwindMerge({
-	extend: { classGroups: { "font-size": [{ text: ["title"] }] } },
+	extend: {
+		theme: { spacing: ["row"] },
+		classGroups: {
+			"font-size": [{ text: ["title", "page", "figure"] }],
+			shadow: [{ shadow: ["float"] }],
+			opacity: [{ opacity: ["disabled"] }],
+		},
+	},
 });
 
 export function cn(...inputs: ClassValue[]) {

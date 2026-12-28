@@ -31,7 +31,7 @@ export function Infotip({ content, className, ...props }: InfotipProps) {
 				openOnHover
 				delay={0}
 				className={cn(
-					"inline-flex cursor-default rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+					"inline-flex cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
 					className,
 				)}
 				{...props}

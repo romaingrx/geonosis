@@ -304,7 +304,7 @@ function RowActions({ id }: { id: string }) {
 						variant="ghost"
 						size="icon-xs"
 						aria-label={t`View actions`}
-						className="text-muted-foreground/70 hover:text-foreground aria-expanded:bg-muted/60 aria-expanded:text-foreground"
+						className="text-muted-foreground hover:text-foreground aria-expanded:bg-muted/60 aria-expanded:text-foreground"
 					/>
 				}
 			>

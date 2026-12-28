@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StatusDot } from "../../components/status";
 import { Text } from "../../components/text";
-import { type StatusTone, toneTextClass } from "../../lib/tone";
+import { type Tone, toneTextClass } from "../../lib/tone";
 import { cn } from "../../lib/utils";
 
 interface KeyFactsProps {
@@ -40,7 +40,7 @@ type KeyFactProps = KeyFactBase &
 				/** One line under the value, such as a reference or a due date. */
 				hint: ReactNode;
 				/** Colours the hint and puts a status dot before it. */
-				tone?: StatusTone;
+				tone?: Tone;
 		  }
 	);
 

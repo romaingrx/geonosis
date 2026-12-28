@@ -43,7 +43,7 @@ export function TableRowsSkeleton({
 					// oxlint-disable-next-line react/no-array-index-key -- a skeleton list has a fixed length and never reorders
 					key={rowIndex}
 					className={cn(
-						"flex items-center gap-3 border-b border-border/50 px-2",
+						"flex items-center gap-3 border-b border-divider px-2",
 						rowClassName,
 					)}
 				>

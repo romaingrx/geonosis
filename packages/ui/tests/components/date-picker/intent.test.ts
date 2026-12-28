@@ -23,7 +23,7 @@ describe("dayLabel", () => {
 	it.each([
 		["2026-10-05", "2 days ago", "danger"],
 		["2026-10-06", "yesterday", "danger"],
-		["2026-10-07", "today", "warning"],
+		["2026-10-07", "today", "neutral"],
 		["2026-10-08", "tomorrow", "neutral"],
 		["2026-10-13", "in 6 days", "neutral"],
 		["2026-10-14", "Oct 14, 2026", "neutral"],

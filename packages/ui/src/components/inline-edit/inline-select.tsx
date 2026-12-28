@@ -74,7 +74,7 @@ export function InlineSelect<T extends string | null>({
 				className={cn(
 					renderValue === undefined
 						? "min-w-32"
-						: "touch-hit-area relative -mx-1 gap-1 border-transparent bg-transparent px-1 py-0.5 shadow-none hover:bg-accent data-[size=sm]:h-auto max-md:min-h-11 dark:bg-transparent dark:hover:bg-accent",
+						: "touch-hit-area relative -mx-1 gap-1 border-transparent bg-transparent px-1 py-0.5 hover:bg-accent data-[size=sm]:h-auto max-md:min-h-11 dark:bg-transparent dark:hover:bg-accent",
 					triggerClassName,
 				)}
 			>

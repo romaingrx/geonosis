@@ -123,7 +123,7 @@ function DataTable<TData extends RowData>({
 				// reads `data-fade-end` to fade its own edge.
 				"w-full min-w-0",
 				fadeEnd && "**:data-[slot=table-container]:scroll-fade-x-end",
-				"[&_tbody_tr]:border-border/50 [&_thead_tr]:border-border/60",
+				"[&_tbody_tr]:border-divider [&_thead_tr]:border-divider",
 				className,
 			)}
 		>

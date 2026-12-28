@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("<StatusDot>", () => {
 	it("names the state when no text shows it", () => {
-		render(<StatusDot tone="success" label="On track" />);
+		render(<StatusDot tone="accent" label="On track" />);
 
 		expect(screen.getByRole("img", { name: "On track" })).toBeInTheDocument();
 	});
@@ -12,7 +12,7 @@ describe("<StatusDot>", () => {
 	it("stays out of the accessibility tree next to a visible state", () => {
 		render(
 			<p>
-				<StatusDot tone="success" decorative />9 days left
+				<StatusDot tone="accent" decorative />9 days left
 			</p>,
 		);
 

@@ -263,7 +263,7 @@ export function CommandPickerItem({
 
 /** The style of a command row with `data-variant="destructive"`. */
 export const DESTRUCTIVE_ROW =
-	"data-[variant=destructive]:text-destructive data-[variant=destructive]:**:[svg]:text-destructive!";
+	"data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:text-accent-foreground data-[variant=destructive]:**:[svg]:text-destructive!";
 
 /** The content of a command row, the same in every list. */
 export function CommandRowContent({

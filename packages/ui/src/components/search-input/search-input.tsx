@@ -70,10 +70,10 @@ function SearchInput({
 				className={cn(
 					textVariants(),
 					fieldTextClass,
-					"flex h-8 w-full rounded-md border border-input bg-transparent py-1 pr-9 pl-8 shadow-sm transition-colors max-md:min-h-11",
+					"flex h-8 w-full rounded-md border border-input bg-transparent py-1 pr-9 pl-8 transition-colors max-md:min-h-11",
 					"placeholder:text-muted-foreground",
 					"focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-					"disabled:cursor-not-allowed disabled:opacity-50",
+					"disabled:cursor-not-allowed disabled:opacity-disabled",
 					"[&::-webkit-search-cancel-button]:hidden",
 					className,
 				)}
@@ -84,7 +84,7 @@ function SearchInput({
 					type="button"
 					aria-label={t`Clear search`}
 					onClick={() => mirror.flush("")}
-					className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					<CloseIcon className="size-3.5" />
 				</button>

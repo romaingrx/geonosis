@@ -107,27 +107,40 @@ tester.run("ease-scale", rule("ease-scale"), {
 	],
 });
 
-tester.run("no-raw-hex", rule("no-raw-hex"), {
+tester.run("no-raw-color", rule("no-raw-color"), {
 	valid: [
 		'const c = "bg-background text-tag-orange";',
 		'const c = "bg-[var(--chart-1)]";',
 		'const id = "#app";',
+		'const text = "Issue #123456";',
 	],
 	invalid: [
 		{
 			name: "a hex utility",
 			code: 'const c = "bg-[#ecedef] text-foreground";',
-			errors: [{ message: /raw hex color/ }],
+			errors: [{ message: /raw color/ }],
 		},
 		{
 			name: "a hex utility under a variant",
 			code: 'const c = "dark:text-[#a794ff]";',
-			errors: [{ message: /raw hex color/ }],
+			errors: [{ message: /raw color/ }],
 		},
+		...["border-t-[#ff0000]", "ring-offset-[#fff]"].map((name) => ({
+			name,
+			code: `const c = "${name}";`,
+			errors: [{ message: /raw color/ }],
+		})),
+		...["#fff", "rgb(255 0 0)", "0 1px 2px rgba(0, 0, 0, 0.2)"].map(
+			(value) => ({
+				name: `an inline style with ${value}`,
+				code: `const style = { boxShadow: "${value}" };`,
+				errors: [{ message: /raw color/ }],
+			}),
+		),
 		{
 			name: "a bare hex literal",
 			code: 'const fill = "#17181c";',
-			errors: [{ message: /raw hex color/ }],
+			errors: [{ message: /raw color/ }],
 		},
 	],
 });
@@ -135,13 +148,23 @@ tester.run("no-raw-hex", rule("no-raw-hex"), {
 tester.run("no-stock-palette", rule("no-stock-palette"), {
 	valid: [
 		'const c = "bg-success-tint text-success bg-tag-teal-tint";',
-		'const c = "bg-white ring-black/5";',
+		'const c = "bg-card ring-border";',
 		'const c = "text-red";',
 	],
 	invalid: [
 		{
+			name: "a stock hue on one side",
+			code: 'const c = "border-t-red-500 ring-offset-white";',
+			errors: [{ message: /stock/ }, { message: /stock/ }],
+		},
+		{
 			name: "a stock hue step",
 			code: 'const c = "bg-sky-50 text-sky-700";',
+			errors: [{ message: /stock Tailwind palette/ }, { message: /stock/ }],
+		},
+		{
+			name: "white and black",
+			code: 'const c = "text-white dark:ring-black/5";',
 			errors: [{ message: /stock Tailwind palette/ }, { message: /stock/ }],
 		},
 		{
@@ -196,11 +219,77 @@ tester.run("no-arbitrary-spacing", rule("no-arbitrary-spacing"), {
 });
 
 tester.run("shadow-scale", rule("shadow-scale"), {
-	valid: ['const c = "shadow-sm shadow-md shadow-lg shadow-none";'],
+	valid: [
+		'const c = "shadow-float";',
+		'const a = <p title="No drop shadow" />;',
+		"const text = t`A shadow`;",
+	],
 	invalid: [
 		{
-			code: 'const c = "rounded-md shadow-xl";',
-			errors: [{ message: /produces no CSS/ }],
+			name: "a filter shadow and an inner shadow",
+			code: 'const c = "drop-shadow-lg inset-shadow-sm";',
+			errors: [
+				{ message: /not a shadow of the design/ },
+				{ message: /not a shadow of the design/ },
+			],
+		},
+		{
+			name: "a stock shadow",
+			code: 'const c = "rounded-md shadow-sm";',
+			errors: [{ message: /not a shadow of the design/ }],
+		},
+		{
+			name: "an arbitrary shadow under a variant",
+			code: 'const c = "hover:shadow-[0_0_0_1px_var(--border)]";',
+			errors: [{ message: /not a shadow of the design/ }],
+		},
+	],
+});
+
+tester.run("radius-scale", rule("radius-scale"), {
+	valid: [
+		'const c = "rounded-md rounded-t-xl rounded-l-none rounded-full";',
+		'const a = <p title="The amount is rounded up" />;',
+	],
+	invalid: [
+		{
+			name: "a stock radius",
+			code: 'const c = "rounded-2xl";',
+			errors: [{ message: /off the radius scale/ }],
+		},
+		{
+			name: "a radius without a step",
+			code: 'const c = "md:rounded border";',
+			errors: [{ message: /off the radius scale/ }],
+		},
+		{
+			name: "an arbitrary radius on one side",
+			code: 'const c = "rounded-t-[4px]";',
+			errors: [{ message: /off the radius scale/ }],
+		},
+	],
+});
+
+tester.run("opaque-focus-ring", rule("opaque-focus-ring"), {
+	valid: ['const c = "focus-visible:ring-2 focus-visible:ring-ring";'],
+	invalid: [
+		{
+			code: 'const c = "focus-visible:ring-ring/50";',
+			errors: [{ message: /focus ring faint/ }],
+		},
+		{
+			code: 'const c = "focus-visible:ring-destructive/30";',
+			errors: [{ message: /focus ring faint/ }],
+		},
+	],
+});
+
+tester.run("no-brand-value", rule("no-brand-value"), {
+	valid: ['const c = "bg-card h-(--sidebar-width)";'],
+	invalid: [
+		{
+			code: 'const c = "bg-(--brand-surface)";',
+			errors: [{ message: /skips theme.css/ }],
 		},
 	],
 });
