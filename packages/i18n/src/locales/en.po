@@ -485,6 +485,7 @@ msgstr "Light"
 msgid "Load more"
 msgstr "Load more"
 
+#: ../../apps/web/src/routes/issues.$number.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"

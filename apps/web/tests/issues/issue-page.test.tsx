@@ -42,6 +42,7 @@ describe("the page of an issue", () => {
 		).toBeVisible();
 		expect(screen.getByText("#7")).toBeVisible();
 		expect(screen.getByText("Build")).toBeVisible();
+		expect(document.title).toBe("Draw the map · Geonosis");
 		await expectNoAxeViolations(container);
 	});
 
@@ -58,6 +59,7 @@ describe("the page of an issue", () => {
 		expect(
 			await screen.findByRole("heading", { name: "Page not found" }),
 		).toBeVisible();
+		expect(document.title).toBe("Page not found · Geonosis");
 	});
 
 	it("refuses an address that holds no issue number, without a request", async () => {
@@ -74,6 +76,7 @@ describe("the page of an issue", () => {
 			await screen.findByText("Check your connection, then try again."),
 		).toBeVisible();
 		expect(screen.queryByText(/last change/)).toBeNull();
+		expect(document.title).toBe("The server did not answer. · Geonosis");
 	});
 
 	it("shows a failure when the browser is offline", async () => {

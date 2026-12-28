@@ -1,6 +1,7 @@
 import { isNotFoundError } from "@geonosis/logic/errors";
 import { issueNumberSchema, issueQueryOptions } from "@geonosis/logic/issues";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
+import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { LoadError } from "../components/load-error";
@@ -37,15 +38,16 @@ function IssueRoute() {
 	const { number } = Route.useParams();
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
-		<Page>
+		<Page title={issue.title}>
 			<IssueDetail issue={issue} />
 		</Page>
 	);
 }
 
 function IssuePending() {
+	const { t } = useLingui();
 	return (
-		<Page>
+		<Page title={t`Loading`}>
 			<DetailPageSkeleton />
 		</Page>
 	);
