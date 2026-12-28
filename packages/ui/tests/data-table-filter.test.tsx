@@ -474,6 +474,21 @@ describe("DataTableFilter — close-on-select policy", () => {
 		);
 	});
 
+	it("multiOption stays open when the last option is taken out", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<Harness fields={[TAGS_FIELD]} />);
+		await openFieldPicker(user);
+		await user.click(await screen.findByRole("option", { name: /Tags/i }));
+		await user.click(await screen.findByRole("option", { name: /Alpha/i }));
+
+		await user.click(screen.getByRole("option", { name: /Alpha/i }));
+
+		expect(screen.getByTestId("state")).toHaveTextContent("[]");
+		expect(valuePanel()).not.toBeNull();
+		await user.click(screen.getByRole("option", { name: /Beta/i }));
+		expect(screen.getByTestId("state")).toHaveTextContent('"value":["beta"]');
+	});
+
 	it("text snaps closed when Enter is pressed (apply semantics)", async () => {
 		const user = userEvent.setup();
 		renderWithTooltip(<Harness fields={[NOTES_FIELD]} />);
