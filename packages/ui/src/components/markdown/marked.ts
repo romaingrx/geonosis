@@ -1,4 +1,10 @@
-import { Marked, Tokenizer, type TokenizerAndRendererExtension } from "marked";
+import {
+	Marked,
+	type Token,
+	Tokenizer,
+	type TokenizerAndRendererExtension,
+	type Tokens,
+} from "marked";
 
 const TAG_TYPES: ReadonlyMap<string, string> = new Map([
 	["strong", "strong"],
@@ -64,9 +70,34 @@ export function createMarked(): Marked {
 	});
 }
 
+/** A numbered list has no tasks, so its checkbox is the start of the text. */
+export function checkboxAsText(item: Tokens.ListItem): Tokens.ListItem {
+	const [checkbox, first, ...rest] = item.tokens;
+	if (checkbox?.type === "checkbox" && first && "tokens" in first) {
+		const tokens = [checkbox, ...(first.tokens ?? [])];
+		return checkboxAsText({ ...item, tokens: [{ ...first, tokens }, ...rest] });
+	}
+	return { ...item, tokens: item.tokens.map((block) => withText(block)) };
+}
+
+function withText(block: Token): Token {
+	if (!("tokens" in block) || block.tokens?.[0]?.type !== "checkbox")
+		return block;
+	const [{ raw }, ...inlines] = block.tokens;
+	return { ...block, tokens: [{ type: "text", raw, text: raw }, ...inlines] };
+}
+
 /** The editor writes a blank line as a paragraph with one of these texts
  *  (the `Paragraph` extension of TipTap). */
 export const BLANK_LINES: ReadonlySet<string> = new Set(["&nbsp;", "\u00A0"]);
+
+/** The first line of a tight list item is a text, not a paragraph. */
+export function isBlankLine(block: { type?: string; text?: string }): boolean {
+	return (
+		(block.type === "paragraph" || block.type === "text") &&
+		BLANK_LINES.has(block.text ?? "")
+	);
+}
 
 interface TextTokenLike {
 	readonly type?: string;

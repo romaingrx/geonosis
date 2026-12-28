@@ -87,6 +87,16 @@ describe("MarkdownView", () => {
 		expect(paragraphs).toHaveLength(5);
 	});
 
+	it.each(["- a\n- &nbsp;", "1. &nbsp;\n   - b", "- &nbsp;\n\n  b"])(
+		"shows the empty line of a list item in %j",
+		(source) => {
+			const { container } = render(<MarkdownView source={source} />);
+
+			expect(container.querySelector("li br")).toBeInTheDocument();
+			expect(container).not.toHaveTextContent("nbsp");
+		},
+	);
+
 	it.each([
 		["a loose list", "- [ ] one\n\n- [x] two", 2, 0],
 		["a mixed list", "- one\n- [x] two\n- three", 1, 2],
