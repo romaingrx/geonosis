@@ -1,23 +1,55 @@
 use std::{
     env::{self, VarError},
-    io,
+    io::{self, Write},
     process::ExitCode,
 };
 
+use clap::{Parser, Subcommand};
+use server::database::{self, OpenError};
 use thiserror::Error;
 use tokio::net::TcpListener;
 
+#[derive(Parser)]
+#[command(about = "The Geonosis server")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Migrate the database, then answer requests
+    Serve,
+    /// Print the `OpenAPI` document of the API
+    Openapi,
+}
+
 #[derive(Debug, Error)]
-enum StartError {
-    #[error("set GEONOSIS_LISTEN to an address such as 127.0.0.1:4000: {0}")]
-    Address(#[from] VarError),
+enum CommandError {
+    #[error("set {name}, for example to {example}")]
+    MissingSetting {
+        name: &'static str,
+        example: &'static str,
+    },
+    #[error("{0} is not UTF-8 text")]
+    UnreadableSetting(&'static str),
+    #[error(transparent)]
+    Database(#[from] OpenError),
     #[error("cannot serve: {0}")]
-    Serve(#[from] io::Error),
+    Serve(io::Error),
+    #[error("cannot build the OpenAPI document: {0}")]
+    Openapi(#[from] serde_json::Error),
+    #[error("cannot print: {0}")]
+    Print(io::Error),
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    match start().await {
+    let result = match Cli::parse().command {
+        Command::Serve => serve().await,
+        Command::Openapi => print_openapi(),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -26,9 +58,26 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn start() -> Result<(), StartError> {
-    let address = env::var("GEONOSIS_LISTEN")?;
-    let listener = TcpListener::bind(address).await?;
-    server::serve(listener).await?;
-    Ok(())
+async fn serve() -> Result<(), CommandError> {
+    let address = setting("GEONOSIS_LISTEN", "127.0.0.1:4000")?;
+    let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
+    let pool = database::open(&database).await?;
+    let listener = TcpListener::bind(address)
+        .await
+        .map_err(CommandError::Serve)?;
+    server::serve(listener, pool)
+        .await
+        .map_err(CommandError::Serve)
+}
+
+fn print_openapi() -> Result<(), CommandError> {
+    writeln!(io::stdout(), "{}", server::openapi()?).map_err(CommandError::Print)
+}
+
+fn setting(name: &'static str, example: &'static str) -> Result<String, CommandError> {
+    env::var(name).map_err(|error| match error {
+        VarError::NotPresent => CommandError::MissingSetting { name, example },
+        // The value may be a secret.
+        VarError::NotUnicode(_) => CommandError::UnreadableSetting(name),
+    })
 }

@@ -9,11 +9,12 @@ publish = false
 
 [workspace.dependencies]
 api = { path = "crates/api" }
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["macros"] }
 clap = { version = "4.6.10", features = ["derive"] }
 kernel = { path = "crates/kernel" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread"] }
 tower = { version = "0.5.3", features = ["util"] }

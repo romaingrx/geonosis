@@ -24,7 +24,7 @@ everything else is.
 - One subject for each module. `issues` is the example to copy.
 - Services own the writes. Routes and the store make no decisions.
 - The kernel has no clock, network or database. Pass the time in.
-- Never edit a generated file. Generate it again.
+- Never edit a generated file. Run `just generate`.
 - Tests live in `tests/`. Test behavior through the public interface.
 - Write a comment only for a reason that the code cannot show.
 

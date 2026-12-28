@@ -6,9 +6,13 @@ default:
 setup:
     scripts/setup.sh
 
-# Start the server
+# Start the server on an empty database that ends with it
 dev $GEONOSIS_LISTEN="127.0.0.1:4000":
-    cargo run --package server
+    scripts/with-postgres.sh cargo run --package server -- serve
+
+# Write the generated files
+generate:
+    scripts/with-postgres.sh scripts/generate.sh
 
 # Run every check
 check:

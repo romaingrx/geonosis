@@ -15,11 +15,17 @@ works.
 3. Start the product as a user does. For the server and the command line:
 
    ```bash
-   GEONOSIS_LISTEN=127.0.0.1:<free port> cargo run --package server
+   GEONOSIS_LISTEN=127.0.0.1:<free port> scripts/with-postgres.sh cargo run --package server -- serve
+   ```
+
+   The database is empty at each start, so create an issue first:
+
+   ```bash
+   curl --silent --fail --json '{"title": "Fold constants"}' http://127.0.0.1:<free port>/api/issues
    ```
 
    ```bash
-   curl --silent --fail http://127.0.0.1:<free port>/issues/1 | cargo run --package geo -- show
+   curl --silent --fail http://127.0.0.1:<free port>/api/issues/1 | cargo run --package geo -- show
    ```
 
    If the server does not start or stops, stop here. Another server on that port would answer

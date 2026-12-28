@@ -14,7 +14,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | --- | --- |
 | A state, gate or rule | `crates/kernel/src/<subject>.rs`, as a pure function |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
-| An endpoint | `crates/server/src/<subject>/routes.rs`, merged in `app()` in `lib.rs` |
+| An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs` |
 | SQL | `crates/server/src/<subject>/store.rs` |
 | A command | `crates/geo/src/<subject>.rs`, started from `main.rs` |
@@ -47,8 +47,8 @@ Write a trait only when two versions exist.
 
 ## sqlx
 
-- Use `query!` and `query_as!`, so SQL is checked at compile time. Commit the
-  `.sqlx` folder after a change.
+- Use `query!` and `query_as!`, so SQL is checked at compile time. After a
+  change, run `just generate` and commit the `.sqlx` folder.
 - The state and its history are written in one transaction.
 - Put the condition in the `UPDATE`, such as the expected state or claim number,
   and check that one row changed. Do not read first and write later.
@@ -59,8 +59,9 @@ Write a trait only when two versions exist.
 
 - Tests are modules of `crates/<crate>/tests/it/main.rs`.
 - Do not make a function public for a test.
-- Test an endpoint through `server::app()`, and store code against a real
-  Postgres.
+- Test an endpoint through `server::app()`, against a real Postgres.
+  `#[sqlx::test]` gives each test its own database. To run some of them:
+  `scripts/with-postgres.sh cargo test --package server <name>`.
 - Name a test after the behavior: `an_unknown_issue_is_not_found`.
 - For a rule that holds for every input, use proptest and keep each failing
   case as an example.
