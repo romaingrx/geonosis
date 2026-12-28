@@ -5,7 +5,7 @@ CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 refused=$(pnpm --recursive licenses list --json | jq --raw-output '
   ["Apache-2.0", "BSD-3-Clause", "MIT",
-   "BSD-2-Clause", "BlueOak-1.0.0", "CC-BY-4.0", "CC0-1.0", "ISC", "MPL-2.0", "OFL-1.1", "Python-2.0",
+   "BSD-2-Clause", "BlueOak-1.0.0", "CC-BY-4.0", "CC0-1.0", "ISC", "MPL-2.0", "OFL-1.1", "Python-2.0", "Unlicense",
    "(MIT OR CC0-1.0)"] as $allowed
   # Its LICENSE file is the BSD-3-Clause text.
   | ["css-mediaquery"] as $reviewed
