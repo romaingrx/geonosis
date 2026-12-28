@@ -32,7 +32,7 @@ interface ItemContextMenu {
 	/** The container that opens the context menu on a right-click. A
 	 *  phone renders it without the menu. The open menus put focus-guard
 	 *  `<span>`s beside it, so its parent must accept a `<span>`: use a
-	 *  `<table>`, not a `<tbody>`. */
+	 *  `<table>`, not a `<tbody>`. It has no children of its own. */
 	trigger: ReactElement;
 	/** The attribute that holds the item id, on the item element or an
 	 *  ancestor of the click target inside the container. */

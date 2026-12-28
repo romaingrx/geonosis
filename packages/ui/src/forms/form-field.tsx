@@ -182,7 +182,8 @@ function ControlSlot({
  * Gives the child the field's id, label, description, and error ids. Only
  * these props reach it: the input handlers of `Field.Control` break a custom
  * control such as a picker. A Base UI control, such as the OTP field, merges
- * them with the ids it reads from the field.
+ * them with the ids it reads from the field. A prop that the child sets
+ * itself wins over the one of the field.
  */
 export function FieldControl({
 	children,

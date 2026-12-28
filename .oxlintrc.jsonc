@@ -102,6 +102,15 @@
 		// categories stay off as a whole, because some of their rules forbid the
 		// language itself (`no-ternary`, `no-undefined`, `no-async-await`) or
 		// contradict each other (`no-named-export`, `no-default-export`).
+		// These strict rules stay off too:
+		// - `react/todo`: it reports code that the React Compiler cannot read
+		//   yet, such as a tagged template of Lingui.
+		// - `unicorn/number-literal-case`: oxfmt sets the case of a number.
+		// - `typescript/promise-function-async`: it reports each short function
+		//   that only passes a promise on.
+		// - `typescript/method-signature-style`: it changes how tsc checks the
+		//   filter kinds.
+		// - `no-nested-ternary`: JSX that picks one of three elements uses it.
 		"default-case-last": "error",
 		"default-param-last": "error",
 		"func-name-matching": "error",
