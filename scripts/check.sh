@@ -31,6 +31,7 @@ step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --d
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
 step cargo deny --all-features --locked check
+step infra/machine/gateway/test.sh
 step pnpm run check
 step scripts/check-licenses.sh
 step pnpm audit
