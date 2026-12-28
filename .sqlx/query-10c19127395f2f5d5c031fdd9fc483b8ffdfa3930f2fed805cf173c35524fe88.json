@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set failures = 0, returns = 0 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "10c19127395f2f5d5c031fdd9fc483b8ffdfa3930f2fed805cf173c35524fe88"
+}

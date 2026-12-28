@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into issue_blocker (issue_id, blocker_id)\n        select $1, id from issue where product = $2 and number = $3 and id <> $1\n        on conflict (issue_id, blocker_id) do update set blocker_id = excluded.blocker_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e88d8d00eb0dbf649037e4fe2856db5722583f8b64831caf7d3dfe6097d10df"
+}

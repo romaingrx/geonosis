@@ -8,7 +8,7 @@ pub(crate) trait Key: Sized {
 }
 
 /// Reads an id in a query, as `id as "id: KeyColumn"`.
-#[derive(sqlx::Type)]
+#[derive(Clone, Copy, Debug, sqlx::Type)]
 #[sqlx(transparent)]
 pub(crate) struct KeyColumn(Uuid);
 

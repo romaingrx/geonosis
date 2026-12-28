@@ -1,0 +1,172 @@
+//! Core on a real Postgres: what it saves, and what happens when it stops halfway.
+
+use kernel::{
+    actors::Caller,
+    issues::IssueState,
+    runs::{Job, Outcome},
+    steps::{Seen, Step},
+};
+use server::{decisions::pause, issues::drop, steps::take};
+use sqlx::PgPool;
+use tokio::task::JoinSet;
+
+use crate::work::{LIMIT, Work};
+
+const CLOSED: Step = Step::Advance(IssueState::Closed);
+
+/// Everything that is saved, as text.
+const EVERYTHING: &str = "select concat(
+    (select string_agg(issue::text, ',' order by id) from issue),
+    (select string_agg(run::text, ',' order by id) from run),
+    (select string_agg(decision::text, ',' order by id) from decision),
+    (select count(*) from event))";
+
+async fn everything(pool: &PgPool) -> String {
+    sqlx::query_scalar(EVERYTHING)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn an_issue_goes_from_one_line_to_closed(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.run_until(|step| *step == CLOSED).await;
+    let landed = work
+        .number("select count(*) from run where job = 'land' and outcome = 'passed'")
+        .await;
+    assert_eq!(landed, 2, "the change and its checks");
+    let open = work
+        .number("select count(*) from run where status <> 'ended'")
+        .await;
+    assert_eq!(open, 0);
+}
+
+#[sqlx::test]
+async fn a_step_that_cannot_save_its_history_changes_nothing(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    sqlx::raw_sql(
+        "create function stop() returns trigger language plpgsql
+            as $$ begin raise 'core stopped here'; end $$;
+        create trigger stop before insert on event execute function stop();
+        alter table event disable trigger stop",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut stopped = 0_u8;
+    loop {
+        let before = everything(&pool).await;
+        sqlx::raw_sql("alter table event enable trigger stop")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let result = work.take().await;
+        sqlx::raw_sql("alter table event disable trigger stop")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(everything(&pool).await, before);
+        if result.is_err() {
+            stopped = stopped.saturating_add(1);
+        }
+        // The same step comes out after the restart.
+        let again = work.step().await;
+        if let Ok(step) = result {
+            assert_eq!(step, again);
+        }
+        if again == CLOSED {
+            break;
+        }
+    }
+    assert!(stopped > 25, "it only stopped {stopped} times");
+}
+
+#[sqlx::test]
+async fn a_launch_comes_out_again_until_it_is_seen(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.run_until(|step| matches!(step, Step::Start(_))).await;
+    let launch = work.take().await.unwrap();
+    assert!(matches!(launch, Step::Launch(_)), "{launch:?}");
+    assert_eq!(work.take().await.unwrap(), launch);
+    assert_eq!(work.number("select count(*) from run").await, 1);
+}
+
+#[sqlx::test]
+async fn two_cores_at_once_start_a_job_once(pool: PgPool) {
+    let work = Work::new(pool).await;
+    let mut cores = JoinSet::new();
+    for _ in 0..8_u8 {
+        let (db, product, sight) = (work.pool.clone(), work.product.clone(), work.sight());
+        let issue = work.issue;
+        cores.spawn(async move { take(&db, &product, issue, sight, LIMIT).await.unwrap() });
+    }
+    let steps = cores.join_all().await;
+    let started = steps.iter().filter(|step| matches!(step, Step::Start(_)));
+    assert_eq!(started.count(), 1, "{steps:?}");
+    assert_eq!(work.number("select count(*) from run").await, 1);
+}
+
+#[sqlx::test]
+async fn a_lost_pod_means_a_new_run(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let lost = work.until_running(|job| *job == Job::Plan).await;
+    work.seen.remove(&lost);
+    assert!(matches!(work.step().await, Step::End(run, Outcome::Broken(_)) if run == lost));
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn a_paused_product_starts_nothing_until_it_goes_on(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let person = Caller::Web(work.ada);
+    let set = async |is_paused| pause(&pool, person, &work.product.name, is_paused, "Look").await;
+    set(true).await.unwrap();
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    set(false).await.unwrap();
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn only_one_issue_lands_in_a_repo_at_a_time(pool: PgPool) {
+    let mut first = Work::new(pool.clone()).await;
+    let issue = first.another_issue().await;
+    let is_landing = |step: &Step| matches!(step, Step::Start(Job::Land(_)));
+    first.run_until(is_landing).await;
+
+    let mut second = Work::new(pool).await;
+    second.issue = issue;
+    second
+        .run_until(|step| *step == Step::Advance(IssueState::Ship))
+        .await;
+    while second.step().await != Step::Wait {}
+    assert_eq!(second.step().await, Step::Wait);
+
+    first.run_until(|step| *step == CLOSED).await;
+    second.main = first.main.clone();
+    second.run_until(|step| *step == CLOSED).await;
+}
+
+#[sqlx::test]
+async fn an_issue_can_be_dropped_until_it_lands(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let person = Caller::Web(work.ada);
+    let agent = Caller::Geo(work.ada);
+    drop(&pool, &work.product, agent, work.issue, "No use")
+        .await
+        .unwrap_err();
+    drop(&pool, &work.product, person, work.issue, "No use")
+        .await
+        .unwrap();
+    assert_eq!(work.seen[&run], Seen::Running);
+    assert_eq!(work.step().await, Step::End(run, Outcome::Stopped));
+    assert_eq!(work.step().await, Step::Remove(run));
+
+    work.issue = work.another_issue().await;
+    work.run_until(|step| matches!(step, Step::Start(Job::Land(_))))
+        .await;
+    drop(&pool, &work.product, person, work.issue, "No use")
+        .await
+        .unwrap_err();
+}

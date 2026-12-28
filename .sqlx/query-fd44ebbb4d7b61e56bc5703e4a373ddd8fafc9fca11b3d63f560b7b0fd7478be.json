@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update run set status = 'ended', ended_at = clock_timestamp(), outcome = $2, cause = $3,\n            output = $4, landed_commit = $5, report = $6, summary = $7, model_answered = $8,\n            cost_micro_usd = $9\n        where id = $1 and status <> 'ended'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "outcome",
+            "kind": {
+              "Enum": [
+                "passed",
+                "failed",
+                "wrong_check",
+                "broken",
+                "stopped"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "cause",
+            "kind": {
+              "Enum": [
+                "lost",
+                "timed_out",
+                "refused",
+                "unusable"
+              ]
+            }
+          }
+        },
+        "Jsonb",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd44ebbb4d7b61e56bc5703e4a373ddd8fafc9fca11b3d63f560b7b0fd7478be"
+}

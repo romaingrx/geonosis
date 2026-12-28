@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select repo as \"repo!\" from run\n        where job = 'land' and status <> 'ended' and issue_id <> $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "repo!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "repo"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "04849964010802d305722a71e090f7ab497db7d90a379041da3c7c4dfa28314b"
+}

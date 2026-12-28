@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set state = $3 where id = $1 and state = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "issue_state",
+            "kind": {
+              "Enum": [
+                "plan",
+                "build",
+                "prove",
+                "ship",
+                "closed"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "issue_state",
+            "kind": {
+              "Enum": [
+                "plan",
+                "build",
+                "prove",
+                "ship",
+                "closed"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "968ef794fd4b0fc72f9b9c54ee1e7234d6e709d783cf6ee0141eadfcdecffd2d"
+}

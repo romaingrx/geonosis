@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select blocker_id as \"id: KeyColumn\" from issue_blocker\n        join issue on issue.id = blocker_id\n        where issue_id = $1 and state <> 'closed'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue_blocker",
+            "name": "blocker_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "66d050256da64d864baa29c94e1afa0ee160e7e8aaf0444f8fb7bb1c24fe2fcd"
+}

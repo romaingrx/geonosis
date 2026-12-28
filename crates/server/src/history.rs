@@ -48,6 +48,16 @@ pub enum Saved {
     Before,
 }
 
+/// For a write to a row that was read under a lock. When it changes nothing, the change
+/// must not be saved.
+pub(crate) const fn changed(is_changed: bool) -> sqlx::Result<()> {
+    if is_changed {
+        Ok(())
+    } else {
+        Err(sqlx::Error::RowNotFound)
+    }
+}
+
 impl Change {
     /// # Errors
     ///
