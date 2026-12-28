@@ -34,9 +34,7 @@ pub(crate) async fn until_a_query_waits(pool: &PgPool) {
         .unwrap()
         {}
     };
-    timeout(Duration::from_secs(10), waiting)
-        .await
-        .expect("no query waits");
+    timeout(Duration::from_secs(10), waiting).await.unwrap();
 }
 
 #[sqlx::test]
