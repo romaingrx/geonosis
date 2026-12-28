@@ -5,6 +5,7 @@ import {
 	useLayoutEffect,
 	useRef,
 } from "react";
+import { TEXT_FIELDS } from "../../lib/key-target";
 import { isOwnEvent } from "../../lib/own-event";
 import type { HighlightStore } from "./highlight-store";
 import {
@@ -31,7 +32,7 @@ export interface HighlightCursor {
 	step: (from: string | undefined, step: HighlightStep) => string | undefined;
 	/** Pointer or focus: highlight the item. The focus moves along only
 	 *  when it is already in the list, so `Enter` opens the item the user
-	 *  sees. */
+	 *  sees. A text field in the list keeps the focus. */
 	highlight: (id: string) => void;
 	/** Focus the highlighted item and scroll it into view. `false` when
 	 *  no item is highlighted or the list does not show it. */
@@ -123,7 +124,8 @@ export function useHighlightCursor(
 		store.setState({ id });
 		const container = containerRef.current;
 		const active = document.activeElement;
-		if (!container?.contains(active)) return;
+		if (active === null || !container?.contains(active)) return;
+		if (active.closest(TEXT_FIELDS) !== null) return;
 		const item = findItem(container, id);
 		if (item && !item.contains(active)) focusItem(item);
 	};

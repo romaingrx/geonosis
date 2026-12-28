@@ -137,3 +137,33 @@ describe("the selection of a rendered list", () => {
 		expect(selected()).toHaveTextContent("a,b,c,d");
 	});
 });
+
+describe("the pointer over a list", () => {
+	it("moves the focus from one row link to the row under it", async () => {
+		const user = userEvent.setup();
+		render(<Probe data={ROWS} />);
+		rowLink("a").focus();
+
+		await user.pointer({
+			target: rowLink("b"),
+			coords: { clientX: 5, clientY: 5 },
+		});
+
+		expect(rowLink("b")).toHaveFocus();
+	});
+
+	it("leaves the focus in a text field of another row", async () => {
+		const user = userEvent.setup();
+		render(<Probe data={ROWS} />);
+		const note = screen.getByRole("textbox", { name: "Note of A" });
+		await user.click(note);
+
+		await user.pointer({
+			target: rowLink("b"),
+			coords: { clientX: 5, clientY: 5 },
+		});
+
+		expect(getRow("b")).toHaveAttribute("data-state", "highlighted");
+		expect(note).toHaveFocus();
+	});
+});
