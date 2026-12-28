@@ -1,4 +1,7 @@
-use kernel::actors::Caller;
+use kernel::{
+    actors::{By, Caller},
+    ids::RunId,
+};
 use sqlx::PgPool;
 
 use crate::history::Change;
@@ -29,5 +32,11 @@ impl Context {
     /// Begins a change that the caller makes.
     pub(crate) async fn begin(&self) -> sqlx::Result<Change> {
         Change::begin(&self.pool, self.caller.into()).await
+    }
+
+    /// Begins a change that is the work of this run, also when `geo` sends it. The caller
+    /// must hold the run.
+    pub(crate) async fn begin_for(&self, run: RunId) -> sqlx::Result<Change> {
+        Change::begin(&self.pool, By::Run(run)).await
     }
 }

@@ -93,7 +93,7 @@ impl Claims {
         now: Moment,
     ) -> Result<(), ClaimError> {
         let person = self.0.caller().local().ok_or(ClaimError::NotLocal)?;
-        let mut change = self.0.begin().await?;
+        let mut change = self.0.begin_for(claim).await?;
         let db = change.connection();
         let until = now.plus(LIFETIME);
         let renewed = runs::renew(db, &product.name, claim, person, now, until)

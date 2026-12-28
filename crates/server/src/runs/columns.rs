@@ -77,7 +77,7 @@ pub(super) struct Row {
     pub(super) job: JobColumn,
     pub(super) input: Value,
     pub(super) place: PlaceColumn,
-    pub(super) person_id: Option<KeyColumn>,
+    pub(super) person_id: KeyColumn,
     pub(super) status: StatusColumn,
     pub(super) outcome: Option<OutcomeColumn>,
     pub(super) cause: Option<CauseColumn>,
@@ -272,10 +272,7 @@ impl Row {
             place: match self.place {
                 PlaceColumn::Pod => Place::Pod,
                 PlaceColumn::Core => Place::Core,
-                PlaceColumn::Local => {
-                    let owner = self.person_id.ok_or("a local run has no owner")?;
-                    Place::Local(PersonId::from(owner))
-                }
+                PlaceColumn::Local => Place::Local(PersonId::from(self.person_id)),
             },
             status: match self.status {
                 StatusColumn::Asked => Status::Asked,

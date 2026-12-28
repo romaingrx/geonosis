@@ -1,6 +1,6 @@
 use kernel::{
-    actors::{Actor, Caller, CannotAnswer},
-    ids::{PersonId, RunId},
+    actors::{Actor, By, Caller, CannotAnswer},
+    ids::{AppId, PersonId, RunId},
 };
 
 const ADA: PersonId = PersonId::new(1);
@@ -27,6 +27,12 @@ fn a_run_has_no_person_and_only_geo_is_on_their_machine() {
 
 #[test]
 fn the_history_tells_a_person_from_their_agent() {
-    assert_eq!(Actor::from(Caller::Web(ADA)), Actor::Person(ADA));
-    assert_eq!(Actor::from(Caller::Geo(ADA)), Actor::Geo(ADA));
+    assert_eq!(By::from(Caller::Web(ADA)), By::Own(Actor::Person(ADA)));
+    let agent = By::For {
+        app: AppId::GEO,
+        person: ADA,
+    };
+    assert_eq!(By::from(Caller::Geo(ADA)), agent);
+    let run = RunId::new(1);
+    assert_eq!(By::from(Caller::Run(run)), By::Run(run));
 }
