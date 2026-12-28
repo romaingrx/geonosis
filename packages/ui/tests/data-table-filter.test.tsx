@@ -700,6 +700,17 @@ describe("ActiveFilters — Clear in the panel of a value", () => {
 			input: "exact value",
 			clear: "Clear",
 		},
+		{
+			field: { kind: "range", key: "weight", label: "Weight" },
+			entry: {
+				kind: "range",
+				key: "weight",
+				operator: "between",
+				value: { min: 1, max: null },
+			},
+			input: "no lower bound",
+			clear: "Clear",
+		},
 	] satisfies {
 		field: UiFilterField;
 		entry: FilterState;

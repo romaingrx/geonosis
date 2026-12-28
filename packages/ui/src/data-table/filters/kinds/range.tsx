@@ -158,6 +158,8 @@ function RangePanel({
 					type="button"
 					variant="ghost"
 					size="xs"
+					// The press must not blur the input, because a blur applies the draft.
+					onMouseDown={(event) => event.preventDefault()}
 					onClick={() => {
 						setCommitted(rangeKey(EMPTY_VALUE));
 						setDraft(valueToDraft(EMPTY_VALUE));
