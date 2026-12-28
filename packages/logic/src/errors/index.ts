@@ -8,17 +8,12 @@ export {
 export { ApiError, HttpError, NetworkError, type RequestError } from "./errors";
 export {
 	isApiError,
-	isAuthenticationError,
-	isConflictError,
-	isExternalServiceError,
 	isHttpError,
+	isInvalidError,
 	isNetworkError,
 	isNotFoundError,
-	isPermissionError,
 	isRejectedRequest,
 	isRequestError,
 	isServerError,
-	isServiceUnavailableError,
 	isTransientError,
-	isValidationError,
 } from "./guards";

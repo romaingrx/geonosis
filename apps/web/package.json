@@ -1,0 +1,45 @@
+{
+	"name": "@geonosis/web",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": [
+		"**/*.css"
+	],
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@geonosis/api": "workspace:*",
+		"@geonosis/i18n": "workspace:*",
+		"@geonosis/logic": "workspace:*",
+		"@geonosis/ui": "workspace:*",
+		"@lingui/core": "catalog:",
+		"@lingui/react": "catalog:",
+		"@tanstack/react-query": "catalog:",
+		"@tanstack/react-router": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@tailwindcss/vite": "catalog:",
+		"@tanstack/router-plugin": "catalog:",
+		"@testing-library/jest-dom": "catalog:",
+		"@testing-library/react": "catalog:",
+		"@testing-library/user-event": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"@vitejs/plugin-react": "catalog:",
+		"axe-core": "catalog:",
+		"jsdom": "catalog:",
+		"msw": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

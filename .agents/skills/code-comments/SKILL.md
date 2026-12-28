@@ -35,7 +35,7 @@ These comments need historical context because that context is part of their pur
 Doc comments on types in `crates/api` and on routes with a `utoipa` attribute feed the generated OpenAPI contract.
 They describe product behavior for an API consumer.
 Use Markdown and clear endpoint behavior. Avoid Rust module names and unexplained implementation details.
-Generate the contract again after changing them and include the generated changes.
+Run `just generate` after changing them and include the generated changes.
 
 The `# Errors` section that Clippy asks for says when a public function fails, not how.
 

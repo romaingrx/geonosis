@@ -5,14 +5,21 @@
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
+		"./client": "./src/generated/client/index.ts",
 		"./client-config": "./client-config.ts",
+		"./contract": "./src/generated/contract.gen.ts",
+		"./msw": "./src/generated/msw.gen.ts",
+		"./sdk": "./src/generated/sdk.gen.ts",
 		"./testing": "./src/testing/index.ts",
-		"./testing/node": "./src/testing/node.ts"
+		"./testing/node": "./src/testing/node.ts",
+		"./types": "./src/generated/types.gen.ts",
+		"./zod": "./src/generated/zod.gen.ts"
 	},
 	"files": [
 		"src"
 	],
 	"scripts": {
+		"generate": "openapi-ts",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},
@@ -29,7 +36,7 @@
 		"@geonosis/vitest-config": "workspace:*",
 		"@types/node": "^26.6.12",
 		"@typescript/native": "catalog:",
-		"msw": "^3.0.13",
+		"msw": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",
 		"zod": "catalog:"

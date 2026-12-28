@@ -1,2 +1,2 @@
-export { apiError, validationError } from "./errors";
+export { apiError } from "./errors";
 export { createTestQueryClient } from "./query-client";

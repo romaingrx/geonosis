@@ -17,12 +17,6 @@ function answer<TData>(
 	});
 }
 
-const VALIDATION = {
-	type: "validation_error",
-	code: "invalid",
-	message: "Validation failed.",
-};
-
 describe("unwrapSdk", () => {
 	it("gives the data of a success", async () => {
 		await expect(
@@ -35,30 +29,20 @@ describe("unwrapSdk", () => {
 		await expect(unwrapSdk(answer(200, {}))).rejects.toBeInstanceOf(HttpError);
 	});
 
-	it.each([
-		{ type: "not_found_error", code: "not_found", message: "Gone." },
-		{ ...VALIDATION, errors: [] },
-		{
-			...VALIDATION,
-			errors: [{ code: "blank", message: "Name it.", param: "title" }],
-		},
-	])("throws an ApiError for a declared body %o", async (body) => {
-		const error: unknown = await unwrapSdk(answer(400, { error: body })).catch(
+	it("throws an ApiError for a declared body", async () => {
+		const body = { code: "issue_not_found", message: "Gone." };
+		const error: unknown = await unwrapSdk(answer(404, { error: body })).catch(
 			(thrown: unknown) => thrown,
 		);
 		expect(error).toBeInstanceOf(ApiError);
-		expect(error).toMatchObject({ status: 400, body, message: body.message });
+		expect(error).toMatchObject({ status: 404, body, message: "Gone." });
 	});
 
 	it.each([
 		"<!doctype html>",
 		null,
-		{ type: "unknown_error", code: "x", message: "x" },
-		{ type: "toString", code: "x", message: "x" },
-		{ type: "conflict_error", code: "x" },
-		VALIDATION,
-		{ ...VALIDATION, errors: [null] },
-		{ ...VALIDATION, errors: [{ code: "blank" }] },
+		{ code: "unknown_code", message: "x" },
+		{ code: "internal" },
 	])("throws an HttpError for an undeclared body %o", async (body) => {
 		await expect(unwrapSdk(answer(502, { error: body }))).rejects.toMatchObject(
 			{ name: "HttpError", status: 502, body },

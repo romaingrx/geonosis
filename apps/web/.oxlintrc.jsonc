@@ -1,0 +1,22 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"extends": ["../../.oxlintrc.jsonc"],
+	"rules": {
+		"no-restricted-imports": [
+			"error",
+			{
+				"paths": [
+					{
+						"name": "lucide-react",
+						"message": "Import icons from @geonosis/ui/icons instead.",
+					},
+					{
+						"name": "@geonosis/api/sdk",
+						"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+					},
+				],
+			},
+		],
+	},
+	"ignorePatterns": ["src/routeTree.gen.ts"],
+}

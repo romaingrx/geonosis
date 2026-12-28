@@ -42,9 +42,9 @@ tester.run("no-on-mutate", rule("no-on-mutate"), {
 	],
 });
 
-tester.run("no-inline-error-type", rule("no-inline-error-type"), {
+tester.run("no-inline-error-code", rule("no-inline-error-code"), {
 	valid: [
-		"if (isValidationError(err)) show(err);",
+		"if (isInvalidError(err)) show(err);",
 		'if (event.type === "click") run();',
 		'if (response.body === "ok") run();',
 		"switch (event.type) { default: run(); }",
@@ -52,73 +52,73 @@ tester.run("no-inline-error-type", rule("no-inline-error-type"), {
 		"const { type } = event;",
 		"const { body: { status } } = err;",
 		"const { body } = err;",
-		"const kind = err.body[type];",
+		"const kind = err.body[code];",
 		"({ status } = err.body);",
 	],
 	invalid: [
 		{
 			name: "a strict equality",
-			code: 'if (err.body.type === "validation_error") show(err);',
+			code: 'if (err.body.code === "invalid_title") show(err);',
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a strict inequality with the member on the right",
-			code: 'if ("conflict_error" !== err.body.type) return;',
+			code: 'if ("internal" !== err.body.code) return;',
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "an optional chain",
-			code: 'const missing = error?.body?.type === "not_found_error";',
+			code: 'const missing = error?.body?.code === "issue_not_found";',
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
-			name: "a switch on the error type",
-			code: 'switch (err.body.type) { case "conflict_error": retry(); }',
+			name: "a switch on the error code",
+			code: 'switch (err.body.code) { case "internal": retry(); }',
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a read into a variable",
-			code: "const kind = err.body.type;",
+			code: "const kind = err.body.code;",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a read as an argument",
-			code: "track(error.body.type);",
+			code: "track(error.body.code);",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a read through a string key",
-			code: 'const kind = err.body["type"];',
+			code: 'const kind = err.body["code"];',
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
-			name: "a destructured error type",
-			code: "const { type } = err.body;",
+			name: "a destructured error code",
+			code: "const { code } = err.body;",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
-			name: "a destructured error type with a new name",
-			code: "const { type: kind, status } = error?.body;",
+			name: "a destructured error code with a new name",
+			code: "const { code: kind, status } = error?.body;",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a nested destructure of the body",
-			code: "const { body: { type } } = err;",
+			code: "const { body: { code } } = err;",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a nested destructure of the body with a default",
-			code: "function show({ body: { type } = {} }) { return type; }",
+			code: "function show({ body: { code } = {} }) { return code; }",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a destructuring assignment",
-			code: "let type; ({ type } = err.body);",
+			code: "let code; ({ code } = err.body);",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 		{
 			name: "a destructured parameter with the body as its default",
-			code: "function show({ type } = err.body) { return type; }",
+			code: "function show({ code } = err.body) { return code; }",
 			errors: [{ message: /Use a guard of @geonosis\/logic\/errors/ }],
 		},
 	],
