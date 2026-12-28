@@ -5,8 +5,7 @@ description: Writes Rust for the Geonosis crates, covering where code goes, erro
 
 # Rust
 
-The lints in `Cargo.toml` and `clippy.toml` already refuse `unwrap`, `panic`,
-`as`, indexing, wildcard matches and `mod.rs`. Fix the cause. An exception needs
+When a lint refuses your code, fix the cause. An exception needs
 `#[expect(lint, reason = "...")]` on the smallest item.
 
 ## Where code goes
@@ -20,7 +19,7 @@ The lints in `Cargo.toml` and `clippy.toml` already refuse `unwrap`, `panic`,
 | SQL | `crates/server/src/<subject>/store.rs` |
 | A command | `crates/geo/src/<subject>.rs`, started from `main.rs` |
 
-Copy `issues`. A subject without a decision or a write needs no `service.rs`.
+A subject without a decision or a write needs no `service.rs`.
 
 A kernel type never goes over HTTP. The server turns it into the API type with
 one exhaustive `match`. API types use `deny_unknown_fields`.
@@ -58,9 +57,8 @@ Write a trait only when two versions exist.
 
 ## Tests
 
-- Tests live in `crates/<crate>/tests/it/`, as modules of `main.rs`. Never in
-  `src/`.
-- Use only public functions. Do not make a function public for a test.
+- Tests are modules of `crates/<crate>/tests/it/main.rs`.
+- Do not make a function public for a test.
 - Test an endpoint through `server::app()`, and store code against a real
   Postgres.
 - Name a test after the behavior: `an_unknown_issue_is_not_found`.

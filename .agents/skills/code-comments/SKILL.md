@@ -5,7 +5,7 @@ description: Writes and reviews code comments and published API text. Use for co
 
 # Code comments
 
-Write the code first. Add a comment only when the code cannot explain the reason.
+Write the code first.
 A comment must add information beyond the name and signature.
 
 ## Useful reasons
@@ -35,7 +35,7 @@ These comments need historical context because that context is part of their pur
 Doc comments on types in `crates/api` and on routes with a `utoipa` attribute feed the generated OpenAPI contract.
 They describe product behavior for an API consumer.
 Use Markdown and clear endpoint behavior. Avoid Rust module names and unexplained implementation details.
-Run `just generate` after changing them and include the generated changes.
+Generate the contract again after changing them and include the generated changes.
 
 The `# Errors` section that Clippy asks for says when a public function fails, not how.
 
