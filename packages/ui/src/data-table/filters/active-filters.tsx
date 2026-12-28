@@ -1,10 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
-import {
-	type ComponentProps,
-	forwardRef,
-	type ReactNode,
-	useState,
-} from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import {
 	ActionMenu,
 	ActionMenuContent,
@@ -333,29 +328,23 @@ function ActivePill({
 }
 
 /**
- * A single pill segment button. Spreads all props + forwards ref so a
- * popover or menu trigger `render` can merge its own handlers / ref /
- * `aria-expanded` through — required for the per-segment popups to
- * receive their trigger wiring.
+ * A single pill segment button. It spreads all props, the ref too, so the
+ * `render` of a popover or menu trigger can add its handlers, its ref and
+ * `aria-expanded`.
  */
-const PillSegment = forwardRef<HTMLButtonElement, ComponentProps<"button">>(
-	function PillSegment({ className, children, ...props }, ref) {
-		return (
-			<button
-				type="button"
-				ref={ref}
-				className={cn(
-					textVariants({ size: "caption" }),
-					"inline-flex min-w-0 items-center gap-1 px-2 transition-colors hover:bg-muted",
-					className,
-				)}
-				{...props}
-			>
-				{children}
-			</button>
-		);
-	},
-);
+function PillSegment({ className, ...props }: ComponentProps<"button">) {
+	return (
+		<button
+			type="button"
+			className={cn(
+				textVariants({ size: "caption" }),
+				"inline-flex min-w-0 items-center gap-1 px-2 transition-colors hover:bg-muted",
+				className,
+			)}
+			{...props}
+		/>
+	);
+}
 
 /**
  * 1px vertical divider between pill segments. Implemented as a plain

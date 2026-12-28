@@ -52,7 +52,9 @@ function Probe({ data }: { data: Row[] | undefined }) {
 	});
 	return (
 		<>
-			<output aria-label="Selected">{[...selected].toSorted().join()}</output>
+			<output aria-label="Selected">
+				{[...selected].toSorted().join(",")}
+			</output>
 			<output aria-label="Steps">
 				{`previous: ${String(canStep.previous)}, next: ${String(canStep.next)}`}
 			</output>

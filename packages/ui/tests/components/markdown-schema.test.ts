@@ -43,7 +43,7 @@ function letters(doc: JSONContent): string[] {
 		const marks = (node.marks ?? []).map(({ type }) => type).toSorted();
 		return Array.from(
 			(node.text ?? "").replaceAll(" ", ""),
-			(letter) => letter + marks.join(),
+			(letter) => letter + marks.join(","),
 		);
 	});
 }

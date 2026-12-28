@@ -53,7 +53,7 @@ describe("SidebarMenuButton — badge surfaces", () => {
 		renderButton({ open: true });
 
 		const button = screen.getByRole("button", { name: /Runs/ });
-		const directSpans = Array.from(button.children).filter(
+		const directSpans = [...button.children].filter(
 			(el): el is HTMLSpanElement => el.tagName === "SPAN",
 		);
 		const lastSpan = directSpans.at(-1);

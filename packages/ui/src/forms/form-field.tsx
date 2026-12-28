@@ -1,8 +1,8 @@
 import { Field } from "@base-ui/react/field";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { useRender } from "@base-ui/react/use-render";
 import {
 	type ComponentProps,
-	cloneElement,
 	createContext,
 	type ReactElement,
 	type ReactNode,
@@ -171,11 +171,19 @@ export type FormControlSlotProps = Pick<
 	"id" | "aria-labelledby" | "aria-describedby" | "aria-invalid"
 >;
 
+function ControlSlot({
+	render,
+	...props
+}: FormControlSlotProps & { render: ReactElement<FormControlSlotProps> }) {
+	return useRender({ render, props });
+}
+
 /**
  * Gives the child the field's id, label, description, and error ids. Only
  * these props reach it: the input handlers of `Field.Control` break a custom
  * control such as a picker. A Base UI control, such as the OTP field, merges
- * them with the ids it reads from the field.
+ * them with the ids it reads from the field. A prop that the child sets
+ * itself wins over the one of the field.
  */
 export function FieldControl({
 	children,
@@ -184,14 +192,15 @@ export function FieldControl({
 }) {
 	return (
 		<Field.Control
-			render={(props) =>
-				cloneElement(children, {
-					id: props.id,
-					"aria-labelledby": props["aria-labelledby"],
-					"aria-describedby": props["aria-describedby"],
-					...(props["aria-invalid"] && { "aria-invalid": true }),
-				})
-			}
+			render={(props) => (
+				<ControlSlot
+					render={children}
+					id={props.id}
+					aria-labelledby={props["aria-labelledby"]}
+					aria-describedby={props["aria-describedby"]}
+					{...(props["aria-invalid"] && { "aria-invalid": true })}
+				/>
+			)}
 		/>
 	);
 }

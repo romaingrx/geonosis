@@ -276,10 +276,10 @@ function assertStableMetadata(
 			`The number of registered commands changed from ${first.length} to ${commands.length}. Gate a command with \`enabled\`, not by leaving it out.`,
 		);
 	}
-	commands.forEach((command, index) => {
+	for (const [index, command] of commands.entries()) {
 		const before = first[index];
 		// A new id registers again, with its own metadata.
-		if (before?.id !== command.id) return;
+		if (before?.id !== command.id) continue;
 		if (
 			serializeShortcuts(before.shortcuts) !==
 			serializeShortcuts(command.shortcuts)
@@ -291,5 +291,5 @@ function assertStableMetadata(
 				throw new CommandMetadataDriftError(command.id, field);
 			}
 		}
-	});
+	}
 }

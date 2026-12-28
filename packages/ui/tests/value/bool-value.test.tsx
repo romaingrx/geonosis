@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("BoolValue", () => {
 	it("renders ✓ for true", () => {
-		const { container } = render(<BoolValue value={true} />);
+		const { container } = render(<BoolValue value />);
 		expect(container).toHaveTextContent("✓");
 	});
 

@@ -45,6 +45,7 @@ export function EntityListRows({
 			{children}
 		</ul>
 	);
+	// oxlint-disable-next-line react/no-react-children -- the count of the rows decides about the scroll box before the first paint.
 	if (maxRows === undefined || Children.toArray(children).length <= maxRows) {
 		return list;
 	}

@@ -71,7 +71,7 @@ describe("InlineEdit", () => {
 		const user = userEvent.setup();
 		const refusals: (() => void)[] = [];
 		const onSave = () =>
-			new Promise<void>((_, reject) => {
+			new Promise<void>((_resolve, reject) => {
 				refusals.push(() => reject(new Error("Too long")));
 			});
 		render(

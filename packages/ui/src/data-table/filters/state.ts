@@ -55,7 +55,7 @@ export function upsertFilterState(
 	}
 	const index = state.findIndex((s) => s.key === next.key);
 	if (index === -1) return [...state, next];
-	const replaced = state.slice();
+	const replaced = [...state];
 	replaced[index] = next;
 	return replaced;
 }

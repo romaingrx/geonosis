@@ -1420,8 +1420,8 @@ describe("MultiOption — render slot + async search", () => {
 		expect(screen.getByTestId("row-u2")).toBeInTheDocument();
 
 		// Debounced upstream search receives the value.
-		await new Promise((r) => {
-			setTimeout(r, 350);
+		await new Promise((resolve) => {
+			setTimeout(resolve, 350);
 		});
 		expect(searches.some((s) => s === "zzz")).toBe(true);
 	});

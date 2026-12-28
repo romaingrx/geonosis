@@ -18,6 +18,7 @@ const handler: ContractPlugin["Handler"] = ({ plugin }) => {
 		response?: ReturnType<typeof $>;
 		errors: Record<string, ReturnType<typeof $>>;
 	}> = [];
+	// oxlint-disable-next-line unicorn/no-array-for-each -- this is a method of the plugin, not of an array.
 	plugin.forEach("operation", ({ operation }) => {
 		const ref =
 			operation.body?.type === "json" ? operation.body.schema.$ref : undefined;

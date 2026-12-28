@@ -85,9 +85,7 @@ const UrlOverlayContext = createContext(false);
  *  not reach the overlays inside the content of that overlay. */
 export function UrlOverlay({ children }: { children: ReactNode }) {
 	return (
-		<UrlOverlayContext.Provider value={true}>
-			{children}
-		</UrlOverlayContext.Provider>
+		<UrlOverlayContext.Provider value>{children}</UrlOverlayContext.Provider>
 	);
 }
 

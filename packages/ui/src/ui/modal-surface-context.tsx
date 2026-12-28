@@ -14,7 +14,7 @@ export interface ModalSurfaceProviderProps {
 
 export function ModalSurfaceProvider({ children }: ModalSurfaceProviderProps) {
 	return (
-		<ModalSurfaceContext.Provider value={true}>
+		<ModalSurfaceContext.Provider value>
 			{children}
 		</ModalSurfaceContext.Provider>
 	);

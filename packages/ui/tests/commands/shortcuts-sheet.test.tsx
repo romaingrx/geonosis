@@ -206,7 +206,7 @@ describe("ShortcutsSheet — only actionable shortcuts", () => {
 		await openSheet();
 		expect(screen.queryByText("Toggleable")).toBeNull();
 
-		rerender(<App enabled={true} />);
+		rerender(<App enabled />);
 		expect(await screen.findByText("Toggleable")).toBeInTheDocument();
 
 		// Search filter still composes with the actionable filter.

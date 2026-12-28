@@ -1,4 +1,5 @@
 import { Text } from "../text";
+
 export interface ComboboxItemTextProps {
 	label: string;
 	description: string | null;

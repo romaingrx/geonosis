@@ -1,4 +1,4 @@
-const LETTER = /[\p{L}\p{N}]/u;
+const LETTERS = /[\p{L}\p{N}]/gu;
 
 /**
  * The two letters of a name: the first letter of its first two words, or
@@ -9,7 +9,7 @@ const LETTER = /[\p{L}\p{N}]/u;
 export function personInitials(name: string): string {
 	const words = name
 		.split(/\s+/)
-		.map((word) => Array.from(word).filter((char) => LETTER.test(char)))
+		.map((word) => word.match(LETTERS) ?? [])
 		.filter((letters) => letters.length > 0);
 	const [first, second] = words;
 	if (first === undefined) return "";

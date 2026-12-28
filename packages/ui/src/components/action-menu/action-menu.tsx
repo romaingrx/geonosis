@@ -177,6 +177,7 @@ export function ActionMenu<Payload = unknown>(props: ActionMenuProps<Payload>) {
 }
 
 function hasActionableContent(children: ReactNode): boolean {
+	// oxlint-disable-next-line react/no-react-children -- the menu hides its button when no child is an action.
 	const contentNode = Children.toArray(children).find(
 		(child): child is ReactElement<PropsWithChildren> =>
 			isValidElement<PropsWithChildren>(child) &&
@@ -194,6 +195,7 @@ function hasActionableContent(children: ReactNode): boolean {
  * Those wrappers should return `null` when they have no items.
  */
 export function hasMenuItems(node: ReactNode): boolean {
+	// oxlint-disable-next-line react/no-react-children -- the menu hides its button when no child is an action.
 	return Children.toArray(node).some((child) => {
 		if (!isValidElement<PropsWithChildren>(child)) return false;
 		const type = child.type;

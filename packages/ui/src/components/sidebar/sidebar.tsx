@@ -49,7 +49,7 @@ const SIDEBAR_RAIL_CAP = `calc(${SIDEBAR_INSET_GAP} + ${SIDEBAR_INSET_RADIUS})`;
 /** Inset / floating variants: the length of the fade at each rail line end. */
 const SIDEBAR_RAIL_FADE = "1.5rem";
 
-type SidebarContextProps = {
+interface SidebarContextProps {
 	state: "expanded" | "collapsed";
 	open: boolean;
 	setOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
@@ -63,7 +63,7 @@ type SidebarContextProps = {
 	/** True while the user is actively dragging the rail. */
 	isDraggingRail: boolean;
 	setIsDraggingRail: (isDragging: boolean) => void;
-};
+}
 
 /** The side of the sidebar that holds the component. */
 const SidebarSideContext = React.createContext<"left" | "right">("left");
@@ -391,6 +391,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 			<TooltipTrigger
 				render={
 					<button
+						type="button"
 						data-sidebar="rail"
 						data-slot="sidebar-rail"
 						aria-label={t`Toggle sidebar`}

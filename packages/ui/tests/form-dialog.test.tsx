@@ -139,7 +139,7 @@ function Probe({
 	expose?.(form);
 	return (
 		<FormDialog<FormValues>
-			open={true}
+			open
 			onOpenChange={onOpenChange}
 			title="Edit run"
 			form={form}
@@ -408,7 +408,7 @@ describe("FormDialog", () => {
 		const onOpenChange = vi.fn();
 		render(
 			<Host>
-				<Probe onOpenChange={onOpenChange} pending={true} />
+				<Probe onOpenChange={onOpenChange} pending />
 			</Host>,
 		);
 
@@ -495,7 +495,7 @@ function NestedProbe({
 	const inner = useForm<FormValues>({ defaultValues: { name: "" } });
 	return (
 		<FormDialog<FormValues>
-			open={true}
+			open
 			onOpenChange={() => undefined}
 			title="Edit issue"
 			form={outer}
@@ -503,7 +503,7 @@ function NestedProbe({
 			submitLabel="Save"
 		>
 			<FormDialog<FormValues>
-				open={true}
+				open
 				onOpenChange={() => undefined}
 				title="New contact"
 				form={inner}
