@@ -9,16 +9,15 @@ refused=$(pnpm --recursive licenses list --json | jq --raw-output '
    "(MIT OR CC0-1.0)", "(BSD-3-Clause AND Apache-2.0)"] as $allowed
   # Its LICENSE file is the BSD-3-Clause text.
   | ["css-mediaquery"] as $reviewed
-  # A person has not accepted these yet. This one is a list of names, which only the Pulumi
-  # programs load.
-  | ["spdx-exceptions: CC-BY-3.0"] as $waiting
+  # Accepted with this license only. This one is a list of names, which only the Pulumi programs load.
+  | ["spdx-exceptions: CC-BY-3.0"] as $accepted
   | to_entries[]
   | .key as $license
   | select($allowed | index($license) | not)
   | .value[]
   | select(.name as $name | $reviewed | index($name) | not)
   | "\(.name): \($license)"
-  | select(. as $package | $waiting | index($package) | not)
+  | select(. as $package | $accepted | index($package) | not)
 ')
 
 if [[ -n $refused ]]; then
