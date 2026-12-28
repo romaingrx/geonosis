@@ -17,7 +17,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | What core does next | `crates/kernel/src/steps/` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
-| A decision or a write | `crates/server/src/<subject>/service.rs` |
+| A decision or a write | `crates/server/src/<subject>/service.rs`, as a method of its service |
 | The stored model and its facts | `crates/server/src/<subject>.rs` |
 | All SQL of a subject | `crates/server/src/<subject>/store.rs` |
 | A conversion that several subjects need | `crates/server/src/wire.rs` |
@@ -25,7 +25,46 @@ When a lint refuses your code, fix the cause. An exception needs
 
 A subject without a decision or a write needs no `service.rs`. An endpoint for
 pods goes in `pod_subjects()`, never in `subjects()`. Both are in the same contract.
-Read the caller through `SignedIn`, which needs one implementation for each side.
+
+## Services
+
+A service is a struct around the `Context` of one request, which holds the pool and
+the caller. A route asks for it with `Depends`, as in FastAPI:
+
+```rust
+pub struct Issues(Context);
+
+impl From<Context> for Issues {
+    fn from(context: Context) -> Self {
+        Self(context)
+    }
+}
+
+async fn create_issue(
+    Depends(issues): Depends<Issues>,
+    Json(new): Json<NewIssue>,
+) -> Result<(StatusCode, Json<Issue>), Failure> {
+    let product = ProductName::parse(&new.product.0)?;
+    let title = Title::parse(&new.title)?;
+    let issue = issues.create(&product, &title).await?;
+    Ok((StatusCode::CREATED, Json(issue.into())))
+}
+```
+
+- Each listener says once, in `state.rs`, how a request becomes a `Context`. A route
+  of a listener without that does not compile. What all services need next joins
+  `Context`. What one route needs next is another extractor.
+- Core and the tests call the same methods, with `Context::new(pool, caller).into()`.
+- A service reads as a list of steps: ask the caller, `begin`, lock, decide, write,
+  record, save. Parsing, wording, facts and longer rules have their own places.
+- Parse at the edge into a type with a private field, such as `Title::parse`. A
+  service takes only such types, so it never checks a text again.
+- Give a value its own type, with a named constructor for each way to make it, such
+  as `Choice::yes()`. A column with text goes through `columns.rs`.
+- What a service does inside the change of another one is a function that takes the
+  connection and returns its `Entry`.
+
+## Contract
 
 A kernel type never goes over HTTP. The server turns it into the API type with
 one exhaustive `match`. API types use `deny_unknown_fields`, except `PageQuery` and
