@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists(\n            select from run\n            where id = $1 and status <> 'ended' and expires_at > now()\n        ) as \"is_at_work!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_at_work!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5655182388b1b3f460b11f9bb8803560b5ce4102152ab99511bd872d68e6948c"
+}

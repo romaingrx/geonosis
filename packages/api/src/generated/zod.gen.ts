@@ -67,6 +67,15 @@ export const zPageIssue = z.object({
     next: z.string().nullable()
 });
 
+export const zAllowModelCallHeaders = z.object({
+    'geonosis-run': z.uuid()
+});
+
+/**
+ * It may
+ */
+export const zAllowModelCallResponse = z.void();
+
 export const zListIssuesQuery = z.object({
     cursor: z.string().optional(),
     limit: z.int().gte(1).lte(100).optional()

@@ -10,6 +10,61 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/gateway/run": {
+      "post": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Say whether a run may call a model now. The gateway asks before each call.",
+        "operationId": "allow_model_call",
+        "parameters": [
+          {
+            "name": "geonosis-run",
+            "in": "header",
+            "description": "The run in the token",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It may"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues": {
       "get": {
         "tags": [
