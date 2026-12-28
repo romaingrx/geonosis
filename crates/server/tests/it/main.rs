@@ -19,6 +19,7 @@ mod maps;
 mod openapi;
 mod program;
 mod records;
+mod rights;
 mod run_tokens;
 mod runs;
 mod steps;

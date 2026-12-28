@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select issue_id as \"issue: KeyColumn\", person_id as \"person: KeyColumn\",\n            level_on(person_id, $2) as \"level: LevelColumn\"\n        from run where id = $1 and product = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "issue: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "issue_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "person: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "level: LevelColumn",
+        "type_info": {
+          "Custom": {
+            "name": "level",
+            "kind": {
+              "Enum": [
+                "member",
+                "admin"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "80a0780a506aeae42302b79c032c30eaeb5c29ef066c04d5f243f2f666bc830d"
+}

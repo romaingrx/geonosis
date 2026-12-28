@@ -1,5 +1,9 @@
 use kernel::{
-    actors::CannotAnswer, ids::DecisionId, products::ProductName, reasons::Reason, steps::Question,
+    ids::DecisionId,
+    products::ProductName,
+    reasons::Reason,
+    rights::{Denied, Permission},
+    steps::Question,
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -7,11 +11,11 @@ use thiserror::Error;
 use super::{
     Answered, Asked, Choice, NewAnswer,
     questions::NewQuestion,
-    store::{self, Open, SubjectColumn},
+    store::{self, SubjectColumn},
 };
 use crate::{
     context::Context,
-    history::{Entry, changed},
+    history::{AllowError, Entry, Target, changed},
     issues::{self, Saved},
 };
 
@@ -24,13 +28,19 @@ pub enum DecisionError {
     #[error("this decision does not exist")]
     NotFound,
     #[error(transparent)]
-    NotAllowed(#[from] CannotAnswer),
+    NotAllowed(#[from] Denied),
     #[error("this question was answered, or changed after you read it")]
     Outdated,
     #[error("`{0}` is not one of the options")]
     UnknownOption(Choice),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+}
+
+impl From<AllowError> for DecisionError {
+    fn from(error: AllowError) -> Self {
+        error.or_hidden(Denied::Hidden.into())
+    }
 }
 
 impl From<Context> for Decisions {
@@ -40,28 +50,40 @@ impl From<Context> for Decisions {
 }
 
 impl Decisions {
-    /// Saves the answer of a person. They can answer for the one who was asked, who may be
-    /// away.
+    /// Saves the answer of a person. An admin can answer for somebody who is away.
     ///
     /// # Errors
     ///
-    /// Returns an error when an agent could have sent the answer, or when it does not fit the
+    /// Returns an error when the caller may not answer this, or when it does not fit the
     /// question that is open now.
     pub async fn answer(
         &self,
         decision: DecisionId,
         answer: &NewAnswer,
     ) -> Result<(), DecisionError> {
-        let person = self.0.caller().answers()?;
         let mut change = self.0.begin().await?;
+        let asked = store::lock(change.connection(), decision)
+            .await?
+            .ok_or(DecisionError::NotFound)?;
+        let target = Target {
+            product: &asked.product,
+            issue: asked.issue,
+        };
+        let mut change = change
+            .allow(Permission::Answer, target)
+            .await
+            .map_err(|error| error.or_hidden(DecisionError::NotFound))?;
+        let person = change.person();
+        if asked.person.is_some_and(|asked| asked != person) {
+            change.require(Permission::AnswerForAnother)?;
+        }
+        asked.check(answer)?;
         let db = change.connection();
-        let open = lock(db, decision).await?;
-        open.check(answer)?;
         changed(store::answer(&mut *db, decision, person, &answer.choice, &answer.reason).await?)?;
-        if let (SubjectColumn::Question, Some(issue)) = (open.subject, open.issue) {
+        if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
             issues::forget_failures(db, issue).await?;
         }
-        let answered = Answered::entry(&open.product, open.subject, decision)?;
+        let answered = Answered::entry(&asked.product, asked.subject, decision)?;
         change.record(answered).save().await?;
         Ok(())
     }
@@ -70,7 +92,7 @@ impl Decisions {
     ///
     /// # Errors
     ///
-    /// Returns an error when an agent could have asked for it.
+    /// Returns an error when the caller may not do this.
     pub async fn pause(&self, product: &ProductName, reason: &Reason) -> Result<(), DecisionError> {
         self.answer_pause(product, &Choice::yes(), reason).await
     }
@@ -79,7 +101,7 @@ impl Decisions {
     ///
     /// # Errors
     ///
-    /// Returns an error when an agent could have asked for it.
+    /// Returns an error when the caller may not do this.
     pub async fn resume(
         &self,
         product: &ProductName,
@@ -94,9 +116,12 @@ impl Decisions {
         choice: &Choice,
         reason: &Reason,
     ) -> Result<(), DecisionError> {
-        let person = self.0.caller().answers()?;
         let question = NewQuestion::pause(product);
-        let mut change = self.0.begin().await?;
+        let change = self.0.begin().await?;
+        let mut change = change
+            .allow(Permission::Pause, Target::product(product))
+            .await?;
+        let person = change.person();
         let db = change.connection();
         let decision = store::insert(&mut *db, &question, person)
             .await?
@@ -128,19 +153,9 @@ pub(crate) async fn ask(
     Ok(entries)
 }
 
-async fn lock(db: &mut PgConnection, decision: DecisionId) -> Result<Open, DecisionError> {
-    if let Some(open) = store::lock(&mut *db, decision).await? {
-        Ok(open)
-    } else if store::exists(db, decision).await? {
-        Err(DecisionError::Outdated)
-    } else {
-        Err(DecisionError::NotFound)
-    }
-}
-
-impl Open {
+impl store::Asked {
     fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
-        if self.version != answer.version {
+        if !self.is_open || self.version != answer.version {
             Err(DecisionError::Outdated)
         } else if self.choices.contains(&answer.choice) {
             Ok(())

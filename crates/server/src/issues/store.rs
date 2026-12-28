@@ -14,6 +14,7 @@ use sqlx::{PgExecutor, types::Json};
 use super::Issue;
 use crate::{
     columns::{LoginColumn, ProductColumn, RepoColumn, TitleColumn},
+    context::Reader,
     keys::{Key as _, KeyColumn},
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
@@ -44,6 +45,7 @@ pub(super) struct Planned<'a> {
 
 pub(super) async fn find(
     db: impl PgExecutor<'_>,
+    reader: Reader,
     number: IssueNumber,
 ) -> sqlx::Result<Option<Issue>> {
     sqlx::query_as!(
@@ -55,8 +57,9 @@ pub(super) async fn find(
         from issue
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
-        where issue.number = $1"#,
+        where issue.number = $1 and level_on($2, issue.product) is not null"#,
         number.get(),
+        reader.person().uuid(),
     )
     .fetch_optional(db)
     .await
@@ -65,6 +68,7 @@ pub(super) async fn find(
 /// From new to old.
 pub(super) async fn list(
     db: impl PgExecutor<'_>,
+    reader: Reader,
     slice: &Slice<IssueNumber>,
 ) -> sqlx::Result<Vec<Issue>> {
     sqlx::query_as!(
@@ -76,11 +80,13 @@ pub(super) async fn list(
         from issue
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
-        where $1::integer is null or issue.number < $1
+        where ($1::integer is null or issue.number < $1)
+            and level_on($3, issue.product) is not null
         order by issue.number desc
         limit $2"#,
         slice.after.map(IssueNumber::get),
         slice.rows(),
+        reader.person().uuid(),
     )
     .fetch_all(db)
     .await

@@ -1,8 +1,15 @@
-use kernel::products::ProductName;
+use kernel::{
+    products::ProductName,
+    rights::{Denied, Permission},
+};
 use thiserror::Error;
 
 use super::{EditNumber, Goal, InvalidRevision, Words, store};
-use crate::{context::Context, numbers::GoalNumber};
+use crate::{
+    context::Context,
+    history::{AllowError, Target},
+    numbers::GoalNumber,
+};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -14,12 +21,18 @@ pub enum GoalError {
     NotFound(GoalNumber),
     #[error(transparent)]
     InvalidRevision(#[from] InvalidRevision),
-    #[error("a run cannot change a goal")]
-    NotAllowed,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
     #[error("the goal changed after you read it")]
     Outdated,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+}
+
+impl From<AllowError> for GoalError {
+    fn from(error: AllowError) -> Self {
+        error.or_hidden(Denied::Hidden.into())
+    }
 }
 
 impl From<Context> for Goals {
@@ -33,12 +46,15 @@ impl Goals {
     ///
     /// # Errors
     ///
-    /// Returns an error when the caller is a run or a revision is wrong.
+    /// Returns an error when the caller may not write goals here or a revision is wrong.
     pub async fn create(&self, product: &ProductName, words: &Words) -> Result<Goal, GoalError> {
-        let owner = self.0.caller().person().ok_or(GoalError::NotAllowed)?;
         EditNumber::FIRST.check(&[], &words.text().criteria, false)?;
 
-        let mut change = self.0.begin().await?;
+        let change = self.0.begin().await?;
+        let mut change = change
+            .allow(Permission::WriteGoal, Target::product(product))
+            .await?;
+        let owner = change.person();
         let goal = store::insert(change.connection(), product, owner, words).await?;
         change.record(goal.created()?).save().await?;
         Ok(goal)
@@ -57,14 +73,15 @@ impl Goals {
         read: EditNumber,
         words: Words,
     ) -> Result<Goal, GoalError> {
-        let caller = self.0.caller();
-        caller.person().ok_or(GoalError::NotAllowed)?;
-        let may_reword = caller.answers().is_ok();
-
         let mut change = self.0.begin().await?;
         let old = store::lock(change.connection(), number)
             .await?
             .ok_or(GoalError::NotFound(number))?;
+        let mut change = change
+            .allow(Permission::WriteGoal, Target::product(&old.product))
+            .await
+            .map_err(|error| error.or_hidden(GoalError::NotFound(number)))?;
+        let may_reword = change.require(Permission::RewordGoal).is_ok();
         if read != old.edit {
             return Err(GoalError::Outdated);
         }

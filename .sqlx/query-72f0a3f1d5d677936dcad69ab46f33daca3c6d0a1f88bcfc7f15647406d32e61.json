@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select level_on($1, $2) as \"level: LevelColumn\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "level: LevelColumn",
+        "type_info": {
+          "Custom": {
+            "name": "level",
+            "kind": {
+              "Enum": [
+                "member",
+                "admin"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "72f0a3f1d5d677936dcad69ab46f33daca3c6d0a1f88bcfc7f15647406d32e61"
+}

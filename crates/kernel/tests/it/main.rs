@@ -11,5 +11,6 @@ mod products;
 mod proofs;
 mod reasons;
 mod repos;
+mod rights;
 mod runs;
 mod steps;

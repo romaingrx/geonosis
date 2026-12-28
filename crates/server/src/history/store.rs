@@ -1,11 +1,20 @@
-use kernel::actors::{Actor, By};
+use kernel::{
+    actors::{Actor, By, Caller},
+    ids::{PersonId, RunId},
+    products::ProductName,
+    rights::{Level, Way},
+};
 use serde_json::Value;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Entry, Saved};
-use crate::{columns::json, events::Event, keys::Key as _};
+use super::{Access, Entry, Saved};
+use crate::{
+    columns::json,
+    events::Event,
+    keys::{Key as _, KeyColumn},
+};
 
 /// What Geonosis itself writes has this source.
 const OWN: &str = "geonosis";
@@ -105,6 +114,78 @@ impl Row {
             who: Who::Outside(account.unwrap_or_else(|| source.to_owned())),
         })
     }
+}
+
+#[derive(Clone, Copy, Debug, sqlx::Type)]
+#[sqlx(type_name = "level", rename_all = "snake_case")]
+enum LevelColumn {
+    Member,
+    Admin,
+}
+
+impl From<LevelColumn> for Level {
+    fn from(level: LevelColumn) -> Self {
+        match level {
+            LevelColumn::Member => Self::Member,
+            LevelColumn::Admin => Self::Admin,
+        }
+    }
+}
+
+/// None for a run that does not exist.
+pub(super) async fn access(
+    db: impl PgExecutor<'_>,
+    caller: Caller,
+    product: &ProductName,
+) -> sqlx::Result<Option<Access>> {
+    match caller {
+        Caller::Web(person) => of_person(db, Way::Web, person, product).await.map(Some),
+        Caller::Geo(person) => of_person(db, Way::Geo, person, product).await.map(Some),
+        Caller::Run(run) => of_run(db, run, product).await,
+    }
+}
+
+async fn of_person(
+    db: impl PgExecutor<'_>,
+    way: Way,
+    person: PersonId,
+    product: &ProductName,
+) -> sqlx::Result<Access> {
+    let level = sqlx::query_scalar!(
+        r#"select level_on($1, $2) as "level: LevelColumn""#,
+        person.uuid(),
+        product.as_str(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(Access {
+        way,
+        person,
+        level: level.map(Level::from),
+    })
+}
+
+async fn of_run(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+    product: &ProductName,
+) -> sqlx::Result<Option<Access>> {
+    let row = sqlx::query!(
+        r#"select issue_id as "issue: KeyColumn", person_id as "person: KeyColumn",
+            level_on(person_id, $2) as "level: LevelColumn"
+        from run where id = $1 and product = $2"#,
+        run.uuid(),
+        product.as_str(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| Access {
+        way: Way::Run {
+            issue: row.issue.map(Into::into),
+        },
+        person: row.person.into(),
+        level: row.level.map(Level::from),
+    }))
 }
 
 /// Waits until every other change that writes history has ended.

@@ -125,6 +125,7 @@ async fn serve() -> Result<(), CommandError> {
 
     let pool = database::open(&database).await?;
     let person = people::enroll(&pool, &login).await?;
+    people::make_admin(&pool, person).await?;
     server::serve(listeners, pool, person)
         .await
         .map_err(CommandError::Serve)

@@ -41,6 +41,7 @@ pub(crate) fn routes() -> Router<People> {
     request_body = wire::NewIssue,
     responses(
         (status = CREATED, body = wire::Issue),
+        (status = FORBIDDEN, body = ErrorBody),
         UsualErrors,
     ),
 )]
@@ -95,7 +96,7 @@ impl From<IssueError> for Failure {
     fn from(error: IssueError) -> Self {
         let code = match error {
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
-            IssueError::NoOwner => ErrorCode::NotAllowed,
+            IssueError::NotAllowed(_) => ErrorCode::NotAllowed,
             IssueError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)

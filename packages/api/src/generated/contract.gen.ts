@@ -38,6 +38,7 @@ export const operations = [
         response: zCreateIssueResponse,
         errors: {
             400: zErrorBody,
+            403: zErrorBody,
             500: zErrorBody
         }
     },

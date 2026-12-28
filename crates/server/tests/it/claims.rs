@@ -14,7 +14,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
 use crate::{
-    client::{enroll, key},
+    client::{enroll, key, member},
     history::newest,
     work::{Work, built, service},
 };
@@ -22,7 +22,7 @@ use crate::{
 const DAY: u64 = 86_400;
 
 async fn ready(pool: PgPool) -> (Work, PersonId) {
-    let bob = enroll(&pool, "bob").await;
+    let bob = member(&pool, "bob").await;
     let mut work = Work::new(pool).await;
     work.until_claimable().await;
     (work, bob)

@@ -39,12 +39,14 @@ pub(crate) struct Answers {
     pub(crate) retried: BTreeSet<RunId>,
 }
 
-pub(super) struct Open {
+pub(super) struct Asked {
     pub(super) product: ProductName,
+    pub(super) person: Option<PersonId>,
     pub(super) subject: SubjectColumn,
     pub(super) issue: Option<IssueId>,
     pub(super) version: Version,
     pub(super) choices: Vec<Choice>,
+    pub(super) is_open: bool,
 }
 
 pub(crate) async fn answers(
@@ -150,7 +152,7 @@ pub(super) async fn insert(
 pub(super) async fn lock(
     db: &mut PgConnection,
     decision: DecisionId,
-) -> sqlx::Result<Option<Open>> {
+) -> sqlx::Result<Option<Asked>> {
     sqlx::query!(
         "select id from issue where id = (select issue_id from decision where id = $1)
         for no key update",
@@ -167,28 +169,22 @@ pub(super) async fn lock(
     .await?;
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
-            issue_id as "issue: KeyColumn", version, options as "options: Json<Vec<Choice>>"
-        from decision where id = $1 and answer is null for no key update"#,
+            issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
+            options as "options: Json<Vec<Choice>>", answer is null as "is_open!"
+        from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
     .fetch_optional(db)
     .await?;
-    Ok(row.map(|row| Open {
+    Ok(row.map(|row| Asked {
         product: row.product.into(),
+        person: row.asked.map(PersonId::from),
         subject: row.subject,
         issue: row.issue.map(IssueId::from),
         version: Version::new(row.version),
         choices: row.options.0,
+        is_open: row.is_open,
     }))
-}
-
-pub(super) async fn exists(db: impl PgExecutor<'_>, decision: DecisionId) -> sqlx::Result<bool> {
-    sqlx::query_scalar!(
-        r#"select exists(select from decision where id = $1) as "exists!""#,
-        decision.uuid(),
-    )
-    .fetch_one(db)
-    .await
 }
 
 /// Whether the question was still open.

@@ -51,7 +51,8 @@ pub(crate) async fn end(
     Entry::new(product, Subject::Run(run), &Ended::new(outcome))
 }
 
-/// None when this person does not hold the run any more.
+/// None when this person does not hold the run any more. Lock it first, because core does
+/// that too before it ends a run whose time is over.
 pub(crate) async fn renew(
     db: &mut PgConnection,
     product: &ProductName,
@@ -60,10 +61,6 @@ pub(crate) async fn renew(
     now: Moment,
     until: Moment,
 ) -> sqlx::Result<Option<Entry>> {
-    // Core locks the issue too before it ends a run whose time is over.
-    if store::lock(db, product, run).await?.is_none() {
-        return Ok(None);
-    }
     if !store::renew(db, run, person, now, until).await? {
         return Ok(None);
     }

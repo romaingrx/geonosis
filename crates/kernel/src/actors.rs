@@ -1,5 +1,3 @@
-use thiserror::Error;
-
 use crate::ids::{AppId, PersonId, RunId};
 
 /// Who is asking, as proven by the token of the request.
@@ -30,39 +28,13 @@ pub enum By {
     Run(RunId),
 }
 
-#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
-#[error("only a person who signed in on the web page can answer a decision")]
-pub struct CannotAnswer;
-
 impl Caller {
-    /// The person whose answer this is.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when an agent could have sent the answer.
-    pub const fn answers(self) -> Result<PersonId, CannotAnswer> {
-        match self {
-            Self::Web(person) => Ok(person),
-            Self::Geo(_) | Self::Run(_) => Err(CannotAnswer),
-        }
-    }
-
-    /// The person behind the request, who can own things. None for a run. It does not show
-    /// that the person decided it, see [`Self::answers`].
+    /// The person who asks. None for a run, which saved its person when it began.
     #[must_use]
     pub const fn person(self) -> Option<PersonId> {
         match self {
             Self::Web(person) | Self::Geo(person) => Some(person),
             Self::Run(_) => None,
-        }
-    }
-
-    /// The person on whose own machine this happens. None on the web page and in a run.
-    #[must_use]
-    pub const fn local(self) -> Option<PersonId> {
-        match self {
-            Self::Geo(person) => Some(person),
-            Self::Web(_) | Self::Run(_) => None,
         }
     }
 }

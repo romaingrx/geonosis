@@ -7,7 +7,6 @@ use std::{
 };
 
 use kernel::{
-    actors::By,
     gates::Main,
     ids::{IssueId, RunId},
     repos::Commits,
@@ -61,7 +60,7 @@ pub async fn take(
     sight: Sight,
     limit: Duration,
 ) -> Result<Step, StepError> {
-    let mut change = Change::begin(pool, By::CORE).await?;
+    let mut change = Change::by_core(pool).await?;
     let db = change.connection();
     let saved = issues::lock(db, product, number)
         .await?

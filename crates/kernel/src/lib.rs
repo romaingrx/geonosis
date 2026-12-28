@@ -17,5 +17,6 @@ pub mod products;
 pub mod proofs;
 pub mod reasons;
 pub mod repos;
+pub mod rights;
 pub mod runs;
 pub mod steps;

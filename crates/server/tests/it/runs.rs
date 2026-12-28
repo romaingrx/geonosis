@@ -83,10 +83,7 @@ async fn a_run_hands_in_only_its_own_result(pool: PgPool) {
         Caller::Web(work.ada),
     ] {
         let result = work.hand_in(caller, run, work.planned()).await;
-        assert!(matches!(
-            result,
-            Err(HandInError::NotAccepted(NotAccepted::NotYours))
-        ));
+        assert!(result.is_err(), "{caller:?}");
     }
     let unknown = RunId::new(7);
     let result = work.hand_in(Caller::Run(unknown), unknown, work.planned());

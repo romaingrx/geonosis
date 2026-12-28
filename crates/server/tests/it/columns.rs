@@ -3,6 +3,7 @@
 use kernel::{
     actors::Actor,
     issues::{Builder, IssueState},
+    rights::Level,
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
 use sqlx::{AssertSqlSafe, PgPool};
@@ -60,6 +61,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ),
         ("cause", names!(Cause: Lost, TimedOut, Refused, Unusable)),
         ("actor_kind", names!(Actor: Person, App)),
+        ("level", names!(Level: Member, Admin)),
         (
             "decision_subject",
             names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
@@ -76,5 +78,5 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(enums, 11, "a new enum needs a line in this test");
+    assert_eq!(enums, 12, "a new enum needs a line in this test");
 }
