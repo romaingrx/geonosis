@@ -67,6 +67,7 @@
 		"@tiptap/pm": "^3.35.3",
 		"@tiptap/react": "^3.35.3",
 		"@tiptap/starter-kit": "^3.35.3",
+		"@tiptap/static-renderer": "^3.35.3",
 		"class-variance-authority": "catalog:",
 		"clsx": "catalog:",
 		"lucide-react": "catalog:",

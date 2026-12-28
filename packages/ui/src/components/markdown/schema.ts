@@ -1,22 +1,36 @@
-import { type Extensions, InputRule, type JSONContent } from "@tiptap/core";
+import {
+	type Extensions,
+	InputRule,
+	type JSONContent,
+	type MarkdownParseHelpers,
+	type MarkdownToken,
+	type MarkdownTokenizer,
+} from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { Link } from "@tiptap/extension-link";
 import {
+	BulletList,
 	ListItem,
 	OrderedList,
 	TaskItem,
 	TaskList,
 } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
-import { Markdown } from "@tiptap/markdown";
+import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
 import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
 import { withMarkTags } from "./mark-tags";
-import { checkboxAsText, createMarked, isBlankLine } from "./marked";
+import {
+	checkboxAsText,
+	createMarked,
+	isBlankLine,
+	splitTasks,
+	withoutCheckbox,
+} from "./marked";
 import { tokenString } from "./token-string";
 
 /**
@@ -187,17 +201,17 @@ const SingleLineHeading = Heading.extend({
 	},
 });
 
+/** Skips a tokenizer of TipTap, so `marked` reads the block. */
+function skipTokenizer(name: string): MarkdownTokenizer {
+	return { name, level: "block", start: () => -1, tokenize: () => undefined };
+}
+
 /**
  * Markdown has no lettered list. TipTap reads and pastes "C. difficile" as an
  * item C, so `marked` reads the lists, and a list has no letters.
  */
 const NumberedList = OrderedList.extend({
-	markdownTokenizer: {
-		name: "orderedList",
-		level: "block",
-		start: () => -1,
-		tokenize: () => undefined,
-	},
+	markdownTokenizer: skipTokenizer("orderedList"),
 
 	addAttributes() {
 		return {
@@ -236,6 +250,12 @@ const NumberedList = OrderedList.extend({
 	},
 });
 
+/** In a tight item, each line of text is a `text` block. TipTap reads the
+ *  marks of the first one only. */
+function asParagraph(block: MarkdownToken): MarkdownToken {
+	return block.type === "text" ? { ...block, type: "paragraph" } : block;
+}
+
 const parseListItem = ListItem.config.parseMarkdown;
 const renderListItem = ListItem.config.renderMarkdown;
 
@@ -243,11 +263,13 @@ const renderListItem = ListItem.config.renderMarkdown;
  *  writes it only at the levels below the first one. */
 const FilledListItem = ListItem.extend({
 	parseMarkdown(token, helpers) {
-		const [first, ...rest] = token.tokens ?? [];
+		const [first, ...rest] = (token.tokens ?? []).map((block) =>
+			asParagraph(block),
+		);
 		const isEmpty = first && isBlankLine(first);
 		const item = isEmpty
 			? { ...token, tokens: [{ type: "paragraph", tokens: [] }, ...rest] }
-			: token;
+			: { ...token, tokens: first ? [first, ...rest] : [] };
 		return parseListItem?.call(this, item, helpers) ?? [];
 	},
 
@@ -259,9 +281,51 @@ const FilledListItem = ListItem.extend({
 	},
 });
 
+function parseTask(
+	item: Tokens.ListItem,
+	helpers: MarkdownParseHelpers,
+): JSONContent {
+	const [parsed] = helpers.parseChildren([withoutCheckbox(item)]);
+	return helpers.createNode(
+		"taskItem",
+		{ checked: item.checked === true },
+		parsed?.content ?? [],
+	);
+}
+
+/** Markdown has one list for bullets and tasks. The document has two. */
+const MixedList = BulletList.extend({
+	parseMarkdown(token, helpers) {
+		if (token.ordered) return [];
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lexer of marked makes each item of a list.
+		const items = (token.items ?? []) as Tokens.ListItem[];
+		return splitTasks(items).map((list) =>
+			list.isTaskList
+				? helpers.createNode(
+						"taskList",
+						{},
+						list.items.map((item) => parseTask(item, helpers)),
+					)
+				: helpers.createNode(
+						"bulletList",
+						{},
+						helpers.parseChildren(list.items),
+					),
+		);
+	},
+});
+
+/** The tokenizer of TipTap drops each block of a task after its first line.
+ *  `MixedList` parses the tasks, from the token that `marked` gives a list. */
+const MarkedTaskList = TaskList.extend({
+	markdownTokenName: "list",
+	markdownTokenizer: skipTokenizer("taskList"),
+	parseMarkdown: () => [],
+});
+
 const renderTaskItem = TaskItem.config.renderMarkdown;
 
-// The task list tokenizer reads one line for each item.
+/** A task stays on one line, so a list of tasks reads as one. */
 const SingleLineTaskItem = TaskItem.extend({
 	renderMarkdown(node, helpers, context) {
 		const [first, ...rest]: JSONContent[] = node.content ?? [];
@@ -272,9 +336,10 @@ const SingleLineTaskItem = TaskItem.extend({
 			),
 		};
 		const content = line ? [line, ...rest] : rest;
-		return (
-			renderTaskItem?.call(this, { ...node, content }, helpers, context) ?? ""
-		);
+		const markdown =
+			renderTaskItem?.call(this, { ...node, content }, helpers, context) ?? "";
+		// An empty first line before another block would end the task.
+		return markdown.replace(/^(- \[[ x]\]) *(?=\n)/, "$1 &nbsp;");
 	},
 });
 
@@ -326,8 +391,10 @@ const SafeLink = Link.extend({
 	isAllowedUri: isAllowedHref,
 });
 
-const markdownSchema: Extensions = [
+/** The nodes and marks of a Markdown text, for the editor and the view. */
+export const markdownSchema: Extensions = [
 	StarterKit.configure({
+		bulletList: false,
 		codeBlock: false,
 		heading: false,
 		paragraph: false,
@@ -345,15 +412,25 @@ const markdownSchema: Extensions = [
 	SafeLink,
 	FilledListItem,
 	NumberedList,
-	TaskList,
+	MixedList,
+	MarkedTaskList,
 	SingleLineTaskItem.configure({ nested: true }),
 ];
 
-/** Each editor needs its own `Marked`: the extension mutates its instance. */
+/** Each parser needs its own `Marked`: TipTap mutates its instance. */
+function createParser(): typeof marked {
+	// oxlint-disable-next-line assertions/no-escape-assertion, typescript/no-unsafe-type-assertion -- @tiptap/markdown types the option as the global marked, but it calls only the members of a Marked instance.
+	return createMarked() as unknown as typeof marked;
+}
+
+/** Reads a Markdown text into a document without an editor. */
+export function createMarkdownManager(): MarkdownManager {
+	return new MarkdownManager({
+		marked: createParser(),
+		extensions: markdownSchema,
+	});
+}
+
 export function createMarkdownExtensions(): Extensions {
-	return [
-		...markdownSchema,
-		// oxlint-disable-next-line assertions/no-escape-assertion, typescript/no-unsafe-type-assertion -- @tiptap/markdown types the option as the global marked, but it calls only the members of a Marked instance.
-		Markdown.configure({ marked: createMarked() as unknown as typeof marked }),
-	];
+	return [...markdownSchema, Markdown.configure({ marked: createParser() })];
 }

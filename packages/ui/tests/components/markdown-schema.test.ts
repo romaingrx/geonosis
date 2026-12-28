@@ -418,6 +418,74 @@ describe("markdown schema", () => {
 		expect(editor.getHTML()).not.toContain("<table");
 	});
 
+	it.each([
+		["a second paragraph", "- [ ] a\n\n  b\n- [x] c", ["a", "b", "c"]],
+		["a code block", "- [ ] a\n\n  ```\n  b\n  ```\n- [x] c", ["a", "b", "c"]],
+		[
+			"a nested list",
+			"- [ ] a\n  - [x] b\n    - c\n- [ ] d",
+			["a", "b", "c", "d"],
+		],
+		["a plain item before it", "- a\n- [x] b\n\n  c", ["a", "b", "c"]],
+	])("keeps a task with %s", (_, markdown, texts) => {
+		const editor = createEditor();
+
+		const doc = load(editor, markdown);
+
+		expect(editor.getText().trim().split(/\s+/)).toEqual(texts);
+		expect(load(editor, save(editor, doc))).toEqual(doc);
+	});
+
+	it.each([true, false])(
+		"keeps a task without a text and its subtask, checked: %s",
+		(checked) => {
+			const editor = createEditor();
+			const subtasks = {
+				type: "taskList",
+				content: [taskItem(true, text("b"))],
+			};
+			const task = {
+				type: "taskItem",
+				attrs: { checked },
+				content: [{ type: "paragraph" }, subtasks],
+			};
+			const doc = {
+				type: "doc",
+				content: [{ type: "taskList", content: [task] }],
+			};
+
+			expect(load(editor, save(editor, doc))).toEqual(doc);
+			expect(load(editor, `- [${checked ? "x" : " "}] \n  - [x] b`)).toEqual(
+				doc,
+			);
+		},
+	);
+
+	it.each(["- ", "1. ", "- [ ] "])(
+		"reads the marks of a line after a code block in a %j item",
+		(marker) => {
+			const editor = createEditor();
+			const indent = marker === "1. " ? "   " : "  ";
+
+			load(
+				editor,
+				`${marker}a\n${indent}\`\`\`\n${indent}x\n${indent}\`\`\`\n${indent}then **b** &lt;c`,
+			);
+
+			expect(editor.getHTML()).toContain(
+				"<p>then <strong>b</strong> &lt;c</p>",
+			);
+		},
+	);
+
+	it("keeps a quote that holds only a checkbox mark", () => {
+		const editor = createEditor();
+
+		load(editor, "- > [x]");
+
+		expect(editor.getHTML()).toContain("<blockquote><p>[x]</p></blockquote>");
+	});
+
 	it("gives a task list its own node", () => {
 		const editor = createEditor();
 

@@ -80,6 +80,62 @@ export function checkboxAsText(item: Tokens.ListItem): Tokens.ListItem {
 	return { ...item, tokens: item.tokens.map((block) => withText(block)) };
 }
 
+const EMPTY_TASK = /^\[([ x])\]\s*$/i;
+
+/** The parser reads a task without a text on its first line as a plain item. */
+function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
+	const [first, ...rest] = item.tokens;
+	if (item.task || (first?.type !== "text" && first?.type !== "paragraph")) {
+		return item;
+	}
+	const mark = EMPTY_TASK.exec(String(first.text))?.[1];
+	if (mark === undefined) return item;
+	const line: Token = { type: "paragraph", raw: "", text: "", tokens: [] };
+	return {
+		...item,
+		task: true,
+		checked: mark !== " ",
+		tokens: [line, ...rest],
+	};
+}
+
+/** Splits a bullet list into runs of tasks and runs of plain items. */
+export function splitTasks(
+	items: readonly Tokens.ListItem[],
+): { isTaskList: boolean; items: Tokens.ListItem[] }[] {
+	const lists: { isTaskList: boolean; items: Tokens.ListItem[] }[] = [];
+	for (const item of items.map((each) => withEmptyTask(each))) {
+		const list = lists.at(-1);
+		if (list?.isTaskList === item.task) list.items.push(item);
+		else lists.push({ isTaskList: item.task, items: [item] });
+	}
+	return lists;
+}
+
+/** The parser puts the checkbox in the item, or in its first paragraph. */
+export function withoutCheckbox(item: Tokens.ListItem): Tokens.ListItem {
+	return {
+		...item,
+		tokens: item.tokens
+			.filter((token) => token.type !== "checkbox")
+			.map((block) => dropCheckbox(block)),
+	};
+}
+
+function dropCheckbox(block: Token): Token {
+	if (!("tokens" in block) || !("text" in block)) return block;
+	const [checkbox, ...inlines] = block.tokens ?? [];
+	if (checkbox?.type !== "checkbox") return block;
+	const text = String(block.text);
+	return {
+		...block,
+		text: text.startsWith(checkbox.raw)
+			? text.slice(checkbox.raw.length)
+			: text,
+		tokens: inlines,
+	};
+}
+
 function withText(block: Token): Token {
 	if (!("tokens" in block) || block.tokens?.[0]?.type !== "checkbox")
 		return block;
@@ -119,8 +175,8 @@ export function plainTokenText(tokens: readonly TextTokenLike[]): string {
 
 /**
  * Decodes the entities that the editor writes for a character of a text,
- * as `decodeHtmlEntities` of TipTap does. MarkdownView must not import
- * `@tiptap/core`, which brings ProseMirror.
+ * as `decodeHtmlEntities` of TipTap does. The code of the first paint must
+ * not import `@tiptap/core`, which brings ProseMirror.
  */
 export function decodeEntities(text: string): string {
 	return text.replaceAll(
