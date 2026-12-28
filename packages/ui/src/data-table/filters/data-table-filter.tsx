@@ -13,8 +13,10 @@ import { labelTooltip } from "../core/trigger-tooltip";
 import { MissingFilterFieldError } from "./errors";
 import { type FieldPanelHandle, FieldPicker } from "./field-picker";
 import { FilterValuePanel } from "./filter-value-panel";
+import { PanelDraftContext } from "./panel-draft";
 import { emptyStateFor, removeFilterState, upsertFilterState } from "./state";
 import type { DataTableFilterProps, FilterState } from "./types";
+import { useFieldPanel } from "./use-field-panel";
 
 /**
  * Linear-style filter trigger. A funnel button opens a popover with the
@@ -45,9 +47,7 @@ export function DataTableFilter({
 		() => new PopoverSheetHandle<string>(),
 	);
 	const searchRef = useRef<HTMLInputElement>(null);
-	// A panel focuses its input when it opens, so the focus alone does not
-	// say that a person types there.
-	const isEdited = useRef(false);
+	const fieldPanel = useFieldPanel();
 
 	function close() {
 		onOpenChange(false);
@@ -102,28 +102,7 @@ export function DataTableFilter({
 				<PopoverSheet<string>
 					handle={panel}
 					modal={false}
-					onOpenChange={(next, details) => {
-						const input = document.querySelector<HTMLElement>(
-							"[data-slot=data-table-filter-sub] :focus",
-						);
-						// A pointer that only crosses another field must not take the
-						// panel from a person who types in it.
-						const isTyping = input !== null && isEdited.current;
-						// Base UI closes the panel when the pointer leaves a hovered
-						// row, also after a press inside the panel, and on a second
-						// press on the row. Keep the panel and its input open.
-						if (
-							(details.reason === "trigger-hover" && (!next || isTyping)) ||
-							(details.reason === "trigger-press" && !next)
-						) {
-							details.cancel();
-							return;
-						}
-						isEdited.current = false;
-						// The input that another field replaces gets no blur, so blur it
-						// here to apply its draft.
-						if (next) input?.blur();
-					}}
+					onOpenChange={fieldPanel.onOpenChange}
 				>
 					{({ payload }) => {
 						if (payload === undefined) return null;
@@ -141,12 +120,7 @@ export function DataTableFilter({
 								initialFocus={false}
 								finalFocus={searchRef}
 							>
-								<div
-									className="contents"
-									onInput={() => {
-										isEdited.current = true;
-									}}
-								>
+								<PanelDraftContext value={fieldPanel.draftRef}>
 									<FilterValuePanel
 										key={field.key}
 										field={field}
@@ -165,7 +139,7 @@ export function DataTableFilter({
 										}}
 										onBack={() => panel.close()}
 									/>
-								</div>
+								</PanelDraftContext>
 							</PopoverSheetContent>
 						);
 					}}

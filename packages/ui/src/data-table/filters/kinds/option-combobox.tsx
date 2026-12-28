@@ -1,6 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { t } from "@lingui/core/macro";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
 	ComboboxListEmpty,
 	ComboboxListItem,
@@ -12,6 +12,7 @@ import { useDebouncedMirror } from "../../../hooks/use-debounced-mirror";
 import { Button } from "../../../ui/button";
 import { Checkbox } from "../../../ui/checkbox";
 import { ComboboxList } from "../../../ui/combobox";
+import { usePanelDraft } from "../panel-draft";
 import { OptionRow } from "./option-row";
 import type {
 	OptionRowRenderer,
@@ -61,6 +62,12 @@ export function useOptionComboboxProps(field: OptionSourceExt) {
 		source: field.searchValue ?? "",
 		onChange: field.onSearchChange ?? NOOP_SEARCH,
 		delay: DEFAULT_SEARCH_DEBOUNCE_MS,
+	});
+	const [searchAtOpen] = useState(search.value);
+	// A search is no value, so there is nothing to apply.
+	usePanelDraft({
+		isEdited: () => search.value !== searchAtOpen,
+		commit: () => {},
 	});
 	return {
 		inline: true,

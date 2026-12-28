@@ -7,6 +7,7 @@ import { App } from "./app";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 
+// oxlint-disable-next-line dom/no-element-search -- the root comes from index.html, before React runs.
 const root = document.getElementById("app");
 if (root === null) throw new Error("index.html has no #app element.");
 

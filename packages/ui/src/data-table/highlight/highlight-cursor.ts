@@ -252,6 +252,7 @@ function useSelectionCursor(
 
 function renderedItems(container: HTMLElement | null): HTMLElement[] {
 	if (!container) return [];
+	// oxlint-disable-next-line dom/no-element-search -- the order of the rendered rows is the order of the keys, and the search stays in the element of the list.
 	return [...container.querySelectorAll<HTMLElement>("[data-row-id]")];
 }
 
@@ -285,6 +286,7 @@ const TAB_STOP = '[tabindex="0"], a[href]:not([tabindex])';
 function focusItem(item: HTMLElement): void {
 	const stop = item.matches(TAB_STOP)
 		? item
-		: item.querySelector<HTMLElement>(TAB_STOP);
+		: // oxlint-disable-next-line dom/no-element-search -- the caller renders the link of a row, and the search stays in the row.
+			item.querySelector<HTMLElement>(TAB_STOP);
 	stop?.focus({ preventScroll: true });
 }

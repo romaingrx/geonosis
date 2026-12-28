@@ -769,6 +769,37 @@ describe("DataTableFilter — the pointer over another field", () => {
 		expect(screen.getByTestId("state")).toHaveTextContent('"min":5');
 	});
 
+	it("moves on from an option field that opened with a search", async () => {
+		const user = userEvent.setup();
+		const searched = { ...TAGS_FIELD, searchValue: "al", onSearchChange() {} };
+		renderWithTooltip(<Harness fields={[searched, NOTES_FIELD]} />);
+		await openFieldPicker(user);
+		await restOn(user, "Tags");
+		expect(await screen.findByPlaceholderText("Filter tags…")).toHaveValue(
+			"al",
+		);
+
+		await restOn(user, "Notes");
+
+		expect(
+			await screen.findByPlaceholderText("Filter notes…"),
+		).toBeInTheDocument();
+	});
+
+	it("keeps the panel and the text of a number that nobody can read", async () => {
+		const user = userEvent.setup();
+		renderWithTooltip(<Harness fields={[SCORE_FIELD, TAGS_FIELD]} />);
+		await openFieldPicker(user);
+		await user.click(await screen.findByRole("option", { name: "Score" }));
+		const box = await screen.findByPlaceholderText("exact value");
+		await user.type(box, "12abc");
+
+		await restOn(user, "Tags");
+
+		expect(box).toHaveValue("12abc");
+		expect(box).toBeInTheDocument();
+	});
+
 	it("moves on by hover again after typed text was applied", async () => {
 		const user = userEvent.setup();
 		renderWithTooltip(

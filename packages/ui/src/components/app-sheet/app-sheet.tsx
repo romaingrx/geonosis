@@ -80,6 +80,7 @@ const TABBABLE =
 	'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 function firstTabbable(root: HTMLElement | null): HTMLElement | null {
+	// oxlint-disable-next-line dom/no-element-search -- the caller gives the content, and the search stays in the element of the sheet.
 	const candidates = root?.querySelectorAll<HTMLElement>(TABBABLE) ?? [];
 	for (const candidate of candidates) {
 		// A tooltip trigger opens its tooltip when it takes focus, and

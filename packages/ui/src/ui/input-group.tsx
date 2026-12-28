@@ -1,25 +1,33 @@
 "use client";
 
+import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
-import type * as React from "react";
+import * as React from "react";
 import { cn } from "../lib/utils";
 
 import { Button } from "./button";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
 
+/** The input of the group, for a press on an addon. */
+const InputGroupContext =
+	React.createContext<React.RefObject<HTMLInputElement | null> | null>(null);
+
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
+	const inputRef = React.useRef<HTMLInputElement>(null);
 	return (
-		<div
-			data-slot="input-group"
-			// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a `fieldset` brings its own border, padding, and form semantics.
-			role="group"
-			className={cn(
-				"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-md border border-input transition-colors outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-well has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
-				className,
-			)}
-			{...props}
-		/>
+		<InputGroupContext value={inputRef}>
+			<div
+				data-slot="input-group"
+				// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a `fieldset` brings its own border, padding, and form semantics.
+				role="group"
+				className={cn(
+					"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-md border border-input transition-colors outline-none in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-control]:focus-visible]:ring-ring has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-well has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
+					className,
+				)}
+				{...props}
+			/>
+		</InputGroupContext>
 	);
 }
 
@@ -49,6 +57,7 @@ function InputGroupAddon({
 	align = "inline-start",
 	...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
+	const inputRef = React.useContext(InputGroupContext);
 	return (
 		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the click only gives a pointer press on the addon to the input, which takes the keyboard focus itself.
 		<div
@@ -61,7 +70,7 @@ function InputGroupAddon({
 				if (e.target instanceof Element && e.target.closest("button")) {
 					return;
 				}
-				e.currentTarget.parentElement?.querySelector("input")?.focus();
+				inputRef?.current?.focus();
 			}}
 			{...props}
 		/>
@@ -121,18 +130,23 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
 
 function InputGroupInput({
 	className,
+	ref,
 	...props
 }: React.ComponentProps<"input">) {
-	return (
-		<Input
-			data-slot="input-group-control"
-			className={cn(
-				"flex-1 rounded-none border-0 bg-transparent ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent",
-				className,
-			)}
-			{...props}
-		/>
-	);
+	const inputRef = React.useContext(InputGroupContext);
+	return useRender({
+		render: (
+			<Input
+				data-slot="input-group-control"
+				className={cn(
+					"flex-1 rounded-none border-0 bg-transparent ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent",
+					className,
+				)}
+				{...props}
+			/>
+		),
+		ref: [ref ?? null, inputRef],
+	});
 }
 
 function InputGroupTextarea({
