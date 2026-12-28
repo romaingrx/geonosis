@@ -34,11 +34,3 @@ little.
   code.
 - No agent changes a live setting by hand.
 - The machine must run k3s. Memory limits how many agents work at once.
-
-## Still open
-
-- The plan proposes gVisor for isolation, three roles, and a gateway that adds
-  the keys on the way out, so that a pod never sees them. None of it has been
-  tested yet.
-- Kubernetes does not block traffic between a pod and its own machine. The plan
-  closes that with a firewall and an escape test.

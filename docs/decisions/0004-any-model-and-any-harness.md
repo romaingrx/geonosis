@@ -30,9 +30,3 @@ model or harness. There is no spending limit.
 - With one provider, the agent that builds and the agent that reviews may share
   some blind spots.
 - Nothing stops an expensive run, so its cost must be visible.
-
-## Still open
-
-- The plan proposes to drive every harness through the Agent Client Protocol,
-  with Claude Code as the default. Opening sessions was tested, a real task was
-  not.

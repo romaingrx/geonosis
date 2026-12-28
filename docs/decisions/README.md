@@ -3,13 +3,6 @@
 An ADR records a technical choice about the product, for someone who later asks
 "why is it built like this?"
 
-| Number | Decision |
-| --- | --- |
-| [0001](0001-rust-with-a-react-web-page.md) | Rust everywhere, with a React web page |
-| [0002](0002-disposable-pods-and-access-by-role.md) | Agents run in disposable pods, with access by role |
-| [0003](0003-events-through-one-interface.md) | Outside events enter through one small interface |
-| [0004](0004-any-model-and-any-harness.md) | Start with Anthropic models, and stay free to use any model and harness |
-
 ## What earns an ADR
 
 All three must be true:
@@ -27,8 +20,9 @@ one purpose, write one ADR.
 ## How to write one
 
 Name the file `<number>-<choice>.md`, with these parts: status, context,
-decision, alternatives, consequences, and what is still open. Record a decision
-only after Romain made it, and keep a proposal under "Still open".
+decision, alternatives and consequences. Record a decision only after Romain
+made it. Leave out what is only proposed and how the code works today, because
+both change.
 
 An accepted ADR is not rewritten. A new one replaces it, and both link to each
 other. Only the status and the links of the old one change.

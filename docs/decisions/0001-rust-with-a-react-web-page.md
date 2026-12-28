@@ -32,10 +32,3 @@ and it reuses the UI components of Kamino.
   form.
 - Two languages meet at the HTTP API. A contract that is written by hand on both
   sides would drift.
-
-## Still open
-
-- The plan proposes to generate the TypeScript client from the Rust types, and
-  to copy the UI components as source.
-- The plan proposes TypeScript for Pulumi, because its Rust support is
-  experimental.
