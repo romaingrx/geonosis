@@ -25,7 +25,10 @@ export class HttpError extends Error {
 	}
 }
 
-/** The request got no answer: offline, DNS failure, abort or timeout. */
+/**
+ * The request got no complete answer: offline, DNS failure, abort, timeout or a
+ * lost connection.
+ */
 export class NetworkError extends Error {
 	constructor(message: string, options?: { cause?: unknown }) {
 		super(message, options);

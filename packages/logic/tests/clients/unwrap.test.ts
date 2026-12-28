@@ -109,4 +109,28 @@ describe("toRequestResult", () => {
 			expect(error).toMatchObject({ message: "Failed to fetch", cause });
 		}
 	});
+
+	it.each([200, 500])(
+		"gives a NetworkError when the connection breaks inside the body of a %i",
+		async (status) => {
+			const cause = new TypeError("terminated");
+			const body = new ReadableStream({
+				pull: (controller) => controller.error(cause),
+			});
+			const { error } = await toRequestResult(
+				getIssueFrom(new Response(body, { status, headers: JSON_TYPE })),
+				zGetIssueResponse,
+			);
+			expect(error).toBeInstanceOf(NetworkError);
+			expect(error).toMatchObject({ cause });
+		},
+	);
+
+	it("gives an HttpError for a whole body that is not JSON", async () => {
+		const { error } = await toRequestResult(
+			getIssueFrom(new Response("{", { headers: JSON_TYPE })),
+			zGetIssueResponse,
+		);
+		expect(error).toBeInstanceOf(HttpError);
+	});
 });

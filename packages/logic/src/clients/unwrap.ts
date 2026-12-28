@@ -32,6 +32,13 @@ function failed(error: RequestError) {
 	return { data: undefined, error };
 }
 
+/** Whether the connection broke before the whole body arrived. The client
+ *  gives the exception as the error. A `SyntaxError` is a body that arrived
+ *  and is not JSON. */
+function isLostBody(error: unknown): boolean {
+	return error instanceof Error && !(error instanceof SyntaxError);
+}
+
 /** The result of an SDK call with a typed error. It never throws. A success
  *  counts only when `schema`, the generated one of the operation, accepts its
  *  body. */
@@ -46,7 +53,9 @@ export async function toRequestResult<TData, TError>(
 		return failed(networkError(error));
 	}
 	const { data, error, response } = result;
-	if (response === undefined) return failed(networkError(error));
+	if (response === undefined || isLostBody(error)) {
+		return failed(networkError(error));
+	}
 	const { status } = response;
 	if (error !== undefined) {
 		const body = zErrorBody.safeParse(error);
