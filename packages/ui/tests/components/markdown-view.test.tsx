@@ -2,6 +2,7 @@ import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { render, screen } from "@testing-library/react";
 import { decodeHtmlEntities, Editor } from "@tiptap/core";
 import { describe, expect, it } from "vitest";
+import { MarkdownContent } from "../../src/components/markdown/markdown-content";
 import { decodeEntities } from "../../src/components/markdown/marked";
 import { createMarkdownExtensions } from "../../src/components/markdown/schema";
 
@@ -10,10 +11,10 @@ const paragraph = (text: string) => ({
 	content: [{ type: "text", text }],
 });
 
-describe("MarkdownView", () => {
-	it("renders formatted text synchronously without mounting TipTap", () => {
+describe("MarkdownContent", () => {
+	it("renders formatted text synchronously without an editor", () => {
 		render(
-			<MarkdownView
+			<MarkdownContent
 				source={"Call **Dupont**\nthen *the group* with ~~old~~ `code`"}
 			/>,
 		);
@@ -39,7 +40,7 @@ describe("MarkdownView", () => {
 			"- [x] Done item",
 			"- [ ] Open item",
 		].join("\n");
-		render(<MarkdownView source={source} />);
+		render(<MarkdownContent source={source} />);
 
 		expect(
 			screen.getByRole("heading", { level: 1, name: "Heading one" }),
@@ -78,7 +79,7 @@ describe("MarkdownView", () => {
 			.content.filter((node) => node.type === "paragraph");
 		editor.destroy();
 
-		const { container } = render(<MarkdownView source={markdown} />);
+		const { container } = render(<MarkdownContent source={markdown} />);
 
 		expect(screen.getByText(text).tagName).toBe("P");
 		expect(screen.queryByText("&nbsp;")).not.toBeInTheDocument();
@@ -90,7 +91,7 @@ describe("MarkdownView", () => {
 	it.each(["- a\n- &nbsp;", "1. &nbsp;\n   - b", "- &nbsp;\n\n  b"])(
 		"shows the empty line of a list item in %j",
 		(source) => {
-			const { container } = render(<MarkdownView source={source} />);
+			const { container } = render(<MarkdownContent source={source} />);
 
 			expect(container.querySelector("li br")).toBeInTheDocument();
 			expect(container).not.toHaveTextContent("nbsp");
@@ -101,7 +102,7 @@ describe("MarkdownView", () => {
 		["a loose list", "- [ ] one\n\n- [x] two", 2, 0],
 		["a mixed list", "- one\n- [x] two\n- three", 1, 2],
 	])("shows the tasks of %s as checkboxes", (_, source, tasks, items) => {
-		const { container } = render(<MarkdownView source={source} />);
+		const { container } = render(<MarkdownContent source={source} />);
 
 		expect(screen.getAllByRole("checkbox")).toHaveLength(tasks);
 		expect(container.querySelectorAll("ul:not([data-type]) > li")).toHaveLength(
@@ -111,7 +112,9 @@ describe("MarkdownView", () => {
 	});
 
 	it("shows a task without a text as a checkbox", () => {
-		const { container } = render(<MarkdownView source={"- [ ] \n- [x] b"} />);
+		const { container } = render(
+			<MarkdownContent source={"- [ ] \n- [x] b"} />,
+		);
 
 		expect(screen.getAllByRole("checkbox")).toHaveLength(2);
 		expect(container).not.toHaveTextContent("[");
@@ -120,7 +123,7 @@ describe("MarkdownView", () => {
 	it.each(["1. a\n2. [x] b", "1. a\n\n2. [x] b"])(
 		"keeps the brackets of the numbered list %j in its text",
 		(source) => {
-			render(<MarkdownView source={source} />);
+			render(<MarkdownContent source={source} />);
 
 			expect(screen.getAllByRole("listitem")[1]).toHaveTextContent(/^\[x\] b$/);
 			expect(screen.queryByRole("checkbox")).toBeNull();
@@ -130,7 +133,7 @@ describe("MarkdownView", () => {
 	);
 
 	it("shows a mark that the editor writes with a tag", () => {
-		render(<MarkdownView source="ab:<strong>cd.</strong>ef <b>g</b>" />);
+		render(<MarkdownContent source="ab:<strong>cd.</strong>ef <b>g</b>" />);
 
 		expect(screen.getByText("cd.").tagName).toBe("STRONG");
 		expect(screen.getByText(/<b>g<\/b>/)).toBeInTheDocument();
@@ -148,7 +151,7 @@ describe("MarkdownView", () => {
 
 	it("opens allowed links in a new tab and keeps disallowed URLs as raw text", () => {
 		render(
-			<MarkdownView
+			<MarkdownContent
 				source={
 					"Visit [Geonosis](https://example.com) and [bad](javascript:alert(1))"
 				}
@@ -166,10 +169,35 @@ describe("MarkdownView", () => {
 
 	it("shows raw HTML as text and loads nothing", () => {
 		const source = "<img src=x onerror=alert(1)>";
-		render(<MarkdownView source={source} />);
+		render(<MarkdownContent source={source} />);
 
 		expect(screen.getByText(source)).toBeInTheDocument();
 		expect(document.querySelector("img")).toBeNull();
+	});
+
+	it("shows a document as the editor does", () => {
+		const source =
+			"## One\n\ntwo **three**  \nfour\n\n- a\n- b\n\n  c\n\n3. d\n\n> e\n\n---";
+		const editor = new Editor({ extensions: createMarkdownExtensions() });
+		editor.commands.setContent(source, { contentType: "markdown" });
+		const html = editor.getHTML();
+		editor.destroy();
+
+		const { container } = render(<MarkdownContent source={source} />);
+
+		expect(container.innerHTML).toBe(html);
+	});
+});
+
+describe("MarkdownView", () => {
+	it("shows the words first, then the layout of the text", async () => {
+		render(<MarkdownView source={"# Title\n\nSome **bold** text"} />);
+
+		expect(screen.getByText("Title Some bold text")).toBeInTheDocument();
+		expect(
+			await screen.findByRole("heading", { name: "Title" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("bold").tagName).toBe("STRONG");
 	});
 
 	it("falls back to <NoValue /> for an empty source", () => {

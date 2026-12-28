@@ -119,8 +119,8 @@ export function plainTokenText(tokens: readonly TextTokenLike[]): string {
 
 /**
  * Decodes the entities that the editor writes for a character of a text,
- * as `decodeHtmlEntities` of TipTap does. MarkdownView must not import
- * `@tiptap/core`, which brings ProseMirror.
+ * as `decodeHtmlEntities` of TipTap does. The code of the first paint must
+ * not import `@tiptap/core`, which brings ProseMirror.
  */
 export function decodeEntities(text: string): string {
 	return text.replaceAll(

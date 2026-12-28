@@ -9,7 +9,7 @@ import {
 	TaskList,
 } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
-import { Markdown } from "@tiptap/markdown";
+import { Markdown, MarkdownManager } from "@tiptap/markdown";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
 import type { marked, Tokens } from "marked";
@@ -326,7 +326,8 @@ const SafeLink = Link.extend({
 	isAllowedUri: isAllowedHref,
 });
 
-const markdownSchema: Extensions = [
+/** The nodes and marks of a Markdown text, for the editor and the view. */
+export const markdownSchema: Extensions = [
 	StarterKit.configure({
 		codeBlock: false,
 		heading: false,
@@ -349,11 +350,20 @@ const markdownSchema: Extensions = [
 	SingleLineTaskItem.configure({ nested: true }),
 ];
 
-/** Each editor needs its own `Marked`: the extension mutates its instance. */
+/** Each parser needs its own `Marked`: TipTap mutates its instance. */
+function createParser(): typeof marked {
+	// oxlint-disable-next-line assertions/no-escape-assertion, typescript/no-unsafe-type-assertion -- @tiptap/markdown types the option as the global marked, but it calls only the members of a Marked instance.
+	return createMarked() as unknown as typeof marked;
+}
+
+/** Reads a Markdown text into a document without an editor. */
+export function createMarkdownManager(): MarkdownManager {
+	return new MarkdownManager({
+		marked: createParser(),
+		extensions: markdownSchema,
+	});
+}
+
 export function createMarkdownExtensions(): Extensions {
-	return [
-		...markdownSchema,
-		// oxlint-disable-next-line assertions/no-escape-assertion, typescript/no-unsafe-type-assertion -- @tiptap/markdown types the option as the global marked, but it calls only the members of a Marked instance.
-		Markdown.configure({ marked: createMarked() as unknown as typeof marked }),
-	];
+	return [...markdownSchema, Markdown.configure({ marked: createParser() })];
 }
