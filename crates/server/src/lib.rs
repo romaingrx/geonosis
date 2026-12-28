@@ -10,6 +10,7 @@ use self::state::People;
 
 pub mod database;
 pub mod events;
+mod gateway;
 pub mod history;
 mod http;
 mod issues;
@@ -18,6 +19,7 @@ pub mod maps;
 mod pages;
 pub mod people;
 pub mod products;
+pub mod run_tokens;
 mod state;
 mod wire;
 
@@ -32,9 +34,9 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![(issues::routes(), issues::Contract::openapi())]
 }
 
-/// The same for the pods of runs.
-const fn pod_subjects() -> Vec<(Router<PgPool>, openapi::OpenApi)> {
-    Vec::new()
+/// The same for the pods of runs, and for the gateway that serves them.
+fn pod_subjects() -> Vec<(Router<PgPool>, openapi::OpenApi)> {
+    vec![(gateway::routes(), gateway::Contract::openapi())]
 }
 
 /// The API for the web page and for `geo` on a person's own machine.

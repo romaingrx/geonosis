@@ -95,6 +95,42 @@ export type PageIssue = {
  */
 export type ProductName = string;
 
+export type AllowModelCallData = {
+    body?: never;
+    headers: {
+        /**
+         * The run in the token
+         */
+        'geonosis-run': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/gateway/run';
+};
+
+export type AllowModelCallErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AllowModelCallError = AllowModelCallErrors[keyof AllowModelCallErrors];
+
+export type AllowModelCallResponses = {
+    /**
+     * It may
+     */
+    204: void;
+};
+
+export type AllowModelCallResponse = AllowModelCallResponses[keyof AllowModelCallResponses];
+
 export type ListIssuesData = {
     body?: never;
     path?: never;
