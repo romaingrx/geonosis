@@ -38,7 +38,7 @@ export type Issue = {
      */
     number: number;
     state: IssueState;
-    title: string;
+    name: string;
 };
 
 export const IssueState = {
@@ -55,7 +55,7 @@ export type NewIssue = {
     /**
      * One line of text. Spaces around it are dropped.
      */
-    title: string;
+    name: string;
 };
 
 export type CreateIssueData = {
