@@ -60,12 +60,14 @@ fn a_title_is_one_line_with_text() {
 
 #[test]
 fn a_title_can_hold_a_joined_emoji() {
-    assert!(Title::parse("👩\u{200D}💻 pairing").is_ok());
+    let text = "👩\u{200D}💻 pairing";
+    assert_eq!(Title::parse(text).unwrap().as_str(), text);
 }
 
 #[test]
 fn a_title_is_limited_in_characters_not_bytes() {
-    assert!(Title::parse(&"é".repeat(Title::MAX_CHARACTERS)).is_ok());
+    let longest = "é".repeat(Title::MAX_CHARACTERS);
+    assert_eq!(Title::parse(&longest).unwrap().as_str(), longest);
     assert_eq!(
         Title::parse(&"é".repeat(Title::MAX_CHARACTERS + 1)),
         Err(InvalidTitle::TooLong)

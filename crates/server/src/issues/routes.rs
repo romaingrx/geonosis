@@ -90,7 +90,7 @@ impl From<Issue> for wire::Issue {
     }
 }
 
-fn to_wire(state: IssueState) -> wire::IssueState {
+const fn to_wire(state: IssueState) -> wire::IssueState {
     match state {
         IssueState::Plan => wire::IssueState::Plan,
         IssueState::Build => wire::IssueState::Build,

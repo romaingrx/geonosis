@@ -1,7 +1,7 @@
-use std::str::FromStr;
+use std::str::FromStr as _;
 
 use sqlx::{
-    ConnectOptions, Connection, PgPool,
+    ConnectOptions as _, Connection as _, PgPool,
     migrate::MigrateError,
     postgres::{PgConnectOptions, PgPoolOptions},
 };

@@ -23,7 +23,7 @@ impl IssueState {
     /// # Errors
     ///
     /// Returns [`IssueClosed`] when the issue is already closed.
-    pub fn after(self, gate: GateResult) -> Result<Self, IssueClosed> {
+    pub const fn after(self, gate: GateResult) -> Result<Self, IssueClosed> {
         match (self, gate) {
             (Self::Plan, GateResult::Failed) => Ok(Self::Plan),
             (Self::Plan, GateResult::Passed)
@@ -76,14 +76,14 @@ impl Title {
     }
 }
 
-fn is_blank(character: char) -> bool {
+const fn is_blank(character: char) -> bool {
     character.is_whitespace()
         || matches!(character, '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FEFF}')
 }
 
 /// Line breaks, characters that reorder the text around them, and the tag
 /// characters, which an agent reads but a person cannot see.
-fn is_hidden(character: char) -> bool {
+const fn is_hidden(character: char) -> bool {
     character.is_control()
         || matches!(
             character,

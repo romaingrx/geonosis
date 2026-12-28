@@ -16,6 +16,10 @@ enum Command {
     Show,
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "a person reads the error in the terminal"
+)]
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Show => issues::show(io::stdin().lock(), io::stdout().lock()),

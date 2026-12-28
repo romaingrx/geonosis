@@ -1,5 +1,5 @@
 use server::database;
-use sqlx::{ConnectOptions, PgPool};
+use sqlx::{ConnectOptions as _, PgPool};
 
 #[sqlx::test(migrations = false)]
 async fn opening_twice_migrates_once_and_limits_each_statement(empty: PgPool) {
