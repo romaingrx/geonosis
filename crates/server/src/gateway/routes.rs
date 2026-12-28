@@ -17,7 +17,7 @@ use crate::{
     keys::Key as _,
 };
 
-/// The gateway fills it in from the token, so a pod cannot choose it there.
+/// The gateway fills it in from the token, whatever the pod sent.
 const RUN: &str = "geonosis-run";
 
 #[derive(OpenApi)]

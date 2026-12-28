@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64ct::{Base64UrlUnpadded, Encoding as _};
 use ed25519_dalek::{Signer as _, SigningKey, pkcs8::DecodePrivateKey as _};
 use kernel::runs::{Place, Run};
 use serde_json::{Value, json};
@@ -66,7 +66,7 @@ impl Signer {
         let signature = self.0.sign(signed.as_bytes());
         Ok(format!(
             "{signed}.{}",
-            URL_SAFE_NO_PAD.encode(signature.to_bytes())
+            Base64UrlUnpadded::encode_string(&signature.to_bytes())
         ))
     }
 
@@ -81,7 +81,7 @@ impl Signer {
 
     /// It is also its own name, so that two keys can work side by side during a change.
     fn public_key(&self) -> String {
-        URL_SAFE_NO_PAD.encode(self.0.verifying_key().as_bytes())
+        Base64UrlUnpadded::encode_string(self.0.verifying_key().as_bytes())
     }
 }
 
@@ -92,5 +92,5 @@ impl fmt::Debug for Signer {
 }
 
 fn encoded(part: &Value) -> String {
-    URL_SAFE_NO_PAD.encode(part.to_string())
+    Base64UrlUnpadded::encode_string(part.to_string().as_bytes())
 }

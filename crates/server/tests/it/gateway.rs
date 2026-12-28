@@ -22,12 +22,13 @@ async fn status(pool: &PgPool, run: Uuid) -> StatusCode {
 }
 
 /// A live check needs no issue, and it is in a pod.
-async fn start(pool: &PgPool, minutes: i32) -> Uuid {
+async fn insert(pool: &PgPool, status: &str, minutes: i32) -> Uuid {
     sqlx::query_scalar(
         "insert into run (product, job, place, core_version, status, started_at, expires_at)
-        values ('poggle', 'live_check', 'pod', '1', 'started', now(),
-            now() + make_interval(mins => $1)) returning id",
+        values ('poggle', 'live_check', 'pod', '1', $1::run_status, now(),
+            now() + make_interval(mins => $2)) returning id",
     )
+    .bind(status)
     .bind(minutes)
     .fetch_one(pool)
     .await
@@ -36,7 +37,7 @@ async fn start(pool: &PgPool, minutes: i32) -> Uuid {
 
 #[sqlx::test]
 async fn a_run_at_work_may_call_a_model_until_it_ends(pool: PgPool) {
-    let run = start(&pool, 5).await;
+    let run = insert(&pool, "started", 5).await;
     assert_eq!(status(&pool, run).await, StatusCode::NO_CONTENT);
     sqlx::query("update run set status = 'ended', outcome = 'stopped', ended_at = now()")
         .execute(&pool)
@@ -46,8 +47,14 @@ async fn a_run_at_work_may_call_a_model_until_it_ends(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_run_may_call_a_model_before_core_knows_that_it_started(pool: PgPool) {
+    let run = insert(&pool, "asked", 5).await;
+    assert_eq!(status(&pool, run).await, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test]
 async fn a_run_past_its_time_may_not(pool: PgPool) {
-    let run = start(&pool, -1).await;
+    let run = insert(&pool, "started", -1).await;
     assert_eq!(status(&pool, run).await, StatusCode::FORBIDDEN);
 }
 

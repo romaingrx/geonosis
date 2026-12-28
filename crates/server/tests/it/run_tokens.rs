@@ -5,7 +5,7 @@ use std::{
     process::{Command, Output},
 };
 
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64ct::{Base64UrlUnpadded, Encoding as _};
 use ed25519_dalek::{
     Signature, SigningKey, VerifyingKey,
     pkcs8::{EncodePrivateKey as _, spki::der::pem::LineEnding},
@@ -36,7 +36,7 @@ const fn run() -> Run {
 }
 
 fn decoded(part: &str) -> Value {
-    serde_json::from_slice(&URL_SAFE_NO_PAD.decode(part).unwrap()).unwrap()
+    serde_json::from_slice(&Base64UrlUnpadded::decode_vec(part).unwrap()).unwrap()
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
         .decode(public["x"].as_str().unwrap())
         .unwrap();
     let key = VerifyingKey::from_bytes(&x.try_into().unwrap()).unwrap();
-    let signature = Signature::from_slice(&URL_SAFE_NO_PAD.decode(proof).unwrap()).unwrap();
+    let signature = Signature::from_slice(&Base64UrlUnpadded::decode_vec(proof).unwrap()).unwrap();
     key.verify_strict(content.as_bytes(), &signature).unwrap();
 }
 
