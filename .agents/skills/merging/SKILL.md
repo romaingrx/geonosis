@@ -49,8 +49,8 @@ gh pr merge <number> --squash --match-head-commit <commit> --body "<why>"
 
 The commit is the head of the branch: the approved one, or the rebased one that
 kept the approval. The title of the pull request becomes the first line of the
-commit on main, so it must be a conventional commit. Without `--body`, the whole
-text of the pull request goes to main too, with its private links.
+commit on main, so it must be a conventional commit. Without `--body`, the
+commit on main does not say why.
 
 GitHub refuses if the branch moved. Do not retry without the commit check, and
 do not turn on automatic merging.

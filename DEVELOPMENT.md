@@ -1,7 +1,8 @@
 # Development
 
-You need [Rust](https://rustup.rs), a C compiler, Docker and `jq`, on Linux or on
-a Mac with Apple silicon. Prepare a fresh clone, then run every check:
+You need [Rust](https://rustup.rs), [pnpm](https://pnpm.io), a C compiler, Docker,
+`curl`, `git`, `jq` and `tar`, on Linux or on a Mac with Apple silicon. Prepare a
+fresh clone, then run every check:
 
 ```bash
 scripts/setup.sh

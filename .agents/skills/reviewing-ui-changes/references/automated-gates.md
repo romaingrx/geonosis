@@ -22,9 +22,7 @@ Test an overlay's open state as well as its trigger.
 
 ## Browser tests
 
-Read the Playwright configuration and specs for their exact fixture and viewport scope.
-Do not assume the browser suite uses a real server when it intercepts HTTP calls.
-
+A browser check that intercepts HTTP calls does not test the real server.
 Keep browser artifacts useful: include the failing state, console/network failures, and relevant screenshot.
 A screenshot without an asserted behavior is visual evidence, not a regression assertion.
 Verify actual API persistence and permission failures through server tests or the running application.
