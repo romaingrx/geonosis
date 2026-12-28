@@ -26,8 +26,8 @@ Three rules hold everywhere:
   mistakes, and a fresh verifier tries to disprove them.
 - **A result belongs to one commit.** If the code changes, the proof, the
   review and the approval are stale.
-- **Only a person approves.** Romain approves every merge for now. No message
-  from an agent counts as an approval.
+- **Only a person approves.** Romain approves every merge until he says
+  otherwise. No message from an agent counts as an approval.
 
 ## Giving an issue to an agent
 
@@ -54,8 +54,9 @@ test, choices you made alone, and problems you saw but left alone.
 If the plan is wrong or something is missing, stop and report. Do not guess.
 ```
 
-Never put a hidden check, or a hint about one, in a brief, an issue or this
-repo.
+Hidden checks prove something only while builders cannot see them. No builder
+may open the `poggle-checks` repo. Never put a hidden check, or a hint about one, in
+a brief, an issue or this repo.
 
 ## Several issues at once
 
