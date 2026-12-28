@@ -10,7 +10,8 @@ export function clientConfig(input: string, output: string): UserConfig {
 		plugins: [
 			contractPlugin(),
 			"@hey-api/client-fetch",
-			"@hey-api/sdk",
+			// Each call names its client. The default one has no server address.
+			{ name: "@hey-api/sdk", client: false },
 			// An enum is also a constant, so code can list its values.
 			{ name: "@hey-api/typescript", enums: "javascript" },
 			{
