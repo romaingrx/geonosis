@@ -24,16 +24,19 @@ pub(crate) async fn run_lock(pool: &PgPool, lock: &'static str) -> Transaction<'
 }
 
 pub(crate) async fn until_a_query_waits(pool: &PgPool) {
-    let mut waits = false;
-    while !waits {
-        waits = sqlx::query_scalar(
+    let waiting = async {
+        while !sqlx::query_scalar::<_, bool>(
             "select exists (select from pg_stat_activity
             where datname = current_database() and wait_event_type = 'Lock')",
         )
         .fetch_one(pool)
         .await
-        .unwrap();
-    }
+        .unwrap()
+        {}
+    };
+    timeout(Duration::from_secs(10), waiting)
+        .await
+        .expect("no query waits");
 }
 
 #[sqlx::test]
