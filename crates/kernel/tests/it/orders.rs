@@ -21,9 +21,11 @@ use crate::factory::{ADA, BOB, Factory};
 const LOST_CLAIM: &str = "a worker that lost its claim writes nothing";
 const CHECKED_COMMIT: &str = "only a commit that passed its checks lands";
 const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
+const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
 const LANDS_ONCE: &str = "nothing lands twice";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
+#[derive(Clone, Copy)]
 struct Rules {
     next_step: fn(&Issue, &World) -> Step,
     hand_in: fn(&Run, Caller, Moment, &Outcome) -> Result<(), NotAccepted>,
@@ -170,10 +172,9 @@ impl Model for Orders {
                     })
                 })
             }),
-            Property::<Self>::always(
-                "core sends only what was checked on the main of every repo",
-                |model, state| state.sends_what_was_checked(&model.rules),
-            ),
+            Property::<Self>::always(CHECKED_EVERY_MAIN, |model, state| {
+                state.sends_what_was_checked(&model.rules)
+            }),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
             Property::<Self>::always("one worker builds at a time", |_, state| {
                 let is_building =
@@ -227,15 +228,12 @@ impl State {
         match (rules.next_step)(&self.factory.issue, &world) {
             Step::Wait => {}
             Step::Launch(id) => self.core = Core::Sending(id),
-            // A person looks at the problem and lets the factory try again.
-            Step::Ask(Question::Help(Gap::Failed(id) | Gap::Stuck(id))) => {
-                self.factory.issue.retried.insert(id);
-            }
+            Step::Ask(Question::Help(gap)) => self.help(&gap),
             step @ (Step::Start(_)
             | Step::MarkStarted(_)
             | Step::End(..)
             | Step::Remove(_)
-            | Step::Ask(_)
+            | Step::Ask(Question::Approve { .. })
             | Step::Advance(_)
             | Step::Back { .. }) => self.factory.carry_out(step),
         }
@@ -247,6 +245,17 @@ impl State {
             && !self.factory.world.seen.contains_key(&id)
         {
             self.factory.carry_out(Step::Launch(id));
+        }
+    }
+
+    /// A person looks at the problem and lets the factory try again.
+    fn help(&mut self, gap: &Gap) {
+        let issue = &mut self.factory.issue;
+        if let Gap::Failed(id) | Gap::Stuck(id) = gap {
+            issue.retried.insert(*id);
+        } else {
+            issue.failures = 0;
+            issue.returns = 0;
         }
     }
 
@@ -555,13 +564,12 @@ fn a_check_on_an_old_main_is_found() {
         }
         next_step(&issue, world)
     };
-    finds(
-        Rules {
-            next_step,
-            ..KERNEL
-        },
-        CHECKED_MAIN,
-    );
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds(mistake, CHECKED_MAIN);
+    finds(mistake, CHECKED_EVERY_MAIN);
 }
 
 #[test]
