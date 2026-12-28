@@ -38,6 +38,7 @@ export function MetaRow({
 	className,
 	...props
 }: MetaRowProps) {
+	// oxlint-disable-next-line react/no-react-children -- the row draws a dot between the children that show.
 	const items = Children.toArray(children).filter(Boolean);
 	const row = useRender({
 		defaultTagName: "div",

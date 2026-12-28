@@ -1,5 +1,5 @@
+import { useRender } from "@base-ui/react/use-render";
 import {
-	cloneElement,
 	createContext,
 	type ReactElement,
 	type ReactNode,
@@ -80,7 +80,7 @@ export function ItemMenus<TItem>({
 
 	let list: ReactNode = children;
 	if (contextMenu && isMobile) {
-		list = cloneElement(contextMenu.trigger, undefined, children);
+		list = <PlainList render={contextMenu.trigger}>{children}</PlainList>;
 	} else if (contextMenu) {
 		list = (
 			<ContextItemMenu
@@ -119,6 +119,17 @@ export function ItemMenus<TItem>({
 			{menus}
 		</ItemMenuContext.Provider>
 	);
+}
+
+/** The container of a list without a context menu. */
+function PlainList({
+	render,
+	children,
+}: {
+	render: ReactElement;
+	children: ReactNode;
+}) {
+	return useRender({ render, props: { children } });
 }
 
 function ContextItemMenu<TItem>({
