@@ -23,10 +23,11 @@ is_gone() {
   [[ ! -e $path && ! -e $beside/$path ]] && ! git check-ignore --quiet "$path"
 }
 
-names=$(in_docs "\`[^\`]+\`")
+# A script counts also in a command or in a code block.
+names=$({
+  in_docs "\`[^\`]+\`" && in_docs '[^[:space:]`"()]*scripts/[[:alnum:]_/-]+\.sh'
+} | tr -d '\`' | sort --unique)
 while IFS=: read -r file line text; do
-  text=${text#\`}
-  text=${text%\`}
   case $text in
     *[\<\>\*\{\}\$]* | *...* | *::*) ;;
     'just '[a-z]*)
