@@ -1,0 +1,29 @@
+/*
+ * Local fallbacks with the metrics of Geist and Geist Mono. The browser
+ * shows them until the web fonts load (`font-display: swap`). The same
+ * advance width and line metrics keep each line at its length and its
+ * height, so text does not wrap again or move when Geist arrives.
+ *
+ * The values come from the font files, read with `@capsizecss/unpack`.
+ * size-adjust is the average width (xWidthAvg / unitsPerEm) of Geist
+ * divided by that of the local font. Each override is the metric of
+ * Geist divided by size-adjust. Liberation Sans and Liberation Mono have
+ * the metrics of Arial and Courier New, and come with most Linux systems.
+ */
+@font-face {
+	font-family: "Geist Fallback";
+	src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+	size-adjust: 104.76%;
+	ascent-override: 95.94%;
+	descent-override: 28.16%;
+	line-gap-override: 0%;
+}
+
+@font-face {
+	font-family: "Geist Mono Fallback";
+	src: local("Courier New"), local("CourierNewPSMT"), local("Liberation Mono");
+	size-adjust: 100%;
+	ascent-override: 100.5%;
+	descent-override: 29.5%;
+	line-gap-override: 0%;
+}

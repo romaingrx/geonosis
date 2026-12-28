@@ -1,0 +1,115 @@
+{
+	"openapi": "3.1.0",
+	"info": { "title": "Sample", "version": "1.0.0" },
+	"paths": {
+		"/api/notes": {
+			"get": {
+				"operationId": "listNotes",
+				"parameters": [
+					{
+						"name": "state",
+						"in": "query",
+						"schema": { "$ref": "#/components/schemas/NoteState" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The notes",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": { "$ref": "#/components/schemas/Note" }
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createNote",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": { "$ref": "#/components/schemas/NewNote" }
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The new note",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/Note" }
+							}
+						}
+					},
+					"409": {
+						"description": "The title is taken",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/ApiError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/notes/{number}": {
+			"get": {
+				"operationId": "getNote",
+				"parameters": [
+					{
+						"name": "number",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "integer" }
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The note",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/Note" }
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"NoteState": { "type": "string", "enum": ["open", "closed"] },
+			"NewNote": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["title"],
+				"properties": { "title": { "type": "string", "maxLength": 80 } }
+			},
+			"Note": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["number", "title", "state", "created_at"],
+				"properties": {
+					"number": { "type": "integer" },
+					"title": { "type": "string" },
+					"state": { "$ref": "#/components/schemas/NoteState" },
+					"created_at": { "type": "string", "format": "date-time" }
+				}
+			},
+			"ApiError": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["type", "code", "message"],
+				"properties": {
+					"type": { "type": "string" },
+					"code": { "type": "string" },
+					"message": { "type": "string" }
+				}
+			}
+		}
+	}
+}

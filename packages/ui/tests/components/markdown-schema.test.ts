@@ -1,0 +1,240 @@
+import { Editor, type JSONContent } from "@tiptap/core";
+import { marked } from "marked";
+import { afterEach, describe, expect, it } from "vitest";
+import { createMarkdownExtensions } from "../../src/components/markdown/schema";
+
+const editors: Editor[] = [];
+
+function createEditor(): Editor {
+	const editor = new Editor({ extensions: createMarkdownExtensions() });
+	editors.push(editor);
+	return editor;
+}
+
+afterEach(() => {
+	for (const editor of editors.splice(0)) editor.destroy();
+});
+
+function load(editor: Editor, markdown: string): JSONContent {
+	editor.commands.setContent(markdown, { contentType: "markdown" });
+	return editor.getJSON();
+}
+
+function save(editor: Editor, doc: JSONContent): string {
+	editor.commands.setContent(doc);
+	return editor.getMarkdown();
+}
+
+function paragraph(...content: JSONContent[]): JSONContent {
+	return { type: "paragraph", content };
+}
+
+const text = (value: string): JSONContent => ({ type: "text", text: value });
+
+const taskItem = (checked: boolean, ...content: JSONContent[]) => ({
+	type: "taskItem",
+	attrs: { checked },
+	content: [paragraph(...content)],
+});
+
+describe("markdown schema", () => {
+	it.each([
+		"# Title\n\n## Section",
+		"**bold** *italic* ~~strike~~ `code`",
+		"- one\n- two\n\n1. first\n2. second",
+		"- [ ] open\n- [x] done",
+		"[Geonosis](https://example.com) and [mail](mailto:team@example.com)",
+		"see https://example.com now",
+		"> a quote",
+		"```\nconst a = 1;\n```",
+		"line one\nline two",
+		"Tom & Jerry < 3",
+		"<script>alert(1)</script>",
+		'<img src=x onerror="alert(1)">',
+		"| a | b |\n| - | - |\n| 1 | 2 |",
+		"![photo](https://example.com/a.png)",
+		"[r]: https://example.com",
+		"Line one\nLine two\n---",
+		"# Title #",
+	])("keeps %j through a save", (markdown) => {
+		const editor = createEditor();
+		const first = load(editor, markdown);
+
+		expect(() => editor.state.doc.check()).not.toThrow();
+		expect(load(editor, save(editor, first))).toEqual(first);
+	});
+
+	it.each(["# a", "1. a", "10) a", "- a", "+ a", "* a", "> a", "===", "---"])(
+		"keeps a paragraph line that starts with %j",
+		(line) => {
+			const editor = createEditor();
+			const doc: JSONContent = {
+				type: "doc",
+				content: [
+					paragraph(text(line)),
+					paragraph(text("first"), { type: "hardBreak" }, text(line)),
+				],
+			};
+
+			expect(load(editor, save(editor, doc))).toEqual(doc);
+		},
+	);
+
+	it.each([
+		[
+			"two line breaks in a row",
+			[text("a"), { type: "hardBreak" }, { type: "hardBreak" }, text("b")],
+		],
+		["a line break first", [{ type: "hardBreak" }, text("b")]],
+	])("keeps %s through a save", (_, content) => {
+		const editor = createEditor();
+		const doc = { type: "doc", content: [paragraph(...content)] };
+
+		expect(load(editor, save(editor, doc))).toEqual(doc);
+	});
+
+	it.each(["C #", "#", "No 1 ##"])(
+		"keeps the heading text %j through a save",
+		(value) => {
+			const editor = createEditor();
+			const doc = {
+				type: "doc",
+				content: [
+					{ type: "heading", attrs: { level: 1 }, content: [text(value)] },
+				],
+			};
+
+			expect(load(editor, save(editor, doc))).toEqual(doc);
+		},
+	);
+
+	it("joins the lines of a task item with a space", () => {
+		const editor = createEditor();
+		const doc = {
+			type: "doc",
+			content: [
+				{
+					type: "taskList",
+					content: [
+						taskItem(false, text("a"), { type: "hardBreak" }, text("b")),
+						taskItem(true, text("next")),
+					],
+				},
+			],
+		};
+
+		expect(load(editor, save(editor, doc))).toEqual({
+			type: "doc",
+			content: [
+				{
+					type: "taskList",
+					content: [taskItem(false, text("a b")), taskItem(true, text("next"))],
+				},
+			],
+		});
+	});
+
+	it("drops a line break at the end of a paragraph", () => {
+		const editor = createEditor();
+		const doc = {
+			type: "doc",
+			content: [paragraph(text("a"), { type: "hardBreak" })],
+		};
+
+		expect(save(editor, doc)).toBe("a");
+	});
+
+	it("keeps the words of each line apart in a new heading", () => {
+		const editor = createEditor();
+		load(editor, "Call the group\nthen the client");
+
+		editor.chain().selectAll().toggleHeading({ level: 1 }).run();
+
+		expect(editor.getMarkdown()).toBe("# Call the group then the client");
+	});
+
+	it("keeps the words of each line apart after the `# ` shortcut", () => {
+		const editor = createEditor();
+		load(editor, "#Call the group\nthen the client");
+		const { view } = editor;
+
+		editor.commands.setTextSelection(2);
+		view.someProp("handleTextInput", (handle) =>
+			handle(view, 2, 2, " ", () => view.state.tr.insertText(" ", 2)),
+		);
+
+		expect(editor.getMarkdown()).toBe("# Call the group then the client");
+	});
+
+	it("keeps a line that starts with four spaces as a paragraph", () => {
+		const editor = createEditor();
+		const doc = { type: "doc", content: [paragraph(text("    code"))] };
+
+		expect(load(editor, save(editor, doc))).toEqual({
+			type: "doc",
+			content: [paragraph(text("code"))],
+		});
+	});
+
+	it("shows raw HTML and a table as their source text", () => {
+		const editor = createEditor();
+		const source = "<script>alert(1)</script>\n\n| a | b |\n| - | - |";
+
+		load(editor, source);
+
+		expect(editor.getText()).toContain("<script>alert(1)</script>");
+		expect(editor.getText()).toContain("| a | b |");
+		expect(editor.getHTML()).not.toContain("<script>");
+		expect(editor.getHTML()).not.toContain("<table");
+	});
+
+	it("gives a task list its own node", () => {
+		const editor = createEditor();
+
+		const doc = load(editor, "- [x] done");
+
+		expect(doc.content?.[0]?.type).toBe("taskList");
+	});
+
+	it.each(["[x](javascript:alert(1))", "[x](//evil.example/p)", "[x](page)"])(
+		"gives no link for %j",
+		(markdown) => {
+			const editor = createEditor();
+
+			load(editor, markdown);
+
+			expect(editor.getHTML()).not.toContain("<a");
+			expect(editor.getText()).toBe(markdown);
+		},
+	);
+
+	it("opens a link in a new tab without a referrer", () => {
+		const editor = createEditor();
+
+		load(editor, "[Geonosis](https://example.com)");
+
+		expect(editor.getHTML()).toContain(
+			'<a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com">',
+		);
+	});
+
+	it("does not accept a hard break in a heading", () => {
+		const { schema } = createEditor();
+		const { heading, hardBreak } = schema.nodes;
+		if (!heading || !hardBreak) throw new Error("The schema has no heading.");
+
+		expect(heading.contentMatch.matchType(hardBreak)).toBeNull();
+	});
+
+	it("does not change the parser of another editor", () => {
+		const first = createEditor();
+		const second = createEditor();
+
+		expect(first.markdown?.instance).not.toBe(second.markdown?.instance);
+		expect(marked.defaults.breaks).toBe(false);
+		expect(load(first, "a\nb")).toEqual({
+			type: "doc",
+			content: [paragraph(text("a"), { type: "hardBreak" }, text("b"))],
+		});
+	});
+});

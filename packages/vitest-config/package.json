@@ -1,0 +1,27 @@
+{
+	"name": "@geonosis/vitest-config",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@lingui/vite-plugin": "catalog:",
+		"@rolldown/plugin-babel": "catalog:",
+		"@vitejs/plugin-react": "catalog:",
+		"babel-plugin-react-compiler": "1.0.0"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@types/node": "^26.6.12",
+		"typescript": "catalog:",
+		"vite": "catalog:"
+	}
+}

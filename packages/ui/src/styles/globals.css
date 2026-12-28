@@ -1,0 +1,318 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+@import "./font-fallbacks.css";
+@import "./brand.css";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+/* The width at which a `DetailBody` puts its properties in a sidebar. */
+@custom-variant detail-wide {
+	@container detail (width >= 56rem) {
+		@slot;
+	}
+}
+@custom-variant detail-narrow {
+	@container detail (width < 56rem) {
+		@slot;
+	}
+}
+/* A narrow `DetailBody` on a touch screen. */
+@custom-variant detail-touch {
+	@media (pointer: coarse) {
+		@container detail (width < 56rem) {
+			@slot;
+		}
+	}
+}
+/*
+ * A device with only touch input, where the key hints have no use. A
+ * tablet with a trackpad also has a fine pointer, so it keeps them.
+ */
+@custom-variant no-keyboard {
+	@media not (any-pointer: fine) {
+		@slot;
+	}
+}
+/*
+ * A sheet that another sheet covers, while it is open. The slide-in and
+ * the slide-out keep their own translate.
+ */
+@custom-variant covered-by-sheet (&[data-covered="sheet"]:not([data-starting-style], [data-ending-style]));
+@source "..";
+@import "./theme.css";
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+
+	/*
+	 * Consistent, subtle native scrollbars across the whole app.
+	 * `scrollbar-color` covers Firefox + modern Chromium; the
+	 * `::-webkit-scrollbar` block refines the WebKit/Chromium look
+	 * (padded thumb via `border + background-clip: padding-box` so the
+	 * thumb appears to float inside the track). Pair with the
+	 * `scroll-fade-y` utility below for top/bottom edge fades on
+	 * scroll containers.
+	 */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent)
+			transparent;
+	}
+	::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+	::-webkit-scrollbar-track,
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: color-mix(in oklab, var(--foreground) 18%, transparent);
+		border-radius: 9999px;
+		border: 2px solid transparent;
+		background-clip: padding-box;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: color-mix(in oklab, var(--foreground) 32%, transparent);
+		background-clip: padding-box;
+	}
+
+	body {
+		@apply overflow-x-hidden bg-background font-sans text-foreground antialiased;
+		/* `viewport-fit=cover` puts the page under the notch in landscape. */
+		padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+	}
+
+	code,
+	pre {
+		@apply font-mono;
+	}
+
+	/*
+	 * Tiptap editor surface — see `components/markdown/markdown-editor.tsx`.
+	 * Strip the default contenteditable outline (focus signal is the
+	 * caret + placeholder; we deliberately don't add a ring) and wire
+	 * the placeholder pseudo-element supplied by
+	 * `@tiptap/extension-placeholder`.
+	 */
+	.ProseMirror {
+		outline: none;
+	}
+	.ProseMirror p.is-editor-empty:first-child::before {
+		content: attr(data-placeholder);
+		color: var(--muted-foreground);
+		float: left;
+		height: 0;
+		pointer-events: none;
+	}
+}
+
+/* Unlayered: the typography plugin's list styles are in the utilities layer. */
+:is(.ProseMirror, [data-slot="markdown-view"]) ul[data-type="taskList"] {
+	list-style: none;
+	padding-inline-start: 0;
+}
+:is(.ProseMirror, [data-slot="markdown-view"]) ul[data-type="taskList"] li {
+	display: flex;
+	align-items: baseline;
+	gap: calc(var(--spacing) * 2);
+	padding-inline-start: 0;
+}
+:is(.ProseMirror, [data-slot="markdown-view"])
+	ul[data-type="taskList"]
+	li
+	> div {
+	flex: 1;
+}
+:is(.ProseMirror, [data-slot="markdown-view"])
+	ul[data-type="taskList"]
+	li
+	> div
+	> p {
+	margin: 0;
+}
+
+/*
+ * Fade content at the top and bottom edges of a vertical scroll
+ * container, but only on the side where there's actually content
+ * scrolled past — no top fade when the user is at scroll=0, no
+ * bottom fade when at the end, and no fade at all when content
+ * fits without overflow.
+ *
+ * Driven by CSS scroll-driven animations: each edge has its own
+ * animation tied to a scroll-progress range near that edge. The
+ * `--scroll-fade-top` / `--scroll-fade-bottom` lengths animate
+ * between 0 and `--scroll-fade-size`, and the mask gradient is
+ * built from those values. When the timeline is inactive (no
+ * overflow), both lengths sit at their `@property` initial value
+ * of 0 — yielding a degenerate "transparent 0, black 0, black
+ * 100%, transparent 100%" gradient, i.e. no mask.
+ *
+ * Tune size per-instance with `style={{ "--scroll-fade-size": "20px" }}`.
+ */
+@property --scroll-fade-top {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+@property --scroll-fade-bottom {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+/* The backdrop of a modal layer. A layer over another modal layer
+ * (`data-stacked`) adds no second scrim. */
+@utility overlay-scrim {
+	background-color: var(--scrim);
+	&[data-stacked] {
+		background-color: transparent;
+	}
+}
+
+/* The popup of a modal layer dims while another modal layer covers it
+ * (`data-covered`). It fades with the backdrop of that layer. The z-index
+ * stays in the stacking context of the popup and covers content with a
+ * z-index, such as sticky table cells. */
+@utility overlay-dim {
+	&::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: calc(infinity);
+		border-radius: inherit;
+		background-color: var(--scrim);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity var(--duration-fast) var(--ease-out);
+	}
+	&[data-covered]::after {
+		opacity: 0.5;
+		transition-duration: var(--duration-medium);
+	}
+}
+
+/* A finger needs a target of 44 px. On a touch screen, a
+ * pseudo-element centred on the control grows its hit area to at least
+ * 44 px, and the control keeps its size. The control must be positioned
+ * (`relative` or `absolute`), because the pseudo-element is absolute. The
+ * control must not clip its overflow or style its own `::after`. */
+@utility touch-hit-area {
+	@media (pointer: coarse) {
+		&::after {
+			content: "";
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			width: max(100%, 44px);
+			height: max(100%, 44px);
+			translate: -50% -50%;
+		}
+	}
+}
+
+/* A strip that scrolls on the inline axis only. `overflow-x: auto` alone
+ * turns `overflow-y` to `auto`, and a `touch-hit-area` past the edge of the
+ * strip then gives it a few pixels to scroll on the block axis. A phone
+ * then gives a vertical swipe on the strip to the strip, not to the page. */
+@utility overflow-x-strip {
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+@utility scroll-fade-y {
+	--scroll-fade-size: 12px;
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0,
+		black var(--scroll-fade-top),
+		black calc(100% - var(--scroll-fade-bottom)),
+		transparent 100%
+	);
+	/*
+	 * `both` fill-mode is load-bearing here: each animation only runs
+	 * inside its `animation-range`, but the bottom fade needs its
+	 * `from` value (size) to apply BEFORE the range starts (e.g. when
+	 * the user is at scrollTop=0, well before the end-of-scroll range
+	 * begins). `forwards` alone would leave the property at its
+	 * `@property` initial value (0) outside the range — meaning no
+	 * bottom fade until the user is almost at the end. `both` fills
+	 * with the from-value before and the to-value after, which is the
+	 * intent.
+	 */
+	animation:
+		scroll-fade-y-top linear both,
+		scroll-fade-y-bottom linear both;
+	animation-timeline: scroll(self block);
+	animation-range:
+		0 var(--scroll-fade-size),
+		calc(100% - var(--scroll-fade-size)) 100%;
+}
+
+/*
+ * Fade content at the inline end of a horizontal scroll container
+ * while content waits past that edge. It works like `scroll-fade-y`.
+ * The start edge has no fade: a wide table keeps its first column
+ * there, sticky.
+ */
+@property --scroll-fade-end {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@utility scroll-fade-x-end {
+	--scroll-fade-size: 32px;
+	mask-image: linear-gradient(
+		to right,
+		black calc(100% - var(--scroll-fade-end)),
+		transparent 100%
+	);
+	animation: scroll-fade-x-end linear both;
+	animation-timeline: scroll(self inline);
+	animation-range: calc(100% - var(--scroll-fade-size)) 100%;
+}
+
+@keyframes scroll-fade-x-end {
+	from {
+		--scroll-fade-end: var(--scroll-fade-size);
+	}
+	to {
+		--scroll-fade-end: 0px;
+	}
+}
+
+@keyframes scroll-fade-y-top {
+	from {
+		--scroll-fade-top: 0px;
+	}
+	to {
+		--scroll-fade-top: var(--scroll-fade-size);
+	}
+}
+
+@keyframes scroll-fade-y-bottom {
+	from {
+		--scroll-fade-bottom: var(--scroll-fade-size);
+	}
+	to {
+		--scroll-fade-bottom: 0px;
+	}
+}
+
+/* Reduced motion keeps the fades and drops the travel: a transition
+ * animates only `opacity`, so a moved or scaled element jumps to its end
+ * state. A keyframe animation ends at once. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-property: opacity !important;
+	}
+}
