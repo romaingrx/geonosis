@@ -54,9 +54,10 @@ const RADIUS_STEPS = new Set([
 	"none",
 	"inherit",
 ]);
-const TRANSLUCENT_RING = /^(ring|border|outline)-(ring|sidebar-ring)\//;
-const FOCUS_RING =
-	/(^|:)(focus|focus-visible|focus-within):(ring|outline)-[a-z-]+\/\d/;
+const FAINT_RING =
+	/^((ring|inset-ring|outline)-([\w-]+|\[[^\]]+\]|\([^)]+\))|border-(sidebar-)?ring)\//;
+/** The edge of a surface at rest. It shows no state, so it can be faint. */
+const SURFACE_EDGE = /^ring-(border|foreground)\//;
 const SHADOW = /^(inset-|drop-|text-)?shadow(-|$)/;
 const RAW_HEIGHT = /^(h|size)-(\d|\[)/;
 const ARBITRARY_SPACING =
@@ -230,12 +231,13 @@ const CLASS_RULES: Record<string, ClassRule> = {
 		message: ({ raw }) =>
 			`\`${raw}\` is off the radius scale. Use rounded-md for a control or a row, rounded-lg for an inset box, rounded-xl for a window, rounded-sm inside a control`,
 	},
-	"opaque-focus-ring": {
-		description: "Keep the focus ring opaque, so that it reaches 3:1",
+	"opaque-ring": {
+		description:
+			"Keep a ring that shows a state opaque, so that it reaches 3:1",
 		offends: ({ raw, utility }) =>
-			TRANSLUCENT_RING.test(utility) || FOCUS_RING.test(raw),
+			FAINT_RING.test(utility) && !SURFACE_EDGE.test(raw),
 		message: ({ raw }) =>
-			`\`${raw}\` makes the focus ring faint. Use the ring color without an opacity`,
+			`\`${raw}\` makes the ring faint. Use the color without an opacity`,
 	},
 	"no-brand-value": {
 		description: "Use a role of theme.css, never a value of brand.css",
