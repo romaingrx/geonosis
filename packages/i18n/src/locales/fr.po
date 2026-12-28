@@ -206,14 +206,6 @@ msgstr "Effacer la recherche"
 msgid "Clear sort"
 msgstr "Effacer le tri"
 
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to collapse"
-msgstr "Cliquez pour masquer"
-
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to expand"
-msgstr "Cliquez pour afficher"
-
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 #: ../ui/src/components/bottom-sheet/bottom-sheet-content.tsx
@@ -845,6 +837,14 @@ msgstr "Une erreur est survenue."
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Sort by"
 msgstr "Trier par"
+
+#: ../ui/src/components/stepper/stepper.tsx
+msgid "Step completed"
+msgstr "Étape terminée"
+
+#: ../ui/src/components/stepper/stepper.tsx
+msgid "Step skipped"
+msgstr "Étape ignorée"
 
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Strikethrough"

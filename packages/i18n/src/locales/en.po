@@ -206,14 +206,6 @@ msgstr "Clear search"
 msgid "Clear sort"
 msgstr "Clear sort"
 
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to collapse"
-msgstr "Click to collapse"
-
-#: ../ui/src/components/sidebar/sidebar.tsx
-msgid "Click to expand"
-msgstr "Click to expand"
-
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 #: ../ui/src/components/bottom-sheet/bottom-sheet-content.tsx
@@ -845,6 +837,14 @@ msgstr "Something went wrong."
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Sort by"
 msgstr "Sort by"
+
+#: ../ui/src/components/stepper/stepper.tsx
+msgid "Step completed"
+msgstr "Step completed"
+
+#: ../ui/src/components/stepper/stepper.tsx
+msgid "Step skipped"
+msgstr "Step skipped"
 
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Strikethrough"

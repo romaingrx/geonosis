@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import { DEFAULT_SEARCH_DEBOUNCE_MS } from "../../constants";
 import { useDebouncedMirror } from "../../hooks/use-debounced-mirror";
 import { CloseIcon, SearchIcon } from "../../icons";
@@ -8,7 +8,7 @@ import { cn } from "../../lib/utils";
 
 interface SearchInputProps extends Omit<
 	ComponentProps<"input">,
-	"onChange" | "value"
+	"onChange" | "ref" | "value"
 > {
 	value: string;
 	onValueChange: (value: string) => void;
@@ -47,6 +47,7 @@ function SearchInput({
 	containerClassName,
 	...props
 }: SearchInputProps) {
+	const inputRef = useRef<HTMLInputElement>(null);
 	const mirror = useDebouncedMirror({
 		source: value,
 		onChange: onValueChange,
@@ -63,6 +64,7 @@ function SearchInput({
 				aria-hidden="true"
 			/>
 			<input
+				ref={inputRef}
 				type="search"
 				value={mirror.value}
 				onChange={(event) => mirror.set(event.target.value)}
@@ -83,7 +85,11 @@ function SearchInput({
 				<button
 					type="button"
 					aria-label={t`Clear search`}
-					onClick={() => mirror.flush("")}
+					onClick={() => {
+						mirror.flush("");
+						// The button unmounts, and would take the focus with it.
+						inputRef.current?.focus();
+					}}
 					className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					<CloseIcon className="size-3.5" />

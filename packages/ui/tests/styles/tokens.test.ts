@@ -63,6 +63,24 @@ function contrast(a: Rgb, b: Rgb): number {
 const TEXT = 4.5;
 const SHAPE = 3;
 
+const SOURCES = join(__dirname, "../../src");
+const CODE = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
+	.filter((file) => /\.tsx?$/.test(file))
+	.map((file) => readFileSync(join(SOURCES, file), "utf8"))
+	.join("\n");
+
+/** The opacity of each focus ring in the components, by its color. */
+const RINGS = new Map(
+	[
+		...CODE.matchAll(
+			/\bring-(ring|sidebar-ring|destructive)(?:\/(\d+))?(?![\w-])/g,
+		),
+	].map(([name, role = "", percent = "100"]) => [
+		name,
+		{ role, opacity: Number(percent) / 100 },
+	]),
+);
+
 /** Each fill that text can sit on, `accent` and `muted` under a hover. */
 const FILLS = [
 	"background",
@@ -99,6 +117,15 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 			expect(contrast(of(shape), of(fill)), shape).toBeGreaterThanOrEqual(
 				SHAPE,
 			);
+		}
+	});
+
+	it.each([...RINGS])("keep the focus visible with %s", (_, ring) => {
+		for (const under of ["background", "card", "popover", "sidebar"]) {
+			expect(
+				contrast(mix(of(ring.role), ring.opacity, of(under)), of(under)),
+				under,
+			).toBeGreaterThanOrEqual(SHAPE);
 		}
 	});
 

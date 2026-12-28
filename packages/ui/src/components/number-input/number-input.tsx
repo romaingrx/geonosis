@@ -63,7 +63,7 @@ export function NumberInput({
 			className={cn(
 				"flex h-8 w-full min-w-0 items-center rounded-md border border-input bg-transparent transition-colors max-md:min-h-11 dark:bg-well",
 				"focus-within:border-ring focus-within:ring-2 focus-within:ring-ring",
-				"has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40",
+				"has-[input[aria-invalid=true]]:border-destructive has-[input[aria-invalid=true]]:ring-destructive",
 				frameClassName,
 			)}
 		>

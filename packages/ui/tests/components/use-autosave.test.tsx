@@ -160,6 +160,88 @@ describe("useAutosave", () => {
 		expect(result.current.status).toBe("unsaved");
 	});
 
+	it("holds back a change made during a save while it is not enabled", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+
+		rerender({ value: "held", enabled: false });
+		await settle("resolve");
+		await wait(DELAY * 2);
+		expect(save.mock.calls).toEqual([["first"]]);
+		expect(result.current.status).toBe("unsaved");
+
+		rerender({ value: "held", enabled: true });
+		await wait(DELAY);
+		expect(save.mock.calls).toEqual([["first"], ["held"]]);
+	});
+
+	it("saves a held change when a flush during a save asks for it", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+
+		rerender({ value: "held", enabled: false });
+		act(() => {
+			void result.current.flush();
+		});
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["held"]]);
+	});
+
+	it("holds back a change made after a flush while it is not enabled", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "valid", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["valid"]]);
+		expect(result.current.status).toBe("unsaved");
+	});
+
+	it("saves the flushed value when a held change follows it", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["flushed"]]);
+	});
+
+	it("does not save a flushed value again after a newer one", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+		rerender({ value: "newer", enabled: true });
+		await settle("resolve");
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["newer"]]);
+	});
+
 	it("saves at once on a flush", async () => {
 		const { save, settle } = controlledSave();
 		const { result, rerender } = renderAutosave(save);
@@ -198,6 +280,25 @@ describe("useAutosave", () => {
 		expect(result.current.status).toBe("unsaved");
 	});
 
+	it("saves nothing when a cancel follows a flush during a save", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+		rerender({ value: "", enabled: false });
+
+		act(() => {
+			void result.current.cancel();
+		});
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"]]);
+	});
+
 	it("saves a cancelled value when it comes back before another save", async () => {
 		const { save } = controlledSave();
 		const { result, rerender } = renderAutosave(save);
@@ -226,4 +327,80 @@ describe("useAutosave", () => {
 		expect(save.mock.calls).toEqual([["next"], ["dropped"]]);
 		expect(result.current.status).toBe("saved");
 	});
+
+	it("saves a waiting change at once when it unmounts", () => {
+		const { save } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "last", enabled: true });
+
+		unmount();
+
+		expect(save.mock.calls).toEqual([["last"]]);
+	});
+
+	it("saves a newer change once when it unmounts and the save in progress fails", async () => {
+		const { save, settle } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "a", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "b", enabled: true });
+
+		unmount();
+		await settle("reject");
+		expect(save.mock.calls).toEqual([["a"], ["b"]]);
+
+		await settle("reject");
+		await wait(DELAY * 2);
+		expect(save).toHaveBeenCalledTimes(2);
+	});
+
+	it("saves a flushed value when it unmounts and the save in progress fails", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender, unmount } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			result.current.flush().catch(() => undefined);
+		});
+		rerender({ value: "", enabled: false });
+
+		unmount();
+		await settle("reject");
+
+		expect(save.mock.calls).toEqual([["first"], ["flushed"]]);
+	});
+
+	it("does not save a failed value again when it unmounts during the save", async () => {
+		const { save, settle } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "a", enabled: true });
+		await wait(DELAY);
+
+		unmount();
+		await settle("reject");
+
+		expect(save.mock.calls).toEqual([["a"]]);
+	});
+
+	it.each(["held", "cancelled", "failed", "saved"])(
+		"saves nothing when it unmounts with a %s value",
+		async (state) => {
+			const { save, settle } = controlledSave();
+			const { result, rerender, unmount } = renderAutosave(save);
+			if (state !== "saved") {
+				rerender({ value: "changed", enabled: state !== "held" });
+			}
+			if (state === "failed") {
+				await wait(DELAY);
+				await settle("reject");
+			}
+			if (state === "cancelled") await act(() => result.current.cancel());
+			save.mockClear();
+
+			unmount();
+
+			expect(save).not.toHaveBeenCalled();
+		},
+	);
 });

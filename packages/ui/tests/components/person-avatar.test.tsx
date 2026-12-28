@@ -29,10 +29,10 @@ describe("<PersonAvatar>", () => {
 		expect(screen.getByText("·")).toBeInTheDocument();
 	});
 
-	it("shows a machine icon, not the initials, for a service actor", () => {
-		const { container } = render(<PersonAvatar initials="NS" kind="service" />);
+	it("shows a machine icon for a service, which has no initials", () => {
+		const { container } = render(<PersonAvatar kind="service" />);
 		expect(container.querySelector("svg")).toBeInTheDocument();
-		expect(screen.queryByText("NS")).not.toBeInTheDocument();
+		expect(container.textContent).toBe("");
 	});
 
 	it("draws a company as a square and a person as a circle", () => {

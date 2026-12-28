@@ -103,13 +103,13 @@ function StepIndicator({
 		case "complete":
 			return (
 				<span className={cn(base, "bg-foreground/20 text-foreground")}>
-					<CheckIcon className="size-3.5" aria-label="completed" />
+					<CheckIcon className="size-3.5" aria-label={t`Step completed`} />
 				</span>
 			);
 		case "skipped":
 			return (
 				<span className={cn(base, "bg-foreground/15 text-muted-foreground")}>
-					<MinusIcon className="size-3.5" aria-label="skipped" />
+					<MinusIcon className="size-3.5" aria-label={t`Step skipped`} />
 				</span>
 			);
 		case "upcoming":

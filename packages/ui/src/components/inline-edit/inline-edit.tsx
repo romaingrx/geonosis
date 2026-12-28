@@ -290,7 +290,7 @@ function InlineEditor({
 						fieldTextClass,
 						"-mx-1.5 w-full rounded-md border border-input bg-transparent px-1.5 outline-none",
 						"focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring",
-						"aria-invalid:border-destructive aria-invalid:ring-destructive/20",
+						"aria-invalid:border-destructive aria-invalid:ring-destructive",
 						"read-only:opacity-disabled",
 						editorClassName,
 					)}
