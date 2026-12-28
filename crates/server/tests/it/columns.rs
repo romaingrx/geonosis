@@ -59,7 +59,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
             names!(Outcome: Passed, Failed, WrongCheck, Broken, Stopped),
         ),
         ("cause", names!(Cause: Lost, TimedOut, Refused, Unusable)),
-        ("actor_kind", names!(Actor: Person, Geo, Run, Core, Outside)),
+        ("actor_kind", names!(Actor: Person, App)),
         (
             "decision_subject",
             names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),

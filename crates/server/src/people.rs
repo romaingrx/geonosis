@@ -46,14 +46,31 @@ impl Login {
 ///
 /// Returns an error when the database fails or does not answer in time.
 pub async fn enroll(pool: &PgPool, login: &Login) -> Result<PersonId, EnrollError> {
-    // An update that changes nothing makes Postgres return the row that exists.
-    let enrolled = sqlx::query_scalar!(
-        "insert into person (login) values ($1)
-        on conflict (lower(login)) do update set login = excluded.login
-        returning id",
+    Ok(timeout(CONNECT_LIMIT, find_or_save(pool, login)).await??)
+}
+
+async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
+    let mut transaction = pool.begin().await?;
+    let new = sqlx::query_scalar!(
+        "insert into actor (kind, name) values ('person', $1) returning id",
         login.as_str(),
     )
-    .fetch_one(pool);
-    let id = timeout(CONNECT_LIMIT, enrolled).await??;
-    Ok(PersonId::from_uuid(id))
+    .fetch_one(&mut *transaction)
+    .await?;
+    // An update that changes nothing makes Postgres return the row that exists.
+    let person = sqlx::query_scalar!(
+        "insert into person (id, login) values ($1, $2)
+        on conflict (lower(login)) do update set login = person.login
+        returning id",
+        new,
+        login.as_str(),
+    )
+    .fetch_one(&mut *transaction)
+    .await?;
+    if person == new {
+        transaction.commit().await?;
+    } else {
+        transaction.rollback().await?;
+    }
+    Ok(PersonId::from_uuid(person))
 }
