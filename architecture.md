@@ -5,6 +5,7 @@
 ```mermaid
 flowchart TD
   part-geo["<b>geo</b><br/>The command line for people and agents"]
+  part-infra["<b>infra</b><br/>What Geonosis rents, and the rules of its main branch, as code"]
   subgraph group-1["Server"]
   part-api["<b>api</b><br/>Defines what goes over HTTP"]
   part-kernel["<b>kernel</b><br/>Decides what may happen next, without a clock, a network or a database"]
@@ -17,6 +18,10 @@ flowchart TD
   part-web-client["<b>web-client</b><br/>Talks to the server, and holds what pages share without a screen"]
   end
   subgraph outside["Outside the code"]
+  part-aws(["<b>aws</b><br/>Rents the machine, keeps the backups and sends the alert"])
+  style part-aws stroke-dasharray:5 5
+  part-github(["<b>github</b><br/>Holds the code, and the rules of its main branch"])
+  style part-github stroke-dasharray:5 5
   part-postgres(["<b>postgres</b><br/>Stores the state and its history"])
   style part-postgres stroke-dasharray:5 5
   end
@@ -24,6 +29,8 @@ flowchart TD
   part-i18n -.-> part-ui
   part-i18n -.-> part-web
   part-i18n -.-> part-web-client
+  part-infra -.-> part-aws
+  part-infra -.-> part-github
   part-server --> part-api
   part-server --> part-kernel
   part-server -.-> part-postgres
@@ -59,6 +66,10 @@ The command line for people and agents. Owner: romaingrx.
 ## i18n
 
 The languages, and the format of dates and numbers. Owner: romaingrx.
+
+## infra
+
+What Geonosis rents, and the rules of its main branch, as code. Owner: romaingrx.
 
 ## kernel
 

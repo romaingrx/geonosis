@@ -351,6 +351,15 @@
 	],
 	"overrides": [
 		{
+			// A Pulumi program creates a resource with `new`, and no page shows
+			// its text.
+			"files": ["infra/*/src/**", "infra/shared/**"],
+			"rules": {
+				"no-new": "off",
+				"lingui/no-unlocalized-strings": "off",
+			},
+		},
+		{
 			"files": ["**/oxlint-plugins/**"],
 			"rules": {
 				// An ESTree switch lists the node types that it reads, and `default`
