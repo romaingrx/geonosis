@@ -258,4 +258,35 @@ describe("useAutosave", () => {
 		expect(save.mock.calls).toEqual([["next"], ["dropped"]]);
 		expect(result.current.status).toBe("saved");
 	});
+
+	it("saves a waiting change at once when it unmounts", () => {
+		const { save } = controlledSave();
+		const { rerender, unmount } = renderAutosave(save);
+		rerender({ value: "last", enabled: true });
+
+		unmount();
+
+		expect(save.mock.calls).toEqual([["last"]]);
+	});
+
+	it.each(["held", "cancelled", "failed", "saved"])(
+		"saves nothing when it unmounts with a %s value",
+		async (state) => {
+			const { save, settle } = controlledSave();
+			const { result, rerender, unmount } = renderAutosave(save);
+			if (state !== "saved") {
+				rerender({ value: "changed", enabled: state !== "held" });
+			}
+			if (state === "failed") {
+				await wait(DELAY);
+				await settle("reject");
+			}
+			if (state === "cancelled") await act(() => result.current.cancel());
+			save.mockClear();
+
+			unmount();
+
+			expect(save).not.toHaveBeenCalled();
+		},
+	);
 });

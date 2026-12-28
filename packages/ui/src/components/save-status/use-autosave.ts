@@ -5,6 +5,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useUnmountEffect } from "../../hooks/use-unmount-effect";
 
 /** Where the last change of an autosaved value is. */
 export type AutosaveStatus = "saved" | "unsaved" | "saving" | "failed";
@@ -44,8 +45,9 @@ interface Failure<T> {
 /**
  * Saves `value` `delay` ms after its last change, one save at a time. A
  * change during a save starts the next save when the save ends. A failed
- * value is not saved again until it changes or a flush asks for it. Values
- * compare by identity, so pass an immutable value.
+ * value is not saved again until it changes or a flush asks for it. A change
+ * that still waits saves at once on unmount; call `cancel` first to drop it.
+ * Values compare by identity, so pass an immutable value.
  */
 export function useAutosave<T>({
 	value,
@@ -136,6 +138,10 @@ export function useAutosave<T>({
 		}, delay);
 		return () => clearTimeout(id);
 	}, [value, pending, delay, start]);
+	useUnmountEffect(() => {
+		// No component is left to show the failure.
+		if (pending) start().catch(() => undefined);
+	});
 
 	if (saving) return { status: "saving", flush, cancel };
 	if (failure !== null && Object.is(failure.value, value)) {
