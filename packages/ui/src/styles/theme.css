@@ -18,7 +18,8 @@
 	--color-popover: var(--popover);
 	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
-	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-fill: var(--primary-fill);
+	--color-primary-fill-foreground: var(--primary-fill-foreground);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-destructive: var(--destructive);
@@ -112,7 +113,8 @@
 		--popover: var(--brand-surface);
 		--popover-foreground: var(--brand-text);
 		--primary: var(--brand-accent);
-		--primary-foreground: var(--brand-on-accent);
+		--primary-fill: var(--brand-accent-fill);
+		--primary-fill-foreground: var(--brand-on-accent-fill);
 		--secondary: var(--brand-hover);
 		--secondary-foreground: var(--brand-text);
 		--destructive: var(--brand-danger);

@@ -89,7 +89,13 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 	});
 
 	it.each(FILLS)("keep shapes that carry a meaning visible on --%s", (fill) => {
-		for (const shape of ["ring", "control", "primary", "destructive"]) {
+		for (const shape of [
+			"ring",
+			"control",
+			"primary",
+			"primary-fill",
+			"destructive",
+		]) {
 			expect(contrast(of(shape), of(fill)), shape).toBeGreaterThanOrEqual(
 				SHAPE,
 			);
@@ -107,12 +113,12 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 	);
 
 	it.each([
-		["primary", 0.9],
-		["destructive", 0.95],
+		["primary-fill", "primary-fill-foreground", 0.95],
+		["destructive", "destructive-foreground", 0.95],
 	] as const)(
 		"keep the label of a --%s button readable, also under a hover",
-		(fill, hover) => {
-			const label = of(`${fill}-foreground`);
+		(fill, text, hover) => {
+			const label = of(text);
 			expect(contrast(label, of(fill))).toBeGreaterThanOrEqual(TEXT);
 			for (const under of ["background", "card"]) {
 				expect(

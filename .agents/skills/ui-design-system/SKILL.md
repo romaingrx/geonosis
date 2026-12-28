@@ -30,7 +30,7 @@ Use one localized enum metadata map for repeated status or category presentation
 `theme.css` maps those values to the roles that components use.
 To change the identity, change only `brand.css`. The tests in `packages/ui/tests/styles/` check the contrast.
 
-- `primary` is the accent. Use it only for the result, the decision that waits for the person, and the primary action.
+- `primary` is the accent, for a text or a dot. `primary-fill` is the fill of the main button, with `primary-fill-foreground` on it.
 - `accent` is the fill of a hovered or selected row, not the accent color. On a `well` or `muted` fill, a hover is `track`.
 - `icon-muted` is for a quiet icon, never for a text.
 - `destructive` marks only what is refused or failed, always beside an icon or a word.
