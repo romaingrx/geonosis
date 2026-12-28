@@ -40,6 +40,11 @@
       "groupName": "web packages"
     },
     {
+      "description": "Each override has an upper bound on purpose, so a person moves it",
+      "matchDepTypes": ["pnpm-workspace.overrides"],
+      "enabled": false
+    },
+    {
       "description": "One pull request for the small updates of what runs the checks",
       "matchManagers": ["github-actions", "custom.regex"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
