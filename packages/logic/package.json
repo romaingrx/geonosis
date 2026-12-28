@@ -9,6 +9,7 @@
 		"./errors": "./src/errors/index.ts",
 		"./events": "./src/events/index.ts",
 		"./forms": "./src/forms/index.ts",
+		"./issues": "./src/issues/index.ts",
 		"./mutations": "./src/mutations/index.ts",
 		"./testing": "./src/testing/index.ts"
 	},
@@ -20,7 +21,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@geonosis/contracts": "workspace:*",
+		"@geonosis/api": "workspace:*",
 		"@geonosis/i18n": "workspace:*",
 		"@lingui/core": "catalog:"
 	},

@@ -44,6 +44,9 @@
 		"/.sqlx",
 		"/crates",
 		"/docs",
+		"apps/web/src/routeTree.gen.ts",
+		"packages/api/openapi.json",
+		"packages/api/src/generated",
 		"packages/i18n/src/locales"
 	]
 }

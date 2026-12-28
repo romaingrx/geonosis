@@ -1,4 +1,4 @@
-import type { ApiErrorBody, ApiErrorType } from "@geonosis/contracts/errors";
+import { zErrorBody } from "@geonosis/api/zod";
 import {
 	ApiError,
 	HttpError,
@@ -18,49 +18,7 @@ type RequestResult<TData> =
 	| { data: TData; error: undefined }
 	| { data: undefined; error: RequestError };
 
-// The `Record` makes a new error type fail the type check until it is here.
-const API_ERROR_TYPES: Record<ApiErrorType, true> = {
-	validation_error: true,
-	authentication_error: true,
-	permission_error: true,
-	not_found_error: true,
-	conflict_error: true,
-	external_service_error: true,
-	service_unavailable_error: true,
-	server_error: true,
-};
-
 const NO_CONTENT_STATUSES = new Set([204, 205, 304]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isIssue(value: unknown): boolean {
-	return (
-		isRecord(value) &&
-		typeof value.code === "string" &&
-		typeof value.message === "string" &&
-		(value.param === null || typeof value.param === "string")
-	);
-}
-
-function isApiErrorBody(body: unknown): body is ApiErrorBody {
-	if (!isRecord(body)) return false;
-	const { type, code, message, errors } = body;
-	if (
-		typeof type !== "string" ||
-		!Object.hasOwn(API_ERROR_TYPES, type) ||
-		typeof code !== "string" ||
-		typeof message !== "string"
-	) {
-		return false;
-	}
-	return (
-		type !== "validation_error" ||
-		(Array.isArray(errors) && errors.every((issue) => isIssue(issue)))
-	);
-}
 
 function networkError(cause: unknown): NetworkError {
 	return new NetworkError(
@@ -87,9 +45,10 @@ export async function toRequestResult<TData, TError>(
 	if (response === undefined) return failed(networkError(error));
 	const { status } = response;
 	if (error !== undefined) {
+		const body = zErrorBody.safeParse(error);
 		return failed(
-			isApiErrorBody(error)
-				? new ApiError(status, error)
+			body.success
+				? new ApiError(status, body.data)
 				: new HttpError(status, error),
 		);
 	}

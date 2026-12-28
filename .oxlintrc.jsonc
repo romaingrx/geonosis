@@ -341,7 +341,11 @@
 			},
 		],
 	},
-	"ignorePatterns": ["**/dist", "packages/i18n/src/locales"],
+	"ignorePatterns": [
+		"**/dist",
+		"packages/api/src/generated",
+		"packages/i18n/src/locales",
+	],
 	"overrides": [
 		{
 			"files": ["**/oxlint-plugins/**"],
@@ -378,10 +382,13 @@
 			"rules": { "data-layer/no-raw-fetch": "error" },
 		},
 		{
-			// The error guards read the type.
+			// The error guards read the code, and a form maps it to a field.
 			"files": ["src/**", "packages/logic/src/**"],
-			"excludeFiles": ["packages/logic/src/errors/**"],
-			"rules": { "data-layer/no-inline-error-type": "error" },
+			"excludeFiles": [
+				"packages/logic/src/errors/**",
+				"packages/logic/src/forms/form-errors.ts",
+			],
+			"rules": { "data-layer/no-inline-error-code": "error" },
 		},
 		{
 			"files": [

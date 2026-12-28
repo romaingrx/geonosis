@@ -1,11 +1,11 @@
-import type { ApiErrorBody } from "@geonosis/contracts/errors";
+import type { ErrorBody } from "@geonosis/api/types";
 
 /** The server answered with a declared error body. Narrow it with the guards
  *  of `./guards`. */
-export class ApiError<TBody extends ApiErrorBody = ApiErrorBody> extends Error {
+export class ApiError extends Error {
 	constructor(
 		public readonly status: number,
-		public readonly body: TBody,
+		public readonly body: ErrorBody,
 	) {
 		super(body.message);
 		this.name = "ApiError";
