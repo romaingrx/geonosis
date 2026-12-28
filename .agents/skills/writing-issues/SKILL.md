@@ -8,6 +8,10 @@ description: Writes a Geonosis issue that a fresh agent can build without asking
 The reader is a fresh agent that knows only the repo and this issue.
 One issue is one pull request. Split it if it needs more.
 
+Use the issue template of the repo if there is one. Its headings win over these.
+Put the issue in the milestone of its phase, and in Now, Next or Later on the
+project board.
+
 ## Template
 
 ```markdown

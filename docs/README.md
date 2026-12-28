@@ -10,7 +10,8 @@ build and prove a change, and plain code decides when it may land.
 | What a reviewer looks for | [REVIEW.md](../REVIEW.md) |
 | How to do one kind of work | [.agents/skills/](../.agents/skills) |
 | What was decided, and why | [decisions/](decisions) |
-| The state of the work | [progress.md](progress.md) |
+| What is being built, and what comes next | [Issues](https://github.com/romaingrx/geonosis/issues), and the milestones and project board of the repo |
+| What a new orchestrator must know | [progress.md](progress.md) |
 | The full plan | [Geonosis plan](https://claude.ai/artifact/3KcL9tbQQyf5MoCYAmRhYj) |
 
 ## Code

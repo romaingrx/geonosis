@@ -50,6 +50,6 @@ do not turn on automatic merging.
 ## After the merge
 
 - Check that main is green.
-- Update `docs/progress.md`.
+- Check that the issue is closed and that the board shows it.
 - Tell the open branches to rebase on the new main before their review.
 - Generate a generated file again after a conflict. Never merge it by hand.
