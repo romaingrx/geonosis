@@ -160,6 +160,38 @@ describe("useAutosave", () => {
 		expect(result.current.status).toBe("unsaved");
 	});
 
+	it("holds back a change made during a save while it is not enabled", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+
+		rerender({ value: "held", enabled: false });
+		await settle("resolve");
+		await wait(DELAY * 2);
+		expect(save.mock.calls).toEqual([["first"]]);
+		expect(result.current.status).toBe("unsaved");
+
+		rerender({ value: "held", enabled: true });
+		await wait(DELAY);
+		expect(save.mock.calls).toEqual([["first"], ["held"]]);
+	});
+
+	it("saves a held change when a flush during a save asks for it", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+
+		rerender({ value: "held", enabled: false });
+		act(() => {
+			void result.current.flush();
+		});
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["held"]]);
+	});
+
 	it("saves at once on a flush", async () => {
 		const { save, settle } = controlledSave();
 		const { result, rerender } = renderAutosave(save);

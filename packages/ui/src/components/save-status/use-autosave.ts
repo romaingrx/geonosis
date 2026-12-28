@@ -16,7 +16,8 @@ export interface UseAutosaveArgs<T> {
 	save: (value: T) => Promise<void>;
 	/** The time after the last change before the save starts, in ms. */
 	delay: number;
-	/** False holds the changes back, as while a required field is empty. */
+	/** False holds the changes back, as while a required field is empty.
+	 *  Only a flush saves them. */
 	enabled?: boolean;
 }
 
@@ -61,21 +62,24 @@ export function useAutosave<T>({
 	const lastSaved = useRef(value);
 	const cancelled = useRef<{ value: T } | null>(null);
 	const running = useRef<Promise<void> | null>(null);
-	const latest = useRef({ value, save });
+	const flushing = useRef(false);
+	const latest = useRef({ value, save, enabled });
 	// oxlint-disable-next-line effects/no-direct-effect -- a click calls flush and cancel, and an Effect Event is for effects only, so a ref holds the committed props.
 	useLayoutEffect(() => {
-		latest.current = { value, save };
+		latest.current = { value, save, enabled };
 		// The next change ends a cancel, so the cancelled value can save again.
 		if (cancelled.current && !Object.is(value, cancelled.current.value)) {
 			cancelled.current = null;
 			setHandled(lastSaved.current);
 		}
-	}, [value, save]);
+	}, [value, save, enabled]);
 
 	const run = useCallback(async () => {
+		const isHeld = () => !latest.current.enabled && !flushing.current;
 		async function saveUntilCurrent() {
 			let next = latest.current.value;
 			while (
+				!isHeld() &&
 				!Object.is(next, lastSaved.current) &&
 				!Object.is(next, cancelled.current?.value)
 			) {
@@ -90,22 +94,29 @@ export function useAutosave<T>({
 				setSaved(pendingValue);
 				next = latest.current.value;
 			}
-			setHandled(next);
+			// The timer saves a held value once it is enabled.
+			if (!isHeld()) setHandled(next);
 		}
 		setSaving(true);
 		await saveUntilCurrent().finally(() => setSaving(false));
 		setFailure(null);
 	}, []);
 
-	const flush = useCallback(() => {
+	const start = useCallback(() => {
 		// oxlint-disable-next-line typescript/prefer-nullish-coalescing -- the React Compiler cannot compile ??= on a member.
 		if (running.current === null) {
 			running.current = run().finally(() => {
 				running.current = null;
+				flushing.current = false;
 			});
 		}
 		return running.current;
 	}, [run]);
+
+	const flush = useCallback(() => {
+		flushing.current = true;
+		return start();
+	}, [start]);
 
 	const cancel = useCallback(async () => {
 		const stopped = latest.current.value;
@@ -121,10 +132,10 @@ export function useAutosave<T>({
 		if (!pending) return;
 		const id = setTimeout(() => {
 			// The status reports the failure.
-			flush().catch(() => undefined);
+			start().catch(() => undefined);
 		}, delay);
 		return () => clearTimeout(id);
-	}, [value, pending, delay, flush]);
+	}, [value, pending, delay, start]);
 
 	if (saving) return { status: "saving", flush, cancel };
 	if (failure !== null && Object.is(failure.value, value)) {
