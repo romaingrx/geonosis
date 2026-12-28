@@ -12,7 +12,7 @@ A (project setup) and B (test the ideas). Gate 1 is not passed.
 
 | Repo | State |
 | --- | --- |
-| `geonosis` | A1 is on branch `romaingrx/a1-workspace` |
+| `geonosis` | A1 is merged, main is at `b7c0f4b` |
 | `poggle` | Private, README only |
 | `poggle-checks` | Private, README only. No builder may open it. |
 
@@ -20,13 +20,14 @@ A (project setup) and B (test the ideas). Gate 1 is not passed.
 
 | Issue | Branch | State |
 | --- | --- | --- |
-| [A1 Workspace](https://github.com/romaingrx/geonosis/issues/1) | `romaingrx/a1-workspace` | Waits for Romain's approval to merge |
+| [A2 Walls between crates](https://github.com/romaingrx/geonosis/issues/3) | `romaingrx/a2-crate-walls` | [Pull request 4](https://github.com/romaingrx/geonosis/pull/4) is open |
+| [A4 Instructions, review rules and skills](https://github.com/romaingrx/geonosis/issues/5) | `romaingrx/a4-agent-instructions` | In review |
 
-A2 to A6 and B0 to B7 have no issue yet.
+A3, A5, A6 and B0 to B7 have no issue yet.
 
 ## Waits for Romain
 
-- Approval of the A1 merge.
+- Approval of the A2 and A4 merges.
 - Read access to `romaingrx/kamino` for the workers of A5 and A6.
 - An Anthropic API key, saved as an environment secret, for B5.
 - An answer to each question below.
@@ -42,6 +43,6 @@ A2 to A6 and B0 to B7 have no issue yet.
 
 ## Next steps
 
-1. Merge A1.
-2. Start A2 and A4, which can run at the same time.
+1. Merge A2 and A4.
+2. Start A3, which adds `scripts/check.sh`. `AGENTS.md` already names it.
 3. Start B0 and B1.
