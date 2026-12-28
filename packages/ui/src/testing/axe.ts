@@ -3,7 +3,7 @@ import type { Result, RuleObject } from "axe-core";
 import { expect } from "vitest";
 
 // jsdom loads no stylesheet and computes no colors, so these rules cannot
-// give a correct result here. A Playwright page check covers them.
+// give a correct result here. Check them in a real browser.
 const JSDOM_DISABLED_RULES: RuleObject = {
 	"color-contrast": { enabled: false },
 	"link-in-text-block": { enabled: false },
