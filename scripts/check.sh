@@ -3,7 +3,7 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export PATH="$PWD/.tools/bin:$PATH"
 
-for program in prek just cargo-nextest cargo-deny; do
+for program in prek just cargo-nextest cargo-deny cargo-sqlx; do
   command -v "$program" >/dev/null || {
     echo "$program is missing. Run scripts/setup.sh first." >&2
     exit 1
@@ -20,7 +20,8 @@ step prek run --all-files --show-diff-on-failure
 step prek run --all-files --hook-stage manual gitleaks-history
 step scripts/check-docs.sh
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
-step cargo nextest run --workspace --all-features --locked --cargo-quiet
+step scripts/with-postgres.sh scripts/check-generated.sh
+step scripts/with-postgres.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
 step cargo deny --all-features --locked check

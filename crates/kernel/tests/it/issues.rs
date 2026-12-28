@@ -1,4 +1,4 @@
-use kernel::issues::{GateResult, IssueClosed, IssueState};
+use kernel::issues::{GateResult, InvalidTitle, IssueClosed, IssueState, Title};
 
 #[test]
 fn passed_gates_move_an_issue_from_plan_to_closed() {
@@ -34,4 +34,29 @@ fn a_closed_issue_cannot_move() {
     for gate in [GateResult::Passed, GateResult::Failed] {
         assert_eq!(IssueState::Closed.after(gate), Err(IssueClosed));
     }
+}
+
+#[test]
+fn a_title_loses_the_spaces_around_it() {
+    let title = Title::parse("  Fold constants\n").unwrap();
+    assert_eq!(title.as_str(), "Fold constants");
+}
+
+#[test]
+fn a_title_is_one_line_with_text() {
+    for blank in ["", " \t\n"] {
+        assert_eq!(Title::parse(blank), Err(InvalidTitle::Blank));
+    }
+    for control in ["two\nlines", "a\0b"] {
+        assert_eq!(Title::parse(control), Err(InvalidTitle::ControlCharacter));
+    }
+}
+
+#[test]
+fn a_title_is_limited_in_characters_not_bytes() {
+    assert!(Title::parse(&"é".repeat(Title::MAX_CHARACTERS)).is_ok());
+    assert_eq!(
+        Title::parse(&"é".repeat(Title::MAX_CHARACTERS + 1)),
+        Err(InvalidTitle::TooLong)
+    );
 }

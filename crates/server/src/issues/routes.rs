@@ -1,17 +1,86 @@
-use api::issues as wire;
-use axum::{Json, Router, extract::Path, http::StatusCode, routing::get};
+use api::{
+    errors::{ErrorBody, ErrorCode},
+    issues as wire,
+};
+use axum::{
+    Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
 use kernel::issues::IssueState;
+use sqlx::PgPool;
+use utoipa::OpenApi;
 
-use super::store::{self, Issue};
+use super::{
+    service::{self, IssueError},
+    store::Issue,
+};
+use crate::http::{Failure, Json, Path};
 
-pub(crate) fn routes() -> Router {
-    Router::new().route("/issues/{number}", get(show))
+#[derive(OpenApi)]
+#[openapi(paths(create_issue, get_issue))]
+pub(crate) struct Contract;
+
+pub(crate) fn routes() -> Router<PgPool> {
+    Router::new()
+        .route("/issues", post(create_issue))
+        .route("/issues/{number}", get(get_issue))
 }
 
-async fn show(Path(number): Path<u32>) -> Result<Json<wire::Issue>, StatusCode> {
-    store::find(number)
-        .map(|issue| Json(issue.into()))
-        .ok_or(StatusCode::NOT_FOUND)
+/// Create an issue. It starts in the state `plan`.
+#[utoipa::path(
+    post,
+    path = "/issues",
+    tag = "issues",
+    request_body = wire::NewIssue,
+    responses(
+        (status = CREATED, body = wire::Issue),
+        (status = BAD_REQUEST, body = ErrorBody),
+        (status = INTERNAL_SERVER_ERROR, body = ErrorBody),
+    ),
+)]
+async fn create_issue(
+    State(pool): State<PgPool>,
+    Json(new): Json<wire::NewIssue>,
+) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
+    let issue = service::create(&pool, &new.title).await?;
+    Ok((StatusCode::CREATED, Json(issue.into())))
+}
+
+/// Get one issue by its number.
+#[utoipa::path(
+    get,
+    path = "/issues/{number}",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1)),
+    responses(
+        (status = OK, body = wire::Issue),
+        (status = BAD_REQUEST, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = INTERNAL_SERVER_ERROR, body = ErrorBody),
+    ),
+)]
+async fn get_issue(
+    State(pool): State<PgPool>,
+    Path(number): Path<i32>,
+) -> Result<Json<wire::Issue>, Failure> {
+    let issue = service::get(&pool, number).await?;
+    Ok(Json(issue.into()))
+}
+
+impl From<IssueError> for Failure {
+    fn from(error: IssueError) -> Self {
+        match error {
+            IssueError::NotFound(_) => {
+                Self::new(StatusCode::NOT_FOUND, ErrorCode::IssueNotFound, &error)
+            }
+            IssueError::InvalidTitle(_) => {
+                Self::new(StatusCode::BAD_REQUEST, ErrorCode::InvalidTitle, &error)
+            }
+            IssueError::Database(_) => Self::internal(&error),
+        }
+    }
 }
 
 impl From<Issue> for wire::Issue {

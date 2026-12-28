@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs a command with DATABASE_URL set to an empty Postgres that ends with it.
+# Each run gets its own, so several clones can test at the same time.
+set -euo pipefail
+
+if [[ -n ${DATABASE_URL:-} ]]; then
+  exec "$@"
+fi
+
+command -v docker >/dev/null || {
+  echo 'Install Docker, or set DATABASE_URL to an empty Postgres 18.' >&2
+  exit 1
+}
+
+# 18.7-alpine. uuidv7() needs Postgres 18.
+image=postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+container=$(docker run --detach --rm --tmpfs /var/lib/postgresql \
+  --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD=postgres "$image" \
+  -c fsync=off -c max_connections=500)
+trap 'docker stop --time 0 "$container" >/dev/null' EXIT
+
+# The image first runs a private server without TCP, so ask over TCP.
+for _ in {1..150}; do
+  docker exec "$container" pg_isready --quiet --host 127.0.0.1 && break
+  sleep 0.2
+done
+docker exec "$container" pg_isready --quiet --host 127.0.0.1 || {
+  docker logs "$container" >&2
+  exit 1
+}
+
+address=$(docker port "$container" 5432/tcp)
+DATABASE_URL="postgres://postgres:postgres@$address/postgres" "$@"
