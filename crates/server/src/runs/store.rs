@@ -254,7 +254,8 @@ pub(super) async fn renew(
 ) -> sqlx::Result<bool> {
     let renewed = sqlx::query!(
         "update run set expires_at = greatest(expires_at, $4)
-        where id = $1 and person_id = $2 and status <> 'ended' and expires_at > $3",
+        where id = $1 and place = 'local' and person_id = $2 and status <> 'ended'
+            and expires_at > $3",
         run.uuid(),
         person.uuid(),
         timestamp(now)?,

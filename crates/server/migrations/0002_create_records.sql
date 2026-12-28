@@ -8,6 +8,7 @@ create type actor_kind as enum ('person', 'app');
 create table actor (
     id uuid primary key default uuidv7(),
     kind actor_kind not null,
+    -- What others see. A person starts with their login, and the two can differ later.
     name text not null check (name <> ''),
     unique (id, kind)
 );

@@ -2,7 +2,7 @@ use kernel::{
     actors::Caller,
     ids::{AppId, PersonId, RunId},
     products::ProductName,
-    runs::{Cause, Moment, NotAccepted, Outcome},
+    runs::{Cause, Job, Moment, NotAccepted, Outcome},
     steps::{NotClaimed, Step},
 };
 use server::{
@@ -167,6 +167,15 @@ async fn an_issue_that_is_not_planned_cannot_be_claimed(pool: PgPool) {
         take(&work, work.ada).await,
         Err(ClaimError::NotClaimed(NotClaimed::NotReady))
     ));
+}
+
+#[sqlx::test]
+async fn geo_cannot_give_more_time_to_a_run_in_a_pod(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let owner = claims(&pool, Caller::Geo(work.ada));
+    let renewed = owner.renew(&work.product, run, work.now).await;
+    assert!(matches!(renewed, Err(ClaimError::NotHeld)));
 }
 
 #[sqlx::test]
