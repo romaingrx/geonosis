@@ -64,7 +64,8 @@ export function useAutosave<T>({
 	const lastSaved = useRef(value);
 	const cancelled = useRef<{ value: T } | null>(null);
 	const running = useRef<Promise<void> | null>(null);
-	const flushing = useRef(false);
+	/** The value that a flush asks to save, until a save takes it or a newer one. */
+	const flushed = useRef<{ value: T } | null>(null);
 	const latest = useRef({ value, save, enabled });
 	// oxlint-disable-next-line effects/no-direct-effect -- a click calls flush and cancel, and an Effect Event is for effects only, so a ref holds the committed props.
 	useLayoutEffect(() => {
@@ -77,11 +78,16 @@ export function useAutosave<T>({
 	}, [value, save, enabled]);
 
 	const run = useCallback(async () => {
-		const isHeld = () => !latest.current.enabled && !flushing.current;
+		/** The value to keep saved now. A held change leaves the saved one. */
+		function takeNext(): T {
+			const asked = flushed.current;
+			flushed.current = null;
+			if (latest.current.enabled) return latest.current.value;
+			return asked === null ? lastSaved.current : asked.value;
+		}
 		async function saveUntilCurrent() {
-			let next = latest.current.value;
+			let next = takeNext();
 			while (
-				!isHeld() &&
 				!Object.is(next, lastSaved.current) &&
 				!Object.is(next, cancelled.current?.value)
 			) {
@@ -94,10 +100,9 @@ export function useAutosave<T>({
 				});
 				lastSaved.current = pendingValue;
 				setSaved(pendingValue);
-				next = latest.current.value;
+				next = takeNext();
 			}
-			// The timer saves a held value once it is enabled.
-			if (!isHeld()) setHandled(next);
+			setHandled(next);
 		}
 		setSaving(true);
 		await saveUntilCurrent().finally(() => setSaving(false));
@@ -109,20 +114,20 @@ export function useAutosave<T>({
 		if (running.current === null) {
 			running.current = run().finally(() => {
 				running.current = null;
-				flushing.current = false;
 			});
 		}
 		return running.current;
 	}, [run]);
 
 	const flush = useCallback(() => {
-		flushing.current = true;
+		flushed.current = { value: latest.current.value };
 		return start();
 	}, [start]);
 
 	const cancel = useCallback(async () => {
 		const stopped = latest.current.value;
 		cancelled.current = { value: stopped };
+		flushed.current = null;
 		setHandled(stopped);
 		await running.current?.catch(() => undefined);
 		setFailure(null);

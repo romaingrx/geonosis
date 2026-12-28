@@ -192,6 +192,56 @@ describe("useAutosave", () => {
 		expect(save.mock.calls).toEqual([["first"], ["held"]]);
 	});
 
+	it("holds back a change made after a flush while it is not enabled", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "valid", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["valid"]]);
+		expect(result.current.status).toBe("unsaved");
+	});
+
+	it("saves the flushed value when a held change follows it", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["flushed"]]);
+	});
+
+	it("does not save a flushed value again after a newer one", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+		rerender({ value: "newer", enabled: true });
+		await settle("resolve");
+
+		rerender({ value: "", enabled: false });
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"], ["newer"]]);
+	});
+
 	it("saves at once on a flush", async () => {
 		const { save, settle } = controlledSave();
 		const { result, rerender } = renderAutosave(save);
@@ -228,6 +278,25 @@ describe("useAutosave", () => {
 		expect(cancelled).toBe(true);
 		expect(save.mock.calls).toEqual([["refused"]]);
 		expect(result.current.status).toBe("unsaved");
+	});
+
+	it("saves nothing when a cancel follows a flush during a save", async () => {
+		const { save, settle } = controlledSave();
+		const { result, rerender } = renderAutosave(save);
+		rerender({ value: "first", enabled: true });
+		await wait(DELAY);
+		rerender({ value: "flushed", enabled: true });
+		act(() => {
+			void result.current.flush();
+		});
+		rerender({ value: "", enabled: false });
+
+		act(() => {
+			void result.current.cancel();
+		});
+		await settle("resolve");
+
+		expect(save.mock.calls).toEqual([["first"]]);
 	});
 
 	it("saves a cancelled value when it comes back before another save", async () => {
