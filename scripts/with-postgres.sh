@@ -16,14 +16,15 @@ command -v docker >/dev/null || {
 
 # uuidv7() needs Postgres 18.
 image=postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
-container=$(docker run --detach --rm --tmpfs /var/lib/postgresql \
+container=$(docker create --tmpfs /var/lib/postgresql \
   --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD=postgres "$image" \
   -c fsync=off -c max_connections=500)
-trap 'docker stop --time 0 "$container" >/dev/null' EXIT
+trap 'docker rm --force --volumes "$container" >/dev/null' EXIT
+docker start "$container" >/dev/null
 
 # The image first runs a private server without TCP, so ask over TCP.
 for _ in {1..150}; do
-  docker exec "$container" pg_isready --quiet --host 127.0.0.1 && break
+  docker exec "$container" pg_isready --quiet --host 127.0.0.1 2>/dev/null && break
   sleep 0.2
 done
 docker exec "$container" pg_isready --quiet --host 127.0.0.1 || {
