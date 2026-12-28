@@ -33,6 +33,8 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
         Intent::Revert { because } => because,
         Intent::Change | Intent::Publish => checked(issue, &change)?,
     };
+    // Never missing: `base` names every repo of the issue, and a run is accepted only with
+    // a head for each repo of its base.
     let (Some(from), Some(to)) = (change.base.get(repo), change.head.get(repo)) else {
         return Err(Gap::UnknownMain(repo.clone()));
     };
@@ -46,6 +48,7 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
             proof,
         }),
     )?;
+    // Never reached: `next_repo` leaves out each repo with a landing that passed.
     Err(Gap::Failed(run.id))
 }
 
