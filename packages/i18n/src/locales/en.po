@@ -151,6 +151,10 @@ msgstr "Bold"
 msgid "Breadcrumb"
 msgstr "Breadcrumb"
 
+#: ../../apps/web/src/features/issues/issue-state.ts
+msgid "Build"
+msgstr "Build"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Bulleted list"
 msgstr "Bulleted list"
@@ -159,6 +163,10 @@ msgstr "Bulleted list"
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
+
+#: ../../apps/web/src/components/load-error.tsx
+msgid "Check your connection, then try again."
+msgstr "Check your connection, then try again."
 
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
@@ -213,6 +221,10 @@ msgstr "Click to expand"
 #: ../ui/src/ui/sheet.tsx
 msgid "Close"
 msgstr "Close"
+
+#: ../../apps/web/src/features/issues/issue-state.ts
+msgid "Closed"
+msgstr "Closed"
 
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
@@ -600,6 +612,10 @@ msgstr "None"
 msgid "Not saved"
 msgstr "Not saved"
 
+#: ../../apps/web/src/components/not-found.tsx
+msgid "Nothing is at this address."
+msgstr "Nothing is at this address."
+
 #: ../ui/src/patterns/empty-state/empty-state.tsx
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Nothing matches “{query}”. Try a different search."
@@ -630,6 +646,10 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "or"
 
+#: ../../apps/web/src/components/not-found.tsx
+msgid "Page not found"
+msgstr "Page not found"
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Pick"
 msgstr "Pick"
@@ -637,6 +657,10 @@ msgstr "Pick"
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Pin"
 msgstr "Pin"
+
+#: ../../apps/web/src/features/issues/issue-state.ts
+msgid "Plan"
+msgstr "Plan"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
@@ -653,6 +677,10 @@ msgstr "Progress"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Properties"
 msgstr "Properties"
+
+#: ../../apps/web/src/features/issues/issue-state.ts
+msgid "Prove"
+msgstr "Prove"
 
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
@@ -771,9 +799,9 @@ msgstr "Select row"
 msgid "Selection"
 msgstr "Selection"
 
-#: ../logic/src/errors/display.ts
-msgid "Service temporarily unavailable."
-msgstr "Service temporarily unavailable."
+#: ../../apps/web/src/features/issues/issue-state.ts
+msgid "Ship"
+msgstr "Ship"
 
 #: ../ui/src/commands/chrome-commands.ts
 msgid "Shortcuts"
@@ -798,10 +826,6 @@ msgstr "Showing {shown} of {total}."
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Sidebar"
 msgstr "Sidebar"
-
-#: ../logic/src/errors/display.ts
-msgid "Sign in again to continue."
-msgstr "Sign in again to continue."
 
 #: ../ui/src/components/skip-link/skip-link.tsx
 msgid "Skip to content"
@@ -931,10 +955,6 @@ msgstr "You’ll lose anything you’ve entered in this form."
 #: ../logic/src/errors/display.ts
 msgid "Your last change may not be saved. Check your connection, then reload the page before you try again."
 msgstr "Your last change may not be saved. Check your connection, then reload the page before you try again."
-
-#: ../logic/src/errors/display.ts
-msgid "Your session ended."
-msgstr "Your session ended."
 
 #: ../ui/src/components/date-picker/date-text.ts
 msgctxt "date field pattern"

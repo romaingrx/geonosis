@@ -4,3 +4,4 @@
 node_modules
 test-reports
 /packages/api/generated-*
+dist

@@ -6,10 +6,10 @@ const ON_MUTATE_MESSAGE =
 	"useEntityMutation, useRemoveMutation or useListRowPatch, which owns the " +
 	"optimistic update and its rollback.";
 
-const ERROR_TYPE_MESSAGE =
-	"Do not read or destructure `.body.type` inline. Use a guard of " +
+const ERROR_CODE_MESSAGE =
+	"Do not read or destructure `.body.code` inline. Use a guard of " +
 	"@geonosis/logic/errors (packages/logic/src/errors), such as " +
-	"isValidationError or isConflictError.";
+	"isInvalidError or isNotFoundError.";
 
 const FETCH_MESSAGE =
 	"Do not call `fetch` or `XMLHttpRequest` directly. Read the API through the queries and " +
@@ -87,27 +87,27 @@ const noOnMutate = defineRule({
 	},
 });
 
-const noInlineErrorType = defineRule({
+const noInlineErrorCode = defineRule({
 	meta: {
 		type: "problem",
 		docs: {
 			description:
-				"Disallow an inline read of `.body.type` outside the error guards",
+				"Disallow an inline read of `.body.code` outside the error guards",
 		},
 	},
 	create(context) {
 		const report = (node: ESTree.Node | null) => {
-			if (node !== null) context.report({ node, message: ERROR_TYPE_MESSAGE });
+			if (node !== null) context.report({ node, message: ERROR_CODE_MESSAGE });
 		};
-		// `const { type } = err.body`, `({ type } = err.body)` and
-		// `function f({ type } = err.body)`.
+		// `const { code } = err.body`, `({ code } = err.body)` and
+		// `function f({ code } = err.body)`.
 		const checkDestructure = (target: ESTree.Node, source: ESTree.Node) => {
 			if (target.type === "ObjectPattern" && isBody(source))
-				report(propertyOf(target, "type"));
+				report(propertyOf(target, "code"));
 		};
 		return {
 			MemberExpression(node) {
-				if (memberName(node) === "type" && isBody(node.object)) report(node);
+				if (memberName(node) === "code" && isBody(node.object)) report(node);
 			},
 			VariableDeclarator(node) {
 				if (node.init !== null) checkDestructure(node.id, node.init);
@@ -118,11 +118,11 @@ const noInlineErrorType = defineRule({
 			AssignmentPattern(node) {
 				checkDestructure(node.left, node.right);
 			},
-			// `const { body: { type } } = err`
+			// `const { body: { code } } = err`
 			ObjectPattern(node) {
 				const body = propertyOf(node, "body");
 				const pattern = body === null ? null : objectPattern(body.value);
-				if (pattern !== null) report(propertyOf(pattern, "type"));
+				if (pattern !== null) report(propertyOf(pattern, "code"));
 			},
 		};
 	},
@@ -176,7 +176,7 @@ export default definePlugin({
 	meta: { name: "data-layer" },
 	rules: {
 		"no-on-mutate": noOnMutate,
-		"no-inline-error-type": noInlineErrorType,
+		"no-inline-error-code": noInlineErrorCode,
 		"no-raw-fetch": noRawFetch,
 	},
 });

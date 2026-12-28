@@ -26,7 +26,7 @@ A frontend guard improves navigation; permissions on the server still protect th
 ## Loaders and queries
 
 Use one logic query-options factory from the loader and the component.
-Use `ensureQueryData` when navigation needs the data available before render.
+Use `queryClient.query` with `staleTime: "static"` when navigation needs the data available before render.
 Keep independent required queries parallel.
 Do not fetch an unparameterized list in a layout and a parameterized list again in its index route.
 Choose loader dependencies from the values the loader actually uses.
