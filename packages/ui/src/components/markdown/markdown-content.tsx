@@ -1,12 +1,12 @@
 import type { Node } from "@tiptap/pm/model";
-import {
-	type NodeProps,
-	renderToReactElement,
-} from "@tiptap/static-renderer/pm/react";
+import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
 import { type ReactNode, useMemo } from "react";
 import { createMarkdownManager, markdownSchema } from "./schema";
 
-type RenderedNodeProps = NodeProps<Node, ReactNode | ReactNode[]>;
+interface RenderedNodeProps {
+	node: Node;
+	children?: ReactNode;
+}
 
 /** An editor gives an empty paragraph the height of a line. */
 function ParagraphNode({ node, children }: RenderedNodeProps) {
