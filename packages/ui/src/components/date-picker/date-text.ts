@@ -104,9 +104,8 @@ export function parseDateText(
 		for (const [index, field] of order.entries()) {
 			fields[field] = Number(parts[index]);
 		}
-		const yearText = order.includes("year")
-			? parts[order.indexOf("year")]
-			: undefined;
+		// Without a year in the order, the index is -1 and no part matches.
+		const yearText = parts[order.indexOf("year")];
 		if (yearText !== undefined && yearText.length !== 4) {
 			if (yearText.length > 2) return null;
 			fields.year += 2000;
