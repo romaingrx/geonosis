@@ -1,4 +1,6 @@
+mod planning;
 mod routes;
+mod saved;
 mod service;
 mod store;
 
@@ -8,7 +10,17 @@ use uuid::Uuid;
 
 use crate::history::Fact;
 
-pub(crate) use routes::{Contract, routes};
+pub use self::{
+    planning::InvalidPlan,
+    service::{DropError, drop},
+};
+pub(crate) use self::{
+    planning::Plan,
+    routes::{Contract, routes},
+    saved::{Saved, lock},
+    service::{advance, go_back},
+    store::forget_failures,
+};
 
 pub(crate) struct Issue {
     pub(crate) id: IssueId,

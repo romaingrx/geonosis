@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select subject as \"subject: SubjectColumn\", run_id as \"run: KeyColumn\",\n            asked_id as \"asked: KeyColumn\", version, answer\n        from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)\n        order by answered_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject: SubjectColumn",
+        "type_info": {
+          "Custom": {
+            "name": "decision_subject",
+            "kind": {
+              "Enum": [
+                "goal",
+                "map_change",
+                "merge",
+                "access",
+                "question",
+                "pause",
+                "trust"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "run: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "run_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "asked: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "asked_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "answer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "answer"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "4cceb50cfcd4a5522053e0c562b72b3bc7565f20a38de4b9f682064d4fbb13d0"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set state = 'closed', dropped_because = $2\n        where id = $1 and state <> 'closed'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f35ede2d3c8ff3cc5684438dcd1b562f92e0271315e02e1c41bf280a092b5276"
+}

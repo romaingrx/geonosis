@@ -8,19 +8,25 @@ use utoipa::{OpenApi, openapi};
 
 use self::state::People;
 
+pub mod claims;
 pub mod database;
+pub mod decisions;
 pub mod events;
 mod gateway;
+pub mod goals;
 pub mod history;
 mod http;
-mod issues;
+pub mod issues;
 mod keys;
 pub mod maps;
+mod moments;
 mod pages;
 pub mod people;
 pub mod products;
 pub mod run_tokens;
+pub mod runs;
 mod state;
+pub mod steps;
 mod wire;
 
 const PREFIX: &str = "/api";

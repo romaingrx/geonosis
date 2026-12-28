@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into decision\n            (product, subject, goal_id, issue_id, run_id, version, question, options, asked_id)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n        on conflict do nothing\n        returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        {
+          "Custom": {
+            "name": "decision_subject",
+            "kind": {
+              "Enum": [
+                "goal",
+                "map_change",
+                "merge",
+                "access",
+                "question",
+                "pause",
+                "trust"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8766fb18d68b881acad76a92aa2859502e0a60c62c74c38127103683cd952617"
+}

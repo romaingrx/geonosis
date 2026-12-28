@@ -1,0 +1,250 @@
+use api::{
+    changes::Covered,
+    commits::CommitHash,
+    goals::GoalEdit,
+    repos::RepoName,
+    runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
+};
+use kernel::{
+    actors::Caller,
+    ids::RunId,
+    runs::{Job, NotAccepted, Outcome},
+    steps::Step,
+};
+use server::{
+    goals::edit,
+    issues::InvalidPlan,
+    runs::{HandInError, InvalidResult, hand_in, is_current},
+};
+use sqlx::PgPool;
+
+use crate::work::{Work, commit, covers, criterion, goal_text, handed_in};
+
+#[sqlx::test]
+async fn the_same_result_can_come_twice(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    for _ in 0..2_u8 {
+        let planned = work.planned();
+        work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+    }
+    let ends = "select count(*) from event where type = 'run.ended'";
+    assert_eq!(work.number(ends).await, 1);
+
+    let other = HandIn {
+        summary: "Something else".to_owned(),
+        ..handed_in(work.planned())
+    };
+    let caller = Caller::Run(run);
+    let changed = hand_in(&pool, &work.product, caller, run, &other, work.now).await;
+    assert!(matches!(
+        changed,
+        Err(HandInError::NotAccepted(NotAccepted::Ended))
+    ));
+}
+
+#[sqlx::test]
+async fn a_run_hands_in_only_its_own_result(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    for caller in [
+        Caller::Run(RunId::new(7)),
+        Caller::Geo(work.ada),
+        Caller::Web(work.ada),
+    ] {
+        let result = work.hand_in(caller, run, work.planned()).await;
+        assert!(matches!(
+            result,
+            Err(HandInError::NotAccepted(NotAccepted::NotYours))
+        ));
+    }
+    let unknown = RunId::new(7);
+    let result = work.hand_in(Caller::Run(unknown), unknown, work.planned());
+    assert!(matches!(result.await, Err(HandInError::NotFound)));
+}
+
+#[sqlx::test]
+async fn a_run_cannot_say_that_its_checks_are_good(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let tries = |job: &Job| matches!(job, Job::TryChecks { .. });
+    let run = work.until_running(tries).await;
+    let claimed = work.hand_in(Caller::Run(run), run, RunResult::Passed).await;
+    assert!(matches!(
+        claimed,
+        Err(HandInError::NotAccepted(NotAccepted::WrongResult))
+    ));
+    let nothing = RunResult::Tried {
+        checks: Vec::new(),
+        mistakes: Vec::new(),
+    };
+    let untried = work.hand_in(Caller::Run(run), run, nothing).await;
+    assert!(matches!(
+        untried,
+        Err(HandInError::InvalidResult(InvalidResult::OtherChecks))
+    ));
+}
+
+#[sqlx::test]
+async fn checks_of_an_older_meaning_do_not_come_back(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let tries = |job: &Job| matches!(job, Job::TryChecks { .. });
+    work.until_running(tries).await;
+    let old = commit(work.next_commit);
+    let mut text = goal_text();
+    text.criteria = vec![criterion(2, "It folds all")];
+    let newer = GoalEdit { edit: 1, text };
+    edit(&pool, Caller::Web(work.ada), work.goal, newer)
+        .await
+        .unwrap();
+
+    let writes = |job: &Job| matches!(job, Job::WriteChecks { .. });
+    let run = work.until_running(writes).await;
+    let again = RunResult::ChecksWritten {
+        commit: CommitHash(old.as_str().to_owned()),
+        checks: vec![WrittenCheck {
+            name: "folds".to_owned(),
+            proves: covers(),
+            kind: CheckKind::New,
+        }],
+    };
+    let result = work.hand_in(Caller::Run(run), run, again).await;
+    assert!(
+        matches!(
+            result,
+            Err(HandInError::InvalidResult(InvalidResult::SameChecks))
+        ),
+        "{result:?}"
+    );
+}
+
+#[sqlx::test]
+async fn a_failed_check_cannot_hide_behind_a_pass(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let checks = |job: &Job| matches!(job, Job::Check { .. });
+    let run = work.until_running(checks).await;
+    let result = |verdicts: &[Verdict]| RunResult::Checked {
+        results: verdicts
+            .iter()
+            .map(|verdict| CheckResult {
+                name: "folds".to_owned(),
+                verdict: *verdict,
+            })
+            .collect(),
+        map: Vec::new(),
+    };
+    let twice = result(&[Verdict::Failed, Verdict::Passed]);
+    assert!(matches!(
+        work.hand_in(Caller::Run(run), run, twice).await,
+        Err(HandInError::InvalidResult(InvalidResult::Repeated(_)))
+    ));
+    work.hand_in(Caller::Run(run), run, result(&[Verdict::Failed]))
+        .await
+        .unwrap();
+    assert!(matches!(work.step().await, Step::Remove(_)));
+    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
+    assert!(
+        matches!(next, Step::Start(Job::Review { .. } | Job::Judge { .. })),
+        "{next:?}"
+    );
+}
+
+#[sqlx::test]
+async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let waiting = work.another_issue().await;
+    sqlx::query(
+        "insert into issue_blocker (issue_id, blocker_id)
+        select a.id, b.id from issue a, issue b where a.number = $1 and b.number = $2",
+    )
+    .bind(waiting)
+    .bind(work.issue)
+    .execute(&work.pool)
+    .await
+    .unwrap();
+
+    let plan =
+        |goal: i32, covers: Vec<Covered>, repo: &str, blocked_by: Vec<i32>| RunResult::Planned {
+            goal: Some(goal),
+            covers,
+            repos: vec![RepoName(repo.to_owned())],
+            map_change: Vec::new(),
+            blocked_by,
+        };
+    let newer = vec![Covered::Criterion {
+        id: "folds".to_owned(),
+        revision: 2,
+    }];
+    let invented = vec![Covered::Promise {
+        id: "invented".to_owned(),
+        text: "Anything".to_owned(),
+    }];
+    let good = "ada/poggle";
+    let refused = [
+        plan(99, covers(), good, vec![]),
+        plan(work.goal, newer, good, vec![]),
+        plan(work.goal, invented, good, vec![]),
+        plan(work.goal, covers(), "ada/poggle-checks", vec![]),
+        plan(work.goal, covers(), good, vec![99]),
+        plan(work.goal, covers(), good, vec![work.issue]),
+        plan(work.goal, covers(), good, vec![waiting]),
+    ];
+    for untrue in refused {
+        let result = work.hand_in(Caller::Run(run), run, untrue).await;
+        assert!(
+            matches!(&result, Err(HandInError::InvalidPlan(error))
+                if !matches!(error, InvalidPlan::Database(_))),
+            "{result:?}"
+        );
+    }
+    let planned = "select count(*) from issue where goal_id is not null";
+    assert_eq!(work.number(planned).await, 0);
+    assert!(is_current(&work.pool, run, work.now).await.unwrap());
+}
+
+#[sqlx::test]
+async fn two_plans_at_once_cannot_wait_for_each_other(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let first = (
+        work.issue,
+        work.until_running(|job| *job == Job::Plan).await,
+    );
+    work.issue = work.another_issue().await;
+    let second = (
+        work.issue,
+        work.until_running(|job| *job == Job::Plan).await,
+    );
+    let plan = |blocker| RunResult::Planned {
+        goal: Some(work.goal),
+        covers: covers(),
+        repos: vec![RepoName("ada/poggle".to_owned())],
+        map_change: Vec::new(),
+        blocked_by: vec![blocker],
+    };
+    let (one, two) = tokio::join!(
+        work.hand_in(Caller::Run(first.1), first.1, plan(second.0)),
+        work.hand_in(Caller::Run(second.1), second.1, plan(first.0)),
+    );
+    let refused: Vec<_> = [one, two].into_iter().filter_map(Result::err).collect();
+    assert!(
+        matches!(
+            refused.as_slice(),
+            [HandInError::InvalidPlan(InvalidPlan::Circular)]
+        ),
+        "{refused:?}"
+    );
+}
+
+#[sqlx::test]
+async fn a_run_is_current_until_it_ends(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    assert!(is_current(&pool, run, work.now).await.unwrap());
+    assert!(!is_current(&pool, RunId::new(7), work.now).await.unwrap());
+    work.seen.remove(&run);
+    assert!(matches!(
+        work.step().await,
+        Step::End(_, Outcome::Broken(_))
+    ));
+    assert!(!is_current(&pool, run, work.now).await.unwrap());
+}
