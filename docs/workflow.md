@@ -56,7 +56,8 @@ If the plan is wrong or something is missing, stop and report. Do not guess.
 
 Hidden checks prove something only while builders cannot see them. No builder
 may open the `poggle-checks` repo. Never put a hidden check, or a hint about one, in
-a brief, an issue or this repo.
+a brief, an issue or this repo. `poggle-checks` stays private, and a change to
+who can see any repo needs a clear yes from Romain.
 
 ## Several issues at once
 

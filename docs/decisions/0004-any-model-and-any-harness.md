@@ -23,10 +23,7 @@ model or harness. There is no spending limit.
 ## Consequences
 
 - The core never names a model or a harness. The choice is a setting.
-- Instructions for agents are plain Markdown, and their tools are commands, so
-  another harness can use them.
-- The harness is one of the few places where a trait is right from the start,
-  because the tests use a fake one.
+- Instructions and tools for agents do not rely on a feature of one harness.
 - With one provider, the agent that builds and the agent that reviews may share
   some blind spots.
-- Nothing stops an expensive run, so its cost must be visible.
+- No spending limit stops an expensive run, so its cost must be visible.

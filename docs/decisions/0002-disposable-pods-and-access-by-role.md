@@ -30,7 +30,6 @@ little.
 ## Consequences
 
 - A pod can disappear at any moment, so work that must survive leaves it early.
-- Work that needs more access changes its role. That change is reviewed like
-  code.
+- Work that needs more access changes its role, for every agent with that role.
 - No agent changes a live setting by hand.
 - The machine must run k3s. Memory limits how many agents work at once.

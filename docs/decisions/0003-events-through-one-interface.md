@@ -26,6 +26,7 @@ the code that receives events does not change.
 
 ## Consequences
 
-- All sources can share one test, because they promise the same behavior.
-- A source knows nothing about issues, rules or the database.
+- The code that receives events never names a source.
+- What differs between sources is hidden behind the interface, so the interface
+  must be right before the second source is built.
 - Adding a source needs a new build. That is fine while there are few.

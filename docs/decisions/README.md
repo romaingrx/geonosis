@@ -14,8 +14,8 @@ All three must be true:
 Everything else goes where people already look: a rule for the code in
 `AGENTS.md` or, better, in a check; a rule for the work in
 [workflow.md](../workflow.md); a choice inside one change in its pull request;
-an open question in the issue that it blocks. When several small choices serve
-one purpose, write one ADR.
+what the product should do, or an open question, in the issue that builds it.
+When several small choices serve one purpose, write one ADR.
 
 ## How to write one
 
