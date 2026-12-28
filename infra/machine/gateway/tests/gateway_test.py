@@ -47,7 +47,7 @@ def token(signer: str = SIGNER, **claims: object) -> str:
         "aud": "gateway",
         "sub": "run-1",
         "exp": int(time.time()) + 600,
-        "models": ["claude-asked", "claude-also"],
+        "model": "claude-asked",
         **claims,
     }
     claims = {name: value for name, value in claims.items() if value is not None}
@@ -83,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
 
 class Provider(Handler):
     received: list[dict] = []
+    unreadable = False
+    go_on = threading.Event()
 
     def answer(self, body: bytes) -> None:
         headers = {name.lower(): value for name, value in self.headers.items()}
@@ -90,6 +92,9 @@ class Provider(Handler):
         self.received.append({"path": self.path, "headers": headers, "body": request})
         if self.path.endswith("/count_tokens"):
             self.reply(200, {"input_tokens": 11})
+            return
+        if self.unreadable:
+            self.reply(200, {"text": "secret-answer"})
             return
         message = {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-answered", "usage": USAGE}
         if not request.get("stream"):
@@ -102,9 +107,9 @@ class Provider(Handler):
         self.end_headers()
         self.event("message_start", message={**message, "content": [], "stop_reason": None})
         self.event("content_block_start", index=0, content_block={"type": "text", "text": ""})
-        for _ in range(request["max_tokens"]):
-            self.event("content_block_delta", index=0, delta={"type": "text_delta", "text": "secret-answer"})
-            time.sleep(0.1)
+        # The rest comes when the test says so, which shows that nothing waits for the whole answer.
+        self.go_on.wait(20)
+        self.event("content_block_delta", index=0, delta={"type": "text_delta", "text": "secret-answer"})
         self.event("content_block_stop", index=0)
         self.event("message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 7})
         self.event("message_stop")
@@ -121,6 +126,9 @@ class Core(Handler):
     broken = False
 
     def answer(self, body: bytes) -> None:
+        if self.path != "/api/gateway/run":
+            self.reply(404, {})
+            return
         if self.broken:
             self.close_connection = True
             return
@@ -171,6 +179,7 @@ class GatewayTest(unittest.TestCase):
 
     def setUp(self) -> None:
         Provider.received.clear()
+        Provider.go_on.clear()
 
     def change_key(self, key: str, expected: dict[str, str]) -> None:
         new = KEY.with_suffix(".new")
@@ -199,23 +208,16 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(received["headers"]["anthropic-version"], "2023-06-01")
         self.assertNotIn("authorization", received["headers"])
 
-    def test_streams_while_the_key_changes(self) -> None:
+    def test_streams_each_event_while_the_key_changes(self) -> None:
         self.addCleanup(self.change_key, FIRST_KEY, {"x-api-key": FIRST_KEY})
-        with opened(token(), stream=True, max_tokens=20) as response:
+        with opened(token(), stream=True) as response:
             self.assertEqual(response.readline(), b"event: message_start\n")
             self.change_key("fake-second", {"x-api-key": "fake-second"})
             self.change_key("sk-ant-oat-fake-third", {"authorization": "Bearer sk-ant-oat-fake-third"})
+            Provider.go_on.set()
             rest = response.read()
-        self.assertEqual(rest.count(b"event: content_block_delta"), 20)
+        self.assertIn(b"event: content_block_delta", rest)
         self.assertIn(b"event: message_stop", rest)
-
-    def test_sends_each_event_when_it_comes(self) -> None:
-        start = time.monotonic()
-        with opened(token(), stream=True, max_tokens=10) as response:
-            response.readline()
-            self.assertLess(time.monotonic() - start, 0.5)
-            response.read()
-        self.assertGreater(time.monotonic() - start, 0.9)
 
     def test_refuses_a_run_that_core_did_not_sign_in(self) -> None:
         now = int(time.time())
@@ -252,19 +254,53 @@ class GatewayTest(unittest.TestCase):
         }.items():
             with self.subTest(name):
                 self.assert_refused(403, call(token(), **fields))
-        with self.subTest("no models in the token"):
-            self.assert_refused(403, call(token(models=None)))
+        with self.subTest("no model in the token"):
+            self.assert_refused(403, call(token(model=None)))
 
     def test_refuses_a_way_out_through_the_provider(self) -> None:
+        page = {"type": "tool_definition", "definition": {"type": "web_fetch_20260318", "name": "web_fetch"}}
+        compaction = {"type": "compaction", "content": "a", "tool_changes": [{"type": "tool_addition", "tool": page}]}
         change = {"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "mcp_toolset"}}]}
         for name, fields in {
             "server": {"mcp_servers": [{"type": "url", "name": "x", "url": "https://example.com"}]},
             "page": {"tools": [{"name": "mine"}, {"type": "web_fetch_20260318", "name": "web_fetch"}]},
             "container": {"container": "container_1"},
+            "another conversation": {"thread": {"type": "continue", "previous_message_id": "msg_1"}},
+            "unknown field": {"new_field": 1},
+            "tool in a compaction": {"messages": [{"role": "assistant", "content": [compaction]}]},
             "tool in a message": {"messages": [*MESSAGE["messages"], change]},
         }.items():
             with self.subTest(name):
                 self.assert_refused(403, call(token(), **fields))
+
+    def test_refuses_a_source_that_the_provider_would_read(self) -> None:
+        text = {"type": "text", "text": "a"}
+        for source in ({"type": "url", "url": "https://example.com"}, {"type": "file", "file_id": "file_1"}):
+            image, document = ({"type": kind, "source": source} for kind in ("image", "document"))
+            nested = {"type": "document", "source": {"type": "content", "content": [text, image]}}
+            for name, block in {
+                "image": image,
+                "document": document,
+                "in a document": nested,
+                "in a result": {"type": "tool_result", "tool_use_id": "a", "content": [text, image]},
+                "in a document of a result": {"type": "tool_result", "tool_use_id": "a", "content": [nested]},
+                "upload": {"type": "container_upload", "file_id": "file_1"},
+            }.items():
+                with self.subTest(f"{source['type']} {name}"):
+                    messages = [{"role": "user", "content": [text, block]}]
+                    self.assert_refused(403, call(token(), messages=messages))
+
+    def test_refuses_another_workspace(self) -> None:
+        for name in ("anthropic-workspace-id", "anthropic-user-profile-id"):
+            with self.subTest(name):
+                self.assert_refused(403, call(token(), headers={name: "other"}))
+
+    def test_keeps_errors_out_of_the_log(self) -> None:
+        # test.sh searches the log for these values.
+        self.assertEqual(call(token(), "/v1/messages?q=secret-query", max_tokens="secret-number")[0], 400)
+        Provider.unreadable = True
+        self.addCleanup(setattr, Provider, "unreadable", False)
+        self.assertEqual(call(token())[0], 502)
 
     def test_refuses_another_address(self) -> None:
         for method, path in (
@@ -281,10 +317,23 @@ class GatewayTest(unittest.TestCase):
 
     def test_allows_what_a_harness_sends(self) -> None:
         text = [{"type": "text", "text": "secret-prompt"}]
+        image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA=="}}
+        page = {"type": "document", "source": {"type": "content", "content": [*text, image]}}
+        use = {"type": "tool_use", "id": "a", "name": "a", "input": {"source": {"type": "url", "url": "x"}}}
+        result = {"type": "tool_result", "tool_use_id": "a", "content": [*text, image, page]}
         for name, fields in {
             "blocks": {"messages": [{"role": "user", "content": text}, {"role": "system", "content": text}]},
+            "tool result": {
+                "messages": [{"role": "assistant", "content": [use]}, {"role": "user", "content": [result, page]}]
+            },
+            "settings": {
+                "system": text,
+                "thinking": {"type": "adaptive"},
+                "output_config": {"effort": "high"},
+                "context_management": {"edits": []},
+                "metadata": {"user_id": "a"},
+            },
             "own tools": {"tools": [{"name": "a", "input_schema": {}}, {"type": "custom", "name": "b"}]},
-            "allowed fallback": {"fallbacks": [{"model": "claude-also"}]},
         }.items():
             with self.subTest(name):
                 self.assertEqual(call(token(), **fields)[0], 200)

@@ -23,7 +23,8 @@ chmod 755 "$keys"
 docker run --rm --user "$(id -u):$(id -g)" --volume "$keys:/keys" --volume "$PWD/tests:/tests:ro" \
   "$python" python /tests/gateway_test.py make-keys
 
-settings=(--volume "$keys:/keys:ro" --env CORE_ADDRESS=tests:9001 --env ANTHROPIC_URL=http://tests:9000/v1)
+addresses=(--env CORE_ADDRESS=tests:9001 --env ANTHROPIC_URL=http://tests:9000)
+settings=(--volume "$keys:/keys:ro" "${addresses[@]}")
 
 refuses_to_start() {
   local reason=$1
@@ -36,8 +37,16 @@ refuses_to_start() {
 }
 # Without this, a wrong option would look like a refusal.
 docker run --rm "${settings[@]}" "$name" -f /config.yaml --validate-only >/dev/null
-refuses_to_start 'no address of core' --volume "$keys:/keys:ro" --env ANTHROPIC_URL=http://tests:9000/v1
-refuses_to_start 'no keys' --env CORE_ADDRESS=tests:9001 --env ANTHROPIC_URL=http://tests:9000/v1
+refuses_to_start 'no address of core' --volume "$keys:/keys:ro" --env ANTHROPIC_URL=http://tests:9000
+refuses_to_start 'no address of the provider' --volume "$keys:/keys:ro" --env CORE_ADDRESS=tests:9001
+refuses_to_start 'an empty address of the provider' "${settings[@]}" --env ANTHROPIC_URL=
+for file in anthropic runs.jwks.json; do
+  mkdir "$keys/without"
+  cp "$keys/anthropic" "$keys/runs.jwks.json" "$keys/without/"
+  rm "$keys/without/$file"
+  refuses_to_start "no $file" --volume "$keys/without:/keys:ro" "${addresses[@]}"
+  rm -r "$keys/without"
+done
 
 docker run --detach --name "$name" --network "$name" --network-alias gateway "${settings[@]}" "$name" >/dev/null
 docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g)" \
@@ -51,7 +60,8 @@ if grep --extended-regexp 'fake-|secret-|eyJ' <<<"$logs"; then
   echo 'the log holds a key, a token, a prompt or an answer' >&2
   exit 1
 fi
-for field in '"jwt.sub":"run-1"' '"gen_ai.request.model":"claude-asked"' '"gen_ai.response.model":"claude-answered"' \
+for field in '"jwt.sub":"run-1"' '"path":"/v1/files"' '"gen_ai.request.model":"claude-asked"' \
+  '"gen_ai.response.model":"claude-answered"' \
   '"gen_ai.usage.input_tokens":19' '"gen_ai.usage.output_tokens":7'; do
   grep --quiet --fixed-strings "$field" <<<"$logs" || {
     echo "the log lacks $field" >&2
