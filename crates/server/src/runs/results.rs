@@ -15,7 +15,26 @@ use kernel::{
 };
 use thiserror::Error;
 
-use crate::wire::{InvalidCommits, commits, covered};
+use super::HandInError;
+use crate::{
+    issues::Plan,
+    numbers::{GoalNumber, IssueNumber},
+    wire::{InvalidCommits, commits, covered},
+};
+
+/// What a run hands in, with details that can be true.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HandedIn(HandIn);
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum InvalidHandIn {
+    #[error("a result needs a summary")]
+    NoSummary,
+    #[error("the name of a model cannot be empty")]
+    NoModel,
+    #[error("a cost cannot be negative")]
+    NegativeCost,
+}
 
 #[derive(Debug, Error)]
 pub enum InvalidResult {
@@ -29,25 +48,40 @@ pub enum InvalidResult {
     OtherChecks,
     #[error("these checks were handed in before, so a new run needs a new commit")]
     SameChecks,
-    #[error("a result needs a summary")]
-    NoSummary,
-    #[error("the name of a model cannot be empty")]
-    NoModel,
-    #[error("a cost cannot be negative")]
-    NegativeCost,
     #[error("the map cannot be written as JSON: {0}")]
     Map(#[from] serde_json::Error),
 }
 
-pub(super) fn check_details(handed_in: &HandIn) -> Result<(), InvalidResult> {
-    if handed_in.summary.is_empty() {
-        Err(InvalidResult::NoSummary)
-    } else if handed_in.model_answered.as_deref() == Some("") {
-        Err(InvalidResult::NoModel)
-    } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
-        Err(InvalidResult::NegativeCost)
-    } else {
-        Ok(())
+impl HandedIn {
+    /// # Errors
+    ///
+    /// Returns an error when a detail is empty or below zero.
+    pub fn parse(handed_in: HandIn) -> Result<Self, InvalidHandIn> {
+        if handed_in.summary.is_empty() {
+            Err(InvalidHandIn::NoSummary)
+        } else if handed_in.model_answered.as_deref() == Some("") {
+            Err(InvalidHandIn::NoModel)
+        } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
+            Err(InvalidHandIn::NegativeCost)
+        } else {
+            Ok(Self(handed_in))
+        }
+    }
+
+    pub(super) const fn result(&self) -> &RunResult {
+        &self.0.result
+    }
+
+    pub(super) fn summary(&self) -> &str {
+        &self.0.summary
+    }
+
+    pub(super) fn model(&self) -> Option<&str> {
+        self.0.model_answered.as_deref()
+    }
+
+    pub(super) const fn cost_micro_usd(&self) -> Option<i64> {
+        self.0.cost_micro_usd
     }
 }
 
@@ -57,12 +91,26 @@ pub(super) struct Written {
     pub(super) checks: Vec<WrittenCheck>,
 }
 
-#[derive(Debug, Error)]
-pub(super) enum Unfit {
-    #[error(transparent)]
-    WrongKind(#[from] NotAccepted),
-    #[error(transparent)]
-    Invalid(#[from] InvalidResult),
+/// None for every other kind of result.
+pub(super) fn plan(result: &RunResult) -> Option<Plan<'_>> {
+    if let RunResult::Planned {
+        goal,
+        covers,
+        repos,
+        map_change,
+        blocked_by,
+    } = result
+    {
+        Some(Plan {
+            goal: goal.map(GoalNumber::new),
+            covers,
+            repos,
+            map_change,
+            blocked_by: blocked_by.iter().copied().map(IssueNumber::new).collect(),
+        })
+    } else {
+        None
+    }
 }
 
 /// Each kind of run has its own result, so that a run that tried the checks cannot just
@@ -71,7 +119,7 @@ pub(super) fn outcome(
     job: &Job,
     result: &RunResult,
     written: Option<&Written>,
-) -> Result<Outcome, Unfit> {
+) -> Result<Outcome, HandInError> {
     let passed = match (job, result) {
         (_, RunResult::Failed) => return Ok(Outcome::Failed),
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),

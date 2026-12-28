@@ -16,6 +16,13 @@ pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Moment(pub u64);
 
+impl Moment {
+    #[must_use]
+    pub const fn plus(self, seconds: u64) -> Self {
+        Self(self.0.saturating_add(seconds))
+    }
+}
+
 /// One attempt at one step, done by a pod, a person's own machine or core.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Run {

@@ -10,6 +10,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use kernel::products::InvalidProductName;
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
@@ -142,6 +143,12 @@ pub(crate) async fn limit_time(request: Request, next: Next) -> Result<Response,
     timeout(REQUEST_LIMIT, next.run(request))
         .await
         .map_err(|late| Failure::new(ErrorCode::Internal, &TooLate::Request(late)))
+}
+
+impl From<InvalidProductName> for Failure {
+    fn from(error: InvalidProductName) -> Self {
+        Self::new(ErrorCode::InvalidProduct, &error)
+    }
 }
 
 pub(crate) async fn unknown_path() -> Failure {

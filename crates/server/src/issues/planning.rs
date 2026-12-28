@@ -3,17 +3,21 @@
 use std::collections::BTreeSet;
 
 use api::{changes::Covered, maps::MapDifference, repos::RepoName};
-use kernel::ids::{GoalId, IssueId};
+use kernel::{ids::IssueId, repos::Repo};
 use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::store::{self, Planned};
-use crate::{goals, products::Product};
+use crate::{
+    goals::{self, Goal},
+    numbers::{GoalNumber, IssueNumber},
+    products::Product,
+};
 
 #[derive(Debug, Error)]
 pub enum InvalidPlan {
     #[error("goal {0} does not exist in this product")]
-    UnknownGoal(i32),
+    UnknownGoal(GoalNumber),
     #[error("the goal does not have the criterion `{0}` in this meaning")]
     UnknownCriterion(String),
     #[error("the promise `{0}` is not in the map")]
@@ -23,7 +27,7 @@ pub enum InvalidPlan {
     #[error("the repo `{0}` is there twice")]
     Repeated(String),
     #[error("issue {0} does not exist in this product")]
-    UnknownIssue(i32),
+    UnknownIssue(IssueNumber),
     #[error("the issue would wait for itself")]
     Circular,
     #[error("the database failed: {0}")]
@@ -32,11 +36,11 @@ pub enum InvalidPlan {
 
 /// A planner is an agent, so nothing in a plan is true before it is checked here.
 pub(crate) struct Plan<'a> {
-    pub(crate) goal: Option<i32>,
+    pub(crate) goal: Option<GoalNumber>,
     pub(crate) covers: &'a [Covered],
     pub(crate) repos: &'a [RepoName],
     pub(crate) map_change: &'a [MapDifference],
-    pub(crate) blocked_by: &'a [i32],
+    pub(crate) blocked_by: Vec<IssueNumber>,
 }
 
 impl Plan<'_> {
@@ -47,18 +51,18 @@ impl Plan<'_> {
         issue: IssueId,
     ) -> Result<(), InvalidPlan> {
         let goal = self.find_goal(db, product).await?;
-        self.check_repos(product)?;
+        self.check_covers(goal.as_ref())?;
         let planned = Planned {
-            goal,
+            goal: goal.map(|goal| goal.id),
             covers: self.covers,
-            repos: self.repos.iter().map(|repo| repo.0.clone()).collect(),
+            repos: self.find_repos(product)?,
             map_change: Some(self.map_change).filter(|change| !change.is_empty()),
         };
         store::plan(&mut *db, issue, &planned).await?;
 
         store::lock_blockers(&mut *db, &product.name).await?;
         store::clear_blockers(&mut *db, issue).await?;
-        for number in self.blocked_by {
+        for number in &self.blocked_by {
             if !store::block(&mut *db, issue, &product.name, *number).await? {
                 return Err(InvalidPlan::UnknownIssue(*number));
             }
@@ -73,19 +77,21 @@ impl Plan<'_> {
         &self,
         db: &mut PgConnection,
         product: &Product,
-    ) -> Result<Option<GoalId>, InvalidPlan> {
-        let goal = match self.goal {
-            Some(number) => Some(
-                goals::find_by_number(db, &product.name, number)
-                    .await?
-                    .ok_or(InvalidPlan::UnknownGoal(number))?,
-            ),
-            None => None,
+    ) -> Result<Option<Goal>, InvalidPlan> {
+        let Some(number) = self.goal else {
+            return Ok(None);
         };
+        goals::find_by_number(db, &product.name, number)
+            .await?
+            .ok_or(InvalidPlan::UnknownGoal(number))
+            .map(Some)
+    }
+
+    fn check_covers(&self, goal: Option<&Goal>) -> Result<(), InvalidPlan> {
         for covered in self.covers {
             match covered {
                 Covered::Criterion { id, revision } => {
-                    if goal.as_ref().and_then(|goal| goal.revision(id)) != Some(*revision) {
+                    if goal.and_then(|goal| goal.revision(id)) != Some(*revision) {
                         return Err(InvalidPlan::UnknownCriterion(id.clone()));
                     }
                 }
@@ -95,19 +101,25 @@ impl Plan<'_> {
                 }
             }
         }
-        Ok(goal.map(|goal| goal.id))
+        Ok(())
     }
 
-    fn check_repos(&self, product: &Product) -> Result<(), InvalidPlan> {
-        let mut seen = BTreeSet::new();
-        for RepoName(name) in self.repos {
-            if !product.repos.iter().any(|repo| repo.as_str() == name) {
-                return Err(InvalidPlan::UnknownRepo(name.clone()));
-            }
-            if !seen.insert(name) {
-                return Err(InvalidPlan::Repeated(name.clone()));
-            }
-        }
-        Ok(())
+    fn find_repos<'p>(&self, product: &'p Product) -> Result<Vec<&'p Repo>, InvalidPlan> {
+        let mut found = BTreeSet::new();
+        self.repos
+            .iter()
+            .map(|RepoName(name)| {
+                let repo = product
+                    .repos
+                    .iter()
+                    .find(|repo| repo.as_str() == name)
+                    .ok_or_else(|| InvalidPlan::UnknownRepo(name.clone()))?;
+                if found.insert(repo) {
+                    Ok(repo)
+                } else {
+                    Err(InvalidPlan::Repeated(name.clone()))
+                }
+            })
+            .collect()
     }
 }

@@ -6,14 +6,17 @@ use kernel::{
     steps::{NotClaimed, Step},
 };
 use server::{
-    claims::{ClaimError, claim, release, renew},
+    claims::{ClaimError, Claims},
     products::Product,
     runs::{HandInError, is_current},
 };
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 
-use crate::work::{Work, built, enroll};
+use crate::{
+    client::enroll,
+    work::{Work, built, service},
+};
 
 const DAY: u64 = 86_400;
 
@@ -24,16 +27,14 @@ async fn ready(pool: PgPool) -> (Work, PersonId) {
     (work, bob)
 }
 
+fn claims(pool: &PgPool, caller: Caller) -> Claims {
+    service(pool, caller)
+}
+
 async fn take(work: &Work, person: PersonId) -> Result<RunId, ClaimError> {
-    claim(
-        &work.pool,
-        &work.product,
-        Caller::Geo(person),
-        work.issue,
-        work.main.clone(),
-        work.now,
-    )
-    .await
+    claims(&work.pool, Caller::Geo(person))
+        .claim(&work.product, work.issue, work.main.clone(), work.now)
+        .await
 }
 
 const fn is_taken(result: &Result<RunId, ClaimError>) -> bool {
@@ -54,11 +55,10 @@ async fn one_of_many_workers_gets_the_issue(pool: PgPool) {
         } else {
             bob
         };
-        let (db, product, main) = (work.pool.clone(), work.product.clone(), work.main.clone());
+        let claims = claims(&work.pool, Caller::Geo(person));
+        let (product, main) = (work.product.clone(), work.main.clone());
         let (issue, now) = (work.issue, work.now);
-        workers.spawn(
-            async move { claim(&db, &product, Caller::Geo(person), issue, main, now).await },
-        );
+        workers.spawn(async move { claims.claim(&product, issue, main, now).await });
     }
     let (won, lost): (Vec<_>, Vec<_>) = workers
         .join_all()
@@ -90,9 +90,9 @@ async fn a_worker_that_lost_its_claim_can_write_nothing(pool: PgPool) {
         stolen,
         Err(HandInError::NotAccepted(NotAccepted::NotYours))
     ));
-    let ada = Caller::Geo(work.ada);
+    let ada = claims(&pool, Caller::Geo(work.ada));
     for run in [lost, held] {
-        let renewed = renew(&pool, &work.product, ada, run, work.now).await;
+        let renewed = ada.renew(&work.product, run, work.now).await;
         assert!(matches!(renewed, Err(ClaimError::NotHeld)));
     }
 
@@ -106,11 +106,12 @@ async fn a_worker_that_lost_its_claim_can_write_nothing(pool: PgPool) {
 #[sqlx::test]
 async fn a_result_and_the_end_of_its_claim_cannot_both_win(pool: PgPool) {
     let (mut work, _) = ready(pool.clone()).await;
+    let owner = claims(&pool, Caller::Web(work.ada));
     for _ in 0..10_u8 {
         let run = take(&work, work.ada).await.unwrap();
         let (handed_in, released) = tokio::join!(
             work.hand_in(Caller::Geo(work.ada), run, built(50)),
-            release(&pool, &work.product, Caller::Web(work.ada), work.issue),
+            owner.release(&work.product, work.issue),
         );
         assert_ne!(handed_in.is_ok(), released.is_ok());
         if handed_in.is_ok() {
@@ -124,17 +125,16 @@ async fn a_result_and_the_end_of_its_claim_cannot_both_win(pool: PgPool) {
 async fn each_command_keeps_the_claim_for_another_day(pool: PgPool) {
     let (mut work, _) = ready(pool.clone()).await;
     let ada = Caller::Geo(work.ada);
+    let hers = claims(&pool, ada);
     let run = take(&work, work.ada).await.unwrap();
     let elsewhere = Product {
         name: ProductName::parse("another").unwrap(),
         ..work.product.clone()
     };
-    let renewed = renew(&pool, &elsewhere, ada, run, work.now).await;
+    let renewed = hers.renew(&elsewhere, run, work.now).await;
     assert!(matches!(renewed, Err(ClaimError::NotHeld)));
     work.now = Moment(work.now.0.saturating_add(DAY - 1));
-    renew(&pool, &work.product, ada, run, work.now)
-        .await
-        .unwrap();
+    hers.renew(&work.product, run, work.now).await.unwrap();
     work.now = Moment(work.now.0.saturating_add(DAY - 1));
     assert!(is_current(&pool, run, work.now).await.unwrap());
     work.hand_in(ada, run, built(50)).await.unwrap();
@@ -144,7 +144,10 @@ async fn each_command_keeps_the_claim_for_another_day(pool: PgPool) {
 #[sqlx::test]
 async fn a_claim_is_given_back_by_its_holder_or_the_owner_of_the_issue(pool: PgPool) {
     let (work, bob) = ready(pool.clone()).await;
-    let free = async |caller| release(&pool, &work.product, caller, work.issue).await;
+    let free = async |caller| {
+        let claims = claims(&pool, caller);
+        claims.release(&work.product, work.issue).await
+    };
     take(&work, work.ada).await.unwrap();
     assert!(matches!(
         free(Caller::Geo(bob)).await,

@@ -1,12 +1,11 @@
 use kernel::actors::Actor;
-use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Entry, Fact, Saved};
-use crate::{events::Event, keys::Key as _};
+use super::{Entry, Saved};
+use crate::{columns::json, events::Event, keys::Key as _};
 
 /// What Geonosis itself writes has this source.
 const OWN: &str = "geonosis";
@@ -40,33 +39,35 @@ enum ActorColumn {
 }
 
 impl Row {
-    pub(super) fn new<F: Fact>(entry: Entry<F>) -> sqlx::Result<Self> {
+    pub(super) fn new(actor: &Actor, entry: Entry) -> Self {
         let nobody = (None, None, None);
-        let (actor, (person_id, run_id, outside)) = match entry.actor {
+        let (actor, (person_id, run_id, outside)) = match actor {
             Actor::Person(person) => (ActorColumn::Person, (Some(person.uuid()), None, None)),
             Actor::Geo(person) => (ActorColumn::Geo, (Some(person.uuid()), None, None)),
             Actor::Run(run) => (ActorColumn::Run, (None, Some(run.uuid()), None)),
             Actor::Core => (ActorColumn::Core, nobody),
             Actor::Outside { source, account } => {
-                let outside =
-                    account.map_or_else(|| source.clone(), |name| format!("{source}/{name}"));
+                let outside = match account {
+                    Some(name) => format!("{source}/{name}"),
+                    None => source.clone(),
+                };
                 (ActorColumn::Outside, (None, None, Some(outside)))
             }
         };
-        Ok(Self {
+        Self {
             source: OWN.to_owned(),
             id: None,
-            name: F::NAME.to_owned(),
-            version: F::VERSION,
+            name: entry.name.to_owned(),
+            version: entry.version,
             product: Some(entry.product.as_str().to_owned()),
-            subject: entry.subject,
+            subject: entry.subject.to_string(),
             time: None,
-            data: json(&entry.fact)?,
+            data: entry.data,
             actor,
             person_id,
             run_id,
             outside,
-        })
+        }
     }
 
     pub(super) fn received(source: &str, event: Event) -> sqlx::Result<Self> {
@@ -128,8 +129,4 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<S
     } else {
         Saved::Now
     })
-}
-
-fn json(data: &impl Serialize) -> sqlx::Result<Value> {
-    serde_json::to_value(data).map_err(|error| sqlx::Error::Encode(error.into()))
 }

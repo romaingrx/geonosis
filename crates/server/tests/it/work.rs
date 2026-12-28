@@ -5,10 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use api::{
     changes::Covered,
     commits::{CommitHash as WireCommit, RepoCommit},
-    decisions::NewAnswer,
-    goals::{Criterion, GoalText, Horizon, NewGoal},
+    goals::{Criterion, GoalText, Horizon},
     issues::Issue,
-    products::ProductName as WireProduct,
     repos::RepoName,
     runs::{
         CheckKind, CheckResult, Fate, HandIn, PlantedMistake, RunResult, TriedCheck, Verdict,
@@ -17,18 +15,23 @@ use api::{
 };
 use kernel::{
     actors::Caller,
+    approvals::Version,
     commits::CommitHash,
     ids::{DecisionId, PersonId, RunId},
     products::ProductName,
+    reasons::Reason,
     repos::{Commits, Repo},
     runs::{Job, Moment, Outcome, Output, Place},
     steps::{Seen, Step},
 };
 use serde_json::json;
 use server::{
-    decisions, goals, people,
+    context::Context,
+    decisions::{Choice, Decisions, NewAnswer},
+    goals::{Goals, Words},
+    numbers::{GoalNumber, IssueNumber},
     products::Product,
-    runs::{HandInError, hand_in},
+    runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -44,8 +47,8 @@ pub(crate) struct Work {
     pub(crate) pool: PgPool,
     pub(crate) product: Product,
     pub(crate) ada: PersonId,
-    pub(crate) goal: i32,
-    pub(crate) issue: i32,
+    pub(crate) goal: GoalNumber,
+    pub(crate) issue: IssueNumber,
     pub(crate) now: Moment,
     pub(crate) main: Commits,
     pub(crate) seen: BTreeMap<RunId, Seen>,
@@ -107,22 +110,26 @@ pub(crate) fn covers() -> Vec<Covered> {
     }]
 }
 
-pub(crate) async fn enroll(pool: &PgPool, login: &str) -> PersonId {
-    people::enroll(pool, login).await.unwrap()
+pub(crate) fn reason(text: &str) -> Reason {
+    Reason::parse(text).unwrap()
+}
+
+/// A service for this caller, without a request.
+pub(crate) fn service<T: From<Context>>(pool: &PgPool, caller: Caller) -> T {
+    Context::new(pool.clone(), caller).into()
 }
 
 impl Work {
     pub(crate) async fn new(pool: PgPool) -> Self {
         let ada = ada(&pool).await;
-        let new = NewGoal {
-            product: WireProduct("poggle".to_owned()),
-            text: goal_text(),
-        };
-        let goal = goals::create(&pool, Caller::Web(ada), &new).await.unwrap();
+        let product = ProductName::parse("poggle").unwrap();
+        let words = Words::parse(goal_text()).unwrap();
+        let goals: Goals = service(&pool, Caller::Web(ada));
+        let goal = goals.create(&product, &words).await.unwrap();
         let now = u64::try_from(OffsetDateTime::now_utc().unix_timestamp()).unwrap();
         let mut work = Self {
             product: Product {
-                name: ProductName::parse("poggle").unwrap(),
+                name: product,
                 owner: ada,
                 repos: vec![repo()],
                 checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
@@ -131,7 +138,7 @@ impl Work {
             pool,
             ada,
             goal: goal.number,
-            issue: 0,
+            issue: IssueNumber::new(0),
             now: Moment(now),
             main: Commits::from([(repo(), commit(1))]),
             seen: BTreeMap::new(),
@@ -143,10 +150,10 @@ impl Work {
         work
     }
 
-    pub(crate) async fn another_issue(&self) -> i32 {
+    pub(crate) async fn another_issue(&self) -> IssueNumber {
         let body = json!({"product": "poggle", "title": "Fold constants"});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
-        issue.number
+        IssueNumber::new(issue.number)
     }
 
     pub(crate) fn sight(&self) -> Sight {
@@ -225,11 +232,13 @@ impl Work {
         run: RunId,
         result: RunResult,
     ) -> Result<(), HandInError> {
-        let handed_in = handed_in(result);
-        hand_in(&self.pool, &self.product, caller, run, &handed_in, self.now).await
+        let handed_in = HandedIn::parse(handed_in(result)).unwrap();
+        let runs: Runs = service(&self.pool, caller);
+        runs.hand_in(&self.product, run, &handed_in, self.now).await
     }
 
-    pub(crate) async fn open_decisions(&self) -> Vec<(DecisionId, String, String)> {
+    /// The open questions, each with an answer that chooses its first option.
+    pub(crate) async fn open_decisions(&self) -> Vec<(DecisionId, NewAnswer)> {
         let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
             "select id, version, options ->> 0 from decision where answer is null order by id",
         )
@@ -237,20 +246,21 @@ impl Work {
         .await
         .unwrap();
         rows.into_iter()
-            .map(|(id, version, option)| (DecisionId::new(id.as_u128()), version, option))
+            .map(|(id, version, option)| {
+                let answer = NewAnswer {
+                    version: Version::new(version),
+                    choice: Choice::new(&option),
+                    reason: reason("Good"),
+                };
+                (DecisionId::new(id.as_u128()), answer)
+            })
             .collect()
     }
 
     pub(crate) async fn say_yes(&self) {
-        for (id, version, option) in self.open_decisions().await {
-            let answer = NewAnswer {
-                version,
-                option,
-                reason: "Good".to_owned(),
-            };
-            decisions::answer(&self.pool, Caller::Web(self.ada), id, &answer)
-                .await
-                .unwrap();
+        let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
+        for (id, answer) in self.open_decisions().await {
+            decisions.answer(id, &answer).await.unwrap();
         }
     }
 
@@ -260,7 +270,7 @@ impl Work {
 
     pub(crate) fn planned(&self) -> RunResult {
         RunResult::Planned {
-            goal: Some(self.goal),
+            goal: Some(self.goal.get()),
             covers: covers(),
             repos: vec![RepoName(REPO.to_owned())],
             map_change: Vec::new(),

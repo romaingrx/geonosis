@@ -1,4 +1,4 @@
-use api::runs::{HandIn, RunResult};
+use api::runs::RunResult;
 use kernel::{
     commits::CommitHash,
     ids::{IssueId, PersonId, RunId},
@@ -13,9 +13,11 @@ use super::{
         CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
         Row, StatusColumn,
     },
-    results::Written,
+    results::{HandedIn, Written},
 };
 use crate::{
+    columns::RepoColumn,
+    issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::timestamp,
 };
@@ -23,19 +25,16 @@ use crate::{
 const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(crate) struct NewRun<'a> {
-    pub(crate) product: &'a ProductName,
-    pub(crate) issue: IssueId,
-    pub(crate) attempt: u32,
     pub(crate) job: &'a Job,
     pub(crate) place: Place,
     pub(crate) expires_at: Moment,
 }
 
-/// What belongs to a saved run and is no concern of the kernel.
-pub(super) struct Context {
-    pub(super) issue: Option<KeyColumn>,
-    pub(super) product: String,
-    pub(super) report: Option<Json<RunResult>>,
+/// A run that nobody else changes, with what is no concern of the kernel.
+pub(super) struct Locked {
+    pub(super) run: Run,
+    pub(super) issue: Option<IssueId>,
+    pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
 }
 
@@ -75,24 +74,39 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
     .collect()
 }
 
-/// Locks the issue before its run, as everything that writes both does.
-pub(super) async fn lock(db: &mut PgConnection, run: RunId) -> sqlx::Result<Option<Context>> {
+/// Locks the issue before its run, as everything that writes both does. None when the
+/// product has no such run.
+pub(super) async fn lock(
+    db: &mut PgConnection,
+    product: &ProductName,
+    run: RunId,
+) -> sqlx::Result<Option<Locked>> {
     sqlx::query!(
-        "select id from issue where id = (select issue_id from run where id = $1)
+        "select id from issue
+        where id = (select issue_id from run where id = $1 and product = $2)
         for no key update",
         run.uuid(),
+        product.as_str(),
     )
     .fetch_optional(&mut *db)
     .await?;
-    sqlx::query_as!(
-        Context,
-        r#"select issue_id as "issue: KeyColumn", product, report as "report: Json<RunResult>",
-            summary
-        from run where id = $1 for no key update"#,
+    let row = sqlx::query!(
+        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary
+        from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
+        product.as_str(),
     )
-    .fetch_optional(db)
-    .await
+    .fetch_optional(&mut *db)
+    .await?;
+    let (Some(row), Some(run)) = (row, find(db, run).await?) else {
+        return Ok(None);
+    };
+    Ok(Some(Locked {
+        run,
+        issue: row.issue.map(IssueId::from),
+        report: row.report.map(|report| report.0),
+        summary: row.summary,
+    }))
 }
 
 /// The checks that were written into this commit.
@@ -145,16 +159,14 @@ pub(crate) async fn landing_beside(
     db: impl PgExecutor<'_>,
     issue: IssueId,
 ) -> sqlx::Result<Vec<Repo>> {
-    sqlx::query_scalar!(
-        r#"select repo as "repo!" from run
+    let repos = sqlx::query_scalar!(
+        r#"select repo as "repo!: RepoColumn" from run
         where job = 'land' and status <> 'ended' and issue_id <> $1"#,
         issue.uuid(),
     )
     .fetch_all(db)
-    .await?
-    .iter()
-    .map(|repo| Repo::parse(repo).map_err(|error| sqlx::Error::Decode(error.into())))
-    .collect()
+    .await?;
+    Ok(repos.into_iter().map(Repo::from).collect())
 }
 
 /// None when another open run is in the way: a build of this issue, or a landing in the
@@ -165,6 +177,7 @@ pub(crate) async fn landing_beside(
 )]
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
+    about: &Saved,
     new: &NewRun<'_>,
 ) -> sqlx::Result<Option<RunId>> {
     let job = JobColumns::new(new.job)?;
@@ -173,7 +186,8 @@ pub(super) async fn insert(
     } else {
         None
     };
-    let attempt = i32::try_from(new.attempt).map_err(|error| sqlx::Error::Encode(error.into()))?;
+    let attempt =
+        i32::try_from(about.issue.attempt).map_err(|error| sqlx::Error::Encode(error.into()))?;
     let id = sqlx::query_scalar!(
         "insert into run
             (product, issue_id, attempt, job, input, place, person_id, purpose, repo,
@@ -181,8 +195,8 @@ pub(super) async fn insert(
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         on conflict do nothing
         returning id",
-        new.product.as_str(),
-        new.issue.uuid(),
+        about.product.as_str(),
+        about.id.uuid(),
         attempt,
         job.job as JobColumn,
         job.input,
@@ -243,7 +257,7 @@ pub(super) async fn end(
     db: impl PgExecutor<'_>,
     run: RunId,
     outcome: &Outcome,
-    handed_in: Option<&HandIn>,
+    handed_in: Option<&HandedIn>,
 ) -> sqlx::Result<bool> {
     let end = EndColumns::new(outcome)?;
     let ended = sqlx::query!(
@@ -256,10 +270,10 @@ pub(super) async fn end(
         end.cause as Option<CauseColumn>,
         end.output,
         end.landed,
-        handed_in.map(|handed_in| Json(&handed_in.result)) as Option<Json<&RunResult>>,
-        handed_in.map(|handed_in| handed_in.summary.as_str()),
-        handed_in.and_then(|handed_in| handed_in.model_answered.as_deref()),
-        handed_in.and_then(|handed_in| handed_in.cost_micro_usd),
+        handed_in.map(|handed_in| Json(handed_in.result())) as Option<Json<&RunResult>>,
+        handed_in.map(HandedIn::summary),
+        handed_in.and_then(HandedIn::model),
+        handed_in.and_then(HandedIn::cost_micro_usd),
     )
     .execute(db)
     .await?;

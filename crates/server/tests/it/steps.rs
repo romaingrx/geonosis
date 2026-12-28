@@ -6,11 +6,11 @@ use kernel::{
     runs::{Job, Outcome},
     steps::{Seen, Step},
 };
-use server::{decisions::pause, issues::drop, steps::take};
+use server::{decisions::Decisions, issues::Issues, steps::take};
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 
-use crate::work::{LIMIT, Work};
+use crate::work::{LIMIT, Work, reason, service};
 
 const CLOSED: Step = Step::Advance(IssueState::Closed);
 
@@ -119,8 +119,9 @@ async fn a_lost_pod_means_a_new_run(pool: PgPool) {
 #[sqlx::test]
 async fn a_paused_product_starts_nothing_until_it_goes_on(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
-    let person = Caller::Web(work.ada);
-    let set = async |is_paused| pause(&pool, person, &work.product.name, is_paused, "Look").await;
+    let decisions: Decisions = service(&pool, Caller::Web(work.ada));
+    let (name, look) = (work.product.name.clone(), reason("Look"));
+    let set = async |is_paused| decisions.pause(&name, is_paused, &look).await;
     set(true).await.unwrap();
     assert_eq!(work.take().await.unwrap(), Step::Wait);
     set(false).await.unwrap();
@@ -151,12 +152,15 @@ async fn only_one_issue_lands_in_a_repo_at_a_time(pool: PgPool) {
 async fn an_issue_can_be_dropped_until_it_lands(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
-    let person = Caller::Web(work.ada);
-    let agent = Caller::Geo(work.ada);
-    drop(&pool, &work.product, agent, work.issue, "No use")
+    let person: Issues = service(&pool, Caller::Web(work.ada));
+    let agent: Issues = service(&pool, Caller::Geo(work.ada));
+    let no_use = reason("No use");
+    agent
+        .drop(&work.product, work.issue, &no_use)
         .await
         .unwrap_err();
-    drop(&pool, &work.product, person, work.issue, "No use")
+    person
+        .drop(&work.product, work.issue, &no_use)
         .await
         .unwrap();
     assert_eq!(work.seen[&run], Seen::Running);
@@ -166,7 +170,8 @@ async fn an_issue_can_be_dropped_until_it_lands(pool: PgPool) {
     work.issue = work.another_issue().await;
     work.run_until(|step| matches!(step, Step::Start(Job::Land(_))))
         .await;
-    drop(&pool, &work.product, person, work.issue, "No use")
+    person
+        .drop(&work.product, work.issue, &no_use)
         .await
         .unwrap_err();
 }

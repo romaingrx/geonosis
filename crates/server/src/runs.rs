@@ -1,21 +1,26 @@
 //! The runs of every issue, and what they hand in.
 
 mod columns;
+mod hand_in;
 mod results;
 mod service;
 mod store;
 
 use kernel::{ids::RunId, runs::Moment};
+use serde::Serialize;
 use sqlx::PgExecutor;
+use uuid::Uuid;
 
+use self::columns::{CauseColumn, JobColumn, OutcomeColumn};
 pub use self::{
-    results::InvalidResult,
-    service::{HandInError, hand_in},
+    hand_in::{HandInError, Runs},
+    results::{HandedIn, InvalidHandIn, InvalidResult},
 };
 pub(crate) use self::{
     service::{ask, end, renew, start},
     store::{NewRun, landing_beside, of_issue},
 };
+use crate::history::Fact;
 pub use crate::wire::InvalidCommits;
 
 /// Whether this run may still act: it has not ended and its time is not over. A run that
@@ -27,4 +32,42 @@ pub use crate::wire::InvalidCommits;
 pub async fn is_current(db: impl PgExecutor<'_>, run: RunId, now: Moment) -> sqlx::Result<bool> {
     let run = store::find(db, run).await?;
     Ok(run.is_some_and(|run| run.is_open() && run.expires_at > now))
+}
+
+#[derive(Serialize)]
+struct Asked {
+    issue: Uuid,
+    job: JobColumn,
+}
+
+impl Fact for Asked {
+    const NAME: &'static str = "run.asked";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Started;
+
+impl Fact for Started {
+    const NAME: &'static str = "run.started";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Ended {
+    outcome: OutcomeColumn,
+    cause: Option<CauseColumn>,
+}
+
+impl Fact for Ended {
+    const NAME: &'static str = "run.ended";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Renewed;
+
+impl Fact for Renewed {
+    const NAME: &'static str = "run.renewed";
+    const VERSION: i32 = 1;
 }

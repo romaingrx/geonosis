@@ -7,6 +7,7 @@ use kernel::{
     approvals::{Owners, Version},
     ids::{GoalId, IssueId, PersonId},
     issues,
+    products::ProductName,
     repos::Repo,
 };
 use sqlx::PgConnection;
@@ -15,14 +16,15 @@ use super::store::{self, Row};
 use crate::{
     decisions,
     goals::{self, Goal},
-    keys::Key as _,
+    numbers::IssueNumber,
     products::Product,
     runs, wire,
 };
 
 pub(crate) struct Saved {
     pub(crate) id: IssueId,
-    pub(crate) number: i32,
+    pub(crate) number: IssueNumber,
+    pub(crate) product: ProductName,
     pub(crate) goal: Option<GoalId>,
     pub(crate) issue: issues::Issue,
 }
@@ -32,7 +34,7 @@ pub(crate) struct Saved {
 pub(crate) async fn lock(
     db: &mut PgConnection,
     product: &Product,
-    number: i32,
+    number: IssueNumber,
 ) -> sqlx::Result<Option<Saved>> {
     let Some(row) = store::lock(&mut *db, &product.name, number).await? else {
         return Ok(None);
@@ -52,7 +54,7 @@ pub(crate) async fn lock(
         returns: count(row.returns)?,
         owner,
         covers: wire::covered(&covers(&row, goal.as_ref())),
-        repos: repos(&row)?,
+        repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
         map: issues::MapApproval {
             planned: map_change(&row)?,
@@ -81,6 +83,7 @@ pub(crate) async fn lock(
     Ok(Some(Saved {
         id,
         number,
+        product: product.name.clone(),
         goal: goal.map(|goal| goal.id),
         issue,
     }))
@@ -99,13 +102,6 @@ fn covers(row: &Row, goal: Option<&Goal>) -> Vec<Covered> {
     row.covers.iter().filter_map(now).collect()
 }
 
-fn repos(row: &Row) -> sqlx::Result<Vec<Repo>> {
-    row.repos
-        .iter()
-        .map(|repo| Repo::parse(repo).map_err(|error| sqlx::Error::Decode(error.into())))
-        .collect()
-}
-
 fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
     let Some(change) = &row.map_change else {
         return Ok(None);
@@ -116,12 +112,7 @@ fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
 
 /// Until core has read the owners from the map, the owner of the issue answers for them.
 fn map_owners(row: &Row, owner: PersonId) -> Owners {
-    let owners: BTreeSet<_> = row
-        .map_owners
-        .iter()
-        .copied()
-        .map(PersonId::from_uuid)
-        .collect();
+    let owners: BTreeSet<_> = row.map_owners.iter().copied().map(PersonId::from).collect();
     match owners.first() {
         Some(first) => Owners::new(*first, owners),
         None => Owners::new(owner, []),

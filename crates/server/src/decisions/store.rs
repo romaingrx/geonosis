@@ -4,11 +4,16 @@ use kernel::{
     approvals::{Answer, Answered, Version},
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
+    reasons::Reason,
 };
 use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
-use crate::keys::{Key as _, KeyColumn};
+use super::{Choice, questions::NewQuestion};
+use crate::{
+    columns::ProductColumn,
+    keys::{Key as _, KeyColumn},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, sqlx::Type)]
 #[sqlx(type_name = "decision_subject", rename_all = "snake_case")]
@@ -34,23 +39,12 @@ pub(crate) struct Answers {
     pub(crate) retried: BTreeSet<RunId>,
 }
 
-pub(super) struct NewQuestion<'a> {
-    pub(super) product: &'a ProductName,
-    pub(super) subject: SubjectColumn,
-    pub(super) goal: Option<GoalId>,
-    pub(super) issue: Option<IssueId>,
-    pub(super) run: Option<RunId>,
-    pub(super) version: String,
-    pub(super) question: &'static str,
-    pub(super) options: &'static [&'static str],
-}
-
 pub(super) struct Open {
-    pub(super) product: String,
+    pub(super) product: ProductName,
     pub(super) subject: SubjectColumn,
-    pub(super) issue: Option<KeyColumn>,
-    pub(super) version: String,
-    pub(super) options: Json<Vec<String>>,
+    pub(super) issue: Option<IssueId>,
+    pub(super) version: Version,
+    pub(super) choices: Vec<Choice>,
 }
 
 pub(crate) async fn answers(
@@ -141,9 +135,9 @@ pub(super) async fn insert(
         new.goal.map(GoalId::uuid),
         new.issue.map(IssueId::uuid),
         new.run.map(RunId::uuid),
-        new.version,
-        new.question,
-        Json(new.options) as Json<&'static [&'static str]>,
+        new.version.as_str(),
+        new.text,
+        Json(&new.choices) as Json<&Vec<Choice>>,
         asked.uuid(),
     )
     .fetch_optional(db)
@@ -171,15 +165,21 @@ pub(super) async fn lock(
     )
     .fetch_optional(&mut *db)
     .await?;
-    sqlx::query_as!(
-        Open,
-        r#"select product, subject as "subject: SubjectColumn", issue_id as "issue: KeyColumn",
-            version, options as "options: Json<Vec<String>>"
+    let row = sqlx::query!(
+        r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn", issue_id as "issue: KeyColumn",
+            version, options as "options: Json<Vec<Choice>>"
         from decision where id = $1 and answer is null for no key update"#,
         decision.uuid(),
     )
     .fetch_optional(db)
-    .await
+    .await?;
+    Ok(row.map(|row| Open {
+        product: row.product.into(),
+        subject: row.subject,
+        issue: row.issue.map(IssueId::from),
+        version: Version::new(row.version),
+        choices: row.options.0,
+    }))
 }
 
 pub(super) async fn exists(db: impl PgExecutor<'_>, decision: DecisionId) -> sqlx::Result<bool> {
@@ -196,16 +196,16 @@ pub(super) async fn answer(
     db: impl PgExecutor<'_>,
     decision: DecisionId,
     person: PersonId,
-    option: &str,
-    reason: &str,
+    choice: &Choice,
+    reason: &Reason,
 ) -> sqlx::Result<bool> {
     let answered = sqlx::query!(
         "update decision set answer = $2, reason = $3, answered_by = 'person',
             answered_person_id = $4, answered_at = clock_timestamp()
         where id = $1 and answer is null",
         decision.uuid(),
-        option,
-        reason,
+        choice.as_str(),
+        reason.as_str(),
         person.uuid(),
     )
     .execute(db)

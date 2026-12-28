@@ -18,6 +18,7 @@ use crate::{
     decisions,
     history::{Change, Recorded},
     issues,
+    numbers::IssueNumber,
     products::Product,
     runs::{self, NewRun},
 };
@@ -35,7 +36,7 @@ pub struct Sight {
 #[derive(Debug, Error)]
 pub enum StepError {
     #[error("issue {0} does not exist in this product")]
-    NotFound(i32),
+    NotFound(IssueNumber),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -53,11 +54,11 @@ pub enum StepError {
 pub async fn take(
     pool: &PgPool,
     product: &Product,
-    number: i32,
+    number: IssueNumber,
     sight: Sight,
     limit: u64,
 ) -> Result<Step, StepError> {
-    let mut change = Change::begin(pool).await?;
+    let mut change = Change::begin(pool, Actor::Core).await?;
     let db = change.connection();
     let saved = issues::lock(db, product, number)
         .await?
@@ -69,48 +70,42 @@ pub async fn take(
     };
     let step = next_step(&saved.issue, &world);
 
-    let name = &product.name;
     let recorded = match &step {
         Step::Wait | Step::Launch(_) | Step::Remove(_) => return Ok(step),
         Step::Start(job) => {
             let new = NewRun {
-                product: name,
-                issue: saved.id,
-                attempt: saved.issue.attempt,
                 job,
                 place: job.place(),
-                expires_at: Moment(world.now.0.saturating_add(limit)),
+                expires_at: world.now.plus(limit),
             };
             // Another issue began to land in this repo a moment ago.
-            let Some((_, asked)) = runs::ask(db, Actor::Core, &new).await? else {
+            let Some((_, asked)) = runs::ask(db, &saved, &new).await? else {
                 return Ok(Step::Wait);
             };
-            change.record(asked)?
+            change.record(asked)
         }
         Step::MarkStarted(run) => {
-            let started = runs::start(db, Actor::Core, name, *run).await?;
-            change.record(started)?
+            let started = runs::start(db, &product.name, *run).await?;
+            change.record(started)
         }
         Step::End(run, outcome) => {
-            let ended = runs::end(db, Actor::Core, name, *run, outcome, None).await?;
-            change.record(ended)?
+            let ended = runs::end(db, &product.name, *run, outcome, None).await?;
+            change.record(ended)
         }
         Step::Ask(question) => {
-            let mut asked = decisions::ask(db, name, &saved, question)
-                .await?
-                .into_iter();
+            let mut asked = decisions::ask(db, &saved, question).await?.into_iter();
             let Some(first) = asked.next() else {
                 return Ok(step);
             };
-            asked.try_fold(change.record(first)?, Recorded::and)?
+            asked.fold(change.record(first), Recorded::and)
         }
         Step::Advance(to) => {
-            let advanced = issues::advance(db, name, &saved, *to).await?;
-            change.record(advanced)?
+            let advanced = saved.advance(db, *to).await?;
+            change.record(advanced)
         }
         Step::Back { to, blame } => {
-            let went = issues::go_back(db, name, &saved, *to, *blame).await?;
-            change.record(went)?
+            let went = saved.go_back(db, *to, *blame).await?;
+            change.record(went)
         }
     };
     recorded.save().await?;

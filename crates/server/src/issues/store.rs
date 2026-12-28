@@ -5,22 +5,19 @@ use kernel::{
     ids::{GoalId, IssueId, PersonId},
     issues::{Builder, IssueState, Title},
     products::ProductName,
+    reasons::Reason,
+    repos::Repo,
     steps::Blame,
 };
 use sqlx::{PgExecutor, types::Json};
-use uuid::Uuid;
 
 use super::Issue;
 use crate::{
+    columns::{LoginColumn, ProductColumn, RepoColumn, TitleColumn},
     keys::{Key as _, KeyColumn},
+    numbers::{GoalNumber, IssueNumber},
     pages::Slice,
 };
-
-pub(super) struct NewIssue<'a> {
-    pub(super) product: &'a ProductName,
-    pub(super) title: &'a Title,
-    pub(super) owner: PersonId,
-}
 
 /// Everything that the kernel needs to know from the table `issue`.
 pub(super) struct Row {
@@ -32,66 +29,83 @@ pub(super) struct Row {
     pub(super) owner: KeyColumn,
     pub(super) goal: Option<KeyColumn>,
     pub(super) covers: Json<Vec<Covered>>,
-    pub(super) repos: Vec<String>,
+    pub(super) repos: Vec<RepoColumn>,
     pub(super) map_change: Option<Json<Vec<MapDifference>>>,
-    pub(super) map_owners: Vec<Uuid>,
+    pub(super) map_owners: Vec<KeyColumn>,
     pub(super) builder: BuilderColumn,
 }
 
 pub(super) struct Planned<'a> {
     pub(super) goal: Option<GoalId>,
     pub(super) covers: &'a [Covered],
-    pub(super) repos: Vec<String>,
+    pub(super) repos: Vec<&'a Repo>,
     pub(super) map_change: Option<&'a [MapDifference]>,
 }
 
-pub(super) async fn find(db: impl PgExecutor<'_>, number: i32) -> sqlx::Result<Option<Issue>> {
+pub(super) async fn find(
+    db: impl PgExecutor<'_>,
+    number: IssueNumber,
+) -> sqlx::Result<Option<Issue>> {
     sqlx::query_as!(
         Issue,
-        r#"select issue.id as "id: KeyColumn", issue.number, issue.product, title,
-            state as "state: StateColumn", login as owner, goal.number as "goal?"
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
         from issue
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
         where issue.number = $1"#,
-        number,
+        number.get(),
     )
     .fetch_optional(db)
     .await
 }
 
 /// From new to old.
-pub(super) async fn list(db: impl PgExecutor<'_>, slice: &Slice<i32>) -> sqlx::Result<Vec<Issue>> {
+pub(super) async fn list(
+    db: impl PgExecutor<'_>,
+    slice: &Slice<IssueNumber>,
+) -> sqlx::Result<Vec<Issue>> {
     sqlx::query_as!(
         Issue,
-        r#"select issue.id as "id: KeyColumn", issue.number, issue.product, title,
-            state as "state: StateColumn", login as owner, goal.number as "goal?"
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
         from issue
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
         where $1::integer is null or issue.number < $1
         order by issue.number desc
         limit $2"#,
-        slice.after,
+        slice.after.map(IssueNumber::get),
         slice.rows(),
     )
     .fetch_all(db)
     .await
 }
 
-pub(super) async fn insert(db: impl PgExecutor<'_>, new: &NewIssue<'_>) -> sqlx::Result<Issue> {
+pub(super) async fn insert(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    title: &Title,
+    owner: PersonId,
+) -> sqlx::Result<Issue> {
     sqlx::query_as!(
         Issue,
         r#"with created as (
             insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)
             returning id, number, product, title, state, owner_id
         )
-        select created.id as "id: KeyColumn", number, product, title,
-            state as "state: StateColumn", login as owner, null::integer as goal
+        select created.id as "id: KeyColumn", number as "number: IssueNumber",
+            product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            null::integer as "goal: GoalNumber"
         from created join person on person.id = owner_id"#,
-        new.product.as_str(),
-        new.title.as_str(),
-        new.owner.uuid(),
+        product.as_str(),
+        title.as_str(),
+        owner.uuid(),
     )
     .fetch_one(db)
     .await
@@ -100,18 +114,19 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, new: &NewIssue<'_>) -> sqlx:
 pub(super) async fn lock(
     db: impl PgExecutor<'_>,
     product: &ProductName,
-    number: i32,
+    number: IssueNumber,
 ) -> sqlx::Result<Option<Row>> {
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", state as "state: StateColumn", attempt, failures,
             returns, owner_id as "owner: KeyColumn", goal_id as "goal: KeyColumn",
-            covers as "covers: Json<Vec<Covered>>", repos,
-            map_change as "map_change: Json<Vec<MapDifference>>", map_owners,
+            covers as "covers: Json<Vec<Covered>>", repos as "repos: Vec<RepoColumn>",
+            map_change as "map_change: Json<Vec<MapDifference>>",
+            map_owners as "map_owners: Vec<KeyColumn>",
             builder as "builder: BuilderColumn"
         from issue where product = $1 and number = $2 for no key update"#,
         product.as_str(),
-        number,
+        number.get(),
     )
     .fetch_optional(db)
     .await
@@ -188,13 +203,13 @@ pub(super) async fn go_back(
 pub(super) async fn drop(
     db: impl PgExecutor<'_>,
     issue: IssueId,
-    reason: &str,
+    reason: &Reason,
 ) -> sqlx::Result<bool> {
     let dropped = sqlx::query!(
         "update issue set state = 'closed', dropped_because = $2
         where id = $1 and state <> 'closed'",
         issue.uuid(),
-        reason,
+        reason.as_str(),
     )
     .execute(db)
     .await?;
@@ -221,12 +236,17 @@ pub(super) async fn plan(
     issue: IssueId,
     planned: &Planned<'_>,
 ) -> sqlx::Result<()> {
+    let repos: Vec<_> = planned
+        .repos
+        .iter()
+        .map(|repo| repo.as_str().to_owned())
+        .collect();
     sqlx::query!(
         "update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5 where id = $1",
         issue.uuid(),
         planned.goal.map(GoalId::uuid),
         Json(planned.covers) as Json<&[Covered]>,
-        &planned.repos,
+        &repos,
         planned.map_change.map(Json) as Option<Json<&[MapDifference]>>,
     )
     .execute(db)
@@ -264,7 +284,7 @@ pub(super) async fn block(
     db: impl PgExecutor<'_>,
     issue: IssueId,
     product: &ProductName,
-    number: i32,
+    number: IssueNumber,
 ) -> sqlx::Result<bool> {
     let blocked = sqlx::query!(
         "insert into issue_blocker (issue_id, blocker_id)
@@ -272,7 +292,7 @@ pub(super) async fn block(
         on conflict (issue_id, blocker_id) do update set blocker_id = excluded.blocker_id",
         issue.uuid(),
         product.as_str(),
-        number,
+        number.get(),
     )
     .execute(db)
     .await?;

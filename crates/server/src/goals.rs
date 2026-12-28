@@ -1,28 +1,38 @@
 //! What people want, and what they approve of it.
 
+mod revisions;
 mod service;
 mod store;
+mod words;
 
 use api::goals::{self as wire, GoalText};
 use kernel::{
     approvals::Version,
     ids::{GoalId, PersonId},
+    products::ProductName,
 };
+use serde::Serialize;
+use uuid::Uuid;
 
-pub use self::service::{GoalError, create, edit};
+use crate::{history::Fact, numbers::GoalNumber};
+
 pub(crate) use self::store::{find, find_by_number};
+pub use self::{
+    revisions::{EditNumber, InvalidRevision},
+    service::{GoalError, Goals},
+    words::{InvalidWords, Words},
+};
 
 /// A saved goal.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Goal {
     pub id: GoalId,
-    /// Identifies the goal for people.
-    pub number: i32,
-    pub product: String,
+    pub number: GoalNumber,
+    pub product: ProductName,
     /// Who approves it.
     pub owner: PersonId,
     /// Rises with each edit.
-    pub edit: i32,
+    pub edit: EditNumber,
     pub text: GoalText,
 }
 
@@ -41,4 +51,24 @@ impl Goal {
             .find(|other| other.id == criterion)
             .map(|found| found.revision)
     }
+}
+
+#[derive(Serialize)]
+struct Created {
+    id: Uuid,
+}
+
+impl Fact for Created {
+    const NAME: &'static str = "goal.created";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Edited {
+    edit: i32,
+}
+
+impl Fact for Edited {
+    const NAME: &'static str = "goal.edited";
+    const VERSION: i32 = 1;
 }

@@ -15,6 +15,8 @@ use utoipa::{OpenApi, openapi};
 use self::state::People;
 
 pub mod claims;
+mod columns;
+pub mod context;
 pub mod database;
 pub mod decisions;
 pub mod events;
@@ -26,6 +28,7 @@ pub mod issues;
 mod keys;
 pub mod maps;
 mod moments;
+pub mod numbers;
 mod pages;
 pub mod people;
 pub mod products;

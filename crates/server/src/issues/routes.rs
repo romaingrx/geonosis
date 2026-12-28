@@ -2,20 +2,24 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     issues as wire,
     pages::{Page, PageQuery},
+    products as product_wire,
+};
+use axum::{Router, http::StatusCode, routing::get};
+use kernel::{
+    issues::{InvalidTitle, Title},
     products::ProductName,
 };
-use axum::{Router, extract::State, http::StatusCode, routing::get};
-use sqlx::PgPool;
 use utoipa::OpenApi;
 
 use super::{
     Issue,
-    service::{self, IssueError},
+    service::{IssueError, Issues},
 };
 use crate::{
     http::{Failure, Json, Path, Query, UsualErrors},
+    numbers::{GoalNumber, IssueNumber},
     pages::Slice,
-    state::{People, SignedIn},
+    state::{Depends, People},
     wire::issue_state,
 };
 
@@ -41,11 +45,12 @@ pub(crate) fn routes() -> Router<People> {
     ),
 )]
 async fn create_issue(
-    State(pool): State<PgPool>,
-    SignedIn(caller): SignedIn,
+    Depends(issues): Depends<Issues>,
     Json(new): Json<wire::NewIssue>,
 ) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
-    let issue = service::create(&pool, caller, &new.product.0, &new.title).await?;
+    let product = ProductName::parse(&new.product.0)?;
+    let title = Title::parse(&new.title)?;
+    let issue = issues.create(&product, &title).await?;
     Ok((StatusCode::CREATED, Json(issue.into())))
 }
 
@@ -58,12 +63,12 @@ async fn create_issue(
     responses((status = OK, body = Page<wire::Issue>), UsualErrors),
 )]
 async fn list_issues(
-    State(pool): State<PgPool>,
+    Depends(issues): Depends<Issues>,
     Query(query): Query<PageQuery>,
 ) -> Result<Json<Page<wire::Issue>>, Failure> {
     let slice = Slice::try_from(query)?;
-    let issues = service::list(&pool, &slice).await?;
-    Ok(Json(slice.page(issues, |issue| issue.number)))
+    let rows = issues.list(&slice).await?;
+    Ok(Json(slice.page(rows, |issue| issue.number)))
 }
 
 /// Get one issue by its number.
@@ -79,10 +84,10 @@ async fn list_issues(
     ),
 )]
 async fn get_issue(
-    State(pool): State<PgPool>,
-    Path(number): Path<i32>,
+    Depends(issues): Depends<Issues>,
+    Path(number): Path<IssueNumber>,
 ) -> Result<Json<wire::Issue>, Failure> {
-    let issue = service::get(&pool, number).await?;
+    let issue = issues.get(number).await?;
     Ok(Json(issue.into()))
 }
 
@@ -90,8 +95,6 @@ impl From<IssueError> for Failure {
     fn from(error: IssueError) -> Self {
         let code = match error {
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
-            IssueError::InvalidTitle(_) => ErrorCode::InvalidTitle,
-            IssueError::InvalidProduct(_) => ErrorCode::InvalidProduct,
             IssueError::NoOwner => ErrorCode::NotAllowed,
             IssueError::Database(_) => ErrorCode::Internal,
         };
@@ -99,15 +102,21 @@ impl From<IssueError> for Failure {
     }
 }
 
+impl From<InvalidTitle> for Failure {
+    fn from(error: InvalidTitle) -> Self {
+        Self::new(ErrorCode::InvalidTitle, &error)
+    }
+}
+
 impl From<Issue> for wire::Issue {
     fn from(issue: Issue) -> Self {
         Self {
-            number: issue.number,
-            product: ProductName(issue.product),
-            title: issue.title,
+            number: issue.number.get(),
+            product: product_wire::ProductName(issue.product.as_str().to_owned()),
+            title: issue.title.as_str().to_owned(),
             state: issue_state(issue.state),
-            owner: issue.owner,
-            goal: issue.goal,
+            owner: issue.owner.as_str().to_owned(),
+            goal: issue.goal.map(GoalNumber::get),
         }
     }
 }

@@ -1,7 +1,6 @@
 use api::{
     changes::Covered,
     commits::CommitHash,
-    goals::GoalEdit,
     repos::RepoName,
     runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
 };
@@ -12,13 +11,14 @@ use kernel::{
     steps::Step,
 };
 use server::{
-    goals::edit,
+    goals::{EditNumber, Goals, Words},
     issues::InvalidPlan,
-    runs::{HandInError, InvalidResult, hand_in, is_current},
+    numbers::IssueNumber,
+    runs::{HandInError, HandedIn, InvalidHandIn, InvalidResult, Runs, is_current},
 };
 use sqlx::PgPool;
 
-use crate::work::{Work, commit, covers, criterion, goal_text, handed_in};
+use crate::work::{Work, commit, covers, criterion, goal_text, handed_in, service};
 
 #[sqlx::test]
 async fn the_same_result_can_come_twice(pool: PgPool) {
@@ -35,12 +35,37 @@ async fn the_same_result_can_come_twice(pool: PgPool) {
         summary: "Something else".to_owned(),
         ..handed_in(work.planned())
     };
-    let caller = Caller::Run(run);
-    let changed = hand_in(&pool, &work.product, caller, run, &other, work.now).await;
+    let other = HandedIn::parse(other).unwrap();
+    let runs: Runs = service(&pool, Caller::Run(run));
+    let changed = runs.hand_in(&work.product, run, &other, work.now).await;
     assert!(matches!(
         changed,
         Err(HandInError::NotAccepted(NotAccepted::Ended))
     ));
+}
+
+#[test]
+fn a_result_without_true_details_is_refused() {
+    let whole = handed_in(RunResult::Passed);
+    let silent = HandIn {
+        summary: String::new(),
+        ..whole.clone()
+    };
+    let nameless = HandIn {
+        model_answered: Some(String::new()),
+        ..whole.clone()
+    };
+    let paid = HandIn {
+        cost_micro_usd: Some(-1),
+        ..whole
+    };
+    for (details, error) in [
+        (silent, InvalidHandIn::NoSummary),
+        (nameless, InvalidHandIn::NoModel),
+        (paid, InvalidHandIn::NegativeCost),
+    ] {
+        assert_eq!(HandedIn::parse(details), Err(error));
+    }
 }
 
 #[sqlx::test]
@@ -92,8 +117,10 @@ async fn checks_of_an_older_meaning_do_not_come_back(pool: PgPool) {
     let old = commit(work.next_commit);
     let mut text = goal_text();
     text.criteria = vec![criterion(2, "It folds all")];
-    let newer = GoalEdit { edit: 1, text };
-    edit(&pool, Caller::Web(work.ada), work.goal, newer)
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    let newer = Words::parse(text).unwrap();
+    goals
+        .edit(work.goal, EditNumber::new(1), newer)
         .await
         .unwrap();
 
@@ -157,8 +184,8 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
         "insert into issue_blocker (issue_id, blocker_id)
         select a.id, b.id from issue a, issue b where a.number = $1 and b.number = $2",
     )
-    .bind(waiting)
-    .bind(work.issue)
+    .bind(waiting.get())
+    .bind(work.issue.get())
     .execute(&work.pool)
     .await
     .unwrap();
@@ -180,14 +207,15 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
         text: "Anything".to_owned(),
     }];
     let good = "ada/poggle";
+    let goal = work.goal.get();
     let refused = [
         plan(99, covers(), good, vec![]),
-        plan(work.goal, newer, good, vec![]),
-        plan(work.goal, invented, good, vec![]),
-        plan(work.goal, covers(), "ada/poggle-checks", vec![]),
-        plan(work.goal, covers(), good, vec![99]),
-        plan(work.goal, covers(), good, vec![work.issue]),
-        plan(work.goal, covers(), good, vec![waiting]),
+        plan(goal, newer, good, vec![]),
+        plan(goal, invented, good, vec![]),
+        plan(goal, covers(), "ada/poggle-checks", vec![]),
+        plan(goal, covers(), good, vec![99]),
+        plan(goal, covers(), good, vec![work.issue.get()]),
+        plan(goal, covers(), good, vec![waiting.get()]),
     ];
     for untrue in refused {
         let result = work.hand_in(Caller::Run(run), run, untrue).await;
@@ -214,12 +242,12 @@ async fn two_plans_at_once_cannot_wait_for_each_other(pool: PgPool) {
         work.issue,
         work.until_running(|job| *job == Job::Plan).await,
     );
-    let plan = |blocker| RunResult::Planned {
-        goal: Some(work.goal),
+    let plan = |blocker: IssueNumber| RunResult::Planned {
+        goal: Some(work.goal.get()),
         covers: covers(),
         repos: vec![RepoName("ada/poggle".to_owned())],
         map_change: Vec::new(),
-        blocked_by: vec![blocker],
+        blocked_by: vec![blocker.get()],
     };
     let (one, two) = tokio::join!(
         work.hand_in(Caller::Run(first.1), first.1, plan(second.0)),

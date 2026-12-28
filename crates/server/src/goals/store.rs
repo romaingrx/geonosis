@@ -5,8 +5,12 @@ use kernel::{
 };
 use sqlx::{PgExecutor, types::Json};
 
-use super::Goal;
-use crate::keys::{Key as _, KeyColumn};
+use super::{EditNumber, Goal, Words};
+use crate::{
+    columns::ProductColumn,
+    keys::{Key as _, KeyColumn},
+    numbers::GoalNumber,
+};
 
 #[derive(Clone, Copy, Debug, sqlx::Type)]
 #[sqlx(type_name = "horizon", rename_all = "snake_case")]
@@ -18,10 +22,10 @@ enum HorizonColumn {
 
 struct Row {
     id: KeyColumn,
-    number: i32,
-    product: String,
+    number: GoalNumber,
+    product: ProductName,
     owner_id: KeyColumn,
-    edit: i32,
+    edit: EditNumber,
     outcome: String,
     why: String,
     horizon: HorizonColumn,
@@ -66,8 +70,9 @@ impl From<Horizon> for HorizonColumn {
 pub(crate) async fn find(db: impl PgExecutor<'_>, goal: GoalId) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number, product, owner_id as "owner_id: KeyColumn",
-            edit, outcome, why, horizon as "horizon: HorizonColumn", interface,
+        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            edit as "edit: EditNumber", outcome, why, horizon as "horizon: HorizonColumn", interface,
             criteria as "criteria: Json<Vec<Criterion>>"
         from goal where id = $1 for share"#,
         goal.uuid(),
@@ -81,30 +86,35 @@ pub(crate) async fn find(db: impl PgExecutor<'_>, goal: GoalId) -> sqlx::Result<
 pub(crate) async fn find_by_number(
     db: impl PgExecutor<'_>,
     product: &ProductName,
-    number: i32,
+    number: GoalNumber,
 ) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number, product, owner_id as "owner_id: KeyColumn",
-            edit, outcome, why, horizon as "horizon: HorizonColumn", interface,
+        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            edit as "edit: EditNumber", outcome, why, horizon as "horizon: HorizonColumn", interface,
             criteria as "criteria: Json<Vec<Criterion>>"
         from goal where product = $1 and number = $2 for share"#,
         product.as_str(),
-        number,
+        number.get(),
     )
     .fetch_optional(db)
     .await?;
     Ok(row.map(Goal::from))
 }
 
-pub(super) async fn lock(db: impl PgExecutor<'_>, number: i32) -> sqlx::Result<Option<Goal>> {
+pub(super) async fn lock(
+    db: impl PgExecutor<'_>,
+    number: GoalNumber,
+) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number, product, owner_id as "owner_id: KeyColumn",
-            edit, outcome, why, horizon as "horizon: HorizonColumn", interface,
+        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            edit as "edit: EditNumber", outcome, why, horizon as "horizon: HorizonColumn", interface,
             criteria as "criteria: Json<Vec<Criterion>>"
         from goal where number = $1 for no key update"#,
-        number,
+        number.get(),
     )
     .fetch_optional(db)
     .await?;
@@ -119,14 +129,16 @@ pub(super) async fn insert(
     db: impl PgExecutor<'_>,
     product: &ProductName,
     owner: PersonId,
-    text: &GoalText,
+    words: &Words,
 ) -> sqlx::Result<Goal> {
+    let text = words.text();
     let row = sqlx::query_as!(
         Row,
         r#"insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)
         values ($1, $2, $3, $4, $5, $6, $7)
-        returning id as "id: KeyColumn", number, product, owner_id as "owner_id: KeyColumn",
-            edit, outcome, why, horizon as "horizon: HorizonColumn", interface,
+        returning id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            edit as "edit: EditNumber", outcome, why, horizon as "horizon: HorizonColumn", interface,
             criteria as "criteria: Json<Vec<Criterion>>""#,
         product.as_str(),
         owner.uuid(),
@@ -149,16 +161,17 @@ pub(super) async fn insert(
 pub(super) async fn update(
     db: impl PgExecutor<'_>,
     goal: GoalId,
-    edit: i32,
-    text: &GoalText,
-) -> sqlx::Result<Option<i32>> {
+    edit: EditNumber,
+    words: &Words,
+) -> sqlx::Result<Option<EditNumber>> {
+    let text = words.text();
     sqlx::query_scalar!(
-        "update goal set edit = edit + 1, outcome = $3, why = $4, horizon = $5, interface = $6,
+        r#"update goal set edit = edit + 1, outcome = $3, why = $4, horizon = $5, interface = $6,
             criteria = $7
         where id = $1 and edit = $2
-        returning edit",
+        returning edit as "edit: EditNumber""#,
         goal.uuid(),
-        edit,
+        edit.get(),
         text.outcome,
         text.why,
         HorizonColumn::from(text.horizon) as HorizonColumn,

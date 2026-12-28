@@ -17,6 +17,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::{
+    columns::json,
     keys::{Key as _, KeyColumn},
     moments::moment,
     wire,
@@ -387,10 +388,6 @@ fn outcome(
             JobColumn::Land => Output::Landed(CommitHash::parse(&present(landed)?)?),
         }),
     })
-}
-
-fn json(value: impl Serialize) -> sqlx::Result<Value> {
-    serde_json::to_value(value).map_err(|error| sqlx::Error::Encode(error.into()))
 }
 
 fn read<T: DeserializeOwned>(value: &Value) -> Read<T> {

@@ -1,19 +1,22 @@
-use api::decisions::NewAnswer;
 use kernel::{
     actors::Caller,
+    approvals::Version,
     runs::{Job, Outcome},
     steps::Step,
 };
-use server::decisions::{DecisionError, answer};
+use server::decisions::{Choice, DecisionError, Decisions, NewAnswer};
 use sqlx::PgPool;
 
-use crate::work::{Work, enroll};
+use crate::{
+    client::enroll,
+    work::{Work, reason, service},
+};
 
-fn new(version: &str, option: &str) -> NewAnswer {
+fn new(version: &Version, choice: &str) -> NewAnswer {
     NewAnswer {
-        version: version.to_owned(),
-        option: option.to_owned(),
-        reason: "Good".to_owned(),
+        version: version.clone(),
+        choice: Choice::new(choice),
+        reason: reason("Good"),
     }
 }
 
@@ -28,13 +31,16 @@ async fn only_a_person_answers_what_they_read(pool: PgPool) {
         }
         work.follow(&step).await;
     }
-    let (id, version, _) = work.open_decisions().await.remove(0);
-    let say = async |caller, new: NewAnswer| answer(&pool, caller, id, &new).await;
+    let (id, NewAnswer { version, .. }) = work.open_decisions().await.remove(0);
+    let say = async |caller, new: NewAnswer| {
+        let decisions: Decisions = service(&pool, caller);
+        decisions.answer(id, &new).await
+    };
     let bob = Caller::Web(enroll(&pool, "bob").await);
 
     let agent = say(Caller::Geo(work.ada), new(&version, "yes")).await;
     assert!(matches!(agent, Err(DecisionError::NotAllowed(_))));
-    let other = say(bob, new("another version", "yes")).await;
+    let other = say(bob, new(&Version::new("another".to_owned()), "yes")).await;
     assert!(matches!(other, Err(DecisionError::Outdated)));
     let unknown = say(bob, new(&version, "maybe")).await;
     assert!(matches!(unknown, Err(DecisionError::UnknownOption(_))));

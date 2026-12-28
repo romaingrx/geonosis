@@ -46,6 +46,25 @@ impl Caller {
             Self::Geo(_) | Self::Run(_) => Err(CannotAnswer),
         }
     }
+
+    /// The person behind the request, who can own things. None for a run. It does not show
+    /// that the person decided it, see [`Self::answers`].
+    #[must_use]
+    pub const fn person(self) -> Option<PersonId> {
+        match self {
+            Self::Web(person) | Self::Geo(person) => Some(person),
+            Self::Run(_) => None,
+        }
+    }
+
+    /// The person on whose own machine this happens. None on the web page and in a run.
+    #[must_use]
+    pub const fn local(self) -> Option<PersonId> {
+        match self {
+            Self::Geo(person) => Some(person),
+            Self::Web(_) | Self::Run(_) => None,
+        }
+    }
 }
 
 impl From<Caller> for Actor {

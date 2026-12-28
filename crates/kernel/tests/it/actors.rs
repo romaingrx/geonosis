@@ -13,6 +13,19 @@ fn only_a_person_on_the_web_page_can_answer() {
 }
 
 #[test]
+fn a_run_has_no_person_and_only_geo_is_on_their_machine() {
+    let run = Caller::Run(RunId::new(1));
+    assert_eq!(
+        [Caller::Web(ADA), Caller::Geo(ADA), run].map(Caller::person),
+        [Some(ADA), Some(ADA), None]
+    );
+    assert_eq!(
+        [Caller::Web(ADA), Caller::Geo(ADA), run].map(Caller::local),
+        [None, Some(ADA), None]
+    );
+}
+
+#[test]
 fn the_history_tells_a_person_from_their_agent() {
     assert_eq!(Actor::from(Caller::Web(ADA)), Actor::Person(ADA));
     assert_eq!(Actor::from(Caller::Geo(ADA)), Actor::Geo(ADA));

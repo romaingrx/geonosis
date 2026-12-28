@@ -11,7 +11,7 @@ use server::{
     Listeners,
     database::{self, OpenError},
     maps::{self, Map, MapError, PAGE, Tree},
-    people::{self, EnrollError},
+    people::{self, EnrollError, InvalidLogin, Login},
     run_tokens::{InvalidKey, Signer},
 };
 use thiserror::Error;
@@ -63,6 +63,8 @@ enum CommandError {
     UnreadableSetting(&'static str),
     #[error(transparent)]
     Database(#[from] OpenError),
+    #[error("GEONOSIS_PERSON is wrong: {0}")]
+    Login(#[from] InvalidLogin),
     #[error("cannot save the person of GEONOSIS_PERSON: {0}")]
     Person(#[from] EnrollError),
     #[error("cannot listen on {address}, the value of {name}: {cause}")]
@@ -118,7 +120,7 @@ async fn serve() -> Result<(), CommandError> {
         people: listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?,
         pods: listen("GEONOSIS_PODS_LISTEN", "127.0.0.1:4001").await?,
     };
-    let login = setting("GEONOSIS_PERSON", "your GitHub login")?;
+    let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
