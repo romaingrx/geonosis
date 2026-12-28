@@ -1,0 +1,101 @@
+use serde::{Deserialize, Serialize};
+use time::{OffsetDateTime, serde::rfc3339};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::products::ProductName;
+
+/// A question for one person, or something that an agent decided alone.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Decision {
+    pub id: Uuid,
+    pub product: ProductName,
+    pub subject: DecisionSubject,
+    /// Names exactly what the answer covers, such as a commit.
+    pub version: String,
+    pub question: String,
+    /// `yes` and `no` for everything but a question.
+    pub options: Vec<String>,
+    pub state: DecisionState,
+}
+
+/// What the decision is about. Goals and issues are named by their number.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DecisionSubject {
+    Goal {
+        goal: i32,
+    },
+    MapChange {
+        issue: i32,
+    },
+    Merge {
+        issue: i32,
+    },
+    /// Lets one run use something that its profile does not allow.
+    Access {
+        run: Uuid,
+    },
+    Question {
+        #[schema(required)]
+        issue: Option<i32>,
+        /// The run that got nowhere. The answer lets its job try again.
+        #[schema(required)]
+        run: Option<Uuid>,
+    },
+    /// Stops or continues all new work and merges of a product.
+    Pause,
+    /// Whether a product merges alone.
+    Trust,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DecisionState {
+    /// Waits for the person with this login.
+    Open { asked: String },
+    Answered {
+        /// None when nobody was asked, because an agent or core decided alone.
+        #[schema(required)]
+        asked: Option<String>,
+        answer: Answer,
+    },
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Answer {
+    /// One of the options.
+    pub option: String,
+    pub reason: String,
+    pub by: Answerer,
+    #[serde(with = "rfc3339")]
+    pub at: OffsetDateTime,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Answerer {
+    Person {
+        login: String,
+    },
+    /// An agent on this person's own machine.
+    Geo {
+        login: String,
+    },
+    Run {
+        run: Uuid,
+    },
+    Core,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewAnswer {
+    /// The version that the person read. When it changed since, the answer is refused.
+    pub version: String,
+    pub option: String,
+    #[schema(min_length = 1)]
+    pub reason: String,
+}

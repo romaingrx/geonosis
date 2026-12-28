@@ -91,6 +91,7 @@ function translateApiError(error: ApiError): Translation {
 				severity: "warning",
 			};
 		case "not_found":
+		case "refused":
 			return { title: error.body.message, severity: "warning" };
 	}
 }

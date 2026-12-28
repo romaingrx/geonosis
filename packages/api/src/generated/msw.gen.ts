@@ -2,12 +2,39 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueErrors, GetIssueResponses } from './types.gen';
+import type { ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueErrors, GetIssueResponses, ListIssuesErrors, ListIssuesResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
     responseFallback?: 'error' | 'passthrough';
 };
+
+export type HandleListIssuesResponse = {
+    body: ListIssuesResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/issues` operation.
+ */
+export function handleListIssues(response?: HandleListIssuesResponse | HttpResponseResolver<never, never, ListIssuesResponses[200] | ListIssuesErrors[400] | ListIssuesErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/issues`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
 
 export type HandleCreateIssueResponse = {
     body: CreateIssueResponses[201];
@@ -69,6 +96,10 @@ export function handleGetIssue(response?: HandleGetIssueResponse | HttpResponseR
 
 export type MswHandlerFactories = {
     /**
+     * Handler for the `GET /api/issues` operation.
+     */
+    listIssues: typeof handleListIssues;
+    /**
      * Handler for the `POST /api/issues` operation.
      */
     createIssue: typeof handleCreateIssue;
@@ -93,6 +124,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return (response, options) => handler(response, { ...config, ...options });
     }
     const pick: CreateMswHandlersResult['pick'] = {
+        listIssues: wrap(handleListIssues),
         createIssue: wrap(handleCreateIssue),
         getIssue: wrap(handleGetIssue)
     };
@@ -105,7 +137,11 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             return Array.isArray(override) ? fn(...override) : fn(override);
         }
         const overrides = options.pick ?? {};
-        return [invoke(pick.getIssue, overrides.getIssue), invoke(pick.createIssue, overrides.createIssue)];
+        return [
+            invoke(pick.getIssue, overrides.getIssue),
+            invoke(pick.listIssues, overrides.listIssues),
+            invoke(pick.createIssue, overrides.createIssue)
+        ];
     };
     return { all, pick };
 }

@@ -4,9 +4,19 @@ import { ApiError } from "../errors";
 const STATUS: Record<ErrorCode, number> = {
 	invalid_request: 400,
 	invalid_title: 400,
+	invalid_product: 400,
+	not_allowed: 403,
 	unknown_path: 404,
 	issue_not_found: 404,
+	goal_not_found: 404,
+	decision_not_found: 404,
+	run_not_found: 404,
 	method_not_allowed: 405,
+	outdated: 409,
+	already_claimed: 409,
+	on_hold: 409,
+	not_ready: 409,
+	run_ended: 409,
 	internal: 500,
 };
 

@@ -4,6 +4,7 @@ import {
 	isApiError,
 	isInvalidError,
 	isNotFoundError,
+	isRefusedError,
 	isRejectedRequest,
 	isRequestError,
 	isServerError,
@@ -16,6 +17,7 @@ import { describe, expect, it } from "vitest";
 const GUARDS = {
 	invalid: isInvalidError,
 	not_found: isNotFoundError,
+	refused: isRefusedError,
 	server: isServerError,
 };
 
@@ -23,6 +25,7 @@ describe("error guards", () => {
 	it.each([
 		["invalid_title", "invalid"],
 		["issue_not_found", "not_found"],
+		["already_claimed", "refused"],
 		["internal", "server"],
 	] as const)("%s is accepted by the %s guard only", (code, kind) => {
 		const accepting = Object.entries(GUARDS)
@@ -46,6 +49,7 @@ describe("error guards", () => {
 		{ error: apiError("internal"), answer: "transient" },
 		{ error: apiError("invalid_title"), answer: "rejected" },
 		{ error: apiError("issue_not_found"), answer: "rejected" },
+		{ error: apiError("on_hold"), answer: "rejected" },
 		{ error: new Error("A bug"), answer: "neither" },
 	])("$error.message is $answer", ({ error, answer }) => {
 		expect(isTransientError(error)).toBe(answer === "transient");

@@ -3,6 +3,12 @@
     reason = "clippy.toml allows it in a test, but not in a function that tests share"
 )]
 
+mod client;
+mod columns;
+mod contract;
 mod database;
+mod history;
 mod issues;
+mod listeners;
 mod openapi;
+mod records;

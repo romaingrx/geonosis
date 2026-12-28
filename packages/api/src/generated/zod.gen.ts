@@ -8,9 +8,19 @@ import * as z from 'zod';
 export const zErrorCode = z.enum([
     'invalid_request',
     'invalid_title',
+    'invalid_product',
     'unknown_path',
     'method_not_allowed',
     'issue_not_found',
+    'goal_not_found',
+    'decision_not_found',
+    'run_not_found',
+    'not_allowed',
+    'outdated',
+    'already_claimed',
+    'on_hold',
+    'not_ready',
+    'run_ended',
     'internal'
 ]);
 
@@ -30,15 +40,39 @@ export const zIssueState = z.enum([
     'closed'
 ]);
 
+/**
+ * The permanent name of a product: small letters, digits and single hyphens.
+ */
+export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
 export const zIssue = z.object({
+    goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    owner: z.string(),
+    product: zProductName,
     state: zIssueState,
     title: z.string()
 });
 
 export const zNewIssue = z.object({
+    product: zProductName,
     title: z.string().min(1).max(200)
 });
+
+/**
+ * One part of a list.
+ */
+export const zPageIssue = z.object({
+    items: z.array(zIssue),
+    next: z.string().nullable()
+});
+
+export const zListIssuesQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zListIssuesResponse = zPageIssue;
 
 export const zCreateIssueBody = zNewIssue;
 

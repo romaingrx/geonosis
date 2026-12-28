@@ -12,6 +12,7 @@ export {
 	isInvalidError,
 	isNetworkError,
 	isNotFoundError,
+	isRefusedError,
 	isRejectedRequest,
 	isRequestError,
 	isServerError,

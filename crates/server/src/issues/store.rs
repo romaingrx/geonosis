@@ -1,37 +1,69 @@
-use kernel::issues::{IssueState, Title};
+use kernel::{
+    ids::PersonId,
+    issues::{IssueState, Title},
+    products::ProductName,
+};
 use sqlx::PgExecutor;
 
-pub(super) struct Issue {
-    pub(super) number: i32,
-    pub(super) title: String,
-    pub(super) state: IssueState,
+use super::Issue;
+use crate::{
+    keys::{Key as _, KeyColumn},
+    pages::Slice,
+};
+
+pub(super) struct NewIssue<'a> {
+    pub(super) product: &'a ProductName,
+    pub(super) title: &'a Title,
+    pub(super) owner: PersonId,
 }
 
 pub(super) async fn find(db: impl PgExecutor<'_>, number: i32) -> sqlx::Result<Option<Issue>> {
     sqlx::query_as!(
         Issue,
-        r#"select number, title, state as "state: StateColumn" from issue where number = $1"#,
+        r#"select issue.id as "id: KeyColumn", issue.number, issue.product, title,
+            state as "state: StateColumn", login as owner, goal.number as "goal?"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where issue.number = $1"#,
         number,
     )
     .fetch_optional(db)
     .await
 }
 
-#[expect(
-    clippy::as_conversions,
-    reason = "sqlx reads this `as` as the type of the parameter"
-)]
-pub(super) async fn insert(
-    db: impl PgExecutor<'_>,
-    title: &Title,
-    state: IssueState,
-) -> sqlx::Result<Issue> {
+/// From new to old.
+pub(super) async fn list(db: impl PgExecutor<'_>, slice: &Slice<i32>) -> sqlx::Result<Vec<Issue>> {
     sqlx::query_as!(
         Issue,
-        r#"insert into issue (title, state) values ($1, $2)
-        returning number, title, state as "state: StateColumn""#,
-        title.as_str(),
-        StateColumn::from(state) as StateColumn,
+        r#"select issue.id as "id: KeyColumn", issue.number, issue.product, title,
+            state as "state: StateColumn", login as owner, goal.number as "goal?"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where $1::integer is null or issue.number < $1
+        order by issue.number desc
+        limit $2"#,
+        slice.after,
+        slice.rows(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub(super) async fn insert(db: impl PgExecutor<'_>, new: &NewIssue<'_>) -> sqlx::Result<Issue> {
+    sqlx::query_as!(
+        Issue,
+        r#"with created as (
+            insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)
+            returning id, number, product, title, state, owner_id
+        )
+        select created.id as "id: KeyColumn", number, product, title,
+            state as "state: StateColumn", login as owner, null::integer as goal
+        from created join person on person.id = owner_id"#,
+        new.product.as_str(),
+        new.title.as_str(),
+        new.owner.uuid(),
     )
     .fetch_one(db)
     .await
@@ -45,18 +77,6 @@ enum StateColumn {
     Prove,
     Ship,
     Closed,
-}
-
-impl From<IssueState> for StateColumn {
-    fn from(state: IssueState) -> Self {
-        match state {
-            IssueState::Plan => Self::Plan,
-            IssueState::Build => Self::Build,
-            IssueState::Prove => Self::Prove,
-            IssueState::Ship => Self::Ship,
-            IssueState::Closed => Self::Closed,
-        }
-    }
 }
 
 impl From<StateColumn> for IssueState {

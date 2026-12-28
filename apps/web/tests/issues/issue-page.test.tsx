@@ -28,7 +28,14 @@ function open(path: string, queryClient = createTestQueryClient()) {
 	return render(<App router={router} />);
 }
 
-const ISSUE = { number: 7, title: "Draw the map", state: "build" } as const;
+const ISSUE = {
+	number: 7,
+	product: "poggle",
+	title: "Draw the map",
+	state: "build",
+	owner: "ada",
+	goal: null,
+} as const;
 
 describe("the page of an issue", () => {
 	it("shows the title, the number and the state", async () => {

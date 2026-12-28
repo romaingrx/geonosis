@@ -11,11 +11,72 @@
   },
   "paths": {
     "/api/issues": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "List the issues, from new to old.",
+        "operationId": "list_issues",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "issues"
         ],
-        "summary": "Create an issue. It starts in the state `plan`.",
+        "summary": "Create an issue. It starts in the state `plan`, and the caller owns it.",
         "operationId": "create_issue",
         "requestBody": {
           "content": {
@@ -38,6 +99,7 @@
             }
           },
           "400": {
+            "description": "The request does not match the contract.",
             "content": {
               "application/json": {
                 "schema": {
@@ -47,6 +109,7 @@
             }
           },
           "500": {
+            "description": "The server failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -88,6 +151,7 @@
             }
           },
           "400": {
+            "description": "The request does not match the contract.",
             "content": {
               "application/json": {
                 "schema": {
@@ -106,6 +170,7 @@
             }
           },
           "500": {
+            "description": "The server failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -144,9 +209,19 @@
         "enum": [
           "invalid_request",
           "invalid_title",
+          "invalid_product",
           "unknown_path",
           "method_not_allowed",
           "issue_not_found",
+          "goal_not_found",
+          "decision_not_found",
+          "run_not_found",
+          "not_allowed",
+          "outdated",
+          "already_claimed",
+          "on_hold",
+          "not_ready",
+          "run_ended",
           "internal"
         ]
       },
@@ -154,15 +229,34 @@
         "type": "object",
         "required": [
           "number",
+          "product",
           "title",
-          "state"
+          "state",
+          "owner",
+          "goal"
         ],
         "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal. None before it is planned, and for work that restores a\npromise.",
+            "minimum": 1
+          },
           "number": {
             "type": "integer",
             "format": "int32",
             "description": "Identifies the issue. It never changes.",
             "minimum": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The login of the person who answers its questions."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
           },
           "state": {
             "$ref": "#/components/schemas/IssueState"
@@ -186,9 +280,13 @@
       "NewIssue": {
         "type": "object",
         "required": [
+          "product",
           "title"
         ],
         "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
           "title": {
             "type": "string",
             "description": "One line of text. Spaces around it are dropped.",
@@ -197,6 +295,37 @@
           }
         },
         "additionalProperties": false
+      },
+      "Page_Issue": {
+        "type": "object",
+        "description": "One part of a list.",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductName": {
+        "type": "string",
+        "description": "The permanent name of a product: small letters, digits and single hyphens.",
+        "maxLength": 60,
+        "minLength": 1,
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
       }
     }
   }

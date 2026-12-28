@@ -1,0 +1,54 @@
+//! Requests to the API, as the web page sends them. Each answer must match the contract.
+
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode, header::CONTENT_TYPE},
+};
+use kernel::ids::PersonId;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use server::people;
+use sqlx::PgPool;
+use tower::ServiceExt as _;
+
+use crate::contract;
+
+pub(crate) async fn ada(pool: &PgPool) -> PersonId {
+    people::enroll(pool, "ada").await.unwrap()
+}
+
+pub(crate) async fn send<T: DeserializeOwned>(
+    app: Router,
+    request: Request<Body>,
+) -> (StatusCode, T) {
+    let method = request.method().clone();
+    let path = request.uri().to_string();
+    let Ok(response) = app.oneshot(request).await;
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 65_536).await.unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    contract::assert_matches(&method, &path, status, &body);
+    (status, serde_json::from_value(body).unwrap())
+}
+
+pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
+    let app = server::people_app(pool.clone(), ada(pool).await);
+    send(app, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+pub(crate) async fn post<T: DeserializeOwned>(
+    pool: &PgPool,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, T) {
+    let app = server::people_app(pool.clone(), ada(pool).await);
+    send(app, json_post(path, body)).await
+}
+
+pub(crate) fn json_post(path: &str, body: &Value) -> Request<Body> {
+    Request::post(path)
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}

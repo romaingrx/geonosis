@@ -1,6 +1,6 @@
 # 0004: Start with Anthropic models, and stay free to use any model and harness
 
-Status: accepted by Romain, December 2026.
+Status: replaced by [0006](0006-one-interface-for-every-provider.md).
 
 ## Context
 

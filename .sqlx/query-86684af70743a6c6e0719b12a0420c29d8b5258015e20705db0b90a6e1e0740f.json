@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into event\n            (source, id, type, product, subject, time, version, data, actor, person_id, run_id,\n             outside)\n        values ($1, coalesce($2, uuidv7()::text), $3, $4, $5, coalesce($6, now()), $7, $8, $9,\n            $10, $11, $12)\n        on conflict (source, id) do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int4",
+        "Jsonb",
+        {
+          "Custom": {
+            "name": "actor_kind",
+            "kind": {
+              "Enum": [
+                "person",
+                "geo",
+                "run",
+                "core",
+                "outside"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "86684af70743a6c6e0719b12a0420c29d8b5258015e20705db0b90a6e1e0740f"
+}

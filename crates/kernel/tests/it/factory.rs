@@ -1,0 +1,282 @@
+//! A core and an outside world in memory, which do what the kernel says.
+
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a fake that cannot go on fails the test"
+)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use kernel::{
+    approvals::{Answer, Answered, Owners, Version},
+    commits::CommitHash,
+    criteria::Covered,
+    gates::{Approval, Builder, Goal, Issue, Main, MapApproval},
+    ids::{PersonId, RunId},
+    issues::IssueState,
+    repos::{Commits, Repo},
+    runs::{Job, Landing, Moment, Outcome, Output, Run, Status},
+    steps::{Blame, Question, Seen, Step, World, next_step},
+};
+
+pub(crate) const ADA: PersonId = PersonId::new(1);
+pub(crate) const BOB: PersonId = PersonId::new(2);
+
+/// A result for the next job of this kind, instead of the usual one.
+type Surprise = (fn(&Job) -> bool, Outcome);
+
+pub(crate) struct Factory {
+    pub(crate) issue: Issue,
+    pub(crate) world: World,
+    /// Each is used once.
+    pub(crate) surprises: Vec<Surprise>,
+    /// Everything that was started outside.
+    pub(crate) launched: Vec<Job>,
+    pub(crate) asked: Vec<Question>,
+    pub(crate) next_commit: u8,
+}
+
+pub(crate) fn repo(name: &str) -> Repo {
+    Repo::parse(&format!("ada/{name}")).expect("this is an owner and a name")
+}
+
+pub(crate) fn commit(number: u8) -> CommitHash {
+    CommitHash::parse(&format!("{number:040x}")).expect("forty digits are a commit")
+}
+
+pub(crate) fn version(text: &str) -> Version {
+    Version::new(text.to_owned())
+}
+
+pub(crate) fn criterion(id: &str, revision: u32) -> Covered {
+    Covered::Criterion {
+        id: id.to_owned(),
+        revision,
+    }
+}
+
+pub(crate) const fn yes(owner: PersonId, version: Version) -> Answered {
+    Answered {
+        owner,
+        version,
+        answer: Answer::Yes,
+    }
+}
+
+impl Factory {
+    /// An issue with an approved goal and map change, in a product that is deployed.
+    pub(crate) fn new(repos: &[&str]) -> Self {
+        let repos: Vec<Repo> = repos.iter().map(|name| repo(name)).collect();
+        let commits = repos
+            .iter()
+            .cloned()
+            .zip((1..).map(commit))
+            .collect::<Commits>();
+        Self {
+            issue: Issue {
+                state: IssueState::Plan,
+                attempt: 1,
+                failures: 0,
+                returns: 0,
+                owner: ADA,
+                covers: BTreeSet::from([criterion("sums", 1)]),
+                repos,
+                blocked_by: BTreeSet::new(),
+                goal: Some(Goal {
+                    version: version("goal"),
+                    interface: version("interface"),
+                    owners: Owners::new(ADA, []),
+                    answers: vec![yes(ADA, version("goal"))],
+                }),
+                map: MapApproval {
+                    planned: Some(version("map")),
+                    owners: Owners::new(ADA, [BOB]),
+                    answers: vec![yes(ADA, version("map")), yes(BOB, version("map"))],
+                },
+                merge_answers: Vec::new(),
+                builder: Builder::Factory,
+                deployed: true,
+                paused: false,
+                undecided: false,
+                retried: BTreeSet::new(),
+                runs: Vec::new(),
+            },
+            world: World {
+                now: Moment(100),
+                main: Main {
+                    commits,
+                    busy: BTreeSet::new(),
+                },
+                seen: BTreeMap::new(),
+            },
+            surprises: Vec::new(),
+            launched: Vec::new(),
+            asked: Vec::new(),
+            next_commit: 100,
+        }
+    }
+
+    pub(crate) fn next(&self) -> Step {
+        next_step(&self.issue, &self.world)
+    }
+
+    /// Does steps until one is wanted, and returns that one without doing it.
+    pub(crate) fn run_until(&mut self, wanted: impl Fn(&Step) -> bool) -> Step {
+        for _ in 0..500_u16 {
+            let step = self.next();
+            if wanted(&step) {
+                return step;
+            }
+            self.carry_out(step);
+        }
+        panic!("the issue got nowhere: {:#?}", self.issue)
+    }
+
+    /// Stops when the gate of this state is open, before the issue moves on.
+    pub(crate) fn at_open_gate(mut self, state: IssueState) -> Self {
+        self.run_until(|step| *step == Step::Advance(state.next()));
+        assert_eq!(self.issue.state, state);
+        self
+    }
+
+    pub(crate) fn carry_out(&mut self, step: Step) {
+        match step {
+            Step::Wait => self.finish_outside(),
+            Step::Start(job) => self.save(job),
+            Step::Launch(id) => {
+                self.launched.push(self.job(id));
+                self.world.seen.insert(id, Seen::Running);
+            }
+            Step::MarkStarted(id) => self.set(id, Status::Started),
+            Step::End(id, outcome) => self.set(id, Status::Ended(outcome)),
+            Step::Remove(id) => {
+                self.world.seen.remove(&id);
+            }
+            Step::Ask(question) => self.ask(question),
+            Step::Advance(state) => self.issue.state = state,
+            Step::Back { to, blame } => {
+                self.issue.state = to;
+                self.issue.attempt = self.issue.attempt.saturating_add(1);
+                self.issue.returns = self.issue.returns.saturating_add(1);
+                if blame == Blame::Build {
+                    self.issue.failures = self.issue.failures.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn save(&mut self, job: Job) {
+        let number = u128::try_from(self.issue.runs.len()).expect("a small number");
+        self.issue.runs.push(Run {
+            id: RunId::new(number.saturating_add(1)),
+            attempt: Some(self.issue.attempt),
+            place: job.place(),
+            job,
+            status: Status::Asked,
+            expires_at: Moment(1000),
+        });
+    }
+
+    pub(crate) fn landings(&self) -> Vec<Landing> {
+        self.launched
+            .iter()
+            .filter_map(|job| {
+                if let Job::Land(landing) = job {
+                    Some(landing.clone())
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    fn ask(&mut self, question: Question) {
+        if let Question::Approve {
+            approval,
+            version,
+            owners,
+        } = &question
+        {
+            let answers = match approval {
+                Approval::Merge => &mut self.issue.merge_answers,
+                Approval::MapChange => &mut self.issue.map.answers,
+                Approval::Goal => &mut self.issue.goal.as_mut().expect("it has a goal").answers,
+            };
+            answers.extend(owners.iter().map(|owner| yes(*owner, version.clone())));
+        } else {
+            panic!("nobody can help here: {question:#?}");
+        }
+        self.asked.push(question);
+    }
+
+    fn job(&self, id: RunId) -> Job {
+        self.issue.run(id).expect("the run is saved").job.clone()
+    }
+
+    fn set(&mut self, id: RunId, status: Status) {
+        let mut runs = self.issue.runs.iter_mut();
+        let run = runs.find(|run| run.id == id).expect("the run is saved");
+        run.status = status;
+    }
+
+    fn finish_outside(&mut self) {
+        let running: Vec<RunId> = self
+            .world
+            .seen
+            .iter()
+            .filter(|(_, seen)| **seen == Seen::Running)
+            .map(|(id, _)| *id)
+            .collect();
+        assert!(
+            !running.is_empty(),
+            "it waits for nothing: {:#?}",
+            self.issue
+        );
+        for id in running {
+            let job = self.job(id);
+            let outcome = self.outcome(&job);
+            if let (Job::Land(landing), Outcome::Passed(Output::Landed(commit))) = (&job, &outcome)
+            {
+                self.world
+                    .main
+                    .commits
+                    .insert(landing.repo.clone(), commit.clone());
+            }
+            self.world.seen.insert(id, Seen::Finished(outcome));
+        }
+    }
+
+    fn outcome(&mut self, job: &Job) -> Outcome {
+        if let Some(index) = self
+            .surprises
+            .iter()
+            .position(|(is_meant, _)| is_meant(job))
+        {
+            return self.surprises.remove(index).1;
+        }
+        Outcome::Passed(match job {
+            Job::Plan
+            | Job::TryChecks { .. }
+            | Job::TryAccess
+            | Job::Judge { .. }
+            | Job::Review { .. }
+            | Job::LiveCheck => Output::Nothing,
+            Job::WriteChecks { .. } => Output::Checks(self.new_commit()),
+            Job::Build { base } | Job::Combine { base, .. } => Output::Built(
+                base.keys()
+                    .map(|repo| (repo.clone(), self.new_commit()))
+                    .collect(),
+            ),
+            // Main has a part of the map change as soon as a part of the change landed.
+            Job::Check { .. } if self.issue.has_landed() => Output::Map(None),
+            Job::Check { .. } => Output::Map(self.issue.map.planned.clone()),
+            Job::Land(landing) => Output::Landed(landing.head.clone()),
+        })
+    }
+
+    fn new_commit(&mut self) -> CommitHash {
+        self.next_commit = self.next_commit.saturating_add(1);
+        commit(self.next_commit)
+    }
+}

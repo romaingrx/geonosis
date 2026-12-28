@@ -5,7 +5,11 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use server::database::{self, OpenError};
+use server::{
+    Listeners,
+    database::{self, OpenError},
+    people,
+};
 use thiserror::Error;
 use tokio::net::TcpListener;
 
@@ -35,6 +39,8 @@ enum CommandError {
     UnreadableSetting(&'static str),
     #[error(transparent)]
     Database(#[from] OpenError),
+    #[error("cannot save the person of GEONOSIS_PERSON: {0}")]
+    Person(#[from] sqlx::Error),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -63,13 +69,24 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let address = setting("GEONOSIS_LISTEN", "127.0.0.1:4000")?;
+    let people_address = setting("GEONOSIS_LISTEN", "127.0.0.1:4000")?;
+    let pods_address = setting("GEONOSIS_PODS_LISTEN", "127.0.0.1:4001")?;
+    let login = setting("GEONOSIS_PERSON", "your GitHub login")?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
+
     let pool = database::open(&database).await?;
-    let listener = TcpListener::bind(address)
+    let person = people::enroll(&pool, &login).await?;
+    let listeners = Listeners {
+        people: listen(people_address).await?,
+        pods: listen(pods_address).await?,
+    };
+    server::serve(listeners, pool, person)
         .await
-        .map_err(CommandError::Serve)?;
-    server::serve(listener, pool)
+        .map_err(CommandError::Serve)
+}
+
+async fn listen(address: String) -> Result<TcpListener, CommandError> {
+    TcpListener::bind(address)
         .await
         .map_err(CommandError::Serve)
 }

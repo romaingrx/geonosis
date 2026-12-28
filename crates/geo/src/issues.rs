@@ -5,7 +5,7 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ShowError {
-    #[error("this is not an issue: {0}")]
+    #[error("cannot read an issue: {0}")]
     Parse(#[from] serde_json::Error),
     #[error("cannot write the issue: {0}")]
     Write(#[from] io::Error),
@@ -23,6 +23,8 @@ pub fn show(input: impl Read, mut output: impl Write) -> Result<(), ShowError> {
         IssueState::Ship => "ship",
         IssueState::Closed => "closed",
     };
-    writeln!(output, "{} [{state}] {}", issue.number, issue.title)?;
+    // The title can come from anywhere, and a terminal obeys control characters.
+    let title = issue.title.replace(char::is_control, "\u{FFFD}");
+    writeln!(output, "{} [{state}] {title}", issue.number)?;
     Ok(())
 }

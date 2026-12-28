@@ -32,7 +32,14 @@ function getIssueFrom(response: Response) {
 	return getIssue({ client, path: { number: 7 } });
 }
 
-const ISSUE = { number: 7, title: "Draw the map", state: "build" };
+const ISSUE = {
+	number: 7,
+	product: "poggle",
+	title: "Draw the map",
+	state: "build",
+	owner: "ada",
+	goal: null,
+};
 
 describe("unwrapSdk", () => {
 	it("gives the data of a success, without the fields that the schema does not know", async () => {
