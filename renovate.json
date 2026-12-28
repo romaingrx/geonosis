@@ -1,0 +1,94 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Zurich",
+  "schedule": ["before 7am on monday"],
+  "labels": ["dependencies"],
+  "semanticCommits": "enabled",
+  "automerge": false,
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "configMigration": true,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": { "labels": ["dependencies", "security"] },
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 7am on monday"] },
+  "packageRules": [
+    {
+      "description": "One pull request for the small updates of the crates. Below 1.0 a minor update can break, so it comes alone, like each major update",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0\\./",
+      "groupName": "rust crates"
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "rust crates"
+    },
+    {
+      "description": "The same for the web packages",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0\\./",
+      "groupName": "web packages"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "web packages"
+    },
+    {
+      "description": "One pull request for the small updates of what runs the checks",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "checks"
+    },
+    {
+      "description": "Renovate cannot compute these checksums, so setup.sh refuses the new version until a person or an agent adds them",
+      "matchFileNames": ["scripts/setup.sh"],
+      "matchDepNames": ["!sqlx"],
+      "groupName": "pinned tools",
+      "prBodyNotes": ["Before the merge, update the checksums of the new versions in `scripts/setup.sh`. Until then, the check fails with `wrong checksum`."]
+    },
+    {
+      "description": "The program of sqlx has the version of the crate. setup.sh builds it, so it has no checksum",
+      "matchDepNames": ["sqlx"],
+      "groupName": "sqlx"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Hooks of prek, which Renovate cannot read yet: https://github.com/renovatebot/renovate/pull/42254",
+      "managerFilePatterns": ["/^prek\\.toml$/"],
+      "matchStrings": [
+        "repo = \"https://github\\.com/(?<depName>[^\"]+)\"\\nrev = \"(?<currentDigest>[0-9a-f]{40})\" # (?<currentValue>v\\S+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?$"
+    },
+    {
+      "customType": "regex",
+      "description": "Python packages that a hook of prek adds",
+      "managerFilePatterns": ["/^prek\\.toml$/"],
+      "matchStrings": ["\"(?<depName>[a-z0-9-]+)==(?<currentValue>[0-9.]+)\""],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "Tools of setup.sh. Each is also a crate, with the same versions",
+      "managerFilePatterns": ["/^scripts/setup\\.sh$/"],
+      "matchStrings": ["(?<depName>nextest|deny|prek|just|sqlx)=(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "packageNameTemplate": "{{#if (equals depName 'nextest')}}cargo-nextest{{else}}{{#if (equals depName 'deny')}}cargo-deny{{else}}{{#if (equals depName 'sqlx')}}sqlx-cli{{else}}{{{depName}}}{{/if}}{{/if}}{{/if}}",
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Images that a script starts",
+      "managerFilePatterns": ["/^scripts/.+\\.sh$/"],
+      "matchStrings": ["image=(?<depName>[a-z0-9./-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
