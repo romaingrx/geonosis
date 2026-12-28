@@ -2,16 +2,21 @@ import { type Extensions, InputRule, type JSONContent } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { Link } from "@tiptap/extension-link";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
+import {
+	ListItem,
+	OrderedList,
+	TaskItem,
+	TaskList,
+} from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Markdown } from "@tiptap/markdown";
-import type { Transaction } from "@tiptap/pm/state";
+import { Plugin, type Transaction } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
-import type { marked } from "marked";
+import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
 import { withMarkTags } from "./mark-tags";
-import { createMarked } from "./marked";
+import { checkboxAsText, createMarked, isBlankLine } from "./marked";
 import { tokenString } from "./token-string";
 
 /**
@@ -182,6 +187,78 @@ const SingleLineHeading = Heading.extend({
 	},
 });
 
+/**
+ * Markdown has no lettered list. TipTap reads and pastes "C. difficile" as an
+ * item C, so `marked` reads the lists, and a list has no letters.
+ */
+const NumberedList = OrderedList.extend({
+	markdownTokenizer: {
+		name: "orderedList",
+		level: "block",
+		start: () => -1,
+		tokenize: () => undefined,
+	},
+
+	addAttributes() {
+		return {
+			...this.parent?.(),
+			type: { default: null, parseHTML: () => null },
+		};
+	},
+
+	parseMarkdown(token, helpers) {
+		if (!token.ordered) return [];
+		const items = (token.items ?? []).map((item) =>
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lexer of marked makes each item of a list.
+			checkboxAsText(item as Tokens.ListItem),
+		);
+		const start = Number(token.start ?? 1);
+		return helpers.createNode(
+			"orderedList",
+			{ start },
+			helpers.parseChildren(items),
+		);
+	},
+
+	addProseMirrorPlugins() {
+		return (this.parent?.() ?? []).map(
+			(plugin) =>
+				new Plugin({
+					props: {
+						handlePaste(...args) {
+							const text = args[1].clipboardData?.getData("text/plain");
+							if (/^\s*[a-z]/i.test(text ?? "")) return false;
+							return plugin.props.handlePaste?.apply(plugin, args);
+						},
+					},
+				}),
+		);
+	},
+});
+
+const parseListItem = ListItem.config.parseMarkdown;
+const renderListItem = ListItem.config.renderMarkdown;
+
+/** An empty first line would end the item, so it holds `&nbsp;`. TipTap
+ *  writes it only at the levels below the first one. */
+const FilledListItem = ListItem.extend({
+	parseMarkdown(token, helpers) {
+		const [first, ...rest] = token.tokens ?? [];
+		const isEmpty = first && isBlankLine(first);
+		const item = isEmpty
+			? { ...token, tokens: [{ type: "paragraph", tokens: [] }, ...rest] }
+			: token;
+		return parseListItem?.call(this, item, helpers) ?? [];
+	},
+
+	renderMarkdown(node, helpers, context) {
+		const level = Math.max(2, context.level);
+		return (
+			renderListItem?.call(this, node, helpers, { ...context, level }) ?? ""
+		);
+	},
+});
+
 const renderTaskItem = TaskItem.config.renderMarkdown;
 
 // The task list tokenizer reads one line for each item.
@@ -256,6 +333,8 @@ const markdownSchema: Extensions = [
 		paragraph: false,
 		hardBreak: false,
 		link: false,
+		listItem: false,
+		orderedList: false,
 		underline: false,
 		trailingNode: false,
 	}),
@@ -264,6 +343,8 @@ const markdownSchema: Extensions = [
 	SingleLineHeading,
 	BackslashHardBreak,
 	SafeLink,
+	FilledListItem,
+	NumberedList,
 	TaskList,
 	SingleLineTaskItem.configure({ nested: true }),
 ];

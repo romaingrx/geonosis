@@ -48,6 +48,11 @@ function letters(doc: JSONContent): string[] {
 	});
 }
 
+/** A list item whose first line is empty. */
+function item(...content: JSONContent[]): JSONContent {
+	return { type: "listItem", content: [{ type: "paragraph" }, ...content] };
+}
+
 describe("markdown schema", () => {
 	it.each([
 		"# Title\n\n## Section",
@@ -204,6 +209,74 @@ describe("markdown schema", () => {
 
 		expect(editor.getText()).toBe("a </em> b c");
 	});
+
+	it.each([
+		"C. difficile is bad",
+		"i. first",
+		"b) c",
+		"1. a\n\n   C. difficile",
+	])("makes no lettered list of %j", (markdown) => {
+		const editor = createEditor();
+		load(editor, markdown);
+
+		expect(editor.getMarkdown()).toBe(markdown);
+		expect(editor.getText()).toContain(markdown.replace(/^[^]*\n\s*/, ""));
+	});
+
+	it("writes a pasted lettered list with numbers", () => {
+		const editor = createEditor();
+		editor.commands.setContent('<ol type="a"><li>one</li><li>two</li></ol>');
+
+		expect(editor.getMarkdown()).toBe("1. one\n2. two");
+	});
+
+	it.each([
+		["C. difficile", "<p>C. difficile</p>"],
+		["1. one\n2. two", "<ol><li><p>one</p></li><li><p>two</p></li></ol>"],
+	])("pastes the plain text %j", (plain, html) => {
+		const editor = createEditor();
+		const event = Object.assign(new Event("paste"), {
+			clipboardData: {
+				getData: (type: string) => (type === "text/plain" ? plain : ""),
+			},
+		});
+
+		editor.view.pasteText(plain, event as ClipboardEvent);
+
+		expect(editor.getHTML()).toContain(html);
+	});
+
+	it("keeps a code block that holds only a space entity", () => {
+		const editor = createEditor();
+		load(editor, "-\n  ```\n  &nbsp;\n  ```");
+
+		expect(JSON.stringify(editor.getJSON())).toContain('"codeBlock"');
+	});
+
+	it("keeps the brackets of a numbered item", () => {
+		const editor = createEditor();
+		load(editor, "1. [ ] one\n\n2. [x] two");
+
+		expect(editor.getText()).toContain("[ ] one");
+		expect(editor.getText()).toContain("[x] two");
+	});
+
+	it.each(["bulletList", "orderedList"])(
+		"keeps an item of a %s with an empty first line",
+		(type) => {
+			const editor = createEditor();
+			const code = { type: "codeBlock", content: [text("C. a\n1. b")] };
+			const before = {
+				type: "doc",
+				content: [{ type, content: [item(code), item()] }],
+			};
+
+			const after = load(editor, save(editor, before));
+
+			editor.commands.setContent(before);
+			expect(after).toEqual(editor.getJSON());
+		},
+	);
 
 	it("keeps a link whose target has one bracket", () => {
 		const editor = createEditor();

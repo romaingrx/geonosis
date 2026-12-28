@@ -1,7 +1,12 @@
 import type { Token, Tokens } from "marked";
 import { createElement, Fragment, type ReactNode } from "react";
 import { isAllowedHref } from "../../lib/link-href";
-import { BLANK_LINES, decodeEntities, plainTokenText } from "./marked";
+import {
+	checkboxAsText,
+	decodeEntities,
+	isBlankLine,
+	plainTokenText,
+} from "./marked";
 
 // oxlint-disable-next-line composition/no-raw-typography -- Markdown prose renders semantic h1..h6 matching TipTap output.
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
@@ -111,13 +116,7 @@ function renderBlock(token: Token): ReactNode {
 			throw new Error("renderBlocks renders the spaces.");
 		case "paragraph":
 			return (
-				<p>
-					{BLANK_LINES.has(token.text) ? (
-						<br />
-					) : (
-						renderInlines(token.tokens, true)
-					)}
-				</p>
+				<p>{isBlankLine(token) ? <br /> : renderInlines(token.tokens, true)}</p>
 			);
 		case "heading":
 			return renderHeading(token);
@@ -134,6 +133,7 @@ function renderBlock(token: Token): ReactNode {
 		case "list":
 			return renderList(token);
 		case "text":
+			if (isBlankLine(token)) return <br />;
 			return token.tokens
 				? renderInlines(token.tokens, true)
 				: decodeEntities(token.text);
@@ -157,15 +157,6 @@ function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
 	return { ...item, task: true, checked: mark !== " ", tokens: [] };
 }
 
-/** A numbered list has no tasks, so its checkbox is the start of the text. */
-function withCheckboxText(item: Tokens.ListItem): Tokens.ListItem {
-	const [checkbox, first, ...rest] = item.tokens;
-	if (checkbox?.type !== "checkbox" || !first || !("tokens" in first))
-		return item;
-	const tokens = [checkbox, ...(first.tokens ?? [])];
-	return { ...item, tokens: [{ ...first, tokens }, ...rest] };
-}
-
 /** Splits a list where a task follows a plain item, as TipTap does. */
 function splitTasks(items: readonly Tokens.ListItem[]): Tokens.ListItem[][] {
 	const lists: Tokens.ListItem[][] = [];
@@ -181,7 +172,7 @@ function renderList(token: Tokens.List): ReactNode {
 	if (token.ordered)
 		return renderItems({
 			...token,
-			items: token.items.map((item) => withCheckboxText(item)),
+			items: token.items.map((item) => checkboxAsText(item)),
 		});
 	return splitTasks(token.items.map((item) => withEmptyTask(item))).map(
 		(items, index) => (
