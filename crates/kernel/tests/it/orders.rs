@@ -1,0 +1,595 @@
+//! Explores every order of events around one issue. Core, the workers and the code host are
+//! small fakes, and every decision comes from the real functions of the kernel.
+
+use std::{collections::BTreeSet, mem, num::NonZero, thread::available_parallelism};
+
+use kernel::{
+    actors::Caller,
+    gates::{Builder, Gap, Issue},
+    ids::{PersonId, RunId},
+    issues::IssueState,
+    repos::{Change, Repo},
+    runs::{
+        Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
+    },
+    steps::{Question, Seen, Step, World, claim, next_step},
+};
+use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
+
+use crate::factory::{ADA, BOB, Factory};
+
+const LOST_CLAIM: &str = "a worker that lost its claim writes nothing";
+const CHECKED_COMMIT: &str = "only a commit that passed its checks lands";
+const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
+const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
+const LANDS_ONCE: &str = "nothing lands twice";
+
+/// The decisions of the kernel. A test for a planted mistake replaces one of them.
+#[derive(Clone, Copy)]
+struct Rules {
+    next_step: fn(&Issue, &World) -> Step,
+    hand_in: fn(&Run, Caller, Moment, &Outcome) -> Result<(), NotAccepted>,
+}
+
+const KERNEL: Rules = Rules {
+    next_step,
+    hand_in: Run::hand_in,
+};
+
+struct Orders {
+    rules: Rules,
+    repos: &'static [&'static str],
+    /// How many troubles one issue can meet.
+    troubles: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct State {
+    factory: Factory,
+    core: Core,
+    troubles: u8,
+    /// A result was saved for a run that was over.
+    wrote_late: bool,
+}
+
+/// What core holds in memory. A restart forgets it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Core {
+    Idle,
+    /// The world can change before core uses what it saw.
+    Looked(World),
+    Sending(RunId),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Event {
+    Look,
+    /// Decides and saves in one transaction.
+    Decide,
+    Send,
+    Restart,
+    Claim(PersonId),
+    /// A worker, a pod or the code host is done. A worker can say so again and again.
+    Finish(RunId),
+    Resume,
+    Trouble(Trouble),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Trouble {
+    Fail(RunId, Outcome),
+    /// The pod is gone, or core stopped while it combined commits.
+    Lose(RunId),
+    ClaimsExpire,
+    /// Another issue lands.
+    MainMoves(Repo),
+    Pause,
+}
+
+impl Model for Orders {
+    type State = State;
+    type Action = Event;
+
+    /// The plan is done, and the build waits for a worker.
+    fn init_states(&self) -> Vec<State> {
+        let mut factory = Factory::new(self.repos);
+        factory.issue.builder = Builder::Claim;
+        let mut factory = factory.at_open_gate(IssueState::Plan);
+        factory.issue.state = IssueState::Build;
+        factory.world.seen.clear();
+        vec![State {
+            factory,
+            core: Core::Idle,
+            troubles: self.troubles,
+            wrote_late: false,
+        }]
+    }
+
+    fn actions(&self, state: &State, events: &mut Vec<Event>) {
+        let Factory { issue, world, .. } = &state.factory;
+        match state.core {
+            Core::Idle => events.push(Event::Look),
+            Core::Looked(_) => events.extend([Event::Decide, Event::Restart]),
+            Core::Sending(_) => events.extend([Event::Send, Event::Restart]),
+        }
+        if claim(issue, &world.main).is_ok() {
+            // To swap the two workers changes nothing, so Ada goes first.
+            let workers = if issue.runs.iter().any(is_local) {
+                &[ADA, BOB][..]
+            } else {
+                &[ADA]
+            };
+            events.extend(workers.iter().copied().map(Event::Claim));
+        }
+        events.extend(state.at_work().map(|run| Event::Finish(run.id)));
+        if issue.paused {
+            events.push(Event::Resume);
+        }
+        if state.troubles > 0 && issue.state != IssueState::Closed {
+            events.extend(state.possible_troubles().map(Event::Trouble));
+        }
+    }
+
+    fn next_state(&self, last: &State, event: Event) -> Option<State> {
+        let mut state = last.clone();
+        let issue = &mut state.factory.issue;
+        match event {
+            Event::Look => state.core = Core::Looked(state.factory.world.clone()),
+            Event::Decide => state.decide(&self.rules),
+            Event::Send => state.send(),
+            Event::Restart => state.core = Core::Idle,
+            Event::Claim(person) => state.claim(person),
+            Event::Finish(id) => return state.finish(&self.rules, id, None),
+            Event::Resume => issue.paused = false,
+            Event::Trouble(trouble) => {
+                state.troubles = state.troubles.saturating_sub(1);
+                match trouble {
+                    Trouble::Fail(id, outcome) => {
+                        return state.finish(&self.rules, id, Some(outcome));
+                    }
+                    Trouble::Lose(id) => drop(state.factory.world.seen.remove(&id)),
+                    Trouble::ClaimsExpire => state.factory.world.now = state.later(),
+                    Trouble::MainMoves(repo) => state.factory.move_main(repo),
+                    Trouble::Pause => issue.paused = true,
+                }
+            }
+        }
+        Some(state)
+    }
+
+    fn properties(&self) -> Vec<Property<Self>> {
+        vec![
+            Property::<Self>::always(LOST_CLAIM, |_, state| !state.wrote_late),
+            Property::<Self>::always(CHECKED_COMMIT, |_, state| {
+                state
+                    .landed()
+                    .all(|(_, landing)| state.has_check(landing, |_| true))
+            }),
+            Property::<Self>::always(CHECKED_MAIN, |_, state| {
+                state.landed().all(|(_, landing)| {
+                    state.has_check(landing, |change| {
+                        change.base.get(&landing.repo) == Some(&landing.base)
+                    })
+                })
+            }),
+            Property::<Self>::always(CHECKED_EVERY_MAIN, |model, state| {
+                state.sends_what_was_checked(&model.rules)
+            }),
+            Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
+            Property::<Self>::always("one worker builds at a time", |_, state| {
+                let is_building =
+                    |run: &&Run| run.is_open() && matches!(run.job, Job::Build { .. });
+                state.factory.issue.runs.iter().filter(is_building).count() <= 1
+            }),
+            Property::<Self>::always(
+                "core decides to start only live checks and reverts while paused",
+                |model, state| {
+                    !state.factory.issue.paused || state.starts_nothing_new(&model.rules)
+                },
+            ),
+            Property::<Self>::always(
+                "a new attempt starts without the old change on main",
+                |_, state| {
+                    let attempt = Some(state.factory.issue.attempt);
+                    state
+                        .on_main()
+                        .iter()
+                        .all(|(run, _)| run.attempt == attempt)
+                },
+            ),
+            Property::<Self>::always(
+                "a closed issue passed its live check after all of it landed",
+                |_, state| state.factory.issue.state != IssueState::Closed || state.is_live(),
+            ),
+            Property::<Self>::always("an issue never waits for nothing", |model, state| {
+                !state.is_stuck(&model.rules)
+            }),
+            Property::<Self>::sometimes("an issue closes after a lost claim", |_, state| {
+                state.closed_after(|run| run.status == ended(Cause::TimedOut))
+            }),
+            Property::<Self>::sometimes(
+                "an issue closes after main moved under a landing",
+                |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
+            ),
+            Property::<Self>::sometimes("an issue closes after a revert", |_, state| {
+                state.closed_after(|run| {
+                    landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
+                })
+            }),
+        ]
+    }
+}
+
+impl State {
+    fn decide(&mut self, rules: &Rules) {
+        let Core::Looked(world) = mem::replace(&mut self.core, Core::Idle) else {
+            return;
+        };
+        match (rules.next_step)(&self.factory.issue, &world) {
+            Step::Wait => {}
+            Step::Launch(id) => self.core = Core::Sending(id),
+            Step::Ask(Question::Help(gap)) => self.help(&gap),
+            step @ (Step::Start(_)
+            | Step::MarkStarted(_)
+            | Step::End(..)
+            | Step::Remove(_)
+            | Step::Ask(Question::Approve { .. })
+            | Step::Advance(_)
+            | Step::Back { .. }) => self.factory.carry_out(step),
+        }
+    }
+
+    /// The name of a pod or a landing comes from its run, so a second one does not start.
+    fn send(&mut self) {
+        if let Core::Sending(id) = mem::replace(&mut self.core, Core::Idle)
+            && !self.factory.world.seen.contains_key(&id)
+        {
+            self.factory.carry_out(Step::Launch(id));
+        }
+    }
+
+    /// A person looks at the problem and lets the factory try again.
+    fn help(&mut self, gap: &Gap) {
+        let issue = &mut self.factory.issue;
+        if let Gap::Failed(id) | Gap::Stuck(id) = gap {
+            issue.retried.insert(*id);
+        } else {
+            issue.failures = 0;
+            issue.returns = 0;
+        }
+    }
+
+    fn claim(&mut self, person: PersonId) {
+        let expires_at = self.later();
+        let Factory { issue, world, .. } = &self.factory;
+        if let Ok(job) = claim(issue, &world.main) {
+            self.factory.save(job);
+        }
+        if let Some(run) = self.factory.issue.runs.last_mut() {
+            run.place = Place::Local(person);
+            run.status = Status::Started;
+            run.expires_at = expires_at;
+        }
+    }
+
+    /// None when the kernel refuses the result, because nothing changes then.
+    fn finish(mut self, rules: &Rules, id: RunId, surprise: Option<Outcome>) -> Option<Self> {
+        let run = self.factory.issue.run(id)?.clone();
+        let outcome = surprise.unwrap_or_else(|| self.factory.outcome(&run.job));
+        if let Place::Local(person) = run.place {
+            let now = self.factory.world.now;
+            (rules.hand_in)(&run, Caller::Geo(person), now, &outcome).ok()?;
+            self.wrote_late |= !run.is_open() || run.expires_at <= now;
+            self.factory.carry_out(Step::End(id, outcome));
+        } else {
+            self.factory.world.seen.insert(id, Seen::Finished(outcome));
+        }
+        Some(self)
+    }
+
+    const fn later(&self) -> Moment {
+        Moment(self.factory.world.now.0.saturating_add(1))
+    }
+
+    /// Runs that can still answer. A person who lost a claim does not know it.
+    fn at_work(&self) -> impl Iterator<Item = &Run> {
+        let Factory { issue, world, .. } = &self.factory;
+        issue
+            .runs
+            .iter()
+            .filter(|run| is_local(run) || world.seen.get(&run.id) == Some(&Seen::Running))
+    }
+
+    fn possible_troubles(&self) -> impl Iterator<Item = Trouble> {
+        let Factory { issue, world, .. } = &self.factory;
+        let failures = self.at_work().flat_map(|run| {
+            [Outcome::Failed, Outcome::WrongCheck]
+                .into_iter()
+                .filter(|outcome| run.accept(outcome).is_ok())
+                .map(|outcome| Trouble::Fail(run.id, outcome))
+        });
+        let losses = self
+            .at_work()
+            .filter(|run| run.is_open() && !is_local(run) && run.job.facts().can_be_stopped)
+            .map(|run| Trouble::Lose(run.id));
+        let has_claim = issue
+            .runs
+            .iter()
+            .any(|run| run.is_open() && is_local(run) && run.expires_at > world.now);
+        failures
+            .chain(losses)
+            .chain(has_claim.then_some(Trouble::ClaimsExpire))
+            .chain(issue.repos.iter().cloned().map(Trouble::MainMoves))
+            .chain((!issue.paused).then_some(Trouble::Pause))
+    }
+
+    /// The runs that moved main, from old to new, as the code host knows them.
+    fn landed(&self) -> impl Iterator<Item = (&Run, &Landing)> {
+        let Factory { issue, world, .. } = &self.factory;
+        issue.runs.iter().filter_map(|run| {
+            let is_landed = matches!(
+                world.seen.get(&run.id),
+                Some(Seen::Finished(Outcome::Passed(_)))
+            );
+            landing(run)
+                .filter(|_| is_landed)
+                .map(|landing| (run, landing))
+        })
+    }
+
+    /// The landings of a change that did not come out again.
+    fn on_main(&self) -> Vec<(&Run, &Landing)> {
+        let mut on_main: Vec<(&Run, &Landing)> = Vec::new();
+        for (run, landing) in self.landed() {
+            match landing.purpose {
+                Purpose::Change => on_main.push((run, landing)),
+                Purpose::Revert => on_main.retain(|(_, other)| other.repo != landing.repo),
+                Purpose::Publish => {}
+            }
+        }
+        on_main
+    }
+
+    /// The changes that passed the newest hidden checks of their time.
+    fn checked(&self) -> Vec<&Change> {
+        let mut newest = None;
+        let mut checked = Vec::new();
+        for run in &self.factory.issue.runs {
+            match (&run.job, &run.status) {
+                (_, Status::Ended(Outcome::Passed(Output::Checks(written)))) => {
+                    newest = Some(written);
+                }
+                (Job::Check { change, checks }, Status::Ended(Outcome::Passed(_)))
+                    if newest == Some(checks) =>
+                {
+                    checked.push(change);
+                }
+                _ => {}
+            }
+        }
+        checked
+    }
+
+    /// A revert lands without a check, because a broken main cannot wait for one.
+    fn has_check(&self, landing: &Landing, is_right_main: impl Fn(&Change) -> bool) -> bool {
+        landing.purpose == Purpose::Revert
+            || self.checked().into_iter().any(|change| {
+                change.head.get(&landing.repo) == Some(&landing.head) && is_right_main(change)
+            })
+    }
+
+    /// The code host guards only the repo that lands, so core has to compare the others.
+    fn sends_what_was_checked(&self, rules: &Rules) -> bool {
+        let Core::Looked(world) = &self.core else {
+            return true;
+        };
+        let Step::Launch(id) = (rules.next_step)(&self.factory.issue, world) else {
+            return true;
+        };
+        let run = self.factory.issue.run(id);
+        run.and_then(landing).is_none_or(|landing| {
+            self.has_check(landing, |change| change.base == world.main.commits)
+        })
+    }
+
+    fn nothing_lands_twice(&self) -> bool {
+        let mut on_main = BTreeSet::new();
+        self.landed().all(|(_, landing)| match landing.purpose {
+            Purpose::Revert => on_main.remove(&(&landing.repo, Purpose::Change)),
+            Purpose::Change | Purpose::Publish => on_main.insert((&landing.repo, landing.purpose)),
+        })
+    }
+
+    fn is_live(&self) -> bool {
+        let Factory { issue, .. } = &self.factory;
+        let on_main = self.on_main();
+        let is_checked = |run: &Run| {
+            run.job == Job::LiveCheck
+                && matches!(run.status, Status::Ended(Outcome::Passed(_)))
+                && on_main.iter().all(|(landed, _)| landed.id < run.id)
+        };
+        on_main.len() == issue.repos.len() && issue.runs.iter().any(is_checked)
+    }
+
+    fn next_step(&self, rules: &Rules) -> Step {
+        (rules.next_step)(&self.factory.issue, &self.factory.world)
+    }
+
+    fn starts_nothing_new(&self, rules: &Rules) -> bool {
+        let step = self.next_step(rules);
+        let job = match &step {
+            Step::Start(job) => Some(job),
+            Step::Launch(id) => self.factory.issue.run(*id).map(|run| &run.job),
+            Step::Wait
+            | Step::MarkStarted(_)
+            | Step::End(..)
+            | Step::Remove(_)
+            | Step::Ask(_)
+            | Step::Advance(_)
+            | Step::Back { .. } => None,
+        };
+        job.is_none_or(|job| match job {
+            Job::LiveCheck => true,
+            Job::Combine { intent, .. } => intent.purpose() == Purpose::Revert,
+            Job::Land(landing) => landing.purpose == Purpose::Revert,
+            Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. }
+            | Job::TryAccess
+            | Job::Build { .. }
+            | Job::Check { .. }
+            | Job::Judge { .. }
+            | Job::Review { .. } => false,
+        })
+    }
+
+    fn is_stuck(&self, rules: &Rules) -> bool {
+        let Factory { issue, world, .. } = &self.factory;
+        issue.state != IssueState::Closed
+            && !issue.paused
+            && !self.at_work().any(Run::is_open)
+            && self.next_step(rules) == Step::Wait
+            && claim(issue, &world.main).is_err()
+    }
+
+    fn closed_after(&self, happened: impl Fn(&Run) -> bool) -> bool {
+        let Factory { issue, .. } = &self.factory;
+        issue.state == IssueState::Closed && issue.runs.iter().any(happened)
+    }
+}
+
+const fn is_local(run: &Run) -> bool {
+    matches!(run.place, Place::Local(_))
+}
+
+const fn landing(run: &Run) -> Option<&Landing> {
+    if let Job::Land(landing) = &run.job {
+        Some(landing)
+    } else {
+        None
+    }
+}
+
+const fn ended(cause: Cause) -> Status {
+    Status::Ended(Outcome::Broken(cause))
+}
+
+fn explore(rules: Rules, repos: &'static [&'static str], troubles: u8) -> CheckerBuilder<Orders> {
+    Orders {
+        rules,
+        repos,
+        troubles,
+    }
+    .checker()
+    .threads(available_parallelism().map_or(1, NonZero::get))
+}
+
+#[test]
+fn the_rules_hold_for_one_repo_and_any_two_troubles() {
+    explore(KERNEL, &["poggle"], 2)
+        .spawn_bfs()
+        .join()
+        .assert_properties();
+}
+
+#[test]
+fn the_rules_hold_for_two_repos_and_any_trouble() {
+    explore(KERNEL, &["api", "web"], 1)
+        .spawn_bfs()
+        .join()
+        .assert_properties();
+}
+
+/// The checker has to find a planted mistake through the rule that it breaks.
+fn finds(mistake: Rules, rule: &'static str) {
+    explore(mistake, &["poggle"], 2)
+        .finish_when(HasDiscoveries::AnyOf([rule].into()))
+        .spawn_bfs()
+        .join()
+        .assert_any_discovery(rule);
+}
+
+#[test]
+fn a_lost_claim_that_still_writes_is_found() {
+    let hand_in = |run: &Run, caller, now, outcome: &Outcome| {
+        if run.status == ended(Cause::TimedOut) {
+            let mut run = run.clone();
+            run.status = Status::Started;
+            run.accept(outcome)
+        } else {
+            run.hand_in(caller, now, outcome)
+        }
+    };
+    finds(Rules { hand_in, ..KERNEL }, LOST_CLAIM);
+}
+
+#[test]
+fn a_check_of_an_old_commit_is_found() {
+    // Every check counts for the newest build.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        if let Some(built) = issue.built() {
+            for run in &mut issue.runs {
+                if let Job::Check { change, .. } = &mut run.job {
+                    change.clone_from(&built);
+                    run.attempt = Some(issue.attempt);
+                }
+            }
+        }
+        next_step(&issue, world)
+    };
+    finds(
+        Rules {
+            next_step,
+            ..KERNEL
+        },
+        CHECKED_COMMIT,
+    );
+}
+
+#[test]
+fn a_check_on_an_old_main_is_found() {
+    // Every commit counts as made on the main of now.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        for run in &mut issue.runs {
+            if let Job::Build { base }
+            | Job::Check {
+                change: Change { base, .. },
+                ..
+            } = &mut run.job
+            {
+                base.clone_from(&world.main.commits);
+            }
+        }
+        next_step(&issue, world)
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds(mistake, CHECKED_MAIN);
+    finds(mistake, CHECKED_EVERY_MAIN);
+}
+
+#[test]
+fn a_merge_repeated_after_a_restart_is_found() {
+    // Core does not ask the code host about a landing that it has not marked as started. After
+    // a send it holds nothing in memory, so this is all that it knows after a restart too.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut world = world.clone();
+        for run in &issue.runs {
+            if run.status == Status::Asked && landing(run).is_some() {
+                world.seen.remove(&run.id);
+            }
+        }
+        next_step(issue, &world)
+    };
+    finds(
+        Rules {
+            next_step,
+            ..KERNEL
+        },
+        LANDS_ONCE,
+    );
+}
