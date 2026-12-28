@@ -1,7 +1,7 @@
 use api::decisions::NewAnswer;
 use kernel::{
     actors::{Actor, Caller, CannotAnswer},
-    gates::{Approval, Gap},
+    gates::{Approval, Gap, Unapproved},
     ids::DecisionId,
     products::{InvalidProductName, ProductName},
     steps::Question,
@@ -66,7 +66,7 @@ pub(crate) async fn ask(
 ) -> sqlx::Result<Vec<Entry<Asked>>> {
     let new = NewQuestion::new(product, about, question);
     let people = match question {
-        Question::Approve { owners, .. } => owners.clone(),
+        Question::Approve(unapproved) => unapproved.owners.clone(),
         Question::Help(_) => [about.issue.owner].into(),
     };
     let mut entries = Vec::new();
@@ -184,9 +184,9 @@ impl<'a> NewQuestion<'a> {
             options: &["go on"],
         };
         match question {
-            Question::Approve {
+            Question::Approve(Unapproved {
                 approval, version, ..
-            } => {
+            }) => {
                 let approved = Self {
                     version: version.as_str().to_owned(),
                     options: YES_OR_NO,
@@ -226,7 +226,7 @@ impl<'a> NewQuestion<'a> {
                 Gap::TooManyAttempts
                 | Gap::Blocked(_)
                 | Gap::NothingPlanned
-                | Gap::Unapproved { .. }
+                | Gap::Unapproved(_)
                 | Gap::Outdated
                 | Gap::Missing(_)
                 | Gap::UnknownMain(_)

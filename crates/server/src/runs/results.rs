@@ -10,7 +10,7 @@ use kernel::{
     approvals::Version,
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
-    proofs::{self, CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict},
+    proofs::{CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict, check_outcome},
     runs::{Cause, Job, NotAccepted, Outcome, Output},
 };
 use thiserror::Error;
@@ -97,7 +97,7 @@ pub(super) fn outcome(
             let names = written.checks.iter().map(|check| check.name.clone());
             let results = by_name(results, |check| (&check.name, verdict(check.verdict)))?;
             let map = maps::version(map).map_err(InvalidResult::from)?;
-            return Ok(proofs::verdict(
+            return Ok(check_outcome(
                 &names.collect(),
                 &results,
                 map.map(Version::new),

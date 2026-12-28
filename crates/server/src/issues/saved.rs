@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use api::{changes::Covered, maps};
 use kernel::{
     approvals::{Owners, Version},
-    gates,
     ids::{GoalId, IssueId, PersonId},
+    issues,
     repos::Repo,
 };
 use sqlx::PgConnection;
@@ -24,7 +24,7 @@ pub(crate) struct Saved {
     pub(crate) id: IssueId,
     pub(crate) number: i32,
     pub(crate) goal: Option<GoalId>,
-    pub(crate) issue: gates::Issue,
+    pub(crate) issue: issues::Issue,
 }
 
 /// Reads the issue and keeps everybody else from changing it until the end of the
@@ -45,7 +45,7 @@ pub(crate) async fn lock(
     let answers = decisions::answers(&mut *db, id, goal.as_ref().map(|goal| goal.id)).await?;
     let owner = PersonId::from(row.owner);
 
-    let issue = gates::Issue {
+    let issue = issues::Issue {
         state: row.state.into(),
         attempt: count(row.attempt)?,
         failures: count(row.failures)?,
@@ -54,7 +54,7 @@ pub(crate) async fn lock(
         covers: wire::covered(&covers(&row, goal.as_ref())),
         repos: repos(&row)?,
         blocked_by: store::open_blockers(&mut *db, id).await?,
-        map: gates::MapApproval {
+        map: issues::MapApproval {
             planned: map_change(&row)?,
             owners: map_owners(&row, owner),
             answers: answers.map,
@@ -62,7 +62,7 @@ pub(crate) async fn lock(
         goal: goal
             .as_ref()
             .map(|goal| {
-                Ok::<_, sqlx::Error>(gates::Goal {
+                Ok::<_, sqlx::Error>(issues::Goal {
                     version: goal.version()?,
                     interface: Version::new(goal.text.interface.clone()),
                     owners: Owners::new(goal.owner, []),

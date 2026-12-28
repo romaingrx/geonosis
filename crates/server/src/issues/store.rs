@@ -2,9 +2,8 @@ use std::collections::BTreeSet;
 
 use api::{changes::Covered, maps::MapDifference};
 use kernel::{
-    gates::Builder,
     ids::{GoalId, IssueId, PersonId},
-    issues::{IssueState, Title},
+    issues::{Builder, IssueState, Title},
     products::ProductName,
     steps::Blame,
 };
