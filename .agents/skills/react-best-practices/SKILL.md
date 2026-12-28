@@ -20,7 +20,9 @@ Use event handlers for writes. Do not initiate user-triggered mutations from eff
 ## Effects and state
 
 Do not call effect hooks directly for derived state, fetching, or event-driven work.
-The `effects/no-direct-effect` lint rule guards direct effects.
+The `effects/no-direct-effect` lint rule guards direct effects. The
+`dom/no-element-search` rule refuses a search of the page, such as
+`document.querySelector`: use a ref, a context or a typed handle.
 Read [effect replacements](references/no-use-effect.md) before adding a synchronization effect.
 Keep genuine external synchronization in a narrowly scoped hook with a reason.
 

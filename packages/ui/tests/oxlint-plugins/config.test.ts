@@ -95,6 +95,11 @@ describe("the oxlint config", () => {
 			error: "effects(no-direct-effect)",
 		},
 		{
+			mistake: "a search of the page",
+			code: 'export const panel = document.querySelector("[data-slot=panel]");\n',
+			error: "dom(no-element-search)",
+		},
+		{
 			mistake: "an unsafe type",
 			code: "export const title: string = JSON.parse('\"a\"');\n",
 			error: "typescript(no-unsafe-assignment)",

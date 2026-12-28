@@ -14,7 +14,7 @@
 		"promise",
 		"node",
 	],
-	// The tier-2 design-system gate, the effect ban, and the escape-assertion
+	// The tier-2 design-system gate, the bans on effects and element searches, and the escape-assertion
 	// ban, owned by @geonosis/ui, and the Lingui rules. The root has no
 	// dependency on @geonosis/ui, so its path is relative. A package config
 	// that extends this file gets them too.
@@ -23,6 +23,7 @@
 		"./packages/ui/oxlint-plugins/composition.ts",
 		"./packages/ui/oxlint-plugins/data-layer.ts",
 		"./packages/ui/oxlint-plugins/design-tokens.ts",
+		"./packages/ui/oxlint-plugins/dom.ts",
 		"./packages/ui/oxlint-plugins/effects.ts",
 		"./packages/ui/oxlint-plugins/package-walls.ts",
 		"./packages/ui/oxlint-plugins/tailwind-classes.ts",
@@ -157,6 +158,7 @@
 		"design-tokens/no-arbitrary-spacing": "error",
 		"composition/no-fake-empty-value": "error",
 		"composition/no-local-date-format": "error",
+		"dom/no-element-search": "error",
 		"effects/no-direct-effect": "error",
 		"package-walls/no-relative-escape": "error",
 		"assertions/no-escape-assertion": "error",
@@ -420,6 +422,7 @@
 				"no-console": "off",
 				"no-restricted-properties": "off",
 				"data-layer/no-raw-fetch": "off",
+				"dom/no-element-search": "off",
 				"effects/no-direct-effect": "off",
 				"assertions/no-escape-assertion": "off",
 				"typescript/no-unsafe-type-assertion": "off",

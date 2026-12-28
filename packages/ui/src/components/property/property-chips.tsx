@@ -55,6 +55,7 @@ const UNSEEN = '[aria-hidden="true"], .sr-only';
  *  Maps" after a link. */
 function clippedText(root: HTMLElement | null): string | null {
 	if (root === null) return null;
+	// oxlint-disable-next-line dom/no-element-search -- the caller gives the content, and the search stays in the element of the chip.
 	const parts = [root, ...root.querySelectorAll<HTMLElement>("*")];
 	const clipped = parts.find(
 		(part) =>
@@ -65,6 +66,7 @@ function clippedText(root: HTMLElement | null): string | null {
 	if (clipped === undefined) return null;
 	const seen = clipped.cloneNode(true);
 	if (!(seen instanceof HTMLElement)) return null;
+	// oxlint-disable-next-line dom/no-element-search -- the search reads a copy that is not on the page.
 	for (const unseen of seen.querySelectorAll(UNSEEN)) unseen.remove();
 	return seen.textContent === "" ? null : seen.textContent;
 }

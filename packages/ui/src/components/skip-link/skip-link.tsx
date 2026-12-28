@@ -17,6 +17,7 @@ export function SkipLink({ targetId }: SkipLinkProps) {
 	// itself and leaves the URL as it is.
 	const skip = (event: MouseEvent<HTMLAnchorElement>) => {
 		event.preventDefault();
+		// oxlint-disable-next-line dom/no-element-search -- another part of the page owns the main content, and the link names it by id.
 		const target = document.getElementById(targetId);
 		if (!target) throw new Error(`SkipLink: no element has id "${targetId}"`);
 		target.focus();
