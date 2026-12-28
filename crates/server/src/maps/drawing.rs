@@ -19,16 +19,17 @@ pub fn page(map: &Map) -> String {
     lines.push(format!("\n## Legend\n\n{LEGEND}"));
     for (id, part) in &map.parts {
         lines.push(format!("\n## {id}\n"));
-        lines.push(format!("{}. Owner: {}.", part.purpose, part.owner));
+        let (purpose, owner) = (prose(&part.purpose), prose(&part.owner));
+        lines.push(format!("{purpose}. Owner: {owner}."));
         if !part.promises.is_empty() {
             lines.push(String::new());
         }
         lines.extend(part.promises.values().map(|promise| {
             let guard = match &promise.check {
-                Some(check) => format!("Guarded by `{check}`."),
+                Some(check) => format!("Guarded by `{}`.", check.0.replace('`', "'")),
                 None => "**Unguarded.**".to_owned(),
             };
-            format!("- {}. {guard}", promise.text)
+            format!("- {}. {guard}", prose(&promise.text))
         }));
     }
     lines.push(String::new());
@@ -93,6 +94,11 @@ fn frame(id: &str, name: &str, boxes: Vec<String>) -> Vec<String> {
 /// Mermaid reserves words such as `end`, so a box never has the bare id.
 fn node(id: &Id) -> String {
     format!("part-{id}")
+}
+
+/// A comment or a block of code in a text would hide what comes after it.
+fn prose(text: &Line) -> String {
+    text.0.replace('<', "&lt;").replace('`', "&#96;")
 }
 
 fn label(text: &Line) -> String {

@@ -80,7 +80,9 @@ impl Tree {
             .map_err(MapError::Start)?;
         let input = ids.stdout.take().ok_or(MapError::GitAnswer)?;
         let contents = run(git(root).args(["cat-file", "--batch"]).stdin(input))?;
-        ids.wait().map_err(MapError::Start)?;
+        if !ids.wait().map_err(MapError::Start)?.success() {
+            return Err(MapError::GitAnswer);
+        }
 
         let mut rest = contents.as_slice();
         let mut files = BTreeMap::new();
@@ -150,7 +152,11 @@ fn names(list: &[u8]) -> Result<Vec<String>, MapError> {
 
 fn git(root: &Path) -> Command {
     let mut command = Command::new("git");
-    command.current_dir(root);
+    // A setting of the repo could start a program or show another commit.
+    command
+        .current_dir(root)
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .args(["-c", "core.fsmonitor=false"]);
     command
 }
 

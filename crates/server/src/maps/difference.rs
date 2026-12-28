@@ -98,7 +98,11 @@ fn libraries(map: &Map, tree: &Tree) -> Result<BTreeSet<(String, String)>, MapEr
         };
         for need in &package.needs {
             if !ours.contains(&(package.kind, need.name.as_str())) {
-                found.insert((part.to_string(), need.name.clone()));
+                let library = match &need.source {
+                    Some(source) => format!("{} from {source}", need.name),
+                    None => need.name.clone(),
+                };
+                found.insert((part.to_string(), library));
             }
         }
     }
@@ -130,9 +134,11 @@ fn promises(old: &Map, new: &Map) -> Vec<MapDifference> {
 fn safeguards(old: &Map, new: &Map, before: &Tree, after: &Tree) -> Vec<MapDifference> {
     let guarded: BTreeSet<_> = old.safeguards.union(&new.safeguards).collect();
     let paths: BTreeSet<_> = before.paths().chain(after.paths()).collect();
+    // What a package without a part needs is in no other difference, and all code can use it.
+    let is_shared = |path: &str| packages::is_manifest(path) && new.part_of(path).is_none();
     let changed = paths
         .into_iter()
-        .filter(|path| guarded.iter().any(|file| holds(file, path)))
+        .filter(|path| is_shared(path) || guarded.iter().any(|file| holds(file, path)))
         .filter(|path| before.get(path) != after.get(path));
     let map = (frame(old, new) != frame(new, old)).then_some(MAP);
     changed
@@ -148,9 +154,14 @@ fn frame(map: &Map, other: &Map) -> Map {
     let mut frame = map.clone();
     frame.parts.retain(|id, _| other.parts.contains_key(id));
     frame.systems.retain(|id, _| other.systems.contains_key(id));
-    for part in frame.parts.values_mut() {
-        part.uses.clear();
-        part.calls.clear();
+    for (id, part) in &mut frame.parts {
+        // A link that stays can still turn from a call into code.
+        let stays = |to: &Id| {
+            let was = other.parts.get(id);
+            was.is_some_and(|part| part.uses.contains(to) || part.calls.contains(to))
+        };
+        part.uses.retain(stays);
+        part.calls.retain(stays);
         part.promises.clear();
     }
     frame

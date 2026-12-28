@@ -164,6 +164,7 @@ fn a_hidden_link_between_npm_packages_is_found() {
         r#""optionalDependencies": {"page": "1"}"#,
         r#""dependencies": {"react": "workspace:page@*"}"#,
         r#""dependencies": {"react": "npm:page@1"}"#,
+        r#""dependencies": {"react": "npm:page"}"#,
     ] {
         Shop::new()
             .with(
@@ -183,11 +184,31 @@ fn an_npm_package_of_another_part_is_needed_by_name() {
                 "web/button/package.json",
                 &format!(r#"{{"name": "button", "dependencies": {{"react": "{path}"}}}}"#),
             )
-            .is_refused(
-                &["`web/button/package.json` reads `web/page/package.json`, \
-                           but the map does not link `button` to `web`"],
-            );
+            .is_refused(&[
+                "`button` needs `react` by its path, which hides the package behind it",
+                "`web/button/package.json` reads `web/page/package.json`, \
+                     but the map does not link `button` to `web`",
+            ]);
     }
+    Shop::new()
+        .with(
+            "package.json",
+            r#"{"name": "shop", "dependencies": {"react": "link:./web/page"}}"#,
+        )
+        .is_refused(&["`shop` needs `react` by its path, which hides the package behind it"]);
+}
+
+#[test]
+fn a_manifest_that_the_check_cannot_read_is_refused() {
+    Shop::new()
+        .with("web/button/package.yaml", "name: button")
+        .is_refused(&["`web/button/package.yaml` hides what it needs: use `package.json`"]);
+    Shop::new()
+        .with(
+            "crates/price/Cargo.toml",
+            "[project]\nname = \"price\"\n[dependencies]\npay = \"1\"",
+        )
+        .is_refused(&["the code links `price` to `pay`, which `uses` does not allow"]);
 }
 
 #[test]
@@ -224,6 +245,11 @@ fn a_file_of_another_part_cannot_be_read_by_its_path() {
         (
             "crates/price/src/lib.rs",
             r#"include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../pay/src/lib.rs"));"#,
+            rust,
+        ),
+        (
+            "crates/price/src/lib.rs",
+            r#"sqlx::migrate!("../pay/src/lib.rs")"#,
             rust,
         ),
         (
@@ -265,6 +291,9 @@ fn code_without_a_part_is_found() {
     Shop::new()
         .with("extra/page.ts", "")
         .is_refused(&["`extra/page.ts` belongs to no part"]);
+    Shop::new()
+        .with("extra/package.json", r#"{"name": "extra"}"#)
+        .is_refused(&["`extra/package.json` belongs to no part"]);
     Shop::new()
         .with("docs/hidden.rs", "")
         .with("loose.rs", "")
@@ -408,7 +437,7 @@ Takes money. Owner: noor.
 
 ## price
 
-Knows <what> it costs. Owner: noor.
+Knows &lt;what> it costs. Owner: noor.
 
 - Every price has one currency. Guarded by `price::it one_currency`.
 
@@ -481,6 +510,52 @@ fn every_kind_of_change_is_named() {
             part: "pay".to_owned(),
             library: "serde".to_owned(),
         }]);
+    let from = |source: &str| format!("serde from {source}");
+    let evil = "https://example.com/evil";
+    Shop::new()
+        .replace(
+            "crates/pay/Cargo.toml",
+            "serde = \"1\"",
+            &format!("serde = {{ git = \"{evil}\" }}"),
+        )
+        .changes(&[
+            MapDifference::LibraryAdded {
+                part: "pay".to_owned(),
+                library: from(evil),
+            },
+            MapDifference::LibraryRemoved {
+                part: "pay".to_owned(),
+                library: "serde".to_owned(),
+            },
+        ]);
+    for (version, library) in [
+        ("npm:@evil/react", "@evil/react"),
+        ("npm:evil", "evil"),
+        ("npm:evil@1", "evil"),
+        ("github:evil/react", "react from github:evil/react"),
+    ] {
+        Shop::new()
+            .with(
+                "web/button/package.json",
+                &format!(r#"{{"name": "button", "dependencies": {{"react": "{version}"}}}}"#),
+            )
+            .changes(&[MapDifference::LibraryAdded {
+                part: "button".to_owned(),
+                library: library.to_owned(),
+            }]);
+    }
+    Shop::new()
+        .map("calls = [\"bank\"]", "")
+        .map("[systems.bank]\npurpose = \"Moves the money\"", "")
+        .changes(&[
+            MapDifference::PartRemoved {
+                part: "bank".to_owned(),
+            },
+            MapDifference::LinkRemoved {
+                from: "pay".to_owned(),
+                to: "bank".to_owned(),
+            },
+        ]);
     Shop::new()
         .map("Nobody pays twice", "Nobody pays")
         .changes(&[promise("pay/once", Some("Nobody pays"))]);
@@ -505,6 +580,21 @@ fn every_kind_of_change_is_named() {
         .map("[\"check.sh\"]", "[]")
         .with("check.sh", "true")
         .changes(&[safeguard("architecture.toml"), safeguard("check.sh")]);
+    // The call becomes code, so the link stays but it is not the same one.
+    Shop::new()
+        .replace(
+            "web/page/package.json",
+            r#""dependencies": {"button": "workspace:*"}, "#,
+            "",
+        )
+        .map(
+            "uses = [\"button\"]\ncalls = [\"pay\"]",
+            "uses = []\ncalls = [\"button\", \"pay\"]",
+        )
+        .changes(&[safeguard("architecture.toml")]);
+    Shop::new()
+        .with("package.json", r#"{"dependencies": {"left-pad": "1"}}"#)
+        .changes(&[safeguard("package.json")]);
     Shop::new()
         .map("owner = \"sam\"", "owner = \"eve\"")
         .changes(&[safeguard("architecture.toml")]);

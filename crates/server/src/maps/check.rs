@@ -98,11 +98,22 @@ fn folders(map: &Map, tree: &Tree) -> Vec<String> {
 fn files(map: &Map, tree: &Tree) -> Vec<String> {
     let is_unmapped =
         |path: &str| !path.contains('/') || map.unmapped.iter().any(|folder| holds(folder, path));
-    tree.paths()
+    let homeless = tree
+        .paths()
         .filter(|path| map.part_of(path).is_none())
         .filter(|path| has_ending(path, "rs") || !is_unmapped(path))
-        .map(|path| format!("`{path}` belongs to no part"))
-        .collect()
+        .map(|path| format!("`{path}` belongs to no part"));
+    // pnpm reads these too, but the check does not.
+    let unread = tree
+        .paths()
+        .filter(|path| {
+            matches!(
+                path.rsplit('/').next(),
+                Some("package.yaml" | "package.json5")
+            )
+        })
+        .map(|path| format!("`{path}` hides what it needs: use `package.json`"));
+    homeless.chain(unread).collect()
 }
 
 fn has_ending(path: &str, ending: &str) -> bool {
@@ -122,6 +133,9 @@ fn names(map: &Map, packages: &[Package]) -> Vec<String> {
         if !seen.insert((kind, name)) {
             problems.push(format!("two packages have the name `{name}`"));
         }
+        problems.extend(package.by_path.iter().map(|need| {
+            format!("`{name}` needs `{need}` by its path, which hides the package behind it")
+        }));
         if *kind == Kind::Crate && map.part_of(folder).is_none() {
             problems.push(format!("crate `{name}` belongs to no part"));
         }
@@ -246,16 +260,25 @@ fn target<'a>(tree: &'a Tree, from: &str, word: &str) -> Option<&'a str> {
             .map_or("", |(folder, _)| folder)
             .to_owned()
     };
-    // `concat!(env!("CARGO_MANIFEST_DIR"), "/../other")` starts at the package.
-    let base = if word.starts_with('/') {
-        tree.paths()
+    // `concat!(env!("CARGO_MANIFEST_DIR"), "/../other")` starts at the package, and so does
+    // the path of a macro such as `migrate!` or of a file that a test opens.
+    let from_package = || {
+        let package = tree
+            .paths()
             .filter(|path| packages::is_manifest(path))
             .map(folder)
             .filter(|package| holds(package, from))
-            .max_by_key(String::len)?
-    } else {
-        folder(from)
+            .max_by_key(String::len)?;
+        find(tree, from, &package, word)
     };
+    if word.starts_with('/') {
+        from_package()
+    } else {
+        find(tree, from, &folder(from), word).or_else(from_package)
+    }
+}
+
+fn find<'a>(tree: &'a Tree, from: &str, base: &str, word: &str) -> Option<&'a str> {
     let mut steps: Vec<&str> = base.split('/').filter(|step| !step.is_empty()).collect();
     for step in word.split('/') {
         match step {
