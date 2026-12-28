@@ -15,7 +15,8 @@ pub(crate) fn done<'issue>(issue: &'issue Issue, job: &Job) -> Evidence<&'issue 
     newest(issue, |other| other == job, || Ok(job.clone()))
 }
 
-/// The newest run of a job that is wanted. `job` is the one to start when there is none.
+/// The newest wanted run, if it passed. `job` is what to start when none is there, or
+/// when it has to run again.
 pub(super) fn newest(
     issue: &Issue,
     wanted: impl Fn(&Job) -> bool,

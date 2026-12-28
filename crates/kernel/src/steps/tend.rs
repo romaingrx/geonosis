@@ -29,7 +29,7 @@ pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
     }
 }
 
-/// A run without a trace outside: it has to start, or it is gone.
+/// A run without a trace outside. A person's own machine never leaves one.
 fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
     let end = |outcome| Some(Step::End(run.id, outcome));
     let job = &run.job;

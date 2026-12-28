@@ -98,7 +98,6 @@ impl IssueState {
     }
 }
 
-/// What its past runs say. Which gate is open is not decided here.
 impl Issue {
     /// New work and merges wait while a person has to look.
     #[must_use]
@@ -117,7 +116,7 @@ impl Issue {
             .filter(|run| run.attempt == Some(self.attempt))
     }
 
-    /// The commits of the newest build that passed, before they are combined with main.
+    /// The commits of the newest build, if it passed, before they are combined with main.
     #[must_use]
     pub fn built(&self) -> Option<Change> {
         let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
@@ -171,11 +170,5 @@ impl Issue {
             | Job::Land(_)
             | Job::LiveCheck => None,
         })
-    }
-
-    /// Until a part is on main, a no stops the change. After a revert there is nothing left
-    /// to approve.
-    pub(crate) fn can_still_be_refused(&self) -> bool {
-        !self.has_landed() && self.reverted_because().is_none()
     }
 }

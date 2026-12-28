@@ -59,8 +59,8 @@ pub struct Landing {
     /// Main moves only from this commit.
     pub base: CommitHash,
     pub head: CommitHash,
-    /// The run that allows it: the check of these commits, or for a revert the live
-    /// check that failed.
+    /// The run that allows it: the check of these commits, or for a revert the run that
+    /// failed.
     pub proof: RunId,
 }
 
