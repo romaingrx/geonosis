@@ -33,6 +33,12 @@ new RuleTester({
 	],
 	invalid: [
 		{
+			name: "an import from an app",
+			filename: "/repo/apps/web/src/main.tsx",
+			code: 'import { cn } from "../../../packages/ui/src/lib/utils";',
+			errors,
+		},
+		{
 			name: "a re-export from another package",
 			filename,
 			code: 'export { cn } from "../../../ui/src/lib/utils";',

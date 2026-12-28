@@ -60,5 +60,6 @@ hooks = [
   { id = "walls", name = "walls between crates", language = "system", entry = "scripts/check-walls.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
   { id = "tests", name = "place of the tests", language = "system", entry = "scripts/check-tests.sh", files = '^crates/', pass_filenames = false },
   { id = "lints", name = "workspace lints", language = "system", entry = "scripts/check-lints.sh", files = '(^|/)Cargo\.toml$', pass_filenames = false },
+  { id = "web-scripts", name = "scripts of the web packages", language = "system", entry = "scripts/check-web-scripts.sh", files = '^(apps|packages|infra)/', pass_filenames = false },
   { id = "oxfmt", name = "oxfmt", language = "system", entry = "pnpm exec oxfmt --check", types_or = ["ts", "tsx", "javascript", "css", "json", "yaml"], pass_filenames = false },
 ]

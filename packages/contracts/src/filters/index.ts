@@ -5,9 +5,6 @@
  *
  * Single source of truth: adding or changing a kind here forces both
  * sides to update. Drift surfaces as a TS error in both packages.
- *
- * Authored as `.d.ts` so the file is structurally type-only —
- * `export const x = 1` is a syntax error. No runtime can leak in.
  */
 
 export type FilterOperator =
@@ -52,7 +49,3 @@ export interface FilterStateOf<K extends FilterKind> {
 }
 
 export type FilterState = { [K in FilterKind]: FilterStateOf<K> }[FilterKind];
-
-// A declaration file without this line exports every declaration.
-// oxlint-disable-next-line unicorn/require-module-specifiers -- makes this file a module
-export {};
