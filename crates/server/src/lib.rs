@@ -56,9 +56,8 @@ fn nest<S: Clone + Send + Sync + 'static>(
     let api = subjects
         .into_iter()
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
-        .fallback(http::unknown_path)
         .method_not_allowed_fallback(http::method_not_allowed);
-    Router::new().nest(PREFIX, api)
+    Router::new().nest(PREFIX, api).fallback(http::unknown_path)
 }
 
 /// The `OpenAPI` document of both sides as JSON.
