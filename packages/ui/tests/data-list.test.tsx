@@ -6,12 +6,19 @@ import {
 	type EntityFieldSpec,
 	dataTableFeatures,
 	createHighlightStore,
+	type HighlightStore,
 	useHighlightCursor,
 } from "@geonosis/ui/data-table";
 import { getRow } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { type ColumnVisibilityState, useTable } from "@tanstack/react-table";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ComponentProps, useState } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -62,19 +69,23 @@ function RowLink({ children, ...props }: ComponentProps<"a">) {
 	return <a {...props}>{children}</a>;
 }
 
+const VIEW = "all";
+
 const ALL_COLUMNS: ColumnVisibilityState = {};
 
 function Probe({
 	data = ROWS,
 	groups = byTeam,
 	columnVisibility = ALL_COLUMNS,
+	store,
 }: {
 	data?: Row[];
 	groups?: (rows: ReadonlyArray<Row>) => DataListGroup<Row>[];
 	columnVisibility?: ColumnVisibilityState;
+	store?: HighlightStore;
 }) {
-	const [store] = useState(createHighlightStore);
-	const cursor = useHighlightCursor(store);
+	const [ownStore] = useState(createHighlightStore);
+	const cursor = useHighlightCursor(store ?? ownStore, { view: VIEW });
 	const table = useTable<typeof dataTableFeatures, Row>({
 		features: dataTableFeatures,
 		data,
@@ -266,5 +277,17 @@ describe("DataList", () => {
 		render(<Probe data={[]} />);
 
 		expect(screen.getByText("No rows")).toBeInTheDocument();
+	});
+
+	it("drops the selection when the last row leaves", async () => {
+		const user = userEvent.setup();
+		const store = createHighlightStore();
+		const { rerender } = render(<Probe store={store} />);
+		await user.click(screen.getByRole("checkbox", { name: "Select Alice" }));
+		expect(store.getState().selection).not.toBeNull();
+
+		rerender(<Probe store={store} data={[]} />);
+
+		await waitFor(() => expect(store.getState().selection).toBeNull());
 	});
 });

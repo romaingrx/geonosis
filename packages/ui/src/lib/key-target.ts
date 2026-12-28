@@ -1,4 +1,5 @@
-const TEXT_FIELDS =
+/** The elements that a person types in or picks a value from. */
+export const TEXT_FIELDS =
 	"input:not([type=button], [type=reset], [type=submit]), select, textarea, [contenteditable]:not([contenteditable=false])";
 
 /**

@@ -65,10 +65,6 @@ function MultiOptionPanel({
 			multiple
 			value={[...selected]}
 			onValueChange={(next) => {
-				if (next.length === 0) {
-					onClear();
-					return;
-				}
 				onCommit({
 					kind: "multiOption",
 					key: field.key,

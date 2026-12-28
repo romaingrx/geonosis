@@ -75,11 +75,7 @@ export function shownSelection(
 	const current = selectionOf(selection, view);
 	if (current === null) return null;
 	const rendered = new Set(items.map((item) => item.id));
-	const kept = new Set([...current.ids].filter((id) => rendered.has(id)));
-	const { range } = current;
-	const keepsRange =
-		range !== null && kept.has(range.anchor) && kept.has(range.head);
-	return selected(view, kept, keepsRange ? range : null);
+	return keepItems(current, (id) => rendered.has(id));
 }
 
 /** Takes the items `ids` out, such as deleted rows. A range that loses
@@ -88,12 +84,25 @@ export function withoutItems(
 	selection: Selection,
 	ids: ReadonlyArray<string>,
 ): Selection | null {
-	const kept = new Set(selection.ids);
-	for (const id of ids) kept.delete(id);
-	const { range } = selection;
-	const keepsRange =
-		range !== null && kept.has(range.anchor) && kept.has(range.head);
-	return selected(selection.view, kept, keepsRange ? range : null);
+	const removed = new Set(ids);
+	return keepItems(selection, (id) => !removed.has(id));
+}
+
+/** The selection with only the items that `keeps` accepts. The base of the
+ *  range loses the others too, or a longer range would select them again. */
+function keepItems(
+	{ view, ids, range }: Selection,
+	keeps: (id: string) => boolean,
+): Selection | null {
+	const keep = (all: ReadonlySet<string>) =>
+		new Set([...all].filter((id) => keeps(id)));
+	// Not `kept.has`: a toggle that takes an item out leaves the anchor there.
+	const keepsRange = range !== null && keeps(range.anchor) && keeps(range.head);
+	return selected(
+		view,
+		keep(ids),
+		keepsRange ? { ...range, base: keep(range.base) } : null,
+	);
 }
 
 /** Adds `id` to the selection of `view`, or takes it out. The range

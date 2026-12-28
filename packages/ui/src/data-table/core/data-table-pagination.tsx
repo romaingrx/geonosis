@@ -13,7 +13,7 @@ interface DataTablePaginationProps<TData extends RowData> {
 	/** Same TanStack instance the surrounding `<DataTable>` consumes.
 	 *  Pagination state lives on the table; this component subscribes to
 	 *  `table.atoms.pagination`, reads `table.options.rowCount`, and
-	 *  delegates next/prev to `table.previousPage()` / `nextPage()`. */
+	 *  delegates next/prev to `table.setPageIndex()`. */
 	table: DataTableInstance<TData>;
 	className?: string;
 	/** Plural resource name for the "N <resource>" count, e.g. "runs". */
@@ -31,7 +31,8 @@ export interface PaginationTooltips {
  * Paginator bar bound to a TanStack `Table` instance. Subscribes to the
  * pagination slice alone, so a sort or visibility change upstream
  * leaves the bar untouched. Renders nothing when the dataset fits on a
- * single page. Pair with `manualPagination: true` + `rowCount` so the page count is derived from the
+ * single page, or when its total is not known yet. A page past the end,
+ * such as an old link, keeps the bar as the way back. Pair with `manualPagination: true` + `rowCount` so the page count is derived from the
  * server total rather than the visible page slice.
  */
 function DataTablePagination<TData extends RowData>({
@@ -46,12 +47,11 @@ function DataTablePagination<TData extends RowData>({
 				<PaginationBar
 					pageIndex={pagination.pageIndex}
 					pageSize={pagination.pageSize}
-					total={table.options.rowCount ?? 0}
+					total={table.options.rowCount}
 					resourceLabel={resourceLabel}
 					className={className}
 					tooltips={tooltips}
-					onPreviousPage={table.previousPage}
-					onNextPage={table.nextPage}
+					onPageIndexChange={table.setPageIndex}
 				/>
 			)}
 		</table.Subscribe>
@@ -61,12 +61,11 @@ function DataTablePagination<TData extends RowData>({
 interface PaginationBarProps {
 	pageIndex: number;
 	pageSize: number;
-	total: number;
+	total: number | undefined;
 	resourceLabel: string | undefined;
 	className: string | undefined;
 	tooltips: PaginationTooltips | undefined;
-	onPreviousPage: () => void;
-	onNextPage: () => void;
+	onPageIndexChange: (pageIndex: number) => void;
 }
 
 const noTooltip: TriggerTooltip = (trigger) => trigger;
@@ -81,20 +80,23 @@ const PaginationBar = memo(function PaginationBar({
 	resourceLabel,
 	className,
 	tooltips,
-	onPreviousPage,
-	onNextPage,
+	onPageIndexChange,
 }: PaginationBarProps) {
+	if (total === undefined) return null;
 	const totalPages = Math.max(1, Math.ceil(total / pageSize));
-	if (totalPages <= 1) return null;
-
 	const page = pageIndex + 1;
+	if (totalPages === 1 && page === 1) return null;
+
+	const isPastEnd = page > totalPages;
 	const from = pageIndex * pageSize + 1;
 	const to = Math.min(page * pageSize, total);
 	// The caller's entity label stays an ICU placeholder so the
 	// sentence structure ("1–25 of 103 runs") translates as one
 	// message regardless of the label.
 	const label = resourceLabel ?? t`items`;
-	const rangeSummary = t`${from}–${to} of ${total} ${label}`;
+	const summary = isPastEnd
+		? t`Page ${page} is empty (${total} ${label})`
+		: t`${from}–${to} of ${total} ${label}`;
 
 	return (
 		<div
@@ -105,28 +107,32 @@ const PaginationBar = memo(function PaginationBar({
 			)}
 			data-slot="data-table-pagination"
 		>
-			<span>{rangeSummary}</span>
+			<span>{summary}</span>
 			<div className="flex items-center gap-1">
 				{(tooltips?.previous ?? noTooltip)(
 					<Button
 						variant="ghost"
 						size="icon"
 						aria-label={t`Previous page`}
-						onClick={onPreviousPage}
+						onClick={() =>
+							onPageIndexChange(isPastEnd ? totalPages - 1 : pageIndex - 1)
+						}
 						disabled={page <= 1}
 					>
 						<ChevronLeftIcon className="size-4" />
 					</Button>,
 				)}
-				<Text as="span" size="caption" tabular className="px-2">
-					{page} / {totalPages}
-				</Text>
+				{!isPastEnd && (
+					<Text as="span" size="caption" tabular className="px-2">
+						{page} / {totalPages}
+					</Text>
+				)}
 				{(tooltips?.next ?? noTooltip)(
 					<Button
 						variant="ghost"
 						size="icon"
 						aria-label={t`Next page`}
-						onClick={onNextPage}
+						onClick={() => onPageIndexChange(pageIndex + 1)}
 						disabled={page >= totalPages}
 					>
 						<ChevronRightIcon className="size-4" />

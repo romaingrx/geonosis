@@ -44,11 +44,15 @@ function kindWithOperator<K extends FilterKind>(
 	return handler.withOperator(value, operator);
 }
 
-/** Insert or replace the entry for `next.key` while preserving order. */
+/** Insert or replace the entry for `next.key` while preserving order. A
+ *  pick list without a pick filters nothing, so its entry goes. */
 export function upsertFilterState(
 	state: ReadonlyArray<FilterState>,
 	next: FilterState,
 ): ReadonlyArray<FilterState> {
+	if (next.kind === "multiOption" && next.value.length === 0) {
+		return removeFilterState(state, next.key);
+	}
 	const index = state.findIndex((s) => s.key === next.key);
 	if (index === -1) return [...state, next];
 	const replaced = state.slice();

@@ -69,7 +69,11 @@ export function DataList<TData extends RowData>({
 	const ListRow = useIsMobile() ? PhoneRow : DataListRow;
 
 	if (rows.length === 0 && empty !== undefined) {
-		return <div data-slot="data-list-empty">{empty}</div>;
+		return (
+			<div ref={highlight?.containerRef} data-slot="data-list-empty">
+				{empty}
+			</div>
+		);
 	}
 
 	const rowGroups = groupRows(rows, groups);
