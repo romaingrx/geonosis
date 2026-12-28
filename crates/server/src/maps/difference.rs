@@ -158,7 +158,7 @@ fn frame(map: &Map, other: &Map) -> Map {
         // A link that stays can still turn from a call into code.
         let stays = |to: &Id| {
             let was = other.parts.get(id);
-            was.is_some_and(|part| part.uses.contains(to) || part.calls.contains(to))
+            was.is_some_and(|before| before.uses.contains(to) || before.calls.contains(to))
         };
         part.uses.retain(stays);
         part.calls.retain(stays);

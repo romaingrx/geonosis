@@ -457,14 +457,7 @@ fn code_inside_a_part_can_change_without_a_yes() {
 }
 
 #[test]
-fn every_kind_of_change_is_named() {
-    let safeguard = |file: &str| MapDifference::SafeguardChanged {
-        file: file.to_owned(),
-    };
-    let promise = |promise: &str, text: Option<&str>| MapDifference::PromiseChanged {
-        promise: promise.to_owned(),
-        text: text.map(str::to_owned),
-    };
+fn a_changed_part_or_link_is_named() {
     let link = |from: &str, to: &str| (from.to_owned(), to.to_owned());
     let library = |part: &str, library: &str| (part.to_owned(), library.to_owned());
 
@@ -505,6 +498,22 @@ fn every_kind_of_change_is_named() {
             ]
         });
     Shop::new()
+        .map("calls = [\"bank\"]", "")
+        .map("[systems.bank]\npurpose = \"Moves the money\"", "")
+        .changes(&[
+            MapDifference::PartRemoved {
+                part: "bank".to_owned(),
+            },
+            MapDifference::LinkRemoved {
+                from: "pay".to_owned(),
+                to: "bank".to_owned(),
+            },
+        ]);
+}
+
+#[test]
+fn a_changed_library_is_named() {
+    Shop::new()
         .replace("crates/pay/Cargo.toml", "serde = \"1\"", "")
         .changes(&[MapDifference::LibraryRemoved {
             part: "pay".to_owned(),
@@ -528,7 +537,7 @@ fn every_kind_of_change_is_named() {
                 library: "serde".to_owned(),
             },
         ]);
-    for (version, library) in [
+    for (version, name) in [
         ("npm:@evil/react", "@evil/react"),
         ("npm:evil", "evil"),
         ("npm:evil@1", "evil"),
@@ -541,21 +550,17 @@ fn every_kind_of_change_is_named() {
             )
             .changes(&[MapDifference::LibraryAdded {
                 part: "button".to_owned(),
-                library: library.to_owned(),
+                library: name.to_owned(),
             }]);
     }
-    Shop::new()
-        .map("calls = [\"bank\"]", "")
-        .map("[systems.bank]\npurpose = \"Moves the money\"", "")
-        .changes(&[
-            MapDifference::PartRemoved {
-                part: "bank".to_owned(),
-            },
-            MapDifference::LinkRemoved {
-                from: "pay".to_owned(),
-                to: "bank".to_owned(),
-            },
-        ]);
+}
+
+#[test]
+fn a_changed_promise_is_named() {
+    let promise = |promise: &str, text: Option<&str>| MapDifference::PromiseChanged {
+        promise: promise.to_owned(),
+        text: text.map(str::to_owned),
+    };
     Shop::new()
         .map("Nobody pays twice", "Nobody pays")
         .changes(&[promise("pay/once", Some("Nobody pays"))]);
@@ -572,6 +577,13 @@ fn every_kind_of_change_is_named() {
             "",
         )
         .changes(&[promise("pay/once", None)]);
+}
+
+#[test]
+fn a_changed_safeguard_is_named() {
+    let safeguard = |file: &str| MapDifference::SafeguardChanged {
+        file: file.to_owned(),
+    };
     Shop::new()
         .with("check.sh", "true")
         .changes(&[safeguard("check.sh")]);
