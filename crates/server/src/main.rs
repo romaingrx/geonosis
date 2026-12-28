@@ -30,6 +30,8 @@ enum Command {
     Serve,
     /// Print the `OpenAPI` document of the API
     Openapi,
+    /// Print the public key that the gateway checks the tokens of runs with
+    RunKeys,
     /// Keep the map of a product and its code the same
     #[command(subcommand)]
     Map(MapCommand),
@@ -48,8 +50,6 @@ enum MapCommand {
     Write,
     /// Print what changed on the map between two commits as JSON
     Diff { before: String, after: String },
-    /// Print the public key that the gateway checks the tokens of runs with
-    RunKeys,
 }
 
 #[derive(Debug, Error)]
