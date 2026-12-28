@@ -1,4 +1,5 @@
 import { zErrorBody } from "@geonosis/api/zod";
+import type { z } from "zod";
 import {
 	ApiError,
 	HttpError,
@@ -31,9 +32,12 @@ function failed(error: RequestError) {
 	return { data: undefined, error };
 }
 
-/** The result of an SDK call with a typed error. It never throws. */
+/** The result of an SDK call with a typed error. It never throws. A success
+ *  counts only when `schema`, the generated one of the operation, accepts its
+ *  body. */
 export async function toRequestResult<TData, TError>(
 	call: Promise<SdkResult<TData, TError>>,
+	schema: z.ZodType<TData>,
 ): Promise<RequestResult<TData>> {
 	let result: SdkResult<TData, TError>;
 	try {
@@ -52,19 +56,22 @@ export async function toRequestResult<TData, TError>(
 				: new HttpError(status, error),
 		);
 	}
-	if (data === undefined && !NO_CONTENT_STATUSES.has(status)) {
-		return failed(new HttpError(status, null));
-	}
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the check above lets only a status with no body pass without data, whose `TData` is `void`.
-	return { data: data as TData, error: undefined };
+	// The client gives `null` or `{}` for a status without a body.
+	const parsed = schema.safeParse(
+		NO_CONTENT_STATUSES.has(status) ? undefined : data,
+	);
+	return parsed.success
+		? { data: parsed.data, error: undefined }
+		: failed(new HttpError(status, data, { cause: parsed.error }));
 }
 
 /** The data of an SDK call. It throws a `RequestError`, which TanStack Query
  *  gives to `onError`. */
 export async function unwrapSdk<TData, TError>(
 	call: Promise<SdkResult<TData, TError>>,
+	schema: z.ZodType<TData>,
 ): Promise<TData> {
-	const result = await toRequestResult(call);
+	const result = await toRequestResult(call, schema);
 	if (result.error !== undefined) throw result.error;
 	return result.data;
 }

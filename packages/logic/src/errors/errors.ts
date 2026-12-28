@@ -12,13 +12,15 @@ export class ApiError extends Error {
 	}
 }
 
-/** An answer that no declared body matches, such as the HTML page of a proxy. */
+/** An answer that no declared body matches, such as the HTML page of a proxy.
+ *  Its status can be a success. */
 export class HttpError extends Error {
 	constructor(
 		public readonly status: number,
 		public readonly body: unknown,
+		options?: { cause?: unknown },
 	) {
-		super(`Request failed (HTTP ${status})`);
+		super(`Request failed (HTTP ${status})`, options);
 		this.name = "HttpError";
 	}
 }

@@ -74,6 +74,19 @@ describe("the page of an issue", () => {
 		expect(screen.queryByText(/last change/)).toBeNull();
 	});
 
+	it("shows a failure when a proxy answers with its own page", async () => {
+		server.use(
+			handleGetIssue(
+				() =>
+					new Response("<html></html>", {
+						headers: { "content-type": "text/html" },
+					}),
+			),
+		);
+		open("/issues/7");
+		expect(await screen.findByText("Request failed (HTTP 200).")).toBeVisible();
+	});
+
 	it("loads again after a server failure", async () => {
 		server.use(
 			handleGetIssue(() =>
