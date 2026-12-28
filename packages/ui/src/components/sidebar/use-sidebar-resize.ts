@@ -148,6 +148,7 @@ export function useSidebarResize({
 
 	const handlePointerDown = React.useCallback(
 		(e: React.PointerEvent<HTMLButtonElement>) => {
+			if (e.button !== 0) return;
 			isInteractingWithRail.current = true;
 			if (!enableDrag) return;
 
