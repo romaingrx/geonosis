@@ -5,7 +5,7 @@ Look at the page to check each rule.
 ## Order of attention
 
 1. **The task comes first.** The sidebar and the top bar are quieter than the content: secondary text, small icons, no accent.
-2. **A person feels the structure and does not see it.** Separate with space or a faint fill first. Use a line only between areas, never between the rows of a list. A table keeps the lines of the shared component. Put no box inside a box.
+2. **A person feels the structure and does not see it.** Separate with space or a faint fill first. Use a line only between areas, never between the rows of a list. A table, a phone row and a row in a card keep the lines of the shared component. Put no box inside a box.
 3. **Every page has the same frame.** The top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
 4. **One main action.** A page has one filled button at most.
 
@@ -25,4 +25,4 @@ Look at the page to check each rule.
 
 11. **The keyboard can do it all.** `J` and `K` move in a list, `Enter` opens, `Esc` goes back, and `Cmd K` finds a page or runs a command.
 12. **On a phone,** a row takes two lines, the main action stays at the bottom within reach, and a finger gets 44 px.
-13. **Empty and loading keep the frame.** An empty list says so in one line, with the `section` variant of `EmptyState`. A loading page shows the same layout, and does not jump when the data arrives.
+13. **Empty and loading keep the frame.** An empty list says so in one line, with the `section` variant of `EmptyState`. A page that holds only that list uses the default one. A loading page shows the same layout, and does not jump when the data arrives.
