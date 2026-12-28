@@ -1,5 +1,5 @@
-use server::database;
-use sqlx::{ConnectOptions as _, PgPool};
+use server::database::{self, OpenError};
+use sqlx::{ConnectOptions as _, PgPool, migrate::MigrateError};
 
 #[sqlx::test(migrations = false)]
 async fn opening_twice_migrates_once_and_limits_each_statement(empty: PgPool) {
@@ -14,4 +14,77 @@ async fn opening_twice_migrates_once_and_limits_each_statement(empty: PgPool) {
         .unwrap();
     assert_eq!(limit, "5s");
     pool.close().await;
+}
+
+async fn change_history(empty: &PgPool, sql: &'static str) -> Result<PgPool, OpenError> {
+    let url = empty.connect_options().to_url_lossy();
+    database::open(url.as_str()).await.unwrap().close().await;
+    sqlx::raw_sql(sql).execute(empty).await.unwrap();
+    database::open(url.as_str()).await
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_version_before_a_rolled_back_update_opens_the_database(empty: PgPool) {
+    let pool = change_history(
+        &empty,
+        "insert into _sqlx_migrations (version, description, success, checksum, execution_time)
+        values (9999, 'from a newer version', true, '', 0)",
+    )
+    .await
+    .unwrap();
+    pool.close().await;
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_migration_that_was_renumbered_after_it_ran_is_refused(empty: PgPool) {
+    let result = change_history(&empty, "update _sqlx_migrations set version = 0").await;
+    assert!(matches!(
+        result,
+        Err(OpenError::Migrate(MigrateError::VersionMissing(0)))
+    ));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_newer_database_that_lacks_a_known_migration_is_refused(empty: PgPool) {
+    let result = change_history(&empty, "update _sqlx_migrations set version = 9999").await;
+    assert!(matches!(
+        result,
+        Err(OpenError::Migrate(MigrateError::VersionMissing(9999)))
+    ));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_migration_that_was_edited_after_it_ran_is_refused(empty: PgPool) {
+    let result = change_history(&empty, "update _sqlx_migrations set checksum = ''").await;
+    assert!(matches!(
+        result,
+        Err(OpenError::Migrate(MigrateError::VersionMismatch(1)))
+    ));
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_unknown_migration_before_a_known_one_is_refused(empty: PgPool) {
+    let result = change_history(
+        &empty,
+        "insert into _sqlx_migrations (version, description, success, checksum, execution_time)
+        values (0, 'from another branch', true, '', 0)",
+    )
+    .await;
+    assert!(matches!(
+        result,
+        Err(OpenError::Migrate(MigrateError::VersionMissing(0)))
+    ));
+}
+
+#[sqlx::test(migrations = false)]
+async fn servers_that_start_at_the_same_time_all_open_the_database(empty: PgPool) {
+    let url = empty.connect_options().to_url_lossy();
+    let (first, second, third) = tokio::join!(
+        database::open(url.as_str()),
+        database::open(url.as_str()),
+        database::open(url.as_str()),
+    );
+    for pool in [first, second, third] {
+        pool.unwrap().close().await;
+    }
 }

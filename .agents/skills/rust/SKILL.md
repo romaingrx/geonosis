@@ -53,7 +53,8 @@ Write a trait only when two versions exist.
 - Put the condition in the `UPDATE`, such as the expected state or claim number,
   and check that one row changed. Do not read first and write later.
 - After the first real installation, never edit a migration. Add a new one that
-  the previous version can still read.
+  the previous version can still read and write, because an update can be rolled
+  back by one version.
 
 ## Tests
 
