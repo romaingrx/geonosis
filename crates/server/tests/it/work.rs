@@ -40,7 +40,7 @@ use server::{
 use sqlx::{PgPool, types::Uuid};
 use time::OffsetDateTime;
 
-use crate::client::{ada, post};
+use crate::client::{ada, key, post};
 
 pub(crate) const REPO: &str = "ada/poggle";
 /// The time that each run gets.
@@ -157,6 +157,16 @@ impl Work {
         let body = json!({"product": "poggle", "title": "Fold constants"});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
+    }
+
+    /// Makes this person the owner of the issue.
+    pub(crate) async fn give_to(&self, person: PersonId) {
+        sqlx::query("update issue set owner_id = $1 where number = $2")
+            .bind(key(person))
+            .bind(self.issue.get())
+            .execute(&self.pool)
+            .await
+            .unwrap();
     }
 
     pub(crate) fn sight(&self) -> Sight {

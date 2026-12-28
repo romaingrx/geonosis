@@ -6,7 +6,8 @@ use api::{
 };
 use kernel::{
     actors::Caller,
-    ids::RunId,
+    ids::{AppId, RunId},
+    issues::IssueState,
     runs::{Job, NotAccepted, Outcome},
     steps::Step,
 };
@@ -16,9 +17,13 @@ use server::{
     numbers::IssueNumber,
     runs::{HandInError, HandedIn, InvalidHandIn, InvalidResult, Runs, is_current},
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 
-use crate::work::{Work, commit, covers, criterion, goal_text, handed_in, service};
+use crate::{
+    client::{enroll, key},
+    history::newest,
+    work::{Work, commit, covers, criterion, goal_text, handed_in, service},
+};
 
 #[sqlx::test]
 async fn the_same_result_can_come_twice(pool: PgPool) {
@@ -275,4 +280,29 @@ async fn a_run_is_current_until_it_ends(pool: PgPool) {
         Step::End(_, Outcome::Broken(_))
     ));
     assert!(!is_current(&pool, run, work.now).await.unwrap());
+}
+
+#[sqlx::test]
+async fn a_run_in_a_pod_stays_with_the_first_owner_of_its_issue(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    work.give_to(enroll(&pool, "bob").await).await;
+    let planned = work.planned();
+    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+    let worker = (
+        Some(Uuid::from_u128(AppId::FACTORY.get())),
+        Some(key(work.ada)),
+        Some(Uuid::from_u128(run.get())),
+    );
+    assert_eq!(newest(&pool).await, worker);
+}
+
+#[sqlx::test]
+async fn a_run_without_an_agent_is_the_work_of_core(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.run_until(|step| *step == Step::Advance(IssueState::Closed))
+        .await;
+    let wrong = "select count(*) from run where (app_id = '00000000-0000-0000-0000-000000000001')
+        <> (job in ('try_checks', 'check', 'combine', 'land', 'live_check'))";
+    assert_eq!(work.number(wrong).await, 0);
 }

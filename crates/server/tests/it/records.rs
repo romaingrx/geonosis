@@ -1,9 +1,10 @@
 //! What Postgres refuses, whatever the code does.
 
+use kernel::ids::AppId;
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
-use crate::client::{ada, enroll};
+use crate::client::{ada, enroll, key};
 
 const COMMIT: &str = "0123456789012345678901234567890123456789";
 
@@ -15,7 +16,7 @@ fn rule(result: sqlx::Result<Uuid>) -> String {
 }
 
 async fn issue(pool: &PgPool, problem: Option<&str>) -> sqlx::Result<Uuid> {
-    let owner = Uuid::from_u128(ada(pool).await.get());
+    let owner = key(ada(pool).await);
     sqlx::query_scalar(
         "insert into issue (product, title, owner_id, state, event_key)
         values ('poggle', 'Any', $1, 'plan', $2) returning id",
@@ -28,10 +29,13 @@ async fn issue(pool: &PgPool, problem: Option<&str>) -> sqlx::Result<Uuid> {
 
 async fn check_run(pool: &PgPool, issue: Uuid) -> Uuid {
     sqlx::query_scalar(
-        "insert into run (product, issue_id, attempt, job, place, core_version, expires_at)
-        values ('poggle', $1, 1, 'check', 'pod', '1', now()) returning id",
+        "insert into run
+            (product, issue_id, attempt, job, place, app_id, person_id, core_version, expires_at)
+        select 'poggle', id, 1, 'check', 'pod', $2, owner_id, '1', now() from issue where id = $1
+        returning id",
     )
     .bind(issue)
+    .bind(Uuid::from_u128(AppId::CORE.get()))
     .fetch_one(pool)
     .await
     .unwrap()
@@ -40,11 +44,12 @@ async fn check_run(pool: &PgPool, issue: Uuid) -> Uuid {
 async fn build(pool: &PgPool, issue: Uuid, person: Uuid) -> sqlx::Result<Uuid> {
     sqlx::query_scalar(
         "insert into run
-            (product, issue_id, attempt, job, place, person_id, core_version, expires_at)
-        values ('poggle', $1, 1, 'build', 'local', $2, '1', now()) returning id",
+            (product, issue_id, attempt, job, place, app_id, person_id, core_version, expires_at)
+        values ('poggle', $1, 1, 'build', 'local', $3, $2, '1', now()) returning id",
     )
     .bind(issue)
     .bind(person)
+    .bind(Uuid::from_u128(AppId::GEO.get()))
     .fetch_one(pool)
     .await
 }
@@ -60,10 +65,10 @@ struct Landing {
 async fn land(pool: &PgPool, landing: &Landing) -> sqlx::Result<Uuid> {
     sqlx::query_scalar(
         "insert into run
-            (product, issue_id, attempt, job, place, core_version, expires_at, purpose, repo,
-             base_commit, head_commit, proof_id)
-        values ('poggle', $1, 1, 'land', 'core', '1', now(), $2::text::purpose, 'a/poggle',
-            $3, $4, $5)
+            (product, issue_id, attempt, job, place, app_id, person_id, core_version, expires_at,
+             purpose, repo, base_commit, head_commit, proof_id)
+        select 'poggle', id, 1, 'land', 'core', $6, owner_id, '1', now(), $2::text::purpose,
+            'a/poggle', $3, $4, $5 from issue where id = $1
         returning id",
     )
     .bind(landing.issue)
@@ -71,6 +76,7 @@ async fn land(pool: &PgPool, landing: &Landing) -> sqlx::Result<Uuid> {
     .bind(landing.base)
     .bind(landing.head)
     .bind(landing.proof)
+    .bind(Uuid::from_u128(AppId::CORE.get()))
     .fetch_one(pool)
     .await
 }
@@ -135,7 +141,7 @@ async fn a_landing_cannot_use_the_proof_of_another_issue(pool: PgPool) {
 #[sqlx::test]
 async fn one_of_many_claims_wins(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
-    let person = Uuid::from_u128(ada(&pool).await.get());
+    let person = key(ada(&pool).await);
     let mut claims = JoinSet::new();
     for _ in 0..8_u8 {
         let pool = pool.clone();
@@ -168,30 +174,36 @@ async fn an_alert_that_fires_twice_opens_one_issue(pool: PgPool) {
 #[sqlx::test]
 async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
-    let person = Uuid::from_u128(ada(&pool).await.get());
-    let answer = |by: &'static str| {
+    let person = key(ada(&pool).await);
+    let answer = |by: Uuid, kind: &'static str| {
         sqlx::query_scalar::<_, Uuid>(
             "insert into decision
                 (product, issue_id, subject, version, question, asked_id, options, answer,
-                 reason, answered_by, answered_person_id, answered_at)
+                 reason, answered_by, answered_by_kind, answered_at)
             values ('poggle', $3, 'merge', '1', 'Merge it?', $1, '[]', 'yes',
-                'Good', $2::text::actor_kind, $1, now())
+                'Good', $2, $4::actor_kind, now())
             returning id",
         )
         .bind(person)
         .bind(by)
         .bind(id)
+        .bind(kind)
         .fetch_one(&pool)
     };
-    answer("person").await.unwrap();
+    let geo = Uuid::from_u128(AppId::GEO.get());
+    answer(person, "person").await.unwrap();
     assert_eq!(
-        rule(answer("geo").await),
+        rule(answer(geo, "app").await),
         "only_a_person_answers_for_a_person"
+    );
+    assert_eq!(
+        rule(answer(geo, "person").await),
+        "decision_answered_by_answered_by_kind_fkey"
     );
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 37] = [
+const REFUSED: [(&str, &str); 46] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -214,14 +226,8 @@ const REFUSED: [(&str, &str); 37] = [
         "only_a_live_check_has_no_issue",
         "update run set issue_id = null, attempt = null",
     ),
-    (
-        "a_local_run_has_an_owner",
-        "update run set job = 'build', place = 'local'",
-    ),
-    (
-        "a_local_run_has_an_owner",
-        "update run set person_id = (select id from person)",
-    ),
+    ("run_person_id_fkey", "update run set person_id = app_id"),
+    ("run_app_id_fkey", "update run set app_id = person_id"),
     ("started_with_a_time", "update run set status = 'started'"),
     (
         "ended_with_an_outcome",
@@ -275,7 +281,7 @@ const REFUSED: [(&str, &str); 37] = [
     ),
     (
         "only_a_build_leaves_the_pods",
-        "update run set place = 'local', person_id = (select id from person)",
+        "update run set place = 'local'",
     ),
     (
         "its_issue_is_of_the_same_product",
@@ -288,19 +294,15 @@ const REFUSED: [(&str, &str); 37] = [
         "update decision set asked_id = null",
     ),
     (
-        "whoever_answered_is_named",
-        "update decision set answer = 'a', reason = 'b', answered_by = 'person',
+        "an_answer_is_whole",
+        "update decision set answer = 'a', reason = 'b', answered_by_kind = 'person',
             answered_at = now()",
-    ),
-    (
-        "nothing_outside_answers",
-        "update decision set asked_id = null, answer = 'a', reason = 'b',
-            answered_by = 'outside', answered_at = now()",
     ),
     (
         "an_approval_asks_a_person",
         "update decision set subject = 'trust', asked_id = null, answer = 'yes', reason = 'b',
-            answered_by = 'core', answered_at = now()",
+            answered_by = (select id from app limit 1),
+            answered_by_kind = 'app', answered_at = now()",
     ),
     (
         "an_approval_names_its_object",
@@ -313,16 +315,61 @@ const REFUSED: [(&str, &str); 37] = [
     (
         "an_approval_is_yes_or_no",
         "update decision set subject = 'merge', issue_id = (select id from issue),
-            answer = 'maybe', reason = 'b', answered_by = 'person',
-            answered_person_id = asked_id, answered_at = now()",
+            answer = 'maybe', reason = 'b', answered_by = asked_id,
+            answered_by_kind = 'person', answered_at = now()",
     ),
     (
         "only_a_person_lets_a_run_try_again",
         "update decision set asked_id = null, run_id = (select id from run), answer = 'a',
-            reason = 'b', answered_by = 'core', answered_at = now()",
+            reason = 'b', answered_by = (select id from app limit 1),
+            answered_by_kind = 'app', answered_at = now()",
     ),
     // The history. The entry that exists was written by core.
-    ("the_actor_is_named", "update event set actor = 'person'"),
+    (
+        "the_actor_is_named",
+        "update event set actor_id = null, actor_kind = null",
+    ),
+    ("the_actor_is_named", "update event set actor_kind = null"),
+    (
+        "the_actor_is_named",
+        "update event set outside = 'github/ada'",
+    ),
+    (
+        "event_actor_id_actor_kind_fkey",
+        "update event set actor_kind = 'person'",
+    ),
+    (
+        "only_an_app_acts_for_a_person",
+        "update event set actor_id = (select id from person), actor_kind = 'person',
+            person_id = (select id from person)",
+    ),
+    (
+        "a_run_acts_for_a_person",
+        "update event set run_id = (select id from run)",
+    ),
+    (
+        "its_run_has_this_app_and_person",
+        "update event set run_id = (select id from run), person_id = (select id from person),
+            actor_id = (select id from app where id <> (select app_id from run) limit 1)",
+    ),
+    // Who needs a person gets no app.
+    (
+        "issue_owner_id_fkey",
+        "update issue set owner_id = (select id from app limit 1)",
+    ),
+    (
+        "goal_owner_id_fkey",
+        "insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)
+        select 'poggle', id, 'Any', 'Any', 'now', '', '[{}]' from app limit 1",
+    ),
+    (
+        "person_id_kind_fkey",
+        "insert into person (id, login) select id, 'geo' from app limit 1",
+    ),
+    (
+        "app_id_kind_fkey",
+        "insert into app (id) select id from person",
+    ),
 ];
 
 #[sqlx::test]
@@ -332,8 +379,10 @@ async fn a_row_that_breaks_a_rule_is_refused(pool: PgPool) {
     sqlx::raw_sql(
         "insert into decision (product, subject, version, question, asked_id, options)
         select 'poggle', 'question', '1', 'Which one?', id, '[]' from person;
-        insert into event (source, id, type, subject, time, version, data, actor)
-        values ('geonosis', '1', 'issue.created', 'issue/1', now(), 1, '{}', 'core');",
+        insert into event (source, id, type, subject, time, version, data, actor_id,
+            actor_kind)
+        select 'geonosis', '1', 'issue.created', 'issue/1', now(), 1, '{}', id, 'app'
+        from app limit 1;",
     )
     .execute(&pool)
     .await
@@ -401,4 +450,30 @@ async fn the_goal_of_an_issue_is_of_its_product(pool: PgPool) {
 async fn a_login_in_capital_letters_is_the_same_person(pool: PgPool) {
     let person = ada(&pool).await;
     assert_eq!(enroll(&pool, "Ada").await, person);
+    let left_over: i64 = sqlx::query_scalar(
+        "select count(*) from actor left join person using (id) left join app using (id)
+        where num_nonnulls(person.login, app.kind) <> 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(left_over, 0, "an actor is neither a person nor an app");
+}
+
+#[sqlx::test]
+async fn the_apps_of_the_code_are_saved(pool: PgPool) {
+    let saved: Vec<(Uuid, String)> =
+        sqlx::query_as("select id, name from app join actor using (id) order by id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let app = |id: AppId, name: &str| (Uuid::from_u128(id.get()), name.to_owned());
+    assert_eq!(
+        saved,
+        [
+            app(AppId::CORE, "Geonosis"),
+            app(AppId::FACTORY, "Factory"),
+            app(AppId::GEO, "geo"),
+        ]
+    );
 }

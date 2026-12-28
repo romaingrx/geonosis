@@ -5,7 +5,7 @@ mod store;
 use std::fmt;
 
 use kernel::{
-    actors::Actor,
+    actors::By,
     ids::{DecisionId, RunId},
     products::ProductName,
 };
@@ -49,21 +49,21 @@ pub struct Entry {
     data: Value,
 }
 
-/// Writes of one actor that belong together. To write several subjects at once, pass
-/// [`Self::connection`] to the store of each.
+/// Writes of one actor or one run that belong together. To write several subjects at once,
+/// pass [`Self::connection`] to the store of each.
 ///
 /// Only [`Recorded`] can be saved, so no write goes without its history. A change
 /// that is dropped writes nothing.
 #[derive(Debug)]
 pub struct Change {
     transaction: Transaction<'static, Postgres>,
-    actor: Actor,
+    by: By,
 }
 
 #[derive(Debug)]
 pub struct Recorded {
     transaction: Transaction<'static, Postgres>,
-    actor: Actor,
+    by: By,
     history: Vec<Row>,
 }
 
@@ -114,9 +114,9 @@ impl Change {
     /// # Errors
     ///
     /// Returns an error when the database fails.
-    pub async fn begin(pool: &PgPool, actor: Actor) -> sqlx::Result<Self> {
+    pub async fn begin(pool: &PgPool, by: By) -> sqlx::Result<Self> {
         let transaction = pool.begin().await?;
-        Ok(Self { transaction, actor })
+        Ok(Self { transaction, by })
     }
 
     pub fn connection(&mut self) -> &mut PgConnection {
@@ -142,7 +142,7 @@ impl Change {
     fn recorded(self) -> Recorded {
         Recorded {
             transaction: self.transaction,
-            actor: self.actor,
+            by: self.by,
             history: Vec::new(),
         }
     }
@@ -152,7 +152,7 @@ impl Recorded {
     /// Adds a fact about another subject of the same change.
     #[must_use]
     pub fn and(mut self, entry: Entry) -> Self {
-        self.history.push(Row::new(&self.actor, entry));
+        self.history.push(Row::new(self.by, entry));
         self
     }
 

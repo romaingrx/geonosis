@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update decision set answer = $2, reason = $3, answered_by = $4,\n            answered_by_kind = 'person', answered_at = clock_timestamp()\n        where id = $1 and answer is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eead9d02c641d50770baad447f9938413f98d1a7d1a94d08c71968e4ca1a7fe7"
+}

@@ -52,7 +52,7 @@ impl Runs {
         handed_in: &HandedIn,
         now: Moment,
     ) -> Result<(), HandInError> {
-        let mut change = self.0.begin().await?;
+        let mut change = self.0.begin_for(run).await?;
         let db = change.connection();
         let locked = store::lock(db, &product.name, run)
             .await?

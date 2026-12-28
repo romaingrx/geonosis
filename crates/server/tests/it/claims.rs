@@ -1,8 +1,8 @@
 use kernel::{
     actors::Caller,
-    ids::{PersonId, RunId},
+    ids::{AppId, PersonId, RunId},
     products::ProductName,
-    runs::{Cause, Moment, NotAccepted, Outcome},
+    runs::{Cause, Job, Moment, NotAccepted, Outcome},
     steps::{NotClaimed, Step},
 };
 use server::{
@@ -10,11 +10,12 @@ use server::{
     products::Product,
     runs::{HandInError, is_current},
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
 use crate::{
-    client::enroll,
+    client::{enroll, key},
+    history::newest,
     work::{Work, built, service},
 };
 
@@ -166,4 +167,36 @@ async fn an_issue_that_is_not_planned_cannot_be_claimed(pool: PgPool) {
         take(&work, work.ada).await,
         Err(ClaimError::NotClaimed(NotClaimed::NotReady))
     ));
+}
+
+#[sqlx::test]
+async fn geo_cannot_give_more_time_to_a_run_in_a_pod(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let owner = claims(&pool, Caller::Geo(work.ada));
+    let renewed = owner.renew(&work.product, run, work.now).await;
+    assert!(matches!(renewed, Err(ClaimError::NotHeld)));
+}
+
+#[sqlx::test]
+async fn a_run_on_a_laptop_stays_with_the_person_who_claimed_it(pool: PgPool) {
+    let (work, bob) = ready(pool.clone()).await;
+    let run = take(&work, bob).await.unwrap();
+    let worker = (
+        Some(Uuid::from_u128(AppId::GEO.get())),
+        Some(key(bob)),
+        Some(Uuid::from_u128(run.get())),
+    );
+    let (app, person, _) = worker;
+    // Before the run exists, only bob with `geo` can be named.
+    assert_eq!(newest(&pool).await, (app, person, None));
+
+    work.give_to(enroll(&pool, "carol").await).await;
+    let theirs = claims(&pool, Caller::Geo(bob));
+    theirs.renew(&work.product, run, work.now).await.unwrap();
+    assert_eq!(newest(&pool).await, worker);
+    work.hand_in(Caller::Geo(bob), run, built(50))
+        .await
+        .unwrap();
+    assert_eq!(newest(&pool).await, worker);
 }

@@ -200,8 +200,8 @@ pub(super) async fn answer(
     reason: &Reason,
 ) -> sqlx::Result<bool> {
     let answered = sqlx::query!(
-        "update decision set answer = $2, reason = $3, answered_by = 'person',
-            answered_person_id = $4, answered_at = clock_timestamp()
+        "update decision set answer = $2, reason = $3, answered_by = $4,
+            answered_by_kind = 'person', answered_at = clock_timestamp()
         where id = $1 and answer is null",
         decision.uuid(),
         choice.as_str(),
