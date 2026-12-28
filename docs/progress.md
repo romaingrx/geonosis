@@ -12,7 +12,7 @@ A (project setup) and B (test the ideas). Gate 1 is not passed.
 
 | Repo | State |
 | --- | --- |
-| `geonosis` | A1 is on branch `a1-workspace` |
+| `geonosis` | A1 is on branch `romaingrx/a1-workspace` |
 | `poggle` | Private, README only |
 | `poggle-checks` | Private, README only. No builder may open it. |
 
@@ -20,7 +20,7 @@ A (project setup) and B (test the ideas). Gate 1 is not passed.
 
 | Issue | Branch | State |
 | --- | --- | --- |
-| A1 Workspace | `a1-workspace` | Waits for Romain's approval to merge |
+| [A1 Workspace](https://github.com/romaingrx/geonosis/issues/1) | `romaingrx/a1-workspace` | Waits for Romain's approval to merge |
 
 A2 to A6 and B0 to B7 have no issue yet.
 
