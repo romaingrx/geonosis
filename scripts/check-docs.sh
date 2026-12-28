@@ -23,7 +23,7 @@ is_gone() {
   [[ ! -e $path && ! -e $beside/$path ]] && ! git check-ignore --quiet "$path"
 }
 
-# A script counts everywhere, also in a command or in a code block.
+# A script counts also in a command or in a code block.
 names=$({
   in_docs "\`[^\`]+\`" && in_docs '[^[:space:]`"()]*scripts/[[:alnum:]_/-]+\.sh'
 } | tr -d '\`' | sort --unique)
