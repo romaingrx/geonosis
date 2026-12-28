@@ -16,4 +16,10 @@ describe("createQueryClient", () => {
 			expect(queryFn).toHaveBeenCalledTimes(times);
 		},
 	);
+
+	it("refreshes the data on screen when the connection comes back", () => {
+		expect(
+			createQueryClient().defaultQueryOptions({ queryKey: ["issue"] }),
+		).toMatchObject({ refetchOnReconnect: true });
+	});
 });

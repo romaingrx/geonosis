@@ -56,11 +56,13 @@ describe("the generated client", () => {
 		await expect(
 			typeErrors(
 				folder,
-				`import { createNote } from "./client/sdk.gen";
+				`import type { Client } from "./client/client";
+				import { createNote } from "./client/sdk.gen";
 				import { operations } from "./client/contract.gen";
 				import type { ContractOperation } from "@geonosis/api/testing";
 				export const all: readonly ContractOperation[] = operations;
-				export const call = () => createNote({ body: { title: "A note" } });`,
+				export const call = (client: Client) =>
+					createNote({ client, body: { title: "A note" } });`,
 			),
 		).resolves.toEqual([]);
 	});
@@ -69,13 +71,24 @@ describe("the generated client", () => {
 		await expect(
 			typeErrors(
 				folder,
-				`import { createNote } from "./client/sdk.gen";
-				export const call = () =>
-					createNote({ body: { title: "A note", colour: "red" } });`,
+				`import type { Client } from "./client/client";
+				import { createNote } from "./client/sdk.gen";
+				export const call = (client: Client) =>
+					createNote({ client, body: { title: "A note", colour: "red" } });`,
 			),
 		).resolves.toEqual([
-			expect.stringMatching(/^.*use\.ts\(3,\d+\): error TS2353: .*'colour'/),
+			expect.stringMatching(/^.*use\.ts\(4,\d+\): error TS2353: .*'colour'/),
 		]);
+	});
+
+	it("refuses a call without a client", async () => {
+		const errors = await typeErrors(
+			folder,
+			`import { createNote } from "./client/sdk.gen";
+			export const call = () => createNote({ body: { title: "A note" } });`,
+		);
+		expect(errors[0]).toMatch(/^.*use\.ts\(2,\d+\): error TS2345: /);
+		expect(errors.join("\n")).toContain("'client' is missing");
 	});
 
 	it("gives the contract of each operation", async () => {

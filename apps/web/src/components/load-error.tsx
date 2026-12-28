@@ -13,12 +13,10 @@ export function LoadError({ error }: ErrorComponentProps) {
 		isNetworkError(failure)
 			? { description: t`Check your connection, then try again.` }
 			: null;
+	const display = toDisplayableError(error, { overrides });
 	return (
-		<Page>
-			<QueryError
-				error={toDisplayableError(error, { overrides })}
-				onRetry={() => void router.invalidate()}
-			/>
+		<Page title={display.title}>
+			<QueryError error={display} onRetry={() => void router.invalidate()} />
 		</Page>
 	);
 }

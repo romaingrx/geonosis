@@ -485,6 +485,7 @@ msgstr "Clair"
 msgid "Load more"
 msgstr "Afficher plus"
 
+#: ../../apps/web/src/routes/issues.$number.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Chargement"

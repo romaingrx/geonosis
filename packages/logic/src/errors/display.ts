@@ -70,13 +70,7 @@ function translate(error: unknown, fallbackTitle: string): Translation {
 			severity: "warning",
 		};
 	}
-	if (error instanceof Error && error.message) {
-		return {
-			title: fallbackTitle,
-			description: error.message,
-			severity: "error",
-		};
-	}
+	// The text of any other error is for a developer, so only `detail` carries it.
 	return { title: fallbackTitle, severity: "error" };
 }
 
