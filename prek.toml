@@ -24,7 +24,8 @@ hooks = [{ id = "rumdl-check", args = ["--fix"] }]
 [[repos]]
 repo = "https://github.com/Mateusz-Grzelinski/actionlint-py"
 rev = "805f85e558841bf4d852335e036b33d2b26be1cc" # v1.7.12.25
-hooks = [{ id = "actionlint" }]
+# With shellcheck, it also checks the scripts inside workflows. Without this pin, it uses the one of the machine, if any.
+hooks = [{ id = "actionlint", additional_dependencies = ["shellcheck-py==0.12.0.1"] }]
 
 [[repos]]
 repo = "https://github.com/zizmorcore/zizmor-pre-commit"
