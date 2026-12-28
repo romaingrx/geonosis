@@ -17,12 +17,12 @@ Do not copy a state into a file.
 
 | State | Skill | What it leaves behind | If it fails |
 | --- | --- | --- | --- |
-| Plan | `writing-issues` | An issue with a goal, criteria, limits and no open question | A question for a person |
-| Plan | `planning-changes` | A short plan in the issue, attacked by a fresh agent when it is risky | Correct the plan |
+| Plan | [writing-issues](../.agents/skills/writing-issues/SKILL.md) | An issue with a goal, criteria, limits and no open question | A question for a person |
+| Plan | [planning-changes](../.agents/skills/planning-changes/SKILL.md) | A short plan in the issue, attacked by a fresh agent when it is risky | Correct the plan |
 | Build | The skill for that area | A pull request with its evidence | A new try |
-| Prove | `verify` | The commands that ran and what they showed | Back to Build |
-| Prove | `reviewing-changes` | Confirmed mistakes, or SHIP | Back to Build, then to Plan |
-| Ship | `merging` | One commit on main, squashed from the exact commit that was approved | Repair main first |
+| Prove | [verify](../.agents/skills/verify/SKILL.md) | The commands that ran and what they showed | Back to Build |
+| Prove | [reviewing-changes](../.agents/skills/reviewing-changes/SKILL.md) | Confirmed mistakes, or SHIP | Back to Build, then to Plan |
+| Ship | [merging](../.agents/skills/merging/SKILL.md) | One commit on main, squashed from the exact commit that was approved | Repair main first |
 
 Three rules hold everywhere:
 
