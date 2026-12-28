@@ -9,7 +9,8 @@ use kernel::{
     actors::Caller,
     approvals::Version,
     ids::{DecisionId, PersonId, RunId},
-    rights::Denied,
+    products::ProductName,
+    rights::{Denied, Permission},
     runs::Job,
     steps::Step,
 };
@@ -18,6 +19,7 @@ use server::{
     claims::{ClaimError, Claims},
     decisions::{Choice, DecisionError, Decisions, NewAnswer},
     goals::{EditNumber, GoalError, Goals, Words},
+    history::{Change, Target},
     issues::{DropError, Issues},
     people,
     runs::HandInError,
@@ -25,7 +27,7 @@ use server::{
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
-    client::{enroll, get, get_as, json_post, key, member, send},
+    client::{ada, enroll, get, get_as, json_post, key, member, send},
     limits::until_a_query_waits,
     work::{Work, built, goal_text, reason, service},
 };
@@ -62,6 +64,31 @@ async fn a_right_that_was_removed_while_the_change_waited_does_not_count(pool: P
     );
     let open = "select count(*) from issue where state <> 'closed'";
     assert_eq!(work.number(open).await, 1);
+}
+
+#[sqlx::test]
+async fn a_right_cannot_be_removed_before_an_allowed_change_ends(pool: PgPool) {
+    let ada = ada(&pool).await;
+    let bob = member(&pool, "bob").await;
+    let product = ProductName::parse("poggle").unwrap();
+    for (person, removal) in [
+        (ada, "update person set is_admin = false where id = $1"),
+        (bob, "delete from member where person_id = $1"),
+    ] {
+        let change = Change::begin(&pool, Caller::Geo(person)).await.unwrap();
+        let allowed = change.allow(Permission::WriteIssue, Target::product(&product));
+        let allowed = allowed.await.unwrap();
+        let removing = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                let removal = sqlx::query(removal).bind(key(person));
+                removal.execute(&pool).await
+            }
+        });
+        until_a_query_waits(&pool).await;
+        drop(allowed);
+        removing.await.unwrap().unwrap();
+    }
 }
 
 #[sqlx::test]
@@ -102,6 +129,11 @@ async fn a_write_to_something_hidden_says_that_it_does_not_exist(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
+    let closed = work.another_issue().await;
+    let hers: Issues = service(&pool, Caller::Web(work.ada));
+    hers.drop(&work.product, closed, &reason("No use"))
+        .await
+        .unwrap();
     work.issue = work.another_issue().await;
     work.until_claimable().await;
     let ada: Claims = service(&pool, Caller::Geo(work.ada));
@@ -117,6 +149,21 @@ async fn a_write_to_something_hidden_says_that_it_does_not_exist(pool: PgPool) {
     let edited = goals.edit(work.goal, EditNumber::new(9), words).await;
     assert!(matches!(edited, Err(GoalError::NotFound(_))), "{edited:?}");
 
+    let created = goals
+        .create(&work.product.name, &Words::parse(goal_text()).unwrap())
+        .await;
+    assert!(
+        matches!(created, Err(GoalError::NotAllowed(Denied::Hidden))),
+        "{created:?}"
+    );
+
+    let issues: Issues = service(&pool, web);
+    let dropped = issues.drop(&work.product, closed, &reason("No use")).await;
+    assert!(
+        matches!(dropped, Err(DropError::NotFound(_))),
+        "{dropped:?}"
+    );
+
     let answer = NewAnswer {
         version: Version::new("old".to_owned()),
         choice: Choice::yes(),
@@ -129,6 +176,17 @@ async fn a_write_to_something_hidden_says_that_it_does_not_exist(pool: PgPool) {
         matches!(answered, Err(DecisionError::NotFound)),
         "{answered:?}"
     );
+
+    let (name, why) = (&work.product.name, reason("Look"));
+    for paused in [
+        decisions.pause(name, &why).await,
+        decisions.resume(name, &why).await,
+    ] {
+        assert!(
+            matches!(paused, Err(DecisionError::NotAllowed(Denied::Hidden))),
+            "{paused:?}"
+        );
+    }
 
     let claims: Claims = service(&pool, geo);
     let claimed = claims

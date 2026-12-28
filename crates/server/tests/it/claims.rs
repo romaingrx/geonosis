@@ -2,6 +2,7 @@ use kernel::{
     actors::Caller,
     ids::{AppId, PersonId, RunId},
     products::ProductName,
+    rights::Denied,
     runs::{Cause, Job, Moment, NotAccepted, Outcome},
     steps::{NotClaimed, Step},
 };
@@ -167,6 +168,23 @@ async fn an_issue_that_is_not_planned_cannot_be_claimed(pool: PgPool) {
         take(&work, work.ada).await,
         Err(ClaimError::NotClaimed(NotClaimed::NotReady))
     ));
+}
+
+#[sqlx::test]
+async fn only_geo_takes_and_keeps_a_claim(pool: PgPool) {
+    let (work, _) = ready(pool.clone()).await;
+    let claim = take(&work, work.ada).await.unwrap();
+    for caller in [Caller::Web(work.ada), Caller::Run(claim)] {
+        let claims = claims(&pool, caller);
+        let taken = claims.claim(&work.product, work.issue, work.main.clone(), work.now);
+        let kept = claims.renew(&work.product, claim, work.now);
+        for refused in [taken.await.map(drop), kept.await] {
+            assert!(
+                matches!(refused, Err(ClaimError::NotAllowed(Denied::Refused))),
+                "{refused:?}"
+            );
+        }
+    }
 }
 
 #[sqlx::test]

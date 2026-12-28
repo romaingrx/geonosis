@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::{AllowError, Entry, Target, changed},
+    history::{Entry, Target, changed},
     numbers::IssueNumber,
     pages::Slice,
     products::Product,
@@ -47,12 +47,6 @@ pub(crate) enum IssueError {
     Database(#[from] sqlx::Error),
 }
 
-impl From<AllowError> for IssueError {
-    fn from(error: AllowError) -> Self {
-        error.or_hidden(Denied::Hidden.into())
-    }
-}
-
 impl From<Context> for Issues {
     fn from(context: Context) -> Self {
         Self(context)
@@ -79,7 +73,8 @@ impl Issues {
         let change = self.0.begin().await?;
         let mut change = change
             .allow(Permission::WriteIssue, Target::product(product))
-            .await?;
+            .await
+            .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
         let issue = store::insert(change.connection(), product, title, owner).await?;
         change.record(issue.created()?).save().await?;

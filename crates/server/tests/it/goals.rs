@@ -43,6 +43,11 @@ async fn an_agent_cannot_change_the_words_that_were_approved(pool: PgPool) {
         })
     };
     let agent = Caller::Geo(work.ada);
+    let theirs: Goals = service(&work.pool, agent);
+    theirs
+        .create(&work.product.name, &with(|_| ()))
+        .await
+        .unwrap();
     let reworded = edit(&work, agent, 1, new(1)).await;
     assert!(matches!(
         reworded,

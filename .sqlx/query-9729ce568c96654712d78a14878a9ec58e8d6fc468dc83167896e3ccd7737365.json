@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue_id as \"issue: KeyColumn\", person_id as \"person: KeyColumn\",\n            level_on(person_id, $2) as \"level: LevelColumn\"\n        from run where id = $1 and product = $2",
+  "query": "select issue_id as \"issue: KeyColumn\", person_id as \"person: KeyColumn\"\n        from run where id = $1 and product = $2",
   "describe": {
     "columns": [
       {
@@ -24,22 +24,6 @@
             "name": "person_id"
           }
         }
-      },
-      {
-        "ordinal": 2,
-        "name": "level: LevelColumn",
-        "type_info": {
-          "Custom": {
-            "name": "level",
-            "kind": {
-              "Enum": [
-                "member",
-                "admin"
-              ]
-            }
-          }
-        },
-        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -50,9 +34,8 @@
     },
     "nullable": [
       true,
-      false,
-      null
+      false
     ]
   },
-  "hash": "80a0780a506aeae42302b79c032c30eaeb5c29ef066c04d5f243f2f666bc830d"
+  "hash": "9729ce568c96654712d78a14878a9ec58e8d6fc468dc83167896e3ccd7737365"
 }

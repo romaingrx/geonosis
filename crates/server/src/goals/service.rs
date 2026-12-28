@@ -5,11 +5,7 @@ use kernel::{
 use thiserror::Error;
 
 use super::{EditNumber, Goal, InvalidRevision, Words, store};
-use crate::{
-    context::Context,
-    history::{AllowError, Target},
-    numbers::GoalNumber,
-};
+use crate::{context::Context, history::Target, numbers::GoalNumber};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -27,12 +23,6 @@ pub enum GoalError {
     Outdated,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
-}
-
-impl From<AllowError> for GoalError {
-    fn from(error: AllowError) -> Self {
-        error.or_hidden(Denied::Hidden.into())
-    }
 }
 
 impl From<Context> for Goals {
@@ -53,7 +43,8 @@ impl Goals {
         let change = self.0.begin().await?;
         let mut change = change
             .allow(Permission::WriteGoal, Target::product(product))
-            .await?;
+            .await
+            .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
         let goal = store::insert(change.connection(), product, owner, words).await?;
         change.record(goal.created()?).save().await?;

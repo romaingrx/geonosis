@@ -234,7 +234,7 @@ impl Change<Open> {
     }
 
     /// Lock what the change is about first. Then a right that was removed while the change
-    /// waited does not count.
+    /// waited does not count, and from here on nobody can remove it before the change ends.
     ///
     /// # Errors
     ///
@@ -245,7 +245,7 @@ impl Change<Open> {
         target: Target<'_>,
     ) -> Result<Change<Allowed>, AllowError> {
         let caller = self.state.caller;
-        let access = store::access(&mut *self.transaction, caller, target.product)
+        let access = store::access(&mut self.transaction, caller, target.product)
             .await?
             .ok_or(Denied::Hidden)?;
         let allowed = Allowed {

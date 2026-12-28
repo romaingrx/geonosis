@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::{AllowError, Entry, Target, changed},
+    history::{Entry, Target, changed},
     issues::{self, Saved},
 };
 
@@ -35,12 +35,6 @@ pub enum DecisionError {
     UnknownOption(Choice),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
-}
-
-impl From<AllowError> for DecisionError {
-    fn from(error: AllowError) -> Self {
-        error.or_hidden(Denied::Hidden.into())
-    }
 }
 
 impl From<Context> for Decisions {
@@ -120,7 +114,8 @@ impl Decisions {
         let change = self.0.begin().await?;
         let mut change = change
             .allow(Permission::Pause, Target::product(product))
-            .await?;
+            .await
+            .map_err(|error| error.or_hidden(DecisionError::NotAllowed(Denied::Hidden)))?;
         let person = change.person();
         let db = change.connection();
         let decision = store::insert(&mut *db, &question, person)

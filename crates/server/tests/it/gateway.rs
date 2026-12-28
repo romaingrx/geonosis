@@ -63,6 +63,16 @@ async fn a_run_past_its_time_may_not(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_run_may_not_when_its_person_lost_the_product(pool: PgPool) {
+    let run = insert(&pool, "started", 5).await;
+    sqlx::query("update person set is_admin = false")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status(&pool, run).await, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test]
 async fn an_unknown_run_gets_the_answer_of_one_that_ended(pool: PgPool) {
     let request = question(&Uuid::nil().to_string());
     let (status, error): (_, ErrorBody) = send(server::pods_app(pool), request).await;

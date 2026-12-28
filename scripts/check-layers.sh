@@ -49,10 +49,7 @@ refuse 'format!\(' 'A service writes no text. The type that the text is about do
 refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[@]}"
 refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
-others=()
-for file in "${services[@]}"; do
-  [[ $file == ./steps.rs ]] || others+=("$file")
-done
+mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./history.rs)
 refuse 'by_core' 'Only the steps of core need no right. Ask with allow().' "${others[@]}"
 refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
