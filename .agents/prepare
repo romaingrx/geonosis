@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Delta runs this in each checkout that it creates, before the agent starts.
+set -euo pipefail
+CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+# On a new Cloud Runner this comes before .agents/setup, which installs the
+# tools and then does the rest. A runner from the cache has them already.
+# Only Cloud Runners have delta-runner, so other computers still get the error.
+if command -v delta-runner >/dev/null; then
+  for program in cargo jq pnpm; do
+    command -v "$program" >/dev/null || {
+      echo "prepare: no $program yet, so .agents/setup will prepare this checkout"
+      exit
+    }
+  done
+fi
+
+exec scripts/setup.sh
