@@ -1,0 +1,52 @@
+config:
+  adminAddr: "off"
+  statsAddr: "off"
+  session:
+    key: disabled
+  logging:
+    # Level trace writes prompts.
+    level: info
+    format: json
+gateways:
+  default:
+    port: 4000
+llm:
+  policies:
+    jwtAuth:
+      # Any other mode lets calls without a token through.
+      mode: strict
+      issuer: geonosis
+      audiences: [gateway]
+      jwks:
+        file: /keys/runs.jwks.json
+    # Core says for each call whether the run still works. A token alone would outlive its run.
+    extAuthz:
+      host: $CORE_ADDRESS
+      protocol:
+        http:
+          path: '"/gateway/run"'
+          addRequestHeaders:
+            geonosis-run: jwt.sub
+      failureMode:
+        denyWithStatus: 503
+    authorization:
+      rules:
+        # agentgateway sends every path it does not know on to the provider, with the key.
+        - require: request.method == "POST"
+        - require: request.path in ["/v1/messages", "/v1/messages/count_tokens"]
+        - require: llm.requestModel in jwt.models
+        # The provider can call other models and addresses itself. The rules below refuse the ways we know to ask for that.
+        - require: "!has(llmRequest.fallbacks) || llmRequest.fallbacks.all(f, f.model in jwt.models)"
+        - require: "!has(llmRequest.mcp_servers) && !has(llmRequest.container)"
+        - require: '!has(llmRequest.tools) || llmRequest.tools.all(t, !has(t.type) || t.type == "custom")'
+        - require: >-
+            llmRequest.messages.all(m, type(m.content) == string ||
+            m.content.all(c, c.type != "tool_addition"))
+  models:
+    - name: "claude-*"
+      provider: anthropic
+      params:
+        baseUrl: $ANTHROPIC_URL
+        # Read again when it changes. An OAuth token goes out as a bearer token, any other key as x-api-key.
+        apiKey:
+          file: /keys/anthropic
