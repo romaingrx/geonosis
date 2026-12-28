@@ -6,13 +6,13 @@ describe("MetaRow", () => {
 	it("shows the visible items in order, with a hidden dot between two", () => {
 		const { container } = render(
 			<MetaRow>
-				{"OPR260042BRU"}
+				{"GEO-42"}
 				{null}
-				{"Brussels"}
+				{"Open"}
 			</MetaRow>,
 		);
 
-		expect(container).toHaveTextContent("OPR260042BRU·Brussels");
+		expect(container).toHaveTextContent("GEO-42·Open");
 		const dots = container.querySelectorAll('[aria-hidden="true"]');
 		expect(dots).toHaveLength(1);
 	});
