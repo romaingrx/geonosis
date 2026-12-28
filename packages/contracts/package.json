@@ -5,7 +5,7 @@
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
-		"./filters": "./src/filters/index.d.ts"
+		"./filters": "./src/filters/index.ts"
 	},
 	"files": [
 		"src"

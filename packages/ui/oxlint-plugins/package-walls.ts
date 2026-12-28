@@ -5,7 +5,7 @@ import { staticSpecifier } from "./ast-names.ts";
 // A relative path into another package skips its `package.json`, so no other
 // check sees the dependency.
 
-const PACKAGE = /^(.*\/packages\/[^/]+)\//;
+const PACKAGE = /^(.*\/(?:apps|packages)\/[^/]+)\//;
 
 type ModuleSourceHolder =
 	| ESTree.ImportDeclaration

@@ -14,7 +14,7 @@
 	},
 	"scripts": {
 		"check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run knip && pnpm run messages:check && pnpm run test",
-		"typecheck": "pnpm -r run typecheck",
+		"typecheck": "tsc --noEmit --skipLibCheck knip.ts && pnpm -r run typecheck",
 		"lint": "oxlint --type-aware --report-unused-disable-directives-severity=error .",
 		"format": "oxfmt .",
 		"format:check": "oxfmt --check .",

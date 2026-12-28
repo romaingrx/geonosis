@@ -1,14 +1,5 @@
-/**
- * Cross-package filter contract. Both @geonosis/ui (filter primitives) and
- * @geonosis/logic (URL read/write) declare per-kind handlers that satisfy
- * `{ [K in FilterKind]: Handler<K, ValueOf<K>, …> }` against this map.
- *
- * Single source of truth: adding or changing a kind here forces both
- * sides to update. Drift surfaces as a TS error in both packages.
- *
- * Authored as `.d.ts` so the file is structurally type-only —
- * `export const x = 1` is a syntax error. No runtime can leak in.
- */
+// Each kind has one handler in `@geonosis/ui`. A new or changed kind fails its
+// type check until the handler follows.
 
 export type FilterOperator =
 	| "is"
@@ -52,7 +43,3 @@ export interface FilterStateOf<K extends FilterKind> {
 }
 
 export type FilterState = { [K in FilterKind]: FilterStateOf<K> }[FilterKind];
-
-// A declaration file without this line exports every declaration.
-// oxlint-disable-next-line unicorn/require-module-specifiers -- makes this file a module
-export {};

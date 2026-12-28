@@ -9,7 +9,6 @@ minimumReleaseAge: 4320
 # pnpm needs an answer for each dependency that asks to run an install script. None of these
 # needs its script. Set a new entry to `false` unless the package must run code at install time.
 allowBuilds:
-  msw: false
   protobufjs: false
 
 # pnpm needs an answer for each dependency that ships agent skills. The repository keeps its
