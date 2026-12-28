@@ -1,7 +1,11 @@
 [global]
 exclude = [".claude"]
-# Lines are wrapped by hand, and a list may be tight or loose.
-disable = ["MD013", "MD076"]
+# Not checked: line length, and choices of style that a formatter cannot settle.
+disable = ["MD013", "MD014", "MD033", "MD036", "MD076"]
+
+# GitHub reads a link that starts with a slash from the root of the repo.
+[MD057]
+absolute-links = "relative_to_roots"
 
 # GitHub shows the title of an issue or a pull request above the template.
 [per-file-ignores]

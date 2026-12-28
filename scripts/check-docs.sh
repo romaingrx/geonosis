@@ -10,33 +10,46 @@ refuse() {
   failed=1
 }
 
-# Decision records keep the names of their time, so only their links are checked.
+# Prints `file:line:match` for the docs. Decision records keep the names of their time.
+in_docs() {
+  git grep --no-color --no-column --only-matching --line-number --extended-regexp "$1" \
+    -- '*.md' ':!docs/decisions/0*' || [[ $? == 1 ]]
+}
+
+# A path is gone when its first folder exists, here or beside the file, but the path does not.
+is_gone() {
+  local path=$1 beside=$2 first=${1%%/*}
+  [[ -n $first && (-d $first || -d $beside/$first) ]] || return 1
+  [[ ! -e $path && ! -e $beside/$path ]] && ! git check-ignore --quiet "$path"
+}
+
+names=$(in_docs "\`[^\`]+\`")
 while IFS=: read -r file line text; do
   text=${text#\`}
   text=${text%\`}
   case $text in
-    *[\<\>\*\{\}\$]*) ;;
-    'just '*)
+    *[\<\>\*\{\}\$]* | *...* | *::*) ;;
+    'just '[a-z]*)
       recipe=${text#just }
-      [[ $recipes == *" ${recipe%% *} "* ]] || refuse "$file" "$line" "the justfile has no '${recipe%% *}'"
+      recipe=${recipe%% *}
+      [[ $recipes == *" $recipe "* ]] || refuse "$file" "$line" "the justfile has no '$recipe'"
       ;;
     *' '*) ;;
     */*)
-      # A path counts when its first folder exists, here or beside the file.
-      for root in . "$(dirname "$file")"; do
-        [[ -d $root/${text%%/*} && -n ${text%%/*} ]] || continue
-        [[ -e $root/$text ]] || refuse "$file" "$line" "there is no $text"
-        break
-      done
+      path=${text%%#*}
+      path=${path%%:[0-9]*}
+      ! is_gone "$path" "$(dirname "$file")" || refuse "$file" "$line" "there is no $path"
       ;;
   esac
-done < <(git grep --only-matching --line-number --extended-regexp "\`[^\`]+\`" -- '*.md' ':!docs/decisions/0*')
+done <<<"$names"
 
+skills=$(in_docs "\`[a-z-]+\` skill")
 while IFS=: read -r file line skill; do
+  [[ -n $skill ]] || continue
   skill=${skill#\`}
   skill=${skill%%\`*}
   [[ -f .agents/skills/$skill/SKILL.md ]] || refuse "$file" "$line" "there is no skill '$skill'"
-done < <(git grep --only-matching --line-number --extended-regexp "\`[a-z-]+\` skill" -- '*.md')
+done <<<"$skills"
 
 for file in .agents/skills/*/SKILL.md; do
   name=$(basename "$(dirname "$file")")
