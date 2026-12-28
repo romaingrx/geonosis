@@ -3,7 +3,7 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 manifests=$(cargo metadata --format-version 1 --no-deps | jq --exit-status --raw-output '.packages[].manifest_path')
-in_src='^[[:space:]]*#!?\[(cfg\((.*[ (,])?test[,)]|([a-z_]+::)*test(_case)?\b)'
+in_src='^[[:space:]]*#!?\[(cfg\(((all|any)\((.*[ (,])?)?test[,)]|([a-z_]+::)*test(_case)?\b)'
 
 failed=0
 refuse() {

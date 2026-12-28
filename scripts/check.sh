@@ -17,6 +17,7 @@ step() {
 
 # The hooks hold the fast checks: formatting, walls, places of tests, lints, scripts.
 step prek run --all-files --show-diff-on-failure
+step prek run --all-files --hook-stage manual gitleaks-history
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
 step cargo nextest run --workspace --all-features --locked --cargo-quiet
 # nextest does not run the examples in doc comments.

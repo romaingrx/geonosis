@@ -87,9 +87,9 @@ install just "$just" "$just_sum" \
 pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 
-if ! "$bin/prek" install --quiet --allow-missing-config --prepare-hooks; then
-  [[ $(git rev-parse --git-dir) != "$(git rev-parse --git-common-dir)" ]] || fail 'cannot install the git hooks'
-  echo 'setup: no hooks in this worktree, because they need git 2.54. check.sh still runs them.' >&2
+if ! errors=$("$bin/prek" install --quiet --allow-missing-config --prepare-hooks 2>&1); then
+  [[ $errors == *'require Git 2.54'* ]] || fail "cannot install the git hooks: $errors"
+  echo 'setup: no new hooks for this worktree, because they need git 2.54.' >&2
 fi
 cargo fetch --locked --quiet
 
