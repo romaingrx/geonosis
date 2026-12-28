@@ -9,7 +9,6 @@ import {
 	keepSearchOnItemPress,
 } from "../../components/combobox";
 import { IconButton } from "../../components/icon-button";
-import { SegmentedControl } from "../../components/segmented-control";
 import { Text } from "../../components/text";
 import {
 	CheckIcon,
@@ -100,12 +99,6 @@ export interface GroupingControl<TGroup extends string> {
 	onChange: (value: TGroup) => void;
 }
 
-/** Shows the rows of a list as a table, or as the places of a map. */
-export interface LayoutControl {
-	value: "list" | "map";
-	onChange: (value: "list" | "map") => void;
-}
-
 /** How many rows one page of the list shows. */
 export interface PageSizeControl {
 	options: ReadonlyArray<number>;
@@ -117,7 +110,6 @@ export interface ViewSettingsPopoverProps<TGroup extends string> {
 	/** Controlled, so that a command can open the popover. */
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	layout?: LayoutControl;
 	grouping?: GroupingControl<TGroup>;
 	ordering?: OrderingControl;
 	displayProperties?: DisplayPropertiesControl;
@@ -140,13 +132,12 @@ export interface ViewSettingsPopoverProps<TGroup extends string> {
  *
  * The outer popover is intentionally compact — one row per control,
  * matching Linear's settings popover shape. The actual pickers open
- * as nested popovers so a 70-column metric registry doesn't overflow
+ * as nested popovers so a long list of columns doesn't overflow
  * the surface; users drill in only when changing something.
  */
 export function ViewSettingsPopover<TGroup extends string>({
 	open,
 	onOpenChange,
-	layout,
 	grouping,
 	ordering,
 	displayProperties,
@@ -177,7 +168,6 @@ export function ViewSettingsPopover<TGroup extends string>({
 			)}
 			<PopoverContent align="end" className="w-72 p-0">
 				<div className="flex flex-col py-1">
-					{layout && <LayoutRow control={layout} />}
 					{grouping && <GroupingRow control={grouping} />}
 					{ordering && <OrderingRow control={ordering} />}
 					{displayProperties && (
@@ -225,22 +215,6 @@ function PopoverSettingRow({
 			</Text>
 			{children}
 		</div>
-	);
-}
-
-function LayoutRow({ control }: { control: LayoutControl }) {
-	return (
-		<PopoverSettingRow slot="view-settings-layout" label={t`Layout`}>
-			<SegmentedControl
-				aria-label={t`Layout`}
-				value={control.value}
-				options={[
-					{ value: "list", label: t`List` },
-					{ value: "map", label: t`Map` },
-				]}
-				onChange={control.onChange}
-			/>
-		</PopoverSettingRow>
 	);
 }
 

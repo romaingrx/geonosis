@@ -15,18 +15,15 @@ export interface UiFilterFieldBase {
 	icon?: IconLike;
 	/** Optional group heading for the field picker. Fields sharing
 	 *  a `group` cluster under a single heading; ungrouped fields render
-	 *  as a flat list. Used by action metrics to cluster ~25 chips by
-	 *  category. */
+	 *  as a flat list. */
 	group?: string;
 	/** Extra search terms folded into the field picker's search match,
-	 *  alongside the visible `label` and the `group` heading. Opaque,
-	 *  kind-agnostic — metric filters pass the metric's category + unit so
-	 *  the picker finds a chip by category title, not just its name. */
+	 *  alongside the visible `label` and the `group` heading. Every
+	 *  kind of filter accepts them. */
 	keywords?: string[];
 	/** Optional descriptive node rendered at the top of the field's value
-	 *  panel (above the per-kind editor). Opaque — metric filters pass a
-	 *  name + description block so opening the filter explains what the
-	 *  field measures. Kind-agnostic: range, boolean, etc. all get it. */
+	 *  panel (above the per-kind editor). It can
+	 *  explain what the field holds. Every kind of filter shows it. */
 	description?: ReactNode;
 }
 

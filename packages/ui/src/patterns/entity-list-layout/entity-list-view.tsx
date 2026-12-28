@@ -42,14 +42,13 @@ export interface EntityListViewProps {
 	/**
 	 * `true` when the list is truly empty (no filters, no search, total
 	 * count is zero). Triggers the big-empty-state render instead of
-	 * the table. Consumers derive this from `useEntityTable().isEmpty`
-	 * (which already accounts for filters + search).
+	 * the table. Take the filters and the search into account.
 	 */
 	isEmpty: boolean;
 	/** Big empty-state content shown when `isEmpty === true`. */
 	empty: ReactNode;
 	/** View-state controls for this list: the filter menu and the view
-	 *  settings from `useEntityTable().trailingSlot`. They sit at the
+	 *  settings. They sit at the
 	 *  right end of the control row, in title and headerless mode. */
 	viewControls?: ReactNode;
 	/** Per-slot wrapper className overrides — wraps each slot in a
@@ -73,9 +72,7 @@ export interface EntityListViewProps {
  *   - normal → toolbar + (optional) filter row + body + pagination.
  *
  * Entity-agnostic — composes `EntityListLayout` around the body
- * without knowing about URL state or any specific row shape. Pair
- * with `useEntityTable` upstream for the full "~50 lines per entity
- * page" story.
+ * without knowing about URL state or any specific row shape.
  */
 export function EntityListView({
 	body,

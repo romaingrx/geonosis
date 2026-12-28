@@ -707,7 +707,7 @@ msgstr "Enregistrer dans cette vue"
 
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Saved"
-msgstr "Défini"
+msgstr "Enregistré"
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"

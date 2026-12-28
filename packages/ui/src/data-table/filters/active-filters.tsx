@@ -214,7 +214,7 @@ function ActivePill({
 					render={
 						<PillSegment
 							className="rounded-l-md"
-							aria-label={`${field.label} field`}
+							aria-label={t`${field.label} field`}
 						/>
 					}
 				>

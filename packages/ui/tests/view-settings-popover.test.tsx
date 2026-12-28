@@ -27,7 +27,7 @@ const COLUMNS = [
 ];
 
 /** Open the outer popover, then drill into the Display properties
- *  picker which lives in a nested popover so 70+ metric columns don't
+ *  picker which lives in a nested popover so many columns don't
  *  overflow the main surface. The trigger label is the visible/total
  *  summary — anything missing from the visibility map counts as visible
  *  (matches TanStack's `VisibilityState` semantics), so an empty map

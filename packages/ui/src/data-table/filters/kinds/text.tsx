@@ -56,7 +56,12 @@ function TextPanel({
 					type="button"
 					variant="ghost"
 					size="xs"
-					onClick={onClear}
+					// The press must not blur the input, because a blur applies the draft.
+					onMouseDown={(event) => event.preventDefault()}
+					onClick={() => {
+						setDraft("");
+						onClear();
+					}}
 					className="w-full text-muted-foreground"
 				>
 					{t`Clear ${field.label.toLowerCase()}`}

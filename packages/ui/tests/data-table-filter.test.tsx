@@ -20,7 +20,7 @@ import { setupViewport } from "@geonosis/ui/testing/viewport";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithTooltip } from "./fixtures/render";
 
 const STATUS_FIELD: UiFilterField = {
@@ -679,6 +679,51 @@ describe("DataTableFilter — close-on-select policy", () => {
 		expect(valuePanel()).not.toBeNull();
 		expect(screen.getByTestId("state")).toHaveTextContent("[]");
 	});
+});
+
+describe("ActiveFilters — Clear in the panel of a value", () => {
+	it.each([
+		{
+			field: { kind: "text", key: "title", label: "Title" },
+			entry: {
+				kind: "text",
+				key: "title",
+				operator: "contains",
+				value: "one",
+			},
+			input: "Filter title…",
+			clear: "Clear title",
+		},
+		{
+			field: { kind: "number", key: "points", label: "Points" },
+			entry: { kind: "number", key: "points", operator: "equals", value: 1 },
+			input: "exact value",
+			clear: "Clear",
+		},
+	] satisfies {
+		field: UiFilterField;
+		entry: FilterState;
+		input: string;
+		clear: string;
+	}[])(
+		"removes a $field.kind filter whose draft changed",
+		async ({ field, entry, input, clear }) => {
+			const user = userEvent.setup();
+			const onChange = vi.fn();
+			renderWithTooltip(
+				<ActiveFilters fields={[field]} state={[entry]} onChange={onChange} />,
+			);
+			await user.click(
+				screen.getByRole("button", { name: `${field.label} value` }),
+			);
+			await user.type(await screen.findByPlaceholderText(input), "2");
+
+			await user.click(screen.getByRole("button", { name: clear }));
+
+			expect(onChange.mock.lastCall).toEqual([[]]);
+			expect(onChange).toHaveBeenCalledOnce();
+		},
+	);
 });
 
 describe("ActiveFilters — missing field", () => {

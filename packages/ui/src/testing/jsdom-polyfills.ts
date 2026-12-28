@@ -4,11 +4,8 @@ import { vi } from "vitest";
  * Side-effect import that polyfills the handful of browser APIs jsdom
  * doesn't ship but `@geonosis/ui` components touch:
  *
- * - `ResizeObserver` — `<Carousel>` (via `embla-carousel`) and the Base UI
- *   tabs and drawer create one on mount. Without it they throw on render.
- * - `IntersectionObserver` — `<Carousel>` (via `embla-carousel`) watches its
- *   slides on mount. The stub never reports an intersection, which leaves the
- *   carousel on its first slide.
+ * - `ResizeObserver` — the Base UI tabs and drawer create one on mount.
+ *   Without it they throw on render.
  * - `document.elementFromPoint` — the TipTap markdown editor (via
  *   `prosemirror-view`) calls it on a mouse down in the text.
  * - `Range.getClientRects` / `Range.getBoundingClientRect` — the TipTap
@@ -40,19 +37,6 @@ class ResizeObserverStub {
 const globals: Partial<typeof globalThis> = globalThis;
 
 globals.ResizeObserver ??= ResizeObserverStub;
-
-class IntersectionObserverStub {
-	readonly root = null;
-	readonly rootMargin = "";
-	readonly scrollMargin = "";
-	readonly thresholds: ReadonlyArray<number> = [];
-	observe = vi.fn();
-	unobserve = vi.fn();
-	disconnect = vi.fn();
-	takeRecords = vi.fn(() => []);
-}
-
-globals.IntersectionObserver ??= IntersectionObserverStub;
 
 if (
 	typeof window !== "undefined" &&

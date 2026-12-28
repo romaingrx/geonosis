@@ -1,4 +1,5 @@
 import { type Extensions, InputRule, type JSONContent } from "@tiptap/core";
+import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
 import { Link } from "@tiptap/extension-link";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -24,11 +25,44 @@ function escapeLineStart(line: string): string {
 		.replace(/^(\d{1,9})([.)])/, "$1\\$2");
 }
 
+/**
+ * GFM reads a web address in a text as a link, up to its final punctuation,
+ * and keeps an escape in it as a part of the address. A link mark stores the
+ * address apart from its text, so the escapes stay out of it.
+ */
+const WEB_ADDRESS = /https?:\/\/[^\s<]*[^\s<?!.,:;*_'"~()]/g;
+
+function linkWebAddresses(node: JSONContent): JSONContent {
+	return {
+		...node,
+		content: node.content?.flatMap((child) => {
+			const { text, marks = [] } = child;
+			if (
+				text === undefined ||
+				marks.some(({ type }) => type === "link" || type === "code")
+			)
+				return [child];
+			const parts: JSONContent[] = [];
+			let end = 0;
+			for (const { 0: href, index } of text.matchAll(WEB_ADDRESS)) {
+				if (index > end) parts.push({ ...child, text: text.slice(end, index) });
+				const link = { type: "link", attrs: { href } };
+				parts.push({ ...child, text: href, marks: [...marks, link] });
+				end = index + href.length;
+			}
+			if (end < text.length) parts.push({ ...child, text: text.slice(end) });
+			return parts;
+		}),
+	};
+}
+
 const renderParagraph = Paragraph.config.renderMarkdown;
 
 const SafeParagraph = Paragraph.extend({
 	renderMarkdown(node, helpers, context) {
-		const markdown = renderParagraph?.call(this, node, helpers, context) ?? "";
+		const markdown =
+			renderParagraph?.call(this, linkWebAddresses(node), helpers, context) ??
+			"";
 		return (
 			markdown
 				.split("\n")
@@ -76,7 +110,8 @@ const SingleLineHeading = Heading.extend({
 	},
 
 	renderMarkdown(node, helpers, context) {
-		const markdown = renderHeading?.call(this, node, helpers, context) ?? "";
+		const markdown =
+			renderHeading?.call(this, linkWebAddresses(node), helpers, context) ?? "";
 		// A final run of `#` after a space closes an ATX heading. It is not text.
 		return markdown.replace(/(\s)(#+\s*)$/, "$1\\$2");
 	},
@@ -134,6 +169,18 @@ const SingleLineTaskItem = TaskItem.extend({
 	},
 });
 
+/** The fence is longer than each run of backticks in the code. */
+const SafeCodeBlock = CodeBlock.extend({
+	renderMarkdown(node, helpers) {
+		const code = helpers.renderChildren(node.content ?? []);
+		const runs = code.match(/`+/g) ?? [];
+		const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+		const language: unknown = node.attrs?.language;
+		const info = typeof language === "string" ? language : "";
+		return [`${fence}${info}`, code, fence].join("\n");
+	},
+});
+
 const SafeLink = Link.extend({
 	parseMarkdown(token, helpers) {
 		const href = tokenString(token, "href");
@@ -152,6 +199,7 @@ const SafeLink = Link.extend({
 
 const markdownSchema: Extensions = [
 	StarterKit.configure({
+		codeBlock: false,
 		heading: false,
 		paragraph: false,
 		hardBreak: false,
@@ -159,6 +207,7 @@ const markdownSchema: Extensions = [
 		underline: false,
 		trailingNode: false,
 	}),
+	SafeCodeBlock,
 	SafeParagraph,
 	SingleLineHeading,
 	BackslashHardBreak,

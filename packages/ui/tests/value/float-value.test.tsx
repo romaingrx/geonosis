@@ -18,9 +18,9 @@ describe("FloatValue", () => {
 
 	it("appends the unit suffix", () => {
 		const { container } = render(
-			<FloatValue value={-7.81} decimals={2} unit="millimeter" />,
+			<FloatValue value={-7.81} decimals={2} unit="minute" />,
 		);
-		expect(container).toHaveTextContent("-7.81 mm");
+		expect(container).toHaveTextContent("-7.81 min");
 	});
 
 	it("falls back to <NoValue /> when value is null or undefined", () => {

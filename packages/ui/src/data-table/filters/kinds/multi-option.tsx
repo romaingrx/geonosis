@@ -22,9 +22,7 @@ import type {
 
 /**
  * Per-kind extension props for `multiOption`: the shared option props
- * plus a pill renderer, called once per selected value. Pages assemble
- * these inline on the field literal (`useActionFilterFields`, …) by
- * spreading reusable preset hooks (`useOrganizationUserFilterPreset`).
+ * plus a pill renderer, called once per selected value.
  */
 export interface MultiOptionFieldExt extends OptionSourceExt {
 	renderPill?: OptionPillRenderer;

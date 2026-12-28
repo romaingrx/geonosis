@@ -18,7 +18,6 @@ interface UseRecordTableArgs<TRow extends RowData> {
 /**
  * The table of a short list inside a page: `<DataTable>` shows its columns,
  * and its rows on a phone. It has no sort, no pages, and no column menu.
- * The `useEntityTable` of the app is for a list page.
  */
 export function useRecordTable<TRow extends RowData & { id: string }>({
 	specs,

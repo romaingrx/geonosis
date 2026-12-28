@@ -9,8 +9,8 @@ describe("IntValue", () => {
 	});
 
 	it("appends the unit when supplied", () => {
-		const { container } = render(<IntValue value={5} unit="kilometer" />);
-		expect(container).toHaveTextContent("5 km");
+		const { container } = render(<IntValue value={5} unit="minute" />);
+		expect(container).toHaveTextContent("5 min");
 	});
 
 	it("groups the digits unless grouping is off", () => {

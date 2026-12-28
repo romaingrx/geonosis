@@ -11,7 +11,7 @@ export interface ConfirmOptions {
 	cancelLabel?: ReactNode;
 	variant?: "default" | "destructive";
 	/** Called on confirm. Optional — callers can either supply a callback
-	 *  here ("callback pattern", as in `useConfirmRemove`) or `await`
+	 *  here ("callback pattern") or `await`
 	 *  the returned Promise ("awaited pattern"). Both are equally
 	 *  supported. */
 	onConfirm?: () => void;

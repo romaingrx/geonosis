@@ -75,6 +75,7 @@ export function useAutosave<T>({
 				!Object.is(next, cancelled.current?.value)
 			) {
 				const pendingValue = next;
+				cancelled.current = null;
 				setHandled(pendingValue);
 				// oxlint-disable-next-line no-await-in-loop -- each save must finish before the next value saves, in order.
 				await latest.current.save(pendingValue).catch((error: unknown) => {

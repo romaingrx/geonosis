@@ -10,8 +10,6 @@ import { DEFAULT_FLOAT_DECIMALS } from "../constants";
 
 const UNIT_FORMATS = {
 	euro: { style: "currency", currency: "EUR" },
-	kilometer: { style: "unit", unit: "kilometer" },
-	millimeter: { style: "unit", unit: "millimeter" },
 	minute: { style: "unit", unit: "minute" },
 	percent: { style: "unit", unit: "percent" },
 } as const satisfies Record<string, Intl.NumberFormatOptions>;
@@ -31,7 +29,7 @@ function formatInUnit(
 	}).format(value);
 }
 
-/** The symbol of a unit in the active locale, such as "km" or "€", for
+/** The symbol of a unit in the active locale, such as "min" or "€", for
  *  the suffix of an input. No unit gives no suffix. */
 export function unitSymbol(unit: Unit | undefined): string | undefined {
 	if (unit === undefined) return undefined;

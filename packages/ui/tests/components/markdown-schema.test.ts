@@ -45,6 +45,7 @@ describe("markdown schema", () => {
 		"- [ ] open\n- [x] done",
 		"[Geonosis](https://example.com) and [mail](mailto:team@example.com)",
 		"see https://example.com now",
+		"````\na\n```\nb\n````",
 		"> a quote",
 		"```\nconst a = 1;\n```",
 		"line one\nline two",
@@ -62,6 +63,29 @@ describe("markdown schema", () => {
 
 		expect(() => editor.state.doc.check()).not.toThrow();
 		expect(load(editor, save(editor, first))).toEqual(first);
+	});
+
+	it.each([
+		"https://example.com/a_b_c",
+		"https://example.com/?a=1&b=2",
+		"https://example.com/*a*~b",
+	])("keeps the address %s that a person types in a text", (address) => {
+		const editor = createEditor();
+		for (const type of ["paragraph", "heading"]) {
+			const attrs = type === "heading" ? { attrs: { level: 1 } } : {};
+			const doc: JSONContent = {
+				type: "doc",
+				content: [{ type, ...attrs, content: [text(`see ${address}, now`)] }],
+			};
+
+			const block = load(editor, save(editor, doc)).content?.[0];
+
+			expect(block?.content).toMatchObject([
+				text("see "),
+				{ text: address, marks: [{ type: "link", attrs: { href: address } }] },
+				text(", now"),
+			]);
+		}
 	});
 
 	it.each(["# a", "1. a", "10) a", "- a", "+ a", "* a", "> a", "===", "---"])(

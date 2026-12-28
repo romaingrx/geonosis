@@ -1,10 +1,17 @@
 # Third-party notices
 
-- `src/ui/` holds components from shadcn/ui. Copyright (c) 2023 shadcn
+- `src/ui/` and `src/components/sidebar/` hold components from shadcn/ui.
+  Copyright (c) 2023 shadcn
 - `src/icons/status.tsx` holds icons in the style of Phosphor Icons, on its
   grid. Copyright (c) 2023 Phosphor Icons
+- `src/lib/braille-animations.ts` comes from
+  [unicode-animations](https://github.com/gunnargray-dev/unicode-animations).
+  Copyright (c) Gunnar Gray
+- `src/components/sidebar/use-sidebar-resize.ts` comes from
+  [shadcn-resizable-sidebar](https://github.com/lumpinif/shadcn-resizable-sidebar).
+  Copyright (c) 2024 Felix Lyu
 
-Both use the MIT License:
+All of them use the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

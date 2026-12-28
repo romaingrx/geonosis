@@ -12,7 +12,7 @@ import { Text } from "../text";
 
 export interface SelectableRowProps {
 	/** Optional leading icon, rendered in a rounded tile. Pass the bare
-	 *  component (`icon={FlaskIcon}`). */
+	 *  component (`icon={ListIcon}`). */
 	icon?: IconLike;
 	/** Bold primary line. */
 	title: ReactNode;
@@ -29,7 +29,7 @@ export interface SelectableRowProps {
 	/** Controlled disclosure; uncontrolled (internal) when omitted. */
 	expanded?: boolean;
 	onExpandedChange?: (expanded: boolean) => void;
-	/** Accessible label for the disclosure toggle, e.g. "Show metrics". */
+	/** Accessible label for the disclosure toggle, e.g. "Show details". */
 	detailToggleLabel?: string;
 
 	className?: string;

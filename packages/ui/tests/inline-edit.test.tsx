@@ -1,6 +1,6 @@
 import { InlineEdit } from "@geonosis/ui/components/inline-edit";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -45,6 +45,20 @@ describe("InlineEdit", () => {
 		await user.keyboard("{Enter}");
 		await screen.findByText("Required");
 		await expectNoAxeViolations(container);
+	});
+
+	it("keeps the focus in the field after the server refuses the text", async () => {
+		const user = userEvent.setup();
+		const onSave = vi.fn().mockRejectedValue(new Error("Too long"));
+		render(<InlineEdit value="Hello" onSave={onSave} ariaLabel="Edit title" />);
+		await user.click(screen.getByRole("button", { name: "Edit title: Hello" }));
+
+		await user.keyboard("!{Enter}");
+
+		await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+		await waitFor(() =>
+			expect(screen.getByRole("textbox", { name: "Edit title" })).toHaveFocus(),
+		);
 	});
 
 	it("saves on Enter for single-line", async () => {

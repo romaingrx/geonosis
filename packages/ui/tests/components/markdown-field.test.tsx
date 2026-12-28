@@ -39,6 +39,27 @@ function Harness({
 beforeAll(() => import("../../src/components/markdown/markdown-editor"));
 
 describe("MarkdownField", () => {
+	it("shows the value of a reset while the editor has the focus", async () => {
+		let form: UseFormReturn<Values> | undefined;
+		render(
+			<Harness
+				initial={null}
+				onValue={() => {}}
+				expose={(exposed) => {
+					form = exposed;
+				}}
+			/>,
+		);
+		const editor = await screen.findByRole("textbox", { name: "Text" });
+		await userEvent.click(editor);
+		await userEvent.keyboard("first");
+		expect(editor).toHaveTextContent("first");
+
+		act(() => form?.reset({ content: null }));
+
+		await waitFor(() => expect(editor).not.toHaveTextContent("first"));
+	});
+
 	it("submits its form on Ctrl+Enter", async () => {
 		const submit = vi.fn((event: SubmitEvent) => {
 			event.preventDefault();
