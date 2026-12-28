@@ -80,7 +80,11 @@ function DataTable<TData extends RowData>({
 	const isPhone = useIsMobile();
 
 	if (showEmpty) {
-		return <div data-slot="data-table-empty">{empty}</div>;
+		return (
+			<div ref={highlight?.containerRef} data-slot="data-table-empty">
+				{empty}
+			</div>
+		);
 	}
 
 	if (isPhone && !loading) {

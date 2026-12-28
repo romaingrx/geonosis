@@ -12,7 +12,7 @@ import { getRow, rowLink } from "@geonosis/ui/testing";
 import { useTable } from "@tanstack/react-table";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { describe, expect, it } from "vitest";
 
 interface Row {
@@ -82,6 +82,8 @@ const checkbox = (name: string) =>
 
 const selected = () => screen.getByRole("status", { name: "Selected" });
 
+const steps = () => screen.getByRole("status", { name: "Steps" });
+
 describe("the selection of a rendered list", () => {
 	it("marks the toggled rows, and clears them on Escape", async () => {
 		const user = userEvent.setup();
@@ -135,6 +137,73 @@ describe("the selection of a rendered list", () => {
 		await user.keyboard("{/Shift}");
 
 		expect(selected()).toHaveTextContent("a,b,c,d");
+	});
+});
+
+describe("a list whose rows arrive later", () => {
+	it.each([
+		["an empty list", []],
+		["no list", undefined],
+	])("follows the rows after %s", async (_, before) => {
+		const user = userEvent.setup();
+		const { rerender } = render(<Probe data={before} />);
+		expect(steps()).toHaveTextContent("previous: false, next: false");
+
+		rerender(<Probe data={ROWS} />);
+		await waitFor(() =>
+			expect(steps()).toHaveTextContent("previous: true, next: true"),
+		);
+		await user.click(checkbox("A"));
+		await user.click(checkbox("C"));
+		rerender(<Probe data={without("a")} />);
+
+		await waitFor(() => expect(selected()).toHaveTextContent(/^c$/));
+	});
+
+	it("drops the selection when the last row leaves", async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(<Probe data={ROWS} />);
+		await user.click(checkbox("A"));
+
+		rerender(<Probe data={[]} />);
+
+		await waitFor(() => expect(selected()).toBeEmptyDOMElement());
+	});
+});
+
+describe("the cursor of a list that just mounted", () => {
+	it.each([
+		["a layout effect", useLayoutEffect],
+		["an effect", useEffect],
+	])("reaches the rows in %s", (_, useMountEffect) => {
+		const results: unknown[] = [];
+		function Page() {
+			const [store] = useState(() => {
+				const created = createHighlightStore();
+				created.setState({ id: "b" });
+				return created;
+			});
+			const cursor = useHighlightCursor(store, VIEW);
+			useMountEffect(() => {
+				results.push(cursor.step("b", "next"), cursor.focusHighlighted());
+				cursor.selection?.selectAll();
+				results.push(store.getState().selection?.ids.size);
+			}, []);
+			const { containerRef } = cursor;
+			return (
+				<div ref={containerRef}>
+					{ROWS.map(({ id }) => (
+						<div key={id} data-row-id={id}>
+							<a href={`/rows/${id}`}>{id}</a>
+						</div>
+					))}
+				</div>
+			);
+		}
+		render(<Page />);
+
+		expect(results).toEqual(["c", true, 5]);
+		expect(rowLink("b")).toHaveFocus();
 	});
 });
 

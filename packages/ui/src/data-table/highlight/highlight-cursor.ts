@@ -1,9 +1,11 @@
 import {
 	type KeyboardEvent,
+	type RefCallback,
 	type RefObject,
 	useCallback,
 	useLayoutEffect,
 	useRef,
+	useState,
 } from "react";
 import { TEXT_FIELDS } from "../../lib/key-target";
 import { isOwnEvent } from "../../lib/own-event";
@@ -23,8 +25,11 @@ export type HighlightStep = "next" | "previous";
 
 export interface HighlightCursor {
 	readonly store: HighlightStore;
-	/** The list's root element: the cursor finds the items inside it. */
-	readonly containerRef: RefObject<HTMLDivElement | null>;
+	/** Put it on the list's root element: the cursor finds the items
+	 *  inside it. */
+	readonly containerRef: RefCallback<HTMLDivElement>;
+	/** The root element, or `null` while the page shows no list. */
+	readonly container: HTMLDivElement | null;
 	/** Keyboard: highlight the next item, focus it, and scroll it into view. */
 	move: (step: HighlightStep) => void;
 	/** The item that `move` goes to from the item `from`, without a move:
@@ -93,12 +98,20 @@ export function useHighlightCursor(
 	store: HighlightStore,
 	selection?: { view: string },
 ): HighlightCursor {
-	const containerRef = useRef<HTMLDivElement>(null);
+	// The list can mount after its owner, so the observers need a render to
+	// start on it. A mount effect calls the methods before that render, so
+	// they read the element from a ref.
+	const [container, setContainer] = useState<HTMLDivElement | null>(null);
+	const elementRef = useRef<HTMLDivElement>(null);
+	const containerRef = useCallback((element: HTMLDivElement | null) => {
+		elementRef.current = element;
+		setContainer(element);
+	}, []);
 
 	const focusHighlighted = () => {
 		const { id } = store.getState();
 		const item =
-			id === undefined ? undefined : findItem(containerRef.current, id);
+			id === undefined ? undefined : findItem(elementRef.current, id);
 		if (!item) return false;
 		focusItem(item);
 		item.scrollIntoView({ block: "nearest" });
@@ -108,7 +121,7 @@ export function useHighlightCursor(
 	// `useCanStep` observes the list again each time `step` changes.
 	const step = useCallback(
 		(from: string | undefined, direction: HighlightStep) =>
-			stepHighlight(highlightItems(containerRef.current), from, direction),
+			stepHighlight(highlightItems(elementRef.current), from, direction),
 		[],
 	);
 
@@ -122,17 +135,17 @@ export function useHighlightCursor(
 	const highlight = (id: string) => {
 		if (store.getState().id === id) return;
 		store.setState({ id });
-		const container = containerRef.current;
+		const list = elementRef.current;
 		const active = document.activeElement;
-		if (active === null || !container?.contains(active)) return;
+		if (active === null || !list?.contains(active)) return;
 		if (active.closest(TEXT_FIELDS) !== null) return;
-		const item = findItem(container, id);
+		const item = findItem(list, id);
 		if (item && !item.contains(active)) focusItem(item);
 	};
 
-	useShownSelection(store, selection?.view, containerRef);
+	useShownSelection(store, selection?.view, container);
 	const selectionCursor = useSelectionCursor(store, selection?.view, {
-		container: containerRef,
+		container: elementRef,
 		step,
 		focusHighlighted,
 	});
@@ -140,6 +153,7 @@ export function useHighlightCursor(
 	return {
 		store,
 		containerRef,
+		container,
 		move,
 		step,
 		highlight,
@@ -153,24 +167,23 @@ export function useHighlightCursor(
 function useShownSelection(
 	store: HighlightStore,
 	view: string | undefined,
-	container: RefObject<HTMLDivElement | null>,
+	container: HTMLDivElement | null,
 ): void {
 	// oxlint-disable-next-line effects/no-direct-effect -- observes the rendered rows of the list container
 	useLayoutEffect(() => {
-		const root = container.current;
-		if (view === undefined || root === null) return;
+		if (view === undefined || container === null) return;
 		const prune = () => {
 			const held = selectionOf(store.getState().selection, view);
 			if (held === null) return;
 			const kept = shownSelection(held, {
 				view,
-				items: highlightItems(root),
+				items: highlightItems(container),
 			});
 			if (kept?.ids.size !== held.ids.size) store.setState({ selection: kept });
 		};
 		prune();
 		const observer = new MutationObserver(prune);
-		observer.observe(root, { subtree: true, childList: true });
+		observer.observe(container, { subtree: true, childList: true });
 		return () => observer.disconnect();
 	}, [store, view, container]);
 }

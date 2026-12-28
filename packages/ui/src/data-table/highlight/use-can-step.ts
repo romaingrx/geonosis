@@ -16,7 +16,7 @@ export function useCanStep(
 	from: string | undefined,
 ): CanStep {
 	const [canStep, setCanStep] = useState<CanStep>(NO_STEP);
-	const { containerRef, step } = cursor;
+	const { container, step } = cursor;
 
 	// oxlint-disable-next-line effects/no-direct-effect -- observes the rendered rows of the list container
 	useLayoutEffect(() => {
@@ -34,7 +34,6 @@ export function useCanStep(
 			);
 		};
 		read();
-		const container = containerRef.current;
 		if (from === undefined || container === null) return;
 		// A group opens or closes without a render of the list's owner.
 		const observer = new MutationObserver(read);
@@ -44,7 +43,7 @@ export function useCanStep(
 			attributeFilter: ["hidden"],
 		});
 		return () => observer.disconnect();
-	}, [containerRef, step, from]);
+	}, [container, step, from]);
 
 	return canStep;
 }
