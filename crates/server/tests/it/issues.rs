@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::client::{ada, get, post};
+use crate::client::{ada, enroll, get, key, post};
 
 async fn create<T: DeserializeOwned>(pool: &PgPool, title: &str) -> (StatusCode, T) {
     let body = json!({"product": "poggle", "title": title});
@@ -107,11 +107,11 @@ async fn a_wrong_page_is_an_invalid_request(pool: PgPool) {
 async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool) {
     let (_, issue): (_, Issue) = create(&pool, "Fold constants").await;
     let saved: (String, String, String, uuid::Uuid) =
-        sqlx::query_as("select type, subject, actor::text, person_id from event")
+        sqlx::query_as("select type, subject, actor_kind::text, actor_id from event")
             .fetch_one(&pool)
             .await
             .unwrap();
-    let person = uuid::Uuid::from_u128(ada(&pool).await.get());
+    let person = key(ada(&pool).await);
     assert_eq!(
         saved,
         (
@@ -136,7 +136,7 @@ async fn an_issue_is_not_saved_when_its_history_is_not(pool: PgPool) {
 
 #[sqlx::test]
 async fn every_state_can_be_read(pool: PgPool) {
-    let owner = uuid::Uuid::from_u128(ada(&pool).await.get());
+    let owner = key(ada(&pool).await);
     for (name, state) in [
         ("plan", IssueState::Plan),
         ("build", IssueState::Build),
@@ -224,4 +224,26 @@ async fn a_database_failure_does_not_reach_the_caller(pool: PgPool) {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(error.code, ErrorCode::Internal);
     assert_eq!(error.message, "the server failed");
+}
+
+#[sqlx::test]
+async fn a_person_with_a_new_login_keeps_their_issues_and_history(pool: PgPool) {
+    let person = ada(&pool).await;
+    let (status, _): (_, Issue) = create(&pool, "Fold constants").await;
+    assert_eq!(status, StatusCode::CREATED);
+    sqlx::query("update person set login = 'countess' where id = $1")
+        .bind(key(person))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let countess = enroll(&pool, "countess").await;
+    assert_eq!(countess, person);
+    let theirs: i64 = sqlx::query_scalar(
+        "select count(*) from issue join event on actor_id = owner_id where owner_id = $1",
+    )
+    .bind(key(countess))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(theirs, 1);
 }

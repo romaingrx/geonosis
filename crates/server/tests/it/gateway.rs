@@ -3,10 +3,11 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use kernel::ids::AppId;
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
-use crate::client::{ada, send};
+use crate::client::{ada, key, send};
 
 fn question(run: &str) -> Request<Body> {
     Request::post("/api/gateway/run")
@@ -24,12 +25,15 @@ async fn status(pool: &PgPool, run: Uuid) -> StatusCode {
 /// A live check needs no issue, and it is in a pod.
 async fn insert(pool: &PgPool, status: &str, minutes: i32) -> Uuid {
     sqlx::query_scalar(
-        "insert into run (product, job, place, core_version, status, started_at, expires_at)
-        values ('poggle', 'live_check', 'pod', '1', $1::run_status, now(),
+        "insert into run
+            (product, job, place, app_id, person_id, core_version, status, started_at, expires_at)
+        values ('poggle', 'live_check', 'pod', $3, $4, '1', $1::run_status, now(),
             now() + make_interval(mins => $2)) returning id",
     )
     .bind(status)
     .bind(minutes)
+    .bind(Uuid::from_u128(AppId::CORE.get()))
+    .bind(key(ada(pool).await))
     .fetch_one(pool)
     .await
     .unwrap()

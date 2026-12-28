@@ -1,4 +1,4 @@
-use kernel::actors::Actor;
+use kernel::actors::{Actor, By};
 use serde_json::Value;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
@@ -22,38 +22,62 @@ pub(super) struct Row {
     /// None for an own fact, which happens now.
     time: Option<OffsetDateTime>,
     data: Value,
-    actor: ActorColumn,
-    person_id: Option<Uuid>,
-    run_id: Option<Uuid>,
-    outside: Option<String>,
+    who: Who,
+}
+
+#[derive(Debug)]
+enum Who {
+    Here(By),
+    /// Another system, with the account there if it has one.
+    Outside(String),
 }
 
 #[derive(Clone, Copy, Debug, sqlx::Type)]
 #[sqlx(type_name = "actor_kind", rename_all = "snake_case")]
 enum ActorColumn {
     Person,
-    Geo,
-    Run,
-    Core,
-    Outside,
+    App,
+}
+
+/// The columns that say who did it. For a run, Postgres fills in its app and its person.
+#[derive(Default)]
+struct WhoColumns<'a> {
+    actor_id: Option<Uuid>,
+    actor_kind: Option<ActorColumn>,
+    person_id: Option<Uuid>,
+    run_id: Option<Uuid>,
+    outside: Option<&'a str>,
+}
+
+impl<'a> From<&'a Who> for WhoColumns<'a> {
+    fn from(who: &'a Who) -> Self {
+        let actor = |id, kind| Self {
+            actor_id: Some(id),
+            actor_kind: Some(kind),
+            ..Self::default()
+        };
+        match who {
+            Who::Here(By::Own(Actor::Person(person))) => actor(person.uuid(), ActorColumn::Person),
+            Who::Here(By::Own(Actor::App(app))) => actor(app.uuid(), ActorColumn::App),
+            Who::Here(By::For { app, person }) => Self {
+                person_id: Some(person.uuid()),
+                ..actor(app.uuid(), ActorColumn::App)
+            },
+            Who::Here(By::Run(run)) => Self {
+                actor_kind: Some(ActorColumn::App),
+                run_id: Some(run.uuid()),
+                ..Self::default()
+            },
+            Who::Outside(account) => Self {
+                outside: Some(account),
+                ..Self::default()
+            },
+        }
+    }
 }
 
 impl Row {
-    pub(super) fn new(actor: &Actor, entry: Entry) -> Self {
-        let nobody = (None, None, None);
-        let (actor, (person_id, run_id, outside)) = match actor {
-            Actor::Person(person) => (ActorColumn::Person, (Some(person.uuid()), None, None)),
-            Actor::Geo(person) => (ActorColumn::Geo, (Some(person.uuid()), None, None)),
-            Actor::Run(run) => (ActorColumn::Run, (None, Some(run.uuid()), None)),
-            Actor::Core => (ActorColumn::Core, nobody),
-            Actor::Outside { source, account } => {
-                let outside = match account {
-                    Some(name) => format!("{source}/{name}"),
-                    None => source.clone(),
-                };
-                (ActorColumn::Outside, (None, None, Some(outside)))
-            }
-        };
+    pub(super) fn new(by: By, entry: Entry) -> Self {
         Self {
             source: OWN.to_owned(),
             id: None,
@@ -63,10 +87,7 @@ impl Row {
             subject: entry.subject.to_string(),
             time: None,
             data: entry.data,
-            actor,
-            person_id,
-            run_id,
-            outside,
+            who: Who::Here(by),
         }
     }
 
@@ -81,10 +102,7 @@ impl Row {
             subject: event.subject.to_string(),
             time: Some(event.time),
             data: json(&event.data)?,
-            actor: ActorColumn::Outside,
-            person_id: None,
-            run_id: None,
-            outside: Some(account.unwrap_or_else(|| source.to_owned())),
+            who: Who::Outside(account.unwrap_or_else(|| source.to_owned())),
         })
     }
 }
@@ -102,12 +120,14 @@ pub(super) async fn lock(db: impl PgExecutor<'_>) -> sqlx::Result<()> {
     reason = "sqlx reads this `as` as the type of the parameter"
 )]
 pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<Saved> {
+    let who = WhoColumns::from(&row.who);
     let written = sqlx::query!(
         "insert into event
-            (source, id, type, product, subject, time, version, data, actor, person_id, run_id,
-             outside)
+            (source, id, type, product, subject, time, version, data, actor_kind, actor_id,
+             person_id, run_id, outside)
         values ($1, coalesce($2, uuidv7()::text), $3, $4, $5, coalesce($6, now()), $7, $8, $9,
-            $10, $11, $12)
+            coalesce($10, (select app_id from run where id = $12)),
+            coalesce($11, (select person_id from run where id = $12)), $12, $13)
         on conflict (source, id) do nothing",
         row.source,
         row.id,
@@ -117,10 +137,11 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<S
         row.time,
         row.version,
         row.data,
-        row.actor as ActorColumn,
-        row.person_id,
-        row.run_id,
-        row.outside,
+        who.actor_kind as Option<ActorColumn>,
+        who.actor_id,
+        who.person_id,
+        who.run_id,
+        who.outside,
     )
     .execute(db)
     .await?;

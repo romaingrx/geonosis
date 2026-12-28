@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into person (login) values ($1)\n        on conflict (lower(login)) do update set login = excluded.login\n        returning id",
+  "query": "insert into actor (kind, name) values ('person', $1) returning id",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "person",
+            "table": "actor",
             "name": "id"
           }
         }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "0b04f025c20db471df32cfa40ea2b10b847c9c1238b24f93346f0e1330326f8e"
+  "hash": "4e0115fe8f4133ff9fe76d85b4dd41c4829181e1266949309ffeccd61fd74c2e"
 }

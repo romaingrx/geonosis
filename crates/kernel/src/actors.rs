@@ -1,8 +1,6 @@
-use alloc::string::String;
-
 use thiserror::Error;
 
-use crate::ids::{PersonId, RunId};
+use crate::ids::{AppId, PersonId, RunId};
 
 /// Who is asking, as proven by the token of the request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -14,20 +12,22 @@ pub enum Caller {
     Run(RunId),
 }
 
-/// Who did something, for the history. Never a name, because names change.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// Everybody who can do something here. Agents are apps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Actor {
     Person(PersonId),
-    /// `geo` on this person's own machine.
-    Geo(PersonId),
+    App(AppId),
+}
+
+/// Who did something, for the history. Never a name, because names change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum By {
+    /// Nobody stands behind this actor.
+    Own(Actor),
+    /// An app that a person let act for them.
+    For { app: AppId, person: PersonId },
+    /// The app of this run, for its person. Both are saved with the run.
     Run(RunId),
-    Core,
-    /// Another system, which has no rights here.
-    Outside {
-        source: String,
-        /// Who did it there. A clock has no accounts.
-        account: Option<String>,
-    },
 }
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
@@ -67,11 +67,27 @@ impl Caller {
     }
 }
 
-impl From<Caller> for Actor {
+impl AppId {
+    /// Geonosis itself.
+    pub const CORE: Self = Self::new(1);
+    /// The agents that core starts.
+    pub const FACTORY: Self = Self::new(2);
+    /// The program on a person's own machine, with whatever agent uses it.
+    pub const GEO: Self = Self::new(3);
+}
+
+impl By {
+    pub const CORE: Self = Self::Own(Actor::App(AppId::CORE));
+}
+
+impl From<Caller> for By {
     fn from(caller: Caller) -> Self {
         match caller {
-            Caller::Web(person) => Self::Person(person),
-            Caller::Geo(person) => Self::Geo(person),
+            Caller::Web(person) => Self::Own(Actor::Person(person)),
+            Caller::Geo(person) => Self::For {
+                app: AppId::GEO,
+                person,
+            },
             Caller::Run(run) => Self::Run(run),
         }
     }

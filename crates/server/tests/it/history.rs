@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use kernel::{
-    actors::Actor,
-    ids::{DecisionId, RunId},
+    actors::{Actor, By},
+    ids::{AppId, DecisionId, RunId},
     products::ProductName,
 };
 use serde::Serialize;
@@ -15,7 +15,7 @@ use sqlx::{PgPool, types::Uuid};
 use time::OffsetDateTime;
 use tokio::task::JoinSet;
 
-use crate::client::ada;
+use crate::client::{ada, key};
 
 #[derive(Serialize)]
 struct Moved {
@@ -61,7 +61,7 @@ async fn subjects_after(pool: &PgPool, seq: i64) -> Vec<(i64, String)> {
 #[sqlx::test]
 async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: PgPool) {
     let receive = async || {
-        let change = Change::begin(&pool, Actor::Core).await.unwrap();
+        let change = Change::begin(&pool, By::CORE).await.unwrap();
         let recorded = change.receive("github", merged(Some("ada"))).unwrap();
         let recorded = recorded.and(moved(1)).and(moved(2));
         recorded.save().await.unwrap()
@@ -86,42 +86,66 @@ async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: P
     );
 }
 
+/// The actor, the person behind it and the run of the newest entry.
+pub(crate) async fn newest(pool: &PgPool) -> (Option<Uuid>, Option<Uuid>, Option<Uuid>) {
+    sqlx::query_as("select actor_id, person_id, run_id from event order by seq desc limit 1")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 #[sqlx::test]
-async fn every_actor_can_be_saved(pool: PgPool) {
+async fn the_history_names_one_actor(pool: PgPool) {
     let person = ada(&pool).await;
+    let geo = Uuid::from_u128(AppId::GEO.get());
+    let core = Uuid::from_u128(AppId::CORE.get());
     let run: Uuid = sqlx::query_scalar(
-        "insert into run (product, job, place, core_version, expires_at)
-        values ('poggle', 'live_check', 'pod', '1', now()) returning id",
+        "insert into run (product, job, place, app_id, person_id, core_version, expires_at)
+        values ('poggle', 'live_check', 'pod', $1, $2, '1', now()) returning id",
     )
+    .bind(core)
+    .bind(key(person))
     .fetch_one(&pool)
     .await
     .unwrap();
-    let outside = Actor::Outside {
-        source: "github".to_owned(),
-        account: Some("ada".to_owned()),
+    let agent = By::For {
+        app: AppId::GEO,
+        person,
     };
-    let actors = [
-        ("person", Actor::Person(person)),
-        ("geo", Actor::Geo(person)),
-        ("run", Actor::Run(RunId::new(run.as_u128()))),
-        ("core", Actor::Core),
-        ("outside", outside),
-    ];
-    for (name, actor) in actors {
-        let change = Change::begin(&pool, actor).await.unwrap();
+    let behind = Some(key(person));
+    for (by, saved) in [
+        (By::Own(Actor::Person(person)), (behind, None, None)),
+        (agent, (Some(geo), behind, None)),
+        (
+            By::Run(RunId::new(run.as_u128())),
+            (Some(core), behind, Some(run)),
+        ),
+        (By::CORE, (Some(core), None, None)),
+    ] {
+        let change = Change::begin(&pool, by).await.unwrap();
         change.record(moved(1)).save().await.unwrap();
-        let saved: String =
-            sqlx::query_scalar("select actor::text from event order by seq desc limit 1")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(saved, name);
+        assert_eq!(newest(&pool).await, saved);
     }
+    let unknown = Change::begin(&pool, By::Run(RunId::new(7))).await.unwrap();
+    unknown.record(moved(1)).save().await.unwrap_err();
+}
+
+#[sqlx::test]
+async fn an_account_outside_is_no_actor(pool: PgPool) {
+    ada(&pool).await;
+    let actors = "select count(*) from actor";
+    let before: i64 = sqlx::query_scalar(actors).fetch_one(&pool).await.unwrap();
+    let change = Change::begin(&pool, By::CORE).await.unwrap();
+    let recorded = change.receive("github", merged(Some("ada"))).unwrap();
+    recorded.save().await.unwrap();
+    assert_eq!(newest(&pool).await, (None, None, None));
+    let after: i64 = sqlx::query_scalar(actors).fetch_one(&pool).await.unwrap();
+    assert_eq!(after, before);
 }
 
 #[sqlx::test]
 async fn a_source_without_accounts_can_be_saved(pool: PgPool) {
-    let change = Change::begin(&pool, Actor::Core).await.unwrap();
+    let change = Change::begin(&pool, By::CORE).await.unwrap();
     let recorded = change.receive("clock", merged(None)).unwrap();
     assert_eq!(recorded.save().await.unwrap(), Saved::Now);
     let outside: String = sqlx::query_scalar("select outside from event")
@@ -140,7 +164,7 @@ async fn a_reader_never_misses_a_change_that_ended_late(pool: PgPool) {
         let pool = pool.clone();
         writers.spawn(async move {
             for number in 0..EACH {
-                let change = Change::begin(&pool, Actor::Core).await.unwrap();
+                let change = Change::begin(&pool, By::CORE).await.unwrap();
                 let entry = moved(writer.wrapping_mul(EACH).wrapping_add(number));
                 change.record(entry).save().await.unwrap();
             }

@@ -9,13 +9,18 @@ use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use server::people::{self, Login};
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
 use crate::contract;
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     enroll(pool, "ada").await
+}
+
+/// The id as Postgres knows it.
+pub(crate) const fn key(person: PersonId) -> Uuid {
+    Uuid::from_u128(person.get())
 }
 
 pub(crate) async fn enroll(pool: &PgPool, login: &str) -> PersonId {

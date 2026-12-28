@@ -1,14 +1,43 @@
 -- A column that holds JSON names the type in Rust that is written there. Only the store
 -- of its table reads and writes it.
 
-create table person (
+create type actor_kind as enum ('person', 'app');
+
+-- Everybody who can do something here. Point to `person` or `app` where only one of them
+-- will do, and nothing else can be saved there.
+create table actor (
     id uuid primary key default uuidv7(),
+    kind actor_kind not null,
+    -- What others see. A person starts with their login, and the two can differ later.
+    name text not null check (name <> ''),
+    unique (id, kind)
+);
+
+create table person (
+    id uuid primary key,
+    kind actor_kind not null generated always as ('person') stored,
     -- The account that this person signs in with.
-    login text not null check (login <> '')
+    login text not null check (login <> ''),
+    foreign key (id, kind) references actor (id, kind)
 );
 
 -- Code hosts do not tell `ada` from `Ada`.
 create unique index one_person_for_each_login on person (lower(login));
+
+-- A program that acts for itself or for a person. An agent is an app, and a run is one
+-- piece of its work.
+create table app (
+    id uuid primary key,
+    kind actor_kind not null generated always as ('app') stored,
+    foreign key (id, kind) references actor (id, kind)
+);
+
+-- The apps that Geonosis brings: `AppId::CORE`, `FACTORY` and `GEO` in the kernel.
+insert into actor (id, kind, name) values
+    ('00000000-0000-0000-0000-000000000001', 'app', 'Geonosis'),
+    ('00000000-0000-0000-0000-000000000002', 'app', 'Factory'),
+    ('00000000-0000-0000-0000-000000000003', 'app', 'geo');
+insert into app (id) select id from actor;
 
 create type horizon as enum ('now', 'next', 'later');
 
@@ -105,8 +134,10 @@ create table run (
     -- kernel holds and no other column does. The store of the runs defines its shape.
     input jsonb not null default '{}' check (jsonb_typeof(input) = 'object'),
     place place not null,
-    -- Whose machine it is.
-    person_id uuid references person,
+    -- Who does the work, and for whom. Both stay as they were when it was asked for, also
+    -- when the issue gets another owner.
+    app_id uuid not null references app,
+    person_id uuid not null references person,
     status run_status not null default 'asked',
     outcome outcome,
     cause cause,
@@ -150,6 +181,7 @@ create table run (
 
     unique (id, issue_id),
     unique (id, product),
+    unique (id, app_id, person_id),
     constraint its_issue_is_of_the_same_product
         foreign key (issue_id, product) references issue (id, product),
     foreign key (proof_id, issue_id) references run (id, issue_id),
@@ -164,7 +196,6 @@ create table run (
             else job not in ('land', 'combine')
         end
     ),
-    constraint a_local_run_has_an_owner check ((place = 'local') = (person_id is not null)),
     constraint started_with_a_time check (status <> 'started' or started_at is not null),
     constraint ended_with_an_outcome check (
         num_nonnulls(outcome, ended_at) = case status when 'ended' then 2 else 0 end
@@ -201,7 +232,6 @@ create index runs_of_an_issue on run (issue_id, attempt);
 create unique index one_build_for_each_issue on run (issue_id) where job = 'build' and status <> 'ended';
 create unique index one_landing_for_each_repo on run (lower(repo)) where job = 'land' and status <> 'ended';
 
-create type actor_kind as enum ('person', 'geo', 'run', 'core', 'outside');
 create type decision_subject as enum ('goal', 'map_change', 'merge', 'access', 'question', 'pause', 'trust');
 
 create table decision (
@@ -222,10 +252,9 @@ create table decision (
     options jsonb not null check (jsonb_typeof(options) = 'array'),
     answer text check (answer <> ''),
     reason text check (reason <> ''),
-    answered_by actor_kind,
-    -- The person, also when geo acted for them.
-    answered_person_id uuid references person,
-    answered_run_id uuid references run,
+    -- The history of the answer also names the run and the person behind an app.
+    answered_by uuid,
+    answered_by_kind actor_kind,
     answered_at timestamptz,
     replaces_id uuid unique references decision,
     constraint its_goal_is_of_the_same_product
@@ -235,17 +264,17 @@ create table decision (
     constraint its_run_is_of_the_same_product
         foreign key (run_id, product) references run (id, product),
     constraint an_answer_is_whole check (
-        num_nonnulls(answer, reason, answered_by, answered_at) in (0, 4)
+        num_nonnulls(answer, reason, answered_by, answered_by_kind, answered_at) in (0, 5)
     ),
+    foreign key (answered_by, answered_by_kind) references actor (id, kind),
     constraint only_a_person_answers_for_a_person check (
-        asked_id is null or answered_by is null or answered_by = 'person'
+        asked_id is null or answered_by_kind is null or answered_by_kind = 'person'
     ),
     -- Only a question can be decided without a person. Who pauses a product asks themself.
     constraint an_approval_asks_a_person check (subject = 'question' or asked_id is not null),
     constraint only_a_person_lets_a_run_try_again check (
-        run_id is null or answered_by is null or answered_by = 'person'
+        run_id is null or answered_by_kind is null or answered_by_kind = 'person'
     ),
-    constraint nothing_outside_answers check (answered_by is null or answered_by <> 'outside'),
     constraint an_approval_names_its_object check (
         case subject
             when 'goal' then goal_id is not null
@@ -258,11 +287,7 @@ create table decision (
     constraint an_approval_is_yes_or_no check (
         subject = 'question' or answer is null or answer in ('yes', 'no')
     ),
-    constraint nobody_waits_unasked check (asked_id is not null or answer is not null),
-    constraint whoever_answered_is_named check (
-        (answered_person_id is not null) = (answered_by is not null and answered_by in ('person', 'geo'))
-        and (answered_run_id is not null) = (answered_by is not null and answered_by = 'run')
-    )
+    constraint nobody_waits_unasked check (asked_id is not null or answer is not null)
 );
 
 create unique index one_open_question_for_each_person
@@ -284,17 +309,27 @@ create table event (
     version integer not null check (version > 0),
     -- Never text that somebody wrote outside: it stays here forever.
     data jsonb not null,
-    actor actor_kind not null,
+    actor_id uuid,
+    actor_kind actor_kind,
+    -- For whom an app did it.
     person_id uuid references person,
-    run_id uuid references run,
-    -- The other system, and the account there if it has one: `clock` or `github/ada`.
+    -- The run in which an app did it.
+    run_id uuid,
+    -- The other system, and the account there if it has one: `clock` or `github/ada`. It
+    -- is no actor, so it has no rights here.
     outside text check (outside <> ''),
     unique (source, id),
+    foreign key (actor_id, actor_kind) references actor (id, kind),
+    constraint its_run_has_this_app_and_person
+        foreign key (run_id, actor_id, person_id) references run (id, app_id, person_id),
     constraint the_actor_is_named check (
-        (person_id is not null) = (actor in ('person', 'geo'))
-        and (run_id is not null) = (actor = 'run')
-        and (outside is not null) = (actor = 'outside')
-    )
+        num_nonnulls(actor_id, actor_kind) = case when outside is null then 2 else 0 end
+    ),
+    constraint only_an_app_acts_for_a_person check (
+        person_id is null or actor_kind is not distinct from 'app'
+    ),
+    -- Postgres does not compare a run with its app and person when one of them is null.
+    constraint a_run_acts_for_a_person check (run_id is null or person_id is not null)
 );
 
 -- How far core has read each source. It moves after the events before it are saved.
