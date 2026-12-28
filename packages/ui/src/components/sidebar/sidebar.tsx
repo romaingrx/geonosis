@@ -670,7 +670,8 @@ function SidebarMenuButton({
 	// the inline group while expanded, the hover tooltip while collapsed.
 	// `shrink-0` keeps the title span (which carries its own `truncate`)
 	// absorbing all the squeeze.
-	const isCollapsed = state === "collapsed";
+	// The drawer of a phone is always expanded.
+	const isCollapsed = state === "collapsed" && !isMobile;
 	const trailingGroup =
 		!isCollapsed && (badge != null || shortcut != null) ? (
 			<div
@@ -724,7 +725,7 @@ function SidebarMenuButton({
 	}
 
 	return (
-		<Tooltip disabled={state !== "collapsed" || isMobile}>
+		<Tooltip disabled={!isCollapsed}>
 			<TooltipTrigger delay="quick" render={button} />
 			<TooltipContent side="right" align="center" {...resolvedTooltip} />
 		</Tooltip>

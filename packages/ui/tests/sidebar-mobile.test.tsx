@@ -1,5 +1,6 @@
 import {
 	Sidebar,
+	SidebarMenuButton,
 	SidebarProvider,
 	SidebarTrigger,
 } from "@geonosis/ui/components/sidebar";
@@ -35,6 +36,24 @@ describe("Sidebar on a phone", () => {
 			expect(drawer).toHaveTextContent("Navigation");
 		},
 	);
+
+	it("shows the badge of a row when the desktop sidebar is collapsed", async () => {
+		const user = userEvent.setup();
+		render(
+			<SidebarProvider defaultOpen={false}>
+				<Sidebar>
+					<SidebarMenuButton badge={42}>Runs</SidebarMenuButton>
+				</Sidebar>
+				<SidebarTrigger />
+			</SidebarProvider>,
+		);
+
+		await user.click(screen.getByRole("button", { name: "Toggle sidebar" }));
+
+		expect(
+			await screen.findByRole("button", { name: "Runs 42" }),
+		).toBeInTheDocument();
+	});
 });
 
 describe("Sidebar on a desktop", () => {
