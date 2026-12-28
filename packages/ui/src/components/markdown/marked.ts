@@ -85,7 +85,9 @@ const EMPTY_TASK = /^\[([ x])\]\s*$/i;
 /** The parser reads a task without a text on its first line as a plain item. */
 function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
 	const [first, ...rest] = item.tokens;
-	if (item.task || !first || !("text" in first)) return item;
+	if (item.task || (first?.type !== "text" && first?.type !== "paragraph")) {
+		return item;
+	}
 	const mark = EMPTY_TASK.exec(String(first.text))?.[1];
 	if (mark === undefined) return item;
 	const line: Token = { type: "paragraph", raw: "", text: "", tokens: [] };

@@ -478,6 +478,14 @@ describe("markdown schema", () => {
 		},
 	);
 
+	it("keeps a quote that holds only a checkbox mark", () => {
+		const editor = createEditor();
+
+		load(editor, "- > [x]");
+
+		expect(editor.getHTML()).toContain("<blockquote><p>[x]</p></blockquote>");
+	});
+
 	it("gives a task list its own node", () => {
 		const editor = createEditor();
 
