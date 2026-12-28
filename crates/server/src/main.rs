@@ -65,6 +65,13 @@ enum CommandError {
     Database(#[from] OpenError),
     #[error("cannot save the person of GEONOSIS_PERSON: {0}")]
     Person(#[from] sqlx::Error),
+    #[error("cannot listen on {address}, the value of {name}: {cause}")]
+    Listen {
+        name: &'static str,
+        address: String,
+        #[source]
+        cause: io::Error,
+    },
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -107,26 +114,29 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let people_address = setting("GEONOSIS_LISTEN", "127.0.0.1:4000")?;
-    let pods_address = setting("GEONOSIS_PODS_LISTEN", "127.0.0.1:4001")?;
+    let listeners = Listeners {
+        people: listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?,
+        pods: listen("GEONOSIS_PODS_LISTEN", "127.0.0.1:4001").await?,
+    };
     let login = setting("GEONOSIS_PERSON", "your GitHub login")?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
     let person = people::enroll(&pool, &login).await?;
-    let listeners = Listeners {
-        people: listen(people_address).await?,
-        pods: listen(pods_address).await?,
-    };
     server::serve(listeners, pool, person)
         .await
         .map_err(CommandError::Serve)
 }
 
-async fn listen(address: String) -> Result<TcpListener, CommandError> {
-    TcpListener::bind(address)
+async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener, CommandError> {
+    let address = setting(name, example)?;
+    TcpListener::bind(&address)
         .await
-        .map_err(CommandError::Serve)
+        .map_err(|cause| CommandError::Listen {
+            name,
+            address,
+            cause,
+        })
 }
 
 fn map(command: MapCommand) -> Result<(), CommandError> {
