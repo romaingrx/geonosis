@@ -1,6 +1,6 @@
 use std::io;
 
-use axum::Router;
+use axum::{Router, middleware};
 use kernel::ids::PersonId;
 use sqlx::PgPool;
 use tokio::{net::TcpListener, try_join};
@@ -57,7 +57,10 @@ fn nest<S: Clone + Send + Sync + 'static>(
         .into_iter()
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
         .method_not_allowed_fallback(http::method_not_allowed);
-    Router::new().nest(PREFIX, api).fallback(http::unknown_path)
+    Router::new()
+        .nest(PREFIX, api)
+        .fallback(http::unknown_path)
+        .layer(middleware::from_fn(http::limit_time))
 }
 
 /// The `OpenAPI` document of both sides as JSON.

@@ -11,7 +11,7 @@ use server::{
     Listeners,
     database::{self, OpenError},
     maps::{self, Map, MapError, PAGE, Tree},
-    people,
+    people::{self, EnrollError},
     run_tokens::{InvalidKey, Signer},
 };
 use thiserror::Error;
@@ -64,7 +64,7 @@ enum CommandError {
     #[error(transparent)]
     Database(#[from] OpenError),
     #[error("cannot save the person of GEONOSIS_PERSON: {0}")]
-    Person(#[from] sqlx::Error),
+    Person(#[from] EnrollError),
     #[error("cannot listen on {address}, the value of {name}: {cause}")]
     Listen {
         name: &'static str,

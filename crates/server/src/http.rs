@@ -1,21 +1,48 @@
-use std::error::Error;
+use std::{error::Error, time::Duration};
 
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     extract::{
-        self, FromRequest, FromRequestParts,
+        self, FromRequest, FromRequestParts, Request,
         rejection::{JsonRejection, PathRejection, QueryRejection},
     },
     http::StatusCode,
+    middleware::Next,
     response::{IntoResponse, Response},
 };
-use serde::Serialize;
+use serde::{Serialize, de::DeserializeOwned};
+use thiserror::Error;
+use tokio::time::{error::Elapsed, timeout};
 use utoipa::IntoResponses;
 
-/// Like the one of axum, but a wrong body gives an [`ErrorBody`].
-#[derive(FromRequest)]
-#[from_request(via(axum::Json), rejection(Failure))]
+/// How long a request may take, with its body and the database.
+const REQUEST_LIMIT: Duration = Duration::from_secs(10);
+
+/// How long a body may take to arrive. It is shorter than the limit of the request, so
+/// that a slow caller does not count as a failure of the server.
+const BODY_LIMIT: Duration = Duration::from_secs(5);
+
+#[derive(Debug, Error)]
+enum TooLate {
+    #[error("the body did not arrive in time")]
+    Body(#[source] Elapsed),
+    #[error("a request did not end in time")]
+    Request(#[source] Elapsed),
+}
+
+/// Like the one of axum, but a wrong or late body gives an [`ErrorBody`].
 pub(crate) struct Json<T>(pub(crate) T);
+
+impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for Json<T> {
+    type Rejection = Failure;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Failure> {
+        let axum::Json(body) = timeout(BODY_LIMIT, axum::Json::from_request(request, state))
+            .await
+            .map_err(|late| Failure::new(ErrorCode::InvalidRequest, &TooLate::Body(late)))??;
+        Ok(Self(body))
+    }
+}
 
 impl<T: Serialize> IntoResponse for Json<T> {
     fn into_response(self) -> Response {
@@ -109,6 +136,12 @@ impl From<QueryRejection> for Failure {
     fn from(rejection: QueryRejection) -> Self {
         Self::new(ErrorCode::InvalidRequest, &rejection)
     }
+}
+
+pub(crate) async fn limit_time(request: Request, next: Next) -> Result<Response, Failure> {
+    timeout(REQUEST_LIMIT, next.run(request))
+        .await
+        .map_err(|late| Failure::new(ErrorCode::Internal, &TooLate::Request(late)))
 }
 
 pub(crate) async fn unknown_path() -> Failure {

@@ -10,6 +10,7 @@ mod database;
 mod gateway;
 mod history;
 mod issues;
+mod limits;
 mod listeners;
 mod maps;
 mod openapi;
