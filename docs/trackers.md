@@ -16,14 +16,14 @@ a tracker shows with what it should show, and writes the difference.
 | 2. Automatic | Label an issue. It appears in a waiting list. | `Source` for trackers, webhooks |
 | 3. Shared editing | Edit title, description and comments on both sides, with GitHub and Linear | `SharedText`, a `comment` table |
 
-Step 1 is enough to move from Legion one issue at a time. A cursor, a waiting
-list and limits are for strangers and volume, so they wait for step 2.
+Step 1 keeps single issues in sync. A cursor, a waiting list and limits are for
+strangers and volume, so they wait for step 2.
 
 ## Choices for Romain
 
 | Choice | Recommendation | Other option |
 | --- | --- | --- |
-| 1. How do we leave Legion? | One product at a time. Geonosis needs a map and hidden checks for each product anyway. | Both factories in one repo |
+| 1. Can Legion and Geonosis work in the same repo? | Not at first. Each product has one of them. | Yes, on different issues |
 | 2. How does an issue come in first? | A person pastes its link | The label `geonosis`, which needs step 2 first |
 | 3. What does it bring? | Title, link and spec, copied once | Also its comments and children |
 | 4. Somebody moves the status in the tracker. Then? | It stays until our state changes. A close becomes a question. | We move it back at once |
