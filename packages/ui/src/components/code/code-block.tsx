@@ -16,13 +16,9 @@ export function CodeBlock({ code, language, className }: CodeBlockProps) {
 		<pre data-slot="code-block" className={cn(CODE_BLOCK_CLASS, className)}>
 			{/* oxlint-disable-next-line tailwind-classes/no-concatenated-classes -- not a style: a paste into an editor reads the language from it. */}
 			<code className={language ? `language-${language}` : undefined}>
-				{language ? (
-					<Suspense fallback={code}>
-						<CodeTokens code={code} language={language} />
-					</Suspense>
-				) : (
-					code
-				)}
+				<Suspense fallback={code}>
+					<CodeTokens code={code} language={language} />
+				</Suspense>
 			</code>
 		</pre>
 	);

@@ -134,7 +134,7 @@
 		--divider: var(--brand-border-subtle);
 		--well: var(--brand-surface-subtle);
 		--control: var(--brand-text-tertiary);
-		/* The names that `lib/highlight.ts` gives to the tokens */
+		/* The names that `lib/shiki.ts` gives to the tokens */
 		--code-foreground: var(--brand-text);
 		--code-token-keyword: var(--brand-code-keyword);
 		--code-token-string: var(--brand-code-string);

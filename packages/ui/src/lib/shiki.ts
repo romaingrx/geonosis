@@ -1,20 +1,21 @@
 import {
 	createCssVariablesTheme,
-	createHighlighterCore,
+	createHighlighterCoreSync,
 	type HighlighterCore,
 } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { type BundledLanguage, bundledLanguages } from "shiki/langs";
+import { TOKEN_OPTIONS } from "./highlight";
 
 /** Each token takes a `--code-*` color of `theme.css`, so one result serves
  *  the light and the dark theme. */
 const THEME = createCssVariablesTheme({
-	name: "geonosis",
+	name: TOKEN_OPTIONS.theme,
 	variablePrefix: "--code-",
 	fontStyle: false,
 });
 
-const highlighter = createHighlighterCore({
+const highlighter = createHighlighterCoreSync({
 	themes: [THEME],
 	engine: createJavaScriptRegexEngine({ forgiving: true }),
 });
@@ -28,7 +29,6 @@ export async function loadLanguage(
 	name: string,
 ): Promise<HighlighterCore | null> {
 	if (!isLanguage(name)) return null;
-	const loaded = await highlighter;
-	await loaded.loadLanguage(bundledLanguages[name]);
-	return loaded;
+	await highlighter.loadLanguage(bundledLanguages[name]);
+	return highlighter;
 }

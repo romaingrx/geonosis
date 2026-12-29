@@ -6,7 +6,8 @@ export const TOKEN_OPTIONS = {
 	tokenizeMaxLineLength: 2000,
 };
 
-const MAX_LENGTH = 50_000;
+/** The editor reads a code again after each key, so a long one stays plain. */
+const MAX_LENGTH = 20_000;
 const RETRY_AFTER = 10_000;
 
 /** The names that VS Code gives to a code that a person copies from it. */
@@ -45,16 +46,15 @@ async function load(name: string): Promise<CodeLanguage | null> {
  * Loads the language of a code, for example `ts`, `TypeScript` or the text
  * after the fence of a Markdown block. `null` means that the code stays plain.
  */
-export function languageLoad(
+export function requestLanguage(
 	code: string,
 	language: string | null | undefined,
-	maxLength = MAX_LENGTH,
 ): LanguageLoad | null {
 	const [typed = ""] = (language ?? "")
 		.trim()
 		.toLowerCase()
 		.split(/[\s,{]/);
-	if (typed === "" || code.length > maxLength) return null;
+	if (typed === "" || code.length > MAX_LENGTH) return null;
 	const name = ALIASES.get(typed) ?? typed;
 	const known = loads.get(name);
 	if (known) return known;

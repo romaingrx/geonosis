@@ -1,5 +1,5 @@
 import { Fragment, use } from "react";
-import { languageLoad, TOKEN_OPTIONS } from "../../lib/highlight";
+import { requestLanguage, TOKEN_OPTIONS } from "../../lib/highlight";
 
 interface CodeTokensProps {
 	code: string;
@@ -9,7 +9,7 @@ interface CodeTokensProps {
 /** The text of a code, each token in its color. Suspends while the grammar
  *  of its language loads. */
 export function CodeTokens({ code, language }: CodeTokensProps) {
-	const load = languageLoad(code, language);
+	const load = requestLanguage(code, language);
 	const loaded = load && use(load.promise);
 	if (!loaded) return code;
 	const { tokens } = loaded.highlighter.codeToTokens(code, {
