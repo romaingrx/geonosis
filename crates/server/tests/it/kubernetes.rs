@@ -659,3 +659,19 @@ async fn core_has_no_other_rights() {
     let created = runs.create(&PostParams::default(), &powerful).await;
     assert!(is_refused(created.unwrap_err()));
 }
+
+#[tokio::test]
+async fn trial_kubernetes_renews_the_token() {
+    let cluster = Cluster::connect().await;
+    let command = "cd /run/geonosis; first=$(cat core); date; \
+        while [ \"$(cat core)\" = \"$first\" ]; do sleep 1; done; date; cat core";
+    let name = cluster
+        .copy((&run(Job::Plan), "work"), command, |_| ())
+        .await;
+    cluster.has_phase(&name, "Succeeded").await;
+    let log = cluster.log(&name).await;
+    let token = log.lines().last().unwrap();
+    assert_eq!(proven(&cluster, token).await.0, name);
+    let times: Vec<_> = log.lines().take(2).collect();
+    assert_eq!(times, Vec::<&str>::new(), "the token was renewed");
+}
