@@ -122,11 +122,8 @@ fn a_change_is_checked_again_when_main_moved() {
 
 #[test]
 fn a_change_that_was_built_on_the_newest_main_lands_as_it_is() {
-    let factory = with_saved_landing();
-    let landing = factory.issue.runs.last().map(|run| &run.job);
-    let Some(Job::Land(landing)) = landing else {
-        panic!("{landing:?}");
-    };
+    let factory = with_sent_landing();
+    let landing = factory.landings().remove(0);
     let built = factory.issue.built().unwrap();
     assert_eq!(built.head.get(&landing.repo), Some(&landing.head));
 }
@@ -591,25 +588,23 @@ fn a_dropped_issue_stops_its_runs() {
 fn a_closed_issue_waits_for_the_answer_about_a_landing_that_was_sent() {
     let mut factory = with_sent_landing();
     factory.issue.state = IssueState::Closed;
-    let next = factory.run_until(|step| !matches!(step, Step::Remove(_)));
-    assert_eq!(next, Step::Wait);
+    let wait = factory.run_until(|step| !matches!(step, Step::Remove(_)));
+    assert_eq!(wait, Step::Wait);
+    factory.carry_out(wait);
 
-    let landed = Outcome::Passed(Output::Landed(factory.landings()[0].head.clone()));
+    let landed = Outcome::Passed(Output::Landed(factory.landings().remove(0).head));
     let id = factory.issue.runs.last().unwrap().id;
-    let answer = Seen::Finished(landed.clone());
-    factory.world.seen.insert(id, answer);
     assert_eq!(factory.next(), Step::End(id, landed));
 }
 
 #[test]
 fn a_closed_issue_drops_the_result_of_a_run_that_can_be_stopped() {
     let mut factory = Factory::new(&["poggle"]);
-    factory.run_until(|step| *step == Step::Wait);
+    let wait = factory.run_until(|step| *step == Step::Wait);
+    factory.carry_out(wait);
     factory.issue.state = IssueState::Closed;
-    let id = RunId::new(1);
-    let answer = Seen::Finished(Outcome::Passed(Output::Nothing));
-    factory.world.seen.insert(id, answer);
-    assert_eq!(factory.next(), Step::End(id, Outcome::Stopped));
+    let stopped = Step::End(RunId::new(1), Outcome::Stopped);
+    assert_eq!(factory.next(), stopped);
 }
 
 #[test]
