@@ -15,7 +15,7 @@ pub struct Decision {
     /// Names exactly what the answer covers, such as a commit.
     pub version: String,
     pub question: String,
-    /// `yes` and `no` for everything but a question.
+    /// `yes` and `no` for everything but a question. The question of a run can have none.
     pub options: Vec<String>,
     pub state: DecisionState,
 }
@@ -40,7 +40,7 @@ pub enum DecisionSubject {
     Question {
         #[schema(required)]
         issue: Option<i32>,
-        /// The run that got nowhere. The answer lets its job try again.
+        /// The run that asked, or that got nowhere. The answer lets its job try again.
         #[schema(required)]
         run: Option<Uuid>,
     },
@@ -79,7 +79,7 @@ pub enum DecisionState {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
-    /// One of the options.
+    /// One of the options, or own words for the question of a run.
     pub option: String,
     pub reason: String,
     pub by: Answerer,

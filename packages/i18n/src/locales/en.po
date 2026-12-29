@@ -751,6 +751,10 @@ msgstr "More"
 msgid "Move"
 msgstr "Move"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Needs an answer"
+msgstr "Needs an answer"
+
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
 msgstr "New view"

@@ -68,12 +68,22 @@ fn a_result_without_true_details_is_refused() {
     };
     let paid = HandIn {
         cost_micro_usd: Some(-1),
-        ..whole
+        ..whole.clone()
+    };
+    let asks = |question: &str, option: &str| HandIn {
+        result: RunResult::NeedsAnswer {
+            question: question.to_owned(),
+            options: vec![option.to_owned()],
+            code: Vec::new(),
+        },
+        ..whole.clone()
     };
     for (details, error) in [
         (silent, InvalidHandIn::NoSummary),
         (nameless, InvalidHandIn::NoModel),
         (paid, InvalidHandIn::NegativeCost),
+        (asks(" ", "Both"), InvalidHandIn::EmptyQuestion),
+        (asks("Which one?", ""), InvalidHandIn::EmptyQuestion),
     ] {
         assert_eq!(HandedIn::parse(details), Err(error));
     }

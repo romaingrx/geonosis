@@ -163,7 +163,7 @@ create type job as enum (
 create type purpose as enum ('change', 'revert', 'publish');
 create type place as enum ('pod', 'local', 'core');
 create type run_status as enum ('asked', 'started', 'ended');
-create type outcome as enum ('passed', 'failed', 'wrong_check', 'broken', 'stopped');
+create type outcome as enum ('passed', 'failed', 'wrong_check', 'needs_answer', 'broken', 'stopped');
 create type cause as enum ('lost', 'timed_out', 'refused', 'unusable');
 
 -- One attempt at one step. Claims, merges and reverts are runs too.
@@ -186,7 +186,7 @@ create table run (
     status run_status not null default 'asked',
     outcome outcome,
     cause cause,
-    -- What a pass leaves for the gates: `Output` in the kernel, in the same way.
+    -- What a pass or a question leaves for the gates: `Output` in the kernel, in the same way.
     output jsonb check (jsonb_typeof(output) = 'object'),
     -- What it did and why it failed. See `Job::facts` in the kernel for who reads it.
     summary text check (summary <> ''),
@@ -251,14 +251,20 @@ create table run (
         case outcome
             when 'failed' then job not in ('judge', 'land')
             when 'wrong_check' then job in ('check', 'judge')
+            when 'needs_answer' then job in ('plan', 'build')
             else true
         end
     ),
-    constraint a_pass_leaves_its_output check (
-        (output is not null) = (
-            outcome is not distinct from 'passed'
-            and job in ('write_checks', 'build', 'check', 'combine')
-        )
+    constraint a_run_leaves_its_output check (
+        (output is not null) = case outcome
+            when 'passed' then job in ('write_checks', 'build', 'check', 'combine')
+            when 'needs_answer' then job = 'build'
+            else false
+        end
+    ),
+    -- The next run of the job reads both.
+    constraint a_question_has_its_words check (
+        outcome is distinct from 'needs_answer' or num_nonnulls(report, summary) = 2
     ),
     constraint nothing_proves_itself check (proof_id <> id),
     constraint a_landing_is_whole check (

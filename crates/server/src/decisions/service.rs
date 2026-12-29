@@ -1,6 +1,6 @@
 use kernel::{
     authorization::{Action, Denied, Resource},
-    ids::{DecisionId, GoalId, IssueId, PersonId},
+    ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
     steps::Question,
@@ -11,7 +11,7 @@ use thiserror::Error;
 use super::{
     Choice, DecisionFact, NewAnswer,
     answers::Answers,
-    questions::NewQuestion,
+    questions::{NewQuestion, RunQuestion},
     store::{self, SubjectColumn},
 };
 use crate::{
@@ -33,6 +33,8 @@ pub enum DecisionError {
     NotAllowed(#[from] Denied),
     #[error("this question was answered, or changed after you read it")]
     Outdated,
+    #[error("an answer cannot be empty")]
+    Empty,
     #[error("`{0}` is not one of the options")]
     UnknownOption(Choice),
     #[error("the database failed: {0}")]
@@ -73,7 +75,9 @@ impl Decisions {
         asked.check(answer)?;
         let db = change.connection();
         changed(store::answer(&mut *db, decision, person, &answer.choice, &answer.reason).await?)?;
-        if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
+        if !asked.is_from_run
+            && let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue)
+        {
             issues::forget_failures(db, issue).await?;
         }
         let answered = DecisionFact::Answered {
@@ -157,15 +161,38 @@ pub(crate) async fn ask(
     };
     let mut entries = Vec::new();
     for person in people {
-        if let Some(decision) = store::insert(&mut *db, &new, person).await? {
-            let asked = DecisionFact::Asked {
-                subject: new.about.subject().into(),
-                person: person.uuid(),
-            };
-            entries.push(Entry::new(new.product, decision, &asked)?);
-        }
+        entries.extend(ask_person(&mut *db, &new, person).await?);
     }
     Ok(entries)
+}
+
+/// None when this person has the same question already.
+async fn ask_person(
+    db: &mut PgConnection,
+    new: &NewQuestion<'_>,
+    person: PersonId,
+) -> sqlx::Result<Option<Entry>> {
+    let Some(decision) = store::insert(db, new, person).await? else {
+        return Ok(None);
+    };
+    let asked = DecisionFact::Asked {
+        subject: new.about.subject().into(),
+        person: person.uuid(),
+    };
+    Entry::new(new.product, decision, &asked).map(Some)
+}
+
+impl RunQuestion<'_> {
+    pub(crate) async fn ask(
+        &self,
+        db: &mut PgConnection,
+        product: &ProductName,
+        issue: IssueId,
+        run: RunId,
+        owner: PersonId,
+    ) -> sqlx::Result<Option<Entry>> {
+        ask_person(db, &NewQuestion::from_run(product, issue, run, self), owner).await
+    }
 }
 
 /// Gives the question that the owner of the issue did not answer to the next owner. An
@@ -191,8 +218,12 @@ impl store::Asked {
             Err(DecisionError::Outdated)
         } else if self.choices.contains(&answer.choice) {
             Ok(())
-        } else {
+        } else if !self.is_from_run {
             Err(DecisionError::UnknownOption(answer.choice.clone()))
+        } else if answer.choice.as_str().trim().is_empty() {
+            Err(DecisionError::Empty)
+        } else {
+            Ok(())
         }
     }
 }

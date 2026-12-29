@@ -1,6 +1,9 @@
 //! What a result says about the work. The run that sends it never decides that itself.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    iter,
+};
 
 use api::{
     issues::IssuePlan,
@@ -17,7 +20,10 @@ use kernel::{
 use thiserror::Error;
 
 use super::HandInError;
-use crate::wire::{InvalidCommits, commits, covered};
+use crate::{
+    decisions::RunQuestion,
+    wire::{InvalidCommits, commits, covered},
+};
 
 /// What a run hands in, with details that can be true.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +33,8 @@ pub struct HandedIn(HandIn);
 pub enum InvalidHandIn {
     #[error("a result needs a summary")]
     NoSummary,
+    #[error("a question and its options cannot be empty")]
+    EmptyQuestion,
     #[error("the name of a model cannot be empty")]
     NoModel,
     #[error("a cost cannot be negative")]
@@ -56,6 +64,8 @@ impl HandedIn {
     pub fn parse(handed_in: HandIn) -> Result<Self, InvalidHandIn> {
         if handed_in.summary.is_empty() {
             Err(InvalidHandIn::NoSummary)
+        } else if question(&handed_in.result).is_some_and(|asked| asked.has_blank()) {
+            Err(InvalidHandIn::EmptyQuestion)
         } else if handed_in.model_answered.as_deref() == Some("") {
             Err(InvalidHandIn::NoModel)
         } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
@@ -110,6 +120,29 @@ pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     }
 }
 
+/// None for every other kind of result.
+pub(super) fn question(result: &RunResult) -> Option<RunQuestion<'_>> {
+    if let RunResult::NeedsAnswer {
+        question, options, ..
+    } = result
+    {
+        Some(RunQuestion {
+            text: question,
+            options,
+        })
+    } else {
+        None
+    }
+}
+
+impl RunQuestion<'_> {
+    fn has_blank(&self) -> bool {
+        iter::once(self.text)
+            .chain(self.options.iter().map(String::as_str))
+            .any(|text| text.trim().is_empty())
+    }
+}
+
 /// Each kind of run has its own result, so that a run that tried the checks cannot just
 /// say that it passed.
 pub(super) fn outcome(
@@ -121,6 +154,13 @@ pub(super) fn outcome(
         (_, RunResult::Failed) => return Ok(Outcome::Failed),
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),
         (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
+        (Job::Plan, RunResult::NeedsAnswer { code, .. }) if code.is_empty() => {
+            return Ok(Outcome::NeedsAnswer(Output::Nothing));
+        }
+        (Job::Build { .. }, RunResult::NeedsAnswer { code, .. }) => {
+            let head = commits(code).map_err(InvalidResult::from)?;
+            return Ok(Outcome::NeedsAnswer(Output::Built(head)));
+        }
         (Job::Plan, RunResult::Planned { .. })
         | (
             Job::TryAccess | Job::Judge { .. } | Job::Review { .. } | Job::LiveCheck,

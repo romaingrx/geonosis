@@ -78,6 +78,7 @@ fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
         | Gap::Outdated
         | Gap::Open(_)
         | Gap::Failed(_)
+        | Gap::Unanswered(_)
         | Gap::Stuck(_)
         | Gap::MapUnchanged(_)
         | Gap::UnknownMain(_)
@@ -90,7 +91,7 @@ fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
 /// After a `Wait` no later gap starts work, but a `Back` still wins.
 fn close(issue: &Issue, gap: Gap) -> Option<Step> {
     match gap {
-        Gap::Open(_) | Gap::UnknownMain(_) | Gap::Busy(_) => None,
+        Gap::Open(_) | Gap::Unanswered(_) | Gap::UnknownMain(_) | Gap::Busy(_) => None,
         Gap::Blocked(_) => Some(Step::Wait),
         Gap::NothingPlanned => Some(back(IssueState::Plan, Blame::Build)),
         Gap::Outdated => Some(back(IssueState::Plan, Blame::Nobody)),

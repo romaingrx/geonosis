@@ -28,7 +28,10 @@ pub enum Job {
     /// Uses every access that the builder will need.
     TryAccess,
     Build {
+        /// Where main was when the work began.
         base: Commits,
+        /// Where the builder starts: the base, or what a build that asked a person left.
+        start: Commits,
     },
     /// Runs the hidden checks on a change, and reads its map.
     Check {
@@ -195,6 +198,10 @@ impl Job {
             // A judge says who was wrong, and the code host lands a change or refuses it.
             Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
             Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
+            // The question of a run that sees the hidden checks could give one away.
+            Outcome::NeedsAnswer(output) => {
+                matches!(self, Self::Plan | Self::Build { .. }) && self.can_leave(output)
+            }
             Outcome::Passed(output) => self.can_leave(output),
         }
     }
@@ -208,7 +215,7 @@ impl Job {
             | Self::Review { .. }
             | Self::LiveCheck => *output == Output::Nothing,
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
-            Self::Build { base } | Self::Combine { base, .. } => {
+            Self::Build { base, .. } | Self::Combine { base, .. } => {
                 matches!(output, Output::Built(head) if head.keys().eq(base.keys()))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),

@@ -35,6 +35,7 @@ pub(super) fn newest(
         Status::Asked | Status::Started => Err(Gap::Open(run.id)),
         Status::Ended(Outcome::Passed(_)) => Ok(run),
         Status::Ended(Outcome::Failed | Outcome::WrongCheck) => Err(Gap::Failed(run.id)),
+        Status::Ended(Outcome::NeedsAnswer(_)) => Err(Gap::Unanswered(run.id)),
         Status::Ended(Outcome::Stopped) => Err(Gap::Missing(job()?)),
         Status::Ended(Outcome::Broken(_)) => {
             let broken = runs

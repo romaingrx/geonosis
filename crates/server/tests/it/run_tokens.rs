@@ -28,6 +28,7 @@ const fn run() -> Run {
         attempt: Some(1),
         job: Job::Build {
             base: BTreeMap::new(),
+            start: BTreeMap::new(),
         },
         place: Place::Pod,
         status: Status::Asked,

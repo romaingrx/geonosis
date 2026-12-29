@@ -145,6 +145,11 @@ impl Issue {
         self.attempt_runs().rev().find(is_build)?.change()
     }
 
+    /// What the newest build that asked a person left for the next one.
+    pub(crate) fn unfinished_build(&self) -> Option<Change> {
+        self.attempt_runs().rev().find_map(Run::unfinished)
+    }
+
     /// What a run has to combine for this intent. A repo where that landed already is left
     /// out. None when there is nothing yet.
     #[must_use]

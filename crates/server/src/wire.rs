@@ -56,6 +56,7 @@ pub(crate) const fn run_outcome(
         Outcome::Passed(_) => (runs_wire::Outcome::Passed, None),
         Outcome::Failed => (runs_wire::Outcome::Failed, None),
         Outcome::WrongCheck => (runs_wire::Outcome::WrongCheck, None),
+        Outcome::NeedsAnswer(_) => (runs_wire::Outcome::NeedsAnswer, None),
         Outcome::Broken(cause) => (runs_wire::Outcome::Broken, Some(run_cause(*cause))),
         Outcome::Stopped => (runs_wire::Outcome::Stopped, None),
     }

@@ -47,6 +47,16 @@ pub(crate) struct Words {
     pub(crate) answer: Option<(Choice, String)>,
 }
 
+/// What an earlier run of the same job asked, and what a person said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Earlier {
+    pub question: String,
+    /// What the run that asked had done until then.
+    pub summary: String,
+    pub answer: Choice,
+    pub reason: String,
+}
+
 /// One question about an issue or its goal, and what somebody said.
 pub(super) struct AnswerRow {
     pub(super) subject: SubjectColumn,
@@ -64,6 +74,8 @@ pub(super) struct Asked {
     pub(super) version: Version,
     pub(super) choices: Vec<Choice>,
     pub(super) is_open: bool,
+    /// A run asked it. Otherwise core did, about a run that got nowhere.
+    pub(super) is_from_run: bool,
 }
 
 /// From old to new.
@@ -109,6 +121,29 @@ pub(crate) async fn of_issue(
             (row.id.into(), words)
         })
         .collect())
+}
+
+/// What the prompt of this run has to tell about the runs before it, from old to new. Also of
+/// earlier attempts, so that nobody is asked the same thing twice.
+///
+/// # Errors
+///
+/// Returns an error when the database fails.
+pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
+    sqlx::query_as!(
+        Earlier,
+        r#"select question, asker.summary as "summary!", answer as "answer!: Choice",
+            reason as "reason!"
+        from run
+        join run asker on asker.issue_id = run.issue_id and asker.job = run.job
+            and asker.id < run.id and asker.outcome = 'needs_answer'
+        join decision on decision.run_id = asker.id and answer is not null
+        where run.id = $1
+        order by asker.id"#,
+        run.uuid(),
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// The newest answer counts.
@@ -181,7 +216,10 @@ pub(super) async fn lock(
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
             issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
-            options as "options: Json<Vec<Choice>>", answer is null as "is_open!"
+            options as "options: Json<Vec<Choice>>", answer is null as "is_open!",
+            exists(
+                select from run where id = decision.run_id and outcome = 'needs_answer'
+            ) as "is_from_run!"
         from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
@@ -195,6 +233,7 @@ pub(super) async fn lock(
         version: Version::new(row.version),
         choices: row.options.0,
         is_open: row.is_open,
+        is_from_run: row.is_from_run,
     }))
 }
 

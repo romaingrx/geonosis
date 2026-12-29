@@ -42,6 +42,8 @@ pub enum Gap {
     Missing(Job),
     Open(RunId),
     Failed(RunId),
+    /// It asked a person something, and nobody answered yet.
+    Unanswered(RunId),
     /// Three runs of the same job in a row broke.
     Stuck(RunId),
     /// The build does not make the map change that was planned.

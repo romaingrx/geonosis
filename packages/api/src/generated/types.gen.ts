@@ -166,7 +166,7 @@ export type IssueChange = {
     decision: string;
     kind: 'answered';
     /**
-     * One of the options.
+     * One of the options, or own words for the question of a run.
      */
     option: string;
     question: string;
@@ -289,6 +289,7 @@ export const Outcome = {
     PASSED: 'passed',
     FAILED: 'failed',
     WRONG_CHECK: 'wrong_check',
+    NEEDS_ANSWER: 'needs_answer',
     BROKEN: 'broken',
     STOPPED: 'stopped'
 } as const;

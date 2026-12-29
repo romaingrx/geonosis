@@ -1,8 +1,11 @@
 use kernel::{
     actors::Caller,
     ids::RunId,
-    repos::Commits,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Pod, Role, Run, Status},
+    repos::{Change, Commits},
+    runs::{
+        Cause, Intent, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod, Purpose,
+        Role, Run, Status,
+    },
 };
 
 use crate::factory::{ADA, BOB, commit, repo};
@@ -13,6 +16,7 @@ fn build(status: Status) -> Run {
         attempt: Some(1),
         job: Job::Build {
             base: Commits::from([(repo("poggle"), commit(1))]),
+            start: Commits::from([(repo("poggle"), commit(1))]),
         },
         place: Place::Local(ADA),
         status,
@@ -112,4 +116,79 @@ fn only_a_build_is_handed_in_from_a_local_machine() {
     let passed = Outcome::Passed(Output::Nothing);
     let handed_in = run.hand_in(Caller::Geo(ADA), Moment(0), &passed);
     assert_eq!(handed_in, Err(NotAccepted::NotYours));
+}
+
+#[test]
+fn only_a_plan_and_a_build_can_end_with_a_question() {
+    let poggle = |number| Commits::from([(repo("poggle"), commit(number))]);
+    let change = Change {
+        base: poggle(1),
+        head: poggle(2),
+    };
+    let outputs = [
+        Output::Nothing,
+        Output::Checks(commit(2)),
+        Output::Built(poggle(2)),
+        Output::Map(None),
+        Output::Landed(commit(2)),
+    ];
+    for (job, allowed) in [
+        (Job::Plan, Some(Output::Nothing)),
+        (build(Status::Started).job, Some(Output::Built(poggle(2)))),
+        (
+            Job::WriteChecks {
+                covers: [].into(),
+                interface: None,
+            },
+            None,
+        ),
+        (Job::TryChecks { checks: commit(1) }, None),
+        (Job::TryAccess, None),
+        (
+            Job::Check {
+                change: change.clone(),
+                checks: commit(1),
+            },
+            None,
+        ),
+        (
+            Job::Judge {
+                check: RunId::new(2),
+            },
+            None,
+        ),
+        (Job::Review { change }, None),
+        (
+            Job::Combine {
+                intent: Intent::Change,
+                base: poggle(1),
+            },
+            None,
+        ),
+        (
+            Job::Land(Landing {
+                purpose: Purpose::Change,
+                repo: repo("poggle"),
+                base: commit(1),
+                head: commit(2),
+                proof: RunId::new(2),
+            }),
+            None,
+        ),
+        (Job::LiveCheck, None),
+    ] {
+        let run = Run {
+            job,
+            ..build(Status::Started)
+        };
+        for output in &outputs {
+            let expected = if allowed.as_ref() == Some(output) {
+                Ok(())
+            } else {
+                Err(NotAccepted::WrongResult)
+            };
+            let asked = run.accept(&Outcome::NeedsAnswer(output.clone()));
+            assert_eq!(asked, expected, "{:?} with {output:?}", run.job);
+        }
+    }
 }

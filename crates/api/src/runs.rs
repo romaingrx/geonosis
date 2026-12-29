@@ -97,6 +97,8 @@ pub enum RunStatus {
     Passed,
     Failed,
     WrongCheck,
+    /// It asked a person something.
+    NeedsAnswer,
     /// The pod was lost, too late or refused. It says nothing about the change.
     Broken,
     Stopped,
@@ -110,6 +112,8 @@ pub enum Outcome {
     Failed,
     /// The change is not at fault, the hidden checks are.
     WrongCheck,
+    /// It asked a person something. The answer starts its job again.
+    NeedsAnswer,
     /// It says nothing about the change. See [`Cause`].
     Broken,
     Stopped,
@@ -231,6 +235,14 @@ pub enum RunResult {
     Failed,
     /// The change is not at fault, the hidden checks are.
     WrongCheck,
+    /// Ends the run. The answer starts a new one that goes on from here.
+    NeedsAnswer {
+        question: String,
+        /// What the owner of the issue can pick. Own words are always possible.
+        options: Vec<String>,
+        /// The commits that were pushed to core so far. Empty for a plan.
+        code: Vec<RepoCommit>,
+    },
     /// The model refused to do it.
     Refused,
 }

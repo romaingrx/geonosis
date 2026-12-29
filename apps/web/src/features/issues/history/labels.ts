@@ -31,6 +31,7 @@ export const OUTCOMES: Readonly<
 	passed: { label: msg`Passed`, stage: "done" },
 	failed: { label: msg`Failed`, stage: "cancelled" },
 	wrong_check: { label: msg`Wrong check`, stage: "cancelled" },
+	needs_answer: { label: msg`Needs an answer`, stage: "pending" },
 	broken: { label: msg`Broken`, stage: "cancelled" },
 	stopped: { label: msg`Stopped`, stage: "pending" },
 };

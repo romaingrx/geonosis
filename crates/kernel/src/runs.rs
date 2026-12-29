@@ -61,13 +61,16 @@ pub enum Outcome {
     Failed,
     /// The change is not at fault, the hidden checks are.
     WrongCheck,
+    /// It asked a person something, and its question was saved with it. Its job goes on from
+    /// here after the answer.
+    NeedsAnswer(Output),
     /// Nothing was learned about the change.
     Broken(Cause),
     /// The work is not wanted any more.
     Stopped,
 }
 
-/// What a run that passed leaves behind.
+/// What a run leaves behind when it passed, or when it asked a person something.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Output {
     Nothing,
@@ -130,7 +133,7 @@ impl Run {
             return None;
         };
         match &self.job {
-            Job::Build { base } | Job::Combine { base, .. } => Some(Change {
+            Job::Build { base, .. } | Job::Combine { base, .. } => Some(Change {
                 base: base.clone(),
                 head: head.clone(),
             }),
@@ -143,6 +146,20 @@ impl Run {
             | Job::Review { .. }
             | Job::Land(_)
             | Job::LiveCheck => None,
+        }
+    }
+
+    /// The commits of a build that asked a person something.
+    pub(crate) fn unfinished(&self) -> Option<Change> {
+        if let Job::Build { base, .. } = &self.job
+            && let Status::Ended(Outcome::NeedsAnswer(Output::Built(head))) = &self.status
+        {
+            Some(Change {
+                base: base.clone(),
+                head: head.clone(),
+            })
+        } else {
+            None
         }
     }
 

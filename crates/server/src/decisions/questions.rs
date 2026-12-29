@@ -15,7 +15,7 @@ pub(super) struct NewQuestion<'a> {
     pub(super) product: &'a ProductName,
     pub(super) about: About,
     pub(super) version: Version,
-    pub(super) text: &'static str,
+    pub(super) text: &'a str,
     pub(super) choices: Vec<Choice>,
 }
 
@@ -24,12 +24,19 @@ pub(super) enum About {
     Goal(GoalId),
     MapChange(IssueId),
     Merge(IssueId),
-    Help {
+    Question {
         issue: IssueId,
         run: Option<RunId>,
     },
     /// The whole product.
     Pause,
+}
+
+/// What a run asks the owner of its issue.
+pub(crate) struct RunQuestion<'a> {
+    pub(crate) text: &'a str,
+    /// The owner can also answer in own words.
+    pub(crate) options: &'a [String],
 }
 
 impl About {
@@ -38,7 +45,7 @@ impl About {
             Self::Goal(_) => SubjectColumn::Goal,
             Self::MapChange(_) => SubjectColumn::MapChange,
             Self::Merge(_) => SubjectColumn::Merge,
-            Self::Help { .. } => SubjectColumn::Question,
+            Self::Question { .. } => SubjectColumn::Question,
             Self::Pause => SubjectColumn::Pause,
         }
     }
@@ -46,20 +53,22 @@ impl About {
     pub(super) const fn goal(self) -> Option<GoalId> {
         match self {
             Self::Goal(goal) => Some(goal),
-            Self::MapChange(_) | Self::Merge(_) | Self::Help { .. } | Self::Pause => None,
+            Self::MapChange(_) | Self::Merge(_) | Self::Question { .. } | Self::Pause => None,
         }
     }
 
     pub(super) const fn issue(self) -> Option<IssueId> {
         match self {
-            Self::MapChange(issue) | Self::Merge(issue) | Self::Help { issue, .. } => Some(issue),
+            Self::MapChange(issue) | Self::Merge(issue) | Self::Question { issue, .. } => {
+                Some(issue)
+            }
             Self::Goal(_) | Self::Pause => None,
         }
     }
 
     pub(super) const fn run(self) -> Option<RunId> {
         match self {
-            Self::Help { run, .. } => run,
+            Self::Question { run, .. } => run,
             Self::Goal(_) | Self::MapChange(_) | Self::Merge(_) | Self::Pause => None,
         }
     }
@@ -80,6 +89,24 @@ impl<'a> NewQuestion<'a> {
             version: Version::new("pause".to_owned()),
             text: "Should all new work and merges of this product stop?",
             choices: vec![Choice::yes(), Choice::no()],
+        }
+    }
+
+    pub(super) fn from_run(
+        product: &'a ProductName,
+        issue: IssueId,
+        run: RunId,
+        asked: &RunQuestion<'a>,
+    ) -> Self {
+        Self {
+            product,
+            about: About::Question {
+                issue,
+                run: Some(run),
+            },
+            version: Version::new(run.uuid().to_string()),
+            text: asked.text,
+            choices: asked.options.iter().map(|text| Choice::new(text)).collect(),
         }
     }
 
@@ -119,6 +146,7 @@ impl<'a> NewQuestion<'a> {
             | Gap::Unapproved(_)
             | Gap::Outdated
             | Gap::Missing(_)
+            | Gap::Unanswered(_)
             | Gap::UnknownMain(_)
             | Gap::Busy(_) => (
                 None,
@@ -129,7 +157,7 @@ impl<'a> NewQuestion<'a> {
         };
         Self {
             product: &saved.product,
-            about: About::Help {
+            about: About::Question {
                 issue: saved.id,
                 run,
             },

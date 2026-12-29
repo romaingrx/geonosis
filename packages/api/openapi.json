@@ -871,7 +871,7 @@
               },
               "option": {
                 "type": "string",
-                "description": "One of the options."
+                "description": "One of the options, or own words for the question of a run."
               },
               "question": {
                 "type": "string"
@@ -1208,6 +1208,7 @@
           "passed",
           "failed",
           "wrong_check",
+          "needs_answer",
           "broken",
           "stopped"
         ]

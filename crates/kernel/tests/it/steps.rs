@@ -20,6 +20,14 @@ const fn is_help(step: &Step) -> bool {
     matches!(step, Step::Ask(Question::Help(_)))
 }
 
+const fn is_build(job: &Job) -> bool {
+    matches!(job, Job::Build { .. })
+}
+
+const fn is_start_of_build(step: &Step) -> bool {
+    matches!(step, Step::Start(Job::Build { .. }))
+}
+
 const fn is_check(job: &Job) -> bool {
     matches!(job, Job::Check { .. })
 }
@@ -388,6 +396,37 @@ fn a_conflict_builds_again_without_blame() {
 }
 
 #[test]
+fn a_build_goes_on_from_the_newest_question_also_after_a_broken_run() {
+    let mut factory = Factory::new(&["poggle"]);
+    let before = factory.world.main.commits.clone();
+    let left = |number| Commits::from([(repo("poggle"), commit(number))]);
+    let ask = |number| Outcome::NeedsAnswer(Output::Built(left(number)));
+    factory.surprises = vec![
+        (is_build, ask(50)),
+        (is_build, Outcome::Broken(Cause::Refused)),
+        (is_build, ask(51)),
+    ];
+    for start in [before.clone(), left(50), left(50), left(51)] {
+        let started = factory.run_until(is_start_of_build);
+        let base = before.clone();
+        assert_eq!(started, Step::Start(Job::Build { base, start }));
+        factory.carry_out(started);
+        factory.run_until(|step| matches!(step, Step::End(..)));
+        let end = factory.next();
+        factory.carry_out(end);
+        factory.move_main(repo("poggle"));
+        if factory.issue.undecided {
+            let claimed = claim(&factory.issue, &factory.world.main);
+            assert_eq!(claimed, Err(NotClaimed::OnHold));
+            assert!(matches!(factory.next(), Step::Remove(_)));
+            factory.answer();
+        }
+    }
+    closed(&mut factory);
+    assert_eq!((factory.issue.failures, factory.issue.returns), (0, 0));
+}
+
+#[test]
 fn a_no_sends_the_change_back_and_is_not_asked_again() {
     let mut factory = Factory::new(&["poggle"]);
     let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
@@ -459,6 +498,7 @@ fn on_hold_only_live_checks_and_reverts_start() {
         Job::TryAccess,
         Job::Build {
             base: change.base.clone(),
+            start: change.base.clone(),
         },
         Job::Check {
             change: change.clone(),

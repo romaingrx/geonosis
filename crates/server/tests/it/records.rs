@@ -203,7 +203,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 46] = [
+const REFUSED: [(&str, &str); 49] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -243,7 +243,7 @@ const REFUSED: [(&str, &str); 46] = [
     ),
     ("broken_with_a_cause", "update run set cause = 'lost'"),
     (
-        "a_pass_leaves_its_output",
+        "a_run_leaves_its_output",
         "update run set status = 'ended', outcome = 'failed', ended_at = now(), output = '{}'",
     ),
     (
@@ -264,7 +264,7 @@ const REFUSED: [(&str, &str); 46] = [
         "update run set job = 'combine', place = 'core', purpose = 'revert', proof_id = id",
     ),
     (
-        "a_pass_leaves_its_output",
+        "a_run_leaves_its_output",
         "update run set status = 'ended', outcome = 'passed', ended_at = now()",
     ),
     (
@@ -274,6 +274,20 @@ const REFUSED: [(&str, &str); 46] = [
     (
         "the_outcome_fits_the_job",
         "update run set status = 'ended', outcome = 'wrong_check', ended_at = now(), job = 'review'",
+    ),
+    (
+        "the_outcome_fits_the_job",
+        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
+            job = 'review', report = '{}', summary = 'a'",
+    ),
+    (
+        "a_question_has_its_words",
+        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(), job = 'plan'",
+    ),
+    (
+        "a_run_leaves_its_output",
+        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
+            job = 'build', report = '{}', summary = 'a'",
     ),
     (
         "only_a_build_leaves_the_pods",

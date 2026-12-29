@@ -16,17 +16,21 @@ use kernel::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
+    questions::RunQuestion,
     service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
+};
+pub use self::{
+    service::{DecisionError, Decisions},
+    store::{Earlier, earlier},
 };
 use crate::{
     history::{FromTo, Subject},
     keys::Key as _,
 };
 
-/// One of the options of a question.
+/// One of the options of a question, or own words for the question of a run.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
 #[serde(transparent)]
 #[sqlx(transparent)]

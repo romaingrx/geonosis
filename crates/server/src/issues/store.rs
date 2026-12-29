@@ -281,6 +281,21 @@ pub(super) async fn drop_reason(
     .await
 }
 
+/// Who answers for the issue. None once it is closed.
+pub(crate) async fn open_owner(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<PersonId>> {
+    let owner = sqlx::query_scalar!(
+        r#"select owner_id as "owner: KeyColumn" from issue
+        where id = $1 and state <> 'closed'"#,
+        issue.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(owner.map(PersonId::from))
+}
+
 /// Both counts start again when a person has looked at the issue.
 pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<()> {
     sqlx::query!(

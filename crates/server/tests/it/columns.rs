@@ -65,7 +65,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ("run_status", names!(Status: Asked, Started, Ended)),
         (
             "outcome",
-            names!(Outcome: Passed, Failed, WrongCheck, Broken, Stopped),
+            names!(Outcome: Passed, Failed, WrongCheck, NeedsAnswer, Broken, Stopped),
         ),
         ("cause", names!(Cause: Lost, TimedOut, Refused, Unusable)),
         ("actor_kind", names!(Actor: Person, App)),

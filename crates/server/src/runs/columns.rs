@@ -50,7 +50,8 @@ column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, TryAccess, Build, C
 column!(PurposeColumn, "purpose", Purpose: Change, Revert, Publish);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
-column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, Stopped);
+column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, NeedsAnswer, Broken,
+    Stopped);
 column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable);
 
 /// The columns that say what a run does.
@@ -114,6 +115,13 @@ struct Based {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+struct Building {
+    base: Hashes,
+    start: Hashes,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Reviewed {
     base: Hashes,
     head: Hashes,
@@ -164,7 +172,11 @@ impl<'a> JobColumns<'a> {
             Job::TryChecks { checks } => json(Tried {
                 checks: checks.as_str().to_owned(),
             }),
-            Job::Build { base } | Job::Combine { base, .. } => json(Based { base: hashes(base) }),
+            Job::Build { base, start } => json(Building {
+                base: hashes(base),
+                start: hashes(start),
+            }),
+            Job::Combine { base, .. } => json(Based { base: hashes(base) }),
             Job::Check { change, checks } => json(Checked {
                 base: hashes(&change.base),
                 head: hashes(&change.head),
@@ -231,26 +243,26 @@ impl<'a> EndColumns<'a> {
             output: None,
             landed: None,
         };
-        match outcome {
-            Outcome::Passed(Output::Landed(commit)) => end.landed = Some(commit),
-            Outcome::Passed(Output::Checks(commit)) => {
+        let output = match outcome {
+            Outcome::Passed(output) | Outcome::NeedsAnswer(output) => output,
+            Outcome::Failed | Outcome::WrongCheck | Outcome::Broken(_) | Outcome::Stopped => {
+                return Ok(end);
+            }
+        };
+        match output {
+            Output::Nothing => {}
+            Output::Landed(commit) => end.landed = Some(commit),
+            Output::Checks(commit) => {
                 end.output = Some(json(Written {
                     commit: commit.as_str().to_owned(),
                 })?);
             }
-            Outcome::Passed(Output::Built(head)) => {
-                end.output = Some(json(Built { head: hashes(head) })?);
-            }
-            Outcome::Passed(Output::Map(map)) => {
+            Output::Built(head) => end.output = Some(json(Built { head: hashes(head) })?),
+            Output::Map(map) => {
                 end.output = Some(json(Found {
                     map: map.as_ref().map(text),
                 })?);
             }
-            Outcome::Passed(Output::Nothing)
-            | Outcome::Failed
-            | Outcome::WrongCheck
-            | Outcome::Broken(_)
-            | Outcome::Stopped => {}
         }
         Ok(end)
     }
@@ -304,9 +316,13 @@ impl Row {
                 checks: CommitHash::parse(&read::<Tried>(&self.input)?.checks)?,
             },
             JobColumn::TryAccess => Job::TryAccess,
-            JobColumn::Build => Job::Build {
-                base: commits(&read::<Based>(&self.input)?.base)?,
-            },
+            JobColumn::Build => {
+                let building: Building = read(&self.input)?;
+                Job::Build {
+                    base: commits(&building.base)?,
+                    start: commits(&building.start)?,
+                }
+            }
             JobColumn::Check => {
                 let checked: Checked = read(&self.input)?;
                 Job::Check {
@@ -357,10 +373,12 @@ fn outcome(
     job: JobColumn,
     outcome: Option<OutcomeColumn>,
     cause: Option<CauseColumn>,
-    output: Option<Value>,
+    left: Option<Value>,
     landed: Option<CommitColumn>,
 ) -> Read<Outcome> {
     Ok(match present(outcome)? {
+        OutcomeColumn::Passed => Outcome::Passed(output(job, left, landed)?),
+        OutcomeColumn::NeedsAnswer => Outcome::NeedsAnswer(output(job, left, landed)?),
         OutcomeColumn::Failed => Outcome::Failed,
         OutcomeColumn::WrongCheck => Outcome::WrongCheck,
         OutcomeColumn::Stopped => Outcome::Stopped,
@@ -370,24 +388,25 @@ fn outcome(
             CauseColumn::Refused => Cause::Refused,
             CauseColumn::Unusable => Cause::Unusable,
         }),
-        OutcomeColumn::Passed => Outcome::Passed(match job {
-            JobColumn::Plan
-            | JobColumn::TryChecks
-            | JobColumn::TryAccess
-            | JobColumn::Judge
-            | JobColumn::Review
-            | JobColumn::LiveCheck => Output::Nothing,
-            JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
-                &read::<Written>(&present(output)?)?.commit,
-            )?),
-            JobColumn::Build | JobColumn::Combine => {
-                Output::Built(commits(&read::<Built>(&present(output)?)?.head)?)
-            }
-            JobColumn::Check => {
-                Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
-            }
-            JobColumn::Land => Output::Landed(present(landed)?.into()),
-        }),
+    })
+}
+
+fn output(job: JobColumn, left: Option<Value>, landed: Option<CommitColumn>) -> Read<Output> {
+    Ok(match job {
+        JobColumn::Plan
+        | JobColumn::TryChecks
+        | JobColumn::TryAccess
+        | JobColumn::Judge
+        | JobColumn::Review
+        | JobColumn::LiveCheck => Output::Nothing,
+        JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
+            &read::<Written>(&present(left)?)?.commit,
+        )?),
+        JobColumn::Build | JobColumn::Combine => {
+            Output::Built(commits(&read::<Built>(&present(left)?)?.head)?)
+        }
+        JobColumn::Check => Output::Map(read::<Found>(&present(left)?)?.map.map(Version::new)),
+        JobColumn::Land => Output::Landed(present(landed)?.into()),
     })
 }
 

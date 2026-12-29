@@ -69,6 +69,10 @@ pub(crate) const fn lost(successor: Option<PersonId>) -> OwnerAccess {
     OwnerAccess::Lost { successor }
 }
 
+pub(crate) const fn needs_answer(run: &Run) -> bool {
+    matches!(run.status, Status::Ended(Outcome::NeedsAnswer(_)))
+}
+
 impl Factory {
     /// An issue with an approved goal and map change, in a product that is deployed.
     pub(crate) fn new(repos: &[&str]) -> Self {
@@ -157,7 +161,11 @@ impl Factory {
                 self.world.seen.insert(id, Seen::Running);
             }
             Step::MarkStarted(id) => self.set(id, Status::Started),
-            Step::End(id, outcome) => self.set(id, Status::Ended(outcome)),
+            Step::End(id, outcome) => {
+                // Its question is saved with it.
+                self.issue.undecided |= matches!(outcome, Outcome::NeedsAnswer(_));
+                self.set(id, Status::Ended(outcome));
+            }
             Step::Remove(id) => {
                 self.world.seen.remove(&id);
             }
@@ -188,6 +196,14 @@ impl Factory {
             status: Status::Asked,
             expires_at: Moment(1000),
         });
+    }
+
+    /// The owner answers the open question of a run.
+    pub(crate) fn answer(&mut self) {
+        let issue = &mut self.issue;
+        let asked = issue.runs.iter().filter(|run| needs_answer(run));
+        issue.retried.extend(asked.map(|run| run.id));
+        issue.undecided = false;
     }
 
     pub(crate) fn landings(&self) -> Vec<Landing> {
@@ -287,7 +303,7 @@ impl Factory {
             | Job::Review { .. }
             | Job::LiveCheck => Output::Nothing,
             Job::WriteChecks { .. } => Output::Checks(self.new_commit()),
-            Job::Build { base } | Job::Combine { base, .. } => Output::Built(
+            Job::Build { base, .. } | Job::Combine { base, .. } => Output::Built(
                 base.keys()
                     .map(|repo| (repo.clone(), self.new_commit()))
                     .collect(),

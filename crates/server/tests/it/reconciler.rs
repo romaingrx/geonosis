@@ -19,7 +19,7 @@ use tokio::{
 
 use crate::{
     outside::{Outside, PACE, Trouble},
-    work::{Work, commit, reason, repo, service},
+    work::{Work, commit, question, reason, repo, service},
 };
 
 /// Whether every issue is closed.
@@ -114,6 +114,43 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
     let started = i64::try_from(started.len()).unwrap();
     assert_eq!(work.number(RUNS).await, started);
     assert_eq!(work.number(NOT_PASSED).await, 0, "no work was lost");
+}
+
+#[sqlx::test]
+async fn nothing_runs_while_a_question_is_open(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let outside = Outside::new(Trouble::None);
+    until(&work, &outside, || !outside.world().pods.is_empty()).await;
+    let run = *outside.world().pods.keys().next().unwrap();
+    // The pod goes on for a moment after its hand-in.
+    work.hand_in(Caller::Run(run), run, question("Which operators?", None))
+        .await
+        .unwrap();
+    until(&work, &outside, || outside.world().pods.is_empty()).await;
+    for_a_moment(&work, &outside).await;
+    assert!(outside.world().pods.is_empty());
+    assert_eq!(work.number(RUNS).await, 1);
+
+    until_closed(&mut work, &outside).await;
+    assert_eq!(work.number(NOT_PASSED).await, 1, "only the one that asked");
+}
+
+#[sqlx::test]
+async fn one_build_starts_after_an_answer_wherever_core_stops(pool: PgPool) {
+    const BUILDS: &str = "select count(*) from run where job = 'build'";
+    let mut work = Work::new(pool).await;
+    work.question = Some(question("Which operators?", Some(50)));
+    let outside = Outside::new(Trouble::Stops);
+    until_closed(&mut work, &outside).await;
+    assert_eq!(work.number(BUILDS).await, 2, "one before and one after it");
+    let started = outside.world().started.clone();
+    let once: BTreeSet<_> = started.iter().collect();
+    assert_eq!(once.len(), started.len(), "no run starts twice");
+    assert_eq!(
+        work.number(RUNS).await,
+        i64::try_from(started.len()).unwrap()
+    );
+    assert_eq!(work.number(NOT_PASSED).await, 1, "only the one that asked");
 }
 
 #[sqlx::test]
