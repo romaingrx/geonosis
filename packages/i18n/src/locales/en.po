@@ -49,88 +49,88 @@ msgid "{ariaLabel}: {shown}"
 msgstr "{ariaLabel}: {shown}"
 
 #. placeholder {0}: change.question
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} answered {option}: {0}"
 msgstr "{author} answered {option}: {0}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} approved {approval}"
 msgstr "{author} approved {approval}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/asked.tsx
 msgid "{author} asked {person} to approve {approval}"
 msgstr "{author} asked {person} to approve {approval}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/asked.tsx
 msgid "{author} asked {person}: {question}"
 msgstr "{author} asked {person}: {question}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/run-asked.tsx
 msgid "{author} asked for {job}"
 msgstr "{author} asked for {job}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/reassigned.tsx
 msgid "{author} changed the owner: {from} → {to}"
 msgstr "{author} changed the owner: {from} → {to}"
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} changed the plan"
 msgstr "{author} changed the plan"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/dropped.tsx
 msgid "{author} closed the issue without a change: {from} → {to}"
 msgstr "{author} closed the issue without a change: {from} → {to}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/created.tsx
 msgid "{author} created the issue"
 msgstr "{author} created the issue"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/run-ended.tsx
 msgid "{author} ended {job}: {outcome}"
 msgstr "{author} ended {job}: {outcome}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/run-ended.tsx
 msgid "{author} ended {job}: {outcome}, {cause}"
 msgstr "{author} ended {job}: {outcome}, {cause}"
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} made an empty plan"
 msgstr "{author} made an empty plan"
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} made the plan"
 msgstr "{author} made the plan"
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} made the same plan again"
 msgstr "{author} made the same plan again"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/run-renewed.tsx
 msgid "{author} moved the end of {job}: {from} → {to}"
 msgstr "{author} moved the end of {job}: {from} → {to}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/advanced.tsx
 msgid "{author} moved the issue: {from} → {to}"
 msgstr "{author} moved the issue: {from} → {to}"
 
 #. placeholder {0}: change.question
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/question-reassigned.tsx
 msgid "{author} passed a question on: {from} → {to}: {0}"
 msgstr "{author} passed a question on: {from} → {to}: {0}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} refused {approval}"
 msgstr "{author} refused {approval}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/went-back.tsx
 msgid "{author} sent the issue back after a failure: {from} → {to}"
 msgstr "{author} sent the issue back after a failure: {from} → {to}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/went-back.tsx
 msgid "{author} sent the issue back: {from} → {to}"
 msgstr "{author} sent the issue back: {from} → {to}"
 
-#: ../../apps/web/src/features/issues/history/history-line.tsx
+#: ../../apps/web/src/features/issues/history/lines/run-started.tsx
 msgid "{author} started {job}"
 msgstr "{author} started {job}"
 
@@ -147,7 +147,7 @@ msgstr "{count, plural, one {# selected} other {# selected}}"
 msgid "{dayText}, {timeText}"
 msgstr "{dayText}, {timeText}"
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{from} uses {to}"
 msgstr "{from} uses {to}"
 
@@ -837,7 +837,7 @@ msgstr "no upper bound"
 msgid "No views match."
 msgstr "No views match."
 
-#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+#: ../../apps/web/src/features/issues/history/lines/planned.tsx
 #: ../ui/src/patterns/section/section-header.tsx
 msgid "None"
 msgstr "None"
