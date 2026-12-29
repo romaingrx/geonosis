@@ -1,6 +1,6 @@
 import { CodeBlock } from "@geonosis/ui/components/code";
 import { renderSuspending } from "@geonosis/ui/testing";
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { requestLanguage } from "../../src/lib/highlight";
@@ -91,7 +91,8 @@ describe("a highlighter that does not load", () => {
 			</>,
 		);
 
-		expect(await code.requestLanguage("const a", "ts")?.promise).toBeNull();
+		const load = code.requestLanguage("const a", "ts");
+		expect(await act(async () => await load?.promise)).toBeNull();
 		expect(document.body).toHaveTextContent("beforeconst a");
 		expect(colored(document.body)).toEqual([]);
 	});

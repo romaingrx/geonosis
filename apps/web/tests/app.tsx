@@ -18,8 +18,11 @@ interface OpenAppOptions {
 function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
 	const queryClient = createQueryClient();
 	if (!retry) {
-		const { queries } = queryClient.getDefaultOptions();
-		queryClient.setDefaultOptions({ queries: { ...queries, retry } });
+		const defaults = queryClient.getDefaultOptions();
+		queryClient.setDefaultOptions({
+			...defaults,
+			queries: { ...defaults.queries, retry },
+		});
 	}
 	// This runs after the app unmounts.
 	onTestFinished(() => queryClient.clear());

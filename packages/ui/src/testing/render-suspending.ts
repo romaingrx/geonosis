@@ -1,6 +1,5 @@
 import { act, type RenderResult, render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { vi } from "vitest";
 
 /**
  * Renders a component that loads a part of its code. React goes on with a
@@ -8,8 +7,5 @@ import { vi } from "vitest";
  * later, so look for it with `findBy` or `waitFor`.
  */
 export function renderSuspending(ui: ReactNode): Promise<RenderResult> {
-	return act(async () => {
-		await vi.dynamicImportSettled();
-		return render(ui);
-	});
+	return act(() => Promise.resolve(render(ui)));
 }
