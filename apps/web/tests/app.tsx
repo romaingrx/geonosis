@@ -1,0 +1,39 @@
+import { createClient } from "@geonosis/api/client";
+import { operations } from "@geonosis/api/contract";
+import { setupMswServer } from "@geonosis/api/testing/node";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { render } from "@testing-library/react";
+import { onTestFinished } from "vitest";
+import { App } from "../src/app";
+import { createQueryClient } from "../src/query-client";
+import { createAppRouter } from "../src/router";
+
+interface OpenAppOptions {
+	/** Send a failed request again, as the app does. A test that does not
+	 *  need it would only wait longer. */
+	retry?: boolean;
+}
+
+/** Opens the app of `main.tsx` at `path`. Only the network is not real. */
+function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
+	const queryClient = createQueryClient();
+	if (!retry) {
+		const { queries } = queryClient.getDefaultOptions();
+		queryClient.setDefaultOptions({ queries: { ...queries, retry } });
+	}
+	// This runs after the app unmounts.
+	onTestFinished(() => queryClient.clear());
+	const router = createAppRouter(
+		{
+			client: createClient({ baseUrl: "http://geonosis.test" }),
+			queryClient,
+		},
+		createMemoryHistory({ initialEntries: [path] }),
+	);
+	return { router, queryClient, ...render(<App router={router} />) };
+}
+
+/** Gives a test file the app and the server that answers it. */
+export function setupApp() {
+	return { server: setupMswServer({ operations }), openApp };
+}
