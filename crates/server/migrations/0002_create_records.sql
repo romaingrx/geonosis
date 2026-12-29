@@ -97,6 +97,9 @@ create table goal_edit (
 alter table goal add constraint a_goal_has_words
     foreign key (id, edit) references goal_edit (goal_id, edit);
 
+create trigger edits_only_rise before update of edit on goal
+    for each row when (new.edit <> old.edit + 1) execute function refuse_change();
+
 create trigger an_edit_is_final before update or delete or truncate on goal_edit
     for each statement execute function refuse_change();
 
@@ -274,10 +277,12 @@ create index runs_of_an_issue on run (issue_id, attempt);
 create unique index one_build_for_each_issue on run (issue_id) where job = 'build' and status <> 'ended';
 create unique index one_landing_for_each_repo on run (lower(repo)) where job = 'land' and status <> 'ended';
 
--- The history of an issue points to the report that holds its plan.
-create trigger a_report_is_final before delete or update of report on run
-    for each row when (old.report is not null) execute function refuse_change();
-create trigger reports_are_final before truncate on run
+-- The history points to what a run left, such as the plan of an issue in its report. The
+-- other columns can still be filled in after the end.
+create trigger a_result_is_final before delete or update of
+        status, outcome, cause, output, landed_commit, summary, report, ended_at on run
+    for each row when (old.status = 'ended') execute function refuse_change();
+create trigger results_are_final before truncate on run
     for each statement execute function refuse_change();
 
 create type decision_subject as enum ('goal', 'map_change', 'merge', 'access', 'question', 'pause', 'trust');
@@ -342,7 +347,7 @@ create unique index one_open_question_for_each_person
     on decision (asked_id, product, subject, version, issue_id, goal_id, run_id) nulls not distinct
     where answer is null;
 
-create trigger an_answer_is_final before delete or update of answer, reason on decision
+create trigger an_answer_is_final before update or delete on decision
     for each row when (old.answer is not null) execute function refuse_change();
 create trigger answers_are_final before truncate on decision
     for each statement execute function refuse_change();

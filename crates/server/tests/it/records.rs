@@ -403,7 +403,7 @@ async fn assert_refused(pool: &PgPool, changes: &[(&str, &'static str)]) {
 }
 
 /// Changes to the history, and to what it points to.
-const FINAL: [(&str, &str); 14] = [
+const FINAL: [(&str, &str); 17] = [
     ("the_history_is_final", "update event set type = 'other'"),
     ("the_history_is_final", "delete from event"),
     ("the_history_is_final", "truncate event"),
@@ -411,11 +411,14 @@ const FINAL: [(&str, &str); 14] = [
     ("an_edit_is_final", "delete from goal_edit"),
     ("an_edit_is_final", "truncate goal_edit cascade"),
     ("a_goal_has_words", "update goal set edit = 2"),
-    ("a_report_is_final", "update run set report = '{}'"),
-    ("a_report_is_final", "delete from run"),
-    ("reports_are_final", "truncate run cascade"),
+    ("edits_only_rise", "update goal set edit = 1"),
+    ("a_result_is_final", "update run set report = '{}'"),
+    ("a_result_is_final", "update run set outcome = 'passed'"),
+    ("a_result_is_final", "delete from run"),
+    ("results_are_final", "truncate run cascade"),
     ("an_answer_is_final", "update decision set answer = 'no'"),
     ("an_answer_is_final", "update decision set reason = 'Other'"),
+    ("an_answer_is_final", "update decision set version = '2'"),
     ("an_answer_is_final", "delete from decision"),
     ("answers_are_final", "truncate decision"),
 ];

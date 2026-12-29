@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use api::goals::{Criterion, GoalText};
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
 use serde_json::json;
 use server::goals::{EditNumber, Goal, GoalError, Goals, InvalidRevision, InvalidWords, Words};
 use sqlx::PgPool;
+use tokio::time::timeout;
 
 use crate::{
     history::facts,
@@ -199,6 +202,7 @@ async fn who_waits_for_an_edit_reads_the_new_words(pool: PgPool) {
         while work.number(waiting).await == 0 {}
         first.commit().await.unwrap();
     };
-    let (saved, ()) = tokio::join!(second, commit);
+    let both = async { tokio::join!(second, commit) };
+    let (saved, ()) = timeout(Duration::from_secs(10), both).await.unwrap();
     assert_eq!(saved.unwrap().edit, EditNumber::new(3));
 }
