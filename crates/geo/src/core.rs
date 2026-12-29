@@ -6,12 +6,13 @@ use api::{
     errors::ErrorBody,
     runs::{Assignment, HandIn},
 };
+use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use crate::{
-    patience::patiently,
+    patience::PATIENCE,
     token::{TokenError, TokenFile},
 };
 
@@ -84,11 +85,11 @@ impl Core {
         request: impl Fn(&str) -> RequestBuilder + Send + Sync,
     ) -> Result<Answer, CoreError> {
         let address = format!("{}/api/{path}", self.address);
-        patiently(CoreError::can_go_away, async || {
+        let call = async || {
             let token = self.token.read().await?;
             answer(request(&address).bearer_auth(token.as_str())).await
-        })
-        .await
+        };
+        call.retry(PATIENCE).when(CoreError::can_go_away).await
     }
 }
 

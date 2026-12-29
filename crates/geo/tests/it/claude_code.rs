@@ -1,10 +1,7 @@
 //! The driver, with a script in the place of Claude Code. Its lines are recorded from version
 //! 2.1.358, without the fields that nobody reads. The real one runs in the tests of the gateway.
 
-use std::{
-    error::Error as _, fs, os::unix::fs::PermissionsExt as _, path::PathBuf, process::Command,
-    time::Duration,
-};
+use std::{fs, os::unix::fs::PermissionsExt as _, path::PathBuf, process::Command, time::Duration};
 
 use geo::{
     harness::{
@@ -88,7 +85,7 @@ async fn reports_the_model_that_answered_and_the_cost() {
     let expected = Finished {
         ending: Ending::Answered("All done".to_owned()),
         model: Some("claude-answered".to_owned()),
-        cost_micro_usd: 368,
+        cost_micro_usd: Some(368),
     };
     assert_eq!(finished, expected);
     assert_eq!(pod.read("prompt"), "Fold constants");
@@ -116,15 +113,12 @@ async fn a_refusal_is_no_error_and_has_a_cost() {
         .await
         .unwrap();
     assert_eq!(finished.ending, Ending::Refused);
-    assert_eq!(finished.cost_micro_usd, 500_000);
+    assert_eq!(finished.cost_micro_usd, Some(500_000));
 }
 
 #[tokio::test]
 async fn an_end_without_a_result_is_an_error() {
-    let cause = |ended: Result<Finished, HarnessError>| {
-        let error = ended.unwrap_err();
-        error.source().unwrap().to_string()
-    };
+    let cause = |ended: Result<Finished, HarnessError>| ended.unwrap_err().to_string();
     let broken = Pod::new("broken").work(&[START, NOT_SIGNED_IN]).await;
     assert!(cause(broken).contains("401 no"));
     let cut_off = Pod::new("cut_off").work(&[START, MESSAGE]).await;

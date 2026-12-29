@@ -43,7 +43,7 @@ impl Harness for Script {
         Ok(Finished {
             ending: self.ending.clone(),
             model: Some("claude-answered".to_owned()),
-            cost_micro_usd: 12,
+            cost_micro_usd: Some(12),
         })
     }
 }
