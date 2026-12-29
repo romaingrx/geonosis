@@ -30,7 +30,9 @@ step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --document
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --document-private-items --all-features --locked --quiet
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
-step cargo deny --all-features --locked check
+# Unused dependencies, and files that no module names, such as a test that never runs.
+step cargo shear --locked --deny-warnings
+step cargo deny --all-features --locked check --deny unmatched-allow-build-script
 step infra/machine/gateway/test.sh
 step pnpm run check
 step scripts/check-licenses.sh
