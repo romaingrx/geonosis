@@ -49,8 +49,8 @@ refuse 'format!\(' 'A service writes no text. The type that the text is about do
 refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[@]}"
 refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
-mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./people/service.rs ! -path ./history/changes.rs)
-refuse 'by_core' 'Only the steps of core, and adding a person at the start, need no role. Ask with authorize().' "${others[@]}"
+mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./people/service.rs ! -path ./maps/service.rs ! -path ./history/changes.rs)
+refuse 'by_core' 'Only the steps of core, adding a person at the start, and the command that saves a map need no role. Ask with authorize().' "${others[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*')
 refuse '\b(enroll|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
 refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"

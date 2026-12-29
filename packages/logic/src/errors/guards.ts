@@ -15,6 +15,7 @@ const KINDS: Record<ErrorCode, ErrorKind> = {
 	goal_not_found: "not_found",
 	decision_not_found: "not_found",
 	run_not_found: "not_found",
+	map_not_found: "not_found",
 	not_allowed: "refused",
 	outdated: "refused",
 	already_claimed: "refused",

@@ -19,6 +19,11 @@ msgstr ""
 msgid "{0, plural, one {# active filter} other {# active filters}}"
 msgstr "{0, plural, one {# active filter} other {# active filters}}"
 
+#. placeholder {0}: runs.length
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "{0, plural, one {# run} other {# runs}}"
+msgstr "{0, plural, one {# run} other {# runs}}"
+
 #. placeholder {0}: Number(decimals)
 #: src/zod.ts
 msgid "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.} other {Enter a number with at most # decimals, such as 1234.56.}}"
@@ -147,7 +152,7 @@ msgstr "{count, plural, one {# selected} other {# selected}}"
 msgid "{dayText}, {timeText}"
 msgstr "{dayText}, {timeText}"
 
-#: ../../apps/web/src/features/issues/history/lines/planned.tsx
+#: ../../apps/web/src/features/maps/difference.ts
 msgid "{from} uses {to}"
 msgstr "{from} uses {to}"
 
@@ -183,6 +188,10 @@ msgstr "{minimum, plural, one {Enter at least # character.} other {Enter at leas
 #: ../../apps/web/src/features/issues/history/author-name.tsx
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} for <0>{0}</0>"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "{proven} of {total}"
+msgstr "{proven} of {total}"
 
 #: ../ui/src/value/truncated-labels.tsx
 msgid "{shown} +{overflow} more"
@@ -223,6 +232,14 @@ msgstr "Add a row below"
 msgid "after"
 msgstr "after"
 
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "After"
+msgstr "After"
+
+#: ../../apps/web/src/features/maps/product-map.tsx
+msgid "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
+msgstr "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
@@ -239,6 +256,10 @@ msgstr "Back to the list"
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 msgid "before"
 msgstr "before"
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "Before"
+msgstr "Before"
 
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 #: ../ui/src/data-table/filters/kinds/range.tsx
@@ -276,6 +297,14 @@ msgstr "Bulleted list"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Changed interface"
+msgstr "Changed interface"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Changed safeguard"
+msgstr "Changed safeguard"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Check"
 msgstr "Check"
@@ -291,6 +320,10 @@ msgstr "Check your input."
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Checklist"
 msgstr "Checklist"
+
+#: ../../apps/web/src/features/maps/product-map.tsx
+msgid "Choose a part to see what it does and promises."
+msgstr "Choose a part to see what it does and promises."
 
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
@@ -334,6 +367,10 @@ msgstr "Clear sort"
 msgid "Close"
 msgstr "Close"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Close the part"
+msgstr "Close the part"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Closed"
 msgstr "Closed"
@@ -345,6 +382,10 @@ msgstr "Code block"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Combine"
 msgstr "Combine"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Commit"
+msgstr "Commit"
 
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
@@ -366,6 +407,11 @@ msgstr "Copied."
 #: ../ui/src/components/copy-chip/copy-chip.tsx
 msgid "Copy {0}"
 msgstr "Copy {0}"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "Cost"
+msgstr "Cost"
 
 #: ../ui/src/lib/clipboard.ts
 msgid "Could not copy to clipboard."
@@ -417,6 +463,10 @@ msgctxt "date field pattern"
 msgid "dd"
 msgstr "dd"
 
+#: ../../apps/web/src/features/issues/change/decision-list.tsx
+msgid "Decisions"
+msgstr "Decisions"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Default"
 msgstr "Default"
@@ -437,6 +487,10 @@ msgstr "Delete the table"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Descending"
 msgstr "Descending"
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "Difference"
+msgstr "Difference"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard"
@@ -465,6 +519,10 @@ msgstr "Drag or click to expand"
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag to resize, click to collapse"
 msgstr "Drag to resize, click to collapse"
+
+#: ../../apps/web/src/features/maps/map-canvas.tsx
+msgid "Drawing of the map"
+msgstr "Drawing of the map"
 
 #: ../ui/src/components/format-menu/link-menu.tsx
 msgid "Edit the link"
@@ -547,6 +605,10 @@ msgstr "Focus"
 msgid "Format"
 msgstr "Format"
 
+#: ../../apps/web/src/features/maps/product-map.tsx
+msgid "From the commit <0/>, saved <1/>"
+msgstr "From the commit <0/>, saved <1/>"
+
 #: ../ui/src/commands/groups.ts
 msgid "General"
 msgstr "General"
@@ -555,6 +617,8 @@ msgstr "General"
 msgid "Go to"
 msgstr "Go to"
 
+#: ../../apps/web/src/features/issues/change/issue-change.tsx
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Goal"
 msgstr "Goal"
@@ -702,6 +766,7 @@ msgstr "Load more"
 
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
+#: ../../apps/web/src/routes/map.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"
@@ -718,7 +783,9 @@ msgstr "Loading…"
 msgid "Locked"
 msgstr "Locked"
 
+#: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/routes/map.tsx
 msgid "Map"
 msgstr "Map"
 
@@ -743,6 +810,10 @@ msgctxt "date field pattern"
 msgid "mm"
 msgstr "mm"
 
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "Model"
+msgstr "Model"
+
 #: ../ui/src/ui/breadcrumb.tsx
 msgid "More"
 msgstr "More"
@@ -750,6 +821,26 @@ msgstr "More"
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Move"
 msgstr "Move"
+
+#: ../../apps/web/src/features/maps/map-canvas.tsx
+msgid "New"
+msgstr "New"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "New library"
+msgstr "New library"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "New link"
+msgstr "New link"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "New or changed promise"
+msgstr "New or changed promise"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "New part"
+msgstr "New part"
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
@@ -767,6 +858,7 @@ msgstr "Next row"
 msgid "Next week"
 msgstr "Next week"
 
+#: ../../apps/web/src/features/issues/change/decision-list.tsx
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx
@@ -788,6 +880,14 @@ msgstr "No issues yet"
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
 msgstr "no lower bound"
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "No map of this product is saved, so only the change is drawn."
+msgstr "No map of this product is saved, so only the change is drawn."
+
+#: ../../apps/web/src/routes/map.tsx
+msgid "No map yet"
+msgstr "No map yet"
 
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "No matching column."
@@ -829,6 +929,10 @@ msgstr "No shortcuts available in the current context."
 msgid "No shortcuts match “{query}”."
 msgstr "No shortcuts match “{query}”."
 
+#: ../../apps/web/src/features/maps/part-facts.tsx
+msgid "No test guards it"
+msgstr "No test guards it"
+
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no upper bound"
 msgstr "no upper bound"
@@ -846,9 +950,25 @@ msgstr "None"
 msgid "Not a web address"
 msgstr "Not a web address"
 
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "Not in the plan"
+msgstr "Not in the plan"
+
+#: ../../apps/web/src/features/issues/change/cover-list.tsx
+msgid "Not proven"
+msgstr "Not proven"
+
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
 msgstr "Not saved"
+
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "Not started"
+msgstr "Not started"
+
+#: ../../apps/web/src/features/maps/part-facts.tsx
+msgid "Nothing"
+msgstr "Nothing"
 
 #: ../../apps/web/src/components/not-found.tsx
 msgid "Nothing is at this address."
@@ -892,7 +1012,13 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "or"
 
+#: ../../apps/web/src/features/maps/map-canvas.tsx
+msgid "Outside"
+msgstr "Outside"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Owner"
 msgstr "Owner"
 
@@ -903,6 +1029,10 @@ msgstr "Page {page} is empty ({total} {label})"
 #: ../../apps/web/src/components/not-found.tsx
 msgid "Page not found"
 msgstr "Page not found"
+
+#: ../../apps/web/src/features/maps/product-map.tsx
+msgid "Part"
+msgstr "Part"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Passed"
@@ -925,6 +1055,10 @@ msgstr "Pin"
 msgid "Plan"
 msgstr "Plan"
 
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "Planned, but not in the code"
+msgstr "Planned, but not in the code"
+
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
 msgstr "Previous page"
@@ -937,13 +1071,19 @@ msgstr "Previous row"
 msgid "Previous week"
 msgstr "Previous week"
 
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/routes/map.tsx
 msgid "Product"
 msgstr "Product"
 
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Progress"
 msgstr "Progress"
+
+#: ../../apps/web/src/features/maps/part-facts.tsx
+msgid "Promises"
+msgstr "Promises"
 
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Properties"
@@ -952,6 +1092,11 @@ msgstr "Properties"
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Prove"
 msgstr "Prove"
+
+#: ../../apps/web/src/features/issues/change/cover-list.tsx
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Proven"
+msgstr "Proven"
 
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
@@ -972,6 +1117,26 @@ msgstr "Reload the page to open this view."
 #: ../ui/src/components/format-menu/link-menu.tsx
 msgid "Remove the link"
 msgstr "Remove the link"
+
+#: ../../apps/web/src/features/maps/map-canvas.tsx
+msgid "Removed"
+msgstr "Removed"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Removed library"
+msgstr "Removed library"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Removed link"
+msgstr "Removed link"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Removed part"
+msgstr "Removed part"
+
+#: ../../apps/web/src/features/maps/difference.ts
+msgid "Removed promise"
+msgstr "Removed promise"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"
@@ -999,6 +1164,18 @@ msgstr "Right"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Rows per page"
 msgstr "Rows per page"
+
+#: ../../apps/web/src/routes/map.tsx
+msgid "Run “geonosis map save” in the repo of a product to show its map here."
+msgstr "Run “geonosis map save” in the repo of a product to show its map here."
+
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "Running"
+msgstr "Running"
+
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "Runs"
+msgstr "Runs"
 
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
@@ -1106,6 +1283,10 @@ msgstr "Show all in {label}"
 msgid "Show fewer fields"
 msgstr "Show fewer fields"
 
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "Show the map"
+msgstr "Show the map"
+
 #: ../ui/src/patterns/partial-list-note/partial-list-note.tsx
 msgid "Showing {shown} of {total}."
 msgstr "Showing {shown} of {total}."
@@ -1169,6 +1350,14 @@ msgstr "the access"
 msgid "the change of the map"
 msgstr "the change of the map"
 
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "The code does exactly what was planned."
+msgstr "The code does exactly what was planned."
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "The code does not do exactly what was planned."
+msgstr "The code does not do exactly what was planned."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the goal"
 msgstr "the goal"
@@ -1200,6 +1389,14 @@ msgstr "this column"
 #: src/zod.ts
 msgid "This field is required."
 msgstr "This field is required."
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "This is the plan. No code is proven yet."
+msgstr "This is the plan. No code is proven yet."
+
+#: ../../apps/web/src/features/issues/change/decision-list.tsx
+msgid "This page cannot send an answer yet."
+msgstr "This page cannot send an answer yet."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1262,6 +1459,14 @@ msgstr "Unsaved changes"
 msgid "Use them"
 msgstr "Use them"
 
+#: ../../apps/web/src/features/maps/part-facts.tsx
+msgid "Used by"
+msgstr "Used by"
+
+#: ../../apps/web/src/features/maps/part-facts.tsx
+msgid "Uses"
+msgstr "Uses"
+
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "View actions"
 msgstr "View actions"
@@ -1274,13 +1479,35 @@ msgstr "View settings"
 msgid "Views"
 msgstr "Views"
 
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Waits for"
 
+#. placeholder {0}: state.asked
+#: ../../apps/web/src/features/issues/change/decision-list.tsx
+msgid "Waits for {0}"
+msgstr "Waits for {0}"
+
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
 msgstr "We hit an unexpected problem."
+
+#: ../../apps/web/src/features/issues/change/run-list.tsx
+msgid "What it said"
+msgstr "What it said"
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "What moved on the map"
+msgstr "What moved on the map"
+
+#: ../../apps/web/src/features/issues/change/cover-list.tsx
+msgid "What must be true"
+msgstr "What must be true"
+
+#: ../../apps/web/src/features/issues/change/map-change.tsx
+msgid "What will move on the map"
+msgstr "What will move on the map"
 
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"
@@ -1294,6 +1521,7 @@ msgstr "Write checks"
 msgid "Wrong check"
 msgstr "Wrong check"
 
+#: ../../apps/web/src/features/issues/change/decision-list.tsx
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx

@@ -4,6 +4,41 @@ export type ClientOptions = {
     baseUrl: `${string}://openapi.json` | (string & {});
 };
 
+/**
+ * What does the work. Every name comes from a profile, so a new provider, model or
+ * harness changes no code here.
+ */
+export type Agent = {
+    effort: string | null;
+    harness: string;
+    model: string;
+    provider: string;
+    role: Role;
+};
+
+export type Answer = {
+    at: string;
+    by: Answerer;
+    /**
+     * One of the options.
+     */
+    option: string;
+    reason: string;
+};
+
+export type Answerer = {
+    kind: 'person';
+    login: string;
+} | {
+    kind: 'geo';
+    login: string;
+} | {
+    kind: 'run';
+    run: string;
+} | {
+    kind: 'core';
+};
+
 export type Author = {
     kind: 'person';
     name: string;
@@ -32,6 +67,71 @@ export const Cause = {
 export type Cause = typeof Cause[keyof typeof Cause];
 
 /**
+ * Everything about the change of one issue that a person needs to decide on it.
+ */
+export type ChangeDetails = {
+    /**
+     * What the issue has to make true.
+     */
+    covers: Array<Cover>;
+    /**
+     * Also those about its goal and its runs, from old to new.
+     */
+    decisions: Array<Decision>;
+    goal: ChangeGoal | null;
+    /**
+     * Empty when the shape of the product should stay the same.
+     */
+    planned_map: Array<MapDifference>;
+    proof: ChangeProof | null;
+    /**
+     * From old to new.
+     */
+    runs: Array<Run>;
+};
+
+/**
+ * The goal that a change serves.
+ */
+export type ChangeGoal = {
+    number: number;
+    outcome: string;
+    why: string;
+};
+
+/**
+ * What passed the hidden checks.
+ */
+export type ChangeProof = {
+    code: Array<RepoCommit>;
+    /**
+     * What the code really changes on the map.
+     */
+    map: Array<MapDifference>;
+};
+
+/**
+ * The full hash of a git commit.
+ */
+export type CommitHash = string;
+
+/**
+ * A criterion or a promise, in the words that it has now.
+ */
+export type Cover = {
+    /**
+     * How to see that it is true. None for a promise, which names its test on the map.
+     */
+    check: string | null;
+    id: string;
+    /**
+     * Whether the newest commits passed the hidden checks for this meaning.
+     */
+    is_proven: boolean;
+    text: string;
+};
+
+/**
  * One thing that an issue makes true.
  */
 export type Covered = {
@@ -42,6 +142,65 @@ export type Covered = {
     id: string;
     kind: 'promise';
     text: string;
+};
+
+/**
+ * A question for one person, or something that an agent decided alone.
+ */
+export type Decision = {
+    id: string;
+    /**
+     * `yes` and `no` for everything but a question.
+     */
+    options: Array<string>;
+    product: ProductName;
+    question: string;
+    state: DecisionState;
+    subject: DecisionSubject;
+    /**
+     * Names exactly what the answer covers, such as a commit.
+     */
+    version: string;
+};
+
+export type DecisionState = {
+    asked: string;
+    kind: 'open';
+} | {
+    answer: Answer;
+    /**
+     * None when nobody was asked, because an agent or core decided alone.
+     */
+    asked: string | null;
+    kind: 'answered';
+};
+
+/**
+ * What the decision is about. Goals and issues are named by their number.
+ */
+export type DecisionSubject = {
+    goal: number;
+    kind: 'goal';
+} | {
+    issue: number;
+    kind: 'map_change';
+} | {
+    issue: number;
+    kind: 'merge';
+} | {
+    kind: 'access';
+    run: string;
+} | {
+    issue: number | null;
+    kind: 'question';
+    /**
+     * The run that got nowhere. The answer lets its job try again.
+     */
+    run: string | null;
+} | {
+    kind: 'pause';
+} | {
+    kind: 'trust';
 };
 
 /**
@@ -68,6 +227,7 @@ export const ErrorCode = {
     GOAL_NOT_FOUND: 'goal_not_found',
     DECISION_NOT_FOUND: 'decision_not_found',
     RUN_NOT_FOUND: 'run_not_found',
+    MAP_NOT_FOUND: 'map_not_found',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
     ALREADY_CLAIMED: 'already_claimed',
@@ -274,6 +434,46 @@ export type MapDifference = {
     kind: 'safeguard_changed';
 };
 
+export type MapPart = {
+    /**
+     * Links to a part or a system that a person declared, because no code shows them.
+     */
+    calls: Array<string>;
+    id: string;
+    /**
+     * A login on the code host.
+     */
+    owner: string;
+    promises: Array<MapPromise>;
+    purpose: string;
+    /**
+     * Links to a part that the code shows.
+     */
+    uses: Array<string>;
+};
+
+export type MapPromise = {
+    /**
+     * The test that guards it. Without one, the promise is unguarded.
+     */
+    check: string | null;
+    id: string;
+    text: string;
+};
+
+export type MapShape = {
+    parts: Array<MapPart>;
+    /**
+     * What runs outside the code of the product.
+     */
+    systems: Array<MapSystem>;
+};
+
+export type MapSystem = {
+    id: string;
+    purpose: string;
+};
+
 export type NewIssue = {
     product: ProductName;
     /**
@@ -321,14 +521,111 @@ export type PageIssueEvent = {
 };
 
 /**
+ * One part of a list.
+ */
+export type PageProductMap = {
+    items: Array<ProductMap>;
+    /**
+     * The cursor of the next page. The last page has none.
+     */
+    next: string | null;
+};
+
+export type Place = {
+    kind: 'pod';
+} | {
+    kind: 'local';
+    login: string;
+} | {
+    kind: 'core';
+};
+
+/**
+ * The newest map that was saved for a product.
+ */
+export type ProductMap = {
+    /**
+     * The commit that it was read from.
+     */
+    commit: CommitHash;
+    product: ProductName;
+    saved_at: string;
+    shape: MapShape;
+};
+
+/**
  * The permanent name of a product: small letters, digits and single hyphens.
  */
 export type ProductName = string;
 
 /**
+ * One commit in one repo.
+ */
+export type RepoCommit = {
+    commit: CommitHash;
+    repo: RepoName;
+};
+
+/**
  * A repo on the code host, as `owner/name`.
  */
 export type RepoName = string;
+
+export const Role = {
+    PLANNER: 'planner',
+    CHECKER: 'checker',
+    BUILDER: 'builder',
+    REVIEWER: 'reviewer'
+} as const;
+
+export type Role = typeof Role[keyof typeof Role];
+
+/**
+ * One attempt at one step, done by a pod, a person's own machine or core.
+ */
+export type Run = {
+    agent: Agent | null;
+    /**
+     * In millionths of a US dollar.
+     */
+    cost_micro_usd: number | null;
+    created_at: string;
+    id: string;
+    issue: RunIssue | null;
+    job: Job;
+    /**
+     * Differs from the model of the agent when the provider answered with another one.
+     */
+    model_answered: string | null;
+    place: Place;
+    product: ProductName;
+    status: RunStatus;
+    /**
+     * What it did and why it failed. None until it ends, and until the issue is closed
+     * when it could tell something about the hidden checks.
+     */
+    summary: string | null;
+};
+
+export type RunIssue = {
+    /**
+     * Rises each time the issue goes back.
+     */
+    attempt: number;
+    number: number;
+};
+
+export const RunStatus = {
+    ASKED: 'asked',
+    STARTED: 'started',
+    PASSED: 'passed',
+    FAILED: 'failed',
+    WRONG_CHECK: 'wrong_check',
+    BROKEN: 'broken',
+    STOPPED: 'stopped'
+} as const;
+
+export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
 
 /**
  * The kind of a [`DecisionSubject`].
@@ -475,6 +772,35 @@ export type GetIssueResponses = {
 
 export type GetIssueResponse = GetIssueResponses[keyof GetIssueResponses];
 
+export type GetIssueChangeData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/issues/{number}/change';
+};
+
+export type GetIssueChangeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetIssueChangeError = GetIssueChangeErrors[keyof GetIssueChangeErrors];
+
+export type GetIssueChangeResponses = {
+    200: ChangeDetails;
+};
+
+export type GetIssueChangeResponse = GetIssueChangeResponses[keyof GetIssueChangeResponses];
+
 export type GetIssueHistoryData = {
     body?: never;
     path: {
@@ -512,3 +838,67 @@ export type GetIssueHistoryResponses = {
 };
 
 export type GetIssueHistoryResponse = GetIssueHistoryResponses[keyof GetIssueHistoryResponses];
+
+export type ListMapsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/maps';
+};
+
+export type ListMapsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListMapsError = ListMapsErrors[keyof ListMapsErrors];
+
+export type ListMapsResponses = {
+    200: PageProductMap;
+};
+
+export type ListMapsResponse = ListMapsResponses[keyof ListMapsResponses];
+
+export type GetMapData = {
+    body?: never;
+    path: {
+        product: ProductName;
+    };
+    query?: never;
+    url: '/api/maps/{product}';
+};
+
+export type GetMapErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetMapError = GetMapErrors[keyof GetMapErrors];
+
+export type GetMapResponses = {
+    200: ProductMap;
+};
+
+export type GetMapResponse = GetMapResponses[keyof GetMapResponses];

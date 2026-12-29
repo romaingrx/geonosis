@@ -16,6 +16,10 @@ export const catalog = defineCommands({
 				keys: [[NAV_PREFIX, "I"]],
 				group: COMMAND_GROUPS.Navigation,
 			},
+			goToMap: {
+				keys: [[NAV_PREFIX, "M"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
 		},
 	},
 	/** Hidden from the palette, because they act on the row under it. */
@@ -48,6 +52,17 @@ export const catalog = defineCommands({
 			back: {
 				keys: ["Escape"],
 				label: msg`Back to the list`,
+				group: COMMAND_GROUPS.Navigation,
+				hideFrom: ["palette"],
+			},
+		},
+	},
+	mapPart: {
+		extends: "global",
+		commands: {
+			close: {
+				keys: ["Escape"],
+				label: msg`Close the part`,
 				group: COMMAND_GROUPS.Navigation,
 				hideFrom: ["palette"],
 			},

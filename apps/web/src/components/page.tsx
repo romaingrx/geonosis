@@ -5,6 +5,7 @@ import {
 	BreadcrumbPage,
 	BreadcrumbSeparator,
 } from "@geonosis/ui/breadcrumb";
+import { Button } from "@geonosis/ui/button";
 import { CommandButton, PALETTE_COMMAND_ID } from "@geonosis/ui/commands";
 import { cn } from "@geonosis/ui/lib/utils";
 import { DetailTopBar } from "@geonosis/ui/patterns/detail-layout";
@@ -20,6 +21,8 @@ const WIDTH = {
 interface PageProps {
 	/** The text of the browser tab. */
 	title: string;
+	/** The list or the drawing that the page belongs to. */
+	root?: "issues" | "map";
 	place?: string;
 	width?: keyof typeof WIDTH;
 	children: ReactNode;
@@ -27,7 +30,13 @@ interface PageProps {
 
 /** The frame of every page. `index.html` has no title, because a browser shows
  *  only the first one. */
-export function Page({ title, place, width = "record", children }: PageProps) {
+export function Page({
+	title,
+	root = "issues",
+	place,
+	width = "record",
+	children,
+}: PageProps) {
 	const { t } = useLingui();
 	return (
 		<>
@@ -37,11 +46,17 @@ export function Page({ title, place, width = "record", children }: PageProps) {
 					breadcrumb={
 						<BreadcrumbList>
 							<BreadcrumbItem>
-								<BreadcrumbLink
-									render={<Link to="/issues" activeOptions={{ exact: true }} />}
-								>
-									{t`Issues`}
-								</BreadcrumbLink>
+								{root === "issues" ? (
+									<BreadcrumbLink
+										render={
+											<Link to="/issues" activeOptions={{ exact: true }} />
+										}
+									>
+										{t`Issues`}
+									</BreadcrumbLink>
+								) : (
+									<BreadcrumbPage>{t`Map`}</BreadcrumbPage>
+								)}
 							</BreadcrumbItem>
 							{place !== undefined && (
 								<>
@@ -54,6 +69,13 @@ export function Page({ title, place, width = "record", children }: PageProps) {
 						</BreadcrumbList>
 					}
 				>
+					<Button
+						variant="ghost"
+						size="sm"
+						render={<Link to={root === "issues" ? "/map" : "/issues"} />}
+					>
+						{root === "issues" ? t`Map` : t`Issues`}
+					</Button>
 					<CommandButton commandId={PALETTE_COMMAND_ID} size="icon-sm" />
 				</DetailTopBar>
 			</div>

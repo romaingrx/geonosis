@@ -1,6 +1,7 @@
 //! What people are asked, and what they answered.
 
 mod answers;
+mod details;
 mod questions;
 mod service;
 mod store;
@@ -18,6 +19,7 @@ use uuid::Uuid;
 
 pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
+    details::details,
     service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
 };

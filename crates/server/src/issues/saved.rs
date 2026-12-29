@@ -50,12 +50,12 @@ pub(crate) async fn lock(
 
     let issue = issues::Issue {
         state: row.state.into(),
-        attempt: count(row.attempt)?,
-        failures: count(row.failures)?,
-        returns: count(row.returns)?,
+        attempt: wire::count(row.attempt)?,
+        failures: wire::count(row.failures)?,
+        returns: wire::count(row.returns)?,
         owner,
         owner_access: owner_access(&mut *db, product, owner).await?,
-        covers: wire::covered(&covers(&row, goal.as_ref())),
+        covers: wire::covered(&covers(&row.covers, goal.as_ref())),
         repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
         map: issues::MapApproval {
@@ -109,15 +109,15 @@ async fn owner_access(
 
 /// The issue names its criteria, and the goal says what they mean now. So a new meaning
 /// makes the hidden checks outdated, and a criterion that is gone is not proven any more.
-fn covers(row: &Row, goal: Option<&Goal>) -> Vec<Covered> {
+pub(super) fn covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
     let now = |covered: &Covered| match covered {
         Covered::Promise { .. } => Some(covered.clone()),
         Covered::Criterion { id, .. } => Some(Covered::Criterion {
             id: id.clone(),
-            revision: goal?.revision(id)?,
+            revision: goal?.criterion(id)?.revision,
         }),
     };
-    row.covers.iter().filter_map(now).collect()
+    planned.iter().filter_map(now).collect()
 }
 
 fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
@@ -135,8 +135,4 @@ fn map_owners(row: &Row, owner: PersonId) -> Owners {
         Some(first) => Owners::new(*first, owners),
         None => Owners::new(owner, []),
     }
-}
-
-fn count(number: i32) -> sqlx::Result<u32> {
-    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
 }

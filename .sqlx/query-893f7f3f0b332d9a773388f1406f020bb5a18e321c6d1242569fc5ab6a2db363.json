@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select attempt, goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\"\n        from issue where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempt",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "attempt"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "goal: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "goal_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "covers: Json<Vec<Covered>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "covers"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "map_change: Json<Vec<MapDifference>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "map_change"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "893f7f3f0b332d9a773388f1406f020bb5a18e321c6d1242569fc5ab6a2db363"
+}

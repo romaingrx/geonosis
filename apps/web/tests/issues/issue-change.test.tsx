@@ -1,0 +1,206 @@
+import { operations } from "@geonosis/api/contract";
+import {
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+	handleGetMap,
+} from "@geonosis/api/msw";
+import { setupMswServer } from "@geonosis/api/testing/node";
+import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
+import type { MapDifference } from "@geonosis/logic/maps";
+import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { openApp } from "../open-app";
+import { NO_CHANGE } from "./no-change";
+
+const server = setupMswServer({ operations });
+
+const AT = "2026-12-29T10:00:00Z";
+const HEAD = "07d3d138e31274711e08c69b2a93ff632ed9cb4d";
+
+const PLANNED: MapDifference[] = [
+	{ kind: "part_added", part: "delivery" },
+	{ kind: "link_added", from: "checkout", to: "delivery" },
+];
+
+const MERGE: Decision = {
+	id: "01a2c1ba-0000-7000-8000-000000000001",
+	product: "shop",
+	subject: { kind: "merge", issue: 7 },
+	version: HEAD,
+	question: "Do you want to merge this?",
+	options: ["yes", "no"],
+	state: { kind: "open", asked: "ada" },
+};
+
+const GOAL: Decision = {
+	...MERGE,
+	id: "01a2c1ba-0000-7000-8000-000000000002",
+	subject: { kind: "goal", goal: 1 },
+	question: "Do you want this goal?",
+	state: {
+		kind: "answered",
+		asked: "ada",
+		answer: {
+			option: "yes",
+			reason: "Good",
+			by: { kind: "person", login: "ada" },
+			at: AT,
+		},
+	},
+};
+
+const RUN: Run = {
+	id: "01a2c1ba-0000-7000-8000-000000000003",
+	product: "shop",
+	issue: { number: 7, attempt: 1 },
+	job: "build",
+	place: { kind: "pod" },
+	status: "passed",
+	agent: null,
+	model_answered: null,
+	cost_micro_usd: 410_000,
+	summary: "Added the part delivery.",
+	created_at: AT,
+};
+
+const CHANGE: ChangeDetails = {
+	goal: { number: 1, outcome: "People see the date", why: "They cancel" },
+	covers: [
+		{ id: "date", text: "It shows a date", check: "Open it", is_proven: true },
+		{ id: "late", text: "It shows a delay", check: null, is_proven: false },
+	],
+	planned_map: PLANNED,
+	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
+	decisions: [GOAL, MERGE],
+	runs: [RUN],
+};
+
+async function openChange(change: Partial<ChangeDetails> = {}) {
+	server.use(handleGetIssueChange({ body: { ...CHANGE, ...change } }));
+	const app = openApp("/issues/7");
+	await screen.findByRole("heading", { name: "What must be true" });
+	return app;
+}
+
+const rows = (name: string) =>
+	within(screen.getByRole("list", { name })).getAllByRole("listitem");
+
+beforeEach(() => {
+	server.use(
+		handleGetIssue({
+			body: {
+				number: 7,
+				product: "shop",
+				title: "Show the date",
+				state: "ship",
+				owner: "ada",
+				goal: 1,
+			},
+		}),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
+		handleGetMap(() =>
+			HttpResponse.json(
+				{ code: "map_not_found", message: "there is no map of shop" },
+				{ status: 404 },
+			),
+		),
+	);
+});
+
+describe("the change on the page of an issue", () => {
+	it("shows why, what is proven and what waits for whom", async () => {
+		const { container } = await openChange();
+		expect(screen.getByText("They cancel")).toBeVisible();
+		expect(rows("What must be true").map((row) => row.textContent)).toEqual([
+			"It shows a dateOpen itProven",
+			"It shows a delayNot proven",
+		]);
+		const [open, answered] = rows("Decisions");
+		expect(open).toHaveTextContent("Do you want to merge this?Waits for ada");
+		expect(answered).toHaveTextContent("Yes: Good");
+		expect(screen.getByText("1 of 2")).toBeVisible();
+		expect(screen.getByText("$0.41")).toBeVisible();
+		await expectNoAxeViolations(container);
+	});
+
+	it("says that the code does what was planned", async () => {
+		await openChange();
+		expect(
+			screen.getByText("The code does exactly what was planned."),
+		).toBeVisible();
+		expect(await screen.findByText(/only the change is drawn/)).toBeVisible();
+	});
+
+	it("marks what the plan did not say and what the code left out", async () => {
+		const library: MapDifference = {
+			kind: "library_added",
+			part: "delivery",
+			library: "date-fns",
+		};
+		await openChange({
+			proof: {
+				code: [],
+				map: [{ kind: "part_added", part: "delivery" }, library],
+			},
+		});
+		expect(rows("What moved on the map").map((row) => row.textContent)).toEqual(
+			[
+				"deliveryNew part",
+				"delivery: date-fnsNot in the planNew library",
+				"checkout uses deliveryPlanned, but not in the codeNew link",
+			],
+		);
+	});
+
+	it("shows the plan until the code is proven", async () => {
+		await openChange({ proof: null });
+		expect(
+			screen.getByRole("heading", { name: "What will move on the map" }),
+		).toBeVisible();
+	});
+
+	it("shows the map before the change", async () => {
+		await openChange();
+		const drawing = await screen.findByRole("region", {
+			name: "Drawing of the map",
+		});
+		expect(drawing).toHaveTextContent("deliveryNew");
+		await userEvent.click(screen.getByRole("button", { name: "Before" }));
+		expect(drawing).not.toHaveTextContent("delivery");
+	});
+
+	it("shows what a run said", async () => {
+		await openChange();
+		await userEvent.click(screen.getByRole("button", { name: /Runs/ }));
+		await userEvent.click(
+			await screen.findByRole("button", { name: /Build: Passed/ }),
+		);
+		expect(screen.getByText("Added the part delivery.")).toBeVisible();
+	});
+
+	it("says that nothing is planned yet", async () => {
+		await openChange(NO_CHANGE);
+		expect(screen.getAllByText("None")).toHaveLength(3);
+	});
+
+	it("keeps the rest of the page when the change fails", async () => {
+		server.use(
+			handleGetIssueChange(() =>
+				HttpResponse.json(
+					{ code: "internal", message: "the server failed" },
+					{ status: 500 },
+				),
+			),
+		);
+		openApp("/issues/7");
+		await screen.findByRole("heading", { name: "Show the date" });
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		server.use(handleGetIssueChange({ body: CHANGE }));
+		await userEvent.click(retry);
+		expect(await screen.findByText("They cancel")).toBeVisible();
+	});
+});

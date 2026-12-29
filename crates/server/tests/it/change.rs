@@ -1,0 +1,261 @@
+//! What the page of an issue shows about its change.
+
+use api::{
+    changes::ChangeDetails,
+    errors::{ErrorBody, ErrorCode},
+    goals::GoalText,
+    maps::MapDifference,
+    runs::{Job as WireJob, RunStatus},
+};
+use axum::http::StatusCode;
+use kernel::{actors::Caller, issues::IssueState, runs::Job, steps::Step};
+use serde_json::{Value, json};
+use server::{
+    goals::{EditNumber, Goals, Words},
+    issues::Issues,
+};
+use sqlx::{
+    PgPool,
+    types::{Json, Uuid},
+};
+
+use crate::{
+    client::{enroll, get, get_as, member},
+    work::{REPO, Work, criterion, goal_text, reason, service},
+};
+
+fn path(work: &Work) -> String {
+    format!("/api/issues/{}/change", work.issue)
+}
+
+async fn change(work: &Work) -> ChangeDetails {
+    let (status, details) = get(&work.pool, &path(work)).await;
+    assert_eq!(status, StatusCode::OK);
+    details
+}
+
+async fn until(work: &mut Work, state: IssueState) {
+    work.run_until(|step| *step == Step::Advance(state)).await;
+}
+
+/// The summary of each run of this job.
+fn summaries(details: &ChangeDetails, job: WireJob) -> Vec<Option<&str>> {
+    let runs = details.runs.iter().filter(|run| run.job == job);
+    runs.map(|run| run.summary.as_deref()).collect()
+}
+
+#[sqlx::test]
+async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
+    let work = Work::new(pool.clone()).await;
+    let (_, details): (_, Value) = get(&pool, &path(&work)).await;
+    assert_eq!(
+        details,
+        json!({
+            "goal": null,
+            "covers": [],
+            "planned_map": [],
+            "proof": null,
+            "decisions": [],
+            "runs": [],
+        })
+    );
+}
+
+/// Written out, because the types and the contract would change together.
+#[sqlx::test]
+async fn a_change_has_these_names(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    let (_, details): (_, Value) = get(&pool, &path(&work)).await;
+    assert_eq!(
+        details["goal"],
+        json!({
+            "number": work.goal.get(),
+            "outcome": "Constants are folded",
+            "why": "Speed",
+        })
+    );
+    assert_eq!(
+        details["covers"],
+        json!([{"id": "folds", "text": "It folds", "check": "Run it", "is_proven": true}])
+    );
+    let head: String = sqlx::query_scalar(
+        "select input -> 'head' ->> $1 from run where job = 'check' order by id limit 1",
+    )
+    .bind(REPO)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        details["proof"],
+        json!({"code": [{"repo": REPO, "commit": head}], "map": []})
+    );
+
+    let run = &details["runs"][0];
+    let id: Uuid = sqlx::query_scalar("select id from run where job = 'plan'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        *run,
+        json!({
+            "id": id,
+            "product": "poggle",
+            "issue": {"number": work.issue.get(), "attempt": 1},
+            "job": "plan",
+            "place": {"kind": "pod"},
+            "status": "passed",
+            "agent": null,
+            "model_answered": "some-model",
+            "cost_micro_usd": 12,
+            "summary": "Done",
+            "created_at": run["created_at"],
+        })
+    );
+
+    let decision = &details["decisions"][0];
+    assert_eq!(
+        *decision,
+        json!({
+            "id": decision["id"],
+            "product": "poggle",
+            "subject": {"kind": "goal", "goal": work.goal.get()},
+            "version": decision["version"],
+            "question": decision["question"],
+            "options": ["yes", "no"],
+            "state": {
+                "kind": "answered",
+                "asked": "ada",
+                "answer": {
+                    "option": "yes",
+                    "reason": "Good",
+                    "by": {"kind": "person", "login": "ada"},
+                    "at": decision["state"]["answer"]["at"],
+                },
+            },
+        })
+    );
+}
+
+#[sqlx::test]
+async fn a_new_meaning_is_not_proven(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    let edit = async |read, criteria| {
+        let words = Words::parse(GoalText {
+            criteria,
+            ..goal_text()
+        });
+        goals.edit(work.goal, read, words.unwrap()).await.unwrap()
+    };
+
+    let edited = edit(EditNumber::FIRST, vec![criterion(1, "It folds them")]).await;
+    let details = change(&work).await;
+    assert_eq!(details.covers[0].text, "It folds them");
+    assert!(details.covers[0].is_proven);
+
+    let edited = edit(edited.edit, vec![criterion(3, "It folds all")]).await;
+    assert!(!change(&work).await.covers[0].is_proven);
+
+    let mut other = criterion(4, "It is fast");
+    other.id = "fast".to_owned();
+    edit(edited.edit, vec![other]).await;
+    assert_eq!(change(&work).await.covers, []);
+}
+
+#[sqlx::test]
+async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let link = |to: &str| {
+        vec![MapDifference::LinkAdded {
+            from: "web".to_owned(),
+            to: to.to_owned(),
+        }]
+    };
+    let check = work
+        .until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    sqlx::query("update issue set map_change = $1")
+        .bind(Json(link("pay")))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let before = change(&work).await;
+    assert_eq!((before.planned_map, before.proof), (link("pay"), None));
+
+    let mut found = serde_json::to_value(work.result(&work.jobs[&check].clone())).unwrap();
+    found["map"] = serde_json::to_value(link("bank")).unwrap();
+    let found = serde_json::from_value(found).unwrap();
+    work.hand_in(Caller::Run(check), check, found)
+        .await
+        .unwrap();
+    let after = change(&work).await;
+    assert_eq!(after.planned_map, link("pay"));
+    assert_eq!(after.proof.unwrap().map, link("bank"));
+}
+
+/// The words of these runs can tell a builder about the hidden checks.
+#[sqlx::test]
+async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    let details = change(&work).await;
+    assert_eq!(summaries(&details, WireJob::Build), [Some("Done")]);
+    for secret in [WireJob::WriteChecks, WireJob::TryChecks, WireJob::Check] {
+        assert_eq!(summaries(&details, secret), [None]);
+    }
+
+    until(&mut work, IssueState::Closed).await;
+    let closed = change(&work).await;
+    assert_eq!(summaries(&closed, WireJob::WriteChecks), [Some("Done")]);
+}
+
+#[sqlx::test]
+async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_help_is_asked().await;
+    let details = change(&work).await;
+    let runs: Vec<_> = details.runs.iter().map(|run| run.status).collect();
+    assert_eq!(runs, [RunStatus::Broken; 3]);
+    let last = serde_json::to_value(details.decisions.last().unwrap()).unwrap();
+    assert_eq!(last["state"], json!({"kind": "open", "asked": "ada"}));
+    assert_eq!(
+        last["subject"],
+        json!({
+            "kind": "question",
+            "issue": work.issue.get(),
+            "run": details.runs.last().unwrap().id,
+        })
+    );
+}
+
+#[sqlx::test]
+async fn a_dropped_issue_keeps_what_was_done(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Build).await;
+    let issues: Issues = service(&pool, Caller::Web(work.ada));
+    issues
+        .drop(&work.product, work.issue, &reason("Nobody wants it"))
+        .await
+        .unwrap();
+    let details = change(&work).await;
+    assert_eq!(details.covers.len(), 1);
+    assert_eq!(details.proof, None);
+    assert_eq!(details.runs[0].job, WireJob::Plan);
+}
+
+#[sqlx::test]
+async fn only_people_of_the_product_see_the_change(pool: PgPool) {
+    let work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    let (status, _): (_, ChangeDetails) = get_as(&pool, bob, &path(&work)).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let eve = enroll(&pool, "eve").await;
+    for path in [path(&work), "/api/issues/99/change".to_owned()] {
+        let (refused, error): (_, ErrorBody) = get_as(&pool, eve, &path).await;
+        assert_eq!(refused, StatusCode::NOT_FOUND);
+        assert_eq!(error.code, ErrorCode::IssueNotFound);
+    }
+}

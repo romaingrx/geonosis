@@ -90,7 +90,11 @@ impl Plan {
         for covered in &self.0.covers {
             match covered {
                 Covered::Criterion { id, revision } => {
-                    if goal.and_then(|goal| goal.revision(id)) != Some(*revision) {
+                    if goal
+                        .and_then(|goal| goal.criterion(id))
+                        .map(|one| one.revision)
+                        != Some(*revision)
+                    {
                         return Err(InvalidPlan::UnknownCriterion(id.clone()));
                     }
                 }

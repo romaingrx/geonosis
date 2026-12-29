@@ -4,6 +4,7 @@
 )]
 
 mod authorization;
+mod change;
 mod claims;
 mod client;
 mod columns;
@@ -26,5 +27,6 @@ mod reconciler;
 mod records;
 mod run_tokens;
 mod runs;
+mod saved_maps;
 mod steps;
 mod work;

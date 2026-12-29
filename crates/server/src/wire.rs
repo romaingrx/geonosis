@@ -3,7 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use api::{changes as changes_wire, commits::RepoCommit, issues as wire, runs as runs_wire};
+use api::{
+    changes as changes_wire,
+    commits::{CommitHash as WireCommit, RepoCommit},
+    issues as wire,
+    repos::RepoName,
+    runs as runs_wire,
+};
 use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
@@ -92,6 +98,21 @@ pub(crate) fn covers(covered: &BTreeSet<Covered>) -> Vec<changes_wire::Covered> 
                 changes_wire::Covered::Criterion { id, revision }
             }
             Covered::Promise { id, text } => changes_wire::Covered::Promise { id, text },
+        })
+        .collect()
+}
+
+/// A number that Postgres never lets go below zero.
+pub(crate) fn count(number: i32) -> sqlx::Result<u32> {
+    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
+}
+
+pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
+    commits
+        .iter()
+        .map(|(repo, commit)| RepoCommit {
+            repo: RepoName(repo.as_str().to_owned()),
+            commit: WireCommit(commit.as_str().to_owned()),
         })
         .collect()
 }

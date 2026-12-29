@@ -6,6 +6,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use kernel::commits::CommitHash;
+
 use super::MapError;
 
 /// The files of a repo, by their path from its root. They are data: reading them starts
@@ -54,6 +56,17 @@ impl Tree {
             files.insert(path, content);
         }
         Ok(Self(files))
+    }
+
+    /// The full name of the current commit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the folder has no commit.
+    pub fn head(root: &Path) -> Result<CommitHash, MapError> {
+        let name = run(git(root).args(["rev-parse", "--verify", "HEAD^{commit}"]))?;
+        CommitHash::parse(String::from_utf8_lossy(&name).trim())
+            .map_err(|_error| MapError::GitAnswer)
     }
 
     /// The files of a commit.

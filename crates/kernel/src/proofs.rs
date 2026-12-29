@@ -7,8 +7,18 @@ use alloc::{
 use crate::{
     approvals::Version,
     criteria::{Covered, unproven},
-    runs::{Cause, Outcome, Output},
+    ids::RunId,
+    repos::Change,
+    runs::{Cause, Intent, Job, Outcome, Output, Purpose, Run},
 };
+
+/// The hidden checks that passed on a change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Proof<'runs> {
+    pub run: RunId,
+    pub change: &'runs Change,
+    pub covers: &'runs BTreeSet<Covered>,
+}
 
 /// What the hidden checks did before anything was built.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -109,6 +119,63 @@ pub fn check_outcome(
     } else {
         Outcome::Passed(Output::Map(map))
     }
+}
+
+/// What this attempt has proven. `runs` are those of the issue, from old to new.
+///
+/// Before a landing, only checks that are newer than every other commit count. Afterwards it
+/// is the run that let the first part land, because it saw the whole change.
+#[must_use]
+pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
+    let of_attempt = || runs.iter().filter(|run| run.attempt == Some(attempt));
+    let is_reverted = of_attempt().any(|run| {
+        matches!(
+            run.job,
+            Job::Combine {
+                intent: Intent::Revert { .. },
+                ..
+            }
+        )
+    });
+    if is_reverted {
+        return None;
+    }
+    let landed = of_attempt().find_map(|run| {
+        if let Job::Land(landing) = &run.job
+            && landing.purpose == Purpose::Change
+            && run.output().is_some()
+        {
+            Some(landing.proof)
+        } else {
+            None
+        }
+    });
+    let run = match landed {
+        Some(proof) => of_attempt().find(|run| run.id == proof),
+        None => of_attempt().rfind(|run| {
+            matches!(
+                run.job,
+                Job::Build { .. } | Job::Combine { .. } | Job::Check { .. }
+            )
+        }),
+    }?;
+    let (Job::Check { change, checks }, Some(_)) = (&run.job, run.output()) else {
+        return None;
+    };
+    let covers = runs.iter().rev().find_map(|other| {
+        if let Job::WriteChecks { covers, .. } = &other.job
+            && other.checks() == Some(checks)
+        {
+            Some(covers)
+        } else {
+            None
+        }
+    })?;
+    Some(Proof {
+        run: run.id,
+        change,
+        covers,
+    })
 }
 
 impl Trial {

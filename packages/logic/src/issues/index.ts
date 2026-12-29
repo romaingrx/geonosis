@@ -1,18 +1,22 @@
 export type {
 	Author,
 	Cause,
+	ChangeDetails,
 	Covered,
+	Decision,
 	Issue,
 	IssueChange,
 	IssueEvent,
 	IssuePlan,
 	IssueState,
 	Job,
-	MapDifference,
 	Outcome,
+	Run,
+	RunStatus,
 	Topic,
 } from "@geonosis/api/types";
 export {
+	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
