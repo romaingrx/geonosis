@@ -9,7 +9,7 @@ use kernel::{
     actors::Caller,
     approvals::Version,
     authorization::{Action, Denied, Resource},
-    ids::{DecisionId, PersonId, RunId},
+    ids::{DecisionId, RunId},
     products::ProductName,
     runs::Job,
     steps::Step,
@@ -28,18 +28,10 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::time::{Duration, timeout};
 
 use crate::{
-    client::{ada, enroll, get, get_as, json_post, key, member, send},
+    client::{ada, enroll, get, get_as, json_post, key, lose_access, member, send},
     limits::until_a_query_waits,
     work::{Work, built, goal_text, reason, service},
 };
-
-async fn leave(pool: &PgPool, person: PersonId) {
-    sqlx::query("delete from member where person_id = $1")
-        .bind(key(person))
-        .execute(pool)
-        .await
-        .unwrap();
-}
 
 #[sqlx::test]
 async fn a_role_taken_away_while_the_change_waited_does_not_count(pool: PgPool) {
@@ -56,7 +48,7 @@ async fn a_role_taken_away_while_the_change_waited_does_not_count(pool: PgPool) 
         tokio::spawn(async move { issues.drop(&product, issue, &reason("No use")).await });
     until_a_query_waits(&pool).await;
     // A change that asked before it waited would hold the role.
-    let left = timeout(Duration::from_secs(10), leave(&pool, bob)).await;
+    let left = timeout(Duration::from_secs(10), lose_access(&pool, bob)).await;
     left.unwrap();
     other.commit().await.unwrap();
 
@@ -258,7 +250,7 @@ async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
     let bob = member(&pool, "bob").await;
     work.give_to(bob).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
-    leave(&pool, bob).await;
+    lose_access(&pool, bob).await;
     let result = work.hand_in(Caller::Run(run), run, work.planned()).await;
     assert!(matches!(result, Err(HandInError::NotFound)), "{result:?}");
     people::make_admin(&pool, bob).await.unwrap();

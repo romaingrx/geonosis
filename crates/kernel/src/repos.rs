@@ -39,10 +39,20 @@ impl Repo {
 pub type Commits = BTreeMap<Repo, CommitHash>;
 
 /// The commits to land, and the main branches that they were built on.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Change {
     pub base: Commits,
     pub head: Commits,
+}
+
+/// The commits that a run puts on top of the newest main.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Combination {
+    Add(Change),
+    /// Everything that came between the base and the head.
+    TakeOut(Change),
+    /// The hidden checks, from the repo of the checks.
+    Publish(CommitHash),
 }
 
 impl Change {

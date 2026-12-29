@@ -70,8 +70,8 @@ msgid "{author} asked for {job}"
 msgstr "{author} a demandé l’étape {job}"
 
 #: ../../apps/web/src/features/issues/history/history-line.tsx
-msgid "{author} asked: {question}"
-msgstr "{author} a demandé : {question}"
+msgid "{author} changed the owner: {from} → {to}"
+msgstr "{author} a changé le responsable : {from} → {to}"
 
 #: ../../apps/web/src/features/issues/history/plan-changes.tsx
 msgid "{author} changed the plan"
@@ -112,6 +112,11 @@ msgstr "{author} a déplacé la fin de l’étape {job} : {from} → {to}"
 #: ../../apps/web/src/features/issues/history/history-line.tsx
 msgid "{author} moved the issue: {from} → {to}"
 msgstr "{author} a fait avancer l’issue : {from} → {to}"
+
+#. placeholder {0}: change.question
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} passed a question on: {from} → {to}: {0}"
+msgstr "{author} a transmis une question : {from} → {to} : {0}"
 
 #: ../../apps/web/src/features/issues/history/history-line.tsx
 msgid "{author} refused {approval}"

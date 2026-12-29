@@ -1,5 +1,6 @@
 use kernel::{
     authorization::{Action, Denied, Resource},
+    ids::PersonId,
     issues::{IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -121,6 +122,15 @@ impl Saved {
     ) -> sqlx::Result<Entry> {
         changed(store::advance(db, self.id, self.issue.state, to).await?)?;
         self.entry(&IssueFact::advanced(self.issue.state, to))
+    }
+
+    pub(crate) async fn give_to(
+        &self,
+        db: &mut PgConnection,
+        person: PersonId,
+    ) -> sqlx::Result<Entry> {
+        changed(store::give_to(db, self.id, self.issue.owner, person).await?)?;
+        self.entry(&IssueFact::reassigned(self.issue.owner, person))
     }
 
     /// Begins the next attempt.

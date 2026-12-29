@@ -18,6 +18,7 @@ use crate::{
     keys::Key as _,
     numbers::IssueNumber,
     pages::Slice,
+    people,
     runs::{self, RunFact},
     wire::run_job,
 };
@@ -35,11 +36,18 @@ enum About {
     Decision(DecisionId),
 }
 
+enum Fact {
+    Issue(IssueFact),
+    Run(RunId, Job, RunFact),
+    Decision(DecisionId, DecisionFact),
+}
+
 /// What the facts about an issue name.
 struct Named {
     plans: BTreeMap<Uuid, IssuePlan>,
     decisions: BTreeMap<DecisionId, Words>,
     drop_reason: Option<String>,
+    people: BTreeMap<Uuid, String>,
 }
 
 impl Issues {
@@ -56,26 +64,35 @@ impl Issues {
             .await?
             .ok_or(IssueError::NotFound(number))?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
-        let named = Named {
-            plans: runs::plans_of_issue(&mut *db, issue.id).await?,
-            decisions: decisions::of_issue(&mut *db, issue.id).await?,
-            drop_reason: store::drop_reason(&mut *db, issue.id).await?,
-        };
+        let decisions = decisions::of_issue(&mut *db, issue.id).await?;
         let subjects = subjects(
             issue.number,
             runs.iter().map(|run| (run.id, run_job(&run.job))),
-            named.decisions.keys().copied(),
+            decisions.keys().copied(),
         );
         let wanted: Vec<_> = subjects.keys().cloned().collect();
-        history::page(&mut *db, &wanted, slice)
+        let page = history::page(&mut *db, &wanted, slice)
             .await?
             .into_iter()
             .map(|past| {
                 let about = subjects.get(&past.subject).copied();
+                let fact = about.ok_or_else(missing)?.fact(&past)?;
+                Ok((past, fact))
+            })
+            .collect::<sqlx::Result<Vec<_>>>()?;
+        let people: Vec<_> = page.iter().flat_map(|(_, fact)| fact.people()).collect();
+        let named = Named {
+            plans: runs::plans_of_issue(&mut *db, issue.id).await?,
+            decisions,
+            drop_reason: store::drop_reason(&mut *db, issue.id).await?,
+            people: people::names(&mut *db, &people).await?,
+        };
+        page.into_iter()
+            .map(|(past, fact)| {
                 Ok(Happened {
                     seq: past.seq,
                     event: IssueEvent {
-                        change: named.change(about.ok_or_else(missing)?, &past)?,
+                        change: named.change(&fact)?,
                         id: past.id,
                         at: past.at,
                         by: past.by,
@@ -100,12 +117,32 @@ fn subjects(
         .collect()
 }
 
+impl About {
+    fn fact(self, past: &Past) -> sqlx::Result<Fact> {
+        Ok(match self {
+            Self::Issue => Fact::Issue(past.fact::<IssueNumber>()?),
+            Self::Run(run, job) => Fact::Run(run, job, past.fact::<RunId>()?),
+            Self::Decision(decision) => Fact::Decision(decision, past.fact::<DecisionId>()?),
+        })
+    }
+}
+
+impl Fact {
+    fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Issue(fact) => fact.people(),
+            Self::Run(..) => Vec::new(),
+            Self::Decision(_, fact) => fact.people(),
+        }
+    }
+}
+
 impl Named {
-    fn change(&self, about: About, past: &Past) -> sqlx::Result<IssueChange> {
-        match about {
-            About::Issue => self.of_issue(&past.fact::<IssueNumber>()?),
-            About::Run(run, job) => Ok(of_run(run, job, &past.fact::<RunId>()?)),
-            About::Decision(decision) => self.of_decision(decision, &past.fact::<DecisionId>()?),
+    fn change(&self, fact: &Fact) -> sqlx::Result<IssueChange> {
+        match fact {
+            Fact::Issue(fact) => self.of_issue(fact),
+            Fact::Run(run, job, fact) => Ok(of_run(*run, *job, fact)),
+            Fact::Decision(decision, fact) => self.of_decision(*decision, fact),
         }
     }
 
@@ -121,6 +158,10 @@ impl Named {
                 to: state.to,
                 failed: *failed,
             },
+            IssueFact::Reassigned { owner } => IssueChange::Reassigned {
+                from: self.person(owner.from)?,
+                to: self.person(owner.to)?,
+            },
             IssueFact::Dropped { state } => IssueChange::Dropped {
                 from: state.from,
                 reason: self.drop_reason.clone().ok_or_else(missing)?,
@@ -132,6 +173,10 @@ impl Named {
         })
     }
 
+    fn person(&self, id: Uuid) -> sqlx::Result<String> {
+        self.people.get(&id).cloned().ok_or_else(missing)
+    }
+
     fn plan(&self, run: Uuid) -> sqlx::Result<IssuePlan> {
         self.plans.get(&run).cloned().ok_or_else(missing)
     }
@@ -140,11 +185,17 @@ impl Named {
         let words = self.decisions.get(&id).ok_or_else(missing)?;
         let (decision, question) = (id.uuid(), words.question.clone());
         Ok(match fact {
-            DecisionFact::Asked { subject } => IssueChange::Asked {
+            DecisionFact::Asked { subject, person } => IssueChange::Asked {
                 decision,
                 topic: *subject,
                 question,
-                person: words.person.clone(),
+                person: self.person(*person)?,
+            },
+            DecisionFact::Reassigned { asked } => IssueChange::QuestionReassigned {
+                decision,
+                question,
+                from: self.person(asked.from)?,
+                to: self.person(asked.to)?,
             },
             DecisionFact::Answered { subject } => {
                 let (option, reason) = words.answer.clone().ok_or_else(missing)?;

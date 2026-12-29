@@ -5,7 +5,7 @@ mod store;
 use kernel::{
     actors::Caller,
     authorization::{Denied, Principal},
-    ids::AppId,
+    ids::{AppId, PersonId},
     products::ProductName,
 };
 use sqlx::PgConnection;
@@ -29,6 +29,15 @@ impl AuthorizeError {
             Self::Database(error) => error.into(),
         }
     }
+}
+
+/// Holds the role in the same way as [`load_principal`].
+pub(crate) async fn has_role(
+    db: &mut PgConnection,
+    person: PersonId,
+    product: &ProductName,
+) -> sqlx::Result<bool> {
+    Ok(store::hold_role(db, person, product).await?.is_some())
 }
 
 /// Holds the role until the transaction ends, so nobody can take it away before.

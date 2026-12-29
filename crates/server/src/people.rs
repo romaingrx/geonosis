@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use self::service::{EnrollError, enroll, make_admin};
+pub(crate) use self::store::names;
 use crate::{
     history::{FromTo, Subject},
     keys::Key as _,

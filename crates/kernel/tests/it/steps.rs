@@ -4,13 +4,13 @@ use kernel::{
     approvals::{Answer, Answered},
     gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, IssueState},
-    repos::Change,
+    issues::{Builder, IssueState, OwnerAccess},
+    repos::{Change, Combination, Commits},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
     steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
 };
 
-use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version, yes};
+use crate::factory::{ADA, BOB, Factory, commit, criterion, lost, repo, version, yes};
 
 const fn is_back(step: &Step) -> bool {
     matches!(step, Step::Back { .. })
@@ -74,9 +74,10 @@ fn nothing_starts_twice_when_core_stops_after_any_step() {
             break;
         }
         // Core started the run and stopped before it saved anything.
-        if let Step::Launch(id) = step {
+        if let Step::Launch(launch) = &step {
+            let run = launch.run();
             factory.carry_out(step);
-            assert_eq!(factory.next(), Step::MarkStarted(id));
+            assert_eq!(factory.next(), Step::MarkStarted(run));
         } else {
             factory.carry_out(step);
         }
@@ -380,6 +381,19 @@ fn a_no_sends_the_change_back_and_is_not_asked_again() {
 }
 
 #[test]
+fn a_run_with_nothing_to_combine_counts_as_broken() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.save(Job::Combine {
+        intent: Intent::Change,
+        base: factory.world.main.commits.clone(),
+    });
+    assert_eq!(
+        factory.next(),
+        Step::End(RunId::new(1), Outcome::Broken(Cause::Unusable))
+    );
+}
+
+#[test]
 fn on_hold_only_live_checks_and_reverts_start() {
     let landing = |purpose| {
         Job::Land(Landing {
@@ -401,9 +415,8 @@ fn on_hold_only_live_checks_and_reverts_start() {
         factory.issue.paused = true;
         factory.next()
     };
-    let launched = Step::Launch(RunId::new(1));
     for job in [Job::LiveCheck, combine(Intent::Revert { because })] {
-        assert_eq!(start(job), launched);
+        assert!(matches!(start(job), Step::Launch(_)));
     }
     assert!(landing(Purpose::Revert).runs_while_held());
     let change = Change {
@@ -640,4 +653,119 @@ fn nobody_approves_a_change_that_came_out_again() {
     factory.issue.owner = PersonId::new(3);
     factory.run_until(is_back);
     assert_eq!(factory.asked.len(), asked);
+}
+
+#[test]
+fn an_owner_without_access_loses_the_issue_and_only_their_own_runs() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| matches!(step, Step::MarkStarted(_)));
+    factory.issue.owner_access = lost(Some(BOB));
+    factory.issue.undecided = true;
+    let run = factory.issue.runs[0].id;
+    let stop = Step::End(run, Outcome::Stopped);
+    for (place, next) in [
+        (Place::Pod, stop.clone()),
+        (Place::Local(ADA), stop),
+        (Place::Local(BOB), Step::GiveTo(BOB)),
+    ] {
+        factory.issue.runs[0].place = place;
+        assert_eq!(factory.next(), next);
+    }
+    factory.issue.state = IssueState::Closed;
+    assert_ne!(factory.next(), Step::GiveTo(BOB));
+}
+
+#[test]
+fn a_landing_on_its_way_goes_on_for_the_next_owner() {
+    let mut factory = with_saved_landing();
+    factory.issue.owner_access = lost(Some(BOB));
+    assert_eq!(factory.next(), Step::GiveTo(BOB));
+}
+
+#[test]
+fn nobody_claims_an_issue_that_waits_for_its_next_owner() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Plan);
+    factory.issue.state = IssueState::Build;
+    claim(&factory.issue, &factory.world.main).unwrap();
+    factory.issue.owner_access = lost(Some(BOB));
+    let claimed = claim(&factory.issue, &factory.world.main);
+    assert_eq!(claimed, Err(NotClaimed::OnHold));
+}
+
+#[test]
+fn without_an_owner_only_core_goes_on_with_a_revert() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    factory.issue.owner_access = lost(None);
+    assert_eq!(factory.next(), Step::Wait);
+
+    factory.issue.owner_access = OwnerAccess::Kept;
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| matches!(step, Step::Start(Job::Combine { .. })));
+    factory.issue.owner_access = lost(None);
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+}
+
+#[test]
+fn a_combination_names_the_commits_that_it_needs() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    let built = factory.issue.built().unwrap();
+    let add = factory.issue.combination(Intent::Change);
+    assert_eq!(add, Some(Combination::Add(built.clone())));
+
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    let issue = &factory.issue;
+    let publish = issue.combination(Intent::Publish);
+    let checks = issue.hidden_checks().unwrap().clone();
+    assert_eq!(publish, Some(Combination::Publish(checks)));
+
+    let because = RunId::new(1);
+    let take_out = issue.combination(Intent::Revert { because });
+    assert_eq!(take_out, Some(Combination::TakeOut(built)));
+    let is_reverted = |step: &Step| matches!(step, Step::Back { .. });
+    factory.run_until(is_reverted);
+    let after = factory.issue.combination(Intent::Revert { because });
+    assert_eq!(after, Some(Combination::TakeOut(Change::default())));
+}
+
+#[test]
+fn a_combination_leaves_out_what_landed_already() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    let lands = |purpose, name| {
+        move |step: &Step| {
+            matches!(step, Step::Start(Job::Land(landing))
+                if landing.purpose == purpose && landing.repo == repo(name))
+        }
+    };
+    let only = |change: &Change, name| Change {
+        base: Commits::from([(repo(name), change.base[&repo(name)].clone())]),
+        head: Commits::from([(repo(name), change.head[&repo(name)].clone())]),
+    };
+    let revert = Intent::Revert {
+        because: RunId::new(1),
+    };
+    factory.run_until(lands(Purpose::Change, "web"));
+    let built = factory.issue.built().unwrap();
+    let web = Combination::Add(only(&built, "web"));
+    assert_eq!(factory.issue.combination(Intent::Change), Some(web));
+    let api = Combination::TakeOut(only(&built, "api"));
+    assert_eq!(factory.issue.combination(revert), Some(api.clone()));
+
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    let both = Combination::TakeOut(Change {
+        base: built.base,
+        head: factory.world.main.commits.clone(),
+    });
+    assert_eq!(factory.issue.combination(revert), Some(both));
+    factory.run_until(lands(Purpose::Revert, "api"));
+    assert_eq!(factory.issue.combination(revert), Some(api));
 }

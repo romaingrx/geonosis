@@ -8,15 +8,23 @@ mod store;
 use std::fmt;
 
 use api::decisions::Topic;
-use kernel::{approvals::Version, ids::DecisionId, reasons::Reason};
+use kernel::{
+    approvals::Version,
+    ids::{DecisionId, PersonId},
+    reasons::Reason,
+};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
-    service::{answers, ask},
+    service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
 };
-use crate::{history::Subject, keys::Key as _};
+use crate::{
+    history::{FromTo, Subject},
+    keys::Key as _,
+};
 
 /// One of the options of a question.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
@@ -64,9 +72,28 @@ impl fmt::Display for Choice {
 #[serde(tag = "type", content = "data")]
 pub enum DecisionFact {
     #[serde(rename = "decision.asked")]
-    Asked { subject: Topic },
+    Asked { subject: Topic, person: Uuid },
+    /// The question now waits for somebody else.
+    #[serde(rename = "decision.reassigned")]
+    Reassigned { asked: FromTo<Uuid> },
     #[serde(rename = "decision.answered")]
     Answered { subject: Topic },
+}
+
+impl DecisionFact {
+    fn reassigned(from: PersonId, to: PersonId) -> Self {
+        Self::Reassigned {
+            asked: FromTo::ids(from, to),
+        }
+    }
+
+    pub(crate) fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Asked { person, .. } => vec![*person],
+            Self::Reassigned { asked } => vec![asked.from, asked.to],
+            Self::Answered { .. } => Vec::new(),
+        }
+    }
 }
 
 impl Subject for DecisionId {

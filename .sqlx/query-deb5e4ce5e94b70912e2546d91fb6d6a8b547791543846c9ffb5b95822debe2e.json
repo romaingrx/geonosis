@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select decision.id as \"id: KeyColumn\", question, name as \"person?\",\n            answer as \"answer: Choice\", reason\n        from decision left join actor on actor.id = asked_id\n        where issue_id = $1 or run_id in (select id from run where issue_id = $1)",
+  "query": "select decision.id as \"id: KeyColumn\", question, answer as \"answer: Choice\", reason\n        from decision\n        where issue_id = $1 or run_id in (select id from run where issue_id = $1)",
   "describe": {
     "columns": [
       {
@@ -27,17 +27,6 @@
       },
       {
         "ordinal": 2,
-        "name": "person?",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "actor",
-            "name": "name"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
         "name": "answer: Choice",
         "type_info": "Text",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "reason",
         "type_info": "Text",
         "origin": {
@@ -68,9 +57,8 @@
       false,
       false,
       true,
-      true,
       true
     ]
   },
-  "hash": "38376e58fb9b4d9d50dc9d2dc0e391fc94e32e53f3b6f3cd18ec80bb1f5d1148"
+  "hash": "deb5e4ce5e94b70912e2546d91fb6d6a8b547791543846c9ffb5b95822debe2e"
 }

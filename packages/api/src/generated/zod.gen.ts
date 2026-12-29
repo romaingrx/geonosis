@@ -225,6 +225,11 @@ export const zIssueChange = z.union([
         to: zIssueState
     }),
     z.object({
+        from: z.string(),
+        kind: z.enum(['reassigned']),
+        to: z.string()
+    }),
+    z.object({
         from: zIssueState,
         kind: z.enum(['dropped']),
         reason: z.string()
@@ -261,9 +266,16 @@ export const zIssueChange = z.union([
     z.object({
         decision: z.uuid(),
         kind: z.enum(['asked']),
-        person: z.string().nullable(),
+        person: z.string(),
         question: z.string(),
         topic: zTopic
+    }),
+    z.object({
+        decision: z.uuid(),
+        from: z.string(),
+        kind: z.enum(['question_reassigned']),
+        question: z.string(),
+        to: z.string()
     }),
     z.object({
         decision: z.uuid(),

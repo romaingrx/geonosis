@@ -7,21 +7,22 @@ use kernel::{
     actors::Caller,
     gates::Gap,
     ids::{PersonId, RunId},
-    issues::{Builder, Issue, IssueState},
+    issues::{Builder, Issue, IssueState, OwnerAccess},
     repos::{Change, Repo},
     runs::{
         Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
     },
-    steps::{Question, Seen, Step, World, claim, next_step},
+    steps::{Launch, Question, Seen, Step, World, claim, next_step},
 };
 use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
 
-use crate::factory::{ADA, BOB, Factory};
+use crate::factory::{ADA, BOB, Factory, lost};
 
 const LOST_CLAIM: &str = "a worker that lost its claim writes nothing";
 const CHECKED_COMMIT: &str = "only a commit that passed its checks lands";
 const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
 const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
+const NO_STRANGER: &str = "core starts nothing for an owner without access";
 const LANDS_ONCE: &str = "nothing lands twice";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
@@ -58,7 +59,7 @@ enum Core {
     Idle,
     /// The world can change before core uses what it saw.
     Looked(World),
-    Sending(RunId),
+    Sending(Launch),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +73,8 @@ enum Event {
     /// A worker, a pod or the code host is done. A worker can say so again and again.
     Finish(RunId),
     Resume,
+    /// Somebody gives the owner their access back.
+    OwnerReturns,
     Trouble(Trouble),
 }
 
@@ -84,6 +87,8 @@ enum Trouble {
     /// Another issue lands.
     MainMoves(Repo),
     Pause,
+    /// The owner of the issue loses access to the product. This person takes over.
+    OwnerLeaves(Option<PersonId>),
 }
 
 impl Model for Orders {
@@ -113,7 +118,8 @@ impl Model for Orders {
             Core::Sending(_) => events.extend([Event::Send, Event::Restart]),
         }
         if claim(issue, &world.main).is_ok() {
-            // To swap the two workers changes nothing, so Ada goes first.
+            // To swap the two workers changes nothing until Ada, who owns the issue, loses it.
+            // A claim of somebody else is still tried then, after a lost one.
             let workers = if issue.runs.iter().any(is_local) {
                 &[ADA, BOB][..]
             } else {
@@ -124,6 +130,9 @@ impl Model for Orders {
         events.extend(state.at_work().map(|run| Event::Finish(run.id)));
         if issue.paused {
             events.push(Event::Resume);
+        }
+        if issue.owner_access == lost(None) {
+            events.push(Event::OwnerReturns);
         }
         if state.troubles > 0 && issue.state != IssueState::Closed {
             events.extend(state.possible_troubles().map(Event::Trouble));
@@ -141,6 +150,7 @@ impl Model for Orders {
             Event::Claim(person) => state.claim(person),
             Event::Finish(id) => return state.finish(&self.rules, id, None),
             Event::Resume => issue.paused = false,
+            Event::OwnerReturns => issue.owner_access = OwnerAccess::Kept,
             Event::Trouble(trouble) => {
                 state.troubles = state.troubles.saturating_sub(1);
                 match trouble {
@@ -151,6 +161,7 @@ impl Model for Orders {
                     Trouble::ClaimsExpire => state.factory.world.now = state.later(),
                     Trouble::MainMoves(repo) => state.factory.move_main(repo),
                     Trouble::Pause => issue.paused = true,
+                    Trouble::OwnerLeaves(next) => issue.owner_access = lost(next),
                 }
             }
         }
@@ -174,6 +185,12 @@ impl Model for Orders {
             }),
             Property::<Self>::always(CHECKED_EVERY_MAIN, |model, state| {
                 state.sends_what_was_checked(&model.rules)
+            }),
+            Property::<Self>::always(NO_STRANGER, |model, state| {
+                state.factory.issue.owner_access == OwnerAccess::Kept
+                    || state
+                        .next_job(&model.rules)
+                        .is_none_or(|job| job.place() == Place::Core && job.runs_while_held())
             }),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
             Property::<Self>::always("one worker builds at a time", |_, state| {
@@ -211,6 +228,9 @@ impl Model for Orders {
                 "an issue closes after main moved under a landing",
                 |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
             ),
+            Property::<Self>::sometimes("an issue closes for its new owner", |_, state| {
+                state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
+            }),
             Property::<Self>::sometimes("an issue closes after a revert", |_, state| {
                 state.closed_after(|run| {
                     landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
@@ -227,13 +247,14 @@ impl State {
         };
         match (rules.next_step)(&self.factory.issue, &world) {
             Step::Wait => {}
-            Step::Launch(id) => self.core = Core::Sending(id),
+            Step::Launch(launch) => self.core = Core::Sending(launch),
             Step::Ask(Question::Help(gap)) => self.help(&gap),
             step @ (Step::Start(_)
             | Step::MarkStarted(_)
             | Step::End(..)
             | Step::Remove(_)
             | Step::Ask(Question::Approve(_))
+            | Step::GiveTo(_)
             | Step::Advance(_)
             | Step::Back { .. }) => self.factory.carry_out(step),
         }
@@ -241,10 +262,10 @@ impl State {
 
     /// The name of a pod or a landing comes from its run, so a second one does not start.
     fn send(&mut self) {
-        if let Core::Sending(id) = mem::replace(&mut self.core, Core::Idle)
-            && !self.factory.world.seen.contains_key(&id)
+        if let Core::Sending(launch) = mem::replace(&mut self.core, Core::Idle)
+            && !self.factory.world.seen.contains_key(&launch.run())
         {
-            self.factory.carry_out(Step::Launch(id));
+            self.factory.carry_out(Step::Launch(launch));
         }
     }
 
@@ -321,6 +342,12 @@ impl State {
             .chain(has_claim.then_some(Trouble::ClaimsExpire))
             .chain(issue.repos.iter().cloned().map(Trouble::MainMoves))
             .chain((!issue.paused).then_some(Trouble::Pause))
+            .chain(
+                [None, Some(BOB)]
+                    .into_iter()
+                    .filter(|_| issue.owner == ADA && issue.owner_access == OwnerAccess::Kept)
+                    .map(Trouble::OwnerLeaves),
+            )
     }
 
     /// The runs that moved main, from old to new, as the code host knows them.
@@ -383,13 +410,12 @@ impl State {
         let Core::Looked(world) = &self.core else {
             return true;
         };
-        let Step::Launch(id) = (rules.next_step)(&self.factory.issue, world) else {
+        let Step::Launch(Launch::Land { landing, .. }) =
+            (rules.next_step)(&self.factory.issue, world)
+        else {
             return true;
         };
-        let run = self.factory.issue.run(id);
-        run.and_then(landing).is_none_or(|landing| {
-            self.has_check(landing, |change| change.base == world.main.commits)
-        })
+        self.has_check(&landing, |change| change.base == world.main.commits)
     }
 
     fn nothing_lands_twice(&self) -> bool {
@@ -415,20 +441,27 @@ impl State {
         (rules.next_step)(&self.factory.issue, &self.factory.world)
     }
 
-    fn starts_nothing_new(&self, rules: &Rules) -> bool {
-        let step = self.next_step(rules);
-        let job = match &step {
+    /// The job that core starts next, inside or outside.
+    fn next_job(&self, rules: &Rules) -> Option<Job> {
+        match self.next_step(rules) {
             Step::Start(job) => Some(job),
-            Step::Launch(id) => self.factory.issue.run(*id).map(|run| &run.job),
+            Step::Launch(launch) => {
+                let run = self.factory.issue.run(launch.run());
+                run.map(|run| run.job.clone())
+            }
             Step::Wait
             | Step::MarkStarted(_)
             | Step::End(..)
             | Step::Remove(_)
             | Step::Ask(_)
+            | Step::GiveTo(_)
             | Step::Advance(_)
             | Step::Back { .. } => None,
-        };
-        job.is_none_or(|job| match job {
+        }
+    }
+
+    fn starts_nothing_new(&self, rules: &Rules) -> bool {
+        self.next_job(rules).is_none_or(|job| match job {
             Job::LiveCheck => true,
             Job::Combine { intent, .. } => intent.purpose() == Purpose::Revert,
             Job::Land(landing) => landing.purpose == Purpose::Revert,
@@ -447,6 +480,7 @@ impl State {
         let Factory { issue, world, .. } = &self.factory;
         issue.state != IssueState::Closed
             && !issue.paused
+            && issue.owner_access != lost(None)
             && !self.at_work().any(Run::is_open)
             && self.next_step(rules) == Step::Wait
             && claim(issue, &world.main).is_err()
@@ -521,6 +555,22 @@ fn a_lost_claim_that_still_writes_is_found() {
         }
     };
     finds(Rules { hand_in, ..KERNEL }, LOST_CLAIM);
+}
+
+#[test]
+fn work_for_an_owner_without_access_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        issue.owner_access = OwnerAccess::Kept;
+        next_step(&issue, world)
+    };
+    finds(
+        Rules {
+            next_step,
+            ..KERNEL
+        },
+        NO_STRANGER,
+    );
 }
 
 #[test]
