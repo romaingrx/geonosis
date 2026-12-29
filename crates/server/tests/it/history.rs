@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use kernel::{
-    actors::{Actor, By},
+    actors::Caller,
+    authorization::{Action, Resource},
     ids::{AppId, DecisionId, RunId},
     products::ProductName,
 };
@@ -61,7 +62,7 @@ async fn subjects_after(pool: &PgPool, seq: i64) -> Vec<(i64, String)> {
 #[sqlx::test]
 async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: PgPool) {
     let receive = async || {
-        let change = Change::begin(&pool, By::CORE).await.unwrap();
+        let change = Change::by_core(&pool).await.unwrap();
         let recorded = change.receive("github", merged(Some("ada"))).unwrap();
         let recorded = recorded.and(moved(1)).and(moved(2));
         recorded.save().await.unwrap()
@@ -108,26 +109,30 @@ async fn the_history_names_one_actor(pool: PgPool) {
     .fetch_one(&pool)
     .await
     .unwrap();
-    let agent = By::For {
-        app: AppId::GEO,
-        person,
-    };
     let behind = Some(key(person));
-    for (by, saved) in [
-        (By::Own(Actor::Person(person)), (behind, None, None)),
-        (agent, (Some(geo), behind, None)),
+    let of_run = Caller::Run(RunId::new(run.as_u128()));
+    let product = ProductName::parse("poggle").unwrap();
+    for (caller, action, saved) in [
         (
-            By::Run(RunId::new(run.as_u128())),
-            (Some(core), behind, Some(run)),
+            Caller::Web(person),
+            Action::WriteIssue,
+            (behind, None, None),
         ),
-        (By::CORE, (Some(core), None, None)),
+        (
+            Caller::Geo(person),
+            Action::WriteIssue,
+            (Some(geo), behind, None),
+        ),
+        (of_run, Action::HandInRun, (Some(core), behind, Some(run))),
     ] {
-        let change = Change::begin(&pool, by).await.unwrap();
-        change.record(moved(1)).save().await.unwrap();
+        let change = Change::begin(&pool, caller).await.unwrap();
+        let change = change.authorize(action, Resource::product(&product)).await;
+        change.unwrap().record(moved(1)).save().await.unwrap();
         assert_eq!(newest(&pool).await, saved);
     }
-    let unknown = Change::begin(&pool, By::Run(RunId::new(7))).await.unwrap();
-    unknown.record(moved(1)).save().await.unwrap_err();
+    let change = Change::by_core(&pool).await.unwrap();
+    change.record(moved(1)).save().await.unwrap();
+    assert_eq!(newest(&pool).await, (Some(core), None, None));
 }
 
 #[sqlx::test]
@@ -135,7 +140,7 @@ async fn an_account_outside_is_no_actor(pool: PgPool) {
     ada(&pool).await;
     let actors = "select count(*) from actor";
     let before: i64 = sqlx::query_scalar(actors).fetch_one(&pool).await.unwrap();
-    let change = Change::begin(&pool, By::CORE).await.unwrap();
+    let change = Change::by_core(&pool).await.unwrap();
     let recorded = change.receive("github", merged(Some("ada"))).unwrap();
     recorded.save().await.unwrap();
     assert_eq!(newest(&pool).await, (None, None, None));
@@ -145,7 +150,7 @@ async fn an_account_outside_is_no_actor(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_source_without_accounts_can_be_saved(pool: PgPool) {
-    let change = Change::begin(&pool, By::CORE).await.unwrap();
+    let change = Change::by_core(&pool).await.unwrap();
     let recorded = change.receive("clock", merged(None)).unwrap();
     assert_eq!(recorded.save().await.unwrap(), Saved::Now);
     let outside: String = sqlx::query_scalar("select outside from event")
@@ -164,7 +169,7 @@ async fn a_reader_never_misses_a_change_that_ended_late(pool: PgPool) {
         let pool = pool.clone();
         writers.spawn(async move {
             for number in 0..EACH {
-                let change = Change::begin(&pool, By::CORE).await.unwrap();
+                let change = Change::by_core(&pool).await.unwrap();
                 let entry = moved(writer.wrapping_mul(EACH).wrapping_add(number));
                 change.record(entry).save().await.unwrap();
             }

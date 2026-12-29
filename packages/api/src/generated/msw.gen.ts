@@ -71,7 +71,7 @@ export type HandleCreateIssueResponse = {
 /**
  * Handler for the `POST /api/issues` operation.
  */
-export function handleCreateIssue(response?: HandleCreateIssueResponse | HttpResponseResolver<never, CreateIssueData['body'], CreateIssueResponses[201] | CreateIssueErrors[400] | CreateIssueErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+export function handleCreateIssue(response?: HandleCreateIssueResponse | HttpResponseResolver<never, CreateIssueData['body'], CreateIssueResponses[201] | CreateIssueErrors[400] | CreateIssueErrors[403] | CreateIssueErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
     return http.post<never, CreateIssueData['body']>(`${options?.baseUrl ?? '*'}/api/issues`, info => {
         if (typeof response === 'function') {
             return response(info);

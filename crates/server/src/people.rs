@@ -49,6 +49,21 @@ pub async fn enroll(pool: &PgPool, login: &Login) -> Result<PersonId, EnrollErro
     Ok(timeout(CONNECT_LIMIT, find_or_save(pool, login)).await??)
 }
 
+/// Lets this person see and do everything that a person may.
+///
+/// # Errors
+///
+/// Returns an error when the database fails or does not answer in time.
+pub async fn make_admin(pool: &PgPool, person: PersonId) -> Result<(), EnrollError> {
+    let made = sqlx::query!(
+        "update person set is_admin = true where id = $1",
+        person.uuid(),
+    )
+    .execute(pool);
+    timeout(CONNECT_LIMIT, made).await??;
+    Ok(())
+}
+
 async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
     let mut transaction = pool.begin().await?;
     let new = sqlx::query_scalar!(

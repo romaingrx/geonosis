@@ -1,4 +1,7 @@
-use kernel::products::ProductName;
+use kernel::{
+    authorization::{Action, Denied, Resource},
+    products::ProductName,
+};
 use thiserror::Error;
 
 use super::{EditNumber, Goal, InvalidRevision, Words, store};
@@ -14,8 +17,8 @@ pub enum GoalError {
     NotFound(GoalNumber),
     #[error(transparent)]
     InvalidRevision(#[from] InvalidRevision),
-    #[error("a run cannot change a goal")]
-    NotAllowed,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
     #[error("the goal changed after you read it")]
     Outdated,
     #[error("the database failed: {0}")]
@@ -33,12 +36,16 @@ impl Goals {
     ///
     /// # Errors
     ///
-    /// Returns an error when the caller is a run or a revision is wrong.
+    /// Returns an error when the caller may not write goals here or a revision is wrong.
     pub async fn create(&self, product: &ProductName, words: &Words) -> Result<Goal, GoalError> {
-        let owner = self.0.caller().person().ok_or(GoalError::NotAllowed)?;
         EditNumber::FIRST.check(&[], &words.text().criteria, false)?;
 
-        let mut change = self.0.begin().await?;
+        let change = self.0.begin().await?;
+        let mut change = change
+            .authorize(Action::WriteGoal, Resource::product(product))
+            .await
+            .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
+        let owner = change.person();
         let goal = store::insert(change.connection(), product, owner, words).await?;
         change.record(goal.created()?).save().await?;
         Ok(goal)
@@ -57,14 +64,15 @@ impl Goals {
         read: EditNumber,
         words: Words,
     ) -> Result<Goal, GoalError> {
-        let caller = self.0.caller();
-        caller.person().ok_or(GoalError::NotAllowed)?;
-        let may_reword = caller.answers().is_ok();
-
         let mut change = self.0.begin().await?;
         let old = store::lock(change.connection(), number)
             .await?
             .ok_or(GoalError::NotFound(number))?;
+        let mut change = change
+            .authorize(Action::WriteGoal, Resource::product(&old.product))
+            .await
+            .map_err(|error| error.or_hidden(GoalError::NotFound(number)))?;
+        let may_reword = change.require(Action::RewordGoal).is_ok();
         if read != old.edit {
             return Err(GoalError::Outdated);
         }

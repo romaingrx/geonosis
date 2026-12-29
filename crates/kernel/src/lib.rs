@@ -7,6 +7,7 @@ extern crate alloc;
 
 pub mod actors;
 pub mod approvals;
+pub mod authorization;
 pub mod commits;
 pub mod criteria;
 pub mod gates;

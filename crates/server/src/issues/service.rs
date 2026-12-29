@@ -1,5 +1,5 @@
 use kernel::{
-    actors::CannotAnswer,
+    authorization::{Action, Denied, Resource},
     issues::{IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -30,7 +30,7 @@ pub enum DropError {
     #[error("issue {0} does not exist in this product")]
     NotFound(IssueNumber),
     #[error(transparent)]
-    NotAllowed(#[from] CannotAnswer),
+    NotAllowed(#[from] Denied),
     #[error("a part of this issue is on main or on its way there, or it is closed")]
     TooLate,
     #[error("the database failed: {0}")]
@@ -41,8 +41,8 @@ pub enum DropError {
 pub(crate) enum IssueError {
     #[error("issue {0} does not exist")]
     NotFound(IssueNumber),
-    #[error("a run cannot own an issue")]
-    NoOwner,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -55,13 +55,13 @@ impl From<Context> for Issues {
 
 impl Issues {
     pub(crate) async fn get(&self, number: IssueNumber) -> Result<Issue, IssueError> {
-        store::find(self.0.pool(), number)
+        store::find(self.0.pool(), self.0.reader()?, number)
             .await?
             .ok_or(IssueError::NotFound(number))
     }
 
     pub(crate) async fn list(&self, slice: &Slice<IssueNumber>) -> Result<Vec<Issue>, IssueError> {
-        Ok(store::list(self.0.pool(), slice).await?)
+        Ok(store::list(self.0.pool(), self.0.reader()?, slice).await?)
     }
 
     /// Whoever creates an issue owns it, so somebody always answers its questions.
@@ -70,8 +70,12 @@ impl Issues {
         product: &ProductName,
         title: &Title,
     ) -> Result<Issue, IssueError> {
-        let owner = self.0.caller().person().ok_or(IssueError::NoOwner)?;
-        let mut change = self.0.begin().await?;
+        let change = self.0.begin().await?;
+        let mut change = change
+            .authorize(Action::WriteIssue, Resource::product(product))
+            .await
+            .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
+        let owner = change.person();
         let issue = store::insert(change.connection(), product, title, owner).await?;
         change.record(issue.created()?).save().await?;
         Ok(issue)
@@ -81,23 +85,25 @@ impl Issues {
     ///
     /// # Errors
     ///
-    /// Returns an error when an agent could have asked for it, or when it is too late.
+    /// Returns an error when the caller may not drop it, or when it is too late.
     pub async fn drop(
         &self,
         product: &Product,
         number: IssueNumber,
         reason: &Reason,
     ) -> Result<(), DropError> {
-        self.0.caller().answers()?;
         let mut change = self.0.begin().await?;
-        let db = change.connection();
-        let saved = lock(db, product, number)
+        let saved = lock(change.connection(), product, number)
             .await?
             .ok_or(DropError::NotFound(number))?;
+        let mut change = change
+            .authorize(Action::DropIssue, Resource::issue(&product.name, saved.id))
+            .await
+            .map_err(|error| error.or_hidden(DropError::NotFound(number)))?;
         if !steps::can_be_dropped(&saved.issue) {
             return Err(DropError::TooLate);
         }
-        changed(store::drop(db, saved.id, reason).await?)?;
+        changed(store::drop(change.connection(), saved.id, reason).await?)?;
         change.record(saved.entry(&Dropped)?).save().await?;
         Ok(())
     }

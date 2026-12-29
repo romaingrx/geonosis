@@ -1,5 +1,6 @@
 use kernel::{
     actors::Caller,
+    authorization::Denied,
     ids::{AppId, PersonId, RunId},
     products::ProductName,
     runs::{Cause, Job, Moment, NotAccepted, Outcome},
@@ -14,7 +15,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
 use crate::{
-    client::{enroll, key},
+    client::{enroll, key, member},
     history::newest,
     work::{Work, built, service},
 };
@@ -22,7 +23,7 @@ use crate::{
 const DAY: u64 = 86_400;
 
 async fn ready(pool: PgPool) -> (Work, PersonId) {
-    let bob = enroll(&pool, "bob").await;
+    let bob = member(&pool, "bob").await;
     let mut work = Work::new(pool).await;
     work.until_claimable().await;
     (work, bob)
@@ -152,9 +153,13 @@ async fn a_claim_is_given_back_by_its_holder_or_the_owner_of_the_issue(pool: PgP
     take(&work, work.ada).await.unwrap();
     assert!(matches!(
         free(Caller::Geo(bob)).await,
-        Err(ClaimError::NotHeld)
+        Err(ClaimError::NotAllowed(Denied::Refused))
     ));
     free(Caller::Geo(work.ada)).await.unwrap();
+    for person in [work.ada, bob] {
+        let again = free(Caller::Geo(person)).await;
+        assert!(matches!(again, Err(ClaimError::NotHeld)), "{again:?}");
+    }
     take(&work, bob).await.unwrap();
     free(Caller::Web(work.ada)).await.unwrap();
     take(&work, bob).await.unwrap();
@@ -167,6 +172,23 @@ async fn an_issue_that_is_not_planned_cannot_be_claimed(pool: PgPool) {
         take(&work, work.ada).await,
         Err(ClaimError::NotClaimed(NotClaimed::NotReady))
     ));
+}
+
+#[sqlx::test]
+async fn only_geo_takes_and_keeps_a_claim(pool: PgPool) {
+    let (work, _) = ready(pool.clone()).await;
+    let claim = take(&work, work.ada).await.unwrap();
+    for caller in [Caller::Web(work.ada), Caller::Run(claim)] {
+        let claims = claims(&pool, caller);
+        let taken = claims.claim(&work.product, work.issue, work.main.clone(), work.now);
+        let kept = claims.renew(&work.product, claim, work.now);
+        for refused in [taken.await.map(drop), kept.await] {
+            assert!(
+                matches!(refused, Err(ClaimError::NotAllowed(Denied::Refused))),
+                "{refused:?}"
+            );
+        }
+    }
 }
 
 #[sqlx::test]

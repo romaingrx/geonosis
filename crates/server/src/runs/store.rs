@@ -31,9 +31,9 @@ pub(crate) struct NewRun<'a> {
 }
 
 /// A run that nobody else changes, with what is no concern of the kernel.
-pub(super) struct Locked {
+pub(crate) struct Locked {
     pub(super) run: Run,
-    pub(super) issue: Option<IssueId>,
+    pub(crate) issue: Option<IssueId>,
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
 }
@@ -82,7 +82,7 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
 
 /// Locks the issue before its run, as everything that writes both does. None when the
 /// product has no such run.
-pub(super) async fn lock(
+pub(crate) async fn lock(
     db: &mut PgConnection,
     product: &ProductName,
     run: RunId,

@@ -1,10 +1,7 @@
-use kernel::{
-    actors::{By, Caller},
-    ids::RunId,
-};
+use kernel::{actors::Caller, authorization::Denied, ids::PersonId};
 use sqlx::PgPool;
 
-use crate::history::Change;
+use crate::history::{Change, Open};
 
 /// What every service needs for one request. It lives as long as the request, and knows
 /// nothing about HTTP. What a service needs next, such as another client, joins it here.
@@ -12,6 +9,16 @@ use crate::history::Change;
 pub struct Context {
     pool: PgPool,
     caller: Caller,
+}
+
+/// Whose roles decide what a query returns.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Reader(PersonId);
+
+impl Reader {
+    pub(crate) const fn person(self) -> PersonId {
+        self.0
+    }
 }
 
 impl Context {
@@ -29,14 +36,12 @@ impl Context {
         self.caller
     }
 
-    /// Begins a change that the caller makes.
-    pub(crate) async fn begin(&self) -> sqlx::Result<Change> {
-        Change::begin(&self.pool, self.caller.into()).await
+    /// A run gets what it needs from core, so it reads nothing itself.
+    pub(crate) fn reader(&self) -> Result<Reader, Denied> {
+        self.caller.person().map(Reader).ok_or(Denied::Refused)
     }
 
-    /// Begins a change that is the work of this run, also when `geo` sends it. The caller
-    /// must hold the run.
-    pub(crate) async fn begin_for(&self, run: RunId) -> sqlx::Result<Change> {
-        Change::begin(&self.pool, By::Run(run)).await
+    pub(crate) async fn begin(&self) -> sqlx::Result<Change<Open>> {
+        Change::begin(&self.pool, self.caller).await
     }
 }

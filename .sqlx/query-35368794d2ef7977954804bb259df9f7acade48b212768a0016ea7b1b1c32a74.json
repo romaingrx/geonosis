@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select role_in($1, $2) as \"role: RoleColumn\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "role: RoleColumn",
+        "type_info": {
+          "Custom": {
+            "name": "role",
+            "kind": {
+              "Enum": [
+                "member",
+                "admin"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "35368794d2ef7977954804bb259df9f7acade48b212768a0016ea7b1b1c32a74"
+}

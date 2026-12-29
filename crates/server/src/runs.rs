@@ -21,7 +21,7 @@ pub use self::{
 };
 pub(crate) use self::{
     service::{ask, end, renew, start},
-    store::{NewRun, landing_beside, of_issue},
+    store::{NewRun, landing_beside, lock, of_issue},
 };
 pub use crate::wire::InvalidCommits;
 use crate::{history::Fact, keys::Key as _};

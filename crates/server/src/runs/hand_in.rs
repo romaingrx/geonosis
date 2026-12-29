@@ -1,5 +1,6 @@
 use api::runs::RunResult;
 use kernel::{
+    authorization::{Action, Denied, Resource},
     ids::RunId,
     runs::{Cause, Job, Moment, NotAccepted, Outcome, Output},
 };
@@ -21,6 +22,8 @@ pub struct Runs(Context);
 pub enum HandInError {
     #[error("this run does not exist")]
     NotFound,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
     #[error(transparent)]
     NotAccepted(#[from] NotAccepted),
     #[error(transparent)]
@@ -52,11 +55,16 @@ impl Runs {
         handed_in: &HandedIn,
         now: Moment,
     ) -> Result<(), HandInError> {
-        let mut change = self.0.begin_for(run).await?;
-        let db = change.connection();
-        let locked = store::lock(db, &product.name, run)
+        let mut change = self.0.begin().await?;
+        let locked = store::lock(change.connection(), &product.name, run)
             .await?
             .ok_or(HandInError::NotFound)?;
+        let resource = Resource::new(&product.name, locked.issue);
+        let mut change = change
+            .authorize(Action::HandInRun, resource)
+            .await
+            .map_err(|error| error.or_hidden(HandInError::NotFound))?;
+        let db = change.connection();
         // Every run can break, so this asks only if the caller may hand in something.
         let anything = Outcome::Broken(Cause::Unusable);
         match locked.run.hand_in(self.0.caller(), now, &anything) {
@@ -69,7 +77,7 @@ impl Runs {
             plan.save(db, product, issue).await?;
         }
         let ended = end(db, &product.name, run, &outcome, Some(handed_in)).await?;
-        change.record(ended).save().await?;
+        change.in_run(run).record(ended).save().await?;
         Ok(())
     }
 }

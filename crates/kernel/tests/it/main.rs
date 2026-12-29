@@ -1,5 +1,6 @@
 mod actors;
 mod approvals;
+mod authorization;
 mod commits;
 mod criteria;
 mod factory;
@@ -11,5 +12,6 @@ mod products;
 mod proofs;
 mod reasons;
 mod repos;
+
 mod runs;
 mod steps;
