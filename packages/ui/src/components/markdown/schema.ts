@@ -346,7 +346,6 @@ const SingleLineTaskItem = TaskItem.extend({
 	},
 });
 
-/** The fence is longer than each run of backticks in the code. */
 const SafeCodeBlock = CodeBlock.extend({
 	renderHTML({ node, HTMLAttributes }) {
 		const language: unknown = node.attrs.language;
@@ -359,6 +358,7 @@ const SafeCodeBlock = CodeBlock.extend({
 		];
 	},
 
+	/** The fence is longer than each run of backticks in the code. */
 	renderMarkdown(node, helpers) {
 		const code = helpers.renderChildren(node.content ?? []);
 		const runs = code.match(/`+/g) ?? [];
