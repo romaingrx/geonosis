@@ -1,7 +1,7 @@
 import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { render, screen } from "@testing-library/react";
 import { decodeHtmlEntities, Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MarkdownContent } from "../../src/components/markdown/markdown-content";
 import { decodeEntities } from "../../src/components/markdown/marked";
 import { createMarkdownExtensions } from "../../src/components/markdown/schema";
@@ -187,7 +187,11 @@ describe("MarkdownContent", () => {
 
 describe("MarkdownView", () => {
 	it("shows the words first, then the layout of the text", async () => {
-		render(<MarkdownView source={"# Title\n\nSome **bold** text"} />);
+		// Another test may have loaded the layout already.
+		vi.resetModules();
+		const { MarkdownView: Fresh } =
+			await import("@geonosis/ui/components/markdown");
+		render(<Fresh source={"# Title\n\nSome **bold** text"} />);
 
 		expect(screen.getByText("Title Some bold text")).toBeInTheDocument();
 		expect(
