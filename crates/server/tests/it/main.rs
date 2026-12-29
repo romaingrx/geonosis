@@ -16,6 +16,7 @@ mod gateway;
 mod goals;
 mod history;
 mod issues;
+mod kubernetes;
 mod limits;
 mod listeners;
 mod maps;
