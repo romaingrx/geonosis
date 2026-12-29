@@ -5,7 +5,7 @@ import {
 	issueNumberSchema,
 	issueQueryOptions,
 } from "@geonosis/logic/issues";
-import { Skeleton } from "@geonosis/ui/skeleton";
+import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
@@ -49,7 +49,12 @@ function IssueRoute() {
 	const { number } = Route.useParams();
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
-		<Page title={issue.title} place={`#${issue.number}`} width="full">
+		<Page
+			root="issues"
+			title={issue.title}
+			place={`#${issue.number}`}
+			width="full"
+		>
 			<IssuePage client={client} issue={issue} />
 		</Page>
 	);
@@ -59,12 +64,9 @@ function IssuePending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
+		<Page root="issues" title={title} width="full">
 			<output className="sr-only">{title}</output>
-			<div className="flex flex-col gap-1">
-				<Skeleton className="h-7 w-80 max-w-full" />
-				<Skeleton className="h-5 w-10" />
-			</div>
+			<DetailPageSkeleton />
 		</Page>
 	);
 }

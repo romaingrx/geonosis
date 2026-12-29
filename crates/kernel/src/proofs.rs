@@ -9,7 +9,7 @@ use crate::{
     criteria::{Covered, unproven},
     ids::RunId,
     repos::Change,
-    runs::{Cause, Intent, Job, Outcome, Output, Purpose, Run},
+    runs::{Cause, Job, Outcome, Output, Purpose, Run, of_attempt, reverted_because},
 };
 
 /// The hidden checks that passed on a change.
@@ -17,6 +17,8 @@ use crate::{
 pub struct Proof<'runs> {
     pub run: RunId,
     pub change: &'runs Change,
+    /// The map change that was found in the code, if there is one.
+    pub map: Option<&'runs Version>,
     pub covers: &'runs BTreeSet<Covered>,
 }
 
@@ -127,20 +129,11 @@ pub fn check_outcome(
 /// is the run that let the first part land, because it saw the whole change.
 #[must_use]
 pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
-    let of_attempt = || runs.iter().filter(|run| run.attempt == Some(attempt));
-    let is_reverted = of_attempt().any(|run| {
-        matches!(
-            run.job,
-            Job::Combine {
-                intent: Intent::Revert { .. },
-                ..
-            }
-        )
-    });
-    if is_reverted {
+    let ours = || of_attempt(runs, attempt);
+    if reverted_because(ours()).is_some() {
         return None;
     }
-    let landed = of_attempt().find_map(|run| {
+    let landed = ours().find_map(|run| {
         if let Job::Land(landing) = &run.job
             && landing.purpose == Purpose::Change
             && run.output().is_some()
@@ -151,15 +144,10 @@ pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
         }
     });
     let run = match landed {
-        Some(proof) => of_attempt().find(|run| run.id == proof),
-        None => of_attempt().rfind(|run| {
-            matches!(
-                run.job,
-                Job::Build { .. } | Job::Combine { .. } | Job::Check { .. }
-            )
-        }),
+        Some(proof) => ours().find(|run| run.id == proof),
+        None => ours().rfind(|run| touches_commits(&run.job)),
     }?;
-    let (Job::Check { change, checks }, Some(_)) = (&run.job, run.output()) else {
+    let (Job::Check { change, checks }, Some(Output::Map(map))) = (&run.job, run.output()) else {
         return None;
     };
     let covers = runs.iter().rev().find_map(|other| {
@@ -174,8 +162,24 @@ pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
     Some(Proof {
         run: run.id,
         change,
+        map: map.as_ref(),
         covers,
     })
+}
+
+/// Whether a job makes the commits of the change or checks them.
+const fn touches_commits(job: &Job) -> bool {
+    match job {
+        Job::Build { .. } | Job::Combine { .. } | Job::Check { .. } => true,
+        Job::Plan
+        | Job::WriteChecks { .. }
+        | Job::TryChecks { .. }
+        | Job::TryAccess
+        | Job::Judge { .. }
+        | Job::Review { .. }
+        | Job::Land(_)
+        | Job::LiveCheck => false,
+    }
 }
 
 impl Trial {

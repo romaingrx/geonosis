@@ -21,11 +21,7 @@ pub fn check(tree: &Tree, tests: &BTreeSet<String>) -> Result<Map, MapError> {
     let map = Map::read(tree)?;
     let mut problems = problems(&map, tree)?;
     problems.extend(promises(&map, tests));
-    if problems.is_empty() {
-        Ok(map)
-    } else {
-        Err(MapError::Untrue(problems))
-    }
+    judged(map, problems)
 }
 
 /// The map, when the files agree with it. It does not look for the tests of the promises,
@@ -37,6 +33,10 @@ pub fn check(tree: &Tree, tests: &BTreeSet<String>) -> Result<Map, MapError> {
 pub fn true_map(tree: &Tree) -> Result<Map, MapError> {
     let map = Map::read(tree)?;
     let problems = problems(&map, tree)?;
+    judged(map, problems)
+}
+
+fn judged(map: Map, problems: Vec<String>) -> Result<Map, MapError> {
     if problems.is_empty() {
         Ok(map)
     } else {

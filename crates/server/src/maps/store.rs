@@ -31,7 +31,7 @@ pub(super) async fn find(
 pub(super) async fn list(
     db: impl PgExecutor<'_>,
     reader: Reader,
-    slice: &Slice<String>,
+    slice: &Slice<ProductName>,
 ) -> sqlx::Result<Vec<SavedMap>> {
     sqlx::query_as!(
         SavedMap,
@@ -42,7 +42,7 @@ pub(super) async fn list(
             and role_in($3, product) is not null
         order by product collate "C"
         limit $2"#,
-        slice.after.as_deref(),
+        slice.after.as_ref().map(ProductName::as_str),
         slice.rows(),
         reader.person().uuid(),
     )

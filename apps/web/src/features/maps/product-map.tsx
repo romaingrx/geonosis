@@ -10,14 +10,13 @@ import { Text } from "@geonosis/ui/components/text";
 import { Time } from "@geonosis/ui/components/timezone";
 import { useIsMobile } from "@geonosis/ui/hooks/use-mobile";
 import { cn } from "@geonosis/ui/lib/utils";
-import { CodeValue } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useRef, useState } from "react";
 import { catalog } from "../../commands/catalog";
+import { CommitValue } from "../../components/commit-value";
 import { drawMap } from "./drawing";
 import { BoxText, boxClass, MapCanvas } from "./map-canvas";
 import { PartFacts } from "./part-facts";
-
-const SHORT_HASH = 7;
 
 const SCOPE = catalog.scope("map.part", {
 	namespace: "map.part",
@@ -37,10 +36,26 @@ export function ProductMap({ map, part, onPartChange }: ProductMapProps) {
 	const isMobile = useIsMobile();
 	const drawing = drawMap(map.shape);
 	const open = drawing.boxes.find(({ id }) => id === part)?.id;
-	const close = () => onPartChange(undefined);
+	// The sheet still shows it while it closes.
+	const [shown, setShown] = useState(open);
+	if (open !== undefined && open !== shown) setShown(open);
+	const boxes = useRef(new Map<string, HTMLButtonElement>());
+	const heading = useRef<HTMLHeadingElement>(null);
+	const close = () => {
+		onPartChange(undefined);
+		if (open !== undefined) boxes.current.get(open)?.focus();
+	};
 	const facts =
-		open === undefined ? null : (
-			<PartFacts shape={map.shape} id={open} onSelect={onPartChange} />
+		shown === undefined ? null : (
+			<PartFacts
+				shape={map.shape}
+				id={shown}
+				onSelect={(id) => {
+					onPartChange(id);
+					// The pressed link goes away with the facts of the part before.
+					heading.current?.focus();
+				}}
+			/>
 		);
 	return (
 		<div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
@@ -49,6 +64,11 @@ export function ProductMap({ map, part, onPartChange }: ProductMapProps) {
 					{(box) => (
 						<button
 							type="button"
+							ref={(element) => {
+								if (element === null) return undefined;
+								boxes.current.set(box.id, element);
+								return () => void boxes.current.delete(box.id);
+							}}
 							aria-pressed={box.id === open}
 							onClick={() => onPartChange(box.id === open ? undefined : box.id)}
 							className={cn(
@@ -68,8 +88,7 @@ export function ProductMap({ map, part, onPartChange }: ProductMapProps) {
 				</Text>
 				<Text as="p" size="caption" tone="muted">
 					<Trans>
-						From the commit{" "}
-						<CodeValue value={map.commit.slice(0, SHORT_HASH)} />, saved{" "}
+						From the commit <CommitValue commit={map.commit} />, saved{" "}
 						<Time date={map.saved_at} />
 					</Trans>
 				</Text>
@@ -81,7 +100,7 @@ export function ProductMap({ map, part, onPartChange }: ProductMapProps) {
 					onOpenChange={(next) => {
 						if (!next) close();
 					}}
-					heading={{ title: open ?? "" }}
+					heading={{ title: shown }}
 				>
 					<div className="p-4">{facts}</div>
 				</AppSheet>
@@ -93,7 +112,14 @@ export function ProductMap({ map, part, onPartChange }: ProductMapProps) {
 						</Text>
 					) : (
 						<div className="flex flex-col gap-1">
-							<Heading size="section">{open}</Heading>
+							<Heading
+								ref={heading}
+								tabIndex={-1}
+								size="section"
+								className="outline-none"
+							>
+								{open}
+							</Heading>
 							{facts}
 						</div>
 					)}

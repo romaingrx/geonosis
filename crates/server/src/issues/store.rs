@@ -39,9 +39,11 @@ pub(super) struct Row {
 /// What a plan said about the change, for its page.
 pub(super) struct Planned {
     pub(super) attempt: i32,
+    pub(super) owner: KeyColumn,
     pub(super) goal: Option<KeyColumn>,
     pub(super) covers: Json<Vec<Covered>>,
     pub(super) map_change: Option<Json<Vec<MapDifference>>>,
+    pub(super) map_owners: Vec<KeyColumn>,
 }
 
 pub(super) struct PlanColumns<'a> {
@@ -76,9 +78,10 @@ pub(super) async fn find(
 pub(super) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Planned> {
     sqlx::query_as!(
         Planned,
-        r#"select attempt, goal_id as "goal: KeyColumn",
+        r#"select attempt, owner_id as "owner: KeyColumn", goal_id as "goal: KeyColumn",
             covers as "covers: Json<Vec<Covered>>",
-            map_change as "map_change: Json<Vec<MapDifference>>"
+            map_change as "map_change: Json<Vec<MapDifference>>",
+            map_owners as "map_owners: Vec<KeyColumn>"
         from issue where id = $1"#,
         issue.uuid(),
     )

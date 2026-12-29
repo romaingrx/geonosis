@@ -9,6 +9,7 @@ import { Button } from "@geonosis/ui/button";
 import { CommandButton, PALETTE_COMMAND_ID } from "@geonosis/ui/commands";
 import { cn } from "@geonosis/ui/lib/utils";
 import { DetailTopBar } from "@geonosis/ui/patterns/detail-layout";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -18,11 +19,18 @@ const WIDTH = {
 	full: "",
 } as const;
 
+const ROOTS = {
+	issues: { to: "/issues", label: msg`Issues` },
+	map: { to: "/map", label: msg`Map` },
+} as const;
+
+type Root = keyof typeof ROOTS;
+
 interface PageProps {
 	/** The text of the browser tab. */
 	title: string;
 	/** The list or the drawing that the page belongs to. */
-	root?: "issues" | "map";
+	root: Root;
 	place?: string;
 	width?: keyof typeof WIDTH;
 	children: ReactNode;
@@ -32,12 +40,14 @@ interface PageProps {
  *  only the first one. */
 export function Page({
 	title,
-	root = "issues",
+	root,
 	place,
 	width = "record",
 	children,
 }: PageProps) {
-	const { t } = useLingui();
+	const { i18n } = useLingui();
+	const here = ROOTS[root];
+	const others = Object.values(ROOTS).filter((one) => one !== here);
 	return (
 		<>
 			<title>{`${title} · Geonosis`}</title>
@@ -46,17 +56,11 @@ export function Page({
 					breadcrumb={
 						<BreadcrumbList>
 							<BreadcrumbItem>
-								{root === "issues" ? (
-									<BreadcrumbLink
-										render={
-											<Link to="/issues" activeOptions={{ exact: true }} />
-										}
-									>
-										{t`Issues`}
-									</BreadcrumbLink>
-								) : (
-									<BreadcrumbPage>{t`Map`}</BreadcrumbPage>
-								)}
+								<BreadcrumbLink
+									render={<Link to={here.to} activeOptions={{ exact: true }} />}
+								>
+									{i18n._(here.label)}
+								</BreadcrumbLink>
 							</BreadcrumbItem>
 							{place !== undefined && (
 								<>
@@ -69,13 +73,16 @@ export function Page({
 						</BreadcrumbList>
 					}
 				>
-					<Button
-						variant="ghost"
-						size="sm"
-						render={<Link to={root === "issues" ? "/map" : "/issues"} />}
-					>
-						{root === "issues" ? t`Map` : t`Issues`}
-					</Button>
+					{others.map(({ to, label }) => (
+						<Button
+							key={to}
+							variant="ghost"
+							size="sm"
+							render={<Link to={to} />}
+						>
+							{i18n._(label)}
+						</Button>
+					))}
 					<CommandButton commandId={PALETTE_COMMAND_ID} size="icon-sm" />
 				</DetailTopBar>
 			</div>

@@ -149,7 +149,7 @@ describe("the change on the page of an issue", () => {
 		});
 		expect(rows("What moved on the map").map((row) => row.textContent)).toEqual(
 			[
-				"deliveryNew part",
+				"deliveryNew part or system",
 				"delivery: date-fnsNot in the planNew library",
 				"checkout uses deliveryPlanned, but not in the codeNew link",
 			],

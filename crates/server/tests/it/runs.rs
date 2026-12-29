@@ -2,6 +2,7 @@ use api::{
     changes::Covered,
     commits::CommitHash,
     goals::GoalText,
+    maps::MapDifference,
     repos::RepoName,
     runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
 };
@@ -228,6 +229,16 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
         plan(goal, covers(), good, vec![99]),
         plan(goal, covers(), good, vec![work.issue.get()]),
         plan(goal, covers(), good, vec![waiting.get()]),
+        RunResult::Planned {
+            goal: Some(goal),
+            covers: covers(),
+            repos: vec![RepoName(good.to_owned())],
+            map_change: vec![MapDifference::LinkAdded {
+                from: String::new(),
+                to: "stock".to_owned(),
+            }],
+            blocked_by: Vec::new(),
+        },
     ];
     for untrue in refused {
         let result = work.hand_in(Caller::Run(run), run, untrue).await;

@@ -3,11 +3,23 @@
 use std::{collections::BTreeSet, slice};
 
 use api::changes::{ChangeDetails, ChangeGoal, ChangeProof, Cover, Covered};
-use kernel::{criteria, issues::IssueState, proofs::proof};
+use kernel::{
+    approvals::{Owners, Version},
+    criteria,
+    gates::{Approval, Unapproved},
+    ids::PersonId,
+    issues::IssueState,
+    proofs::{Proof, proof},
+};
 
-use super::{Issues, saved::covers, service::IssueError, store};
+use super::{
+    Issues,
+    saved::{covers, map_change, map_owners},
+    service::IssueError,
+    store::{self, Planned},
+};
 use crate::{
-    decisions,
+    decisions::{self, Needed},
     goals::{self, Goal},
     numbers::IssueNumber,
     runs, wire,
@@ -31,6 +43,12 @@ impl Issues {
         let nothing = BTreeSet::new();
         let proven = proof.map_or(&nothing, |proof| proof.covers);
 
+        let needed = if issue.state == IssueState::Closed {
+            Needed::Nothing
+        } else {
+            Needed::Yes(approvals(&planned, goal.as_ref(), proof)?)
+        };
+
         Ok(ChangeDetails {
             covers: covers(&planned.covers, goal.as_ref())
                 .iter()
@@ -44,8 +62,13 @@ impl Issues {
                 }),
                 None => None,
             },
-            decisions: decisions::details(&mut *db, issue.id, goal.as_ref().map(|goal| goal.id))
-                .await?,
+            decisions: decisions::details(
+                &mut *db,
+                issue.id,
+                goal.as_ref().map(|goal| goal.id),
+                &needed,
+            )
+            .await?,
             runs: runs::details(
                 &mut *db,
                 &runs,
@@ -64,6 +87,37 @@ impl Issues {
             }),
         })
     }
+}
+
+/// Each version that the gates of the issue ask a yes for now, and from whom.
+fn approvals(
+    planned: &Planned,
+    goal: Option<&Goal>,
+    proof: Option<Proof<'_>>,
+) -> sqlx::Result<Vec<Unapproved>> {
+    let from = |approval, version: Version, owners: Owners| Unapproved {
+        approval,
+        owners: owners.unapproved(&version, &[]),
+        version,
+    };
+    let owner = PersonId::from(planned.owner);
+    let map_owners = map_owners(&planned.map_owners, owner);
+    let mut all = Vec::new();
+    if let Some(goal) = goal {
+        let owners = Owners::new(goal.owner, []);
+        all.push(from(Approval::Goal, goal.version()?, owners));
+    }
+    let found = proof.and_then(|proof| proof.map).cloned();
+    let maps = map_change(planned.map_change.as_deref())?.into_iter();
+    all.extend(
+        maps.chain(found)
+            .map(|version| from(Approval::MapChange, version, map_owners.clone())),
+    );
+    all.extend(proof.map(|proof| {
+        let owners = map_owners.and(owner);
+        from(Approval::Merge, proof.change.version(), owners)
+    }));
+    Ok(all)
 }
 
 /// None for a criterion that its goal does not have any more.

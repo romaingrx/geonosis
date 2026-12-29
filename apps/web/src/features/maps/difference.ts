@@ -20,12 +20,16 @@ export function describeDifference(
 ): DescribedDifference {
 	switch (difference.kind) {
 		case "part_added":
-			return { sign: "added", text: difference.part, label: msg`New part` };
+			return {
+				sign: "added",
+				text: difference.part,
+				label: msg`New part or system`,
+			};
 		case "part_removed":
 			return {
 				sign: "removed",
 				text: difference.part,
-				label: msg`Removed part`,
+				label: msg`Removed part or system`,
 			};
 		case "link_added":
 			return {

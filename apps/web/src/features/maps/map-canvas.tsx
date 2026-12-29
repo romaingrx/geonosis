@@ -8,7 +8,7 @@ import { MapLines } from "./map-lines";
 
 interface MapCanvasProps {
 	drawing: Drawing;
-	/** Draws one box, such as {@link MapBox}. */
+	/** Draws one box. */
 	children: (box: PlacedBox) => ReactNode;
 }
 

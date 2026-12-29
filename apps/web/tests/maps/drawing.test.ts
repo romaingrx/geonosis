@@ -72,6 +72,21 @@ describe("drawDifference", () => {
 	});
 });
 
+describe("the kind of what a change adds", () => {
+	it("is unknown until the saved map has it", () => {
+		const { boxes, lines } = drawDifference(SHAPE, [
+			{ kind: "part_added", part: "bank" },
+			{ kind: "link_added", from: "checkout", to: "bank" },
+		]);
+		expect(boxes.at(-1)).toEqual({
+			id: "bank",
+			kind: "unknown",
+			mark: "added",
+		});
+		expect(lines.at(-1)).toHaveProperty("kind", "unknown");
+	});
+});
+
 describe("drawingAt", () => {
 	const drawing = drawDifference(SHAPE, DIFFERENCES);
 

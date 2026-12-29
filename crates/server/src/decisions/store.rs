@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use api::decisions::Topic;
 use kernel::{
     approvals::Version,
+    gates::Approval,
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
@@ -26,6 +27,16 @@ pub(super) enum SubjectColumn {
     Question,
     Pause,
     Trust,
+}
+
+impl From<Approval> for SubjectColumn {
+    fn from(approval: Approval) -> Self {
+        match approval {
+            Approval::Goal => Self::Goal,
+            Approval::MapChange => Self::MapChange,
+            Approval::Merge => Self::Merge,
+        }
+    }
 }
 
 impl From<SubjectColumn> for Topic {
@@ -68,6 +79,7 @@ pub(super) struct AskedRow {
     pub(super) version: String,
     pub(super) question: String,
     pub(super) options: Json<Vec<Choice>>,
+    pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
     pub(super) answer: Option<Choice>,
     pub(super) reason: Option<String>,
@@ -115,7 +127,7 @@ pub(super) async fn asked(
         r#"select decision.id as "id: KeyColumn", decision.product as "product: ProductColumn",
             subject as "subject: SubjectColumn", goal.number as "goal?",
             issue.number as "issue?", run_id as "run: KeyColumn", version, question,
-            options as "options: Json<Vec<Choice>>", asked.login as asked,
+            options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
             answer as "answer: Choice", reason, answerer.login as "answered_by?", answered_at
         from decision
         join person asked on asked.id = asked_id

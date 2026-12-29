@@ -6,7 +6,7 @@ use crate::{
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
-    runs::{Intent, Job, Output, Place, Purpose, Run},
+    runs::{Intent, Job, Output, Place, Purpose, Run, of_attempt, reverted_because},
 };
 
 mod title;
@@ -133,9 +133,7 @@ impl Issue {
     }
 
     pub(crate) fn attempt_runs(&self) -> impl DoubleEndedIterator<Item = &Run> {
-        self.runs
-            .iter()
-            .filter(|run| run.attempt == Some(self.attempt))
+        of_attempt(&self.runs, self.attempt)
     }
 
     /// The commits of the newest build, if it passed, before they are combined with main.
@@ -206,25 +204,6 @@ impl Issue {
 
     /// Why the change comes out. It stays the same when main moves in between.
     pub(crate) fn reverted_because(&self) -> Option<RunId> {
-        self.attempt_runs().find_map(|run| match &run.job {
-            Job::Combine {
-                intent: Intent::Revert { because },
-                ..
-            } => Some(*because),
-            Job::Combine {
-                intent: Intent::Change | Intent::Publish,
-                ..
-            }
-            | Job::Plan
-            | Job::WriteChecks { .. }
-            | Job::TryChecks { .. }
-            | Job::TryAccess
-            | Job::Build { .. }
-            | Job::Check { .. }
-            | Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::Land(_)
-            | Job::LiveCheck => None,
-        })
+        reverted_because(self.attempt_runs())
     }
 }

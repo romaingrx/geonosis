@@ -408,7 +408,6 @@ msgstr "Copied."
 msgid "Copy {0}"
 msgstr "Copy {0}"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Cost"
 msgstr "Cost"
@@ -683,6 +682,10 @@ msgstr "is any of"
 msgid "Issues"
 msgstr "Issues"
 
+#: ../../apps/web/src/routes/map.tsx
+msgid "It has no saved map, or you cannot see this product."
+msgstr "It has no saved map, or you cannot see this product."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "it took too long"
 msgstr "it took too long"
@@ -722,6 +725,10 @@ msgstr "Keep editing"
 #: ../ui/src/commands/shortcuts-sheet.tsx
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Known cost"
+msgstr "Known cost"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Land"
@@ -839,8 +846,8 @@ msgid "New or changed promise"
 msgstr "New or changed promise"
 
 #: ../../apps/web/src/features/maps/difference.ts
-msgid "New part"
-msgstr "New part"
+msgid "New part or system"
+msgstr "New part or system"
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
@@ -880,6 +887,10 @@ msgstr "No issues yet"
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
 msgstr "no lower bound"
+
+#: ../../apps/web/src/routes/map.tsx
+msgid "No map of {product}"
+msgstr "No map of {product}"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "No map of this product is saved, so only the change is drawn."
@@ -1131,8 +1142,8 @@ msgid "Removed link"
 msgstr "Removed link"
 
 #: ../../apps/web/src/features/maps/difference.ts
-msgid "Removed part"
-msgstr "Removed part"
+msgid "Removed part or system"
+msgstr "Removed part or system"
 
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Removed promise"

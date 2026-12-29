@@ -1,5 +1,5 @@
 import { operations } from "@geonosis/api/contract";
-import { handleListMaps } from "@geonosis/api/msw";
+import { handleGetMap, handleListMaps } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { ProductMap } from "@geonosis/logic/maps";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -41,14 +41,26 @@ const SHOP: ProductMap = {
 	},
 };
 
-const answer = (...items: ProductMap[]) =>
-	handleListMaps({ body: { items, next: null } });
+function answer(...items: ProductMap[]) {
+	return [
+		handleListMaps({ body: { items, next: null } }),
+		handleGetMap(({ params }) => {
+			const map = items.find((one) => one.product === params.product);
+			return map
+				? HttpResponse.json(map)
+				: HttpResponse.json(
+						{ code: "map_not_found", message: "there is no map" },
+						{ status: 404 },
+					);
+		}),
+	];
+}
 
 const facts = () => screen.getByRole("complementary", { name: "Part" });
 
 describe("the page of the map", () => {
 	it("shows what a part does, uses and promises", async () => {
-		server.use(answer(SHOP));
+		server.use(...answer(SHOP));
 		const { container, router } = openApp("/map");
 		await userEvent.click(
 			await screen.findByRole("button", { name: "checkout" }),
@@ -59,41 +71,54 @@ describe("the page of the map", () => {
 		expect(facts()).toHaveTextContent("Takes an order to the payment");
 		expect(facts()).toHaveTextContent("paid_once");
 		expect(facts()).toHaveTextContent("The total is rightNo test guards it");
-		expect(router.state.location.search).toEqual({ part: "checkout" });
+		expect(router.state.location.search).toEqual({
+			product: "shop",
+			part: "checkout",
+		});
 		await expectNoAxeViolations(container);
 	});
 
 	it("goes to a part that another one uses", async () => {
-		server.use(answer(SHOP));
+		server.use(...answer(SHOP));
 		openApp("/map?part=checkout");
 		await screen.findByRole("heading", { name: "checkout" });
 		await userEvent.click(
 			within(facts()).getByRole("button", { name: "stripe" }),
 		);
 		expect(facts()).toHaveTextContent("Takes the payments");
+		expect(screen.getByRole("heading", { name: "stripe" })).toHaveFocus();
 		expect(
 			within(facts()).getByRole("button", { name: "checkout" }),
 		).toBeVisible();
 	});
 
 	it("closes the part on Escape", async () => {
-		server.use(answer(SHOP));
+		server.use(...answer(SHOP));
 		openApp("/map?part=checkout");
 		await screen.findByRole("heading", { name: "checkout" });
 		await userEvent.keyboard("{Escape}");
 		expect(screen.queryByRole("heading", { name: "checkout" })).toBeNull();
+		expect(screen.getByRole("button", { name: "checkout" })).toHaveFocus();
 	});
 
 	it("opens the map of the product in the address", async () => {
-		server.use(answer(SHOP, { ...SHOP, product: "tools" }));
+		server.use(...answer(SHOP, { ...SHOP, product: "tools" }));
 		openApp("/map?product=tools");
 		expect(
 			await screen.findByRole("combobox", { name: "Product" }),
 		).toHaveTextContent("tools");
 	});
 
+	it("never shows another product than the one in the address", async () => {
+		server.use(...answer(SHOP));
+		openApp("/map?product=tools&part=checkout");
+		expect(await screen.findByText("No map of tools")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "checkout" })).toBeNull();
+		expect(screen.getByRole("combobox", { name: "Product" })).toBeVisible();
+	});
+
 	it("says how to save the first map", async () => {
-		server.use(answer());
+		server.use(...answer());
 		openApp("/map");
 		expect(await screen.findByText("No map yet")).toBeVisible();
 	});
@@ -109,7 +134,7 @@ describe("the page of the map", () => {
 		);
 		openApp("/map");
 		const retry = await screen.findByRole("button", { name: "Retry" });
-		server.use(answer(SHOP));
+		server.use(...answer(SHOP));
 		await userEvent.click(retry);
 		expect(
 			await screen.findByRole("button", { name: "checkout" }),

@@ -97,6 +97,13 @@ async fn the_maps_come_in_pages_by_name(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_cursor_that_is_no_product_is_refused(pool: PgPool) {
+    let (status, error): (_, ErrorBody) = get(&pool, "/api/maps?cursor=a%00b").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(error.code, ErrorCode::InvalidRequest);
+}
+
+#[sqlx::test]
 async fn only_people_of_the_product_see_its_map(pool: PgPool) {
     save(&pool, "kiosk", 1).await;
     save(&pool, "poggle", 1).await;

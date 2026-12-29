@@ -39,7 +39,7 @@ function IssuesRoute() {
 		fetchNextPage,
 	} = useSuspenseInfiniteQuery(issueListQueryOptions(client));
 	return (
-		<Page title={t`Issues`} width="full">
+		<Page root="issues" title={t`Issues`} width="full">
 			<IssueList
 				issues={data.pages.flatMap((page) => page.items)}
 				hasMore={hasNextPage}
@@ -58,7 +58,7 @@ function IssuesPending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
+		<Page root="issues" title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<ListGroupsSkeleton />
 		</Page>

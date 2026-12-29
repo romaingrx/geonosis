@@ -40,7 +40,10 @@ impl Maps {
             .ok_or(ReadError::NotFound)
     }
 
-    pub(super) async fn list(&self, slice: &Slice<String>) -> Result<Vec<SavedMap>, ReadError> {
+    pub(super) async fn list(
+        &self,
+        slice: &Slice<ProductName>,
+    ) -> Result<Vec<SavedMap>, ReadError> {
         Ok(store::list(self.0.pool(), self.0.reader()?, slice).await?)
     }
 }

@@ -43,8 +43,9 @@ async fn list_maps(
 ) -> Result<Json<Page<ProductMap>>, Failure> {
     let slice = Slice::try_from(query)?;
     let found = maps.list(&slice).await?;
-    let name = |map: &SavedMap| map.product.as_str().to_owned();
-    Ok(Json(slice.page(found, name)))
+    Ok(Json(
+        slice.page(found, |map: &SavedMap| map.product.clone()),
+    ))
 }
 
 /// Get the newest map of one product.

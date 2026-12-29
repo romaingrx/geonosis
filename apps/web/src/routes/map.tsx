@@ -1,4 +1,8 @@
-import { mapListQueryOptions, mapSearchSchema } from "@geonosis/logic/maps";
+import {
+	mapListQueryOptions,
+	mapQueryOptions,
+	mapSearchSchema,
+} from "@geonosis/logic/maps";
 import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { MapIcon } from "@geonosis/ui/icons";
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
@@ -12,7 +16,10 @@ import {
 import { Skeleton } from "@geonosis/ui/skeleton";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import {
+	useSuspenseInfiniteQuery,
+	useSuspenseQuery,
+} from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../commands/catalog";
 import { Page } from "../components/page";
@@ -27,11 +34,16 @@ export const Route = createFileRoute("/map")({
 		},
 	},
 	validateSearch: mapSearchSchema,
-	loader: async ({ context: { client, queryClient } }) => {
-		await queryClient.infiniteQuery({
+	loaderDeps: ({ search: { product } }) => ({ product }),
+	loader: async ({ context: { client, queryClient }, deps }) => {
+		const maps = await queryClient.infiniteQuery({
 			...mapListQueryOptions(client),
 			staleTime: "static",
 		});
+		const product = deps.product ?? maps.pages[0]?.items[0]?.product;
+		if (product !== undefined) {
+			await queryClient.query(mapQueryOptions(client, product));
+		}
 	},
 	component: MapRoute,
 	pendingComponent: MapPending,
@@ -39,65 +51,90 @@ export const Route = createFileRoute("/map")({
 
 function MapRoute() {
 	const { client } = Route.useRouteContext();
-	const { product, part } = Route.useSearch();
-	const navigate = Route.useNavigate();
+	const search = Route.useSearch();
 	const { t } = useLingui();
-	const { data, hasNextPage, isFetchingNextPage, fetchNextPage } =
-		useSuspenseInfiniteQuery(mapListQueryOptions(client));
-	const maps = data.pages.flatMap((page) => page.items);
-	const map = maps.find((one) => one.product === product) ?? maps[0];
-	if (map === undefined) {
-		return (
-			<Page title={t`Map`} root="map" width="full">
+	const { data } = useSuspenseInfiniteQuery(mapListQueryOptions(client));
+	const product = search.product ?? data.pages[0]?.items[0]?.product;
+	return (
+		<Page title={t`Map`} root="map" place={product} width="full">
+			{product === undefined ? (
 				<EmptyState
 					icon={MapIcon}
 					title={t`No map yet`}
 					description={t`Run “geonosis map save” in the repo of a product to show its map here.`}
 				/>
-			</Page>
+			) : (
+				<div className="flex flex-col gap-4">
+					<ProductPicker product={product} />
+					<MapOfProduct product={product} />
+				</div>
+			)}
+		</Page>
+	);
+}
+
+function MapOfProduct({ product }: { product: string }) {
+	const { client } = Route.useRouteContext();
+	const { part } = Route.useSearch();
+	const navigate = Route.useNavigate();
+	const { t } = useLingui();
+	const { data: map } = useSuspenseQuery(mapQueryOptions(client, product));
+	if (map === null) {
+		return (
+			<EmptyState
+				icon={MapIcon}
+				title={t`No map of ${product}`}
+				description={t`It has no saved map, or you cannot see this product.`}
+			/>
 		);
 	}
 	return (
-		<Page title={t`Map`} root="map" place={map.product} width="full">
-			<div className="flex flex-col gap-4">
-				{maps.length > 1 ? (
-					<div className="flex items-center gap-2">
-						<Select
-							value={map.product}
-							onValueChange={(next) =>
-								void navigate({ search: { product: next ?? undefined } })
-							}
-						>
-							<SelectTrigger aria-label={t`Product`}>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{maps.map((one) => (
-									<SelectItem key={one.product} value={one.product}>
-										{one.product}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<LoadMoreButton
-							hasMore={hasNextPage}
-							loading={isFetchingNextPage}
-							onLoadMore={() => void fetchNextPage()}
-						/>
-					</div>
-				) : null}
-				<ProductMap
-					map={map}
-					part={part}
-					onPartChange={(next) =>
-						void navigate({
-							search: { product, part: next },
-							replace: true,
-						})
-					}
-				/>
-			</div>
-		</Page>
+		<ProductMap
+			map={map}
+			part={part}
+			onPartChange={(next) =>
+				void navigate({ search: { product, part: next }, replace: true })
+			}
+		/>
+	);
+}
+
+/** Only for a person who can choose between products. */
+function ProductPicker({ product }: { product: string }) {
+	const { client } = Route.useRouteContext();
+	const navigate = Route.useNavigate();
+	const { t } = useLingui();
+	const { data, hasNextPage, isFetchingNextPage, fetchNextPage } =
+		useSuspenseInfiniteQuery(mapListQueryOptions(client));
+	const products = data.pages.flatMap((page) =>
+		page.items.map((map) => map.product),
+	);
+	if (products.every((one) => one === product)) return null;
+	return (
+		<div className="flex items-center gap-2">
+			<Select
+				value={product}
+				onValueChange={(next) =>
+					void navigate({ search: { product: next ?? undefined } })
+				}
+			>
+				<SelectTrigger aria-label={t`Product`}>
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent>
+					{products.map((one) => (
+						<SelectItem key={one} value={one}>
+							{one}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			<LoadMoreButton
+				hasMore={hasNextPage}
+				loading={isFetchingNextPage}
+				onLoadMore={() => void fetchNextPage()}
+			/>
+		</div>
 	);
 }
 
@@ -107,7 +144,10 @@ function MapPending() {
 	return (
 		<Page title={title} root="map" width="full">
 			<output className="sr-only">{title}</output>
-			<Skeleton className="h-96 w-full" />
+			<div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+				<Skeleton className="h-96 w-full" />
+				<Skeleton className="h-40 w-full max-md:hidden" />
+			</div>
 		</Page>
 	);
 }

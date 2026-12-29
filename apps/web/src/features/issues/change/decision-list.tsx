@@ -1,5 +1,5 @@
 import type { Decision } from "@geonosis/logic/issues";
-import { StatusGlyph } from "@geonosis/ui/components/status";
+import { StatusDot, StatusGlyph } from "@geonosis/ui/components/status";
 import { Text } from "@geonosis/ui/components/text";
 import { Time } from "@geonosis/ui/components/timezone";
 import { Section } from "@geonosis/ui/patterns/section";
@@ -42,7 +42,7 @@ function DecisionRow({
 	if (state.kind === "open") {
 		return (
 			<FactRow
-				mark={<span className="size-2 rounded-full bg-primary" />}
+				mark={<StatusDot tone="accent" decorative />}
 				meta={<Trans>Waits for {state.asked}</Trans>}
 			>
 				<strong>{question}</strong>

@@ -36,3 +36,26 @@ fn system((id, system): (&Id, &System)) -> wire::MapSystem {
         purpose: system.purpose.to_string(),
     }
 }
+
+/// Refuses a difference with a name that no map can hold.
+pub(crate) fn check_names(difference: &wire::MapDifference) -> Result<(), String> {
+    let id = |text: &str| Id::try_from(text.to_owned()).map(drop);
+    match difference {
+        wire::MapDifference::PartAdded { part }
+        | wire::MapDifference::PartRemoved { part }
+        | wire::MapDifference::InterfaceChanged { part }
+        | wire::MapDifference::LibraryAdded { part, .. }
+        | wire::MapDifference::LibraryRemoved { part, .. } => id(part),
+        wire::MapDifference::LinkAdded { from, to }
+        | wire::MapDifference::LinkRemoved { from, to } => {
+            id(from)?;
+            id(to)
+        }
+        wire::MapDifference::PromiseChanged { promise, .. } => {
+            let (part, name) = promise.split_once('/').unwrap_or((promise, ""));
+            id(part)?;
+            id(name)
+        }
+        wire::MapDifference::SafeguardChanged { .. } => Ok(()),
+    }
+}

@@ -16,6 +16,7 @@ use time::OffsetDateTime;
 use toml::de;
 
 pub(crate) use self::routes::{Contract, routes};
+pub(crate) use self::wire::check_names;
 pub use self::{
     check::{check, true_map},
     difference::differences,

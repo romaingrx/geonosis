@@ -51,7 +51,7 @@ enum MapCommand {
     Write,
     /// Print what changed on the map between two commits as JSON
     Diff { before: String, after: String },
-    /// Save the map of the current commit for the web page, in the database of `DATABASE_URL`
+    /// Migrate the database, then save the map of the current commit for the web page, in the database of `DATABASE_URL`
     Save { product: String },
 }
 

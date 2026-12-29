@@ -408,7 +408,6 @@ msgstr "Copié."
 msgid "Copy {0}"
 msgstr "Copier {0}"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Cost"
 msgstr "Coût"
@@ -683,6 +682,10 @@ msgstr "est l’un de"
 msgid "Issues"
 msgstr "Issues"
 
+#: ../../apps/web/src/routes/map.tsx
+msgid "It has no saved map, or you cannot see this product."
+msgstr "Aucune carte n’est enregistrée, ou vous ne pouvez pas voir ce produit."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "it took too long"
 msgstr "trop de temps écoulé"
@@ -722,6 +725,10 @@ msgstr "Continuer la saisie"
 #: ../ui/src/commands/shortcuts-sheet.tsx
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Known cost"
+msgstr "Coût connu"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Land"
@@ -839,8 +846,8 @@ msgid "New or changed promise"
 msgstr "Promesse nouvelle ou modifiée"
 
 #: ../../apps/web/src/features/maps/difference.ts
-msgid "New part"
-msgstr "Nouvelle partie"
+msgid "New part or system"
+msgstr "Nouvelle partie ou nouveau système"
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
@@ -880,6 +887,10 @@ msgstr "Aucune issue pour le moment"
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
 msgstr "pas de borne inférieure"
+
+#: ../../apps/web/src/routes/map.tsx
+msgid "No map of {product}"
+msgstr "Aucune carte de {product}"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "No map of this product is saved, so only the change is drawn."
@@ -1131,8 +1142,8 @@ msgid "Removed link"
 msgstr "Lien supprimé"
 
 #: ../../apps/web/src/features/maps/difference.ts
-msgid "Removed part"
-msgstr "Partie supprimée"
+msgid "Removed part or system"
+msgstr "Partie ou système supprimé"
 
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Removed promise"

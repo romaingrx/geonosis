@@ -2,7 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use api::{changes::Covered, maps};
+use api::{
+    changes::Covered,
+    maps::{self, MapDifference},
+};
 use kernel::{
     approvals::{Owners, Version},
     ids::{GoalId, IssueId, PersonId},
@@ -12,11 +15,12 @@ use kernel::{
 };
 use sqlx::PgConnection;
 
-use super::store::{self, Row};
+use super::store;
 use crate::{
     authorization::has_role,
     decisions,
     goals::{self, Goal},
+    keys::KeyColumn,
     numbers::IssueNumber,
     products::Product,
     runs, wire,
@@ -59,8 +63,8 @@ pub(crate) async fn lock(
         repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
         map: issues::MapApproval {
-            planned: map_change(&row)?,
-            owners: map_owners(&row, owner),
+            planned: map_change(row.map_change.as_deref())?,
+            owners: map_owners(&row.map_owners, owner),
             answers: answers.map,
         },
         goal: goal
@@ -120,8 +124,8 @@ pub(super) fn covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
     planned.iter().filter_map(now).collect()
 }
 
-fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
-    let Some(change) = &row.map_change else {
+pub(super) fn map_change(change: Option<&Vec<MapDifference>>) -> sqlx::Result<Option<Version>> {
+    let Some(change) = change else {
         return Ok(None);
     };
     let version = maps::version(change).map_err(|error| sqlx::Error::Decode(error.into()))?;
@@ -129,8 +133,8 @@ fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
 }
 
 /// Until core has read the owners from the map, the owner of the issue answers for them.
-fn map_owners(row: &Row, owner: PersonId) -> Owners {
-    let owners: BTreeSet<_> = row.map_owners.iter().copied().map(PersonId::from).collect();
+pub(super) fn map_owners(owners: &[KeyColumn], owner: PersonId) -> Owners {
+    let owners: BTreeSet<_> = owners.iter().copied().map(PersonId::from).collect();
     match owners.first() {
         Some(first) => Owners::new(*first, owners),
         None => Owners::new(owner, []),

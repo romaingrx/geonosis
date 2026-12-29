@@ -5,8 +5,9 @@ export type Mark = "same" | "added" | "removed";
 
 export interface Box {
 	id: string;
-	/** A system runs outside the code of the product. */
-	kind: "part" | "system";
+	/** A system runs outside the code of the product. A difference does not say which one
+	 *  it adds. */
+	kind: "part" | "system" | "unknown";
 	mark: Mark;
 }
 
@@ -14,7 +15,7 @@ export interface Line {
 	from: string;
 	to: string;
 	/** The code shows `uses`. A person declares `calls`. */
-	kind: "uses" | "calls";
+	kind: "uses" | "calls" | "unknown";
 	mark: Mark;
 }
 
@@ -50,8 +51,36 @@ export function drawMap(shape: MapShape): Drawing {
 	return { boxes: boxesOf(shape), lines: linesOf(shape) };
 }
 
-/** The map with a change on it. It is the same before and after the merge, because
- *  the saved map can already hold the change. */
+/** The change that one difference shows in a drawing. Null for one without a box or a line,
+ *  such as a promise. */
+function moveOf(
+	difference: MapDifference,
+):
+	| { box: string; mark: Mark }
+	| { from: string; to: string; mark: Mark }
+	| null {
+	switch (difference.kind) {
+		case "part_added":
+			return { box: difference.part, mark: "added" };
+		case "part_removed":
+			return { box: difference.part, mark: "removed" };
+		case "link_added":
+			return { from: difference.from, to: difference.to, mark: "added" };
+		case "link_removed":
+			return { from: difference.from, to: difference.to, mark: "removed" };
+		case "interface_changed":
+		case "library_added":
+		case "library_removed":
+		case "promise_changed":
+		case "safeguard_changed":
+			return null;
+		default:
+			return difference satisfies never;
+	}
+}
+
+/** The map with a change on it. The marks are the same before and after the merge,
+ *  because the saved map can already hold the change. */
 export function drawDifference(
 	shape: MapShape,
 	differences: ReadonlyArray<MapDifference>,
@@ -62,22 +91,18 @@ export function drawDifference(
 		saved.lines.map((line) => [lineKey(line.from, line.to), line]),
 	);
 	const markBox = (id: string, mark: Mark) => {
-		boxes.set(id, { id, kind: boxes.get(id)?.kind ?? "part", mark });
+		boxes.set(id, { id, kind: boxes.get(id)?.kind ?? "unknown", mark });
 	};
 	const markLine = (from: string, to: string, mark: Mark) => {
 		const key = lineKey(from, to);
-		lines.set(key, { from, to, kind: lines.get(key)?.kind ?? "uses", mark });
+		lines.set(key, { from, to, kind: lines.get(key)?.kind ?? "unknown", mark });
 		for (const end of [from, to]) if (!boxes.has(end)) markBox(end, "same");
 	};
 	for (const difference of differences) {
-		if (difference.kind === "part_added") markBox(difference.part, "added");
-		if (difference.kind === "part_removed") markBox(difference.part, "removed");
-		if (difference.kind === "link_added") {
-			markLine(difference.from, difference.to, "added");
-		}
-		if (difference.kind === "link_removed") {
-			markLine(difference.from, difference.to, "removed");
-		}
+		const move = moveOf(difference);
+		if (move === null) continue;
+		if ("box" in move) markBox(move.box, move.mark);
+		else markLine(move.from, move.to, move.mark);
 	}
 	return { boxes: [...boxes.values()], lines: [...lines.values()] };
 }
@@ -104,12 +129,6 @@ export function drawingAt({ boxes, lines }: Drawing, view: MapView): Drawing {
 	};
 }
 
-/** Whether a drawing can show any of these. A promise, for example, has no box. */
+/** Whether a drawing can show any of these. */
 export const movesShape = (differences: ReadonlyArray<MapDifference>) =>
-	differences.some(
-		({ kind }) =>
-			kind === "part_added" ||
-			kind === "part_removed" ||
-			kind === "link_added" ||
-			kind === "link_removed",
-	);
+	differences.some((difference) => moveOf(difference) !== null);

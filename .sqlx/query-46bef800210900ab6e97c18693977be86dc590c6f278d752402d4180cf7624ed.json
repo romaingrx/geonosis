@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked.login as asked,\n            answer as \"answer: Choice\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
+  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            answer as \"answer: Choice\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
   "describe": {
     "columns": [
       {
@@ -119,6 +119,17 @@
       },
       {
         "ordinal": 9,
+        "name": "asked_id!: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "asked_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "asked",
         "type_info": "Text",
         "origin": {
@@ -129,7 +140,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "answer: Choice",
         "type_info": "Text",
         "origin": {
@@ -140,7 +151,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "reason",
         "type_info": "Text",
         "origin": {
@@ -151,7 +162,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "answered_by?",
         "type_info": "Text",
         "origin": {
@@ -162,7 +173,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "answered_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -189,6 +200,7 @@
       false,
       false,
       false,
+      true,
       false,
       true,
       true,
@@ -196,5 +208,5 @@
       true
     ]
   },
-  "hash": "d700edb42412e0b4a635282714b40434a34cdad8e8a4498c3acacbb42c50bbef"
+  "hash": "46bef800210900ab6e97c18693977be86dc590c6f278d752402d4180cf7624ed"
 }

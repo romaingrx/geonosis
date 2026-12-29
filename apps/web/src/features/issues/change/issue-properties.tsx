@@ -1,10 +1,9 @@
 import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
 import { PropertyChip, PropertyChips } from "@geonosis/ui/components/property";
-import { CodeValue, MoneyValue, TruncatedText } from "@geonosis/ui/value";
+import { MoneyValue, TruncatedText } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { CommitValue } from "../../../components/commit-value";
 import { dollars } from "./dollars";
-
-const SHORT_HASH = 7;
 
 interface IssuePropertiesProps {
 	issue: Issue;
@@ -40,7 +39,7 @@ function ChangeProperties({ change }: { change: ChangeDetails }) {
 			state.kind === "open" ? [state.asked] : [],
 		),
 	);
-	const cost = runs.reduce((sum, run) => sum + (run.cost_micro_usd ?? 0), 0);
+	const costs = runs.flatMap(({ cost_micro_usd: cost }) => cost ?? []);
 	return (
 		<>
 			{asked.size === 0 ? null : (
@@ -56,13 +55,19 @@ function ChangeProperties({ change }: { change: ChangeDetails }) {
 				</PropertyChip>
 			)}
 			{proof?.code.map(({ repo, commit }) => (
-				<PropertyChip key={repo} label={t`Commit`} hint={repo}>
-					<CodeValue value={commit.slice(0, SHORT_HASH)} />
+				<PropertyChip key={repo} label={t`Commit`}>
+					<span className="flex min-w-0 items-center gap-1.5">
+						<CommitValue commit={commit} />
+						<TruncatedText text={repo} />
+					</span>
 				</PropertyChip>
 			))}
-			{cost === 0 ? null : (
-				<PropertyChip label={t`Cost`}>
-					<MoneyValue value={dollars(cost)} currency="USD" />
+			{costs.length === 0 ? null : (
+				<PropertyChip label={t`Known cost`}>
+					<MoneyValue
+						value={dollars(costs.reduce((sum, cost) => sum + cost, 0))}
+						currency="USD"
+					/>
 				</PropertyChip>
 			)}
 		</>

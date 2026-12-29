@@ -190,3 +190,31 @@ impl Run {
         }
     }
 }
+
+pub(crate) fn of_attempt(runs: &[Run], attempt: u32) -> impl DoubleEndedIterator<Item = &Run> {
+    runs.iter().filter(move |run| run.attempt == Some(attempt))
+}
+
+/// The run that made the change come out again.
+pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) -> Option<RunId> {
+    runs.find_map(|run| match &run.job {
+        Job::Combine {
+            intent: Intent::Revert { because },
+            ..
+        } => Some(*because),
+        Job::Combine {
+            intent: Intent::Change | Intent::Publish,
+            ..
+        }
+        | Job::Plan
+        | Job::WriteChecks { .. }
+        | Job::TryChecks { .. }
+        | Job::TryAccess
+        | Job::Build { .. }
+        | Job::Check { .. }
+        | Job::Judge { .. }
+        | Job::Review { .. }
+        | Job::Land(_)
+        | Job::LiveCheck => None,
+    })
+}

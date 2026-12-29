@@ -2,6 +2,7 @@
 
 use api::{
     changes::ChangeDetails,
+    decisions::{Decision, DecisionState},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
     maps::MapDifference,
@@ -228,6 +229,60 @@ async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
             "run": details.runs.last().unwrap().id,
         })
     );
+}
+
+fn open_questions(details: &ChangeDetails) -> usize {
+    let is_open = |one: &&Decision| matches!(one.state, DecisionState::Open { .. });
+    details.decisions.iter().filter(is_open).count()
+}
+
+/// Nobody takes a question back, so the old one stays open in the database.
+#[sqlx::test]
+async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    assert_eq!(open_questions(&change(&work).await), 1);
+
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    let words = Words::parse(GoalText {
+        outcome: "Constants are folded twice".to_owned(),
+        ..goal_text()
+    });
+    goals
+        .edit(work.goal, EditNumber::FIRST, words.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(open_questions(&change(&work).await), 0);
+
+    work.until_asked().await;
+    assert_eq!(work.open_decisions().await.len(), 2);
+    assert_eq!(open_questions(&change(&work).await), 1);
+}
+
+#[sqlx::test]
+async fn a_merge_waits_only_for_the_proven_commits(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    work.until_asked().await;
+    assert_eq!(open_questions(&change(&work).await), 1);
+
+    sqlx::query("update decision set version = 'older' where answer is null")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(open_questions(&change(&work).await), 0);
+}
+
+#[sqlx::test]
+async fn a_dropped_issue_waits_for_nobody(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    let issues: Issues = service(&pool, Caller::Web(work.ada));
+    issues
+        .drop(&work.product, work.issue, &reason("Nobody wants it"))
+        .await
+        .unwrap();
+    assert_eq!(open_questions(&change(&work).await), 0);
 }
 
 #[sqlx::test]
