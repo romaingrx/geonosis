@@ -18,7 +18,7 @@ use crate::{
 fn new(version: &Version, choice: &str) -> NewAnswer {
     NewAnswer {
         version: version.clone(),
-        choice: Choice::new(choice),
+        choice: Choice::parse(choice).unwrap(),
         reason: reason("Good"),
     }
 }

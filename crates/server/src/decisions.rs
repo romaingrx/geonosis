@@ -14,16 +14,18 @@ use kernel::{
     reasons::Reason,
 };
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use uuid::Uuid;
 
+pub use self::{
+    questions::EmptyQuestion,
+    service::{DecisionError, Decisions},
+    store::{Earlier, earlier},
+};
 pub(crate) use self::{
     questions::RunQuestion,
     service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
-};
-pub use self::{
-    service::{DecisionError, Decisions},
-    store::{Earlier, earlier},
 };
 use crate::{
     history::{FromTo, Subject},
@@ -32,9 +34,13 @@ use crate::{
 
 /// One of the options of a question, or own words for the question of a run.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 #[sqlx(transparent)]
 pub struct Choice(String);
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+#[error("an answer cannot be empty")]
+pub struct EmptyChoice;
 
 /// What a person says about the version that they read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,24 +51,38 @@ pub struct NewAnswer {
 }
 
 impl Choice {
-    #[must_use]
-    pub fn new(text: &str) -> Self {
-        Self(text.to_owned())
+    /// # Errors
+    ///
+    /// Returns an error when the text is blank.
+    pub fn parse(text: &str) -> Result<Self, EmptyChoice> {
+        text.to_owned().try_into()
     }
 
     #[must_use]
     pub fn yes() -> Self {
-        Self::new("yes")
+        Self("yes".to_owned())
     }
 
     #[must_use]
     pub fn no() -> Self {
-        Self::new("no")
+        Self("no".to_owned())
     }
 
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for Choice {
+    type Error = EmptyChoice;
+
+    fn try_from(text: String) -> Result<Self, EmptyChoice> {
+        if text.trim().is_empty() {
+            Err(EmptyChoice)
+        } else {
+            Ok(Self(text))
+        }
     }
 }
 

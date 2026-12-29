@@ -125,16 +125,10 @@ fn only_a_plan_and_a_build_can_end_with_a_question() {
         base: poggle(1),
         head: poggle(2),
     };
-    let outputs = [
-        Output::Nothing,
-        Output::Checks(commit(2)),
-        Output::Built(poggle(2)),
-        Output::Map(None),
-        Output::Landed(commit(2)),
-    ];
+    let another = Commits::from([(repo("another"), commit(2))]);
     for (job, allowed) in [
-        (Job::Plan, Some(Output::Nothing)),
-        (build(Status::Started).job, Some(Output::Built(poggle(2)))),
+        (Job::Plan, Some(Commits::new())),
+        (build(Status::Started).job, Some(poggle(2))),
         (
             Job::WriteChecks {
                 covers: [].into(),
@@ -181,14 +175,14 @@ fn only_a_plan_and_a_build_can_end_with_a_question() {
             job,
             ..build(Status::Started)
         };
-        for output in &outputs {
-            let expected = if allowed.as_ref() == Some(output) {
+        for commits in [Commits::new(), poggle(2), another.clone()] {
+            let expected = if allowed.as_ref() == Some(&commits) {
                 Ok(())
             } else {
                 Err(NotAccepted::WrongResult)
             };
-            let asked = run.accept(&Outcome::NeedsAnswer(output.clone()));
-            assert_eq!(asked, expected, "{:?} with {output:?}", run.job);
+            let asked = run.accept(&Outcome::NeedsAnswer(commits.clone()));
+            assert_eq!(asked, expected, "{:?} with {commits:?}", run.job);
         }
     }
 }

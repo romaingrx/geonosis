@@ -278,7 +278,7 @@ const REFUSED: [(&str, &str); 49] = [
     (
         "the_outcome_fits_the_job",
         "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
-            job = 'review', report = '{}', summary = 'a'",
+            job = 'review', report = '{}', summary = 'a', output = '{}'",
     ),
     (
         "a_question_has_its_words",

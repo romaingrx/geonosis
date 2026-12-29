@@ -7,8 +7,9 @@ use kernel::{
     products::ProductName,
     steps::Question,
 };
+use thiserror::Error;
 
-use super::{Choice, store::SubjectColumn};
+use super::{Choice, EmptyChoice, store::SubjectColumn};
 use crate::{issues::Saved, keys::Key as _};
 
 pub(super) struct NewQuestion<'a> {
@@ -33,10 +34,28 @@ pub(super) enum About {
 }
 
 /// What a run asks the owner of its issue.
-pub(crate) struct RunQuestion<'a> {
-    pub(crate) text: &'a str,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RunQuestion {
+    text: String,
     /// The owner can also answer in own words.
-    pub(crate) options: &'a [String],
+    options: Vec<Choice>,
+}
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+#[error("a question and its options cannot be empty")]
+pub struct EmptyQuestion;
+
+impl RunQuestion {
+    pub(crate) fn parse(text: &str, options: &[String]) -> Result<Self, EmptyQuestion> {
+        if text.trim().is_empty() {
+            return Err(EmptyQuestion);
+        }
+        let options: Result<_, _> = options.iter().map(|option| Choice::parse(option)).collect();
+        Ok(Self {
+            text: text.to_owned(),
+            options: options.map_err(|EmptyChoice| EmptyQuestion)?,
+        })
+    }
 }
 
 impl About {
@@ -96,7 +115,7 @@ impl<'a> NewQuestion<'a> {
         product: &'a ProductName,
         issue: IssueId,
         run: RunId,
-        asked: &RunQuestion<'a>,
+        asked: &'a RunQuestion,
     ) -> Self {
         Self {
             product,
@@ -105,8 +124,8 @@ impl<'a> NewQuestion<'a> {
                 run: Some(run),
             },
             version: Version::new(run.uuid().to_string()),
-            text: asked.text,
-            choices: asked.options.iter().map(|text| Choice::new(text)).collect(),
+            text: &asked.text,
+            choices: asked.options.clone(),
         }
     }
 
@@ -163,7 +182,7 @@ impl<'a> NewQuestion<'a> {
             },
             version: Version::new(version),
             text,
-            choices: vec![Choice::new(choice)],
+            choices: vec![Choice(choice.to_owned())],
         }
     }
 }

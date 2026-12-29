@@ -33,8 +33,6 @@ pub enum DecisionError {
     NotAllowed(#[from] Denied),
     #[error("this question was answered, or changed after you read it")]
     Outdated,
-    #[error("an answer cannot be empty")]
-    Empty,
     #[error("`{0}` is not one of the options")]
     UnknownOption(Choice),
     #[error("the database failed: {0}")]
@@ -182,7 +180,7 @@ async fn ask_person(
     Entry::new(new.product, decision, &asked).map(Some)
 }
 
-impl RunQuestion<'_> {
+impl RunQuestion {
     pub(crate) async fn ask(
         &self,
         db: &mut PgConnection,
@@ -216,14 +214,10 @@ impl store::Asked {
     fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
         if !self.is_open || self.version != answer.version {
             Err(DecisionError::Outdated)
-        } else if self.choices.contains(&answer.choice) {
+        } else if self.is_from_run || self.choices.contains(&answer.choice) {
             Ok(())
-        } else if !self.is_from_run {
-            Err(DecisionError::UnknownOption(answer.choice.clone()))
-        } else if answer.choice.as_str().trim().is_empty() {
-            Err(DecisionError::Empty)
         } else {
-            Ok(())
+            Err(DecisionError::UnknownOption(answer.choice.clone()))
         }
     }
 }

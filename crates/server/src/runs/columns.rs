@@ -243,26 +243,26 @@ impl<'a> EndColumns<'a> {
             output: None,
             landed: None,
         };
-        let output = match outcome {
-            Outcome::Passed(output) | Outcome::NeedsAnswer(output) => output,
-            Outcome::Failed | Outcome::WrongCheck | Outcome::Broken(_) | Outcome::Stopped => {
-                return Ok(end);
-            }
-        };
-        match output {
-            Output::Nothing => {}
-            Output::Landed(commit) => end.landed = Some(commit),
-            Output::Checks(commit) => {
+        match outcome {
+            Outcome::Passed(Output::Landed(commit)) => end.landed = Some(commit),
+            Outcome::Passed(Output::Checks(commit)) => {
                 end.output = Some(json(Written {
                     commit: commit.as_str().to_owned(),
                 })?);
             }
-            Output::Built(head) => end.output = Some(json(Built { head: hashes(head) })?),
-            Output::Map(map) => {
+            Outcome::Passed(Output::Built(head)) | Outcome::NeedsAnswer(head) => {
+                end.output = Some(json(Built { head: hashes(head) })?);
+            }
+            Outcome::Passed(Output::Map(map)) => {
                 end.output = Some(json(Found {
                     map: map.as_ref().map(text),
                 })?);
             }
+            Outcome::Passed(Output::Nothing)
+            | Outcome::Failed
+            | Outcome::WrongCheck
+            | Outcome::Broken(_)
+            | Outcome::Stopped => {}
         }
         Ok(end)
     }
@@ -373,14 +373,15 @@ fn outcome(
     job: JobColumn,
     outcome: Option<OutcomeColumn>,
     cause: Option<CauseColumn>,
-    left: Option<Value>,
+    output: Option<Value>,
     landed: Option<CommitColumn>,
 ) -> Read<Outcome> {
     Ok(match present(outcome)? {
-        OutcomeColumn::Passed => Outcome::Passed(output(job, left, landed)?),
-        OutcomeColumn::NeedsAnswer => Outcome::NeedsAnswer(output(job, left, landed)?),
         OutcomeColumn::Failed => Outcome::Failed,
         OutcomeColumn::WrongCheck => Outcome::WrongCheck,
+        OutcomeColumn::NeedsAnswer => {
+            Outcome::NeedsAnswer(commits(&read::<Built>(&present(output)?)?.head)?)
+        }
         OutcomeColumn::Stopped => Outcome::Stopped,
         OutcomeColumn::Broken => Outcome::Broken(match present(cause)? {
             CauseColumn::Lost => Cause::Lost,
@@ -388,25 +389,24 @@ fn outcome(
             CauseColumn::Refused => Cause::Refused,
             CauseColumn::Unusable => Cause::Unusable,
         }),
-    })
-}
-
-fn output(job: JobColumn, left: Option<Value>, landed: Option<CommitColumn>) -> Read<Output> {
-    Ok(match job {
-        JobColumn::Plan
-        | JobColumn::TryChecks
-        | JobColumn::TryAccess
-        | JobColumn::Judge
-        | JobColumn::Review
-        | JobColumn::LiveCheck => Output::Nothing,
-        JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
-            &read::<Written>(&present(left)?)?.commit,
-        )?),
-        JobColumn::Build | JobColumn::Combine => {
-            Output::Built(commits(&read::<Built>(&present(left)?)?.head)?)
-        }
-        JobColumn::Check => Output::Map(read::<Found>(&present(left)?)?.map.map(Version::new)),
-        JobColumn::Land => Output::Landed(present(landed)?.into()),
+        OutcomeColumn::Passed => Outcome::Passed(match job {
+            JobColumn::Plan
+            | JobColumn::TryChecks
+            | JobColumn::TryAccess
+            | JobColumn::Judge
+            | JobColumn::Review
+            | JobColumn::LiveCheck => Output::Nothing,
+            JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
+                &read::<Written>(&present(output)?)?.commit,
+            )?),
+            JobColumn::Build | JobColumn::Combine => {
+                Output::Built(commits(&read::<Built>(&present(output)?)?.head)?)
+            }
+            JobColumn::Check => {
+                Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
+            }
+            JobColumn::Land => Output::Landed(present(landed)?.into()),
+        }),
     })
 }
 

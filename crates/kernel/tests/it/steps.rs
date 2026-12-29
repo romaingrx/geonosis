@@ -400,7 +400,7 @@ fn a_build_goes_on_from_the_newest_question_also_after_a_broken_run() {
     let mut factory = Factory::new(&["poggle"]);
     let before = factory.world.main.commits.clone();
     let left = |number| Commits::from([(repo("poggle"), commit(number))]);
-    let ask = |number| Outcome::NeedsAnswer(Output::Built(left(number)));
+    let ask = |number| Outcome::NeedsAnswer(left(number));
     factory.surprises = vec![
         (is_build, ask(50)),
         (is_build, Outcome::Broken(Cause::Refused)),

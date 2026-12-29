@@ -1,9 +1,6 @@
 //! What a result says about the work. The run that sends it never decides that itself.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    iter,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     issues::IssuePlan,
@@ -21,20 +18,23 @@ use thiserror::Error;
 
 use super::HandInError;
 use crate::{
-    decisions::RunQuestion,
+    decisions::{EmptyQuestion, RunQuestion},
     wire::{InvalidCommits, commits, covered},
 };
 
 /// What a run hands in, with details that can be true.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HandedIn(HandIn);
+pub struct HandedIn {
+    whole: HandIn,
+    question: Option<RunQuestion>,
+}
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum InvalidHandIn {
     #[error("a result needs a summary")]
     NoSummary,
-    #[error("a question and its options cannot be empty")]
-    EmptyQuestion,
+    #[error(transparent)]
+    EmptyQuestion(#[from] EmptyQuestion),
     #[error("the name of a model cannot be empty")]
     NoModel,
     #[error("a cost cannot be negative")]
@@ -64,31 +64,44 @@ impl HandedIn {
     pub fn parse(handed_in: HandIn) -> Result<Self, InvalidHandIn> {
         if handed_in.summary.is_empty() {
             Err(InvalidHandIn::NoSummary)
-        } else if question(&handed_in.result).is_some_and(|asked| asked.has_blank()) {
-            Err(InvalidHandIn::EmptyQuestion)
         } else if handed_in.model_answered.as_deref() == Some("") {
             Err(InvalidHandIn::NoModel)
         } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
             Err(InvalidHandIn::NegativeCost)
         } else {
-            Ok(Self(handed_in))
+            let question = if let RunResult::NeedsAnswer {
+                question, options, ..
+            } = &handed_in.result
+            {
+                Some(RunQuestion::parse(question, options)?)
+            } else {
+                None
+            };
+            Ok(Self {
+                whole: handed_in,
+                question,
+            })
         }
     }
 
     pub(super) const fn result(&self) -> &RunResult {
-        &self.0.result
+        &self.whole.result
+    }
+
+    pub(super) const fn question(&self) -> Option<&RunQuestion> {
+        self.question.as_ref()
     }
 
     pub(super) fn summary(&self) -> &str {
-        &self.0.summary
+        &self.whole.summary
     }
 
     pub(super) fn model(&self) -> Option<&str> {
-        self.0.model_answered.as_deref()
+        self.whole.model_answered.as_deref()
     }
 
     pub(super) const fn cost_micro_usd(&self) -> Option<i64> {
-        self.0.cost_micro_usd
+        self.whole.cost_micro_usd
     }
 }
 
@@ -120,29 +133,6 @@ pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     }
 }
 
-/// None for every other kind of result.
-pub(super) fn question(result: &RunResult) -> Option<RunQuestion<'_>> {
-    if let RunResult::NeedsAnswer {
-        question, options, ..
-    } = result
-    {
-        Some(RunQuestion {
-            text: question,
-            options,
-        })
-    } else {
-        None
-    }
-}
-
-impl RunQuestion<'_> {
-    fn has_blank(&self) -> bool {
-        iter::once(self.text)
-            .chain(self.options.iter().map(String::as_str))
-            .any(|text| text.trim().is_empty())
-    }
-}
-
 /// Each kind of run has its own result, so that a run that tried the checks cannot just
 /// say that it passed.
 pub(super) fn outcome(
@@ -153,14 +143,11 @@ pub(super) fn outcome(
     let passed = match (job, result) {
         (_, RunResult::Failed) => return Ok(Outcome::Failed),
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),
-        (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
-        (Job::Plan, RunResult::NeedsAnswer { code, .. }) if code.is_empty() => {
-            return Ok(Outcome::NeedsAnswer(Output::Nothing));
-        }
-        (Job::Build { .. }, RunResult::NeedsAnswer { code, .. }) => {
+        (_, RunResult::NeedsAnswer { code, .. }) => {
             let head = commits(code).map_err(InvalidResult::from)?;
-            return Ok(Outcome::NeedsAnswer(Output::Built(head)));
+            return Ok(Outcome::NeedsAnswer(head));
         }
+        (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
         (Job::Plan, RunResult::Planned { .. })
         | (
             Job::TryAccess | Job::Judge { .. } | Job::Review { .. } | Job::LiveCheck,

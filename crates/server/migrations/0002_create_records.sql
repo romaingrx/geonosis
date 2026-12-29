@@ -258,7 +258,7 @@ create table run (
     constraint a_run_leaves_its_output check (
         (output is not null) = case outcome
             when 'passed' then job in ('write_checks', 'build', 'check', 'combine')
-            when 'needs_answer' then job = 'build'
+            when 'needs_answer' then true
             else false
         end
     ),

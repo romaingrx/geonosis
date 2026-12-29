@@ -199,8 +199,9 @@ impl Job {
             Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
             Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
             // The question of a run that sees the hidden checks could give one away.
-            Outcome::NeedsAnswer(output) => {
-                matches!(self, Self::Plan | Self::Build { .. }) && self.can_leave(output)
+            Outcome::NeedsAnswer(head) => {
+                matches!(self, Self::Plan if head.is_empty())
+                    || matches!(self, Self::Build { base, .. } if head.keys().eq(base.keys()))
             }
             Outcome::Passed(output) => self.can_leave(output),
         }

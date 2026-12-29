@@ -85,7 +85,7 @@ impl Runs {
             }
             _ => None,
         };
-        let asked = match (results::question(handed_in.result()), locked.issue) {
+        let asked = match (handed_in.question(), locked.issue) {
             (Some(question), Some(issue)) => {
                 // Nobody can answer for an issue that was closed while the run was at work.
                 let owner = issues::open_owner(&mut *db, issue)

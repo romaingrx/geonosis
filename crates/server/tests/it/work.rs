@@ -299,7 +299,7 @@ impl Work {
             .map(|(id, version, option)| {
                 let answer = NewAnswer {
                     version: Version::new(version),
-                    choice: Choice::new(&option),
+                    choice: Choice::parse(&option).unwrap(),
                     reason: reason("Good"),
                 };
                 (DecisionId::new(id.as_u128()), answer)

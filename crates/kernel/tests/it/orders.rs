@@ -343,14 +343,14 @@ impl State {
     /// None when the kernel refuses the question. A pod hands it in too, before it exits.
     fn ask(mut self, rules: &Rules, id: RunId) -> Option<Self> {
         let run = self.factory.issue.run(id)?.clone();
-        let Outcome::Passed(left) = self.factory.outcome(&run.job) else {
+        let Outcome::Passed(Output::Built(head)) = self.factory.outcome(&run.job) else {
             return None;
         };
         let caller = match run.place {
             Place::Local(person) => Caller::Geo(person),
             Place::Pod | Place::Core => Caller::Run(id),
         };
-        let question = Outcome::NeedsAnswer(left);
+        let question = Outcome::NeedsAnswer(head);
         (rules.hand_in)(&run, caller, self.factory.world.now, &question).ok()?;
         self.factory.carry_out(Step::End(id, question));
         Some(self)
@@ -532,7 +532,7 @@ impl State {
                 return true;
             };
             let expected = asked.get(&run.attempt).copied().unwrap_or((base, base));
-            if let Status::Ended(Outcome::NeedsAnswer(Output::Built(head))) = &run.status {
+            if let Status::Ended(Outcome::NeedsAnswer(head)) = &run.status {
                 asked.insert(run.attempt, (base, head));
             }
             expected == (base, start)

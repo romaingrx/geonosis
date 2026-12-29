@@ -10,9 +10,10 @@ use kernel::{
     runs::{Intent, Job, Moment, NotAccepted},
     steps::{Launch, Question, Step},
 };
+use serde_json::json;
 use server::{
     claims::Claims,
-    decisions::{Choice, DecisionError, Decisions, Earlier, NewAnswer, earlier},
+    decisions::{Choice, DecisionError, Decisions, Earlier, EmptyChoice, NewAnswer, earlier},
     issues::Issues,
     runs::HandInError,
 };
@@ -54,7 +55,7 @@ async fn say_because(work: &Work, choice: &str, why: &str) -> Result<(), Decisio
     let (id, answer) = work.open_decisions().await.remove(0);
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     let answer = NewAnswer {
-        choice: Choice::new(choice),
+        choice: Choice::parse(choice).unwrap(),
         reason: reason(why),
         ..answer
     };
@@ -115,10 +116,6 @@ async fn the_owner_picks_an_option_or_answers_in_own_words(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     for choice in ["Only sums", "Sums first, and products next week"] {
         asked(&mut work).await;
-        for blank in ["", " \n"] {
-            let refused = say(&work, blank).await;
-            assert!(matches!(refused, Err(DecisionError::Empty)), "{refused:?}");
-        }
         say(&work, choice).await.unwrap();
     }
     let run = work.until_running(|job| *job == Job::Plan).await;
@@ -129,6 +126,14 @@ async fn the_owner_picks_an_option_or_answers_in_own_words(pool: PgPool) {
         .map(|earlier| earlier.answer.to_string())
         .collect();
     assert_eq!(said, ["Only sums", "Sums first, and products next week"]);
+}
+
+#[test]
+fn nobody_can_answer_nothing() {
+    for blank in ["", " \n"] {
+        assert_eq!(Choice::parse(blank), Err(EmptyChoice));
+        serde_json::from_value::<Choice>(json!(blank)).unwrap_err();
+    }
 }
 
 #[sqlx::test]
@@ -152,7 +157,7 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
     let told = Earlier {
         question: "Which operators?".to_owned(),
         summary: "Done".to_owned(),
-        answer: Choice::new("Both"),
+        answer: Choice::parse("Both").unwrap(),
         reason: why.to_owned(),
     };
     assert_eq!(earlier(&pool, next).await.unwrap(), [told]);

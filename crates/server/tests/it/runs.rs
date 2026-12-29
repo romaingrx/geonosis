@@ -15,6 +15,7 @@ use kernel::{
 };
 use serde_json::json;
 use server::{
+    decisions::EmptyQuestion,
     goals::{EditNumber, Goals, Words},
     issues::InvalidPlan,
     numbers::IssueNumber,
@@ -82,8 +83,14 @@ fn a_result_without_true_details_is_refused() {
         (silent, InvalidHandIn::NoSummary),
         (nameless, InvalidHandIn::NoModel),
         (paid, InvalidHandIn::NegativeCost),
-        (asks(" ", "Both"), InvalidHandIn::EmptyQuestion),
-        (asks("Which one?", ""), InvalidHandIn::EmptyQuestion),
+        (
+            asks(" ", "Both"),
+            InvalidHandIn::EmptyQuestion(EmptyQuestion),
+        ),
+        (
+            asks("Which one?", ""),
+            InvalidHandIn::EmptyQuestion(EmptyQuestion),
+        ),
     ] {
         assert_eq!(HandedIn::parse(details), Err(error));
     }
