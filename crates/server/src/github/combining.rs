@@ -15,19 +15,26 @@ use super::{
 };
 use crate::products::Product;
 
+/// The folder of the product for published checks. Nobody approves these files, so they stay away
+/// from its code and its workflows.
+const CHECKS: &str = "checks";
+
 /// What to put on top of one repo.
 enum Patch<'a> {
-    /// What came between two commits. To take a change out, it goes from its head to its base.
-    Difference {
-        from: &'a CommitHash,
-        to: &'a CommitHash,
-        is_revert: bool,
-    },
+    /// What came between two commits.
+    Add(Ends<'a>),
+    /// The same, backwards.
+    TakeOut(Ends<'a>),
     /// What this commit changed in the repo of the checks.
-    Checks {
-        repository: &'a Repository,
+    Publish {
+        checks: &'a Repository,
         commit: &'a CommitHash,
     },
+}
+
+struct Ends<'a> {
+    base: &'a CommitHash,
+    head: &'a CommitHash,
 }
 
 /// None as long as a repo is missing, because only a second [`combine`] goes on with it.
@@ -64,15 +71,17 @@ pub(super) async fn combine(
         }
         let made = match patch(github, product, combination, base, repo)? {
             None => Some(onto.clone()),
-            Some(Patch::Difference {
-                from,
-                to,
-                is_revert,
-            }) => pick(repository, run, (from, to), is_revert, onto).await?,
-            Some(Patch::Checks {
-                repository: checks,
-                commit,
-            }) => Some(publish(checks, commit, repository, onto).await?),
+            Some(Patch::Add(Ends { base: from, head })) => {
+                let message = repository.commit(head).await?.message;
+                pick(repository, run, (from, head), &message, onto).await?
+            }
+            Some(Patch::TakeOut(Ends { base: to, head })) => {
+                let message = revert_message(&repository.commit(head).await?, head);
+                pick(repository, run, (head, to), &message, onto).await?
+            }
+            Some(Patch::Publish { checks, commit }) => {
+                publish(checks, commit, repository, onto).await?
+            }
         };
         match made {
             Some(commit) => Mark::Combined.leave(repository, run, &commit).await?,
@@ -90,25 +99,23 @@ fn patch<'a>(
     base: &Commits,
     repo: &Repo,
 ) -> Result<Option<Patch<'a>>, GitHubError> {
-    let ends = |change: &'a Change| change.base.get(repo).zip(change.head.get(repo));
+    let ends = |change: &'a Change| {
+        let ends = Ends {
+            base: change.base.get(repo)?,
+            head: change.head.get(repo)?,
+        };
+        (ends.base != ends.head).then_some(ends)
+    };
     Ok(match combination {
-        Combination::Add(change) => ends(change).map(|(from, to)| Patch::Difference {
-            from,
-            to,
-            is_revert: false,
-        }),
-        Combination::TakeOut(change) => ends(change).map(|(from, to)| Patch::Difference {
-            from: to,
-            to: from,
-            is_revert: true,
-        }),
+        Combination::Add(change) => ends(change).map(Patch::Add),
+        Combination::TakeOut(change) => ends(change).map(Patch::TakeOut),
         Combination::Publish(commit) => {
             let first = product.repos.iter().find(|one| base.contains_key(*one));
             if first != Some(repo) {
                 return Ok(None);
             }
-            Some(Patch::Checks {
-                repository: github.repository(&product.checks_repo)?,
+            Some(Patch::Publish {
+                checks: github.repository(&product.checks_repo)?,
                 commit,
             })
         }
@@ -120,20 +127,13 @@ async fn pick(
     repository: &Repository,
     run: RunId,
     (from, to): (&CommitHash, &CommitHash),
-    is_revert: bool,
+    message: &str,
     onto: &CommitHash,
 ) -> Result<Option<CommitHash>, GitHubError> {
-    let target = repository.commit(to).await?;
-    let message = if is_revert {
-        revert_message(&repository.commit(from).await?, from)
-    } else {
-        target.message
-    };
+    let files = repository.commit(to).await?.tree;
     // One commit with the whole difference and nothing else. So a merge compares with `from`,
     // whatever the history in between looks like.
-    let difference = repository
-        .create_commit(&message, &target.tree, &[from])
-        .await?;
+    let difference = repository.create_commit(message, &files, &[from]).await?;
     // GitHub merges only into a branch.
     let branch = branch(run);
     repository.set_branch(&branch, onto).await?;
@@ -141,7 +141,7 @@ async fn pick(
     repository.delete_branch(&branch).await?;
     match merged {
         Merged::Fits(tree) => Ok(Some(
-            repository.create_commit(&message, &tree, &[onto]).await?,
+            repository.create_commit(message, &tree, &[onto]).await?,
         )),
         Merged::Conflict => Ok(None),
     }
@@ -156,23 +156,32 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
     )
 }
 
-/// Copies the files that the commit added or changed to the same paths.
+/// Copies the files that the commit added or changed. Returns None for a merge, because that can
+/// bring in the hidden checks of other issues.
 async fn publish(
     checks: &Repository,
     commit: &CommitHash,
     repository: &Repository,
     onto: &CommitHash,
-) -> Result<CommitHash, GitHubError> {
+) -> Result<Option<CommitHash>, GitHubError> {
     let published = checks.commit(commit).await?;
     let mut files = checks.files(&published.tree).await?;
-    if let Some(parent) = published.parents.first() {
-        let before = checks.files(&checks.commit(parent).await?.tree).await?;
-        files.retain(|file| !before.contains(file));
+    match published.parents.as_slice() {
+        [] => {}
+        [parent] => {
+            let before = checks.files(&checks.commit(parent).await?.tree).await?;
+            files.retain(|file| !before.contains(file));
+        }
+        [_, _, ..] => return Ok(None),
     }
-    let files = checks.copy(files, repository).await?;
+    if files.is_empty() {
+        return Ok(Some(onto.clone()));
+    }
+    let files = checks.copy(files, repository, CHECKS).await?;
     let tree = repository.commit(onto).await?.tree;
     let tree = repository.create_tree(&tree, &files).await?;
-    repository
+    let made = repository
         .create_commit(&published.message, &tree, &[onto])
-        .await
+        .await?;
+    Ok(Some(made))
 }

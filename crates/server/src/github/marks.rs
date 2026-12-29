@@ -9,7 +9,7 @@ use crate::keys::Key as _;
 pub(super) enum Mark {
     /// At the commit that came out.
     Combined,
-    /// The commits do not fit on the base.
+    /// The commits cannot be combined.
     Conflict,
     /// At the commit that may land from now on.
     Landing,
@@ -24,7 +24,7 @@ impl Mark {
             Self::Conflict => "conflict",
             Self::Landing => "landing",
         };
-        format!("refs/geonosis/{}/{word}", run.uuid())
+        format!("refs/{}/{word}", folder(run))
     }
 
     /// The only mark of a run in this repo, because each run leaves one at most.
@@ -32,9 +32,7 @@ impl Mark {
         repository: &Repository,
         run: RunId,
     ) -> Result<Option<(Self, CommitHash)>, GitHubError> {
-        let refs = repository
-            .refs(&format!("geonosis/{}/", run.uuid()))
-            .await?;
+        let refs = repository.refs(&format!("{}/", folder(run))).await?;
         Ok(refs.into_iter().find_map(|(name, commit)| {
             let mark = Self::ALL.into_iter().find(|mark| mark.name(run) == name)?;
             Some((mark, commit))
@@ -53,5 +51,9 @@ impl Mark {
 
 /// The branch that a run needs on its way.
 pub(super) fn branch(run: RunId) -> String {
+    folder(run)
+}
+
+fn folder(run: RunId) -> String {
     format!("geonosis/{}", run.uuid())
 }

@@ -22,10 +22,10 @@ use axum::{
     extract::{Path as UrlPath, Request, State},
     http::{HeaderMap, Method, StatusCode, header::AUTHORIZATION},
     middleware::{self, Next},
-    response::{IntoResponse as _, Response},
+    response::{IntoResponse, Response},
     routing::{any, get, post},
 };
-use base64ct::{Base64, Encoding as _};
+use base64ct::{Base64, Base64UrlUnpadded, Encoding as _};
 use kernel::{
     commits::CommitHash,
     repos::{Commits, Repo},
@@ -34,6 +34,8 @@ use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
+/// Its file in the folder with the repos.
+const PUBLIC_KEY: &str = "app.pem";
 const TOKEN: &str = "token-of-the-installation";
 
 /// GitHub for one test. It stops with the test.
@@ -70,6 +72,9 @@ pub(crate) enum Trouble {
 
 type Answer = Result<Json<Value>, (StatusCode, Json<Value>)>;
 
+/// For the calls that can end without a body.
+type MaybeEmpty = Result<Response, (StatusCode, Json<Value>)>;
+
 fn refuse(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) {
     (status, Json(json!({"message": message})))
 }
@@ -94,13 +99,16 @@ impl Drop for GitHost {
 }
 
 impl GitHost {
-    pub(crate) async fn new(repos: &[&Repo]) -> Self {
+    /// `key` is the private key of the app.
+    pub(crate) async fn new(repos: &[&Repo], key: &str) -> Self {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("git-{}", Uuid::new_v4()));
         for repo in repos {
             let folder = root.join(repo.as_str());
             fs::create_dir_all(&folder).unwrap();
             git(&folder, &["init", "--quiet", "--bare"], b"").unwrap();
         }
+        let public = openssl(&["rsa", "-pubout"], key.as_bytes()).unwrap();
+        fs::write(root.join(PUBLIC_KEY), public).unwrap();
         let shared = Arc::new(Mutex::new(Site {
             root,
             calls: 0,
@@ -221,25 +229,47 @@ fn line(output: Vec<u8>) -> String {
 
 /// Runs git in this repo, and returns what it printed or said about its failure.
 fn git(folder: &Path, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    git_with(folder, &folder.join("index"), arguments, input)
+}
+
+fn git_with(
+    folder: &Path,
+    index: &Path,
+    arguments: &[&str],
+    input: &[u8],
+) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     // Inside of a hook, these name the repo of these tests.
-    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"] {
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"] {
         command.env_remove(name);
     }
     for role in ["AUTHOR", "COMMITTER"] {
         command.env(format!("GIT_{role}_NAME"), "Ada");
         command.env(format!("GIT_{role}_EMAIL"), "ada@example.com");
     }
-    let mut child = command
+    command
         .current_dir(folder)
+        .env("GIT_INDEX_FILE", index)
         .args(["-c", "commit.gpgsign=false"])
-        .args(arguments)
+        .args(arguments);
+    output_of(command, input)
+}
+
+pub(crate) fn openssl(arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut command = Command::new("openssl");
+    command.args(arguments);
+    output_of(command, input)
+}
+
+fn output_of(mut command: Command, input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input).unwrap();
+    // A program that does not read its input can be gone already.
+    drop(child.stdin.take().unwrap().write_all(input));
     let output = child.wait_with_output().unwrap();
     if output.status.success() {
         Ok(output.stdout)
@@ -264,17 +294,7 @@ fn commit_tree(
 /// The entries of the base, with these files on top.
 fn tree_of(folder: &Path, base: Option<&str>, files: &BTreeMap<String, String>) -> String {
     let index = folder.join(format!("index-{}", Uuid::new_v4()));
-    let run = |arguments: &[&str]| {
-        let done = Command::new("git")
-            .current_dir(folder)
-            .env("GIT_INDEX_FILE", &index)
-            .env_remove("GIT_DIR")
-            .args(arguments)
-            .output()
-            .unwrap();
-        assert!(done.status.success(), "{done:?}");
-        line(done.stdout)
-    };
+    let run = |arguments: &[&str]| line(git_with(folder, &index, arguments, b"").unwrap());
     run(&["read-tree", base.unwrap_or("--empty")]);
     for (path, blob) in files {
         let entry = format!("100644,{blob},{path}");
@@ -316,19 +336,26 @@ fn authorization(headers: &HeaderMap) -> &str {
 }
 
 /// Only the app itself may ask this, with a token that it signed for its id.
-fn check_app(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
-    let refused = || {
-        refuse(
-            StatusCode::UNAUTHORIZED,
-            "A JSON web token could not be decoded",
-        )
-    };
-    let token = authorization(headers).strip_prefix("Bearer ");
-    let claims = token.and_then(|token| token.split('.').nth(1));
-    let claims = claims.and_then(|claims| base64ct::Base64UrlUnpadded::decode_vec(claims).ok());
-    let claims: Value = serde_json::from_slice(&claims.ok_or_else(refused)?).unwrap();
-    let is_ours = claims["iss"] == json!(42) || claims["iss"] == json!("42");
+fn check_app(shared: &Shared, headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+    let root = lock(shared).root.clone();
+    let issuer = signed_issuer(&root, authorization(headers));
+    let is_ours = issuer.is_some_and(|issuer| issuer == json!(42) || issuer == json!("42"));
+    let refused = || refuse(StatusCode::UNAUTHORIZED, "The token could not be decoded");
     is_ours.then_some(()).ok_or_else(refused)
+}
+
+/// Who made this token, if the key of the app signed it.
+fn signed_issuer(root: &Path, header: &str) -> Option<Value> {
+    let (signed, signature) = header.strip_prefix("Bearer ")?.rsplit_once('.')?;
+    let file = root.join(Uuid::new_v4().to_string());
+    fs::write(&file, Base64UrlUnpadded::decode_vec(signature).ok()?).unwrap();
+    let key = root.join(PUBLIC_KEY);
+    let (key, file) = (key.to_str()?, file.to_str()?);
+    let check = ["dgst", "-sha256", "-verify", key, "-signature", file];
+    openssl(&check, signed.as_bytes()).ok()?;
+    let claims = Base64UrlUnpadded::decode_vec(signed.split_once('.')?.1).ok()?;
+    let claims: Value = serde_json::from_slice(&claims).ok()?;
+    Some(claims["iss"].clone())
 }
 
 fn check_token(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
@@ -343,13 +370,13 @@ async fn installation(
     UrlPath((owner, name)): UrlPath<(String, String)>,
     headers: HeaderMap,
 ) -> Answer {
-    check_app(&headers)?;
+    check_app(&shared, &headers)?;
     folder(&shared, &owner, &name)?;
     Ok(Json(json!({"id": 7})))
 }
 
-async fn access_token(headers: HeaderMap) -> Answer {
-    check_app(&headers)?;
+async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
+    check_app(&shared, &headers)?;
     Ok(Json(json!({
         "token": TOKEN,
         "expires_at": "2999-01-01T00:00:00Z",
@@ -378,20 +405,20 @@ async fn repo_call(
     method: Method,
     headers: HeaderMap,
     body: Bytes,
-) -> Answer {
+) -> MaybeEmpty {
     check_token(&headers)?;
     let folder = folder(&shared, &owner, &name)?;
     let body: Value = serde_json::from_slice(&body).unwrap_or_default();
     let call = call.strip_prefix("git/").unwrap_or(&call);
     let (start, rest) = call.split_once('/').unwrap_or((call, ""));
-    match (method.as_str(), start, rest) {
+    let answer = match (method.as_str(), start, rest) {
         ("GET", "ref", at) => one_ref(&folder, &format!("refs/{at}")).ok_or_else(missing),
         ("GET", "matching-refs", start) => Ok(matching_refs(&folder, start)),
         ("POST", "refs", _) => create_ref(&folder, &body),
         ("PATCH", "refs", at) => move_ref(&folder, at, &body),
         ("DELETE", "refs", at) => {
             git(&folder, &["update-ref", "-d", &format!("refs/{at}")], b"").unwrap();
-            Ok(Json(Value::Null))
+            return Ok(StatusCode::NO_CONTENT.into_response());
         }
         ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
@@ -399,11 +426,12 @@ async fn repo_call(
         ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
         ("GET", "blobs", hash) => blob_answer(&folder, hash),
         ("POST", "blobs", _) => create_blob(&folder, &body),
-        ("POST", "merges", _) => merge(&folder, &body),
+        ("POST", "merges", _) => return merge(&folder, &body),
         ("GET", "compare", range) => compare(&folder, range),
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
         _ => Err(missing()),
-    }
+    };
+    answer.map(IntoResponse::into_response)
 }
 
 fn string<'a>(body: &'a Value, field: &str) -> &'a str {
@@ -530,21 +558,20 @@ fn create_blob(folder: &Path, body: &Value) -> Answer {
     Ok(Json(json!({"sha": line(hash)})))
 }
 
-fn merge(folder: &Path, body: &Value) -> Answer {
+fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
     let branch = format!("refs/heads/{}", string(body, "base"));
     let base = line(git(folder, &["rev-parse", &branch], b"").map_err(|_| missing())?);
     let head = string(body, "head");
     if git(folder, &["merge-base", "--is-ancestor", head, &base], b"").is_ok() {
-        return Ok(Json(Value::Null));
+        return Ok(StatusCode::NO_CONTENT.into_response());
     }
     let tree = git(folder, &["merge-tree", "--write-tree", &base, head], b"")
         .map_err(|_| refuse(StatusCode::CONFLICT, "Merge conflict"))?;
     let tree = line(tree);
     let merged = commit_tree(folder, &tree, &[&base, head], "Merge").unwrap();
     git(folder, &["update-ref", &branch, &merged], b"").unwrap();
-    Ok(Json(
-        json!({"sha": merged, "commit": {"tree": {"sha": tree}}}),
-    ))
+    let answer = json!({"sha": merged, "commit": {"tree": {"sha": tree}}});
+    Ok(Json(answer).into_response())
 }
 
 fn compare(folder: &Path, range: &str) -> Answer {

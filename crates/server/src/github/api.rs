@@ -4,12 +4,14 @@ use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     repos::Repo,
 };
-use octocrab::{FromResponse, Octocrab};
+use octocrab::{FromResponse, Octocrab, map_github_error};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use thiserror::Error;
 use tokio::task::{JoinError, JoinSet};
 
+/// GitHub refuses many calls at once.
+const COPIES_AT_ONCE: usize = 8;
 const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
@@ -173,7 +175,17 @@ struct MergedCommit {
 
 #[derive(Deserialize)]
 struct CompareAnswer {
-    status: String,
+    status: Position,
+}
+
+/// Where the second commit is, seen from the first one.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Position {
+    Ahead,
+    Behind,
+    Diverged,
+    Identical,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -184,8 +196,15 @@ struct Blob {
 
 #[derive(Deserialize)]
 struct MoveAnswer {
+    data: Option<MoveData>,
     #[serde(default)]
     errors: Vec<MoveError>,
+}
+
+#[derive(Deserialize)]
+struct MoveData {
+    #[serde(rename = "updateRefs")]
+    moved: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -227,7 +246,10 @@ impl Repository {
     pub(super) async fn main_has(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
         let path = format!("compare/{}...main?per_page=1", commit.as_str());
         match self.get::<CompareAnswer>(&path).await {
-            Ok(found) => Ok(matches!(found.status.as_str(), "ahead" | "identical")),
+            Ok(found) => Ok(match found.status {
+                Position::Ahead | Position::Identical => true,
+                Position::Behind | Position::Diverged => false,
+            }),
             // The repo does not have this commit at all.
             Err(error) if error.is(Refusal::NotFound) => Ok(false),
             Err(error) => Err(error),
@@ -275,7 +297,10 @@ impl Repository {
 
     pub(super) async fn delete_branch(&self, branch: &str) -> Result<(), GitHubError> {
         let path = self.path(&format!("git/refs/heads/{branch}"));
-        Ok(self.client.delete(path, None::<&()>).await?)
+        // The answer is empty, and `delete` would read it as JSON.
+        let answer = self.client._delete(path, None::<&()>).await?;
+        map_github_error(answer).await?;
+        Ok(())
     }
 
     pub(super) async fn commit(&self, commit: &CommitHash) -> Result<Commit, GitHubError> {
@@ -333,21 +358,29 @@ impl Repository {
             .collect())
     }
 
-    /// Gives the content of these files to another repo.
-    pub(super) async fn copy(&self, files: Vec<File>, to: &Self) -> Result<Vec<File>, GitHubError> {
-        // One after the other, many files would take longer than core waits.
-        let mut copies = JoinSet::new();
-        for file in files {
-            let (from, to) = (self.clone(), to.clone());
-            copies.spawn(async move {
-                let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
-                let Hashed { sha } = to.post("git/blobs", &blob).await?;
-                Ok::<_, GitHubError>(File { sha, ..file })
-            });
-        }
+    /// Gives the content of these files to another repo, for this folder of it.
+    pub(super) async fn copy(
+        &self,
+        files: Vec<File>,
+        to: &Self,
+        folder: &str,
+    ) -> Result<Vec<File>, GitHubError> {
         let mut done = Vec::new();
-        while let Some(copy) = copies.join_next().await {
-            done.push(copy??);
+        // One after the other, many files would take longer than core waits.
+        for some in files.chunks(COPIES_AT_ONCE) {
+            let mut copies = JoinSet::new();
+            for file in some.iter().cloned() {
+                let (from, to) = (self.clone(), to.clone());
+                let path = format!("{folder}/{}", file.path);
+                copies.spawn(async move {
+                    let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
+                    let Hashed { sha } = to.post("git/blobs", &blob).await?;
+                    Ok::<_, GitHubError>(File { path, sha, ..file })
+                });
+            }
+            while let Some(copy) = copies.join_next().await {
+                done.push(copy??);
+            }
         }
         Ok(done)
     }
@@ -372,8 +405,9 @@ impl Repository {
         let title: String = title.chars().take(TITLE_LIMIT).collect();
         let new = json!({"title": title, "head": branch, "base": "main"});
         match self.post::<Value>("pulls", &new).await {
-            Err(error) if !error.is(Refusal::Invalid) => Err(error),
-            Ok(_) | Err(_) => Ok(()),
+            Ok(_) => Ok(()),
+            Err(error) if error.is(Refusal::Invalid) => Ok(()),
+            Err(error) => Err(error),
         }
     }
 
@@ -392,13 +426,17 @@ impl Repository {
         let input = json!({"repositoryId": self.id, "refUpdates": [update]});
         let sent = json!({"query": MOVE, "variables": {"input": input}});
         let answer: MoveAnswer = self.client.post("/graphql", Some(&sent)).await?;
-        let Some(error) = answer.errors.into_iter().next() else {
-            return Ok(Moved::Done);
-        };
-        match error.kind.as_deref() {
-            // It has no opinion about the landing itself.
-            None | Some("RATE_LIMITED") => Err(GitHubError::Unclear(error.message)),
-            Some(_) => Ok(Moved::Refused),
+        if let Some(MoveError { kind, message }) = answer.errors.into_iter().next() {
+            return match kind.as_deref() {
+                Some("FORBIDDEN" | "STALE_DATA" | "UNPROCESSABLE") => Ok(Moved::Refused),
+                // Such as a limit on calls. It says nothing about the landing itself.
+                Some(kind) => Err(GitHubError::Unclear(format!("{kind}: {message}"))),
+                None => Err(GitHubError::Unclear(message)),
+            };
+        }
+        match answer.data.and_then(|data| data.moved) {
+            Some(_) => Ok(Moved::Done),
+            None => Err(GitHubError::Unclear("the answer is empty".to_owned())),
         }
     }
 

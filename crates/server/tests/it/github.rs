@@ -6,7 +6,7 @@
     reason = "helpers of these tests fail them"
 )]
 
-use std::{collections::BTreeMap, process::Command, sync::LazyLock};
+use std::{collections::BTreeMap, sync::LazyLock};
 
 use kernel::{
     commits::CommitHash,
@@ -22,20 +22,19 @@ use server::{
     products::Product,
     reconciler::{CodeHost as _, OutsideError},
 };
+use tokio::join;
 use uuid::Uuid;
 
 use crate::{
-    git_host::{GitHost, Trouble},
+    git_host::{GitHost, Trouble, openssl},
     work::repo,
 };
 
-static KEY: LazyLock<String> = LazyLock::new(|| {
-    let made = Command::new("openssl")
-        .args(["genrsa", "-traditional", "2048"])
-        .output()
-        .unwrap();
-    String::from_utf8(made.stdout).unwrap()
-});
+static KEY: LazyLock<String> = LazyLock::new(new_key);
+
+fn new_key() -> String {
+    String::from_utf8(openssl(&["genrsa", "2048"], b"").unwrap()).unwrap()
+}
 
 fn site() -> Repo {
     Repo::parse("ada/poggle-site").unwrap()
@@ -80,7 +79,7 @@ impl Try {
     /// Every repo starts with one commit.
     async fn new() -> Self {
         let repos = [repo(), site(), checks()];
-        let host = GitHost::new(&repos.each_ref()).await;
+        let host = GitHost::new(&repos.each_ref(), &KEY).await;
         for repo in &repos {
             let first = host.commit(repo, &[], "Start", START);
             host.set_main(repo, &first);
@@ -224,14 +223,29 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
 #[tokio::test]
 async fn a_repo_without_a_change_keeps_its_commit() {
     let work = Try::new().await;
-    let change = work.change_behind_main();
+    let not_named = work.change_behind_main();
+    let mut named = not_named.clone();
+    let old = work.host.main(&site());
+    named.base.insert(site(), old.clone());
+    named.head.insert(site(), old.clone());
+    let newer = work
+        .host
+        .commit(&site(), &[&old], "Newer", &[("a", b"3\n")]);
+    work.host.set_main(&site(), &newer);
+
     let base = work.host.mains(&[&repo(), &site()]);
-    let head = built(
-        work.combine(new_run(), &Combination::Add(change), &base)
-            .await,
-    );
-    assert_eq!(head[&site()], base[&site()]);
-    assert_ne!(head[&repo()], base[&repo()]);
+    for change in [not_named, named.clone()] {
+        let combination = Combination::Add(change);
+        let head = built(work.combine(new_run(), &combination, &base).await);
+        assert_eq!(head[&site()], newer);
+        assert_ne!(head[&repo()], base[&repo()]);
+    }
+    work.host.set_main(&repo(), &named.head[&repo()]);
+    let landed = work.host.mains(&[&repo(), &site()]);
+    let combination = Combination::TakeOut(named);
+    let head = built(work.combine(new_run(), &combination, &landed).await);
+    assert_eq!(head[&site()], newer);
+    assert_ne!(head[&repo()], landed[&repo()]);
 }
 
 #[tokio::test]
@@ -310,8 +324,8 @@ async fn publishing_copies_only_the_files_of_that_commit() {
         &[
             ("a", b"one\n"),
             ("b", b"one\n"),
-            ("checks/folds", b"true\n"),
-            ("checks/raw", &bytes),
+            ("folds", b"true\n"),
+            (".github/raw", &bytes),
         ],
     );
     let base = work.host.mains(&[&repo(), &site()]);
@@ -323,10 +337,52 @@ async fn publishing_copies_only_the_files_of_that_commit() {
         ("a", b"one\n"),
         ("b", b"one\n"),
         ("checks/folds", b"true\n"),
-        ("checks/raw", &bytes),
+        ("checks/.github/raw", &bytes),
     ]);
     assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
     assert_eq!(head[&site()], base[&site()]);
+}
+
+#[tokio::test]
+async fn publishing_stops_at_a_merge_and_leaves_an_empty_commit_out() {
+    let work = Try::new().await;
+    let host = &work.host;
+    let start = host.main(&checks());
+    let hidden: Files<'_> = &[("hidden", b"x\n")];
+    let mine = host.commit(&checks(), &[&start], "Mine", START);
+    let other = host.commit(&checks(), &[&start], "Hidden", hidden);
+    let merge = host.commit(&checks(), &[&mine, &other], "Merge", hidden);
+    let base = host.mains(&[&repo()]);
+    let publish = async |commit| {
+        let combination = Combination::Publish(commit);
+        work.combine(new_run(), &combination, &base).await
+    };
+    assert_eq!(publish(merge).await, Outcome::Failed);
+    assert_eq!(built(publish(mine).await), base);
+}
+
+#[tokio::test]
+async fn publishing_goes_on_after_a_lost_answer() {
+    let work = Try::new().await;
+    let start = work.host.main(&checks());
+    let written: Files<'_> = &[("a", b"one\n"), ("folds", b"true\n")];
+    let commit = work.host.commit(&checks(), &[&start], "Check", written);
+    let combination = Combination::Publish(commit);
+    let base = work.host.mains(&[&repo()]);
+    let expected = files(&[
+        ("a", b"one\n"),
+        ("b", b"one\n"),
+        ("checks/folds", b"true\n"),
+    ]);
+    for lost in 1..100 {
+        work.host.set(Trouble::After(lost));
+        let head = built(work.combine(new_run(), &combination, &base).await);
+        assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
+        if work.host.calls() < lost {
+            return;
+        }
+    }
+    panic!("the work never ended before the lost call");
 }
 
 #[tokio::test]
@@ -370,6 +426,30 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     work.host.set_main(&repo(), &later);
     work.github.land(id, &landing).await.unwrap();
     assert_eq!(work.land(id, &landing).await, landed);
+    assert_eq!(work.host.moves(), 1);
+}
+
+#[tokio::test]
+async fn two_servers_land_a_run_once() {
+    let work = Try::new().await;
+    let head = work
+        .host
+        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
+    let landing = work.landing(&head);
+    let id = new_run();
+    work.github.land(id, &landing).await.unwrap();
+    let look = run(id, Job::Land(landing));
+    let other = work.github.clone();
+    let landed = Some(Seen::Finished(Outcome::Passed(Output::Landed(
+        head.clone(),
+    ))));
+    let (one, two) = join!(work.github.look(&look), other.look(&look));
+    // One can fail when both create the same branch, and then core looks again.
+    for seen in [one, two].into_iter().flatten() {
+        assert_eq!(seen, landed);
+    }
+    assert_eq!(work.github.look(&look).await.unwrap(), landed);
+    assert_eq!(work.main(), head);
     assert_eq!(work.host.moves(), 1);
 }
 
@@ -459,18 +539,20 @@ async fn an_answer_that_says_nothing_is_an_error() {
     let id = new_run();
     work.github.land(id, &landing).await.unwrap();
     let look = run(id, Job::Land(landing.clone()));
-    for error in [
-        json!({"message": "Something went wrong"}),
-        json!({"type": "RATE_LIMITED", "message": "Too many requests"}),
+    let failed = |error| json!({"data": null, "errors": [error]});
+    for unclear in [
+        json!({}),
+        json!({"data": null}),
+        failed(json!({"message": "Something went wrong"})),
+        failed(json!({"type": "RATE_LIMIT", "message": "Too many requests"})),
+        failed(json!({"type": "RATE_LIMITED", "message": "Too many requests"})),
     ] {
-        work.host
-            .set(Trouble::Move(json!({"data": null, "errors": [error]})));
+        work.host.set(Trouble::Move(unclear));
         let answer = work.github.look(&look).await;
         assert!(answer.is_err(), "{answer:?}");
     }
     let rule = json!({"type": "UNPROCESSABLE", "message": "Repository rule violations found"});
-    work.host
-        .set(Trouble::Move(json!({"data": null, "errors": [rule]})));
+    work.host.set(Trouble::Move(failed(rule)));
     let refused = Seen::Finished(Outcome::Broken(Cause::Refused));
     assert_eq!(work.github.look(&look).await.unwrap(), Some(refused));
     assert_eq!(work.main(), landing.base);
@@ -502,16 +584,19 @@ async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
 
 #[tokio::test]
 async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
-    let host = GitHost::new(&[&repo()]).await;
+    let host = GitHost::new(&[&repo()], &KEY).await;
     let connect = async |app, key, repo: Repo| {
         let connected = GitHub::connect(&host.address, app, key, [repo].into()).await;
         connected.map(drop)
     };
     connect(42, &KEY, repo()).await.unwrap();
-    let wrong = connect(43, &KEY, repo()).await.unwrap_err();
-    assert!(
-        matches!(wrong, GitHubError::Refused { refusal, .. } if refusal == Refusal::Other(401))
-    );
+    let other_key = new_key();
+    for (app, key) in [(43, &*KEY), (42, &other_key)] {
+        let wrong = connect(app, key, repo()).await.unwrap_err();
+        assert!(
+            matches!(wrong, GitHubError::Refused { refusal, .. } if refusal == Refusal::Other(401))
+        );
+    }
     let unknown = connect(42, &KEY, site()).await.unwrap_err();
     assert!(
         matches!(unknown, GitHubError::Refused { refusal, .. } if refusal == Refusal::NotFound)
