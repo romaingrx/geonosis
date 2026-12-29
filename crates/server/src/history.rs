@@ -5,7 +5,7 @@ mod facts;
 mod recorded;
 mod store;
 
-pub(crate) use self::changes::changed;
+pub(crate) use self::{changes::changed, facts::FromTo};
 pub use self::{
     changes::{Authorized, Change, Core, Open},
     facts::{Entry, Fact, Subject},

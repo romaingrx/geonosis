@@ -324,33 +324,41 @@ const REFUSED: [(&str, &str); 46] = [
             reason = 'b', answered_by = (select id from app limit 1),
             answered_by_kind = 'app', answered_at = now()",
     ),
-    // The history. The entry that exists was written by core.
+    // The history.
     (
         "the_actor_is_named",
-        "update event set actor_id = null, actor_kind = null",
+        "insert into event (source, id, type, subject, time, version, data, actor_id)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', null",
     ),
-    ("the_actor_is_named", "update event set actor_kind = null"),
     (
         "the_actor_is_named",
-        "update event set outside = 'github/ada'",
+        "insert into event (source, id, type, subject, time, version, data, actor_id)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', id from app limit 1",
+    ),
+    (
+        "the_actor_is_named",
+        "insert into event (source, id, type, subject, time, version, data, actor_id, actor_kind, outside)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', id, 'app', 'github/ada' from app limit 1",
     ),
     (
         "event_actor_id_actor_kind_fkey",
-        "update event set actor_kind = 'person'",
+        "insert into event (source, id, type, subject, time, version, data, actor_id, actor_kind)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', id, 'person' from app limit 1",
     ),
     (
         "only_an_app_acts_for_a_person",
-        "update event set actor_id = (select id from person), actor_kind = 'person',
-            person_id = (select id from person)",
+        "insert into event (source, id, type, subject, time, version, data, actor_id, actor_kind, person_id)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', id, 'person', id from person",
     ),
     (
         "a_run_acts_for_a_person",
-        "update event set run_id = (select id from run)",
+        "insert into event (source, id, type, subject, time, version, data, actor_id, actor_kind, run_id)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', app_id, 'app', id from run",
     ),
     (
         "its_run_has_this_app_and_person",
-        "update event set run_id = (select id from run), person_id = (select id from person),
-            actor_id = (select id from app where id <> (select app_id from run) limit 1)",
+        "insert into event (source, id, type, subject, time, version, data, actor_id, actor_kind, person_id, run_id)
+        select 'geonosis', '2', 'test', 'issue/1', now(), 1, '{}', app.id, 'app', person_id, run.id from run join app on app.id <> app_id limit 1",
     ),
     // Who needs a person gets no app.
     (
@@ -359,8 +367,7 @@ const REFUSED: [(&str, &str); 46] = [
     ),
     (
         "goal_owner_id_fkey",
-        "insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)
-        select 'poggle', id, 'Any', 'Any', 'now', '', '[{}]' from app limit 1",
+        "insert into goal (product, owner_id) select 'poggle', id from app limit 1",
     ),
     (
         "person_id_kind_fkey",
@@ -378,21 +385,64 @@ async fn a_row_that_breaks_a_rule_is_refused(pool: PgPool) {
     check_run(&pool, id).await;
     sqlx::raw_sql(
         "insert into decision (product, subject, version, question, asked_id, options)
-        select 'poggle', 'question', '1', 'Which one?', id, '[]' from person;
-        insert into event (source, id, type, subject, time, version, data, actor_id,
-            actor_kind)
-        select 'geonosis', '1', 'issue.created', 'issue/1', now(), 1, '{}', id, 'app'
-        from app limit 1;",
+        select 'poggle', 'question', '1', 'Which one?', id, '[]' from person;",
     )
     .execute(&pool)
     .await
     .unwrap();
-    for (expected, change) in REFUSED {
-        let error = sqlx::query(change).execute(&pool).await.unwrap_err();
+    assert_refused(&pool, &REFUSED).await;
+}
+
+async fn assert_refused(pool: &PgPool, changes: &[(&str, &'static str)]) {
+    for (expected, change) in changes {
+        let error = sqlx::query(*change).execute(pool).await.unwrap_err();
         let database = error.as_database_error().unwrap();
         let found = database.constraint().unwrap_or_default();
         assert!(found.starts_with(expected), "{change}\n{found}");
     }
+}
+
+/// Changes to the history, and to what it points to.
+const FINAL: [(&str, &str); 17] = [
+    ("the_history_is_final", "update event set type = 'other'"),
+    ("the_history_is_final", "delete from event"),
+    ("the_history_is_final", "truncate event"),
+    ("an_edit_is_final", "update goal_edit set why = 'Other'"),
+    ("an_edit_is_final", "delete from goal_edit"),
+    ("an_edit_is_final", "truncate goal_edit cascade"),
+    ("a_goal_has_words", "update goal set edit = 2"),
+    ("edits_only_rise", "update goal set edit = 1"),
+    ("a_result_is_final", "update run set report = '{}'"),
+    ("a_result_is_final", "update run set input = '{\"a\": 1}'"),
+    ("a_result_is_final", "delete from run"),
+    ("results_are_final", "truncate run cascade"),
+    ("an_answer_is_final", "update decision set answer = 'no'"),
+    ("an_answer_is_final", "update decision set reason = 'Other'"),
+    ("an_answer_is_final", "update decision set version = '2'"),
+    ("an_answer_is_final", "delete from decision"),
+    ("answers_are_final", "truncate decision"),
+];
+
+#[sqlx::test]
+async fn nobody_can_change_what_happened(pool: PgPool) {
+    let id = issue(&pool, None).await.unwrap();
+    check_run(&pool, id).await;
+    sqlx::raw_sql(
+        "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}';
+        insert into decision (product, subject, version, question, asked_id, options, answer,
+            reason, answered_by, answered_by_kind, answered_at)
+        select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
+            now() from person;
+        with new as (
+            insert into goal (product, owner_id) select 'poggle', id from person returning id
+        )
+        insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
+        select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_refused(&pool, &FINAL).await;
 }
 
 #[sqlx::test]
@@ -428,9 +478,10 @@ async fn the_goal_of_an_issue_is_of_its_product(pool: PgPool) {
     let assign = async |product: &str| {
         sqlx::query_scalar::<_, Uuid>(
             "with new as (
-                insert into goal (product, owner_id, outcome, why, horizon, interface, criteria)
-                select $2, id, 'Any', 'Any', 'now', '', '[{}]' from person
-                returning id
+                insert into goal (product, owner_id) select $2, id from person returning id
+            ), words as (
+                insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
+                select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new
             )
             update issue set goal_id = new.id from new where issue.id = $1 returning issue.id",
         )

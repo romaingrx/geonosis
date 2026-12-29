@@ -36,7 +36,7 @@ pub(super) struct Row {
     pub(super) builder: BuilderColumn,
 }
 
-pub(super) struct Planned<'a> {
+pub(super) struct PlanColumns<'a> {
     pub(super) goal: Option<GoalId>,
     pub(super) covers: &'a [Covered],
     pub(super) repos: Vec<&'a Repo>,
@@ -240,24 +240,24 @@ pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> 
 pub(super) async fn plan(
     db: impl PgExecutor<'_>,
     issue: IssueId,
-    planned: &Planned<'_>,
-) -> sqlx::Result<()> {
-    let repos: Vec<_> = planned
+    plan: &PlanColumns<'_>,
+) -> sqlx::Result<IssueNumber> {
+    let repos: Vec<_> = plan
         .repos
         .iter()
         .map(|repo| repo.as_str().to_owned())
         .collect();
-    sqlx::query!(
-        "update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5 where id = $1",
+    sqlx::query_scalar!(
+        r#"update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5 where id = $1
+        returning number as "number: IssueNumber""#,
         issue.uuid(),
-        planned.goal.map(GoalId::uuid),
-        Json(planned.covers) as Json<&[Covered]>,
+        plan.goal.map(GoalId::uuid),
+        Json(plan.covers) as Json<&[Covered]>,
         &repos,
-        planned.map_change.map(Json) as Option<Json<&[MapDifference]>>,
+        plan.map_change.map(Json) as Option<Json<&[MapDifference]>>,
     )
-    .execute(db)
-    .await?;
-    Ok(())
+    .fetch_one(db)
+    .await
 }
 
 /// Two plans at once could each miss that the other one waits for it. So one plan of a

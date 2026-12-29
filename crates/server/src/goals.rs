@@ -15,7 +15,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, Fact, Subject},
+    history::{Entry, Fact, FromTo, Subject},
     keys::Key as _,
     numbers::GoalNumber,
 };
@@ -46,9 +46,12 @@ impl Goal {
         Entry::new(&self.product, Subject::Goal(self.number), &created)
     }
 
-    fn edited(&self) -> sqlx::Result<Entry> {
+    fn edited(&self, from: EditNumber) -> sqlx::Result<Entry> {
         let edited = Edited {
-            edit: self.edit.get(),
+            edit: FromTo {
+                from: from.get(),
+                to: self.edit.get(),
+            },
         };
         Entry::new(&self.product, Subject::Goal(self.number), &edited)
     }
@@ -81,7 +84,8 @@ impl Fact for Created {
 
 #[derive(Serialize)]
 struct Edited {
-    edit: i32,
+    /// Both can be read in `goal_edit`.
+    edit: FromTo<i32>,
 }
 
 impl Fact for Edited {

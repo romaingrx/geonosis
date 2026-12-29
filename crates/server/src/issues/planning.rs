@@ -7,9 +7,13 @@ use kernel::{ids::IssueId, repos::Repo};
 use sqlx::PgConnection;
 use thiserror::Error;
 
-use super::store::{self, Planned};
+use super::{
+    Planned,
+    store::{self, PlanColumns},
+};
 use crate::{
     goals::{self, Goal},
+    history::{Entry, Subject},
     numbers::{GoalNumber, IssueNumber},
     products::Product,
 };
@@ -49,28 +53,29 @@ impl Plan<'_> {
         db: &mut PgConnection,
         product: &Product,
         issue: IssueId,
-    ) -> Result<(), InvalidPlan> {
+        fact: &Planned,
+    ) -> Result<Entry, InvalidPlan> {
         let goal = self.find_goal(db, product).await?;
         self.check_covers(goal.as_ref())?;
-        let planned = Planned {
+        let columns = PlanColumns {
             goal: goal.map(|goal| goal.id),
             covers: self.covers,
             repos: self.find_repos(product)?,
             map_change: Some(self.map_change).filter(|change| !change.is_empty()),
         };
-        store::plan(&mut *db, issue, &planned).await?;
+        let number = store::plan(&mut *db, issue, &columns).await?;
 
         store::lock_blockers(&mut *db, &product.name).await?;
         store::clear_blockers(&mut *db, issue).await?;
-        for number in &self.blocked_by {
-            if !store::block(&mut *db, issue, &product.name, *number).await? {
-                return Err(InvalidPlan::UnknownIssue(*number));
+        for blocker in &self.blocked_by {
+            if !store::block(&mut *db, issue, &product.name, *blocker).await? {
+                return Err(InvalidPlan::UnknownIssue(*blocker));
             }
         }
         if store::waits_for_itself(db, issue).await? {
             return Err(InvalidPlan::Circular);
         }
-        Ok(())
+        Ok(Entry::new(&product.name, Subject::Issue(number), fact)?)
     }
 
     async fn find_goal(

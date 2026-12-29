@@ -7,6 +7,7 @@ use kernel::{
     runs::{Job, Moment, Outcome, Place, Run},
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
+use time::OffsetDateTime;
 
 use super::{
     columns::{
@@ -34,6 +35,12 @@ pub(crate) struct NewRun<'a> {
 pub(super) struct Worker {
     pub(super) app: AppId,
     pub(super) person: PersonId,
+}
+
+/// The end of a claim that was made longer.
+pub(super) struct Extended {
+    pub(super) before: OffsetDateTime,
+    pub(super) after: OffsetDateTime,
 }
 
 /// A run that nobody else changes, with what is no concern of the kernel.
@@ -119,6 +126,22 @@ pub(crate) async fn lock(
         report: row.report.map(|report| report.0),
         summary: row.summary,
     }))
+}
+
+/// The run whose plan the issue has now.
+pub(super) async fn newest_plan(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<RunId>> {
+    let run = sqlx::query_scalar!(
+        r#"select id as "id: KeyColumn" from run
+        where issue_id = $1 and job = 'plan' and outcome = 'passed'
+        order by ended_at desc, id desc limit 1"#,
+        issue.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(run.map(RunId::from))
 }
 
 /// The checks that were written into this commit.
@@ -236,26 +259,27 @@ pub(super) async fn start(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<b
     Ok(started.rows_affected() == 1)
 }
 
-/// Whether the claim was still held, so that it could be made longer.
+/// None when the claim was not held any more.
 pub(super) async fn renew(
     db: impl PgExecutor<'_>,
     run: RunId,
     person: PersonId,
     now: Moment,
     until: Moment,
-) -> sqlx::Result<bool> {
-    let renewed = sqlx::query!(
-        "update run set expires_at = greatest(expires_at, $4)
+) -> sqlx::Result<Option<Extended>> {
+    sqlx::query_as!(
+        Extended,
+        r#"update run set expires_at = greatest(expires_at, $4)
         where id = $1 and place = 'local' and person_id = $2 and status <> 'ended'
-            and expires_at > $3",
+            and expires_at > $3
+        returning old.expires_at as "before!", new.expires_at as "after!""#,
         run.uuid(),
         person.uuid(),
         timestamp(now)?,
         timestamp(until)?,
     )
-    .execute(db)
-    .await?;
-    Ok(renewed.rows_affected() == 1)
+    .fetch_optional(db)
+    .await
 }
 
 /// Whether the run was still open.
