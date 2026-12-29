@@ -66,7 +66,11 @@ export function ListGroup({
 			</Heading>
 			{/* A closed group keeps its rows, hidden, so the list highlight
 			    still knows where a hidden row sits. */}
-			<CollapsibleContent keepMounted>
+			<CollapsibleContent
+				keepMounted
+				// A row that scrolls into view stops below the sticky header.
+				className="**:data-row-id:scroll-mt-row"
+			>
 				<HeadingSection>{children}</HeadingSection>
 			</CollapsibleContent>
 		</Collapsible>
