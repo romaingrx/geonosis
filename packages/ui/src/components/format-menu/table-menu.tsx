@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { findParentNode } from "@tiptap/core";
+import { findTable } from "@tiptap/pm/tables";
 import type { Editor } from "@tiptap/react";
 import {
 	AddColumnIcon,
@@ -11,10 +11,8 @@ import {
 import { EditorMenu } from "./editor-menu";
 import { ToolbarDivider, ToolButton } from "./tool-button";
 
-const findTable = findParentNode((node) => node.type.name === "table");
-
 function tableElement(editor: Editor): HTMLElement | null {
-	const table = findTable(editor.state.selection);
+	const table = findTable(editor.state.selection.$from);
 	const element = table && editor.view.nodeDOM(table.pos);
 	return element instanceof HTMLElement ? element : null;
 }

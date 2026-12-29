@@ -8,15 +8,15 @@ import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { KbdSequence } from "../../ui/kbd";
 import { type FormatName, formatOf } from "./formats";
-import { insertBlock, optionId } from "./slash-command";
+import { optionId } from "./slash-command";
 
 /** The blocks that a `/` inserts, in an editor with the `SlashCommand`
  *  extension. */
 export function SlashMenu({ editor }: { editor: Editor }) {
-	const { store } = editor.storage.slashCommand;
-	const { mount, groups, current } = useStore(store);
+	const state = useStore(editor.storage.slashCommand.store);
 
-	if (mount === null || current === null) return null;
+	if (state === null) return null;
+	const { mount, groups, current, choose, insert } = state;
 	return (
 		<div
 			ref={(element) => (element ? mount(element) : undefined)}
@@ -38,8 +38,8 @@ export function SlashMenu({ editor }: { editor: Editor }) {
 							id={optionId(editor, name)}
 							name={name}
 							highlighted={name === current}
-							onHighlight={() => store.setState({ current: name })}
-							onPick={() => insertBlock(editor, name)}
+							onHighlight={() => choose(name)}
+							onPick={() => insert(name)}
 						/>
 					))}
 				</Fragment>

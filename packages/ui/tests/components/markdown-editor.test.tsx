@@ -1,8 +1,9 @@
 import { Dialog, DialogContent, DialogTitle } from "@geonosis/ui/dialog";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { EditorView } from "@tiptap/pm/view";
 import { StrictMode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownEditor } from "../../src/components/markdown/markdown-editor";
 import { expectNoAxeViolations } from "../../src/testing/axe";
 
@@ -51,6 +52,18 @@ describe("the slash menu", () => {
 
 		await user.keyboard("{Escape}");
 		expect(editor).not.toHaveAttribute("aria-activedescendant");
+	});
+
+	it("highlights the best match, until the person chooses", async () => {
+		const { user } = await openEditor();
+		await user.keyboard("/t");
+		await screen.findByRole("listbox");
+		expect(selected()).toHaveTextContent("Table");
+
+		await user.keyboard("{Backspace}");
+		expect(selected()).toHaveTextContent("Heading 1");
+		await user.keyboard("{ArrowUp}h{Backspace}");
+		expect(selected()).toHaveTextContent("Divider");
 	});
 
 	it("inserts the block that a person clicks", async () => {
@@ -135,7 +148,42 @@ describe("the link form", () => {
 	);
 });
 
+describe("the format menu", () => {
+	it.each([
+		["# word", "Bulleted list", "- word"],
+		["- word", "Heading 1", "# word"],
+		["```\nword\n```", "Numbered list", "1. word"],
+	])("turns %j into a %s", async (value, name, changed) => {
+		const { user, onChange } = await openEditor(value);
+		await user.keyboard("{Control>}a{/Control}");
+
+		await user.click(await screen.findByRole("button", { name }));
+
+		expect(onChange).toHaveBeenLastCalledWith(changed);
+	});
+});
+
 describe("a table", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it.each([
+		["{ArrowUp}", ["P", "DIV"]],
+		["{ArrowDown}", ["DIV"]],
+		["{Tab>8/}{ArrowUp}", ["DIV"]],
+		["{Tab>8/}{ArrowDown}", ["DIV", "P"]],
+	])("starts a line past its edge only, with %s", async (keys, blocks) => {
+		// jsdom has no layout, which tells if the caret is at the edge of its cell.
+		vi.spyOn(EditorView.prototype, "endOfTextblock").mockReturnValue(true);
+		const { user, editor } = await openEditor();
+		await user.keyboard("/table{Enter}");
+
+		await user.keyboard(keys);
+
+		expect([...editor.children].map(({ tagName }) => tagName)).toEqual(blocks);
+	});
+
 	it("gets a row from its menu", async () => {
 		const { user, editor } = await openEditor();
 		await user.keyboard("/table{Enter}");

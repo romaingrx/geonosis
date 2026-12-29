@@ -1,8 +1,12 @@
 import { shift, size } from "@floating-ui/dom";
 import { i18n } from "@geonosis/i18n";
-import { type Editor, Extension, type Range } from "@tiptap/core";
+import { type Editor, Extension } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
-import { Suggestion, type SuggestionMount } from "@tiptap/suggestion";
+import {
+	Suggestion,
+	type SuggestionMount,
+	type SuggestionProps,
+} from "@tiptap/suggestion";
 import { createStore, type StoreApi } from "zustand";
 import { rankBySearch } from "../../lib/command-filter";
 import {
@@ -19,29 +23,25 @@ const MAX_HEIGHT = 360;
 const ONLY_TEXT = ["code", "codeBlock", "table"];
 
 interface SlashState {
-	/** Puts the menu next to the `/`. `null` while the menu is closed. */
-	mount: SuggestionMount | null;
-	/** From the `/` to the caret. */
-	range: Range | null;
+	/** Puts the menu next to the `/`. */
+	mount: SuggestionMount;
 	/** The blocks that fit what the person typed after the `/`. */
 	groups: FormatGroups;
-	/** The highlighted block. */
-	current: FormatName | null;
+	/** The highlighted block: the one that the person chose while it still
+	 *  fits, else the best match. */
+	current: FormatName;
+	choose: (name: FormatName) => void;
+	/** Puts a block in place of the `/` and its search. */
+	insert: (name: FormatName) => void;
 }
-
-const CLOSED: SlashState = {
-	mount: null,
-	range: null,
-	groups: [],
-	current: null,
-};
 
 interface SlashCommandOptions {
 	groups: FormatGroups;
 }
 
 interface SlashCommandStorage {
-	store: StoreApi<SlashState>;
+	/** `null` while the menu is closed. */
+	store: StoreApi<SlashState | null>;
 }
 
 declare module "@tiptap/core" {
@@ -78,19 +78,11 @@ export function optionId(editor: Editor, name: FormatName): string {
 	return `${editor.instanceId}-${name}`;
 }
 
-/** Puts a block in place of the `/` and its search. */
-export function insertBlock(editor: Editor, name: FormatName) {
-	const { range } = editor.storage.slashCommand.store.getState();
-	if (!range) return;
-	const chain = editor.chain().focus().deleteRange(range);
-	formatOf(name).apply(chain).run();
-}
-
 /** The focus stays in the text, so the text names the highlighted block for a
  *  screen reader. */
-function describeCurrent(editor: Editor, current: FormatName | null) {
+function describeCurrent(editor: Editor, current?: FormatName) {
 	const { dom } = editor.view;
-	if (current === null) {
+	if (current === undefined) {
 		dom.removeAttribute("aria-controls");
 		dom.removeAttribute("aria-activedescendant");
 		return;
@@ -109,30 +101,25 @@ export const SlashCommand = Extension.create<
 	priority: 1000,
 
 	addOptions: () => ({ groups: [] }),
-	addStorage: () => ({ store: createStore(() => CLOSED) }),
+	addStorage: () => ({ store: createStore<SlashState | null>(() => null) }),
 
 	onCreate() {
-		this.storage.store.subscribe(({ current }) =>
-			describeCurrent(this.editor, current),
+		this.storage.store.subscribe((state) =>
+			describeCurrent(this.editor, state?.current),
 		);
 	},
 
 	addProseMirrorPlugins() {
 		const { editor, options } = this;
 		const { store } = this.storage;
-		const search = (text: string, highlighted: FormatName | null) => {
-			const groups = matchingGroups(editor, options.groups, text);
-			const names = groups.flat();
-			const current =
-				names.find((name) => name === highlighted) ?? names[0] ?? null;
-			return { groups, current };
-		};
 		return [
-			Suggestion({
+			Suggestion<never, FormatName>({
 				editor,
 				pluginKey: new PluginKey(this.name),
 				char: "/",
 				allow: ({ editor: e }) => !ONLY_TEXT.some((name) => e.isActive(name)),
+				command: ({ editor: e, range, props: name }) =>
+					formatOf(name).apply(e.chain().focus().deleteRange(range)).run(),
 				floatingUi: {
 					strategy: "fixed",
 					middleware: [
@@ -145,32 +132,50 @@ export const SlashCommand = Extension.create<
 						}),
 					],
 				},
-				render: () => ({
-					onStart: ({ mount, range, query }) =>
-						store.setState({ mount, range, ...search(query, null) }),
-					onUpdate: ({ range, query }) =>
-						store.setState(({ current }) => ({
-							range,
-							...search(query, current),
-						})),
-					onExit: () => store.setState(CLOSED),
-					onKeyDown: ({ event }) => {
-						const { groups, current } = store.getState();
-						if (current === null) return false;
-						const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-						if (step !== undefined) {
-							const names = groups.flat();
-							const next = names.indexOf(current) + step;
-							store.setState({ current: names.at(next % names.length) });
+				render: () => {
+					let chosen: FormatName | null = null;
+					const choose = (name: FormatName) => {
+						chosen = name;
+						store.setState({ current: name });
+					};
+					const show = (props: SuggestionProps<never, FormatName>) => {
+						const groups = matchingGroups(editor, options.groups, props.query);
+						const names = groups.flat();
+						const current = names.find((name) => name === chosen) ?? names[0];
+						// Each update brings a new `mount`, which would mount the menu again.
+						const mount = store.getState()?.mount ?? props.mount;
+						store.setState(
+							current
+								? { mount, groups, current, choose, insert: props.command }
+								: null,
+						);
+					};
+					return {
+						onStart: show,
+						onUpdate: show,
+						onExit: () => {
+							chosen = null;
+							store.setState(null);
+						},
+						onKeyDown: ({ event }) => {
+							const state = store.getState();
+							if (state === null) return false;
+							const { groups, current, insert } = state;
+							const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+							if (step !== undefined) {
+								const names = groups.flat();
+								const next = names.indexOf(current) + step;
+								choose(names.at(next % names.length) ?? current);
+								return true;
+							}
+							// The page and the dialog around the editor also listen to `Escape`.
+							if (event.key === "Escape") event.stopPropagation();
+							if (event.key !== "Enter" && event.key !== "Tab") return false;
+							insert(current);
 							return true;
-						}
-						// The page and the dialog around the editor also listen to `Escape`.
-						if (event.key === "Escape") event.stopPropagation();
-						if (event.key !== "Enter" && event.key !== "Tab") return false;
-						insertBlock(editor, current);
-						return true;
-					},
-				}),
+						},
+					};
+				},
 			}),
 		];
 	},

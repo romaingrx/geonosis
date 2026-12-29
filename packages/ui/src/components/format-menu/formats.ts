@@ -1,6 +1,10 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { ChainedCommands, Editor } from "@tiptap/react";
+import {
+	type ChainedCommands,
+	CommandManager,
+	type Editor,
+} from "@tiptap/core";
 import type { ComponentType } from "react";
 import {
 	BoldIcon,
@@ -147,6 +151,9 @@ export function formatOf(name: FormatName): Format {
 	return FORMATS[name];
 }
 
+/** Runs the format on a copy of the state, because `editor.can()` refuses a
+ *  command that clears the block first, such as a heading to a list. */
 export function canApply(editor: Editor, name: FormatName): boolean {
-	return formatOf(name).apply(editor.can().chain()).run();
+	const trial = new CommandManager({ editor, state: editor.state });
+	return formatOf(name).apply(trial.chain()).run();
 }

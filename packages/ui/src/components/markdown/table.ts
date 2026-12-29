@@ -1,9 +1,4 @@
-import {
-	type Editor,
-	type Extensions,
-	findParentNode,
-	type JSONContent,
-} from "@tiptap/core";
+import type { Attributes, Editor, Extensions, JSONContent } from "@tiptap/core";
 import {
 	Table,
 	TableCell,
@@ -12,6 +7,7 @@ import {
 } from "@tiptap/extension-table";
 import type { Node } from "@tiptap/pm/model";
 import { Plugin, type Transaction } from "@tiptap/pm/state";
+import { findTable, selectedRect } from "@tiptap/pm/tables";
 
 /** A cell of a Markdown table holds one line of text, and covers one cell. */
 const singleCell = {
@@ -19,19 +15,12 @@ const singleCell = {
 	rowspan: { default: 1, parseHTML: () => 1 },
 };
 
-const TextCell = TableCell.extend({
+const textCell = {
 	content: "paragraph",
-	addAttributes() {
+	addAttributes(this: { parent?: (() => Attributes) | null }) {
 		return { ...this.parent?.(), ...singleCell };
 	},
-});
-
-const TextHeader = TableHeader.extend({
-	content: "paragraph",
-	addAttributes() {
-		return { ...this.parent?.(), ...singleCell };
-	},
-});
+};
 
 /** The first row of a Markdown table is its header, no other row is one, and
  *  the header holds the alignment of each column. */
@@ -58,26 +47,19 @@ function withInlineBreaks(node: JSONContent): JSONContent {
 			};
 }
 
-const findTable = findParentNode((node) => node.type.name === "table");
-const findRow = findParentNode((node) => node.type.name === "tableRow");
-
 /** Starts a paragraph past a table at the edge of the text, which has no line
  *  there for the caret. */
 function leaveTable(editor: Editor, direction: "up" | "down"): boolean {
 	const { doc, selection } = editor.state;
-	const table = findTable(selection);
-	const row = findRow(selection);
-	if (!table || !row || !selection.empty) return false;
-	const [edgeRow, atEdgeOfText, target] =
+	const table = findTable(selection.$from);
+	if (!table || !selection.empty) return false;
+	const { top, bottom, map } = selectedRect(editor.state);
+	const end = doc.content.size;
+	const [atEdge, target] =
 		direction === "down"
-			? [
-					table.node.lastChild,
-					table.pos + table.node.nodeSize === doc.content.size,
-					doc.content.size,
-				]
-			: [table.node.firstChild, table.pos === 0, 0];
-	if (row.node !== edgeRow || !atEdgeOfText) return false;
-	if (!editor.view.endOfTextblock(direction)) return false;
+			? [bottom === map.height && table.pos + table.node.nodeSize === end, end]
+			: [top === 0 && table.pos === 0, 0];
+	if (!atEdge || !editor.view.endOfTextblock(direction)) return false;
 	return editor
 		.chain()
 		.insertContentAt(target, { type: "paragraph" })
@@ -126,6 +108,6 @@ const HeaderRowTable = Table.extend({
 export const markdownTable: Extensions = [
 	HeaderRowTable,
 	TableRow,
-	TextHeader,
-	TextCell,
+	TableHeader.extend(textCell),
+	TableCell.extend(textCell),
 ];
