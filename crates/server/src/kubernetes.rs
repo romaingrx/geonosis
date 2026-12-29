@@ -1,22 +1,21 @@
 //! The real pods of runs. What they and core may do in Kubernetes is in `infra/machine/k3s`.
 
+mod identity;
 mod sandbox;
+mod state;
 
 use std::{collections::BTreeMap, error};
 
 use async_trait::async_trait;
-use k8s_openapi::api::core::v1::{ContainerStatus, Pod};
-use kernel::{
-    ids::RunId,
-    runs::{self, Run},
-};
+use k8s_openapi::api::core::v1::Pod;
+use kernel::{ids::RunId, runs::Run};
 use kube::{
     Api, Client, Error, ResourceExt as _,
     api::{DeleteParams, ListParams, PostParams},
 };
 
 pub use self::sandbox::PodSize;
-use self::sandbox::{Identity, sandbox};
+use self::{identity::Identity, sandbox::sandbox, state::state};
 use crate::{
     products::Product,
     reconciler::{OutsideError, PodState, Pods},
@@ -92,62 +91,4 @@ impl Pods for KubernetesPods {
         }
         Ok(())
     }
-}
-
-fn state(pods: &[(Identity, Pod)]) -> PodState {
-    let is_complete = pods
-        .iter()
-        .all(|(identity, _)| pods.len() >= identity.pods_of_run);
-    if is_complete && !pods.iter().any(|(identity, pod)| ends_run(identity, pod)) {
-        PodState::Running
-    } else {
-        PodState::Exited
-    }
-}
-
-fn ends_run(identity: &Identity, pod: &Pod) -> bool {
-    can_never_start(pod)
-        || match identity.pod {
-            runs::Pod::Work | runs::Pod::Checks => has_ended(pod),
-            // When the product stops by itself, the checks report it. When Kubernetes takes
-            // it away, they would blame the product.
-            runs::Pod::Product => was_taken_away(pod),
-        }
-}
-
-fn has_ended(pod: &Pod) -> bool {
-    let phase = pod
-        .status
-        .as_ref()
-        .and_then(|status| status.phase.as_deref());
-    matches!(phase, Some("Succeeded" | "Failed"))
-}
-
-/// Kubernetes would try again until the time limit of the job.
-fn can_never_start(pod: &Pod) -> bool {
-    let containers = pod
-        .status
-        .iter()
-        .flat_map(|status| &status.container_statuses);
-    containers.flatten().filter_map(waits_for).any(|reason| {
-        matches!(
-            reason,
-            "CreateContainerConfigError"
-                | "CreateContainerError"
-                | "ErrImageNeverPull"
-                | "InvalidImageName"
-        )
-    })
-}
-
-fn waits_for(container: &ContainerStatus) -> Option<&str> {
-    let waiting = container.state.as_ref()?.waiting.as_ref()?;
-    waiting.reason.as_deref()
-}
-
-fn was_taken_away(pod: &Pod) -> bool {
-    let conditions = pod.status.iter().flat_map(|status| &status.conditions);
-    conditions
-        .flatten()
-        .any(|condition| condition.type_ == "DisruptionTarget" && condition.status == "True")
 }
