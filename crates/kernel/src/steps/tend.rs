@@ -1,9 +1,25 @@
 use crate::{
     gates::{Gap, gaps},
-    issues::{Issue, IssueState},
+    issues::{Issue, IssueState, OwnerAccess},
     runs::{Cause, Job, Outcome, Place, Run, Status},
-    steps::{Seen, Step, World},
+    steps::{Launch, Seen, Step, World},
 };
+
+/// Stops what is done for an owner without access, and then gives the issue away. A landing
+/// goes on, because only core works on it.
+pub(super) fn give_away(issue: &Issue) -> Option<Step> {
+    let OwnerAccess::Lost { successor } = issue.owner_access else {
+        return None;
+    };
+    if issue.state == IssueState::Closed {
+        return None;
+    }
+    let mut runs = issue.runs.iter();
+    match runs.find(|run| run.is_open() && !issue.accepts_work_in(run.place)) {
+        Some(run) => Some(Step::End(run.id, Outcome::Stopped)),
+        None => successor.map(Step::GiveTo),
+    }
+}
 
 /// Brings one run in line with what happened outside.
 pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
@@ -32,16 +48,28 @@ pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
 /// A run without a trace outside. A person's own machine never leaves one.
 fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
     let end = |outcome| Some(Step::End(run.id, outcome));
+    let launch = |launch| Some(Step::Launch(launch));
     let job = &run.job;
     match run.place {
         Place::Local(_) => None,
         Place::Pod if run.status == Status::Started => end(Outcome::Broken(Cause::Lost)),
         Place::Pod | Place::Core if issue.is_held() && !job.runs_while_held() => None,
         Place::Pod | Place::Core => match job {
-            Job::Land(_) => match gaps(&without(issue, run), &world.main).as_slice() {
-                [Gap::Missing(wanted)] if wanted == job => Some(Step::Launch(run.id)),
+            Job::Land(landing) => match gaps(&without(issue, run), &world.main).as_slice() {
+                [Gap::Missing(wanted)] if wanted == job => launch(Launch::Land {
+                    run: run.id,
+                    landing: landing.clone(),
+                }),
                 [Gap::UnknownMain(_) | Gap::Busy(_)] => None,
                 _ => end(Outcome::Stopped),
+            },
+            Job::Combine { intent, base } => match issue.combination(*intent) {
+                Some(combination) => launch(Launch::Combine {
+                    run: run.id,
+                    combination,
+                    base: base.clone(),
+                }),
+                None => end(Outcome::Broken(Cause::Unusable)),
             },
             Job::Plan
             | Job::WriteChecks { .. }
@@ -51,8 +79,7 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
             | Job::Check { .. }
             | Job::Judge { .. }
             | Job::Review { .. }
-            | Job::Combine { .. }
-            | Job::LiveCheck => Some(Step::Launch(run.id)),
+            | Job::LiveCheck => launch(Launch::Pod(run.clone())),
         },
     }
 }

@@ -119,6 +119,10 @@ export type IssueChange = {
     kind: 'went_back';
     to: IssueState;
 } | {
+    from: string;
+    kind: 'reassigned';
+    to: string;
+} | {
     from: IssueState;
     kind: 'dropped';
     reason: string;
@@ -149,12 +153,15 @@ export type IssueChange = {
 } | {
     decision: string;
     kind: 'asked';
-    /**
-     * None when nobody was asked, because an agent or core decided alone.
-     */
-    person: string | null;
+    person: string;
     question: string;
     topic: Topic;
+} | {
+    decision: string;
+    from: string;
+    kind: 'question_reassigned';
+    question: string;
+    to: string;
 } | {
     decision: string;
     kind: 'answered';

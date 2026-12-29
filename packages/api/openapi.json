@@ -592,6 +592,29 @@
           },
           {
             "type": "object",
+            "description": "It has another owner.",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reassigned"
+                ]
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Closed without a change to the product.",
             "required": [
               "from",
@@ -783,17 +806,45 @@
                 ]
               },
               "person": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "None when nobody was asked, because an agent or core decided alone."
+                "type": "string"
               },
               "question": {
                 "type": "string"
               },
               "topic": {
                 "$ref": "#/components/schemas/Topic"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Another person has to answer it.",
+            "required": [
+              "decision",
+              "question",
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "question_reassigned"
+                ]
+              },
+              "question": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
               }
             }
           },

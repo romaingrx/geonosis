@@ -1,9 +1,6 @@
 //! One issue on its way, with pods and a code host that do what they are asked.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::Duration,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     changes::Covered,
@@ -43,8 +40,6 @@ use time::OffsetDateTime;
 use crate::client::{ada, key, post};
 
 pub(crate) const REPO: &str = "ada/poggle";
-/// The time that each run gets.
-pub(crate) const LIMIT: Duration = Duration::from_hours(1);
 
 pub(crate) struct Work {
     pub(crate) pool: PgPool,
@@ -178,7 +173,7 @@ impl Work {
     }
 
     pub(crate) async fn take(&self) -> Result<Step, StepError> {
-        take(&self.pool, &self.product, self.issue, self.sight(), LIMIT).await
+        take(&self.pool, &self.product, self.issue, self.sight()).await
     }
 
     /// Takes a step, and does outside what it asks for.
@@ -191,16 +186,21 @@ impl Work {
     pub(crate) async fn follow(&mut self, step: &Step) {
         match step {
             Step::Start(job) => self.last = Some(job.clone()),
-            Step::Launch(run) => {
-                self.jobs.insert(*run, self.last.clone().unwrap());
-                self.seen.insert(*run, Seen::Running);
+            Step::Launch(launch) => {
+                let run = launch.run();
+                self.jobs.insert(run, self.last.clone().unwrap());
+                self.seen.insert(run, Seen::Running);
             }
             Step::Remove(run) => {
                 self.seen.remove(run);
             }
             Step::Ask(_) => self.say_yes().await,
             Step::Wait => self.finish_outside().await,
-            Step::MarkStarted(_) | Step::End(..) | Step::Advance(_) | Step::Back { .. } => {}
+            Step::MarkStarted(_)
+            | Step::End(..)
+            | Step::GiveTo(_)
+            | Step::Advance(_)
+            | Step::Back { .. } => {}
         }
     }
 
@@ -214,6 +214,26 @@ impl Work {
             }
         }
         panic!("the issue got nowhere");
+    }
+
+    /// Stops when core asked something that nobody answered yet.
+    pub(crate) async fn until_asked(&mut self) {
+        loop {
+            let step = self.take().await.unwrap();
+            if matches!(step, Step::Ask(_)) {
+                break;
+            }
+            self.follow(&step).await;
+        }
+    }
+
+    /// Loses the plan so often that core asks its owner for help.
+    pub(crate) async fn until_help_is_asked(&mut self) {
+        for _ in 0..3_u8 {
+            let run = self.until_running(|job| *job == Job::Plan).await;
+            self.seen.remove(&run);
+        }
+        self.until_asked().await;
     }
 
     /// The run of the first job like this, once its pod runs.
@@ -319,12 +339,12 @@ impl Work {
         }
     }
 
-    const fn new_commit(&mut self) -> u8 {
+    pub(crate) const fn new_commit(&mut self) -> u8 {
         self.next_commit = self.next_commit.saturating_add(1);
         self.next_commit
     }
 
-    fn result(&mut self, job: &Job) -> RunResult {
+    pub(crate) fn result(&mut self, job: &Job) -> RunResult {
         let name = || "folds".to_owned();
         match job {
             Job::Plan => self.planned(),

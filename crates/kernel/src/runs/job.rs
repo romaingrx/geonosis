@@ -1,4 +1,5 @@
 use alloc::collections::BTreeSet;
+use core::time::Duration;
 
 use crate::{
     approvals::Version,
@@ -104,6 +105,8 @@ pub struct Facts {
     pub is_secret: bool,
     /// False when the run can still change main after nobody waits for it any more.
     pub can_be_stopped: bool,
+    /// How long core waits for it. A person who claims a build gets another limit.
+    pub time_limit: Duration,
 }
 
 /// The pods of a run. Two pods share no files, no processes and no network address.
@@ -133,25 +136,26 @@ impl Job {
     /// Every fact about a kind of job is here, so a new job has to state all of them.
     #[must_use]
     pub fn facts(&self) -> Facts {
-        let (role, pods, can_be_stopped): (_, &[Pod], _) = match self {
-            Self::Plan => (Some(Role::Planner), &[Pod::Work], true),
-            Self::WriteChecks { .. } | Self::Judge { .. } => {
-                (Some(Role::Checker), &[Pod::Checks], true)
-            }
-            Self::TryAccess | Self::Build { .. } => (Some(Role::Builder), &[Pod::Work], true),
-            Self::Review { .. } => (Some(Role::Reviewer), &[Pod::Work], true),
+        let (role, pods, can_be_stopped, minutes): (_, &[Pod], _, _) = match self {
+            Self::Plan => (Some(Role::Planner), &[Pod::Work], true, 60),
+            Self::WriteChecks { .. } => (Some(Role::Checker), &[Pod::Checks], true, 120),
+            Self::Judge { .. } => (Some(Role::Checker), &[Pod::Checks], true, 30),
+            Self::TryAccess => (Some(Role::Builder), &[Pod::Work], true, 15),
+            Self::Build { .. } => (Some(Role::Builder), &[Pod::Work], true, 240),
+            Self::Review { .. } => (Some(Role::Reviewer), &[Pod::Work], true, 60),
             Self::TryChecks { .. } | Self::Check { .. } => {
-                (None, &[Pod::Product, Pod::Checks], true)
+                (None, &[Pod::Product, Pod::Checks], true, 60)
             }
-            Self::LiveCheck => (None, &[Pod::Checks], true),
-            Self::Combine { .. } => (None, &[], true),
-            Self::Land(_) => (None, &[], false),
+            Self::LiveCheck => (None, &[Pod::Checks], true, 15),
+            Self::Combine { .. } => (None, &[], true, 15),
+            Self::Land(_) => (None, &[], false, 15),
         };
         Facts {
             role,
             pods,
             is_secret: pods.contains(&Pod::Checks),
             can_be_stopped,
+            time_limit: Duration::from_mins(minutes),
         }
     }
 

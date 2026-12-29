@@ -153,6 +153,28 @@ function OtherLine({
 				</ActivityEvent>
 			);
 		}
+		case "reassigned": {
+			const from = <strong>{change.from}</strong>;
+			const to = <strong>{change.to}</strong>;
+			return (
+				<ActivityEvent bullet={<AuthorBullet name={change.to} />} time={at}>
+					<Trans>
+						{author} changed the owner: {from} → {to}
+					</Trans>
+				</ActivityEvent>
+			);
+		}
+		case "question_reassigned": {
+			const from = <strong>{change.from}</strong>;
+			const to = <strong>{change.to}</strong>;
+			return (
+				<ActivityEvent bullet={<IconBullet icon={HelpIcon} />} time={at}>
+					<Trans>
+						{author} passed a question on: {from} → {to}: {change.question}
+					</Trans>
+				</ActivityEvent>
+			);
+		}
 		case "dropped": {
 			const from = <State state={change.from} />;
 			const to = <State state="closed" />;
@@ -231,13 +253,6 @@ function Question({
 	const { i18n } = useLingui();
 	const { question, topic } = change;
 	const person = <strong>{change.person}</strong>;
-	if (change.person === null) {
-		return (
-			<Trans>
-				{author} asked: {question}
-			</Trans>
-		);
-	}
 	if (topic === "question") {
 		return (
 			<Trans>

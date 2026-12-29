@@ -5,8 +5,8 @@ use crate::{
     commits::CommitHash,
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
-    repos::{Change, Repo},
-    runs::{Intent, Job, Purpose, Run},
+    repos::{Change, Combination, Repo},
+    runs::{Intent, Job, Output, Place, Purpose, Run},
 };
 
 mod title;
@@ -33,6 +33,7 @@ pub struct Issue {
     /// Times that it went back since a person last looked at it.
     pub returns: u32,
     pub owner: PersonId,
+    pub owner_access: OwnerAccess,
     pub covers: BTreeSet<Covered>,
     /// The repos it may change, in the order in which they land.
     pub repos: Vec<Repo>,
@@ -53,6 +54,17 @@ pub struct Issue {
     pub retried: BTreeSet<RunId>,
     /// From old to new.
     pub runs: Vec<Run>,
+}
+
+/// Whether the owner still sees the product. Core accepts nothing that is done for an owner
+/// who does not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum OwnerAccess {
+    Kept,
+    Lost {
+        /// Who gets the issue. None when nobody can take it, and then it waits.
+        successor: Option<PersonId>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -99,10 +111,20 @@ impl IssueState {
 }
 
 impl Issue {
+    /// Whether what happens there still counts. Core works in nobody's name, so it goes on
+    /// for an owner without access.
+    pub(crate) fn accepts_work_in(&self, place: Place) -> bool {
+        match (self.owner_access, place) {
+            (OwnerAccess::Kept, _) | (OwnerAccess::Lost { .. }, Place::Core) => true,
+            (OwnerAccess::Lost { .. }, Place::Local(person)) => person != self.owner,
+            (OwnerAccess::Lost { .. }, Place::Pod) => false,
+        }
+    }
+
     /// New work and merges wait while a person has to look.
     #[must_use]
     pub const fn is_held(&self) -> bool {
-        self.paused || self.undecided
+        self.paused || self.undecided || matches!(self.owner_access, OwnerAccess::Lost { .. })
     }
 
     #[must_use]
@@ -121,6 +143,40 @@ impl Issue {
     pub fn built(&self) -> Option<Change> {
         let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
         self.attempt_runs().rev().find(is_build)?.change()
+    }
+
+    /// What a run has to combine for this intent. A repo where that landed already is left
+    /// out. None when there is nothing yet.
+    #[must_use]
+    pub fn combination(&self, intent: Intent) -> Option<Combination> {
+        match intent {
+            Intent::Change => {
+                let mut change = self.built()?;
+                let is_open = |repo: &Repo| !self.is_landed(Purpose::Change, repo);
+                change.base.retain(|repo, _| is_open(repo));
+                change.head.retain(|repo, _| is_open(repo));
+                Some(Combination::Add(change))
+            }
+            Intent::Revert { .. } => Some(Combination::TakeOut(self.landed())),
+            Intent::Publish => self.hidden_checks().cloned().map(Combination::Publish),
+        }
+    }
+
+    /// Where main was before each part of the change that is on it now, and after it.
+    fn landed(&self) -> Change {
+        let mut landed = Change::default();
+        for run in self.attempt_runs() {
+            if let (Job::Land(landing), Some(Output::Landed(commit))) = (&run.job, run.output())
+                && landing.purpose == Purpose::Change
+                && !self.is_landed(Purpose::Revert, &landing.repo)
+            {
+                landed
+                    .base
+                    .insert(landing.repo.clone(), landing.base.clone());
+                landed.head.insert(landing.repo.clone(), commit.clone());
+            }
+        }
+        landed
     }
 
     /// The hidden checks in force. They outlive an attempt that only failed to build.

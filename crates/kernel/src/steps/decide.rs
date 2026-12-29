@@ -7,7 +7,7 @@ use crate::{
     runs::{Intent, Job, Outcome, Status},
     steps::{
         Blame, Question, Step, World,
-        tend::{stop_open_run, tend},
+        tend::{give_away, stop_open_run, tend},
     },
 };
 
@@ -18,6 +18,9 @@ pub const RETURN_LIMIT: u32 = 10;
 
 #[must_use]
 pub fn next_step(issue: &Issue, world: &World) -> Step {
+    if let Some(step) = give_away(issue) {
+        return step;
+    }
     if let Some(step) = issue.runs.iter().find_map(|run| tend(issue, run, world)) {
         return step;
     }
@@ -57,7 +60,9 @@ pub fn next_step(issue: &Issue, world: &World) -> Step {
 /// Only work that takes a broken change out goes on.
 fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
     match gap {
-        Gap::Missing(job) if job.runs_while_held() => Some(Step::Start(job)),
+        Gap::Missing(job) if job.runs_while_held() && issue.accepts_work_in(job.place()) => {
+            Some(Step::Start(job))
+        }
         // A broken change is on main and does not come out alone.
         Gap::Failed(id) | Gap::Stuck(id)
             if !issue.undecided

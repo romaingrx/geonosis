@@ -1,0 +1,231 @@
+//! Core at work. Again and again it looks outside, and lets each issue take one step.
+//!
+//! What core saw is used for one step of each issue, and then it looks again. The model
+//! checker of the kernel tries every order of events for exactly this.
+
+mod leader;
+mod outside;
+
+use std::{
+    collections::BTreeMap,
+    error::Error,
+    time::{Duration, SystemTimeError, UNIX_EPOCH},
+};
+
+use kernel::{
+    ids::{IssueId, RunId},
+    repos::Commits,
+    runs::{Cause, Moment, Outcome, Place},
+    steps::{Seen, Step},
+};
+use sqlx::PgPool;
+use thiserror::Error;
+use tokio::time::sleep;
+
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
+use self::{
+    leader::{Leader, LeaderError},
+    outside::Outside,
+};
+use crate::{
+    issues,
+    numbers::IssueNumber,
+    products::Product,
+    runs,
+    steps::{self, Sight, StepError},
+};
+
+#[derive(Clone, Debug)]
+pub struct Reconciler<P, C> {
+    pool: PgPool,
+    products: Vec<Product>,
+    outside: Outside<P, C>,
+    pace: Pace,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pace {
+    /// The time between two looks when there was nothing to do.
+    pub rest: Duration,
+    /// How long one call outside may take.
+    pub call_limit: Duration,
+}
+
+impl Default for Pace {
+    fn default() -> Self {
+        Self {
+            rest: Duration::from_secs(2),
+            call_limit: Duration::from_secs(10),
+        }
+    }
+}
+
+/// What stopped core or the step of one issue. The next round tries it again.
+#[derive(Debug, Error)]
+enum RoundError {
+    #[error(transparent)]
+    Leader(#[from] LeaderError),
+    #[error(transparent)]
+    Step(#[from] StepError),
+    #[error(transparent)]
+    Outside(#[from] OutsideError),
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+    #[error("the clock shows a time before 1970: {0}")]
+    Clock(#[from] SystemTimeError),
+}
+
+impl<P: Pods, C: CodeHost> Reconciler<P, C> {
+    #[must_use]
+    pub const fn new(
+        pool: PgPool,
+        products: Vec<Product>,
+        pods: P,
+        code_host: C,
+        pace: Pace,
+    ) -> Self {
+        Self {
+            pool,
+            products,
+            outside: Outside::new(pods, code_host, pace.call_limit),
+            pace,
+        }
+    }
+
+    /// Works until the future is dropped. That is safe at any moment, because the next core
+    /// goes on from what is saved and what it sees outside.
+    ///
+    /// Of several servers, only one works. The others wait until it stops.
+    pub async fn run(self) -> ! {
+        loop {
+            if let Err(error) = self.lead().await {
+                report("core", &error);
+            }
+            sleep(self.pace.rest).await;
+        }
+    }
+
+    /// Returns when another server is core, or when the lock may be lost.
+    async fn lead(&self) -> Result<(), RoundError> {
+        let Some(mut leader) = Leader::elect(&self.pool, self.pace.call_limit).await? else {
+            return Ok(());
+        };
+        loop {
+            if !self.round(&mut leader).await? {
+                sleep(self.pace.rest).await;
+            }
+        }
+    }
+
+    /// Whether something was saved, so that more can follow at once.
+    async fn round(&self, leader: &mut Leader) -> Result<bool, RoundError> {
+        let pods = match self.look_at_pods().await {
+            Ok(pods) => pods,
+            Err(error) => {
+                report("the pods", &error);
+                return Ok(false);
+            }
+        };
+        let mut is_saved = false;
+        for product in &self.products {
+            let main = self.look_at_main(product).await;
+            for (id, number) in
+                issues::in_progress(&self.pool, &product.name, pods.keys().copied()).await?
+            {
+                leader.confirm().await?;
+                match self.advance(product, (id, number), &pods, &main).await {
+                    Ok(is_more) => is_saved |= is_more,
+                    Err(error) => report(&format!("issue {number}"), &error),
+                }
+            }
+        }
+        Ok(is_saved)
+    }
+
+    async fn look_at_pods(&self) -> Result<BTreeMap<RunId, Seen>, OutsideError> {
+        let pods = self.outside.pods().await?;
+        // A run in a pod ends well only through what it hands in, and it does that first.
+        let seen = |pod| match pod {
+            PodState::Running => Seen::Running,
+            PodState::Exited => Seen::Finished(Outcome::Broken(Cause::Lost)),
+        };
+        Ok(pods
+            .into_iter()
+            .map(|(run, pod)| (run, seen(pod)))
+            .collect())
+    }
+
+    /// Leaves out a repo that does not answer. Only the issues that need it wait then.
+    async fn look_at_main(&self, product: &Product) -> Commits {
+        let mut main = Commits::new();
+        for repo in &product.repos {
+            match self.outside.main(repo).await {
+                Ok(commit) => {
+                    main.insert(repo.clone(), commit);
+                }
+                Err(error) => report(repo.as_str(), &error),
+            }
+        }
+        main
+    }
+
+    /// Takes one step, and does it outside if it has to happen there. Returns whether
+    /// something was saved.
+    async fn advance(
+        &self,
+        product: &Product,
+        (id, number): (IssueId, IssueNumber),
+        pods: &BTreeMap<RunId, Seen>,
+        main: &Commits,
+    ) -> Result<bool, RoundError> {
+        let sight = Sight {
+            seen: self.look_at_runs(id, pods).await?,
+            main: main.clone(),
+            now: Moment(UNIX_EPOCH.elapsed()?.as_secs()),
+        };
+        match steps::take(&self.pool, product, number, sight).await? {
+            Step::Wait => Ok(false),
+            // This follows the decision at once, so a pause that was saved before it counts.
+            Step::Launch(launch) => {
+                self.outside.launch(product, &launch).await?;
+                Ok(false)
+            }
+            Step::Remove(run) => {
+                self.outside.remove(run).await?;
+                Ok(false)
+            }
+            Step::Start(_)
+            | Step::MarkStarted(_)
+            | Step::End(..)
+            | Step::Ask(_)
+            | Step::GiveTo(_)
+            | Step::Advance(_)
+            | Step::Back { .. } => Ok(true),
+        }
+    }
+
+    /// Adds what the code host knows about the runs of this issue. When it does not answer,
+    /// the issue takes no step, because a run that nobody saw counts as never sent.
+    async fn look_at_runs(
+        &self,
+        issue: IssueId,
+        pods: &BTreeMap<RunId, Seen>,
+    ) -> Result<BTreeMap<RunId, Seen>, RoundError> {
+        let mut seen = pods.clone();
+        let runs = runs::of_issue(&self.pool, issue).await?;
+        for run in runs
+            .iter()
+            .filter(|run| run.is_open() && run.place == Place::Core)
+        {
+            if let Some(found) = self.outside.look(run).await? {
+                seen.insert(run.id, found);
+            }
+        }
+        Ok(seen)
+    }
+}
+
+#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+fn report(what: &str, error: &dyn Error) {
+    eprintln!("{what}: {error}");
+}

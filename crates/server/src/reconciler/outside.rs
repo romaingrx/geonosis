@@ -1,0 +1,129 @@
+//! What core needs from outside.
+
+use std::{collections::BTreeMap, error::Error, time::Duration};
+
+use async_trait::async_trait;
+use kernel::{
+    commits::CommitHash,
+    ids::RunId,
+    repos::{Combination, Commits, Repo},
+    runs::{Landing, Run},
+    steps::{Launch, Seen},
+};
+use thiserror::Error;
+use tokio::time::{error::Elapsed, timeout};
+
+use crate::products::Product;
+
+#[derive(Debug, Error)]
+pub enum OutsideError {
+    #[error("a call outside failed: {0}")]
+    Failed(#[source] Box<dyn Error + Send + Sync>),
+    #[error("a call outside got no answer in time")]
+    Silent(#[from] Elapsed),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PodState {
+    /// It exists and has not ended, also when it still has to start.
+    Running,
+    /// It ended, or it never got all of its pods and will not get them any more.
+    Exited,
+}
+
+/// Where agents and checks work. A run can have more than one pod, see `Job::facts` in the
+/// kernel, but here they count as one.
+///
+/// Core can stop waiting for any call, and then make it again.
+#[async_trait]
+pub trait Pods: Send + Sync {
+    /// Every pod that there is. One that is left out counts as lost, so when this cannot see
+    /// all of them, it has to fail.
+    async fn list(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError>;
+
+    /// Does nothing when the run has its pod already.
+    async fn start(&self, product: &Product, run: &Run) -> Result<(), OutsideError>;
+
+    /// Does nothing when the pod is gone already.
+    async fn remove(&self, run: RunId) -> Result<(), OutsideError>;
+}
+
+/// Where the code is. It combines commits and moves main.
+///
+/// Core can stop waiting for any call, and then make it again.
+#[async_trait]
+pub trait CodeHost: Send + Sync {
+    /// The newest commit of the main branch.
+    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
+
+    /// None only when nothing can come from this run any more, unless it is sent again. Core
+    /// may then give it up. A run that it shows comes to an end without being sent again, so
+    /// this also carries on one that was cut off halfway.
+    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
+
+    /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
+    /// repo that the combination does not name keeps its commit of `base`. Does nothing when
+    /// the run is visible to [`Self::look`] already.
+    async fn combine(
+        &self,
+        product: &Product,
+        run: RunId,
+        combination: &Combination,
+        base: &Commits,
+    ) -> Result<(), OutsideError>;
+
+    /// Moves main, and only from the commit that the landing names. The run must be visible
+    /// to [`Self::look`] before main can move. Does nothing when it is visible already.
+    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
+}
+
+/// The only way for core to call outside, so that no call can hold it up for long.
+#[derive(Clone, Debug)]
+pub(super) struct Outside<P, C> {
+    pods: P,
+    code_host: C,
+    limit: Duration,
+}
+
+impl<P: Pods, C: CodeHost> Outside<P, C> {
+    pub(super) const fn new(pods: P, code_host: C, limit: Duration) -> Self {
+        Self {
+            pods,
+            code_host,
+            limit,
+        }
+    }
+
+    pub(super) async fn pods(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+        timeout(self.limit, self.pods.list()).await?
+    }
+
+    pub(super) async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+        timeout(self.limit, self.code_host.main(repo)).await?
+    }
+
+    pub(super) async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.look(run)).await?
+    }
+
+    pub(super) async fn launch(
+        &self,
+        product: &Product,
+        launch: &Launch,
+    ) -> Result<(), OutsideError> {
+        let sent = match launch {
+            Launch::Pod(run) => self.pods.start(product, run),
+            Launch::Combine {
+                run,
+                combination,
+                base,
+            } => self.code_host.combine(product, *run, combination, base),
+            Launch::Land { run, landing } => self.code_host.land(*run, landing),
+        };
+        timeout(self.limit, sent).await?
+    }
+
+    pub(super) async fn remove(&self, run: RunId) -> Result<(), OutsideError> {
+        timeout(self.limit, self.pods.remove(run)).await?
+    }
+}

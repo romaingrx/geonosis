@@ -6,7 +6,7 @@ use api::{changes::Covered, maps};
 use kernel::{
     approvals::{Owners, Version},
     ids::{GoalId, IssueId, PersonId},
-    issues,
+    issues::{self, OwnerAccess},
     products::ProductName,
     repos::Repo,
 };
@@ -14,6 +14,7 @@ use sqlx::PgConnection;
 
 use super::store::{self, Row};
 use crate::{
+    authorization::has_role,
     decisions,
     goals::{self, Goal},
     numbers::IssueNumber,
@@ -53,6 +54,7 @@ pub(crate) async fn lock(
         failures: count(row.failures)?,
         returns: count(row.returns)?,
         owner,
+        owner_access: owner_access(&mut *db, product, owner).await?,
         covers: wire::covered(&covers(&row, goal.as_ref())),
         repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
@@ -87,6 +89,22 @@ pub(crate) async fn lock(
         goal: goal.map(|goal| goal.id),
         issue,
     }))
+}
+
+/// The roles stay as they are until the end of the transaction, so no run starts for a
+/// person who lost theirs a moment ago.
+async fn owner_access(
+    db: &mut PgConnection,
+    product: &Product,
+    owner: PersonId,
+) -> sqlx::Result<OwnerAccess> {
+    if has_role(&mut *db, owner, &product.name).await? {
+        return Ok(OwnerAccess::Kept);
+    }
+    let can_take = has_role(db, product.owner, &product.name).await?;
+    Ok(OwnerAccess::Lost {
+        successor: can_take.then_some(product.owner),
+    })
 }
 
 /// The issue names its criteria, and the goal says what they mean now. So a new meaning

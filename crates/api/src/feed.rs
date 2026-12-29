@@ -51,6 +51,11 @@ pub enum IssueChange {
         /// Whether it counts as a failure of the builder.
         failed: bool,
     },
+    /// It has another owner.
+    Reassigned {
+        from: String,
+        to: String,
+    },
     /// Closed without a change to the product.
     Dropped {
         from: IssueState,
@@ -91,9 +96,14 @@ pub enum IssueChange {
         decision: Uuid,
         topic: Topic,
         question: String,
-        /// None when nobody was asked, because an agent or core decided alone.
-        #[schema(required)]
-        person: Option<String>,
+        person: String,
+    },
+    /// Another person has to answer it.
+    QuestionReassigned {
+        decision: Uuid,
+        question: String,
+        from: String,
+        to: String,
     },
     Answered {
         decision: Uuid,

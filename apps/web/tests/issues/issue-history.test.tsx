@@ -106,6 +106,20 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		event({ kind: "went_back", from: "prove", to: "build", failed: true }),
 	],
 	[
+		"Geonosis changed the owner: bob → ada",
+		event({ kind: "reassigned", from: "bob", to: "ada" }),
+	],
+	[
+		"Geonosis passed a question on: bob → ada: Which color?",
+		event({
+			kind: "question_reassigned",
+			decision: DECISION,
+			question: "Which color?",
+			from: "bob",
+			to: "ada",
+		}),
+	],
+	[
 		"ada closed the issue without a change: Plan → Closed",
 		event({ kind: "dropped", from: "plan", reason: "Because" }, ADA),
 	],
@@ -162,10 +176,6 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 	[
 		"Geonosis asked ada: Which color?",
 		event({ ...asked, topic: "question", person: "ada" }),
-	],
-	[
-		"Geonosis asked: Which color?",
-		event({ ...asked, topic: "question", person: null }),
 	],
 	[
 		"ada approved the merge",

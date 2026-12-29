@@ -7,7 +7,7 @@ mod store;
 
 use api::issues as wire;
 use kernel::{
-    ids::{IssueId, RunId},
+    ids::{IssueId, PersonId, RunId},
     issues::{IssueState, Title},
     products::ProductName,
     steps::Blame,
@@ -31,7 +31,7 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::forget_failures,
+    store::{forget_failures, in_progress},
 };
 
 pub(crate) struct Issue {
@@ -70,6 +70,8 @@ pub enum IssueFact {
         /// Whether it counts as a failure of the builder.
         failed: bool,
     },
+    #[serde(rename = "issue.reassigned")]
+    Reassigned { owner: FromTo<Uuid> },
     #[serde(rename = "issue.dropped")]
     Dropped { state: FromTo<wire::IssueState> },
     /// Names the run that handed in the plan. Its report keeps the plan.
@@ -94,6 +96,12 @@ impl IssueFact {
         }
     }
 
+    fn reassigned(from: PersonId, to: PersonId) -> Self {
+        Self::Reassigned {
+            owner: FromTo::ids(from, to),
+        }
+    }
+
     const fn dropped(from: IssueState) -> Self {
         Self::Dropped {
             state: states(from, IssueState::Closed),
@@ -106,6 +114,17 @@ impl IssueFact {
                 from: from.map(RunId::uuid),
                 to: to.uuid(),
             },
+        }
+    }
+
+    fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Reassigned { owner } => vec![owner.from, owner.to],
+            Self::Created { .. }
+            | Self::Advanced { .. }
+            | Self::WentBack { .. }
+            | Self::Dropped { .. }
+            | Self::Planned { .. } => Vec::new(),
         }
     }
 }

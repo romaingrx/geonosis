@@ -1,8 +1,9 @@
 use kernel::products::ProductName;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
+use uuid::Uuid;
 
-use crate::columns::json;
+use crate::{columns::json, keys::Key};
 
 /// The id of an object that the history is about.
 ///
@@ -31,6 +32,15 @@ pub trait Subject: Copy {
 pub struct FromTo<A, B = A> {
     pub(crate) from: A,
     pub(crate) to: B,
+}
+
+impl FromTo<Uuid> {
+    pub(crate) fn ids<K: Key>(from: K, to: K) -> Self {
+        Self {
+            from: from.uuid(),
+            to: to.uuid(),
+        }
+    }
 }
 
 /// A fact and what it is about. The [`Change`](super::Change) knows who caused it.

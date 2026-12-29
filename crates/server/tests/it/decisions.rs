@@ -27,13 +27,7 @@ fn new(version: &Version, choice: &str) -> NewAnswer {
 async fn only_a_person_answers_what_they_read(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     // The issue has a goal once it is planned, and then core asks for a yes to it.
-    loop {
-        let step = work.take().await.unwrap();
-        if matches!(step, Step::Ask(_)) {
-            break;
-        }
-        work.follow(&step).await;
-    }
+    work.until_asked().await;
     let (id, NewAnswer { version, .. }) = work.open_decisions().await.remove(0);
     let say = async |caller, new: NewAnswer| {
         let decisions: Decisions = service(&pool, caller);

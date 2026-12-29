@@ -18,6 +18,7 @@ pub mod numbers;
 mod pages;
 pub mod people;
 pub mod products;
+pub mod reconciler;
 pub mod run_tokens;
 pub mod runs;
 mod serving;
