@@ -6,7 +6,7 @@ mod store;
 
 use api::issues as wire;
 use kernel::{
-    ids::IssueId,
+    ids::{IssueId, RunId},
     issues::{IssueState, Title},
     products::ProductName,
     steps::Blame,
@@ -15,7 +15,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, Fact, Subject},
+    history::{Entry, Fact, FromTo, Subject},
     keys::Key as _,
     numbers::{GoalNumber, IssueNumber},
     people::Login,
@@ -66,15 +66,22 @@ impl Fact for Created {
     const VERSION: i32 = 1;
 }
 
+const fn states(from: IssueState, to: IssueState) -> FromTo<wire::IssueState> {
+    FromTo {
+        from: issue_state(from),
+        to: issue_state(to),
+    }
+}
+
 #[derive(Serialize)]
 struct Advanced {
-    to: wire::IssueState,
+    state: FromTo<wire::IssueState>,
 }
 
 impl Advanced {
-    const fn new(to: IssueState) -> Self {
+    const fn new(from: IssueState, to: IssueState) -> Self {
         Self {
-            to: issue_state(to),
+            state: states(from, to),
         }
     }
 }
@@ -86,15 +93,15 @@ impl Fact for Advanced {
 
 #[derive(Serialize)]
 struct WentBack {
-    to: wire::IssueState,
+    state: FromTo<wire::IssueState>,
     /// Whether it counts as a failure of the builder.
     failed: bool,
 }
 
 impl WentBack {
-    fn new(to: IssueState, blame: Blame) -> Self {
+    fn new(from: IssueState, to: IssueState, blame: Blame) -> Self {
         Self {
-            to: issue_state(to),
+            state: states(from, to),
             failed: blame == Blame::Build,
         }
     }
@@ -106,9 +113,42 @@ impl Fact for WentBack {
 }
 
 #[derive(Serialize)]
-struct Dropped;
+struct Dropped {
+    state: FromTo<wire::IssueState>,
+}
+
+impl Dropped {
+    const fn new(from: IssueState) -> Self {
+        Self {
+            state: states(from, IssueState::Closed),
+        }
+    }
+}
 
 impl Fact for Dropped {
     const NAME: &'static str = "issue.dropped";
+    const VERSION: i32 = 1;
+}
+
+/// The report of a run keeps the plan that it handed in.
+#[derive(Serialize)]
+pub(crate) struct Planned {
+    /// None before the first plan.
+    plan: FromTo<Option<Uuid>>,
+}
+
+impl Planned {
+    pub(crate) fn new(from: Option<RunId>, to: RunId) -> Self {
+        Self {
+            plan: FromTo {
+                from: from.map(RunId::uuid),
+                to: Some(to.uuid()),
+            },
+        }
+    }
+}
+
+impl Fact for Planned {
+    const NAME: &'static str = "issue.planned";
     const VERSION: i32 = 1;
 }

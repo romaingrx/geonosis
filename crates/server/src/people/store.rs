@@ -33,12 +33,13 @@ pub(super) async fn find_or_insert(
     Ok(id.into())
 }
 
-pub(super) async fn make_admin(db: impl PgExecutor<'_>, person: PersonId) -> sqlx::Result<()> {
-    sqlx::query!(
-        "update person set is_admin = true where id = $1",
+/// Whether they were no admin before.
+pub(super) async fn make_admin(db: impl PgExecutor<'_>, person: PersonId) -> sqlx::Result<bool> {
+    let made = sqlx::query!(
+        "update person set is_admin = true where id = $1 and not is_admin",
         person.uuid(),
     )
     .execute(db)
     .await?;
-    Ok(())
+    Ok(made.rows_affected() == 1)
 }

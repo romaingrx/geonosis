@@ -1,6 +1,16 @@
 -- A column that holds JSON names the type in Rust that is written there. Only the store
 -- of its table reads and writes it.
 
+-- For what the history holds or points to. The error names the trigger.
+create function refuse_change() returns trigger
+language plpgsql
+as $$
+begin
+    raise exception '% on % is refused', tg_op, tg_table_name
+        using errcode = 'integrity_constraint_violation', constraint = tg_name;
+end
+$$;
+
 create type actor_kind as enum ('person', 'app');
 
 -- Everybody who can do something here. Point to `person` or `app` where only one of them
@@ -64,6 +74,16 @@ create table goal (
     number integer generated always as identity unique,
     product text not null check (product <> ''),
     owner_id uuid not null references person,
+    -- The newest one. Whoever edits says which one they read, so that nobody overwrites an
+    -- edit they did not see.
+    edit integer not null default 1,
+    unique (id, product)
+);
+
+-- The words of a goal after each edit. A person approved some of them, so all are kept.
+create table goal_edit (
+    goal_id uuid not null references goal,
+    edit integer not null check (edit > 0),
     outcome text not null check (outcome <> ''),
     why text not null check (why <> ''),
     horizon horizon not null,
@@ -71,10 +91,17 @@ create table goal (
     interface text not null,
     -- `Vec<Criterion>` in the crate api.
     criteria jsonb not null check (jsonb_typeof(criteria) = 'array' and criteria <> '[]'),
-    -- Rises with each edit, so that nobody overwrites an edit they did not see.
-    edit integer not null default 1 check (edit > 0),
-    unique (id, product)
+    primary key (goal_id, edit)
 );
+
+alter table goal add constraint a_goal_has_words
+    foreign key (id, edit) references goal_edit (goal_id, edit);
+
+create trigger edits_only_rise before update of edit on goal
+    for each row when (new.edit <> old.edit + 1) execute function refuse_change();
+
+create trigger an_edit_is_final before update or delete or truncate on goal_edit
+    for each statement execute function refuse_change();
 
 -- `claim` waits for a person who builds it with `geo`.
 create type builder as enum ('factory', 'claim');
@@ -250,6 +277,12 @@ create index runs_of_an_issue on run (issue_id, attempt);
 create unique index one_build_for_each_issue on run (issue_id) where job = 'build' and status <> 'ended';
 create unique index one_landing_for_each_repo on run (lower(repo)) where job = 'land' and status <> 'ended';
 
+-- The history points to what a run left, such as the plan of an issue in its report.
+create trigger a_result_is_final before update or delete on run
+    for each row when (old.status = 'ended') execute function refuse_change();
+create trigger results_are_final before truncate on run
+    for each statement execute function refuse_change();
+
 create type decision_subject as enum ('goal', 'map_change', 'merge', 'access', 'question', 'pause', 'trust');
 
 create table decision (
@@ -312,6 +345,11 @@ create unique index one_open_question_for_each_person
     on decision (asked_id, product, subject, version, issue_id, goal_id, run_id) nulls not distinct
     where answer is null;
 
+create trigger an_answer_is_final before update or delete on decision
+    for each row when (old.answer is not null) execute function refuse_change();
+create trigger answers_are_final before truncate on decision
+    for each statement execute function refuse_change();
+
 create table event (
     -- The history in the order of the commits. See `Change` in history.rs.
     seq bigint generated always as identity primary key,
@@ -325,7 +363,8 @@ create table event (
     time timestamptz not null,
     -- The shape of `data`, which can never be rewritten.
     version integer not null check (version > 0),
-    -- Never text that somebody wrote outside: it stays here forever.
+    -- Never text that somebody wrote: it stays here forever, and other systems read it. A
+    -- fact names the row that keeps the text, such as an edit of a goal.
     data jsonb not null,
     actor_id uuid,
     actor_kind actor_kind,
@@ -349,6 +388,9 @@ create table event (
     -- Postgres does not compare a run with its app and person when one of them is null.
     constraint a_run_acts_for_a_person check (run_id is null or person_id is not null)
 );
+
+create trigger the_history_is_final before update or delete or truncate on event
+    for each statement execute function refuse_change();
 
 -- How far core has read each source. It moves after the events before it are saved.
 create table source (

@@ -1,9 +1,11 @@
 mod service;
 mod store;
 
+use serde::Serialize;
 use thiserror::Error;
 
 pub use self::service::{EnrollError, enroll, make_admin};
+use crate::history::{Fact, FromTo};
 
 /// The name of a person on the code host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,4 +31,33 @@ impl Login {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+#[derive(Serialize)]
+struct Added;
+
+impl Fact for Added {
+    const NAME: &'static str = "person.added";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Promoted {
+    is_admin: FromTo<bool>,
+}
+
+impl Promoted {
+    const fn new() -> Self {
+        Self {
+            is_admin: FromTo {
+                from: false,
+                to: true,
+            },
+        }
+    }
+}
+
+impl Fact for Promoted {
+    const NAME: &'static str = "person.promoted";
+    const VERSION: i32 = 1;
 }

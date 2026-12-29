@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update run set expires_at = greatest(expires_at, $4)\n        where id = $1 and place = 'local' and person_id = $2 and status <> 'ended'\n            and expires_at > $3\n        returning old.expires_at as \"before!\", new.expires_at as \"after!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "before!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "after!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3021e8ad236793feeb3237fa3ba5f8f16cfa3796540b8fe629276bd267e4c235"
+}
