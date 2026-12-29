@@ -19,6 +19,11 @@ a tracker shows with what it should show, and writes the difference.
 Step 1 keeps single issues in sync. A cursor, a waiting list and limits are for
 strangers and volume, so they wait for step 2.
 
+A product has a list of connections, and each has one setting for what comes in:
+only pasted links, issues with a label, or everything. All three APIs return the
+labels of an issue, so step 2 needs no new interface. To sync a whole product
+later is to choose "everything" for each of its connections.
+
 ## Choices for Romain
 
 | Open choice | Recommendation | Other option |
@@ -42,14 +47,26 @@ when it is not. A person can still steer from the tracker:
 
 | In the tracker, somebody sets | Geonosis |
 | --- | --- |
-| A parked status, such as Backlog | Holds the issue and asks: go on, or drop it? |
-| Closed | Holds the issue and asks: drop it? |
-| Another working status, such as Testing | Puts its own status back |
+| A parked status, such as Backlog | Follows: the issue is on hold |
+| A working status, after it was parked | Follows: the issue goes on |
+| Closed | Follows and drops the issue, when a person we know closed it. Otherwise it is on hold and its owner is asked. |
+| Closed, but a part of the work is on main or on its way there | Shows its own status again |
+| Another working status, such as Testing | Shows its own status again |
 
-While the question is open, the tracker keeps what the person chose. The answer
-makes both sides the same again. An open question holds an issue already today,
-so the kernel does not change. When something puts a status back three times in a
-row, the link stops and says so, because two programs are fighting.
+- **A person we know** is linked to that account in Geonosis and may drop the
+  issue. An account in another system has
+  [no rights here](decisions/0007-one-actor-for-people-and-apps.md), and on a
+  public repo a stranger can close the issues that they opened.
+- **To hold is an open question** to the owner of the issue: go on, or drop it?
+  Such a question holds an issue already today, so the kernel does not change.
+  When the status moves back in the tracker, core withdraws the question.
+- **When something changes a status back three times in a row,** the link stops
+  and says so, because two programs are fighting.
+
+Linear and GitHub [sync](https://linear.app/docs/github) title, description,
+status, assignee, labels, sub-issues, comments and priority, with nothing to ask,
+because in both a status is only what somebody chose. We follow in the same way
+where a status is a wish, and not where it is a proof.
 
 ## The standards behind it
 
@@ -184,8 +201,8 @@ for each connection, one link at a time:
   compare both sides with the base:
     nothing changed    -> look again tomorrow
     only ours changed  -> save what we send, show it, save the answer as the base
-    theirs changed     -> parked or closed: save it as the base, hold and ask
-                          working: show ours again
+    theirs changed     -> a wish (park, go on, close): follow it, save it as the base
+                          anything else: show ours again
 ```
 
 - **The base has two values:** our state and their status at the last sync. Each
@@ -196,7 +213,7 @@ for each connection, one link at a time:
 - **One worker for each connection.** It takes a lease in the database, and every
   save checks its number. Calls time out long before the lease ends. This also keeps the
   limits of a tracker, and one slow tracker does not delay another.
-- **While a question is open,** the job writes nothing to that issue.
+- **While an issue is on hold,** the job writes nothing to it.
 
 | Answer | What the job does |
 | --- | --- |
