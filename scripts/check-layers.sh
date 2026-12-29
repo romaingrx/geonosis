@@ -53,7 +53,7 @@ mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./people/se
 refuse 'by_core' 'Only the steps of core, and adding a person at the start, need no role. Ask with authorize().' "${others[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*')
 refuse '\b(enroll|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
-refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
+refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
 # The gateway only asks whether a run is at work, and has no service.
 asking=()

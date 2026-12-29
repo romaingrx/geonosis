@@ -1,7 +1,11 @@
 import type { Client } from "@geonosis/api/client";
-import { getIssue, listIssues } from "@geonosis/api/sdk";
-import type { Issue, PageIssue } from "@geonosis/api/types";
-import { zGetIssueResponse, zListIssuesResponse } from "@geonosis/api/zod";
+import { getIssue, getIssueHistory, listIssues } from "@geonosis/api/sdk";
+import type { Issue, PageIssue, PageIssueEvent } from "@geonosis/api/types";
+import {
+	zGetIssueHistoryResponse,
+	zGetIssueResponse,
+	zListIssuesResponse,
+} from "@geonosis/api/zod";
 import {
 	type InfiniteData,
 	infiniteQueryOptions,
@@ -42,6 +46,33 @@ export function issueListQueryOptions(client: Client) {
 			unwrapSdk(
 				listIssues({ client, query: { cursor }, signal }),
 				zListIssuesResponse,
+			),
+		initialPageParam: undefined,
+		getNextPageParam: (page) => page.next,
+	});
+}
+
+type HistoryPages = InfiniteData<PageIssueEvent, string | undefined>;
+
+/** What happened to the issue, from new to old. */
+export function issueHistoryQueryOptions(client: Client, number: number) {
+	return infiniteQueryOptions<
+		PageIssueEvent,
+		RequestError,
+		HistoryPages,
+		ReturnType<typeof issueKeys.history>,
+		string | undefined
+	>({
+		queryKey: issueKeys.history(number),
+		queryFn: ({ pageParam: cursor, signal }) =>
+			unwrapSdk(
+				getIssueHistory({
+					client,
+					path: { number },
+					query: { cursor },
+					signal,
+				}),
+				zGetIssueHistoryResponse,
 			),
 		initialPageParam: undefined,
 		getNextPageParam: (page) => page.next,

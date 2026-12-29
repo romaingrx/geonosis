@@ -245,10 +245,204 @@
           }
         }
       }
+    },
+    "/api/issues/{number}/history": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get what happened to an issue, its runs and the questions about it, from new to old.",
+        "operationId": "get_issue_history",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_IssueEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Author": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An agent, or Geonosis itself.",
+            "required": [
+              "name",
+              "person",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "app"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "person": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "For whom it did it."
+              }
+            }
+          }
+        ]
+      },
+      "Cause": {
+        "type": "string",
+        "description": "Why a run broke.",
+        "enum": [
+          "lost",
+          "timed_out",
+          "refused",
+          "unusable"
+        ]
+      },
+      "Covered": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A criterion of its goal, in the meaning that it had in this revision.",
+            "required": [
+              "id",
+              "revision",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "criterion"
+                ]
+              },
+              "revision": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A promise of the map that the issue restores.",
+            "required": [
+              "id",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "promise"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "One thing that an issue makes true."
+      },
       "ErrorBody": {
         "type": "object",
         "description": "The body of every error that the API returns.",
@@ -331,6 +525,394 @@
         },
         "additionalProperties": false
       },
+      "IssueChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "created"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/IssueState"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "advanced"
+                ]
+              },
+              "to": {
+                "$ref": "#/components/schemas/IssueState"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "failed",
+              "kind"
+            ],
+            "properties": {
+              "failed": {
+                "type": "boolean",
+                "description": "Whether it counts as a failure of the builder."
+              },
+              "from": {
+                "$ref": "#/components/schemas/IssueState"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "went_back"
+                ]
+              },
+              "to": {
+                "$ref": "#/components/schemas/IssueState"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Closed without a change to the product.",
+            "required": [
+              "from",
+              "reason",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/IssueState"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "dropped"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IssuePlan",
+                    "description": "None before the first plan."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "planned"
+                ]
+              },
+              "to": {
+                "$ref": "#/components/schemas/IssuePlan"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "job",
+              "kind"
+            ],
+            "properties": {
+              "job": {
+                "$ref": "#/components/schemas/Job"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run_asked"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "job",
+              "kind"
+            ],
+            "properties": {
+              "job": {
+                "$ref": "#/components/schemas/Job"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run_started"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The person who builds it has more time.",
+            "required": [
+              "run",
+              "job",
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "job": {
+                "$ref": "#/components/schemas/Job"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run_renewed"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "job",
+              "outcome",
+              "cause",
+              "kind"
+            ],
+            "properties": {
+              "cause": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Cause",
+                    "description": "Only for a broken run."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "job": {
+                "$ref": "#/components/schemas/Job"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run_ended"
+                ]
+              },
+              "outcome": {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "decision",
+              "topic",
+              "question",
+              "person",
+              "kind"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "asked"
+                ]
+              },
+              "person": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "None when nobody was asked, because an agent or core decided alone."
+              },
+              "question": {
+                "type": "string"
+              },
+              "topic": {
+                "$ref": "#/components/schemas/Topic"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "decision",
+              "topic",
+              "question",
+              "option",
+              "reason",
+              "kind"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "answered"
+                ]
+              },
+              "option": {
+                "type": "string",
+                "description": "One of the options."
+              },
+              "question": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "topic": {
+                "$ref": "#/components/schemas/Topic"
+              }
+            }
+          }
+        ],
+        "description": "What was different after it. `from` is the value before, and `to` the one after."
+      },
+      "IssueEvent": {
+        "type": "object",
+        "description": "Something that happened to an issue, to one of its runs or to a question about it. It\nnever changes.",
+        "required": [
+          "id",
+          "at",
+          "by",
+          "change"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "change": {
+            "$ref": "#/components/schemas/IssueChange"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "IssuePlan": {
+        "type": "object",
+        "description": "The details that a planner gave an issue.",
+        "required": [
+          "goal",
+          "covers",
+          "repos",
+          "map_change",
+          "blocked_by"
+        ],
+        "properties": {
+          "blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The numbers of the issues that have to be closed first."
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Covered"
+            }
+          },
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal. None for work that restores a promise."
+          },
+          "map_change": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapDifference"
+            },
+            "description": "Empty when the shape of the product stays the same."
+          },
+          "repos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepoName"
+            },
+            "description": "In the order in which they land."
+          }
+        },
+        "additionalProperties": false
+      },
       "IssueState": {
         "type": "string",
         "enum": [
@@ -340,6 +922,214 @@
           "ship",
           "closed"
         ]
+      },
+      "Job": {
+        "type": "string",
+        "enum": [
+          "plan",
+          "write_checks",
+          "try_checks",
+          "try_access",
+          "build",
+          "check",
+          "judge",
+          "review",
+          "combine",
+          "land",
+          "live_check"
+        ]
+      },
+      "MapDifference": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "part",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "part_added"
+                ]
+              },
+              "part": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "part",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "part_removed"
+                ]
+              },
+              "part": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link_added"
+                ]
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link_removed"
+                ]
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What others can call or see of this part.",
+            "required": [
+              "part",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "interface_changed"
+                ]
+              },
+              "part": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "part",
+              "library",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "library_added"
+                ]
+              },
+              "library": {
+                "type": "string"
+              },
+              "part": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "part",
+              "library",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "library_removed"
+                ]
+              },
+              "library": {
+                "type": "string"
+              },
+              "part": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "promise",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "promise_changed"
+                ]
+              },
+              "promise": {
+                "type": "string"
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "None when the promise is gone."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A file that decides how the change is checked, such as a build setting or the\ninstructions of an agent.",
+            "required": [
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "safeguard_changed"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One difference between two maps of a product. A person approves the whole list."
       },
       "NewIssue": {
         "type": "object",
@@ -359,6 +1149,17 @@
           }
         },
         "additionalProperties": false
+      },
+      "Outcome": {
+        "type": "string",
+        "description": "How a run ended.",
+        "enum": [
+          "passed",
+          "failed",
+          "wrong_check",
+          "broken",
+          "stopped"
+        ]
       },
       "Page_Issue": {
         "type": "object",
@@ -384,12 +1185,54 @@
         },
         "additionalProperties": false
       },
+      "Page_IssueEvent": {
+        "type": "object",
+        "description": "One part of a list.",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueEvent"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
       "ProductName": {
         "type": "string",
         "description": "The permanent name of a product: small letters, digits and single hyphens.",
         "maxLength": 60,
         "minLength": 1,
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "RepoName": {
+        "type": "string",
+        "description": "A repo on the code host, as `owner/name`.",
+        "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+      },
+      "Topic": {
+        "type": "string",
+        "description": "The kind of a [`DecisionSubject`].",
+        "enum": [
+          "goal",
+          "map_change",
+          "merge",
+          "access",
+          "question",
+          "pause",
+          "trust"
+        ]
       }
     }
   }
