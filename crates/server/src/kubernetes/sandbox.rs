@@ -64,7 +64,6 @@ pub(super) fn sandbox(
             run_as_non_root: Some(true),
             run_as_user: Some(1000),
             run_as_group: Some(1000),
-            fs_group: Some(1000),
             seccomp_profile: Some(SeccompProfile {
                 type_: "RuntimeDefault".to_owned(),
                 ..SeccompProfile::default()
