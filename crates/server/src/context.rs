@@ -1,5 +1,5 @@
 use kernel::{actors::Caller, authorization::Denied, ids::PersonId};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 
 use crate::history::{Change, Open};
 
@@ -39,6 +39,13 @@ impl Context {
     /// A run gets what it needs from core, so it reads nothing itself.
     pub(crate) fn reader(&self) -> Result<Reader, Denied> {
         self.caller.person().map(Reader).ok_or(Denied::Refused)
+    }
+
+    /// For several reads that must agree with each other. It cannot write.
+    pub(crate) async fn snapshot(&self) -> sqlx::Result<Transaction<'static, Postgres>> {
+        self.pool
+            .begin_with("begin isolation level repeatable read read only")
+            .await
     }
 
     pub(crate) async fn begin(&self) -> sqlx::Result<Change<Open>> {

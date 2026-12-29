@@ -15,7 +15,7 @@ use super::{
 use crate::{
     context::Context,
     history::Recorded,
-    issues::{InvalidPlan, Planned},
+    issues::{InvalidPlan, IssueFact, Plan},
     products::Product,
 };
 
@@ -80,8 +80,8 @@ impl Runs {
         let outcome = judge(db, &locked, handed_in.result()).await?;
         let planned = match (results::plan(handed_in.result()), locked.issue) {
             (Some(plan), Some(issue)) => {
-                let fact = Planned::new(store::newest_plan(&mut *db, issue).await?, run);
-                Some(plan.save(db, product, issue, &fact).await?)
+                let fact = IssueFact::planned(store::newest_plan(&mut *db, issue).await?, run);
+                Some(Plan(plan).save(db, product, issue, &fact).await?)
             }
             _ => None,
         };

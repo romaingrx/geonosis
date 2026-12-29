@@ -1,63 +1,69 @@
-use std::fmt;
-
-use kernel::{
-    ids::{DecisionId, PersonId, RunId},
-    products::ProductName,
-};
-use serde::Serialize;
+use kernel::products::ProductName;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{
-    columns::json,
-    keys::Key as _,
-    numbers::{GoalNumber, IssueNumber},
-};
+use crate::columns::json;
 
-/// Something that happened, in the shape that the history keeps. It holds ids, kinds and
-/// numbers. Text that somebody wrote stays in its own table, and the fact names its version.
+/// The id of an object that the history is about.
 ///
-/// Saved facts are never rewritten. When a shape changes, raise its version.
-pub trait Fact: Serialize {
-    const NAME: &'static str;
+/// It names the one type of all facts about such an object. So whoever reads them with a
+/// `match` misses none, and a new one does not compile before each reader knows it.
+pub trait Subject: Copy {
+    /// An enum with `#[serde(tag = "type", content = "data")]`. A fact holds ids, kinds and
+    /// numbers. Text that somebody wrote stays in its own table, and the fact names its row.
+    type Fact: Serialize + DeserializeOwned;
+    /// Such as `issue`.
+    const KIND: &'static str;
+    /// Saved facts are never rewritten. When the shape of one changes, raise it and keep
+    /// reading the versions before it, or no older history loads.
     const VERSION: i32;
+
+    fn id(self) -> String;
+
+    /// How the history names it, such as `issue/12`.
+    fn name(self) -> String {
+        format!("{}/{}", Self::KIND, self.id())
+    }
 }
 
 /// A value before and after a change.
-#[derive(Debug, Serialize)]
-pub(crate) struct FromTo<T> {
-    pub(crate) from: T,
-    pub(crate) to: T,
-}
-
-/// The object that a fact is about. The history keeps it as text, such as `issue/12`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Subject {
-    Goal(GoalNumber),
-    Issue(IssueNumber),
-    Run(RunId),
-    Decision(DecisionId),
-    Person(PersonId),
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct FromTo<A, B = A> {
+    pub(crate) from: A,
+    pub(crate) to: B,
 }
 
 /// A fact and what it is about. The [`Change`](super::Change) knows who caused it.
 #[derive(Clone, Debug)]
 pub struct Entry {
     pub(super) product: Option<ProductName>,
-    pub(super) subject: Subject,
-    pub(super) name: &'static str,
+    pub(super) subject: String,
     pub(super) version: i32,
+    pub(super) fact: SavedFact,
+}
+
+/// A fact, as the columns `type` and `data` hold it.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(super) struct SavedFact {
+    #[serde(rename = "type")]
+    pub(super) name: String,
+    /// Null for a fact that says nothing more.
+    #[serde(default)]
     pub(super) data: Value,
 }
 
-impl fmt::Display for Subject {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Goal(number) => write!(f, "goal/{number}"),
-            Self::Issue(number) => write!(f, "issue/{number}"),
-            Self::Run(run) => write!(f, "run/{}", run.uuid()),
-            Self::Decision(decision) => write!(f, "decision/{}", decision.uuid()),
-            Self::Person(person) => write!(f, "person/{}", person.uuid()),
+impl SavedFact {
+    fn new(fact: &impl Serialize) -> sqlx::Result<Self> {
+        Self::deserialize(json(fact)?).map_err(|error| sqlx::Error::Encode(error.into()))
+    }
+
+    pub(super) fn read<S: Subject>(&self, version: i32) -> sqlx::Result<S::Fact> {
+        if version != S::VERSION {
+            return Err(sqlx::Error::Decode(
+                format!("{} has the unknown version {version}", self.name).into(),
+            ));
         }
+        S::Fact::deserialize(json(self)?).map_err(|error| sqlx::Error::Decode(error.into()))
     }
 }
 
@@ -65,7 +71,11 @@ impl Entry {
     /// # Errors
     ///
     /// Returns an error when the fact cannot be written as JSON.
-    pub fn new<F: Fact>(product: &ProductName, subject: Subject, fact: &F) -> sqlx::Result<Self> {
+    pub fn new<S: Subject>(
+        product: &ProductName,
+        subject: S,
+        fact: &S::Fact,
+    ) -> sqlx::Result<Self> {
         Self::with(Some(product.clone()), subject, fact)
     }
 
@@ -74,21 +84,20 @@ impl Entry {
     /// # Errors
     ///
     /// Returns an error when the fact cannot be written as JSON.
-    pub fn without_product<F: Fact>(subject: Subject, fact: &F) -> sqlx::Result<Self> {
+    pub fn without_product<S: Subject>(subject: S, fact: &S::Fact) -> sqlx::Result<Self> {
         Self::with(None, subject, fact)
     }
 
-    fn with<F: Fact>(
+    fn with<S: Subject>(
         product: Option<ProductName>,
-        subject: Subject,
-        fact: &F,
+        subject: S,
+        fact: &S::Fact,
     ) -> sqlx::Result<Self> {
         Ok(Self {
             product,
-            subject,
-            name: F::NAME,
-            version: F::VERSION,
-            data: json(fact)?,
+            subject: subject.name(),
+            version: S::VERSION,
+            fact: SavedFact::new(fact)?,
         })
     }
 }

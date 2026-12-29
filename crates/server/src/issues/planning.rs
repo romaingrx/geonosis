@@ -2,18 +2,18 @@
 
 use std::collections::BTreeSet;
 
-use api::{changes::Covered, maps::MapDifference, repos::RepoName};
+use api::{changes::Covered, issues::IssuePlan, repos::RepoName};
 use kernel::{ids::IssueId, repos::Repo};
 use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
-    Planned,
+    IssueFact,
     store::{self, PlanColumns},
 };
 use crate::{
     goals::{self, Goal},
-    history::{Entry, Subject},
+    history::Entry,
     numbers::{GoalNumber, IssueNumber},
     products::Product,
 };
@@ -39,43 +39,37 @@ pub enum InvalidPlan {
 }
 
 /// A planner is an agent, so nothing in a plan is true before it is checked here.
-pub(crate) struct Plan<'a> {
-    pub(crate) goal: Option<GoalNumber>,
-    pub(crate) covers: &'a [Covered],
-    pub(crate) repos: &'a [RepoName],
-    pub(crate) map_change: &'a [MapDifference],
-    pub(crate) blocked_by: Vec<IssueNumber>,
-}
+pub(crate) struct Plan(pub(crate) IssuePlan);
 
-impl Plan<'_> {
+impl Plan {
     pub(crate) async fn save(
         &self,
         db: &mut PgConnection,
         product: &Product,
         issue: IssueId,
-        fact: &Planned,
+        fact: &IssueFact,
     ) -> Result<Entry, InvalidPlan> {
         let goal = self.find_goal(db, product).await?;
         self.check_covers(goal.as_ref())?;
         let columns = PlanColumns {
             goal: goal.map(|goal| goal.id),
-            covers: self.covers,
+            covers: &self.0.covers,
             repos: self.find_repos(product)?,
-            map_change: Some(self.map_change).filter(|change| !change.is_empty()),
+            map_change: Some(&*self.0.map_change).filter(|change| !change.is_empty()),
         };
         let number = store::plan(&mut *db, issue, &columns).await?;
 
         store::lock_blockers(&mut *db, &product.name).await?;
         store::clear_blockers(&mut *db, issue).await?;
-        for blocker in &self.blocked_by {
-            if !store::block(&mut *db, issue, &product.name, *blocker).await? {
-                return Err(InvalidPlan::UnknownIssue(*blocker));
+        for blocker in self.0.blocked_by.iter().copied().map(IssueNumber::new) {
+            if !store::block(&mut *db, issue, &product.name, blocker).await? {
+                return Err(InvalidPlan::UnknownIssue(blocker));
             }
         }
         if store::waits_for_itself(db, issue).await? {
             return Err(InvalidPlan::Circular);
         }
-        Ok(Entry::new(&product.name, Subject::Issue(number), fact)?)
+        Ok(Entry::new(&product.name, number, fact)?)
     }
 
     async fn find_goal(
@@ -83,7 +77,7 @@ impl Plan<'_> {
         db: &mut PgConnection,
         product: &Product,
     ) -> Result<Option<Goal>, InvalidPlan> {
-        let Some(number) = self.goal else {
+        let Some(number) = self.0.goal.map(GoalNumber::new) else {
             return Ok(None);
         };
         goals::find_by_number(db, &product.name, number)
@@ -93,7 +87,7 @@ impl Plan<'_> {
     }
 
     fn check_covers(&self, goal: Option<&Goal>) -> Result<(), InvalidPlan> {
-        for covered in self.covers {
+        for covered in &self.0.covers {
             match covered {
                 Covered::Criterion { id, revision } => {
                     if goal.and_then(|goal| goal.revision(id)) != Some(*revision) {
@@ -111,7 +105,8 @@ impl Plan<'_> {
 
     fn find_repos<'p>(&self, product: &'p Product) -> Result<Vec<&'p Repo>, InvalidPlan> {
         let mut found = BTreeSet::new();
-        self.repos
+        self.0
+            .repos
             .iter()
             .map(|RepoName(name)| {
                 let repo = product

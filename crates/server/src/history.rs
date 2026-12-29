@@ -2,12 +2,13 @@
 
 mod changes;
 mod facts;
+mod past;
 mod recorded;
 mod store;
 
-pub(crate) use self::{changes::changed, facts::FromTo};
+pub(crate) use self::{changes::changed, past::Past, store::page};
 pub use self::{
     changes::{Authorized, Change, Core, Open},
-    facts::{Entry, Fact, Subject},
+    facts::{Entry, FromTo, Subject},
     recorded::{Recorded, Saved},
 };

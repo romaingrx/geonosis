@@ -1,11 +1,15 @@
 mod service;
 mod store;
 
-use serde::Serialize;
+use kernel::ids::PersonId;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use self::service::{EnrollError, enroll, make_admin};
-use crate::history::{Fact, FromTo};
+use crate::{
+    history::{FromTo, Subject},
+    keys::Key as _,
+};
 
 /// The name of a person on the code host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,31 +37,31 @@ impl Login {
     }
 }
 
-#[derive(Serialize)]
-struct Added;
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+pub enum PersonFact {
+    #[serde(rename = "person.added")]
+    Added,
+    #[serde(rename = "person.promoted")]
+    Promoted { is_admin: FromTo<bool> },
+}
 
-impl Fact for Added {
-    const NAME: &'static str = "person.added";
+impl PersonFact {
+    const PROMOTED: Self = Self::Promoted {
+        is_admin: FromTo {
+            from: false,
+            to: true,
+        },
+    };
+}
+
+impl Subject for PersonId {
+    type Fact = PersonFact;
+
+    const KIND: &'static str = "person";
     const VERSION: i32 = 1;
-}
 
-#[derive(Serialize)]
-struct Promoted {
-    is_admin: FromTo<bool>,
-}
-
-impl Promoted {
-    const fn new() -> Self {
-        Self {
-            is_admin: FromTo {
-                from: false,
-                to: true,
-            },
-        }
+    fn id(self) -> String {
+        self.uuid().to_string()
     }
-}
-
-impl Fact for Promoted {
-    const NAME: &'static str = "person.promoted";
-    const VERSION: i32 = 1;
 }

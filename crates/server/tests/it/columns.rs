@@ -35,7 +35,11 @@ fn snake_case(name: &str) -> String {
 
 #[sqlx::test]
 async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
-    use api::{decisions::DecisionSubject, goals::Horizon, runs as wire};
+    use api::{
+        decisions::{DecisionSubject, Topic},
+        goals::Horizon,
+        runs as wire,
+    };
     let run_job = names!(Job: Plan, WriteChecks, TryChecks, TryAccess, Build, Check, Judge,
         Review, Combine, Land, LiveCheck);
     let api_job = {
@@ -44,6 +48,10 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
             Combine, Land, LiveCheck)
     };
     assert_eq!(run_job, api_job);
+    assert_eq!(
+        names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+        names!(Topic: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+    );
     for (name, expected) in [
         ("job", run_job),
         (
