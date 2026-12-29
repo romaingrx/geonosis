@@ -12,7 +12,7 @@ use kernel::{
     runs::{
         Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
     },
-    steps::{Question, Seen, Step, World, claim, next_step},
+    steps::{Launch, Question, Seen, Step, World, claim, next_step},
 };
 use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
 
@@ -59,7 +59,7 @@ enum Core {
     Idle,
     /// The world can change before core uses what it saw.
     Looked(World),
-    Sending(RunId),
+    Sending(Launch),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -247,7 +247,7 @@ impl State {
         };
         match (rules.next_step)(&self.factory.issue, &world) {
             Step::Wait => {}
-            Step::Launch(id) => self.core = Core::Sending(id),
+            Step::Launch(launch) => self.core = Core::Sending(launch),
             Step::Ask(Question::Help(gap)) => self.help(&gap),
             step @ (Step::Start(_)
             | Step::MarkStarted(_)
@@ -262,10 +262,10 @@ impl State {
 
     /// The name of a pod or a landing comes from its run, so a second one does not start.
     fn send(&mut self) {
-        if let Core::Sending(id) = mem::replace(&mut self.core, Core::Idle)
-            && !self.factory.world.seen.contains_key(&id)
+        if let Core::Sending(launch) = mem::replace(&mut self.core, Core::Idle)
+            && !self.factory.world.seen.contains_key(&launch.run())
         {
-            self.factory.carry_out(Step::Launch(id));
+            self.factory.carry_out(Step::Launch(launch));
         }
     }
 
@@ -410,13 +410,12 @@ impl State {
         let Core::Looked(world) = &self.core else {
             return true;
         };
-        let Step::Launch(id) = (rules.next_step)(&self.factory.issue, world) else {
+        let Step::Launch(Launch::Land { landing, .. }) =
+            (rules.next_step)(&self.factory.issue, world)
+        else {
             return true;
         };
-        let run = self.factory.issue.run(id);
-        run.and_then(landing).is_none_or(|landing| {
-            self.has_check(landing, |change| change.base == world.main.commits)
-        })
+        self.has_check(&landing, |change| change.base == world.main.commits)
     }
 
     fn nothing_lands_twice(&self) -> bool {
@@ -446,7 +445,10 @@ impl State {
     fn next_job(&self, rules: &Rules) -> Option<Job> {
         match self.next_step(rules) {
             Step::Start(job) => Some(job),
-            Step::Launch(id) => self.factory.issue.run(id).map(|run| run.job.clone()),
+            Step::Launch(launch) => {
+                let run = self.factory.issue.run(launch.run());
+                run.map(|run| run.job.clone())
+            }
             Step::Wait
             | Step::MarkStarted(_)
             | Step::End(..)

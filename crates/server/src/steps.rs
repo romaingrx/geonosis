@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
-    issues::Issue,
     repos::Commits,
     runs::Moment,
     steps::{Seen, Step, World, next_step},
@@ -41,14 +40,6 @@ pub enum StepError {
     Database(#[from] sqlx::Error),
 }
 
-/// A step that core took.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Taken {
-    pub step: Step,
-    /// As it was when core decided.
-    pub issue: Issue,
-}
-
 /// Takes the next step of an issue and returns it. Everything but [`Step::Launch`] and
 /// [`Step::Remove`] is done then. The caller does those two outside, and they come out
 /// again until `sight` shows that they happened.
@@ -62,7 +53,7 @@ pub async fn take(
     product: &Product,
     number: IssueNumber,
     sight: Sight,
-) -> Result<Taken, StepError> {
+) -> Result<Step, StepError> {
     let mut change = Change::by_core(pool).await?;
     let db = change.connection();
     let saved = issues::lock(db, product, number)
@@ -74,11 +65,7 @@ pub async fn take(
         seen: sight.seen,
     };
     let step = next_step(&saved.issue, &world);
-    let step = save(change, product, &saved, step, world.now).await?;
-    Ok(Taken {
-        step,
-        issue: saved.issue,
-    })
+    Ok(save(change, product, &saved, step, world.now).await?)
 }
 
 /// Returns [`Step::Wait`] when the step turns out to have nothing to save.

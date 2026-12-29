@@ -4,7 +4,8 @@ use crate::{
     gates::{Gap, Main, Unapproved},
     ids::{PersonId, RunId},
     issues::IssueState,
-    runs::{Job, Moment, Outcome},
+    repos::{Combination, Commits},
+    runs::{Job, Landing, Moment, Outcome, Run},
 };
 
 mod claim;
@@ -39,8 +40,8 @@ pub enum Step {
     Wait,
     /// Saves a new run. Nothing starts outside yet.
     Start(Job),
-    /// Starts the run outside.
-    Launch(RunId),
+    /// Starts a run outside.
+    Launch(Launch),
     MarkStarted(RunId),
     End(RunId, Outcome),
     /// Deletes the pod of a run that has ended.
@@ -54,6 +55,32 @@ pub enum Step {
         to: IssueState,
         blame: Blame,
     },
+}
+
+/// What to send outside.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Launch {
+    /// To the pods.
+    Pod(Run),
+    Combine {
+        run: RunId,
+        combination: Combination,
+        base: Commits,
+    },
+    Land {
+        run: RunId,
+        landing: Landing,
+    },
+}
+
+impl Launch {
+    #[must_use]
+    pub const fn run(&self) -> RunId {
+        match self {
+            Self::Pod(run) => run.id,
+            Self::Combine { run, .. } | Self::Land { run, .. } => *run,
+        }
+    }
 }
 
 /// Whether the builder made the mistake that sends an issue back.

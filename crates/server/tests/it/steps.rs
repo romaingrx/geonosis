@@ -110,7 +110,7 @@ async fn two_cores_at_once_start_a_job_once(pool: PgPool) {
     for _ in 0..8_u8 {
         let (db, product, sight) = (work.pool.clone(), work.product.clone(), work.sight());
         let issue = work.issue;
-        cores.spawn(async move { take(&db, &product, issue, sight).await.unwrap().step });
+        cores.spawn(async move { take(&db, &product, issue, sight).await.unwrap() });
     }
     let steps = cores.join_all().await;
     let started = steps.iter().filter(|step| matches!(step, Step::Start(_)));

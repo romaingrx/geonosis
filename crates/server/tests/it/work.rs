@@ -173,8 +173,7 @@ impl Work {
     }
 
     pub(crate) async fn take(&self) -> Result<Step, StepError> {
-        let taken = take(&self.pool, &self.product, self.issue, self.sight()).await?;
-        Ok(taken.step)
+        take(&self.pool, &self.product, self.issue, self.sight()).await
     }
 
     /// Takes a step, and does outside what it asks for.
@@ -187,9 +186,10 @@ impl Work {
     pub(crate) async fn follow(&mut self, step: &Step) {
         match step {
             Step::Start(job) => self.last = Some(job.clone()),
-            Step::Launch(run) => {
-                self.jobs.insert(*run, self.last.clone().unwrap());
-                self.seen.insert(*run, Seen::Running);
+            Step::Launch(launch) => {
+                let run = launch.run();
+                self.jobs.insert(run, self.last.clone().unwrap());
+                self.seen.insert(run, Seen::Running);
             }
             Step::Remove(run) => {
                 self.seen.remove(run);

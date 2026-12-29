@@ -119,13 +119,13 @@ impl Outside {
     }
 
     pub(crate) fn core(&self, work: &Work, pace: Pace) -> Reconciler<Self, Self> {
-        Reconciler {
-            pool: work.pool.clone(),
-            products: vec![work.product.clone()],
-            pods: self.clone(),
-            code_host: self.clone(),
+        Reconciler::new(
+            work.pool.clone(),
+            vec![work.product.clone()],
+            self.clone(),
+            self.clone(),
             pace,
-        }
+        )
     }
 
     pub(crate) async fn stopped(&self) {

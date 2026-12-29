@@ -74,9 +74,10 @@ fn nothing_starts_twice_when_core_stops_after_any_step() {
             break;
         }
         // Core started the run and stopped before it saved anything.
-        if let Step::Launch(id) = step {
+        if let Step::Launch(launch) = &step {
+            let run = launch.run();
             factory.carry_out(step);
-            assert_eq!(factory.next(), Step::MarkStarted(id));
+            assert_eq!(factory.next(), Step::MarkStarted(run));
         } else {
             factory.carry_out(step);
         }
@@ -380,6 +381,19 @@ fn a_no_sends_the_change_back_and_is_not_asked_again() {
 }
 
 #[test]
+fn a_run_with_nothing_to_combine_counts_as_broken() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.save(Job::Combine {
+        intent: Intent::Change,
+        base: factory.world.main.commits.clone(),
+    });
+    assert_eq!(
+        factory.next(),
+        Step::End(RunId::new(1), Outcome::Broken(Cause::Unusable))
+    );
+}
+
+#[test]
 fn on_hold_only_live_checks_and_reverts_start() {
     let landing = |purpose| {
         Job::Land(Landing {
@@ -401,9 +415,8 @@ fn on_hold_only_live_checks_and_reverts_start() {
         factory.issue.paused = true;
         factory.next()
     };
-    let launched = Step::Launch(RunId::new(1));
     for job in [Job::LiveCheck, combine(Intent::Revert { because })] {
-        assert_eq!(start(job), launched);
+        assert!(matches!(start(job), Step::Launch(_)));
     }
     assert!(landing(Purpose::Revert).runs_while_held());
     let change = Change {

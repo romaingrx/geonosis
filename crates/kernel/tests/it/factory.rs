@@ -151,7 +151,8 @@ impl Factory {
         match step {
             Step::Wait => self.finish_outside(),
             Step::Start(job) => self.save(job),
-            Step::Launch(id) => {
+            Step::Launch(launch) => {
+                let id = launch.run();
                 self.launched.push(self.job(id));
                 self.world.seen.insert(id, Seen::Running);
             }

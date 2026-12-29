@@ -47,9 +47,12 @@ pub(super) async fn make_admin(db: impl PgExecutor<'_>, person: PersonId) -> sql
     Ok(made.rows_affected() == 1)
 }
 
-/// Everybody, also those who lost their access.
-pub(crate) async fn names(db: impl PgExecutor<'_>) -> sqlx::Result<BTreeMap<Uuid, String>> {
-    let rows = sqlx::query!("select id, name from actor where kind = 'person'")
+/// Also of those who lost their access.
+pub(crate) async fn names(
+    db: impl PgExecutor<'_>,
+    people: &[Uuid],
+) -> sqlx::Result<BTreeMap<Uuid, String>> {
+    let rows = sqlx::query!("select id, name from actor where id = any($1)", people)
         .fetch_all(db)
         .await?;
     Ok(rows.into_iter().map(|row| (row.id, row.name)).collect())

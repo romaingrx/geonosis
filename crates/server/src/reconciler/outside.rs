@@ -8,7 +8,7 @@ use kernel::{
     ids::RunId,
     repos::{Combination, Commits, Repo},
     runs::{Landing, Run},
-    steps::Seen,
+    steps::{Launch, Seen},
 };
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
@@ -77,9 +77,53 @@ pub trait CodeHost: Send + Sync {
     async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
 }
 
-pub(super) async fn in_time<T>(
+/// The only way for core to call outside, so that no call can hold it up for long.
+#[derive(Clone, Debug)]
+pub(super) struct Outside<P, C> {
+    pods: P,
+    code_host: C,
     limit: Duration,
-    call: impl Future<Output = Result<T, OutsideError>> + Send,
-) -> Result<T, OutsideError> {
-    timeout(limit, call).await?
+}
+
+impl<P: Pods, C: CodeHost> Outside<P, C> {
+    pub(super) const fn new(pods: P, code_host: C, limit: Duration) -> Self {
+        Self {
+            pods,
+            code_host,
+            limit,
+        }
+    }
+
+    pub(super) async fn pods(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+        timeout(self.limit, self.pods.list()).await?
+    }
+
+    pub(super) async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+        timeout(self.limit, self.code_host.main(repo)).await?
+    }
+
+    pub(super) async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.look(run)).await?
+    }
+
+    pub(super) async fn launch(
+        &self,
+        product: &Product,
+        launch: &Launch,
+    ) -> Result<(), OutsideError> {
+        let sent = match launch {
+            Launch::Pod(run) => self.pods.start(product, run),
+            Launch::Combine {
+                run,
+                combination,
+                base,
+            } => self.code_host.combine(product, *run, combination, base),
+            Launch::Land { run, landing } => self.code_host.land(*run, landing),
+        };
+        timeout(self.limit, sent).await?
+    }
+
+    pub(super) async fn remove(&self, run: RunId) -> Result<(), OutsideError> {
+        timeout(self.limit, self.pods.remove(run)).await?
+    }
 }

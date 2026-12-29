@@ -36,6 +36,12 @@ enum About {
     Decision(DecisionId),
 }
 
+enum Fact {
+    Issue(IssueFact),
+    Run(RunId, Job, RunFact),
+    Decision(DecisionId, DecisionFact),
+}
+
 /// What the facts about an issue name.
 struct Named {
     plans: BTreeMap<Uuid, IssuePlan>,
@@ -58,27 +64,35 @@ impl Issues {
             .await?
             .ok_or(IssueError::NotFound(number))?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
-        let named = Named {
-            plans: runs::plans_of_issue(&mut *db, issue.id).await?,
-            decisions: decisions::of_issue(&mut *db, issue.id).await?,
-            drop_reason: store::drop_reason(&mut *db, issue.id).await?,
-            people: people::names(&mut *db).await?,
-        };
+        let decisions = decisions::of_issue(&mut *db, issue.id).await?;
         let subjects = subjects(
             issue.number,
             runs.iter().map(|run| (run.id, run_job(&run.job))),
-            named.decisions.keys().copied(),
+            decisions.keys().copied(),
         );
         let wanted: Vec<_> = subjects.keys().cloned().collect();
-        history::page(&mut *db, &wanted, slice)
+        let page = history::page(&mut *db, &wanted, slice)
             .await?
             .into_iter()
             .map(|past| {
                 let about = subjects.get(&past.subject).copied();
+                let fact = about.ok_or_else(missing)?.fact(&past)?;
+                Ok((past, fact))
+            })
+            .collect::<sqlx::Result<Vec<_>>>()?;
+        let people: Vec<_> = page.iter().flat_map(|(_, fact)| fact.people()).collect();
+        let named = Named {
+            plans: runs::plans_of_issue(&mut *db, issue.id).await?,
+            decisions,
+            drop_reason: store::drop_reason(&mut *db, issue.id).await?,
+            people: people::names(&mut *db, &people).await?,
+        };
+        page.into_iter()
+            .map(|(past, fact)| {
                 Ok(Happened {
                     seq: past.seq,
                     event: IssueEvent {
-                        change: named.change(about.ok_or_else(missing)?, &past)?,
+                        change: named.change(&fact)?,
                         id: past.id,
                         at: past.at,
                         by: past.by,
@@ -103,12 +117,43 @@ fn subjects(
         .collect()
 }
 
+impl About {
+    fn fact(self, past: &Past) -> sqlx::Result<Fact> {
+        Ok(match self {
+            Self::Issue => Fact::Issue(past.fact::<IssueNumber>()?),
+            Self::Run(run, job) => Fact::Run(run, job, past.fact::<RunId>()?),
+            Self::Decision(decision) => Fact::Decision(decision, past.fact::<DecisionId>()?),
+        })
+    }
+}
+
+impl Fact {
+    fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Issue(IssueFact::Reassigned { owner: moved })
+            | Self::Decision(_, DecisionFact::Reassigned { asked: moved }) => {
+                vec![moved.from, moved.to]
+            }
+            Self::Decision(_, DecisionFact::Asked { person, .. }) => vec![*person],
+            Self::Issue(
+                IssueFact::Created { .. }
+                | IssueFact::Advanced { .. }
+                | IssueFact::WentBack { .. }
+                | IssueFact::Dropped { .. }
+                | IssueFact::Planned { .. },
+            )
+            | Self::Run(..)
+            | Self::Decision(_, DecisionFact::Answered { .. }) => Vec::new(),
+        }
+    }
+}
+
 impl Named {
-    fn change(&self, about: About, past: &Past) -> sqlx::Result<IssueChange> {
-        match about {
-            About::Issue => self.of_issue(&past.fact::<IssueNumber>()?),
-            About::Run(run, job) => Ok(of_run(run, job, &past.fact::<RunId>()?)),
-            About::Decision(decision) => self.of_decision(decision, &past.fact::<DecisionId>()?),
+    fn change(&self, fact: &Fact) -> sqlx::Result<IssueChange> {
+        match fact {
+            Fact::Issue(fact) => self.of_issue(fact),
+            Fact::Run(run, job, fact) => Ok(of_run(*run, *job, fact)),
+            Fact::Decision(decision, fact) => self.of_decision(*decision, fact),
         }
     }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, name from actor where kind = 'person'",
+  "query": "select id, name from actor where id = any($1)",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,14 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "UuidArray"
+      ]
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "65ac9a1492cf9b4ee19cfbbdcd1b087f7ab4ead7076bf4accfafc735737aca5e"
+  "hash": "fe5164b476c280a2c2a46430b5c4e3147bce8e796a89c1d6242591069f436f45"
 }

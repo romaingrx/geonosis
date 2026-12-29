@@ -13,9 +13,8 @@ use std::{
 
 use kernel::{
     ids::{IssueId, RunId},
-    issues::Issue,
     repos::Commits,
-    runs::{Cause, Job, Moment, Outcome, Place},
+    runs::{Cause, Moment, Outcome, Place},
     steps::{Seen, Step},
 };
 use sqlx::{
@@ -25,14 +24,14 @@ use sqlx::{
 use thiserror::Error;
 use tokio::time::{error::Elapsed, sleep, timeout};
 
-use self::outside::in_time;
+use self::outside::Outside;
 pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
 use crate::{
     issues,
     numbers::IssueNumber,
     products::Product,
     runs,
-    steps::{self, Sight, StepError, Taken},
+    steps::{self, Sight, StepError},
 };
 
 /// The name of the lock that makes one server core. It must stay the same, because during an
@@ -41,11 +40,10 @@ const LOCK: &str = "geonosis core";
 
 #[derive(Clone, Debug)]
 pub struct Reconciler<P, C> {
-    pub pool: PgPool,
-    pub products: Vec<Product>,
-    pub pods: P,
-    pub code_host: C,
-    pub pace: Pace,
+    pool: PgPool,
+    products: Vec<Product>,
+    outside: Outside<P, C>,
+    pace: Pace,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,11 +76,25 @@ enum RoundError {
     Clock(#[from] SystemTimeError),
     #[error("the connection that holds the lock gave no answer in time")]
     Lock(#[from] Elapsed),
-    #[error("the run to launch has nothing that core can send")]
-    NothingToLaunch,
 }
 
 impl<P: Pods, C: CodeHost> Reconciler<P, C> {
+    #[must_use]
+    pub const fn new(
+        pool: PgPool,
+        products: Vec<Product>,
+        pods: P,
+        code_host: C,
+        pace: Pace,
+    ) -> Self {
+        Self {
+            pool,
+            products,
+            outside: Outside::new(pods, code_host, pace.call_limit),
+            pace,
+        }
+    }
+
     /// Works until the future is dropped. That is safe at any moment, because the next core
     /// goes on from what is saved and what it sees outside.
     ///
@@ -143,7 +155,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     }
 
     async fn look_at_pods(&self) -> Result<BTreeMap<RunId, Seen>, OutsideError> {
-        let pods = in_time(self.pace.call_limit, self.pods.list()).await?;
+        let pods = self.outside.pods().await?;
         // A run in a pod ends well only through what it hands in, and it does that first.
         let seen = |pod| match pod {
             PodState::Running => Seen::Running,
@@ -159,7 +171,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     async fn look_at_main(&self, product: &Product) -> Commits {
         let mut main = Commits::new();
         for repo in &product.repos {
-            match in_time(self.pace.call_limit, self.code_host.main(repo)).await {
+            match self.outside.main(repo).await {
                 Ok(commit) => {
                     main.insert(repo.clone(), commit);
                 }
@@ -183,13 +195,15 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             main: main.clone(),
             now: Moment(UNIX_EPOCH.elapsed()?.as_secs()),
         };
-        let Taken { step, issue } = steps::take(&self.pool, product, number, sight).await?;
-        match step {
+        match steps::take(&self.pool, product, number, sight).await? {
             Step::Wait => Ok(false),
             // This follows the decision at once, so a pause that was saved before it counts.
-            Step::Launch(run) => self.launch(product, &issue, run).await.map(|()| false),
+            Step::Launch(launch) => {
+                self.outside.launch(product, &launch).await?;
+                Ok(false)
+            }
             Step::Remove(run) => {
-                in_time(self.pace.call_limit, self.pods.remove(run)).await?;
+                self.outside.remove(run).await?;
                 Ok(false)
             }
             Step::Start(_)
@@ -215,31 +229,11 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             .iter()
             .filter(|run| run.is_open() && run.place == Place::Core)
         {
-            if let Some(found) = in_time(self.pace.call_limit, self.code_host.look(run)).await? {
+            if let Some(found) = self.outside.look(run).await? {
                 seen.insert(run.id, found);
             }
         }
         Ok(seen)
-    }
-
-    async fn launch(&self, product: &Product, issue: &Issue, id: RunId) -> Result<(), RoundError> {
-        let run = issue.run(id).ok_or(RoundError::NothingToLaunch)?;
-        let limit = self.pace.call_limit;
-        let sent = match (run.place, &run.job) {
-            (Place::Pod, _) => in_time(limit, self.pods.start(product, run)).await,
-            (Place::Core, Job::Combine { intent, base }) => {
-                let combination = issue
-                    .combination(*intent)
-                    .ok_or(RoundError::NothingToLaunch)?;
-                let combine = self.code_host.combine(product, id, &combination, base);
-                in_time(limit, combine).await
-            }
-            (Place::Core, Job::Land(landing)) => {
-                in_time(limit, self.code_host.land(id, landing)).await
-            }
-            (Place::Core | Place::Local(_), _) => return Err(RoundError::NothingToLaunch),
-        };
-        Ok(sent?)
     }
 }
 
