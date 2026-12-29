@@ -66,7 +66,7 @@ export function LinkForm({ editor, onClose }: LinkFormProps) {
 					event.stopPropagation();
 					save();
 				}}
-				className="h-7 w-64 border-0 bg-transparent px-2 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent"
+				className="h-7 w-64 min-w-24 shrink! border-0 bg-transparent px-2 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent"
 			/>
 			{refused ? (
 				<span

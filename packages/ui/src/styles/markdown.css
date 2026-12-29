@@ -79,6 +79,7 @@
 		background: var(--well);
 		padding: 0.75rem 1rem;
 		overflow-x: auto;
+		white-space: pre-wrap;
 		& code {
 			border: 0;
 			background: none;

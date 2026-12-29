@@ -1,4 +1,4 @@
-import { Plugin, PluginKey, type Selection } from "@tiptap/pm/state";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus";
 import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
@@ -37,10 +37,10 @@ export function EditorMenu({
 }: EditorMenuProps) {
 	const toolbar = useRef<HTMLDivElement>(null);
 	const visible = useRef(false);
-	const dismissedAt = useRef<Selection>(null);
+	const dismissed = useRef(false);
 
 	const dismiss = () => {
-		dismissedAt.current = editor.state.selection;
+		dismissed.current = true;
 		editor.view.dispatch(editor.state.tr.setMeta(name, "hide"));
 	};
 
@@ -64,6 +64,20 @@ export function EditorMenu({
 			new Plugin({
 				key,
 				props: { handleKeyDown: (_, event) => onEditorKeyDown(event) },
+				view: ({ dispatch }) => {
+					// The menu gets its place before React renders its content.
+					const resized = new ResizeObserver(() => {
+						dispatch(editor.state.tr.setMeta(name, "updatePosition"));
+					});
+					if (toolbar.current) resized.observe(toolbar.current);
+					return {
+						update: ({ state }, before) => {
+							if (!state.selection.eq(before.selection))
+								dismissed.current = false;
+						},
+						destroy: () => resized.disconnect(),
+					};
+				},
 			}),
 			(own, others) => [own, ...others],
 		);
@@ -76,7 +90,19 @@ export function EditorMenu({
 		<BubbleMenu
 			editor={editor}
 			pluginKey={name}
-			className="z-50"
+			ref={toolbar}
+			role="toolbar"
+			aria-label={label}
+			// Before the tooltip of a button, which also closes on `Escape`.
+			onKeyDownCapture={(event) => {
+				const { key, isComposing } = event.nativeEvent;
+				if (key !== "Escape" || isComposing) return;
+				event.stopPropagation();
+				// First, or a dialog takes the focus of the menu that goes away.
+				editor.view.focus();
+				dismiss();
+			}}
+			className="z-50 flex max-w-[calc(100vw-(--spacing(4)))] items-center gap-0.5 overflow-x-strip rounded-lg border bg-popover p-0.5 text-popover-foreground shadow-float outline-none *:shrink-0 focus-visible:border-ring"
 			options={{
 				placement,
 				shift: { padding: VIEWPORT_MARGIN },
@@ -89,30 +115,14 @@ export function EditorMenu({
 				},
 			}}
 			getReferencedVirtualElement={anchor}
-			shouldShow={({ state, element }) =>
+			shouldShow={({ element }) =>
 				editor.isEditable &&
 				(editor.isFocused || element.contains(document.activeElement)) &&
-				!dismissedAt.current?.eq(state.selection) &&
+				!dismissed.current &&
 				isFor(editor)
 			}
 		>
-			<div
-				ref={toolbar}
-				role="toolbar"
-				aria-label={label}
-				tabIndex={-1}
-				// Before the tooltip of a button, which also closes on `Escape`.
-				onKeyDownCapture={(event) => {
-					if (event.key !== "Escape") return;
-					event.stopPropagation();
-					// First, or a dialog takes the focus of the menu that goes away.
-					editor.view.focus();
-					dismiss();
-				}}
-				className="flex max-w-[calc(100vw-(--spacing(4)))] items-center gap-0.5 overflow-x-strip rounded-lg border bg-popover p-0.5 text-popover-foreground shadow-float outline-none *:shrink-0 focus-visible:border-ring"
-			>
-				{children}
-			</div>
+			{children}
 		</BubbleMenu>
 	);
 }

@@ -180,6 +180,32 @@ describe("Escape in an editor in a dialog", () => {
 		expect(onOpenChange).not.toHaveBeenCalled();
 	});
 
+	it("closes only the menu that Tab entered", async () => {
+		const { user, editor, onOpenChange } = await openDialog("word");
+		await user.keyboard("{Control>}a{/Control}");
+		const menu = await screen.findByRole("toolbar", { name: "Format" });
+
+		await user.tab();
+		expect(menu).toHaveFocus();
+		await user.keyboard("{Escape}");
+
+		await waitFor(() => expect(editor).toHaveFocus());
+		expect(menu).not.toBeInTheDocument();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("lets the menu come back with the same selection", async () => {
+		const { user } = await openDialog("word");
+		await user.keyboard("{Control>}a{/Control}");
+		await screen.findByRole("toolbar", { name: "Format" });
+
+		await user.keyboard("{Escape}{ArrowRight}{Control>}a{/Control}");
+
+		expect(
+			await screen.findByRole("toolbar", { name: "Format" }),
+		).toBeVisible();
+	});
+
 	it("brings the focus back from a menu that Alt+F10 entered", async () => {
 		const { user, editor, onOpenChange } = await openDialog(null);
 		await user.keyboard("/table{Enter}");

@@ -37,7 +37,7 @@ export function LinkBubbleMenu({ editor }: { editor: Editor }) {
 						className={cn(
 							textVariants(),
 							inlineLinkClass,
-							"max-w-64 truncate px-2",
+							"max-w-64 min-w-24 shrink! truncate px-2",
 						)}
 					>
 						{href}
