@@ -18,7 +18,7 @@ import { findTooltip } from "../fixtures/tooltip";
 function mockOverflow() {
 	vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
 		function (this: HTMLElement) {
-			return this.dataset.overflows === undefined ? 0 : 300;
+			return this.dataset["overflows"] === undefined ? 0 : 300;
 		},
 	);
 	vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(0);

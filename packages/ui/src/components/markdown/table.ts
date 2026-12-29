@@ -30,8 +30,8 @@ function fixCells(tr: Transaction, table: Node, tablePos: number): void {
 	table.descendants((cell, offset, row, column) => {
 		if (row === table || row === null) return true;
 		const type = row === header ? tableHeader : tableCell;
-		const align: unknown = header?.maybeChild(column)?.attrs.align ?? null;
-		if (cell.type !== type || cell.attrs.align !== align)
+		const align: unknown = header?.maybeChild(column)?.attrs["align"] ?? null;
+		if (cell.type !== type || cell.attrs["align"] !== align)
 			tr.setNodeMarkup(tablePos + 1 + offset, type, { ...cell.attrs, align });
 		return false;
 	});

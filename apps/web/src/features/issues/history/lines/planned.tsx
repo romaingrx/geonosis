@@ -9,9 +9,9 @@ import { NoValue } from "@geonosis/ui/value";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { PLAN_FIELDS } from "../labels";
 import { IconBullet } from "./icon-bullet";
-import { PLAN_FIELDS } from "./labels";
+import type { LineProps } from "./line";
 
 type Field = keyof IssuePlan;
 type Texts = Record<Field, string>;
@@ -92,15 +92,9 @@ const NOTHING: Texts = {
 	blocked_by: "",
 };
 
-interface PlanLineProps {
-	author: ReactNode;
-	time: string;
-	from: IssuePlan | null;
-	to: IssuePlan;
-}
-
 /** A plan opens on what it says. A later one opens only on what is new. */
-export function PlanLine({ author, time, from, to }: PlanLineProps) {
+export function PlannedLine({ author, at, change }: LineProps<"planned">) {
+	const { from, to } = change;
 	const { i18n } = useLingui();
 	const before = from === null ? NOTHING : planTexts(from, i18n);
 	const after = planTexts(to, i18n);
@@ -108,7 +102,7 @@ export function PlanLine({ author, time, from, to }: PlanLineProps) {
 	const bullet = <IconBullet icon={BulletListIcon} />;
 	if (changed.length === 0) {
 		return (
-			<ActivityEvent bullet={bullet} time={time}>
+			<ActivityEvent bullet={bullet} time={at}>
 				{from === null ? (
 					<Trans>{author} made an empty plan</Trans>
 				) : (
@@ -120,7 +114,7 @@ export function PlanLine({ author, time, from, to }: PlanLineProps) {
 	return (
 		<ActivityDisclosure
 			bullet={bullet}
-			time={time}
+			time={at}
 			summary={
 				from === null ? (
 					<Trans>{author} made the plan</Trans>

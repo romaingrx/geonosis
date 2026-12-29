@@ -39,6 +39,12 @@
 	--brand-danger: light-dark(#c93440, #f2707a);
 	--brand-on-danger: light-dark(#ffffff, #0a0a0b);
 
+	/* Code. Comments, marks and errors take a color from above. */
+	--brand-code-keyword: light-dark(#7b3fb5, #c79bf2);
+	--brand-code-string: light-dark(#1b7046, #86cf9f);
+	--brand-code-constant: light-dark(#a3490b, #eda873);
+	--brand-code-function: light-dark(#2459b8, #8bb2f7);
+
 	/* The shadow of a floating window. Nothing else has one. */
 	--brand-shadow-float:
 		0 1px 1px light-dark(#0000000a, transparent),

@@ -106,6 +106,16 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 		).toBeGreaterThanOrEqual(TEXT);
 	});
 
+	it("keep each token of a code readable", () => {
+		const tokens = [...ROLES.keys()].filter((role) => role.startsWith("code-"));
+		expect(tokens).not.toEqual([]);
+		for (const token of tokens) {
+			expect(contrast(of(token), of("well")), token).toBeGreaterThanOrEqual(
+				TEXT,
+			);
+		}
+	});
+
 	it.each(FILLS)("keep shapes that carry a meaning visible on --%s", (fill) => {
 		for (const shape of [
 			"ring",

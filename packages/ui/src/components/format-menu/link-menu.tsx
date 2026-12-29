@@ -14,7 +14,7 @@ export function LinkBubbleMenu({ editor }: { editor: Editor }) {
 	const [editing, setEditing] = useState(false);
 	const href = useEditorState({
 		editor,
-		selector: ({ editor: e }) => String(e.getAttributes("link").href ?? ""),
+		selector: ({ editor: e }) => String(e.getAttributes("link")["href"] ?? ""),
 	});
 
 	return (

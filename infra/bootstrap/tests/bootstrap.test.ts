@@ -52,7 +52,7 @@ describe("the bootstrap program", () => {
 			versioningConfiguration: { status: "Enabled" },
 		});
 		expect(
-			only(resources, "BucketLifecycleConfiguration").inputs.rules,
+			only(resources, "BucketLifecycleConfiguration").inputs["rules"],
 		).toEqual([
 			{
 				id: "expire-old-versions",
@@ -70,7 +70,7 @@ describe("the bootstrap program", () => {
 			ignorePublicAcls: true,
 			restrictPublicBuckets: true,
 		});
-		expect(only(resources, "BucketPolicy").inputs.policy).toMatchObject({
+		expect(only(resources, "BucketPolicy").inputs["policy"]).toMatchObject({
 			Statement: [
 				{
 					Effect: "Deny",

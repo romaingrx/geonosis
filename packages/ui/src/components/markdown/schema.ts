@@ -5,6 +5,7 @@ import {
 	type MarkdownParseHelpers,
 	type MarkdownToken,
 	type MarkdownTokenizer,
+	mergeAttributes,
 } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -23,6 +24,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
+import { CODE_BLOCK_CLASS, languageClass } from "../code";
 import { withMarkTags } from "./mark-tags";
 import {
 	checkboxAsText,
@@ -123,7 +125,7 @@ const SafeParagraph = Paragraph.extend({
 
 // Two trailing spaces break the line too, but a line of spaces alone is blank.
 const BackslashHardBreak = ShiftEnterHardBreak.extend({
-	renderMarkdown: (node) => (node.attrs?.inline === true ? "<br>" : "\\\n"),
+	renderMarkdown: (node) => (node.attrs?.["inline"] === true ? "<br>" : "\\\n"),
 });
 
 /** Replaces each hard break in the textblocks of a range with a space. */
@@ -222,12 +224,12 @@ const NumberedList = OrderedList.extend({
 	},
 
 	parseMarkdown(token, helpers) {
-		if (!token.ordered) return [];
+		if (!token["ordered"]) return [];
 		const items = (token.items ?? []).map((item) =>
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lexer of marked makes each item of a list.
 			checkboxAsText(item as Tokens.ListItem),
 		);
-		const start = Number(token.start ?? 1);
+		const start = Number(token["start"] ?? 1);
 		return helpers.createNode(
 			"orderedList",
 			{ start },
@@ -297,7 +299,7 @@ function parseTask(
 /** Markdown has one list for bullets and tasks. The document has two. */
 const MixedList = BulletList.extend({
 	parseMarkdown(token, helpers) {
-		if (token.ordered) return [];
+		if (token["ordered"]) return [];
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the lexer of marked makes each item of a list.
 		const items = (token.items ?? []) as Tokens.ListItem[];
 		return splitTasks(items).map((list) =>
@@ -344,21 +346,32 @@ const SingleLineTaskItem = TaskItem.extend({
 	},
 });
 
-/** The fence is longer than each run of backticks in the code. */
 const SafeCodeBlock = CodeBlock.extend({
+	renderHTML({ node, HTMLAttributes }) {
+		const language: unknown = node.attrs["language"];
+		const className =
+			typeof language === "string" ? languageClass(language) : undefined;
+		return [
+			"pre",
+			mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
+			["code", { class: className }, 0],
+		];
+	},
+
+	/** The fence is longer than each run of backticks in the code. */
 	renderMarkdown(node, helpers) {
 		const code = helpers.renderChildren(node.content ?? []);
 		const runs = code.match(/`+/g) ?? [];
 		const fence = "`".repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
-		const language: unknown = node.attrs?.language;
+		const language: unknown = node.attrs?.["language"];
 		const info = typeof language === "string" ? language : "";
 		return [`${fence}${info}`, code, fence].join("\n");
 	},
-});
+}).configure({ HTMLAttributes: { class: CODE_BLOCK_CLASS } });
 
 function linkAttributes(node: JSONContent): { href?: string; title?: string } {
-	const href: unknown = node.attrs?.href;
-	const title: unknown = node.attrs?.title;
+	const href: unknown = node.attrs?.["href"];
+	const title: unknown = node.attrs?.["title"];
 	return {
 		...(typeof href === "string" && { href }),
 		...(typeof title === "string" && { title }),

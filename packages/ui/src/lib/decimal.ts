@@ -39,10 +39,10 @@ export function toWireDecimal(raw: string): string | null {
 	// A unit alone is not a blank, so it stays wrong.
 	const text = typed.replaceAll(UNIT, "") || typed;
 	if (groupsByLocale(text)) return withoutGroups(text);
-	const grouped = GROUPED.exec(text)?.groups;
-	if (grouped?.whole === undefined) return text.replace(",", ".");
-	const whole = withoutGroups(grouped.whole);
-	return grouped.fraction ? `${whole}.${grouped.fraction}` : whole;
+	const { whole, fraction } = GROUPED.exec(text)?.groups ?? {};
+	if (whole === undefined) return text.replace(",", ".");
+	const digits = withoutGroups(whole);
+	return fraction ? `${digits}.${fraction}` : digits;
 }
 
 /** A decimal of the wire as a user types it: with the decimal separator of

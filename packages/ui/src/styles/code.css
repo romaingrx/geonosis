@@ -1,0 +1,14 @@
+/* A box of code: `CodeBlock`, and the code of the Markdown editor. */
+@utility code-block {
+	overflow-x: auto;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--well);
+	padding: 0.75rem 1rem;
+	color: var(--code-foreground);
+	font-family: var(--font-mono);
+	font-size: var(--text-sm);
+	line-height: var(--text-prose--line-height);
+	overflow-wrap: normal;
+	white-space: pre-wrap;
+}
