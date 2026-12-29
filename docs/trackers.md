@@ -60,7 +60,8 @@ What we leave out, and why:
 - **A full [fencing token](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html).**
   Our database checks the number of the lease, but GitHub and Linear cannot. A
   worker that stops for longer than its lease could still write an old status
-  there. The next look corrects it or asks.
+  there. The next look takes that for an edit by a person, so it stays until our
+  state changes again. Short time limits on calls make this rare, not impossible.
 
 ## The interfaces
 
