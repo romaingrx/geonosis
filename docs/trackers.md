@@ -1,7 +1,7 @@
 # Work with other trackers
 
-A proposal. Nothing is built, and Romain has not decided the choices below. Three
-independent reviews attacked the first version. This one keeps what survived.
+A proposal. Nothing is built, and some choices are open. Three independent
+reviews attacked the first version. This one keeps what survived.
 
 **In short.** Geonosis talks to Dispatch (the tracker of Legion), GitHub,
 Linear and later systems through small traits. An adapter only translates. Every
@@ -21,16 +21,35 @@ strangers and volume, so they wait for step 2.
 
 ## Choices for Romain
 
-| Choice | Recommendation | Other option |
+| Open choice | Recommendation | Other option |
 | --- | --- | --- |
-| 1. Can Legion and Geonosis work in the same repo? | Not at first. Each product has one of them. | Yes, on different issues |
-| 2. How does an issue come in first? | A person pastes its link | The label `geonosis`, which needs step 2 first |
-| 3. What does it bring? | Title, link and spec, copied once | Also its comments and children |
-| 4. Somebody moves the status in the tracker. Then? | It stays until our state changes. A close becomes a question. | We move it back at once |
-| 5. When? | Step 1 after gate 2, before the rest of milestone D | Last in milestone D |
+| 1. Somebody moves the status in the tracker. Then? | See [who decides](#who-decides). Both sides always end up the same. | The last change wins, on either side |
+| 2. Can Legion and Geonosis work in the same repo? | Not at first. Each product has one of them. | Yes, on different issues |
+| 3. When? | Step 1 after gate 2, before the rest of milestone D | Last in milestone D |
 
-Step 1 also needs a yes for an HTTP client, two tables and a place for the spec
-of an issue. The choices of step 3 are at the end.
+Decided on 29 December 2026: an issue comes in first by its pasted link, and
+brings its title, link and description. Step 1 may add an HTTP client, two tables
+and a place for the description of an issue. The choices of step 3 are at the end.
+
+## Who decides
+
+The usual answer is one owner for each field, its system of record. The owner
+decides, and the other side shows it. A change on the other side is a request.
+
+Geonosis owns the status, because its status is a result: "Prove" is true only
+when the checks run. A status that anybody can set would say that work is proven
+when it is not. A person can still steer from the tracker:
+
+| In the tracker, somebody sets | Geonosis |
+| --- | --- |
+| A parked status, such as Backlog | Holds the issue and asks: go on, or drop it? |
+| Closed | Holds the issue and asks: drop it? |
+| Another working status, such as Testing | Puts its own status back |
+
+While the question is open, the tracker keeps what the person chose. The answer
+makes both sides the same again. An open question holds an issue already today,
+so the kernel does not change. When something puts a status back three times in a
+row, the link stops and says so, because two programs are fighting.
 
 ## The standards behind it
 
@@ -53,15 +72,15 @@ What we leave out, and why:
   the query for due links finds it, so an outbox would be a second copy.
 - **A message broker or a job library.** Postgres already holds what is due.
 - **The last write wins.** It is common and simple, but it loses text without
-  telling anyone.
+  telling anyone, and a click could pass a gate.
 - **[Standard Webhooks](https://www.standardwebhooks.com/).** GitHub and Linear
   sign in their own way. Each adapter checks the signature of its system, and
   the time where the system sends one.
 - **A full [fencing token](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html).**
   Our database checks the number of the lease, but GitHub and Linear cannot. A
   worker that stops for longer than its lease could still write an old status
-  there. The next look takes that for an edit by a person, so it stays until our
-  state changes again. Short time limits on calls make this rare, not impossible.
+  there. The next look puts ours back. A link ends only after a last look, a day
+  after our issue closed.
 
 ## The interfaces
 
@@ -75,6 +94,8 @@ pub trait Tracker: Send + Sync {
     fn find(&self, link: &Url) -> Option<OutsideId>;
     /// Our state in the words of this tracker.
     fn status_for(&self, shown: &Shown) -> OutsideStatus;
+    /// What a status of this tracker means for us: working, parked or closed.
+    fn meaning(&self, status: &OutsideStatus) -> Meaning;
     async fn issue(&self, id: &OutsideId) -> Result<Found, OutsideError>;
     /// Makes the tracker show this. To repeat it is safe.
     async fn show(&self, read: &OutsideIssue, shown: &Shown)
@@ -163,8 +184,8 @@ for each connection, one link at a time:
   compare both sides with the base:
     nothing changed    -> look again tomorrow
     only ours changed  -> save what we send, show it, save the answer as the base
-    only theirs        -> save it as the base, and ask when it is closed
-    both changed       -> ask when it is closed there, otherwise as "only ours"
+    theirs changed     -> parked or closed: save it as the base, hold and ask
+                          working: show ours again
 ```
 
 - **The base has two values:** our state and their status at the last sync. Each
@@ -198,7 +219,7 @@ Postgres is enough. A job library would keep a second list of what is due.
 ## Step 1: Dispatch
 
 1. On a goal, a person pastes the link of a Dispatch issue.
-2. Core claims the issue there, reads it, and saves our issue, its spec and the
+2. Core claims the issue there, reads it, and saves our issue, its description and the
    link together. If that fails, it releases the claim.
 3. The job writes each new status. The pull request goes with it as an external
    link, before a close, because the
