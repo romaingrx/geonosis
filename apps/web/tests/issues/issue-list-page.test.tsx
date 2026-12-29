@@ -3,9 +3,10 @@ import { handleGetIssue, handleListIssues } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { Issue } from "@geonosis/logic/issues";
+import { createTestQueryClient } from "@geonosis/logic/testing";
 import { openCommandPalette } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -174,6 +175,13 @@ describe("the keys", () => {
 		await user.keyboard("jj{Enter}");
 		await screen.findByRole("heading", { name: "Issue 1" });
 
+		const search = screen.getByRole("button", { name: /Search/ });
+		await user.click(search);
+		const first = await screen.findByRole("dialog");
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(first).not.toBeInTheDocument());
+		await waitFor(() => expect(search).toHaveFocus());
+		act(() => search.blur());
 		const palette = await openCommandPalette(user);
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(palette).not.toBeInTheDocument());
@@ -209,6 +217,23 @@ describe("the keys", () => {
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(scrolls).toContain("top"));
 		expect(scrolls.at(-1)).toBe("row");
+	});
+
+	it("leave the focus in the palette when the list appears under it", async () => {
+		const user = userEvent.setup();
+		const queryClient = createTestQueryClient();
+		openApp("/issues", queryClient);
+		await row(3);
+		await user.keyboard("j{Enter}");
+		await screen.findByRole("heading", { name: "Issue 3" });
+		queryClient.clear();
+		const answer = heldResponse();
+		server.use(handleListIssues(() => answer.promise));
+		await user.keyboard("{Escape}");
+		const palette = await openCommandPalette(user);
+		answer.resolve(Response.json({ items: ISSUES, next: null }));
+		await screen.findByRole("link", { name: /Issue 3/, hidden: true });
+		expect(within(palette).getByRole("combobox")).toHaveFocus();
 	});
 
 	it("go from an issue to the list, also through the palette", async () => {

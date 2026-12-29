@@ -5,6 +5,7 @@ import {
 	type HighlightStore,
 	useHighlightCursor,
 } from "@geonosis/ui/data-table";
+import { overlayStack } from "@geonosis/ui/overlay-layer";
 import { useRouter } from "@tanstack/react-router";
 import {
 	createContext,
@@ -41,10 +42,14 @@ export function useListHighlight(scope: Scope<ListContexts>): HighlightCursor {
 	// oxlint-disable-next-line effects/no-direct-effect -- the focus lives outside React.
 	useEffect(() => {
 		if (container === null) return;
-		focusHighlighted();
+		const focusRow = () => {
+			const isCovered = overlayStack.getState().layers.length > 0;
+			if (!isCovered) focusHighlighted();
+		};
+		focusRow();
 		// The router scrolls a new page to its top after this effect.
 		return router.subscribe("onRendered", ({ pathChanged }) => {
-			if (pathChanged) focusHighlighted();
+			if (pathChanged) focusRow();
 		});
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- the focus moves once, when the list appears.
 	}, [container]);

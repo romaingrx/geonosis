@@ -97,6 +97,7 @@ export function PaletteDialog({
 }) {
 	const open = useStore(paletteStore, (s) => s.open);
 	const activeInputRef = useRef<HTMLInputElement>(null);
+	const [givesFocusBack, setGivesFocusBack] = useState(true);
 
 	return (
 		<Dialog
@@ -109,7 +110,10 @@ export function PaletteDialog({
 				instant
 				scrim="subtle"
 				showCloseButton={false}
+				// Without this, Base UI focuses an element that had the focus long ago.
+				finalFocus={givesFocusBack}
 				initialFocus={() => {
+					setGivesFocusBack(document.activeElement !== document.body);
 					// Base UI would wait for a frame, which loses fast typing.
 					activeInputRef.current?.focus();
 					return false;
