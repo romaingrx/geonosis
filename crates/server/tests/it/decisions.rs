@@ -4,11 +4,14 @@ use kernel::{
     runs::{Job, Outcome},
     steps::Step,
 };
-use server::decisions::{Choice, DecisionError, Decisions, NewAnswer};
+use server::{
+    decisions::{Choice, DecisionError, Decisions, NewAnswer},
+    people,
+};
 use sqlx::PgPool;
 
 use crate::{
-    client::enroll,
+    client::member,
     work::{Work, reason, service},
 };
 
@@ -36,7 +39,11 @@ async fn only_a_person_answers_what_they_read(pool: PgPool) {
         let decisions: Decisions = service(&pool, caller);
         decisions.answer(id, &new).await
     };
-    let bob = Caller::Web(enroll(&pool, "bob").await);
+    let bob = member(&pool, "bob").await;
+    let refused = say(Caller::Web(bob), new(&version, "yes")).await;
+    assert!(matches!(refused, Err(DecisionError::NotAllowed(_))));
+    people::make_admin(&pool, bob).await.unwrap();
+    let bob = Caller::Web(bob);
 
     let agent = say(Caller::Geo(work.ada), new(&version, "yes")).await;
     assert!(matches!(agent, Err(DecisionError::NotAllowed(_))));
@@ -44,7 +51,7 @@ async fn only_a_person_answers_what_they_read(pool: PgPool) {
     assert!(matches!(other, Err(DecisionError::Outdated)));
     let unknown = say(bob, new(&version, "maybe")).await;
     assert!(matches!(unknown, Err(DecisionError::UnknownOption(_))));
-    // Bob can answer while ada is away, and only once.
+    // An admin can answer while ada is away, and only once.
     say(bob, new(&version, "yes")).await.unwrap();
     let again = say(bob, new(&version, "no")).await;
     assert!(matches!(again, Err(DecisionError::Outdated)));

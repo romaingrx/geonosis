@@ -1,0 +1,60 @@
+//! Loads what the kernel needs to decide what a caller may do.
+
+mod store;
+
+use kernel::{
+    actors::Caller,
+    authorization::{Denied, Principal},
+    ids::AppId,
+    products::ProductName,
+};
+use sqlx::PgConnection;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum AuthorizeError {
+    #[error(transparent)]
+    Denied(#[from] Denied),
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+}
+
+impl AuthorizeError {
+    /// Answers with `hidden`, as for something that does not exist, when the caller must not
+    /// see it.
+    pub(crate) fn or_hidden<E: From<Denied> + From<sqlx::Error>>(self, hidden: E) -> E {
+        match self {
+            Self::Denied(Denied::Hidden) => hidden,
+            Self::Denied(Denied::Refused) => Denied::Refused.into(),
+            Self::Database(error) => error.into(),
+        }
+    }
+}
+
+/// Holds the role until the transaction ends, so nobody can take it away before.
+pub(crate) async fn load_principal(
+    db: &mut PgConnection,
+    caller: Caller,
+    product: &ProductName,
+) -> Result<Principal, AuthorizeError> {
+    Ok(match caller {
+        Caller::Web(person) => Principal::Person {
+            person,
+            role: store::hold_role(db, person, product).await?,
+        },
+        Caller::Geo(person) => Principal::Delegated {
+            app: AppId::GEO,
+            person,
+            role: store::hold_role(db, person, product).await?,
+        },
+        Caller::Run(run) => {
+            let run = store::run(&mut *db, run, product).await?;
+            let run = run.ok_or(Denied::Hidden)?;
+            Principal::Run {
+                person: run.person,
+                role: store::hold_role(db, run.person, product).await?,
+                issue: run.issue,
+            }
+        }
+    })
+}

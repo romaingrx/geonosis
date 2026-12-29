@@ -56,10 +56,11 @@ async fn create_issue(
   compile before its listener says so too. What all services need next joins `Context`.
   What one route needs next is another extractor.
 - Without a request, such as in a test, `Context::new(pool, caller).into()` gives the
-  same service. Core is no caller: `steps::take` begins its own `Change` as `Actor::Core`,
-  and shares the functions below the services.
-- A service reads as a list of steps: ask the caller, `begin`, lock, decide, write,
-  record, save. Parsing, wording, facts and longer rules have their own places.
+  same service. Core is no caller: only `steps::take` begins its change with
+  `Change::by_core`, which needs no role. It shares the functions below the services.
+- A service reads as a list of steps: `begin`, lock, `authorize`, decide, write,
+  record, save. Give no other answer about the saved state before `authorize`, or it shows
+  that something hidden exists. Parsing, wording, facts and longer rules have their own places.
 - Parse at the edge into a type with a private field, such as `Title::parse`. A
   service takes only such types. What needs the saved state to be judged, such as a
   plan or the result of a run, is checked under the lock, in its own module.
@@ -109,7 +110,7 @@ exceptions, because they are the places where others add their own.
 - Each write goes through `Change` in `history.rs`, so the state and its history
   are saved together. A function of a store takes the connection, so that one
   `Change` can write several subjects. Record one fact for each of them.
-- An event from outside goes through `Change::receive` with everything that it
+- An event from outside goes through `receive` on a change of core, with everything that it
   leads to. When `save` returns `Saved::Before`, it was handled already.
 - Read an id as `id as "id: KeyColumn"`, so the model holds its own id type.
 - A new enum in Postgres needs a line in `tests/it/columns.rs`, and a new rule

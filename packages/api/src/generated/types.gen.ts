@@ -178,6 +178,7 @@ export type CreateIssueErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    403: ErrorBody;
     /**
      * The server failed.
      */

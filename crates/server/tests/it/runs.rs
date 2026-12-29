@@ -6,6 +6,7 @@ use api::{
 };
 use kernel::{
     actors::Caller,
+    authorization::Denied,
     ids::{AppId, RunId},
     issues::IssueState,
     runs::{Job, NotAccepted, Outcome},
@@ -77,18 +78,19 @@ fn a_result_without_true_details_is_refused() {
 async fn a_run_hands_in_only_its_own_result(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
-    for caller in [
-        Caller::Run(RunId::new(7)),
-        Caller::Geo(work.ada),
-        Caller::Web(work.ada),
-    ] {
-        let result = work.hand_in(caller, run, work.planned()).await;
-        assert!(matches!(
-            result,
-            Err(HandInError::NotAccepted(NotAccepted::NotYours))
-        ));
-    }
+    let by_geo = work.hand_in(Caller::Geo(work.ada), run, work.planned());
+    assert!(matches!(
+        by_geo.await,
+        Err(HandInError::NotAccepted(NotAccepted::NotYours))
+    ));
+    let on_the_page = work.hand_in(Caller::Web(work.ada), run, work.planned());
+    assert!(matches!(
+        on_the_page.await,
+        Err(HandInError::NotAllowed(Denied::Refused))
+    ));
     let unknown = RunId::new(7);
+    let by_nobody = work.hand_in(Caller::Run(unknown), run, work.planned());
+    assert!(matches!(by_nobody.await, Err(HandInError::NotFound)));
     let result = work.hand_in(Caller::Run(unknown), unknown, work.planned());
     assert!(matches!(result.await, Err(HandInError::NotFound)));
 }

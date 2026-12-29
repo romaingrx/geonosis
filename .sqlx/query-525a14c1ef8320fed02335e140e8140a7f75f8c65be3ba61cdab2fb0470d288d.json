@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from person where id = $1 for share",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "525a14c1ef8320fed02335e140e8140a7f75f8c65be3ba61cdab2fb0470d288d"
+}

@@ -6,6 +6,7 @@
 use std::time::Duration;
 
 use kernel::{
+    authorization::{Action, Denied, Resource},
     ids::{PersonId, RunId},
     repos::Commits,
     runs::{Job, Moment, Outcome, Place, Run},
@@ -36,8 +37,8 @@ pub enum ClaimError {
     IssueNotFound(IssueNumber),
     #[error(transparent)]
     NotClaimed(#[from] NotClaimed),
-    #[error("only `geo` on the own machine of a person can hold a claim")]
-    NotLocal,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
     #[error("you do not hold this claim")]
     NotHeld,
     #[error("the database failed: {0}")]
@@ -63,10 +64,14 @@ impl Claims {
         main: Commits,
         now: Moment,
     ) -> Result<RunId, ClaimError> {
-        let person = self.0.caller().local().ok_or(ClaimError::NotLocal)?;
         let mut change = self.0.begin().await?;
+        let saved = find(change.connection(), product, number).await?;
+        let mut change = change
+            .authorize(Action::ClaimIssue, Resource::issue(&product.name, saved.id))
+            .await
+            .map_err(|error| error.or_hidden(ClaimError::IssueNotFound(number)))?;
+        let person = change.person();
         let db = change.connection();
-        let saved = find(db, product, number).await?;
         let main = see_landings(db, saved.id, main).await?;
         let new = NewRun {
             job: &steps::claim(&saved.issue, &main)?,
@@ -92,35 +97,51 @@ impl Claims {
         claim: RunId,
         now: Moment,
     ) -> Result<(), ClaimError> {
-        let person = self.0.caller().local().ok_or(ClaimError::NotLocal)?;
-        let mut change = self.0.begin_for(claim).await?;
+        let mut change = self.0.begin().await?;
+        let locked = runs::lock(change.connection(), &product.name, claim)
+            .await?
+            .ok_or(ClaimError::NotHeld)?;
+        let resource = Resource::new(&product.name, locked.issue);
+        let mut change = change
+            .authorize(Action::RenewClaim, resource)
+            .await
+            .map_err(|error| error.or_hidden(ClaimError::NotHeld))?;
+        let person = change.person();
         let db = change.connection();
         let until = now.plus(LIFETIME);
         let renewed = runs::renew(db, &product.name, claim, person, now, until)
             .await?
             .ok_or(ClaimError::NotHeld)?;
-        change.record(renewed).save().await?;
+        change.in_run(claim).record(renewed).save().await?;
         Ok(())
     }
 
-    /// Ends the claim on this issue, so that somebody else can build it. The person who holds
-    /// it can do that, and so can the owner of the issue.
+    /// Ends the claim on this issue, so that somebody else can build it.
     ///
     /// # Errors
     ///
     /// Returns an error when nobody holds the issue, or the caller may not free it.
     pub async fn release(&self, product: &Product, number: IssueNumber) -> Result<(), ClaimError> {
-        let person = self.0.caller().person().ok_or(ClaimError::NotLocal)?;
         let mut change = self.0.begin().await?;
-        let db = change.connection();
-        let saved = find(db, product, number).await?;
-        let claim = saved
-            .issue
-            .runs
-            .iter()
-            .find(|run| is_held_by(run, person) || (saved.issue.owner == person && is_claim(run)))
-            .ok_or(ClaimError::NotHeld)?;
-        let ended = runs::end(db, &product.name, claim.id, &Outcome::Stopped, None).await?;
+        let saved = find(change.connection(), product, number).await?;
+        let claim = saved.issue.runs.iter().find_map(as_claim);
+        let action = Action::ReleaseClaim {
+            holder: claim.map(|(_, holder)| holder),
+            issue_owner: saved.issue.owner,
+        };
+        let mut change = change
+            .authorize(action, Resource::issue(&product.name, saved.id))
+            .await
+            .map_err(|error| error.or_hidden(ClaimError::IssueNotFound(number)))?;
+        let (claim, _) = claim.ok_or(ClaimError::NotHeld)?;
+        let ended = runs::end(
+            change.connection(),
+            &product.name,
+            claim,
+            &Outcome::Stopped,
+            None,
+        )
+        .await?;
         change.record(ended).save().await?;
         Ok(())
     }
@@ -136,10 +157,10 @@ async fn find(
         .ok_or(ClaimError::IssueNotFound(number))
 }
 
-const fn is_claim(run: &Run) -> bool {
-    run.is_open() && matches!((&run.job, run.place), (Job::Build { .. }, Place::Local(_)))
-}
-
-fn is_held_by(run: &Run, person: PersonId) -> bool {
-    is_claim(run) && run.place == Place::Local(person)
+/// The claim and who holds it.
+const fn as_claim(run: &Run) -> Option<(RunId, PersonId)> {
+    match (&run.job, run.place) {
+        (Job::Build { .. }, Place::Local(holder)) if run.is_open() => Some((run.id, holder)),
+        _ => None,
+    }
 }

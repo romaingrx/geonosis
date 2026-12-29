@@ -18,11 +18,29 @@ create table person (
     kind actor_kind not null generated always as ('person') stored,
     -- The account that this person signs in with.
     login text not null check (login <> ''),
+    -- An admin sees every product.
+    is_admin boolean not null default false,
     foreign key (id, kind) references actor (id, kind)
 );
 
 -- Code hosts do not tell `ada` from `Ada`.
 create unique index one_person_for_each_login on person (lower(login));
+
+create type role as enum ('member', 'admin');
+
+create table member (
+    person_id uuid not null references person,
+    product text not null check (product <> ''),
+    primary key (person_id, product)
+);
+
+-- Null when this person may not know that the product exists.
+create function role_in(who uuid, what text) returns role
+language sql stable
+return case
+    when exists(select from person where id = who and is_admin) then 'admin'::role
+    when exists(select from member where person_id = who and product = what) then 'member'::role
+end;
 
 -- A program that acts for itself or for a person. An agent is an app, and a run is one
 -- piece of its work.

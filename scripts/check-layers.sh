@@ -31,7 +31,7 @@ while IFS= read -r file; do
     # These start the program, or know HTTP or the database for all the others.
     ./main.rs | ./lib.rs | ./http.rs | ./state.rs | ./pages.rs | ./database.rs | ./people.rs) ;;
     *)
-      if grep --quiet --extended-regexp 'Change::(begin|receive)|\.begin\(\)' "$file"; then
+      if grep --quiet --extended-regexp 'Change::(begin|by_core)|\.begin\(\)' "$file"; then
         services+=("$file")
       else
         plain+=("$file")
@@ -49,6 +49,8 @@ refuse 'format!\(' 'A service writes no text. The type that the text is about do
 refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[@]}"
 refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
+mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./history.rs)
+refuse 'by_core' 'Only the steps of core need no role. Ask with authorize().' "${others[@]}"
 refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
 # The gateway only asks whether a run is at work, and has no service.

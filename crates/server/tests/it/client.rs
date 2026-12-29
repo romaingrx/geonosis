@@ -15,7 +15,9 @@ use tower::ServiceExt as _;
 use crate::contract;
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
-    enroll(pool, "ada").await
+    let ada = enroll(pool, "ada").await;
+    people::make_admin(pool, ada).await.unwrap();
+    ada
 }
 
 /// The id as Postgres knows it.
@@ -26,6 +28,17 @@ pub(crate) const fn key(person: PersonId) -> Uuid {
 pub(crate) async fn enroll(pool: &PgPool, login: &str) -> PersonId {
     let login = Login::parse(login).unwrap();
     people::enroll(pool, &login).await.unwrap()
+}
+
+/// A person who sees only the product `poggle`.
+pub(crate) async fn member(pool: &PgPool, login: &str) -> PersonId {
+    let person = enroll(pool, login).await;
+    sqlx::query("insert into member (person_id, product) values ($1, 'poggle')")
+        .bind(key(person))
+        .execute(pool)
+        .await
+        .unwrap();
+    person
 }
 
 pub(crate) async fn send<T: DeserializeOwned>(
@@ -43,7 +56,15 @@ pub(crate) async fn send<T: DeserializeOwned>(
 }
 
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), ada(pool).await);
+    get_as(pool, ada(pool).await, path).await
+}
+
+pub(crate) async fn get_as<T: DeserializeOwned>(
+    pool: &PgPool,
+    person: PersonId,
+    path: &str,
+) -> (StatusCode, T) {
+    let app = server::people_app(pool.clone(), person);
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 

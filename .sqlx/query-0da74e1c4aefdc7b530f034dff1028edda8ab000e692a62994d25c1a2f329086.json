@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from member where person_id = $1 and product = $2 for share",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0da74e1c4aefdc7b530f034dff1028edda8ab000e692a62994d25c1a2f329086"
+}

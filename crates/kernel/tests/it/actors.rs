@@ -1,27 +1,16 @@
 use kernel::{
-    actors::{Actor, By, Caller, CannotAnswer},
+    actors::{Actor, By, Caller},
     ids::{AppId, PersonId, RunId},
 };
 
 const ADA: PersonId = PersonId::new(1);
 
 #[test]
-fn only_a_person_on_the_web_page_can_answer() {
-    assert_eq!(Caller::Web(ADA).answers(), Ok(ADA));
-    assert_eq!(Caller::Geo(ADA).answers(), Err(CannotAnswer));
-    assert_eq!(Caller::Run(RunId::new(1)).answers(), Err(CannotAnswer));
-}
-
-#[test]
-fn a_run_has_no_person_and_only_geo_is_on_their_machine() {
+fn a_run_does_not_know_its_person() {
     let run = Caller::Run(RunId::new(1));
     assert_eq!(
         [Caller::Web(ADA), Caller::Geo(ADA), run].map(Caller::person),
         [Some(ADA), Some(ADA), None]
-    );
-    assert_eq!(
-        [Caller::Web(ADA), Caller::Geo(ADA), run].map(Caller::local),
-        [None, Some(ADA), None]
     );
 }
 
