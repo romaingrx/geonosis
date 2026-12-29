@@ -29,7 +29,7 @@ while IFS= read -r file; do
     */routes.rs) routes+=("$file") ;;
     */service.rs) services+=("$file") ;;
     # These start the program, or know HTTP or the database for all the others.
-    ./main.rs | ./lib.rs | ./http.rs | ./state.rs | ./pages.rs | ./database.rs | ./people.rs) ;;
+    ./main.rs | ./app.rs | ./serving.rs | ./http.rs | ./http/* | ./state.rs | ./pages.rs | ./database.rs) ;;
     *)
       if grep --quiet --extended-regexp 'Change::(begin|by_core)|\.begin\(\)' "$file"; then
         services+=("$file")
@@ -49,7 +49,7 @@ refuse 'format!\(' 'A service writes no text. The type that the text is about do
 refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[@]}"
 refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
-mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./history.rs)
+mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./history/changes.rs)
 refuse 'by_core' 'Only the steps of core need no role. Ask with authorize().' "${others[@]}"
 refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
@@ -59,7 +59,7 @@ for file in "${routes[@]}"; do
   [[ $file == ./gateway/routes.rs ]] || asking+=("$file")
 done
 refuse '\bstore\b' 'A route asks a service, never a store.' "${asking[@]}"
-refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" lib.rs state.rs
+refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" app.rs state.rs
 
 ((failed == 0)) || exit 1
 echo 'layers ok'

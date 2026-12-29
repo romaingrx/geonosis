@@ -30,6 +30,12 @@ pub(crate) struct NewRun<'a> {
     pub(crate) expires_at: Moment,
 }
 
+/// The app that does the work, and the person for whom it does it.
+pub(super) struct Worker {
+    pub(super) app: AppId,
+    pub(super) person: PersonId,
+}
+
 /// A run that nobody else changes, with what is no concern of the kernel.
 pub(crate) struct Locked {
     pub(super) run: Run,
@@ -175,20 +181,6 @@ pub(crate) async fn landing_beside(
     Ok(repos.into_iter().map(Repo::from).collect())
 }
 
-/// The app that does the work, and the person for whom it does it.
-fn worker(about: &Saved, new: &NewRun<'_>) -> (AppId, PersonId) {
-    match new.place {
-        Place::Local(person) => (AppId::GEO, person),
-        Place::Pod | Place::Core => {
-            let app = match new.job.facts().role {
-                Some(_) => AppId::FACTORY,
-                None => AppId::CORE,
-            };
-            (app, about.issue.owner)
-        }
-    }
-}
-
 /// None when another open run is in the way: a build of this issue, or a landing in the
 /// same repo.
 #[expect(
@@ -199,9 +191,9 @@ pub(super) async fn insert(
     db: impl PgExecutor<'_>,
     about: &Saved,
     new: &NewRun<'_>,
+    worker: &Worker,
 ) -> sqlx::Result<Option<RunId>> {
     let job = JobColumns::new(new.job)?;
-    let (app, person) = worker(about, new);
     let attempt =
         i32::try_from(about.issue.attempt).map_err(|error| sqlx::Error::Encode(error.into()))?;
     let id = sqlx::query_scalar!(
@@ -217,8 +209,8 @@ pub(super) async fn insert(
         job.job as JobColumn,
         job.input,
         PlaceColumn::from(&new.place) as PlaceColumn,
-        app.uuid(),
-        person.uuid(),
+        worker.app.uuid(),
+        worker.person.uuid(),
         job.purpose as Option<PurposeColumn>,
         job.landing.map(|landing| landing.repo.as_str()),
         job.landing.map(|landing| landing.base.as_str()),

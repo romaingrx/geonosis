@@ -16,7 +16,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | What a state needs before the next one | `crates/kernel/src/gates/<state>.rs` |
 | What core does next | `crates/kernel/src/steps/` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
-| An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `lib.rs`. |
+| An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `app.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs`, or a file with the name of one long step, such as `runs/hand_in.rs`. A subject of one file, such as `claims.rs`, holds its own. |
 | The stored model and its facts | `crates/server/src/<subject>.rs` |
 | All SQL of a subject | `crates/server/src/<subject>/store.rs` |
@@ -107,7 +107,7 @@ exceptions, because they are the places where others add their own.
 
 - Use `query!` and `query_as!`, so SQL is checked at compile time. After a
   change, run `just generate` and commit the `.sqlx` folder.
-- Each write goes through `Change` in `history.rs`, so the state and its history
+- Each write goes through `history::Change`, so the state and its history
   are saved together. A function of a store takes the connection, so that one
   `Change` can write several subjects. Record one fact for each of them.
 - An event from outside goes through `receive` on a change of core, with everything that it

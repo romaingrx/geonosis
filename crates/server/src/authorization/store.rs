@@ -47,7 +47,8 @@ pub(super) async fn run(
     }))
 }
 
-/// Whoever takes this role away waits until the transaction has ended.
+/// Whoever takes this role away waits until the transaction has ended. Lock every row that
+/// `role_in` reads.
 pub(super) async fn hold_role(
     db: &mut PgConnection,
     person: PersonId,
