@@ -113,7 +113,6 @@ impl Cluster {
         }
     }
 
-    /// Without the pods that are on their way out.
     async fn names(&self, run: &Run) -> Vec<String> {
         let id = Uuid::from_u128(run.id.get());
         let of_run = ListParams::default().labels(&format!("run={id}"));
@@ -142,8 +141,8 @@ impl Cluster {
         self.has_phase(pod, "Failed").await;
     }
 
-    /// What this command prints in a pod like those of core, except for the change.
-    async fn prints(&self, command: &str, change: impl FnOnce(&mut Pod)) -> String {
+    /// Runs this command in a pod like those of core, except for the change, until it ends.
+    async fn ended(&self, command: &str, change: impl FnOnce(&mut Pod)) -> Pod {
         let original = check();
         self.pods.start(&product("shell"), &original).await.unwrap();
         let name = name(&original, "product");
@@ -164,6 +163,11 @@ impl Cluster {
             .await
             .unwrap();
         self.has_phase(&pod.name_any(), "Succeeded").await;
+        self.all().get(&pod.name_any()).await.unwrap()
+    }
+
+    async fn prints(&self, command: &str, change: impl FnOnce(&mut Pod)) -> String {
+        let pod = self.ended(command, change).await;
         self.all()
             .logs(&pod.name_any(), &LogParams::default())
             .await
@@ -333,6 +337,27 @@ async fn a_pod_has_its_own_kernel_and_no_rights() {
     assert!(printed.ends_with("\n1000\n"), "{printed}");
 }
 
+fn without_gvisor(pod: &mut Pod) {
+    pod.spec.as_mut().unwrap().runtime_class_name = None;
+}
+
+#[tokio::test]
+async fn a_pod_cannot_write_on_the_disk_of_the_machine() {
+    let cluster = Cluster::connect().await;
+    let command = "echo out >/dev/termination-log";
+    assert_eq!(message(&cluster.ended(command, |_| ()).await), None);
+
+    let pod = cluster.ended(command, without_gvisor).await;
+    assert_eq!(message(&pod), Some("out\n"));
+}
+
+/// What Kubernetes read from the only file of the machine that a pod can write.
+fn message(pod: &Pod) -> Option<&str> {
+    let containers = pod.status.as_ref()?.container_statuses.as_ref()?;
+    let ended = containers.first()?.state.as_ref()?.terminated.as_ref()?;
+    ended.message.as_deref()
+}
+
 #[tokio::test]
 async fn a_pod_reaches_nothing_on_the_network() {
     let cluster = Cluster::connect().await;
@@ -340,7 +365,6 @@ async fn a_pod_reaches_nothing_on_the_network() {
         && echo open || echo closed; tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' '";
     assert_eq!(cluster.prints(command, |_| ()).await, "closed\nlo\n");
 
-    let without_gvisor = |pod: &mut Pod| pod.spec.as_mut().unwrap().runtime_class_name = None;
     let printed = cluster.prints(command, without_gvisor).await;
     assert!(printed.starts_with("open\n"), "{printed}");
 }

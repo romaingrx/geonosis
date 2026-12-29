@@ -85,15 +85,10 @@ impl Pods for KubernetesPods {
     async fn remove(&self, run: RunId) -> Result<(), OutsideError> {
         let of_run = ListParams::default().labels(&Identity::selector(run));
         for pod in self.pods.list(&of_run).await.map_err(failed)? {
-            let removed = self
-                .pods
-                .delete(&pod.name_any(), &DeleteParams::default())
-                .await;
-            match removed {
-                Ok(_) => {}
-                Err(Error::Api(status)) if status.is_not_found() => {}
-                Err(error) => return Err(failed(error)),
-            }
+            self.pods
+                .delete_opt(&pod.name_any(), &DeleteParams::default())
+                .await
+                .map_err(failed)?;
         }
         Ok(())
     }
@@ -128,7 +123,7 @@ fn has_ended(pod: &Pod) -> bool {
     matches!(phase, Some("Succeeded" | "Failed"))
 }
 
-/// Kubernetes would try again until the end of time.
+/// Kubernetes would try again until the time limit of the job.
 fn can_never_start(pod: &Pod) -> bool {
     let containers = pod
         .status
@@ -137,7 +132,10 @@ fn can_never_start(pod: &Pod) -> bool {
     containers.flatten().filter_map(waits_for).any(|reason| {
         matches!(
             reason,
-            "CreateContainerConfigError" | "ErrImageNeverPull" | "InvalidImageName"
+            "CreateContainerConfigError"
+                | "CreateContainerError"
+                | "ErrImageNeverPull"
+                | "InvalidImageName"
         )
     })
 }
