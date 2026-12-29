@@ -1,11 +1,12 @@
 import { AppCommands } from "@geonosis/ui/commands";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { catalog } from "../commands/catalog";
-import { NavigationCommands } from "../commands/navigation-commands";
+import { DestinationCommands } from "../commands/destination-commands";
 import { NotFound } from "../components/not-found";
 import type { RouterContext } from "../router-context";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+	staticData: { destination: null },
 	component: Root,
 	notFoundComponent: NotFound,
 });
@@ -13,7 +14,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function Root() {
 	return (
 		<AppCommands globalScope={catalog.global}>
-			<NavigationCommands />
+			<DestinationCommands />
 			<Outlet />
 		</AppCommands>
 	);

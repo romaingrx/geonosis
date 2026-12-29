@@ -1,12 +1,22 @@
 import { issueListQueryOptions } from "@geonosis/logic/issues";
+import { BulletListIcon } from "@geonosis/ui/icons";
 import { ListGroupsSkeleton } from "@geonosis/ui/patterns/loading";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { catalog } from "../commands/catalog";
 import { Page } from "../components/page";
 import { IssueList } from "../features/issues/issue-list";
 
 export const Route = createFileRoute("/issues/")({
+	staticData: {
+		destination: {
+			title: msg`Issues`,
+			icon: BulletListIcon,
+			command: catalog.commands.global.goToIssues,
+		},
+	},
 	loader: async ({ context: { client, queryClient } }) => {
 		await queryClient.infiniteQuery({
 			...issueListQueryOptions(client),

@@ -8,6 +8,7 @@ import { Page } from "../components/page";
 import { IssueDetail } from "../features/issues/issue-detail";
 
 export const Route = createFileRoute("/issues/$number")({
+	staticData: { destination: null },
 	params: {
 		parse: ({ number }) => {
 			const parsed = issueNumberSchema.safeParse(number);

@@ -5,7 +5,6 @@ import {
 	defineCommands,
 	NAV_PREFIX,
 } from "@geonosis/ui/commands";
-import { BulletListIcon } from "@geonosis/ui/icons";
 import { msg } from "@lingui/core/macro";
 
 const LIST_GROUP: CommandGroup = { id: "list", label: msg`List` };
@@ -15,29 +14,27 @@ export const catalog = defineCommands({
 		commands: {
 			goToIssues: {
 				keys: [[NAV_PREFIX, "I"]],
-				label: msg`Issues`,
-				icon: BulletListIcon,
 				group: COMMAND_GROUPS.Navigation,
 			},
 		},
 	},
 	/** Hidden from the palette, because they act on the row under it. */
-	list: {
+	entityList: {
 		extends: "global",
 		commands: {
-			next: {
+			nextRow: {
 				keys: ["J", "ArrowDown"],
 				label: msg`Next row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
 			},
-			previous: {
+			previousRow: {
 				keys: ["K", "ArrowUp"],
 				label: msg`Previous row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
 			},
-			open: {
+			openRow: {
 				keys: ["Enter"],
 				label: msg`Open the row`,
 				group: LIST_GROUP,
@@ -47,4 +44,4 @@ export const catalog = defineCommands({
 	},
 });
 
-export type ListContexts = CatalogContexts<typeof catalog, "list">;
+export type ListContexts = CatalogContexts<typeof catalog, "entityList">;

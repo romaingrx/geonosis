@@ -24,7 +24,7 @@ import { ISSUE_STATES } from "./issue-state";
 
 const SCOPE = catalog.scope("issues.list", {
 	namespace: "issues.list",
-	context: "list",
+	context: "entityList",
 });
 
 interface IssueRow extends Issue {
@@ -54,6 +54,7 @@ export function IssueList({
 	const [highlight] = useState(createHighlightStore);
 	const cursor = useHighlightCursor(highlight);
 	useListCommands(SCOPE, {
+		hasRows: issues.length > 0,
 		cursor,
 		open: (id) => void navigate(issueLink(Number(id))),
 	});

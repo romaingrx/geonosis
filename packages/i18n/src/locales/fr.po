@@ -441,7 +441,6 @@ msgstr "est"
 msgid "is any of"
 msgstr "est l’un de"
 
-#: ../../apps/web/src/commands/catalog.ts
 #: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/routes/issues.index.tsx

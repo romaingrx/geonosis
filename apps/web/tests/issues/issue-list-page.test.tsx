@@ -185,4 +185,17 @@ describe("the keys", () => {
 		});
 		expect(within(sheet).getByText("Next row")).toBeVisible();
 	});
+
+	it("of the rows are not listed when there is no issue", async () => {
+		server.use(handleListIssues({ body: { items: [], next: null } }));
+		const user = userEvent.setup();
+		openApp("/issues");
+		await screen.findByText("No issues yet");
+		await user.keyboard("{Shift>}?{/Shift}");
+		const sheet = await screen.findByRole("dialog", {
+			name: "Keyboard shortcuts",
+		});
+		expect(within(sheet).getByText("Issues")).toBeVisible();
+		expect(within(sheet).queryByText("Next row")).toBeNull();
+	});
 });
