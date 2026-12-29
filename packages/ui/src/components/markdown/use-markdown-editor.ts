@@ -2,6 +2,7 @@ import { Placeholder, Selection } from "@tiptap/extensions";
 import { type Editor, useEditor } from "@tiptap/react";
 import { useEffect, useMemo, useRef } from "react";
 import { FloatingMenus, type FormatGroups, SlashCommand } from "../format-menu";
+import { HighlightCode } from "./highlight-code";
 import { createMarkdownExtensions } from "./schema";
 
 const BLOCKS: FormatGroups = [
@@ -39,6 +40,7 @@ export function useMarkdownEditor({
 	const extensions = useMemo(
 		() => [
 			...createMarkdownExtensions(),
+			HighlightCode,
 			FloatingMenus,
 			SlashCommand.configure({ groups: BLOCKS }),
 			// The selected text stays marked while the person types its link.

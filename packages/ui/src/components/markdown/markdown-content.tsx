@@ -1,6 +1,7 @@
 import type { Node } from "@tiptap/pm/model";
 import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
 import { type ReactNode, useMemo } from "react";
+import { CodeBlock } from "../code";
 import { createMarkdownManager, markdownSchema } from "./schema";
 
 interface RenderedNodeProps {
@@ -33,7 +34,21 @@ function TaskItemNode({ node, children }: RenderedNodeProps) {
 	);
 }
 
-const NODES = { paragraph: ParagraphNode, taskItem: TaskItemNode };
+function CodeBlockNode({ node }: RenderedNodeProps) {
+	const language: unknown = node.attrs.language;
+	return (
+		<CodeBlock
+			code={node.textContent}
+			language={typeof language === "string" ? language : null}
+		/>
+	);
+}
+
+const NODES = {
+	paragraph: ParagraphNode,
+	taskItem: TaskItemNode,
+	codeBlock: CodeBlockNode,
+};
 
 const manager = createMarkdownManager();
 
