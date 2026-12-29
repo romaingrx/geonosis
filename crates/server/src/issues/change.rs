@@ -6,10 +6,12 @@ use api::changes::{ChangeDetails, ChangeGoal, ChangeProof, Cover, Covered};
 use kernel::{
     approvals::{Owners, Version},
     criteria,
-    gates::{Approval, Unapproved},
+    gates::{Approval, Unapproved, can_still_be_refused},
     ids::PersonId,
     issues::IssueState,
-    proofs::{Proof, proof},
+    proofs::proof,
+    repos::Change,
+    runs::built,
 };
 
 use super::{
@@ -45,8 +47,12 @@ impl Issues {
 
         let needed = if issue.state == IssueState::Closed {
             Needed::Nothing
+        } else if can_still_be_refused(&runs, attempt) {
+            let found = proof.and_then(|proof| proof.map);
+            let change = built(&runs, attempt);
+            Needed::Yes(approvals(&planned, goal.as_ref(), found, change.as_ref())?)
         } else {
-            Needed::Yes(approvals(&planned, goal.as_ref(), proof)?)
+            Needed::Yes(Vec::new())
         };
 
         Ok(ChangeDetails {
@@ -93,7 +99,8 @@ impl Issues {
 fn approvals(
     planned: &Planned,
     goal: Option<&Goal>,
-    proof: Option<Proof<'_>>,
+    found: Option<&Version>,
+    built: Option<&Change>,
 ) -> sqlx::Result<Vec<Unapproved>> {
     let from = |approval, version: Version, owners: Owners| Unapproved {
         approval,
@@ -107,16 +114,12 @@ fn approvals(
         let owners = Owners::new(goal.owner, []);
         all.push(from(Approval::Goal, goal.version()?, owners));
     }
-    let found = proof.and_then(|proof| proof.map).cloned();
     let maps = map_change(planned.map_change.as_deref())?.into_iter();
     all.extend(
-        maps.chain(found)
+        maps.chain(found.cloned())
             .map(|version| from(Approval::MapChange, version, map_owners.clone())),
     );
-    all.extend(proof.map(|proof| {
-        let owners = map_owners.and(owner);
-        from(Approval::Merge, proof.change.version(), owners)
-    }));
+    all.extend(built.map(|change| from(Approval::Merge, change.version(), map_owners.and(owner))));
     Ok(all)
 }
 

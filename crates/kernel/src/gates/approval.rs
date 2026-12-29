@@ -6,6 +6,7 @@ use crate::{
     ids::PersonId,
     issues::Issue,
     repos::Change,
+    runs::{Job, Purpose, Run, of_attempt, reverted_because},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,8 +62,14 @@ pub(crate) fn is_refused(issue: &Issue, unapproved: &Unapproved) -> bool {
 
 /// Until a part is on main, a no stops the change. After a revert there is nothing left
 /// to approve.
-pub(super) fn can_still_be_refused(issue: &Issue) -> bool {
-    !issue.has_landed() && issue.reverted_because().is_none()
+#[must_use]
+pub fn can_still_be_refused(runs: &[Run], attempt: u32) -> bool {
+    let has_landed = |run: &Run| {
+        run.output().is_some()
+            && matches!(&run.job, Job::Land(landing) if landing.purpose == Purpose::Change)
+    };
+    !of_attempt(runs, attempt).any(has_landed)
+        && reverted_because(of_attempt(runs, attempt)).is_none()
 }
 
 /// Everyone whose parts the change touches, and the owner of the issue.

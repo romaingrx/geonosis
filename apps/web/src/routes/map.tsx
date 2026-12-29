@@ -42,7 +42,10 @@ export const Route = createFileRoute("/map")({
 		});
 		const product = deps.product ?? maps.pages[0]?.items[0]?.product;
 		if (product !== undefined) {
-			await queryClient.query(mapQueryOptions(client, product));
+			await queryClient.query({
+				...mapQueryOptions(client, product),
+				staleTime: "static",
+			});
 		}
 	},
 	component: MapRoute,

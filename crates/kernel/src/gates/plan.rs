@@ -38,7 +38,7 @@ pub(super) fn overtaken(issue: &Issue) -> Option<Gap> {
     let is_good = |run: &Run| run.job == write_checks(issue) && is_tried(issue, run);
     if !issue.has_landed() && !issue.last_checks().is_some_and(is_good) {
         Some(Gap::Outdated)
-    } else if approval::can_still_be_refused(issue) {
+    } else if approval::can_still_be_refused(&issue.runs, issue.attempt) {
         approval::goal(issue)
     } else {
         None

@@ -1,6 +1,12 @@
 use api::maps as wire;
 
+use thiserror::Error;
+
 use super::{Id, Map, Part, Promise, System};
+
+#[derive(Debug, Error)]
+#[error("the change of the map is wrong: {0}")]
+pub struct InvalidName(String);
 
 impl From<&Map> for wire::MapShape {
     fn from(map: &Map) -> Self {
@@ -37,8 +43,15 @@ fn system((id, system): (&Id, &System)) -> wire::MapSystem {
     }
 }
 
-/// Refuses a difference with a name that no map can hold.
-pub(crate) fn check_names(difference: &wire::MapDifference) -> Result<(), String> {
+/// Refuses a name that no map can hold.
+pub(crate) fn check_names(differences: &[wire::MapDifference]) -> Result<(), InvalidName> {
+    differences
+        .iter()
+        .try_for_each(check_name)
+        .map_err(InvalidName)
+}
+
+fn check_name(difference: &wire::MapDifference) -> Result<(), String> {
     let id = |text: &str| Id::try_from(text.to_owned()).map(drop);
     match difference {
         wire::MapDifference::PartAdded { part }

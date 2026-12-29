@@ -14,7 +14,7 @@ use super::{
 use crate::{
     goals::{self, Goal},
     history::Entry,
-    maps,
+    maps::{self, InvalidName},
     numbers::{GoalNumber, IssueNumber},
     products::Product,
 };
@@ -33,8 +33,8 @@ pub enum InvalidPlan {
     Repeated(String),
     #[error("issue {0} does not exist in this product")]
     UnknownIssue(IssueNumber),
-    #[error("the change of the map is wrong: {0}")]
-    InvalidMapChange(String),
+    #[error(transparent)]
+    Map(#[from] InvalidName),
     #[error("the issue would wait for itself")]
     Circular,
     #[error("the database failed: {0}")]
@@ -54,9 +54,7 @@ impl Plan {
     ) -> Result<Entry, InvalidPlan> {
         let goal = self.find_goal(db, product).await?;
         self.check_covers(goal.as_ref())?;
-        for difference in &self.0.map_change {
-            maps::check_names(difference).map_err(InvalidPlan::InvalidMapChange)?;
-        }
+        maps::check_names(&self.0.map_change)?;
         let columns = PlanColumns {
             goal: goal.map(|goal| goal.id),
             covers: &self.0.covers,

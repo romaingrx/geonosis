@@ -9,11 +9,17 @@ use api::{
     runs::{Job as WireJob, RunStatus},
 };
 use axum::http::StatusCode;
-use kernel::{actors::Caller, issues::IssueState, runs::Job, steps::Step};
+use kernel::{
+    actors::Caller,
+    issues::IssueState,
+    runs::{Job, Outcome, Output},
+    steps::Step,
+};
 use serde_json::{Value, json};
 use server::{
     goals::{EditNumber, Goals, Words},
     issues::Issues,
+    runs::HandInError,
 };
 use sqlx::{
     PgPool,
@@ -21,8 +27,8 @@ use sqlx::{
 };
 
 use crate::{
-    client::{enroll, get, get_as, member},
-    work::{REPO, Work, criterion, goal_text, reason, service},
+    client::{enroll, get, get_as, lose_access, member},
+    work::{REPO, Work, commit, criterion, goal_text, reason, repo, service},
 };
 
 fn path(work: &Work) -> String {
@@ -187,6 +193,11 @@ async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
 
     let mut found = serde_json::to_value(work.result(&work.jobs[&check].clone())).unwrap();
     found["map"] = serde_json::to_value(link("bank")).unwrap();
+    let mut nameless = found.clone();
+    nameless["map"][0]["from"] = json!("");
+    let nameless = serde_json::from_value(nameless).unwrap();
+    let refused = work.hand_in(Caller::Run(check), check, nameless).await;
+    assert!(matches!(refused, Err(HandInError::InvalidResult(_))));
     let found = serde_json::from_value(found).unwrap();
     work.hand_in(Caller::Run(check), check, found)
         .await
@@ -260,7 +271,7 @@ async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_merge_waits_only_for_the_proven_commits(pool: PgPool) {
+async fn a_merge_waits_only_for_the_newest_build(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
     work.until_asked().await;
@@ -270,6 +281,44 @@ async fn a_merge_waits_only_for_the_proven_commits(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
+    assert_eq!(open_questions(&change(&work).await), 0);
+}
+
+/// Main moved, so the approved build is combined and checked again.
+#[sqlx::test]
+async fn the_next_owner_still_has_to_approve_a_merge_under_way(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    work.give_to(bob).await;
+    until(&mut work, IssueState::Ship).await;
+    work.main.insert(repo(), commit(99));
+    work.run_until(|step| matches!(step, Step::Start(Job::Combine { .. })))
+        .await;
+    lose_access(&pool, bob).await;
+    work.until_asked().await;
+
+    let details = change(&work).await;
+    assert_eq!(details.proof, None);
+    assert_eq!(open_questions(&details), 1);
+}
+
+/// The change is on main, so a no to its goal cannot stop it any more.
+#[sqlx::test]
+async fn nobody_has_to_approve_a_change_that_landed(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.run_until(|step| matches!(step, Step::End(_, Outcome::Passed(Output::Landed(_)))))
+        .await;
+    sqlx::query("alter table decision disable trigger an_answer_is_final")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "update decision set answer = null, reason = null, answered_by = null,
+            answered_by_kind = null, answered_at = null",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert_eq!(open_questions(&change(&work).await), 0);
 }
 

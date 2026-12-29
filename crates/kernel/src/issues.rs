@@ -6,7 +6,7 @@ use crate::{
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
-    runs::{Intent, Job, Output, Place, Purpose, Run, of_attempt, reverted_because},
+    runs::{Intent, Job, Output, Place, Purpose, Run, built, of_attempt, reverted_because},
 };
 
 mod title;
@@ -139,8 +139,7 @@ impl Issue {
     /// The commits of the newest build, if it passed, before they are combined with main.
     #[must_use]
     pub fn built(&self) -> Option<Change> {
-        let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
-        self.attempt_runs().rev().find(is_build)?.change()
+        built(&self.runs, self.attempt)
     }
 
     /// What a run has to combine for this intent. A repo where that landed already is left

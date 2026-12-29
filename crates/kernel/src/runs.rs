@@ -195,6 +195,13 @@ pub(crate) fn of_attempt(runs: &[Run], attempt: u32) -> impl DoubleEndedIterator
     runs.iter().filter(move |run| run.attempt == Some(attempt))
 }
 
+/// The commits of the newest build, if it passed, before they are combined with main.
+#[must_use]
+pub fn built(runs: &[Run], attempt: u32) -> Option<Change> {
+    let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
+    of_attempt(runs, attempt).rfind(is_build)?.change()
+}
+
 /// The run that made the change come out again.
 pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) -> Option<RunId> {
     runs.find_map(|run| match &run.job {

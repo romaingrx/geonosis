@@ -78,6 +78,15 @@ describe("the page of the map", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("opens a part without a new request", async () => {
+		server.use(...answer(SHOP));
+		openApp("/map");
+		const box = await screen.findByRole("button", { name: "checkout" });
+		server.use(handleGetMap(() => HttpResponse.error()));
+		await userEvent.click(box);
+		expect(facts()).toHaveTextContent("Takes an order to the payment");
+	});
+
 	it("goes to a part that another one uses", async () => {
 		server.use(...answer(SHOP));
 		openApp("/map?part=checkout");

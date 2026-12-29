@@ -15,14 +15,17 @@ use thiserror::Error;
 use time::OffsetDateTime;
 use toml::de;
 
-pub(crate) use self::routes::{Contract, routes};
-pub(crate) use self::wire::check_names;
 pub use self::{
     check::{check, true_map},
     difference::differences,
     drawing::page,
     service::{Maps, SaveError, save},
     tree::Tree,
+    wire::InvalidName,
+};
+pub(crate) use self::{
+    routes::{Contract, routes},
+    wire::check_names,
 };
 
 mod check;
