@@ -18,6 +18,7 @@ import {
 } from "./formats";
 
 const VIEWPORT_MARGIN = 8;
+const MAX_HEIGHT = 360;
 
 /** Where a `/` stays text, because no block fits there. */
 const ONLY_TEXT = ["code", "codeBlock", "table"];
@@ -108,7 +109,7 @@ export function SlashMenu({ editor, groups }: SlashMenuProps) {
 					size({
 						padding: VIEWPORT_MARGIN,
 						apply: ({ availableHeight, elements }) => {
-							elements.floating.style.maxHeight = `${availableHeight}px`;
+							elements.floating.style.maxHeight = `${Math.min(MAX_HEIGHT, availableHeight)}px`;
 						},
 					}),
 				],
@@ -152,7 +153,7 @@ export function SlashMenu({ editor, groups }: SlashMenuProps) {
 			// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a `select` takes the focus from the text.
 			role="listbox"
 			aria-label={t`Insert a block`}
-			className="z-50 max-h-80 w-60 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-float"
+			className="z-50 min-w-60 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-float"
 		>
 			{matches.map((group, index) => (
 				<Fragment key={group.join(",")}>

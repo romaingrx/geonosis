@@ -1,17 +1,20 @@
 import { i18n } from "@geonosis/i18n";
 import { t } from "@lingui/core/macro";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import { Fragment, useState } from "react";
 import { LinkIcon } from "../../icons";
+import { EditorMenu } from "./editor-menu";
 import { canApply, type FormatGroups, formatOf } from "./formats";
 import { LinkForm } from "./link-form";
-import { MENU_CLASS, MENU_POSITION } from "./menu-frame";
 import { ToolbarDivider, ToolButton } from "./tool-button";
 
 interface FormatBubbleMenuProps {
 	editor: Editor;
 	groups: FormatGroups;
+}
+
+function selectsText({ state: { doc, selection } }: Editor): boolean {
+	return doc.textBetween(selection.from, selection.to).length > 0;
 }
 
 /** The format toolbar next to the selection. */
@@ -31,10 +34,12 @@ export function FormatBubbleMenu({ editor, groups }: FormatBubbleMenuProps) {
 	});
 
 	return (
-		<BubbleMenu
+		<EditorMenu
 			editor={editor}
-			className={MENU_CLASS}
-			options={{ ...MENU_POSITION, onHide: () => setLinking(false) }}
+			name="formatMenu"
+			label={t`Format`}
+			isFor={selectsText}
+			onHide={() => setLinking(false)}
 		>
 			{linking ? (
 				<LinkForm editor={editor} onClose={() => setLinking(false)} />
@@ -68,6 +73,6 @@ export function FormatBubbleMenu({ editor, groups }: FormatBubbleMenuProps) {
 					/>
 				</>
 			)}
-		</BubbleMenu>
+		</EditorMenu>
 	);
 }

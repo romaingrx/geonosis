@@ -7,7 +7,15 @@ function isList(token: Token): token is Tokens.List {
 	return token.type === "list";
 }
 
+function isTable(token: Token): token is Tokens.Table {
+	return token.type === "table";
+}
+
 function blockTexts(token: Token): string[] {
+	if (isTable(token))
+		return [token.header, ...token.rows]
+			.flat()
+			.map((cell) => plainTokenText(cell.tokens));
 	if (isList(token)) return token.items.flatMap((item) => blockTexts(item));
 	switch (token.type) {
 		case "list_item":

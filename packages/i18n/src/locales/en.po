@@ -427,6 +427,10 @@ msgstr "Find view…"
 msgid "Focus"
 msgstr "Focus"
 
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Format"
+msgstr "Format"
+
 #: ../ui/src/commands/groups.ts
 msgid "General"
 msgstr "General"
@@ -528,6 +532,7 @@ msgid "line rule"
 msgstr "line rule"
 
 #: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/link-menu.tsx
 msgid "Link"
 msgstr "Link"
 
@@ -974,6 +979,7 @@ msgid "System"
 msgstr "System"
 
 #: ../ui/src/components/format-menu/formats.ts
+#: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Table"
 msgstr "Table"
 

@@ -60,20 +60,11 @@ export function LinkForm({ editor, onClose }: LinkFormProps) {
 					setRefused(false);
 				}}
 				onKeyDown={(event) => {
-					if (event.nativeEvent.isComposing) return;
-					// The form around the editor must not submit, and the page
-					// must not go back.
-					if (event.key === "Enter") {
-						event.preventDefault();
-						event.stopPropagation();
-						save();
-					}
-					if (event.key === "Escape") {
-						event.preventDefault();
-						event.stopPropagation();
-						onClose();
-						editor.commands.focus();
-					}
+					if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+					// The form around the editor must not submit.
+					event.preventDefault();
+					event.stopPropagation();
+					save();
 				}}
 				className="h-7 w-64 border-0 bg-transparent px-2 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent"
 			/>

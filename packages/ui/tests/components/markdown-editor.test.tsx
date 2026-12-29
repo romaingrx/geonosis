@@ -85,27 +85,6 @@ describe("the slash menu", () => {
 		expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 	});
 
-	it("closes on Escape, and leaves the dialog around it open", async () => {
-		const user = userEvent.setup();
-		const onOpenChange = vi.fn();
-		render(
-			<Dialog open onOpenChange={onOpenChange}>
-				<DialogContent>
-					<DialogTitle>New issue</DialogTitle>
-					<MarkdownEditor value={null} attributes={{ "aria-label": "Text" }} />
-				</DialogContent>
-			</Dialog>,
-		);
-		await user.click(await screen.findByRole("textbox", { name: "Text" }));
-		await user.keyboard("/");
-		await screen.findByRole("listbox");
-
-		await user.keyboard("{Escape}");
-
-		expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-		expect(onOpenChange).not.toHaveBeenCalled();
-	});
-
 	it("has no accessibility violation", async () => {
 		const { user } = await openEditor();
 		await user.keyboard("/");
@@ -165,5 +144,75 @@ describe("a table", () => {
 		);
 
 		expect(editor.querySelectorAll("tr")).toHaveLength(4);
+	});
+});
+
+async function openDialog(value: string | null) {
+	const user = userEvent.setup();
+	const onOpenChange = vi.fn();
+	render(
+		<Dialog open onOpenChange={onOpenChange}>
+			<DialogContent>
+				<DialogTitle>New issue</DialogTitle>
+				<MarkdownEditor value={value} attributes={{ "aria-label": "Text" }} />
+			</DialogContent>
+		</Dialog>,
+	);
+	const editor = await screen.findByRole("textbox", { name: "Text" });
+	await user.click(editor);
+	return { user, editor, onOpenChange };
+}
+
+describe("Escape in an editor in a dialog", () => {
+	it.each([
+		["listbox", "Insert a block", null, "/"],
+		["toolbar", "Format", "word", "{Control>}a{/Control}"],
+		["toolbar", "Table", null, "/table{Enter}"],
+		["toolbar", "Link", "[word](https://a.test)", "{ArrowRight}"],
+	])("closes only the %s %j", async (role, name, value, keys) => {
+		const { user, onOpenChange } = await openDialog(value);
+		await user.keyboard(keys);
+		await screen.findByRole(role, { name });
+
+		await user.keyboard("{Escape}");
+
+		expect(screen.queryByRole(role, { name })).not.toBeInTheDocument();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	it("brings the focus back from a menu that Alt+F10 entered", async () => {
+		const { user, editor, onOpenChange } = await openDialog(null);
+		await user.keyboard("/table{Enter}");
+		const menu = await screen.findByRole("toolbar", { name: "Table" });
+
+		await user.keyboard("{Alt>}{F10}{/Alt}");
+		expect(menu).toHaveFocus();
+		await user.tab();
+		expect(
+			screen.getByRole("button", { name: "Add a row below" }),
+		).toHaveFocus();
+		await user.keyboard("{Escape}");
+
+		await waitFor(() => expect(editor).toHaveFocus());
+		expect(menu).not.toBeInTheDocument();
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+});
+
+describe("the link at the caret", () => {
+	it("opens in a new tab, and goes away without its text", async () => {
+		const { user, onChange } = await openEditor("[word](https://a.test)");
+		await user.keyboard("{ArrowRight}");
+		const menu = await screen.findByRole("toolbar", { name: "Link" });
+
+		expect(within(menu).getByRole("link")).toHaveAttribute(
+			"href",
+			"https://a.test",
+		);
+		await user.click(
+			within(menu).getByRole("button", { name: "Remove the link" }),
+		);
+
+		expect(onChange).toHaveBeenLastCalledWith("word");
 	});
 });

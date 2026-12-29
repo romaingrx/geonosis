@@ -1,12 +1,11 @@
 import { t } from "@lingui/core/macro";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import { useState } from "react";
 import { EditIcon, UnlinkIcon } from "../../icons";
 import { inlineLinkClass, textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
+import { EditorMenu } from "./editor-menu";
 import { LinkForm } from "./link-form";
-import { MENU_CLASS, MENU_POSITION } from "./menu-frame";
 import { ToolbarDivider, ToolButton } from "./tool-button";
 
 /** Opens, changes or removes the link at the caret. A click on a link in an
@@ -19,20 +18,13 @@ export function LinkBubbleMenu({ editor }: { editor: Editor }) {
 	});
 
 	return (
-		<BubbleMenu
+		<EditorMenu
 			editor={editor}
-			className={MENU_CLASS}
-			options={{
-				...MENU_POSITION,
-				placement: "bottom-start",
-				onHide: () => setEditing(false),
-			}}
-			shouldShow={({ editor: e, element }) =>
-				e.isEditable &&
-				e.state.selection.empty &&
-				e.isActive("link") &&
-				(e.isFocused || element.contains(document.activeElement))
-			}
+			name="linkMenu"
+			label={t`Link`}
+			isFor={(e) => e.state.selection.empty && e.isActive("link")}
+			placement="bottom-start"
+			onHide={() => setEditing(false)}
 		>
 			{editing ? (
 				<LinkForm editor={editor} onClose={() => setEditing(false)} />
@@ -65,6 +57,6 @@ export function LinkBubbleMenu({ editor }: { editor: Editor }) {
 					/>
 				</>
 			)}
-		</BubbleMenu>
+		</EditorMenu>
 	);
 }

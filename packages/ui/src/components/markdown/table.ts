@@ -33,13 +33,17 @@ const TextHeader = TableHeader.extend({
 	},
 });
 
-/** The first row of a Markdown table is its header, and no other row is one. */
-function fixHeader(tr: Transaction, table: Node, tablePos: number): void {
+/** The first row of a Markdown table is its header, no other row is one, and
+ *  the header holds the alignment of each column. */
+function fixCells(tr: Transaction, table: Node, tablePos: number): void {
 	const { tableCell, tableHeader } = tr.doc.type.schema.nodes;
-	table.descendants((cell, offset, row) => {
+	const header = table.firstChild;
+	table.descendants((cell, offset, row, column) => {
 		if (row === table || row === null) return true;
-		const type = row === table.firstChild ? tableHeader : tableCell;
-		if (cell.type !== type) tr.setNodeMarkup(tablePos + 1 + offset, type);
+		const type = row === header ? tableHeader : tableCell;
+		const align: unknown = header?.maybeChild(column)?.attrs.align ?? null;
+		if (cell.type !== type || cell.attrs.align !== align)
+			tr.setNodeMarkup(tablePos + 1 + offset, type, { ...cell.attrs, align });
 		return false;
 	});
 }
@@ -108,7 +112,7 @@ const HeaderRowTable = Table.extend({
 					if (!transactions.some(({ docChanged }) => docChanged)) return null;
 					const { tr } = state;
 					state.doc.descendants((node, pos) => {
-						if (node.type.name === "table") fixHeader(tr, node, pos);
+						if (node.type.name === "table") fixCells(tr, node, pos);
 						return !node.isTextblock;
 					});
 					return tr.docChanged ? tr : null;

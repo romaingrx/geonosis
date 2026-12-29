@@ -1,7 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { findParentNode } from "@tiptap/core";
 import type { Editor } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import {
 	AddColumnIcon,
 	AddRowIcon,
@@ -9,7 +8,7 @@ import {
 	DeleteIcon,
 	DeleteRowIcon,
 } from "../../icons";
-import { MENU_CLASS, MENU_POSITION } from "./menu-frame";
+import { EditorMenu } from "./editor-menu";
 import { ToolbarDivider, ToolButton } from "./tool-button";
 
 const findTable = findParentNode((node) => node.type.name === "table");
@@ -23,17 +22,13 @@ function tableElement(editor: Editor): HTMLElement | null {
 /** Changes the rows and the columns of the table at the caret. */
 export function TableBubbleMenu({ editor }: { editor: Editor }) {
 	return (
-		<BubbleMenu
+		<EditorMenu
 			editor={editor}
-			className={MENU_CLASS}
-			options={{ ...MENU_POSITION, placement: "top-end" }}
-			getReferencedVirtualElement={() => tableElement(editor)}
-			shouldShow={({ editor: e, element }) =>
-				e.isEditable &&
-				e.state.selection.empty &&
-				e.isActive("table") &&
-				(e.isFocused || element.contains(document.activeElement))
-			}
+			name="tableMenu"
+			label={t`Table`}
+			isFor={(e) => e.state.selection.empty && e.isActive("table")}
+			placement="top-end"
+			anchor={() => tableElement(editor)}
 		>
 			<ToolButton
 				icon={AddRowIcon}
@@ -61,6 +56,6 @@ export function TableBubbleMenu({ editor }: { editor: Editor }) {
 				label={t`Delete the table`}
 				onClick={() => editor.chain().focus().deleteTable().run()}
 			/>
-		</BubbleMenu>
+		</EditorMenu>
 	);
 }

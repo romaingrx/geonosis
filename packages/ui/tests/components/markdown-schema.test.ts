@@ -458,6 +458,18 @@ describe("markdown schema", () => {
 		expect(load(editor, editor.getMarkdown())).toEqual(pasted);
 	});
 
+	it("keeps the alignment of a column in a new row and a new header", () => {
+		const editor = createEditor();
+		load(editor, "| a |\n| --: |\n| 1 |");
+
+		editor.commands.setTextSelection(4);
+		editor.commands.addRowAfter();
+		editor.commands.deleteRow();
+
+		expect(editor.getHTML().match(/text-align: right/g)).toHaveLength(2);
+		expect(editor.getMarkdown()).toContain("--:");
+	});
+
 	it("makes the next row the header when a person deletes the first one", () => {
 		const editor = createEditor();
 		load(editor, "| a |\n| - |\n| 1 |\n| 2 |");
