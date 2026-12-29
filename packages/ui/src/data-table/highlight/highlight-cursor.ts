@@ -61,9 +61,7 @@ export interface SelectionCursor {
 	/** Selects each shown item of the list. */
 	selectAll: () => void;
 	clear: () => void;
-	/** The key handler of the list root: `Escape` clears the selection.
-	 *  The global `Escape` command blurs a field, so the list handles the
-	 *  key on its own root. */
+	/** The key handler of the list root: `Escape` clears the selection. */
 	onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 

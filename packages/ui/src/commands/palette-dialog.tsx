@@ -3,8 +3,16 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { i18n } from "@geonosis/i18n";
 import { t } from "@lingui/core/macro";
-import type { KeyboardEvent, ReactNode } from "react";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import {
+	createContext,
+	Suspense,
+	useContext,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { useStore } from "zustand";
 import { hasIconSlot, LeadingIcon } from "../components/action-menu";
@@ -88,6 +96,8 @@ export function PaletteDialog({
 	records?: PaletteRecords | undefined;
 }) {
 	const open = useStore(paletteStore, (s) => s.open);
+	const activeInputRef = useRef<HTMLInputElement>(null);
+	const [givesFocusBack, setGivesFocusBack] = useState(true);
 
 	return (
 		<Dialog
@@ -100,14 +110,29 @@ export function PaletteDialog({
 				instant
 				scrim="subtle"
 				showCloseButton={false}
+				// Without this, Base UI focuses an element that had the focus long ago.
+				finalFocus={givesFocusBack}
+				initialFocus={() => {
+					setGivesFocusBack(document.activeElement !== document.body);
+					// Base UI would wait for a frame, which loses fast typing.
+					activeInputRef.current?.focus();
+					return false;
+				}}
 				className="flex flex-col gap-0 overflow-hidden p-0 max-md:fixed max-md:inset-0 max-md:m-0 max-md:size-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] sm:max-w-160 md:mt-[12vh]"
 			>
-				<PaletteBody records={records} />
+				<ActiveInputContext.Provider value={activeInputRef}>
+					<PaletteBody records={records} />
+				</ActiveInputContext.Provider>
 				<DialogCloseButton className="top-4 max-md:top-[calc(env(safe-area-inset-top)+1rem)] md:hidden" />
 			</DialogContent>
 		</Dialog>
 	);
 }
+
+/** The input of the shown frame, or `null` until the palette has opened. */
+const ActiveInputContext = createContext<RefObject<HTMLInputElement | null>>({
+	current: null,
+});
 
 const NO_RECORD_ROWS: PaletteRecordSearch = { status: "ready", records: [] };
 
@@ -132,6 +157,10 @@ const NO_RECORDS: PaletteRecords = {
 function PaletteBody({ records }: { records: PaletteRecords }) {
 	const frames = useStore(paletteStore, (s) => s.frames);
 	const top = frames.at(-1);
+	const activeInputRef = useContext(ActiveInputContext);
+	useUnmountEffect(() => {
+		activeInputRef.current = null;
+	});
 	return (
 		<>
 			<DialogTitle className="sr-only">
@@ -526,6 +555,7 @@ function FrameList({
 	footer,
 	onKeyDown,
 }: FrameListProps) {
+	const activeInputRef = useContext(ActiveInputContext);
 	const input = useRef<HTMLInputElement>(null);
 	const list = useRef<HTMLDivElement>(null);
 	const highlighted = useRef<PaletteItem | undefined>(undefined);
@@ -533,11 +563,14 @@ function FrameList({
 	// A hidden list loses its scroll position, so the frame keeps it.
 	const scrollTop = useRef(0);
 	// oxlint-disable-next-line effects/no-direct-effect -- the DOM focus and scroll position live outside React, and a frame shows without a mount.
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!active) return;
-		input.current?.focus();
+		const isOpening = activeInputRef.current === null;
+		activeInputRef.current = input.current;
+		// The dialog gives the first focus, after it reads which element had it.
+		if (!isOpening) input.current?.focus();
 		if (list.current) list.current.scrollTop = scrollTop.current;
-	}, [active]);
+	}, [active, activeInputRef]);
 	const query = search.trim();
 
 	return (

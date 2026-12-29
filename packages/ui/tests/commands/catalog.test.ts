@@ -10,6 +10,11 @@ import { describe, expect, it } from "vitest";
 
 const run = () => {};
 
+const catalogWith = (key: "Escape" | "Mod+J") =>
+	defineCommands({
+		global: { commands: { leave: { keys: [key], onlyInTextField: true } } },
+	});
+
 describe("defineCommands", () => {
 	it("returns a reference for each command, with the ui commands in global", () => {
 		const catalog = defineCommands({
@@ -74,6 +79,21 @@ describe("defineCommands", () => {
 				list: { extends: "global", commands: { search: { keys: ["Mod+K"] } } },
 			}),
 		).toThrow(/is bound by both "list.search" and "global.palette"/);
+	});
+
+	it("lets a text field and a page share only a key without Mod", () => {
+		expect(() => catalogWith("Mod+J")).toThrow(
+			'"global.leave" runs only in a text field',
+		);
+		expect(() => catalogWith("Escape")).toThrow(
+			/is bound by both "global.(leave|blurInput)" and "global.(leave|blurInput)"/,
+		);
+		expect(() =>
+			defineCommands({
+				global: { commands: {} },
+				page: { extends: "global", commands: { back: { keys: ["Escape"] } } },
+			}),
+		).not.toThrow();
 	});
 
 	it("rejects a global command with the name of a ui command", () => {
