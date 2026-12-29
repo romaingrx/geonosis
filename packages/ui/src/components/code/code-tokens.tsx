@@ -14,7 +14,7 @@ export function CodeTokens({ code, language }: CodeTokensProps) {
 	if (!loaded) return code;
 	const { tokens } = loaded.highlighter.codeToTokens(code, {
 		...TOKEN_OPTIONS,
-		lang: loaded.id,
+		lang: loaded.name,
 	});
 	return tokens.map((line, index) => (
 		// oxlint-disable-next-line react/no-array-index-key -- a line has no other name than its number.

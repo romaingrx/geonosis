@@ -1,12 +1,7 @@
 import { Suspense } from "react";
-import { lazyComponent } from "../../lib/lazy-component";
 import { cn } from "../../lib/utils";
 import { CODE_BLOCK_CLASS } from "./classes";
-
-// The highlighter must stay out of the code of the first paint.
-const Tokens = lazyComponent(() =>
-	import("./code-tokens").then((module) => module.CodeTokens),
-);
+import { CodeTokens } from "./code-tokens";
 
 export interface CodeBlockProps {
 	code: string;
@@ -19,10 +14,11 @@ export interface CodeBlockProps {
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
 	return (
 		<pre data-slot="code-block" className={cn(CODE_BLOCK_CLASS, className)}>
-			<code>
+			{/* oxlint-disable-next-line tailwind-classes/no-concatenated-classes -- not a style: a paste into an editor reads the language from it. */}
+			<code className={language ? `language-${language}` : undefined}>
 				{language ? (
 					<Suspense fallback={code}>
-						<Tokens code={code} language={language} />
+						<CodeTokens code={code} language={language} />
 					</Suspense>
 				) : (
 					code

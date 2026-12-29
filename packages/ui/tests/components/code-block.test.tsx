@@ -1,6 +1,8 @@
 import { CodeBlock } from "@geonosis/ui/components/code";
-import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { languageLoad } from "../../src/lib/highlight";
 
 /** The words of a code by their color, without the ones in the main color. */
@@ -13,51 +15,103 @@ function colored(container: HTMLElement): [string, string][] {
 		.filter(([, color]) => color !== "var(--code-foreground)");
 }
 
-afterEach(() => vi.doUnmock("shiki/langs"));
+/** React resumes a render that suspends only in an `act` that waits for it. */
+function renderLoaded(
+	ui: ReactNode,
+	load: () => ReturnType<typeof languageLoad>,
+) {
+	return act(async () => {
+		render(ui);
+		await load()?.promise;
+	});
+}
 
 describe("CodeBlock", () => {
-	it("shows the text first, then its colors", async () => {
-		const code = 'const a = "b";\n\nlet c = 1;\n';
-		const { container } = render(<CodeBlock code={code} language="ts" />);
+	const code = 'const a = "b";\n\nlet c = 1;\n';
 
-		expect(container.querySelector("pre")?.textContent).toBe(code);
-		expect(colored(container)).toEqual([]);
+	it("shows the text at once", () => {
+		expect(
+			renderToString(<CodeBlock code="const a" language="ts" />),
+		).toContain("const a");
+	});
+
+	it("shows the same text in colors", async () => {
+		await renderLoaded(<CodeBlock code={code} language="ts" />, () =>
+			languageLoad(code, "ts"),
+		);
+
 		await waitFor(() =>
-			expect(colored(container)).toContainEqual([
+			expect(colored(document.body)).toContainEqual([
 				"const",
 				"var(--code-token-keyword)",
 			]),
 		);
-		expect(container.querySelector("pre")?.textContent).toBe(code);
+		expect(document.querySelector("pre")?.textContent).toBe(code);
 	});
 
-	it.each(["TypeScript", " ts ", "ts title=a.ts", "ts{1,3}"])(
-		"knows the language %j",
-		(language) => {
-			expect(languageLoad("", language)).not.toBeNull();
+	it.each([
+		"TypeScript",
+		" ts ",
+		"ts title=a.ts",
+		"ts{1,3}",
+		"typescriptreact",
+	])("knows the language %j", async (language) => {
+		expect(await languageLoad("", language)?.promise).not.toBeNull();
+	});
+
+	it.each(["klingon", "constructor", "text"])(
+		"does not know the language %j",
+		async (language) => {
+			expect(await languageLoad("", language)?.promise).toBeNull();
 		},
 	);
 
-	it.each([undefined, null, "", "klingon", "constructor", "text"])(
-		"keeps a code in %j plain",
-		(language) => {
-			expect(languageLoad("", language)).toBeNull();
-			render(<CodeBlock code="const a" language={language} />);
-			expect(screen.getByText("const a")).toBeInTheDocument();
-		},
-	);
+	it.each([undefined, null, " "])("loads nothing for %j", (language) => {
+		expect(languageLoad("const a", language)).toBeNull();
+	});
 
 	it("keeps a very long code plain", () => {
 		expect(languageLoad("a".repeat(60_000), "ts")).toBeNull();
 	});
+});
 
-	it("keeps a code plain when its grammar does not load", async () => {
+describe("a highlighter that does not load", () => {
+	beforeEach(() => {
 		vi.resetModules();
-		vi.doMock("shiki/langs", () => ({
-			bundledLanguages: { ts: () => Promise.reject(new Error("offline")) },
-		}));
-		const fresh = await import("../../src/lib/highlight");
+		vi.doMock("../../src/lib/shiki", () => {
+			throw new Error("offline");
+		});
+	});
+	afterEach(() => {
+		vi.doUnmock("../../src/lib/shiki");
+		vi.useRealTimers();
+	});
 
-		await expect(fresh.languageLoad("", "ts")?.promise).resolves.toBeNull();
+	it("leaves the code as plain text", async () => {
+		const { CodeBlock: Fresh } = await import("../../src/components/code");
+		const { languageLoad: load } = await import("../../src/lib/highlight");
+		await renderLoaded(
+			<>
+				<p>before</p>
+				<Fresh code="const a" language="ts" />
+			</>,
+			() => load("const a", "ts"),
+		);
+
+		expect(document.body).toHaveTextContent("beforeconst a");
+		expect(colored(document.body)).toEqual([]);
+	});
+
+	it("gets a new try later", async () => {
+		vi.useFakeTimers();
+		const { languageLoad: load } = await import("../../src/lib/highlight");
+		const first = load("", "ts");
+		expect(await first?.promise).toBeNull();
+		expect(load("", "ts")).toBe(first);
+
+		vi.advanceTimersByTime(10_000);
+		vi.doUnmock("../../src/lib/shiki");
+
+		expect(await load("", "ts")?.promise).not.toBeNull();
 	});
 });

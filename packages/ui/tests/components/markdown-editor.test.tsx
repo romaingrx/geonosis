@@ -1,11 +1,13 @@
 import { Dialog, DialogContent, DialogTitle } from "@geonosis/ui/dialog";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Editor } from "@tiptap/core";
 import { EditorView } from "@tiptap/pm/view";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownEditor } from "../../src/components/markdown/markdown-editor";
 import { MarkdownView } from "../../src/components/markdown/markdown-view";
+import { createMarkdownExtensions } from "../../src/components/markdown/schema";
 import { expectNoAxeViolations } from "../../src/testing/axe";
 
 async function openEditor(value: string | null = null) {
@@ -330,5 +332,16 @@ describe("the colors of a code", () => {
 		const saved = onChange.mock.lastCall?.[0];
 		expect(saved).toContain("!");
 		expect(saved?.replace("!", "")).toBe(source);
+	});
+
+	it("does not lose the language in a copy from the view", async () => {
+		const view = render(<MarkdownView source={source} />).container;
+		await waitFor(() => expect(colors(view)).not.toEqual([]));
+		const editor = new Editor({ extensions: createMarkdownExtensions() });
+
+		editor.commands.setContent(view.innerHTML);
+
+		expect(editor.getMarkdown()).toBe(source);
+		editor.destroy();
 	});
 });
