@@ -48,6 +48,9 @@ purpose = "Rents the machine, keeps the backups and sends the alert"
 [systems.github]
 purpose = "Holds the code, and the rules of its main branch"
 
+[systems.kubernetes]
+purpose = "Runs the pods where agents and checks work"
+
 [systems.postgres]
 purpose = "Stores the state and its history"
 
@@ -83,7 +86,7 @@ owner = "romaingrx"
 group = "Server"
 folders = ["crates/server"]
 uses = ["api", "kernel"]
-calls = ["postgres"]
+calls = ["kubernetes", "postgres"]
 
 [parts.server.promises.people-only]
 text = "What is made for people does not exist for pods"

@@ -11,5 +11,6 @@ FROM gvisor-$TARGETARCH AS gvisor
 FROM rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
 COPY --from=gvisor / /bin/
 COPY config.yaml /etc/rancher/k3s/
+COPY runsc.toml /etc/containerd/
 COPY runs.yaml /var/lib/rancher/k3s/server/manifests/
 COPY gvisor.toml /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/

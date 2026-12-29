@@ -131,6 +131,7 @@ impl Work {
                 owner: ada,
                 repos: vec![repo()],
                 checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
+                image: "poggle".to_owned(),
                 live_address: Some("http://localhost".to_owned()),
             },
             pool,

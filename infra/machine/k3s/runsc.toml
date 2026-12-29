@@ -1,0 +1,3 @@
+[runsc_config]
+# A network policy starts a moment after its pod, and until then everything is open.
+network = "none"
