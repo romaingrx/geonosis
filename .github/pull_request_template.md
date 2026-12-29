@@ -1,6 +1,6 @@
 ## <!-- What changed, in one line -->
 
-<!-- One to three sentences: what this does and why. Always keep the criteria and their evidence. Drop another section if it has nothing to say. -->
+<!-- One to three sentences: what this does and why. Always keep the criteria and their evidence. Drop another section if it has nothing to say, but never the screenshots of a visible change. -->
 
 Closes #
 
@@ -18,4 +18,4 @@ Closes #
 
 ### Screenshots
 
-<!-- For a visible change: before and after, light and dark. -->
+<!-- Always, when people see something new or different: before and after, light and dark. -->

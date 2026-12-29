@@ -1,5 +1,6 @@
 import { INTENT_PRELOAD_DELAY_MS } from "@geonosis/ui/constants";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import type { Destination } from "./commands/destination";
 import { LoadError } from "./components/load-error";
 import type { RouterContext } from "./router-context";
 import { routeTree } from "./routeTree.gen";
@@ -27,5 +28,10 @@ export type AppRouter = ReturnType<typeof createAppRouter>;
 declare module "@tanstack/react-router" {
 	interface Register {
 		router: AppRouter;
+	}
+
+	interface StaticDataRouteOption {
+		/** Required, so that no page is missing from the palette by accident. */
+		destination: Destination | null;
 	}
 }
