@@ -1,0 +1,342 @@
+use std::fs;
+
+use api::{
+    commits::{CommitHash, RepoCommit},
+    repos::RepoName,
+    runs::{HandIn, Job, RunResult, Work},
+};
+use async_trait::async_trait;
+use geo::{
+    core::CoreError,
+    harness::{Ending, Finished, Harness, HarnessError, Task},
+    token::TokenFile,
+    work::{WorkError, work},
+};
+
+use crate::world::{RUN, World, forever, in_seconds, shell};
+
+const COMMIT: &str = "echo 5 > folded; git add .; git commit --quiet --message folded";
+
+/// An agent that runs a script and then says something.
+struct Script {
+    script: String,
+    ending: Ending,
+}
+
+impl Script {
+    fn new(script: &str) -> Self {
+        Self {
+            script: script.to_owned(),
+            ending: Ending::Answered("Folded them".to_owned()),
+        }
+    }
+}
+
+#[async_trait]
+impl Harness for Script {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
+        shell(&task.folder, &self.script);
+        Ok(Finished {
+            ending: self.ending.clone(),
+            model: Some("claude-answered".to_owned()),
+            cost_micro_usd: 12,
+        })
+    }
+}
+
+/// An agent that ends in another way than with an answer.
+struct Stuck;
+
+#[async_trait]
+impl Harness for Stuck {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(&self, _task: &Task) -> Result<Finished, HarnessError> {
+        forever().await;
+        Err(HarnessError::Unsupported("anything"))
+    }
+}
+
+async fn run(world: &World, script: &str) -> HandIn {
+    work(&world.settings, &[&Script::new(script)])
+        .await
+        .unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    handed_in
+}
+
+fn assert_nothing_left(world: &World) {
+    assert_eq!(world.branches().lines().count(), 1, "only main");
+}
+
+async fn assert_failed(world: &World, script: &str, reason: &str) {
+    let handed_in = run(world, script).await;
+    assert_eq!(handed_in.result, RunResult::Failed);
+    assert!(handed_in.summary.contains(reason), "{}", handed_in.summary);
+    assert!(handed_in.summary.ends_with("Folded them"));
+    assert_nothing_left(world);
+}
+
+#[tokio::test]
+async fn a_build_starts_from_its_commit_and_hands_in_what_it_pushed() {
+    let world = World::new("a_build").await;
+    let handed_in = run(&world, &format!("git log --format=%s > ../log; {COMMIT}")).await;
+
+    let log = fs::read_to_string(world.path("pod/ada/log")).unwrap();
+    assert_eq!(log, "first\n");
+    let RunResult::Built { code } = handed_in.result else {
+        panic!("{:?}", handed_in.result);
+    };
+    let [RepoCommit { repo, commit }] = code.as_slice() else {
+        panic!("{code:?}");
+    };
+    assert_eq!(*repo, RepoName("ada/poggle".to_owned()));
+    let pushed = format!("refs/heads/runs/{RUN} {}", commit.0);
+    assert!(world.branches().lines().any(|branch| branch == pushed));
+    assert_ne!(commit.0, world.base);
+    assert_eq!(handed_in.summary, "Folded them");
+    assert_eq!(handed_in.model_answered.as_deref(), Some("claude-answered"));
+    assert_eq!(handed_in.cost_micro_usd, Some(12));
+
+    let calls = world.calls();
+    let at = |call: &str| calls.iter().position(|one| one == call).unwrap();
+    assert!(at("POST /api/git/ada/poggle/git-receive-pack") < at("POST /api/run/result"));
+}
+
+#[tokio::test]
+async fn a_build_without_a_commit_fails() {
+    let world = World::new("no_commit").await;
+    assert_failed(&world, "true", "made no commit").await;
+}
+
+#[tokio::test]
+async fn a_build_that_leaves_files_fails() {
+    let world = World::new("left_files").await;
+    let script = format!("{COMMIT}; echo > forgotten");
+    assert_failed(&world, &script, "?? forgotten").await;
+}
+
+#[tokio::test]
+async fn a_build_on_another_history_fails() {
+    let world = World::new("other_history").await;
+    let script = format!("git checkout --quiet --orphan other; {COMMIT}");
+    assert_failed(&world, &script, "does not contain").await;
+}
+
+#[tokio::test]
+async fn a_replaced_commit_does_not_hide_another_history() {
+    let world = World::new("replaced").await;
+    let base = &world.base;
+    let script =
+        format!("git checkout --quiet --orphan other; {COMMIT}; git replace --graft HEAD {base}");
+    assert_failed(&world, &script, "does not contain").await;
+}
+
+/// The base holds `a.bat` with these attributes and bytes.
+async fn world_with_a_bat(name: &str, attributes: &str, bytes: &str) -> World {
+    let world = World::new(name).await;
+    let base = shell(
+        &world.path("core/ada/poggle"),
+        &format!(
+            r"attributes=$(echo '*.bat {attributes}' | git hash-object -w --stdin)
+            bat=$(printf '{bytes}' | git hash-object -w --stdin)
+            tree=$(printf '100644 blob %s\t.gitattributes\n100644 blob %s\ta.bat\n' $attributes $bat | git mktree)
+            commit=$(git -c user.name=Ada -c user.email=ada@example.com commit-tree -m bat $tree)
+            git update-ref refs/heads/main $commit
+            echo $commit"
+        ),
+    );
+    world.assign(|assignment| {
+        for code in &mut assignment.code {
+            code.commit = CommitHash(base.clone());
+        }
+    });
+    world
+}
+
+/// git always calls `a.bat` changed there.
+async fn world_against_its_attributes(name: &str) -> World {
+    world_with_a_bat(name, "text", r"echo\r\n").await
+}
+
+const COMMIT_BESIDE_IT: &str = "touch a.bat; test -n \"$(git status --porcelain)\"
+    echo 5 > folded; git add folded; git commit --quiet --message folded";
+
+#[tokio::test]
+async fn a_file_that_the_agent_did_not_change_does_not_count() {
+    let world = world_against_its_attributes("not_changed").await;
+    let handed_in = run(&world, COMMIT_BESIDE_IT).await;
+    assert!(matches!(handed_in.result, RunResult::Built { .. }));
+}
+
+#[tokio::test]
+async fn a_file_that_the_agent_changed_too_counts() {
+    let world = world_against_its_attributes("changed_too").await;
+    let script = format!("{COMMIT_BESIDE_IT}; echo >> a.bat");
+    assert_failed(&world, &script, " M a.bat").await;
+}
+
+#[tokio::test]
+async fn a_file_that_is_staged_and_not_committed_counts() {
+    let world = world_with_a_bat("staged", "text eol=crlf", r"echo\n").await;
+    // A time to come makes git read the file each time.
+    let script = format!(
+        "{COMMIT}; printf 'exit\\r\\n' > a.bat; touch -t 210001010000 a.bat; git add a.bat"
+    );
+    assert_failed(&world, &script, "M  a.bat").await;
+}
+
+#[tokio::test]
+async fn an_agent_that_says_nothing_keeps_its_work() {
+    let world = World::new("silent_agent").await;
+    let agent = Script {
+        ending: Ending::Answered(String::new()),
+        ..Script::new(COMMIT)
+    };
+    work(&world.settings, &[&agent]).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    assert!(matches!(handed_in.result, RunResult::Built { .. }));
+    assert_eq!(handed_in.summary, "The agent ended without a message.");
+}
+
+#[tokio::test]
+async fn a_refusal_of_the_model_is_handed_in_with_its_cost() {
+    let world = World::new("refusal").await;
+    let agent = Script {
+        ending: Ending::Refused,
+        ..Script::new(COMMIT)
+    };
+    work(&world.settings, &[&agent]).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    assert_eq!(handed_in.result, RunResult::Refused);
+    assert_eq!(handed_in.cost_micro_usd, Some(12));
+    assert_nothing_left(&world);
+}
+
+#[tokio::test]
+async fn a_new_token_counts_from_the_next_call() {
+    let world = World::new("new_token").await;
+    let token = world.path("token").display().to_string();
+    let handed_in = run(&world, &format!("{COMMIT}; echo second-token > {token}")).await;
+    assert!(matches!(handed_in.result, RunResult::Built { .. }));
+}
+
+#[tokio::test]
+async fn an_outage_of_core_only_takes_time() {
+    let world = World::new("outage").await;
+    world.go_silent_for(2);
+    let handed_in = run(&world, COMMIT).await;
+    assert!(matches!(handed_in.result, RunResult::Built { .. }));
+}
+
+#[tokio::test]
+async fn an_outage_of_the_git_server_only_takes_time() {
+    let world = World::new("git_outage").await;
+    let agent = Outage(&world, Script::new(COMMIT));
+    work(&world.settings, &[&agent]).await.unwrap();
+    assert!(matches!(
+        world.handed_in().as_slice(),
+        [HandIn {
+            result: RunResult::Built { .. },
+            ..
+        }]
+    ));
+}
+
+/// Core stops answering right before the push.
+struct Outage<'a>(&'a World, Script);
+
+#[async_trait]
+impl Harness for Outage<'_> {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
+        let finished = self.1.work(task).await;
+        self.0.go_silent_for(2);
+        finished
+    }
+}
+
+#[tokio::test]
+async fn a_refusal_of_core_ends_the_work_at_once() {
+    let mut world = World::new("refused_by_core").await;
+    world.settings.token = TokenFile::new(world.path("gateway-token"));
+    let result = work(&world.settings, &[&Script::new(COMMIT)]).await;
+    let Err(WorkError::Core(CoreError::Refused { message, .. })) = result else {
+        panic!("{result:?}");
+    };
+    assert_eq!(message, "this token is not the one of now");
+    assert_eq!(world.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
+    let world = World::new("refused_push").await;
+    let script = format!(
+        "{COMMIT}
+        hook={}
+        printf '#!/bin/sh\\nexit 1\\n' > $hook
+        chmod +x $hook",
+        world.path("core/ada/poggle/hooks/pre-receive").display()
+    );
+    let pushed = work(&world.settings, &[&Script::new(&script)]).await;
+    assert!(matches!(pushed, Err(WorkError::Git(_))), "{pushed:?}");
+    let is_push = |call: &String| call.ends_with("git-receive-pack");
+    assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
+
+    let other = World::new("refused_fetch").await;
+    other.assign(|assignment| {
+        for code in &mut assignment.code {
+            code.repo = RepoName("ada/unknown".to_owned());
+        }
+    });
+    let fetched = work(&other.settings, &[&Script::new(COMMIT)]).await;
+    assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
+    assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
+}
+
+#[tokio::test]
+async fn an_agent_without_an_end_hands_in_nothing() {
+    let world = World::new("stuck").await;
+    world.assign(|assignment| {
+        assignment.expires_at = in_seconds(2);
+    });
+    let result = work(&world.settings, &[&Stuck]).await;
+    assert!(matches!(result, Err(WorkError::Late)), "{result:?}");
+    assert_eq!(world.handed_in(), Vec::new());
+}
+
+#[tokio::test]
+async fn what_geo_cannot_do_yet_starts_no_agent() {
+    let world = World::new("cannot").await;
+    let code = |name: &str| RepoCommit {
+        repo: RepoName(name.to_owned()),
+        commit: CommitHash(world.base.clone()),
+    };
+    let result = async || work(&world.settings, &[&Script::new("exit 1")]).await;
+
+    world.assign(|assignment| assignment.job = Job::Plan);
+    assert!(matches!(result().await, Err(WorkError::OtherJob)));
+    world.assign(|assignment| {
+        assignment.job = Job::Build;
+        assignment.code.push(code("ada/other"));
+    });
+    assert!(matches!(result().await, Err(WorkError::Repos(2))));
+    world.assign(|assignment| {
+        assignment.code.pop();
+        if let Work::Prompt { agent, .. } = &mut assignment.work {
+            agent.harness = "other".to_owned();
+        }
+    });
+    let other = result().await;
+    assert!(matches!(other, Err(WorkError::UnknownHarness(name)) if name == "other"));
+    assert_eq!(world.handed_in(), Vec::new());
+}
