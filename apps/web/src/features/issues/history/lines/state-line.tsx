@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { ISSUE_STATES } from "../../issue-state";
 
 interface StateLineProps {
-	/** The state that the issue is in now. */
 	to: IssueState;
 	at: string;
 	children: ReactNode;

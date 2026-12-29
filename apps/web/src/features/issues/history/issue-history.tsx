@@ -13,6 +13,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { historyItems } from "./history-items";
 import { HistoryLine } from "./history-line";
+import { RunLine } from "./run-line";
 
 interface IssueHistoryProps {
 	client: Client;
@@ -54,9 +55,17 @@ function HistoryTimeline({ events }: { events: ReadonlyArray<IssueEvent> }) {
 	const { t } = useLingui();
 	return (
 		<Timeline aria-label={t`History`}>
-			{historyItems(events).map(({ event, earlier }) => (
-				<HistoryLine key={event.id} event={event} earlier={earlier} />
-			))}
+			{historyItems(events).map((item) =>
+				item.kind === "run" ? (
+					<RunLine
+						key={item.event.id}
+						event={item.event}
+						earlier={item.earlier}
+					/>
+				) : (
+					<HistoryLine key={item.event.id} event={item.event} />
+				),
+			)}
 		</Timeline>
 	);
 }
