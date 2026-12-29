@@ -134,6 +134,20 @@
 		--divider: var(--brand-border-subtle);
 		--well: var(--brand-surface-subtle);
 		--control: var(--brand-text-tertiary);
+		/* The names that `lib/highlight.ts` gives to the tokens */
+		--code-foreground: var(--brand-text);
+		--code-token-keyword: var(--brand-code-keyword);
+		--code-token-string: var(--brand-code-string);
+		--code-token-string-expression: var(--brand-code-string);
+		--code-token-constant: var(--brand-code-constant);
+		--code-token-function: var(--brand-code-function);
+		--code-token-parameter: var(--brand-text);
+		--code-token-punctuation: var(--brand-text-secondary);
+		--code-token-comment: var(--brand-text-secondary);
+		--code-token-link: var(--brand-code-function);
+		--code-token-inserted: var(--brand-code-string);
+		--code-token-deleted: var(--brand-danger);
+		--code-token-changed: var(--brand-code-constant);
 		--track: var(--brand-track);
 		--ring: var(--brand-text-tertiary);
 		--scrim: var(--brand-scrim);

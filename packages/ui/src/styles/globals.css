@@ -41,6 +41,7 @@
 @custom-variant covered-by-sheet (&[data-covered="sheet"]:not([data-starting-style], [data-ending-style]));
 @source "..";
 @import "./theme.css";
+@import "./code.css";
 @import "./markdown.css";
 
 @layer base {

@@ -65,27 +65,13 @@
 		cursor: text;
 	}
 
-	& code {
+	& :not(pre) > code {
 		border: 1px solid var(--border);
 		border-radius: var(--radius-sm);
 		background: var(--well);
 		padding: 0.1em 0.3em;
 		font-size: 0.867em;
 		box-decoration-break: clone;
-	}
-	& pre {
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		background: var(--well);
-		padding: 0.75rem 1rem;
-		overflow-x: auto;
-		white-space: pre-wrap;
-		& code {
-			border: 0;
-			background: none;
-			padding: 0;
-			overflow-wrap: normal;
-		}
 	}
 
 	& :is(ul, ol) {

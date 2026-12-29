@@ -5,6 +5,7 @@ import { EditorView } from "@tiptap/pm/view";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownEditor } from "../../src/components/markdown/markdown-editor";
+import { MarkdownView } from "../../src/components/markdown/markdown-view";
 import { expectNoAxeViolations } from "../../src/testing/axe";
 
 async function openEditor(value: string | null = null) {
@@ -307,4 +308,27 @@ it("leaves nothing behind when it closes with a menu open", async () => {
 
 	expect(document.body).toHaveTextContent(/^$/);
 	expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+});
+
+function colors(root: HTMLElement) {
+	return [...root.querySelectorAll<HTMLElement>("pre span")].map(
+		({ style, textContent }) => [textContent, style.color],
+	);
+}
+
+describe("the colors of a code", () => {
+	const source = '```ts\nconst a = "b"; // c\n```';
+
+	it("are the same in the view, and stay out of the text", async () => {
+		const { user, editor, onChange } = await openEditor(source);
+		const view = render(<MarkdownView source={source} />).container;
+
+		await waitFor(() => expect(colors(editor)).not.toEqual([]));
+		await waitFor(() => expect(colors(view)).toEqual(colors(editor)));
+		await user.keyboard("!");
+
+		const saved = onChange.mock.lastCall?.[0];
+		expect(saved).toContain("!");
+		expect(saved?.replace("!", "")).toBe(source);
+	});
 });

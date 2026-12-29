@@ -23,6 +23,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
+import { CODE_BLOCK_CLASS } from "../code";
 import { withMarkTags } from "./mark-tags";
 import {
 	checkboxAsText,
@@ -354,7 +355,7 @@ const SafeCodeBlock = CodeBlock.extend({
 		const info = typeof language === "string" ? language : "";
 		return [`${fence}${info}`, code, fence].join("\n");
 	},
-});
+}).configure({ HTMLAttributes: { class: CODE_BLOCK_CLASS } });
 
 function linkAttributes(node: JSONContent): { href?: string; title?: string } {
 	const href: unknown = node.attrs?.href;
