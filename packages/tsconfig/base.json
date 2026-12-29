@@ -6,6 +6,8 @@
 		"moduleResolution": "bundler",
 		"verbatimModuleSyntax": true,
 		"strict": true,
+		"erasableSyntaxOnly": true,
+		"noPropertyAccessFromIndexSignature": true,
 		"noUncheckedIndexedAccess": true,
 		"noImplicitOverride": true,
 		"noImplicitReturns": true,

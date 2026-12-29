@@ -30,7 +30,7 @@ interface LinkFormProps {
  *  empty address removes the link. */
 export function LinkForm({ editor, onClose }: LinkFormProps) {
 	const [address, setAddress] = useState(() =>
-		String(editor.getAttributes("link").href ?? ""),
+		String(editor.getAttributes("link")["href"] ?? ""),
 	);
 	const [refused, setRefused] = useState(false);
 

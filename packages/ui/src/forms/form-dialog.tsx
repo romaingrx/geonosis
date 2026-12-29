@@ -386,7 +386,7 @@ export function FormDialog<
 	// render. These two reads register that dependency — drop them and
 	// `handleOpenChange` silently sees a stale `isDirty: false`, so the
 	// discard prompt stops firing.
-	const rootError = form.formState.errors.root?.serverError;
+	const rootError = form.formState.errors.root?.["serverError"];
 
 	const { requestClose, handleOpenChange } = useCloseRequest({
 		pending,

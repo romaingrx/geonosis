@@ -37,7 +37,7 @@ function describe(issue: z.core.$ZodRawIssue): MessageDescriptor | undefined {
 }
 
 function describePattern(pattern: string): MessageDescriptor {
-	const decimals = DECIMAL_PATTERN.exec(pattern)?.groups?.decimals;
+	const decimals = DECIMAL_PATTERN.exec(pattern)?.groups?.["decimals"];
 	if (decimals === undefined) return msg`Enter a valid value.`;
 	return msg`${plural(Number(decimals), {
 		one: "Enter a number with at most # decimal, such as 1234.5.",

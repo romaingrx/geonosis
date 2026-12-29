@@ -10,7 +10,9 @@ import type { PluginOption } from "vite";
 
 // By default Vitest keeps one core free. CI runs one project at a time, so it
 // gives the project every core.
-export const maxWorkers = process.env.CI ? availableParallelism() : undefined;
+export const maxWorkers = process.env["CI"]
+	? availableParallelism()
+	: undefined;
 
 // The default reporter stays on for an AI agent too: the one that Vitest picks
 // for an agent hides why a test failed. In CI, each run also writes the time of
@@ -19,7 +21,7 @@ type Reporter =
 	| ["default" | "github-actions", Record<string, never>]
 	| ["json", { outputFile: string }];
 export const reporters = (name: string): Reporter[] =>
-	process.env.CI
+	process.env["CI"]
 		? [
 				["default", {}],
 				["github-actions", {}],
