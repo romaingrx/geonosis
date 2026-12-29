@@ -39,6 +39,7 @@ done
 
 nextest=0.9.154
 deny=0.22.3
+shear=1.14.1
 prek=0.6.2
 just=1.60.0
 sqlx=0.9.1
@@ -50,6 +51,7 @@ case $platform in
     target=aarch64-apple-darwin
     nextest_sum=0418664e66de28e13d9e2cf8c3e0db947b2f59c6d5133c593538aef4e23f4ca8
     deny_sum=be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9
+    shear_sum=925a8e005a4966ce1e3f63d70743dbc68dd16e3369eea9aa91cfcb3ba61727cf
     prek_sum=81e19d8896b08786084373f37a85181df9972c7f0cc8ed4efd1f7034e3f64bc5
     just_sum=e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd
     ;;
@@ -58,6 +60,7 @@ case $platform in
     target=aarch64-unknown-linux-musl
     nextest_sum=175cfa276c1a5f13e26ea45ff75fed7e97e22b38d06bcd1dd0645d9c420c6358
     deny_sum=7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d
+    shear_sum=7b8c61cca4f2628cbc847ba4dfda37924b8dd2dba8ba19fe4107797f87e6b3ea
     prek_sum=3081cc84fdd3e6b774564c866deaf9ac181efb07f72cd507df81e3b607a649d6
     just_sum=0f87f3faa0b6de4316e75e599543d9011476299702015191ad085870466125ca
     ;;
@@ -66,6 +69,7 @@ case $platform in
     target=x86_64-unknown-linux-musl
     nextest_sum=20e8811cceb5e48aadaec635b5f8429933d358ab701891f2eebb31a8e1c080a1
     deny_sum=f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+    shear_sum=7b4cec5ec12e22717670721ace1edbd97a65cb9e08864466d292a3009bb85d1a
     prek_sum=5153e6944cf40e8df272b0cdc0e738d0c2af8fd00ab0182f1b8e497c15d0db8d
     just_sum=c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131
     ;;
@@ -82,6 +86,9 @@ install cargo-nextest "$nextest" "$nextest_sum" \
 pids+=($!)
 install cargo-deny "$deny" "$deny_sum" \
   "$github/EmbarkStudios/cargo-deny/releases/download/$deny/cargo-deny-$deny-$target.tar.gz" &
+pids+=($!)
+install cargo-shear "$shear" "$shear_sum" \
+  "$github/Boshen/cargo-shear/releases/download/v$shear/cargo-shear-$target.tar.gz" &
 pids+=($!)
 install prek "$prek" "$prek_sum" \
   "$github/j178/prek/releases/download/v$prek/prek-$target.tar.gz" &
