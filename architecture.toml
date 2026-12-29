@@ -29,6 +29,7 @@ safeguards = [
   "REVIEW.md",
   "clippy.toml",
   "deny.toml",
+  "hawk.toml",
   "infra/cloud/src/github.ts",
   "knip.ts",
   "package.json",
