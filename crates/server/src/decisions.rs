@@ -1,5 +1,6 @@
 //! What people are asked, and what they answered.
 
+mod answers;
 mod questions;
 mod service;
 mod store;
@@ -12,8 +13,8 @@ use serde::{Deserialize, Serialize};
 pub use self::service::{DecisionError, Decisions};
 use self::{questions::NewQuestion, store::SubjectColumn};
 pub(crate) use self::{
-    service::ask,
-    store::{answers, is_paused},
+    service::{answers, ask},
+    store::is_paused,
 };
 use crate::history::{Entry, Fact, Subject};
 

@@ -1,16 +1,16 @@
 //! The life of a run, inside the change of core or of a claim.
 
 use kernel::{
-    ids::{PersonId, RunId},
+    ids::{AppId, PersonId, RunId},
     products::ProductName,
-    runs::{Moment, Outcome},
+    runs::{Moment, Outcome, Place},
 };
 use sqlx::PgConnection;
 
 use super::{
     Asked, Ended, Renewed, Started,
     results::HandedIn,
-    store::{self, NewRun},
+    store::{self, NewRun, Worker},
 };
 use crate::{
     history::{Entry, Subject, changed},
@@ -23,12 +23,28 @@ pub(crate) async fn ask(
     about: &Saved,
     new: &NewRun<'_>,
 ) -> sqlx::Result<Option<(RunId, Entry)>> {
-    let Some(run) = store::insert(db, about, new).await? else {
+    let Some(run) = store::insert(db, about, new, &worker(about, new)).await? else {
         return Ok(None);
     };
     let asked = Asked::new(about.id, new.job);
     let entry = Entry::new(&about.product, Subject::Run(run), &asked)?;
     Ok(Some((run, entry)))
+}
+
+fn worker(about: &Saved, new: &NewRun<'_>) -> Worker {
+    match new.place {
+        Place::Local(person) => Worker {
+            app: AppId::GEO,
+            person,
+        },
+        Place::Pod | Place::Core => Worker {
+            app: match new.job.facts().role {
+                Some(_) => AppId::FACTORY,
+                None => AppId::CORE,
+            },
+            person: about.issue.owner,
+        },
+    }
 }
 
 pub(crate) async fn start(
