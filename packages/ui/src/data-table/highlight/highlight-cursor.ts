@@ -256,9 +256,9 @@ function renderedItems(container: HTMLElement | null): HTMLElement[] {
 
 function highlightItems(container: HTMLElement | null): HighlightItem[] {
 	return renderedItems(container).flatMap((item) =>
-		item.dataset.rowId === undefined
+		item.dataset["rowId"] === undefined
 			? []
-			: [{ id: item.dataset.rowId, hidden: isHidden(item) }],
+			: [{ id: item.dataset["rowId"], hidden: isHidden(item) }],
 	);
 }
 
@@ -268,7 +268,7 @@ function findItem(
 	id: string,
 ): HTMLElement | undefined {
 	return renderedItems(container).find(
-		(item) => item.dataset.rowId === id && !isHidden(item),
+		(item) => item.dataset["rowId"] === id && !isHidden(item),
 	);
 }
 

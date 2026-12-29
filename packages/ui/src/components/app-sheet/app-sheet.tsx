@@ -85,7 +85,7 @@ function firstTabbable(root: HTMLElement | null): HTMLElement | null {
 	for (const candidate of candidates) {
 		// A tooltip trigger opens its tooltip when it takes focus, and
 		// that layer then eats the first Escape instead of the sheet.
-		if (candidate.dataset.slot === "tooltip-trigger") continue;
+		if (candidate.dataset["slot"] === "tooltip-trigger") continue;
 		return candidate;
 	}
 	return null;

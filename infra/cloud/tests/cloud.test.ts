@@ -96,28 +96,28 @@ describe("the cloud program", () => {
 	});
 
 	it("lets nobody call the machine", () => {
-		expect(only(resources, "SecurityGroup").inputs.ingress).toEqual([]);
+		expect(only(resources, "SecurityGroup").inputs["ingress"]).toEqual([]);
 		const machine = only(resources, "Instance").inputs;
-		expect(machine.vpcSecurityGroupIds).toEqual(["geonosis-id"]);
+		expect(machine["vpcSecurityGroupIds"]).toEqual(["geonosis-id"]);
 		expect(machine).not.toHaveProperty("keyName");
 	});
 
 	it("lets the machine call out", () => {
-		expect(only(resources, "Subnet").inputs.mapPublicIpOnLaunch).toBe(true);
+		expect(only(resources, "Subnet").inputs["mapPublicIpOnLaunch"]).toBe(true);
 		// With this on the machine, a preview would replace a machine that was stopped.
 		expect(only(resources, "Instance").inputs).not.toHaveProperty(
 			"associatePublicIpAddress",
 		);
-		expect(only(resources, "SecurityGroup").inputs.egress).toEqual([
+		expect(only(resources, "SecurityGroup").inputs["egress"]).toEqual([
 			{ protocol: "-1", fromPort: 0, toPort: 0, cidrBlocks: ["0.0.0.0/0"] },
 		]);
-		expect(only(resources, "RouteTable").inputs.routes).toEqual([
+		expect(only(resources, "RouteTable").inputs["routes"]).toEqual([
 			{ cidrBlock: "0.0.0.0/0", gatewayId: "geonosis-id" },
 		]);
 	});
 
 	it("keeps the credentials of the machine away from the pods", () => {
-		expect(only(resources, "Instance").inputs.metadataOptions).toEqual({
+		expect(only(resources, "Instance").inputs["metadataOptions"]).toEqual({
 			httpTokens: "required",
 			httpPutResponseHopLimit: 1,
 		});
@@ -129,26 +129,28 @@ describe("the cloud program", () => {
 			size: 50,
 			encrypted: true,
 		});
-		expect(only(resources, "Subnet").inputs.availabilityZone).toBe(
+		expect(only(resources, "Subnet").inputs["availabilityZone"]).toBe(
 			"eu-north-1a",
 		);
 		expect(only(resources, "VolumeAttachment").inputs).toMatchObject({
 			instanceId: "machine-id",
 			volumeId: "data-id",
 		});
-		expect(only(resources, "Instance").inputs.rootBlockDevice).toMatchObject({
-			volumeSize: 200,
-			encrypted: true,
-		});
+		expect(only(resources, "Instance").inputs["rootBlockDevice"]).toMatchObject(
+			{
+				volumeSize: 200,
+				encrypted: true,
+			},
+		);
 	});
 
 	it("locks each backup, and deletes it only after the lock ends", () => {
-		expect(only(resources, "Bucket").inputs.objectLockEnabled).toBe(true);
+		expect(only(resources, "Bucket").inputs["objectLockEnabled"]).toBe(true);
 		expect(
-			only(resources, "BucketObjectLockConfiguration").inputs.rule,
+			only(resources, "BucketObjectLockConfiguration").inputs["rule"],
 		).toEqual({ defaultRetention: { mode: "COMPLIANCE", days: 45 } });
 		expect(
-			only(resources, "BucketLifecycleConfiguration").inputs.rules,
+			only(resources, "BucketLifecycleConfiguration").inputs["rules"],
 		).toMatchObject([
 			{
 				status: "Enabled",
@@ -165,7 +167,7 @@ describe("the cloud program", () => {
 		]);
 		const statements = resources
 			.filter((resource) => typeName(resource) === "RolePolicy")
-			.flatMap(({ inputs }) => policySchema.parse(inputs.policy).Statement);
+			.flatMap(({ inputs }) => policySchema.parse(inputs["policy"]).Statement);
 		expect(new Set(statements)).toEqual(
 			new Set([
 				{

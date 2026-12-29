@@ -17,7 +17,7 @@ function ParagraphNode({ node, children }: RenderedNodeProps) {
 /** TipTap renders a checkbox that a person can press. This one only shows
  *  the state of the task, and the task names it. */
 function TaskItemNode({ node, children }: RenderedNodeProps) {
-	const checked = node.attrs.checked === true;
+	const checked = node.attrs["checked"] === true;
 	return (
 		<li data-type="taskItem" data-checked={checked}>
 			<span>
@@ -35,7 +35,7 @@ function TaskItemNode({ node, children }: RenderedNodeProps) {
 }
 
 function CodeBlockNode({ node }: RenderedNodeProps) {
-	const language: unknown = node.attrs.language;
+	const language: unknown = node.attrs["language"];
 	return (
 		<CodeBlock
 			code={node.textContent}
