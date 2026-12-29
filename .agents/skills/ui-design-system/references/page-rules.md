@@ -17,7 +17,7 @@ Look at the page to check each rule.
 ## Lists and text
 
 7. **Things of one kind are a list, not cards.** Each has one line: state, name, a short reason, who, when. A group has a name and a count.
-8. **Four text sizes at most:** page title, section title, text, small text. Weight and gray make the rest of the difference. A key figure is the one exception.
+8. **Four text sizes at most:** page title, section title, text, small text. Weight and gray make the rest of the difference. A key figure and a Markdown text have their own sizes.
 9. **A text to read is 700 px wide at most.** A list uses the full width.
 10. **Say it once.** No line repeats the title, and no text explains a control that is clear without it.
 

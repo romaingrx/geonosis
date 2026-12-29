@@ -65,6 +65,11 @@
 	--brand-leading-title: 1.3;
 	--brand-size-body: 0.8125rem;
 	--brand-leading-body: 1.4;
+	/* A text that a person wrote: its words, then its two larger headings */
+	--brand-size-prose: 0.9375rem;
+	--brand-leading-prose: 1.6;
+	--brand-size-prose-heading: 1.125rem;
+	--brand-size-prose-title: 1.375rem;
 	--brand-size-caption: 0.75rem;
 	--brand-leading-caption: 1.4;
 
@@ -88,6 +93,7 @@
 @media (width < 48rem) {
 	:root {
 		--brand-size-body: 0.90625rem;
+		--brand-size-prose: 1rem;
 		--brand-row: 2.75rem;
 	}
 }

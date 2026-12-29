@@ -12,6 +12,7 @@ describe("markdownLine", () => {
 		["> quoted\n\n---\n\nend", "quoted end"],
 		["one  \ntwo", "one two"],
 		["one\n\n&nbsp;\n\ntwo", "one two"],
+		["| a | **b** |\n| - | - |\n| 1 |  |", "a b 1"],
 		["Ann &amp; Bob &lt;3", "Ann & Bob <3"],
 	])("reads %j as one line", (source, line) => {
 		expect(markdownLine(source)).toBe(line);

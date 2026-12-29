@@ -1,4 +1,9 @@
 import type { ComponentType } from "react";
+import {
+	formatShortcutAria,
+	formatShortcutChips,
+	type Shortcut,
+} from "../../lib/shortcut-format";
 import { cn } from "../../lib/utils";
 import { Separator } from "../../ui/separator";
 import { IconButton } from "../icon-button";
@@ -9,6 +14,8 @@ export interface ToolButtonProps {
 	/** Whether the format is on. Leave it out for a button that is no toggle. */
 	active?: boolean;
 	disabled?: boolean;
+	/** The key that does the same, for the tooltip. */
+	shortcut?: Shortcut;
 	onClick: () => void;
 }
 
@@ -22,11 +29,20 @@ export function ToolButton({
 	icon: Icon,
 	active,
 	disabled,
+	shortcut,
 	onClick,
 }: ToolButtonProps) {
 	return (
 		<IconButton
 			label={label}
+			tooltip={
+				shortcut
+					? `${label} ${formatShortcutChips(shortcut).join(" ")}`
+					: undefined
+			}
+			aria-keyshortcuts={
+				shortcut ? (formatShortcutAria(shortcut) ?? undefined) : undefined
+			}
 			aria-pressed={active}
 			disabled={disabled}
 			onMouseDown={(event) => event.preventDefault()}
