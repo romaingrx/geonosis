@@ -17,7 +17,7 @@ import {
 } from "@tanstack/react-query";
 import { ProductMap } from "./product-map";
 
-interface MapViewProps {
+interface MapBrowserProps {
 	client: Client;
 	/** None when no product has a map. */
 	product: string | undefined;
@@ -28,13 +28,13 @@ interface MapViewProps {
 }
 
 /** The map of one product, and the choice between them. */
-export function MapView({
+export function MapBrowser({
 	client,
 	product,
 	part,
 	onProductChange,
 	onPartChange,
-}: MapViewProps) {
+}: MapBrowserProps) {
 	const { t } = useLingui();
 	if (product === undefined) {
 		return (
@@ -67,7 +67,7 @@ function MapOfProduct({
 	product,
 	part,
 	onPartChange,
-}: Pick<MapViewProps, "client" | "part" | "onPartChange"> & {
+}: Pick<MapBrowserProps, "client" | "part" | "onPartChange"> & {
 	product: string;
 }) {
 	const { t } = useLingui();
@@ -89,7 +89,7 @@ function ProductPicker({
 	client,
 	product,
 	onProductChange,
-}: Pick<MapViewProps, "client" | "onProductChange"> & { product: string }) {
+}: Pick<MapBrowserProps, "client" | "onProductChange"> & { product: string }) {
 	const { t } = useLingui();
 	const { data, hasNextPage, isFetchingNextPage, fetchNextPage } =
 		useSuspenseInfiniteQuery(mapListQueryOptions(client));

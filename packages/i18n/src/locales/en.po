@@ -681,7 +681,7 @@ msgstr "is any of"
 msgid "Issues"
 msgstr "Issues"
 
-#: ../../apps/web/src/features/maps/map-view.tsx
+#: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "It has no saved map, or you cannot see this product."
 
@@ -886,7 +886,7 @@ msgstr "No issues yet"
 msgid "no lower bound"
 msgstr "no lower bound"
 
-#: ../../apps/web/src/features/maps/map-view.tsx
+#: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "No map of {product}"
 msgstr "No map of {product}"
 
@@ -894,7 +894,7 @@ msgstr "No map of {product}"
 msgid "No map of this product is saved, so only the change is drawn."
 msgstr "No map of this product is saved, so only the change is drawn."
 
-#: ../../apps/web/src/features/maps/map-view.tsx
+#: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "No map yet"
 msgstr "No map yet"
 
@@ -1082,7 +1082,7 @@ msgstr "Previous week"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
-#: ../../apps/web/src/features/maps/map-view.tsx
+#: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Product"
 msgstr "Product"
 
@@ -1174,7 +1174,7 @@ msgstr "Right"
 msgid "Rows per page"
 msgstr "Rows per page"
 
-#: ../../apps/web/src/features/maps/map-view.tsx
+#: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Run “geonosis map save” in the repo of a product to show its map here."
 

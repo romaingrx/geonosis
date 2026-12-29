@@ -173,6 +173,16 @@ describe("the change on the page of an issue", () => {
 		expect(drawing).not.toHaveTextContent("delivery");
 	});
 
+	it("shows the cost of a run whose summary is not told yet", async () => {
+		await openChange({ runs: [{ ...RUN, summary: null }] });
+		await userEvent.click(screen.getByRole("button", { name: /Runs/ }));
+		await userEvent.click(
+			await screen.findByRole("button", { name: /Build: Passed/ }),
+		);
+		expect(screen.getByText("Cost")).toBeVisible();
+		expect(screen.queryByText("What it said")).toBeNull();
+	});
+
 	it("shows what a run said", async () => {
 		await openChange();
 		await userEvent.click(screen.getByRole("button", { name: /Runs/ }));

@@ -48,8 +48,8 @@ export function Page({
 			<div className="px-4 py-2">
 				<DetailTopBar
 					breadcrumb={
-						<BreadcrumbList>
-							{here && (
+						here && (
+							<BreadcrumbList>
 								<BreadcrumbItem>
 									<BreadcrumbLink
 										render={
@@ -59,16 +59,16 @@ export function Page({
 										{i18n._(here.title)}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
-							)}
-							{place !== undefined && (
-								<>
-									<BreadcrumbSeparator />
-									<BreadcrumbItem>
-										<BreadcrumbPage>{place}</BreadcrumbPage>
-									</BreadcrumbItem>
-								</>
-							)}
-						</BreadcrumbList>
+								{place !== undefined && (
+									<>
+										<BreadcrumbSeparator />
+										<BreadcrumbItem>
+											<BreadcrumbPage>{place}</BreadcrumbPage>
+										</BreadcrumbItem>
+									</>
+								)}
+							</BreadcrumbList>
+						)
 					}
 				>
 					{others.map(({ to, title: label }) => (

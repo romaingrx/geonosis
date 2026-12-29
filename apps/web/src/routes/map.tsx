@@ -11,7 +11,7 @@ import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../commands/catalog";
 import { Page } from "../components/page";
-import { MapView } from "../features/maps/map-view";
+import { MapBrowser } from "../features/maps/map-browser";
 import { shownProduct } from "../features/maps/shown-product";
 
 export const Route = createFileRoute("/map")({
@@ -50,7 +50,7 @@ function MapRoute() {
 	const product = shownProduct(asked, data);
 	return (
 		<Page title={t`Map`} root="/map" place={product} width="full">
-			<MapView
+			<MapBrowser
 				client={client}
 				product={product}
 				part={part}
