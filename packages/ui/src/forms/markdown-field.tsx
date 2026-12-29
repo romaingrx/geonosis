@@ -16,7 +16,6 @@ export interface MarkdownFieldProps<TValues extends FieldValues = FieldValues> {
 	hideLabel?: boolean;
 	description?: ReactNode;
 	placeholder?: string;
-	focusRequested?: MarkdownEditorProps["focusRequested"];
 	onFocus?: MarkdownEditorProps["onFocus"];
 	/** The field shows one line until it has the focus or a
 	 *  text, as a comment box does. */
@@ -32,7 +31,6 @@ export function MarkdownField<TValues extends FieldValues = FieldValues>({
 	hideLabel,
 	description,
 	placeholder,
-	focusRequested,
 	onFocus,
 	compact = false,
 	bare = false,
@@ -50,7 +48,6 @@ export function MarkdownField<TValues extends FieldValues = FieldValues>({
 					onBlur={field.onBlur}
 					ref={field.ref}
 					placeholder={placeholder}
-					focusRequested={focusRequested}
 					onFocus={onFocus}
 					compact={compact}
 					bare={bare}
@@ -78,7 +75,6 @@ interface MarkdownControlProps extends FormControlSlotProps {
 	onBlur: () => void;
 	ref: MarkdownEditorProps["ref"];
 	placeholder?: string;
-	focusRequested?: MarkdownEditorProps["focusRequested"];
 	onFocus?: MarkdownEditorProps["onFocus"];
 	compact: boolean;
 	bare: boolean;
@@ -90,7 +86,6 @@ function MarkdownControl({
 	onBlur,
 	ref,
 	placeholder,
-	focusRequested,
 	onFocus,
 	compact,
 	bare,
@@ -107,7 +102,6 @@ function MarkdownControl({
 			onBlur={onBlur}
 			ref={ref}
 			placeholder={placeholder}
-			focusRequested={focusRequested}
 			onFocus={onFocus}
 			attributes={editorAttributes(slot)}
 			className={cn(

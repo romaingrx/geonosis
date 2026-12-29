@@ -4,9 +4,11 @@ import { type Ref, useEffect, useMemo, useRef } from "react";
 import { cn } from "../../lib/utils";
 import { type EditorHandle, useEditorHandle } from "../editor-handle";
 import {
+	FloatingMenus,
 	FormatBubbleMenu,
 	type FormatGroups,
 	LinkBubbleMenu,
+	SlashCommand,
 	SlashMenu,
 	TableBubbleMenu,
 } from "../format-menu";
@@ -30,9 +32,6 @@ export interface MarkdownEditorProps {
 	/** The stored Markdown, or `null` for a blank text. A value that the editor
 	 *  did not report itself replaces the content. */
 	value: string | null;
-	editable?: boolean;
-	/** Moves the focus to the end of the text whenever it turns `true`. */
-	focusRequested?: boolean;
 	placeholder?: string;
 	/** HTML attributes of the editable element, for example its ARIA name. */
 	attributes?: Record<string, string>;
@@ -51,8 +50,6 @@ function readMarkdown(editor: Editor): string | null {
 /** Edits a Markdown text: its marks and its blocks. */
 export function MarkdownEditor({
 	value,
-	editable = true,
-	focusRequested = false,
 	placeholder,
 	attributes,
 	className,
@@ -64,6 +61,8 @@ export function MarkdownEditor({
 	const extensions = useMemo(
 		() => [
 			...createMarkdownExtensions(),
+			FloatingMenus,
+			SlashCommand.configure({ groups: BLOCKS }),
 			// The selected text stays marked while the person types its link.
 			Selection,
 			...(placeholder ? [Placeholder.configure({ placeholder })] : []),
@@ -78,7 +77,6 @@ export function MarkdownEditor({
 		content: value ?? "",
 		contentType: "markdown",
 		extensions,
-		editable,
 		immediatelyRender: false,
 		// TipTap otherwise drops a document that a strict schema refuses.
 		onContentError: ({ error }) => {
@@ -118,28 +116,18 @@ export function MarkdownEditor({
 		});
 	}, [value, editor]);
 
-	// oxlint-disable-next-line effects/no-direct-effect -- TipTap creates the editor after the first render.
-	useEffect(() => {
-		if (editor && focusRequested) editor.commands.focus("end");
-	}, [editor, focusRequested]);
-
-	// oxlint-disable-next-line effects/no-direct-effect -- TipTap holds the editable state outside React.
-	useEffect(() => {
-		if (editor && editor.isEditable !== editable) editor.setEditable(editable);
-	}, [editor, editable]);
-
 	return (
 		<>
 			<EditorContent
 				editor={editor}
 				className={cn(MARKDOWN_CLASS, className)}
 			/>
-			{editor && editable ? (
+			{editor ? (
 				<>
 					<FormatBubbleMenu editor={editor} groups={TOOLBAR} />
 					<LinkBubbleMenu editor={editor} />
 					<TableBubbleMenu editor={editor} />
-					<SlashMenu editor={editor} groups={BLOCKS} />
+					<SlashMenu editor={editor} />
 				</>
 			) : null}
 		</>

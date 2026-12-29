@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogTitle } from "@geonosis/ui/dialog";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownEditor } from "../../src/components/markdown/markdown-editor";
 import { expectNoAxeViolations } from "../../src/testing/axe";
@@ -241,4 +242,21 @@ describe("the link at the caret", () => {
 
 		expect(onChange).toHaveBeenLastCalledWith("word");
 	});
+});
+
+it("leaves nothing behind when it closes with a menu open", async () => {
+	const user = userEvent.setup();
+	const { unmount } = render(
+		<StrictMode>
+			<MarkdownEditor value="word" attributes={{ "aria-label": "Text" }} />
+		</StrictMode>,
+	);
+	await user.click(await screen.findByRole("textbox", { name: "Text" }));
+	await user.keyboard("{Control>}a{/Control}");
+	await screen.findByRole("toolbar", { name: "Format" });
+
+	unmount();
+
+	expect(document.body).toHaveTextContent(/^$/);
+	expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
 });
