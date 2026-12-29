@@ -174,11 +174,18 @@ describe("the keys", () => {
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(palette).not.toBeInTheDocument());
 		expect(router.state.location.pathname).toBe("/issues/1");
+		expect(document.body).toHaveFocus();
 
 		await user.keyboard("{Escape}");
 		await waitFor(async () => expect(await row(1)).toHaveFocus());
 		await user.keyboard("j");
 		expect(await row(2)).toHaveFocus();
+
+		await user.keyboard("{Enter}");
+		await screen.findByRole("heading", { name: "Issue 2" });
+		await openCommandPalette(user);
+		await user.keyboard("issues{Enter}");
+		await waitFor(async () => expect(await row(2)).toHaveFocus());
 	});
 
 	it("go from an issue to the list, also through the palette", async () => {
