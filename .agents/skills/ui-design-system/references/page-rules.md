@@ -1,0 +1,28 @@
+# What a page looks like
+
+Look at the page to check each rule.
+
+## Order of attention
+
+1. **The task comes first.** The sidebar and the top bar are quieter than the content: secondary text, small icons, no accent.
+2. **A person feels the structure and does not see it.** Separate with space or a faint fill first. Use a line only between areas, never between the rows of a list. A table, a phone row and a row in a card keep the lines of the shared component. Put no box inside a box.
+3. **Every page has the same frame.** The top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
+4. **One main action.** A page has one filled button at most.
+
+## Color
+
+5. **The accent has three uses:** the main button, what waits for the person, and what is new. Links, numbers, headings and the selected tab never have it.
+6. **Red means refused or failed,** always beside an icon or a word. Every other state is gray, except what rule 5 names.
+
+## Lists and text
+
+7. **Things of one kind are a list, not cards.** Each has one line: state, name, a short reason, who, when. A group has a name and a count.
+8. **Four text sizes at most:** page title, section title, text, small text. Weight and gray make the rest of the difference. A key figure is the one exception.
+9. **A text to read is 700 px wide at most.** A list uses the full width.
+10. **Say it once.** No line repeats the title, and no text explains a control that is clear without it.
+
+## Use
+
+11. **The keyboard can do it all.** `J` and `K` move in a list, `Enter` opens, `Esc` goes back, and `Cmd K` finds a page or runs a command.
+12. **On a phone,** a row takes two lines, the main action stays at the bottom within reach, and a finger gets 44 px.
+13. **Empty and loading keep the frame.** An empty list says so in one line, with the `section` variant of `EmptyState`. A page that holds only that list uses the default one. A loading page shows the same layout, and does not jump when the data arrives.

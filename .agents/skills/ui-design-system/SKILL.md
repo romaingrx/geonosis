@@ -9,13 +9,15 @@ Read `packages/ui/AGENTS.md` before adding a shared component.
 Use existing Base UI primitives and semantic tokens.
 Search shared components and the current feature before creating a visual primitive.
 
+## Pages
+
+Read [the page rules](references/page-rules.md) before building or changing a page.
+They say where the accent and red may appear, and how a list, a phone page and an empty page look.
+
 ## Structure and presentation
 
-Keep primitives in `ui`, reusable composites in `components`, and page layouts in `patterns`.
-A lower tier must not import a higher tier.
 Keep API calls, application routes, and entity permission decisions outside UI.
 Use variants and slots rather than several unrelated boolean props.
-Use the shared icon catalog rather than importing an icon package directly.
 
 ## Values and copy
 
@@ -23,7 +25,20 @@ Use `@geonosis/ui/value` for scalar values and `<NoValue />` for missing display
 Do not render an empty string, a fake zero, or a custom dash as a missing value.
 Read [value primitives](references/value-primitives.md) before adding another icon/value wrapper.
 Use one localized enum metadata map for repeated status or category presentation.
-Use semantic lifecycle/status tokens rather than arbitrary per-feature colors.
+
+## Color and shape
+
+`packages/ui/src/styles/brand.css` holds every raw color, size and font, one line per color with its light and its dark value.
+`theme.css` maps those values to the roles that components use.
+To change the identity, change only `brand.css`. The tests in `packages/ui/tests/styles/` check the contrast.
+
+- `primary` is the accent, for a text or a dot that rule 5 of the page rules allows. `primary-fill` is the fill of the main button, with `primary-fill-foreground` on it.
+- `accent` is the fill of a hovered or selected row, not the accent color. On a `well` or `muted` fill, a hover is `track`.
+- `icon-muted` is for a quiet icon, never for a text.
+- Done is a gray check. There is no success or warning color: add one when a screen needs it.
+- Checkboxes, switches and selected dates use the text color.
+- `shadow-float` is for floating windows only. Everything else has a border.
+- An icon is 16 px. A list row is `h-row`, which grows on a phone.
 
 ## States
 

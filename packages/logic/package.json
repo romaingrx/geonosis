@@ -1,0 +1,44 @@
+{
+	"name": "@geonosis/logic",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./clients": "./src/clients/index.ts",
+		"./errors": "./src/errors/index.ts",
+		"./events": "./src/events/index.ts",
+		"./forms": "./src/forms/index.ts",
+		"./issues": "./src/issues/index.ts",
+		"./mutations": "./src/mutations/index.ts",
+		"./testing": "./src/testing/index.ts"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@geonosis/api": "workspace:*",
+		"@geonosis/i18n": "workspace:*",
+		"@lingui/core": "catalog:"
+	},
+	"peerDependencies": {
+		"@tanstack/react-query": "catalog:",
+		"react-hook-form": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@tanstack/react-query": "catalog:",
+		"@types/react": "catalog:",
+		"react": "catalog:",
+		"react-hook-form": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	}
+}

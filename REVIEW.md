@@ -15,9 +15,11 @@ good work that a person must check again by hand. Look for those first.
 
 1. Does it do what the issue asks, and nothing more?
 2. Is there a smaller change with the same result?
-3. Is each part in the crate and module that owns it?
-4. Can a wrong state still be written, or an error be hidden?
-5. Would the tests fail if the code were wrong?
+3. Is each part in the crate and module that owns it, with one reason to change?
+4. Is a rule written twice, or does a trait, type parameter or option serve only
+   one case? A named function with one caller is fine.
+5. Can a wrong state still be written, or an error be hidden?
+6. Would the tests fail if the code were wrong?
 
 ## Look closely at
 

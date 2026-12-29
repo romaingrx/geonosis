@@ -1,0 +1,33 @@
+name: Pull request title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The rules of main ask for a check with this name.
+  title:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      # A squash merge makes the title the commit message, which the commit-msg hook never sees.
+      - name: Refuse a title that is not a conventional commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+          pattern="^($types)(\([a-z0-9/-]+\))?!?: [^ ]"
+          if [[ ! $TITLE =~ $pattern ]]; then
+            echo "::error::Write the title as 'type: text' or 'type(scope): text'. Types: ${types//|/, }."
+            exit 1
+          fi

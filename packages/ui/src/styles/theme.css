@@ -1,0 +1,170 @@
+/*
+ * The roles that the components use, each one a value of brand.css. The
+ * names follow shadcn/ui: `accent` is the fill of a hovered or selected row,
+ * and `primary` is the accent of the brand.
+ */
+@theme inline {
+	/* No color or shadow of Tailwind, only the roles below. */
+	--color-*: initial;
+	--shadow-*: initial;
+	--inset-shadow-*: initial;
+	--drop-shadow-*: initial;
+	--text-shadow-*: initial;
+
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-fill: var(--primary-fill);
+	--color-primary-fill-foreground: var(--primary-fill-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-icon-muted: var(--icon-muted);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-divider: var(--divider);
+	--color-well: var(--well);
+	--color-control: var(--control);
+	--color-track: var(--track);
+	--color-ring: var(--ring);
+	--color-scrim: var(--scrim);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+
+	/* `h-row` is the height of a row in a list. */
+	--spacing-row: var(--brand-row);
+
+	--shadow-float: var(--brand-shadow-float);
+
+	--radius-*: initial;
+	--radius-sm: calc(var(--brand-radius-control) - 2px);
+	--radius-md: var(--brand-radius-control);
+	--radius-lg: var(--brand-radius-inset);
+	--radius-xl: var(--brand-radius-window);
+}
+
+@theme {
+	/* The two curves. Never bouncy: no spring or overshoot
+	 * curve may join them. `ease-out` moves an element that enters or
+	 * leaves; `ease-standard` moves an element that stays on screen. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+	--ease-in: initial;
+	--ease-in-out: initial;
+
+	/* A transition without a duration or an ease class is a color or
+	 * opacity change: the micro step on the enter curve. */
+	--default-transition-duration: var(--duration-micro);
+	--default-transition-timing-function: var(--ease-out);
+
+	/* 16 px, the size of a field on a phone, stays from Tailwind */
+	--text-sm: var(--brand-size-body);
+	--text-sm--line-height: var(--brand-leading-body);
+	--text-xs: var(--brand-size-caption);
+	--text-xs--line-height: var(--brand-leading-caption);
+	--text-title: var(--brand-size-title);
+	--text-title--line-height: var(--brand-leading-title);
+	--text-page: var(--brand-size-page);
+	--text-page--line-height: var(--brand-leading-page);
+	--text-page--letter-spacing: var(--brand-tracking-page);
+	--text-figure: var(--brand-size-figure);
+	--text-figure--line-height: var(--brand-leading-figure);
+	--text-figure--letter-spacing: var(--brand-tracking-figure);
+	--font-weight-semibold: var(--brand-weight-strong);
+
+	--font-sans: var(--brand-font-sans);
+	--font-mono: var(--brand-font-mono);
+}
+
+@layer base {
+	/* `light-dark()` in brand.css follows the color scheme. */
+	:root {
+		color-scheme: light;
+	}
+	.dark {
+		color-scheme: dark;
+	}
+
+	/* The same elements as in brand.css, for the same reason. */
+	:root,
+	.dark,
+	.scheme-light,
+	.scheme-dark {
+		--background: var(--brand-background);
+		--foreground: var(--brand-text);
+		--card: var(--brand-surface);
+		--card-foreground: var(--brand-text);
+		/* The surface under a table. A pinned cell paints it to cover the
+		 * cells that scroll under it. `Card` sets its own. */
+		--table-surface: var(--background);
+		--popover: var(--brand-surface);
+		--popover-foreground: var(--brand-text);
+		--primary: var(--brand-accent);
+		--primary-fill: var(--brand-accent-fill);
+		--primary-fill-foreground: var(--brand-on-accent-fill);
+		--secondary: var(--brand-hover);
+		--secondary-foreground: var(--brand-text);
+		--destructive: var(--brand-danger);
+		--destructive-foreground: var(--brand-on-danger);
+		--muted: var(--brand-hover);
+		--muted-foreground: var(--brand-text-secondary);
+		--icon-muted: var(--brand-icon-muted);
+		--accent: var(--brand-hover);
+		--accent-foreground: var(--brand-text);
+		--border: var(--brand-border);
+		--input: var(--brand-border);
+		/* The line between two rows, and the fill of a box in a surface */
+		--divider: var(--brand-border-subtle);
+		--well: var(--brand-surface-subtle);
+		--control: var(--brand-text-tertiary);
+		--track: var(--brand-track);
+		--ring: var(--brand-text-tertiary);
+		--scrim: var(--brand-scrim);
+		--scrim-subtle: var(--brand-scrim-subtle);
+		--sidebar: var(--brand-background);
+		--sidebar-foreground: var(--brand-text);
+		--sidebar-accent: var(--brand-track);
+		--sidebar-accent-foreground: var(--brand-text);
+		--sidebar-border: var(--brand-border);
+		--sidebar-ring: var(--brand-text-tertiary);
+	}
+}
+
+@utility opacity-disabled {
+	opacity: var(--brand-disabled-opacity);
+}
+
+/* Outside a layer, so it wins over the grays of the typography plugin. */
+.prose {
+	--tw-prose-body: var(--foreground);
+	--tw-prose-headings: var(--foreground);
+	--tw-prose-lead: var(--muted-foreground);
+	--tw-prose-links: var(--foreground);
+	--tw-prose-bold: var(--foreground);
+	--tw-prose-counters: var(--muted-foreground);
+	--tw-prose-bullets: var(--control);
+	--tw-prose-hr: var(--border);
+	--tw-prose-quotes: var(--foreground);
+	--tw-prose-quote-borders: var(--border);
+	--tw-prose-captions: var(--muted-foreground);
+	--tw-prose-kbd: var(--foreground);
+	--tw-prose-kbd-shadows: var(--border);
+	--tw-prose-code: var(--foreground);
+	--tw-prose-pre-code: var(--foreground);
+	--tw-prose-pre-bg: var(--well);
+	--tw-prose-th-borders: var(--border);
+	--tw-prose-td-borders: var(--divider);
+}

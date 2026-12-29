@@ -1,0 +1,4 @@
+config:
+  aws:region: eu-north-1
+  aws:allowedAccountIds: ["<your account id>"]
+  geonosis-bootstrap:stateBucket: <a name that nobody else uses>

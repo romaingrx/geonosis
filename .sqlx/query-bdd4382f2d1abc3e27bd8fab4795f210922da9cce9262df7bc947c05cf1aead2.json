@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\n        on conflict do nothing\n        returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int4",
+        {
+          "Custom": {
+            "name": "job",
+            "kind": {
+              "Enum": [
+                "plan",
+                "write_checks",
+                "try_checks",
+                "try_access",
+                "build",
+                "check",
+                "judge",
+                "review",
+                "combine",
+                "land",
+                "live_check"
+              ]
+            }
+          }
+        },
+        "Jsonb",
+        {
+          "Custom": {
+            "name": "place",
+            "kind": {
+              "Enum": [
+                "pod",
+                "local",
+                "core"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "purpose",
+            "kind": {
+              "Enum": [
+                "change",
+                "revert",
+                "publish"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bdd4382f2d1abc3e27bd8fab4795f210922da9cce9262df7bc947c05cf1aead2"
+}

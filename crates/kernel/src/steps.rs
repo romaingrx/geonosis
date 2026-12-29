@@ -1,0 +1,70 @@
+use alloc::collections::BTreeMap;
+
+use crate::{
+    gates::{Gap, Main, Unapproved},
+    ids::RunId,
+    issues::IssueState,
+    runs::{Job, Moment, Outcome},
+};
+
+mod claim;
+mod decide;
+mod tend;
+
+pub use self::{
+    claim::{NotClaimed, can_be_dropped, claim},
+    decide::{FAILURE_LIMIT, RETURN_LIMIT, next_step},
+};
+
+/// What core sees outside at this moment. When it cannot look, it takes no step.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct World {
+    pub now: Moment,
+    pub main: Main,
+    /// Runs that left a trace: a pod that exists, or a landing that the code host knows. The
+    /// name of a pod and of a landing comes from the id of its run.
+    pub seen: BTreeMap<RunId, Seen>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Seen {
+    Running,
+    Finished(Outcome),
+}
+
+/// The one thing that core does next for an issue. When core stops in the middle of
+/// it, the same step comes out again.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Step {
+    Wait,
+    /// Saves a new run. Nothing starts outside yet.
+    Start(Job),
+    /// Starts the run outside.
+    Launch(RunId),
+    MarkStarted(RunId),
+    End(RunId, Outcome),
+    /// Deletes the pod of a run that has ended.
+    Remove(RunId),
+    Ask(Question),
+    Advance(IssueState),
+    /// Begins the next attempt.
+    Back {
+        to: IssueState,
+        blame: Blame,
+    },
+}
+
+/// Whether the builder made the mistake that sends an issue back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Blame {
+    /// Counts for the limit on failures.
+    Build,
+    Nobody,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Question {
+    Approve(Unapproved),
+    /// Something that the factory cannot solve alone.
+    Help(Gap),
+}

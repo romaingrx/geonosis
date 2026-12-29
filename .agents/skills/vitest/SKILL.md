@@ -36,8 +36,8 @@ An unhandled request must fail the test instead of reaching an external service.
 
 ## Async behavior
 
-Create a fresh QueryClient for each test.
-Use the shared test client helper to preserve relevant production defaults.
+Create a fresh client for each test with `createTestQueryClient` from `@geonosis/logic/testing`. It never retries,
+so test the retry rule with the client of the app.
 Wait for visible results after mutations. Success callbacks and React rendering can occur in different cycles.
 Clean up rendered trees, clients, handlers, tokens, timers, and browser storage that the test changes.
 Do not increase timeouts to conceal an unresolved request or incorrect query key.

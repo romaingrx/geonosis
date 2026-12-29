@@ -5,7 +5,6 @@ description: Builds create and edit forms with generated schemas, shared fields,
 
 # Forms
 
-Use the `issues` feature in `apps/web` as the reference.
 Reuse shared fields from `@geonosis/ui/forms`.
 Keep requests and wire-derived schemas in logic.
 
@@ -31,7 +30,7 @@ Do not duplicate one enum's labels in its table, filter, and form.
 
 Use TanStack Query mutation state.
 Disable duplicate submission while pending and show meaningful progress.
-Map validation errors through `applyValidationErrorsToForm`.
+Map an error code to its field through `applyErrorToForm`.
 Show a form-wide error when the error is not a field validation error.
 Use the saved server response when updating local defaults or cache data.
 Invalidate the relevant query prefix after a successful write.

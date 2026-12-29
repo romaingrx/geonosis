@@ -1,0 +1,14 @@
+config:
+  aws:region: eu-north-1
+  aws:allowedAccountIds: ["<your account id>"]
+  github:owner: <owner of the repository>
+  geonosis-cloud:availabilityZone: eu-north-1a
+  geonosis-cloud:image: <the ami id of Ubuntu for this region and processor>
+  geonosis-cloud:instanceType: r8g.4xlarge
+  geonosis-cloud:systemDiskGb: 200
+  geonosis-cloud:dataDiskGb: 50
+  geonosis-cloud:backupBucket: <a name that nobody else uses>
+  geonosis-cloud:backupRetentionDays: 30
+  geonosis-cloud:alertEmail: <who hears that the server is down>
+  geonosis-cloud:repository: geonosis
+  geonosis-cloud:rulesetId: <the id of the ruleset that exists>

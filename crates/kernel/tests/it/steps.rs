@@ -1,0 +1,643 @@
+use std::collections::BTreeSet;
+
+use kernel::{
+    approvals::{Answer, Answered},
+    gates::{Approval, Gap, Unapproved},
+    ids::{PersonId, RunId},
+    issues::{Builder, IssueState},
+    repos::Change,
+    runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
+    steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
+};
+
+use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version, yes};
+
+const fn is_back(step: &Step) -> bool {
+    matches!(step, Step::Back { .. })
+}
+
+const fn is_help(step: &Step) -> bool {
+    matches!(step, Step::Ask(Question::Help(_)))
+}
+
+const fn is_check(job: &Job) -> bool {
+    matches!(job, Job::Check { .. })
+}
+
+fn is_landing(job: &Job, purpose: Purpose) -> bool {
+    matches!(job, Job::Land(landing) if landing.purpose == purpose)
+}
+
+fn closed(factory: &mut Factory) {
+    factory.run_until(|step| *step == Step::Advance(IssueState::Closed));
+    let last = factory.next();
+    factory.carry_out(last);
+    factory.world.seen.clear();
+    assert_eq!(factory.next(), Step::Wait);
+}
+
+/// A landing is saved, and nobody sent it yet.
+fn with_saved_landing() -> Factory {
+    let mut factory = Factory::new(&["poggle"]);
+    let landing = factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    factory.carry_out(landing);
+    factory
+}
+
+#[test]
+fn an_issue_goes_from_plan_to_closed() {
+    let mut factory = Factory::new(&["poggle"]);
+    closed(&mut factory);
+
+    let landed: Vec<_> = factory
+        .landings()
+        .iter()
+        .map(|landing| landing.purpose)
+        .collect();
+    assert_eq!(landed, [Purpose::Change, Purpose::Publish]);
+    assert!(matches!(
+        factory.asked[..],
+        [Question::Approve(Unapproved {
+            approval: Approval::Merge,
+            ..
+        })]
+    ));
+}
+
+#[test]
+fn nothing_starts_twice_when_core_stops_after_any_step() {
+    let mut factory = Factory::new(&["poggle"]);
+    for _ in 0..500_u16 {
+        let step = factory.next();
+        assert_eq!(factory.next(), step);
+        if factory.issue.state == IssueState::Closed {
+            break;
+        }
+        // Core started the run and stopped before it saved anything.
+        if let Step::Launch(id) = step {
+            factory.carry_out(step);
+            assert_eq!(factory.next(), Step::MarkStarted(id));
+        } else {
+            factory.carry_out(step);
+        }
+    }
+    assert_eq!(factory.issue.state, IssueState::Closed);
+    assert_eq!(factory.launched.len(), factory.issue.runs.len());
+}
+
+#[test]
+fn several_repos_land_in_order_and_each_is_checked_on_the_newest_main() {
+    let mut factory = Factory::new(&["api", "web"]);
+    closed(&mut factory);
+    let changes: Vec<_> = factory
+        .landings()
+        .into_iter()
+        .filter(|landing| landing.purpose == Purpose::Change)
+        .collect();
+    let repos: Vec<_> = changes.iter().map(|landing| landing.repo.clone()).collect();
+    assert_eq!(repos, [repo("api"), repo("web")]);
+    let proofs: BTreeSet<_> = changes.iter().map(|landing| landing.proof).collect();
+    assert_eq!(proofs.len(), 2);
+}
+
+#[test]
+fn a_change_is_checked_again_when_main_moved() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.move_main(repo("poggle"));
+    let moved = factory.world.main.commits.clone();
+    closed(&mut factory);
+    let landing = factory.landings().remove(0);
+    assert_eq!(moved.get(&landing.repo), Some(&landing.base));
+    assert_eq!(factory.asked.len(), 1, "a clean combine needs no new yes");
+}
+
+#[test]
+fn a_landing_is_not_sent_when_main_moved_after_it_was_saved() {
+    let mut factory = with_saved_landing();
+    factory.move_main(repo("poggle"));
+    assert!(matches!(factory.next(), Step::End(_, Outcome::Stopped)));
+}
+
+#[test]
+fn a_yes_that_is_taken_back_stops_a_merge_that_nobody_sent_yet() {
+    let takes_back: [fn(&mut Factory); 5] = [
+        |factory| {
+            let goal = factory.issue.goal.as_mut().expect("it has a goal");
+            goal.answers.clear();
+        },
+        |factory| {
+            for answered in &mut factory.issue.merge_answers {
+                answered.answer = Answer::No;
+            }
+        },
+        |factory| factory.issue.map.answers.clear(),
+        |factory| factory.issue.covers = BTreeSet::from([criterion("sums", 2)]),
+        |factory| factory.issue.owner = PersonId::new(3),
+    ];
+    for take_back in takes_back {
+        let mut factory = with_saved_landing();
+        factory.issue.paused = true;
+        assert_eq!(factory.next(), Step::Wait);
+        take_back(&mut factory);
+        factory.issue.paused = false;
+        assert!(matches!(factory.next(), Step::End(_, Outcome::Stopped)));
+    }
+}
+
+#[test]
+fn a_landing_waits_while_nobody_knows_where_main_is() {
+    let mut factory = with_saved_landing();
+    factory.world.main.commits.clear();
+    assert_eq!(factory.next(), Step::Wait);
+}
+
+#[test]
+fn a_failed_review_goes_back_while_the_check_still_runs() {
+    let is_review = |job: &Job| matches!(job, Job::Review { .. });
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| *step == Step::Advance(IssueState::Prove));
+    factory.issue.state = IssueState::Prove;
+    factory.run_until(|step| *step == Step::Wait);
+    let review = factory.issue.runs.iter().find(|run| is_review(&run.job));
+    let id = review.unwrap().id;
+    let failed = Seen::Finished(Outcome::Failed);
+    factory.world.seen.insert(id, failed);
+    let started = factory.launched.len();
+    factory.run_until(is_back);
+    assert_eq!(factory.launched.len(), started);
+}
+
+#[test]
+fn nothing_goes_back_while_the_change_is_on_main() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    factory.surprises.push((is_check, Outcome::Failed));
+    let step = factory.run_until(|step| is_help(step) || is_back(step));
+    let Step::Ask(Question::Help(Gap::Failed(check))) = step else {
+        panic!("{step:?}");
+    };
+    assert!(!can_be_dropped(&factory.issue));
+
+    factory.issue.retried.insert(check);
+    closed(&mut factory);
+    assert_eq!(factory.issue.attempt, 1);
+}
+
+#[test]
+fn a_change_in_the_parts_of_two_people_needs_both_to_merge() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.issue.map.planned = None;
+    factory.issue.map.answers.clear();
+    let step = factory.run_until(|step| matches!(step, Step::Ask(_)));
+    assert!(matches!(
+        step,
+        Step::Ask(Question::Approve(Unapproved { approval: Approval::Merge, owners, .. }))
+            if owners == BTreeSet::from([ADA, BOB])
+    ));
+}
+
+#[test]
+fn weak_checks_are_written_again() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| matches!(job, Job::TryChecks { .. }), Outcome::Failed));
+    closed(&mut factory);
+    let written = factory
+        .launched
+        .iter()
+        .filter(|job| matches!(job, Job::WriteChecks { .. }))
+        .count();
+    assert_eq!((written, factory.issue.failures), (2, 0));
+}
+
+#[test]
+fn a_part_comes_out_while_paused_even_when_main_moves() {
+    let is_revert = |step: &Step| {
+        matches!(
+            step,
+            Step::Start(Job::Combine {
+                intent: Intent::Revert { .. },
+                ..
+            })
+        )
+    };
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    factory.surprises.push((is_check, Outcome::Failed));
+    let revert = factory.run_until(is_revert);
+    factory.carry_out(revert);
+    factory.issue.paused = true;
+    factory.move_main(repo("web"));
+    factory.run_until(is_revert);
+}
+
+#[test]
+fn a_landing_that_github_knows_is_never_given_up() {
+    let mut factory = Factory::new(&["poggle"]);
+    while factory.landings().is_empty() {
+        let step = factory.next();
+        factory.carry_out(step);
+    }
+    let started = factory.next();
+    factory.carry_out(started);
+    factory.world.now = Moment(5000);
+    factory.issue.undecided = true;
+    assert!(!can_be_dropped(&factory.issue));
+    let removed = factory.run_until(|step| !matches!(step, Step::Remove(_)));
+    assert_eq!(removed, Step::Wait);
+}
+
+#[test]
+fn a_red_live_check_takes_the_change_out_even_when_paused() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    factory.issue.paused = true;
+    factory.run_until(|step| {
+        // Nothing is left but to wait for the pause to end.
+        *step == Step::Wait
+    });
+    while factory.landings().len() < 4 {
+        let step = factory.next();
+        factory.carry_out(step);
+    }
+    let live_check = factory
+        .issue
+        .runs
+        .iter()
+        .find(|run| run.job == Job::LiveCheck)
+        .map(|run| run.id);
+    let reverts: Vec<_> = factory
+        .landings()
+        .into_iter()
+        .filter(|landing| landing.purpose == Purpose::Revert)
+        .map(|landing| (landing.repo, Some(landing.proof)))
+        .collect();
+    assert_eq!(
+        reverts,
+        [(repo("web"), live_check), (repo("api"), live_check)]
+    );
+
+    factory.issue.paused = false;
+    assert_eq!(
+        factory.run_until(is_back),
+        Step::Back {
+            to: IssueState::Build,
+            blame: Blame::Build
+        }
+    );
+    closed(&mut factory);
+}
+
+#[test]
+fn a_part_that_landed_comes_out_when_the_rest_fails() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.run_until(is_back);
+    let landed: Vec<_> = factory
+        .landings()
+        .into_iter()
+        .map(|landing| (landing.purpose, landing.repo))
+        .collect();
+    assert_eq!(
+        landed,
+        [
+            (Purpose::Change, repo("api")),
+            (Purpose::Revert, repo("api"))
+        ]
+    );
+}
+
+#[test]
+fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (is_check, Outcome::Failed),
+        (|job| matches!(job, Job::Judge { .. }), Outcome::WrongCheck),
+    ];
+    let back = factory.run_until(is_back);
+    assert_eq!(
+        back,
+        Step::Back {
+            to: IssueState::Plan,
+            blame: Blame::Nobody
+        }
+    );
+    closed(&mut factory);
+    assert_eq!(factory.issue.failures, 0);
+}
+
+#[test]
+fn a_third_failed_build_asks_a_person() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_check, Outcome::Failed); 3];
+    let step = factory.run_until(is_help);
+    assert_eq!(step, Step::Ask(Question::Help(Gap::TooManyAttempts)));
+    assert_eq!(factory.issue.failures, 2);
+
+    factory.issue.failures = 0;
+    factory.issue.returns = 0;
+    closed(&mut factory);
+}
+
+#[test]
+fn a_conflict_builds_again_without_blame() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.move_main(repo("poggle"));
+    factory
+        .surprises
+        .push((|job| matches!(job, Job::Combine { .. }), Outcome::Failed));
+    assert_eq!(
+        factory.run_until(is_back),
+        Step::Back {
+            to: IssueState::Build,
+            blame: Blame::Nobody
+        }
+    );
+}
+
+#[test]
+fn a_no_sends_the_change_back_and_is_not_asked_again() {
+    let mut factory = Factory::new(&["poggle"]);
+    let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
+    factory.carry_out(question);
+    factory
+        .issue
+        .merge_answers
+        .iter_mut()
+        .for_each(|answered| answered.answer = Answer::No);
+    assert_eq!(
+        factory.run_until(|step| !matches!(step, Step::Remove(_))),
+        Step::Back {
+            to: IssueState::Build,
+            blame: Blame::Nobody
+        }
+    );
+}
+
+#[test]
+fn on_hold_only_live_checks_and_reverts_start() {
+    let landing = |purpose| {
+        Job::Land(Landing {
+            purpose,
+            repo: repo("poggle"),
+            base: commit(1),
+            head: commit(2),
+            proof: RunId::new(1),
+        })
+    };
+    let combine = |intent| Job::Combine {
+        intent,
+        base: [(repo("poggle"), commit(1))].into(),
+    };
+    let because = RunId::new(9);
+    let start = |job: Job| {
+        let mut factory = Factory::new(&["poggle"]);
+        factory.save(job);
+        factory.issue.paused = true;
+        factory.next()
+    };
+    let launched = Step::Launch(RunId::new(1));
+    for job in [Job::LiveCheck, combine(Intent::Revert { because })] {
+        assert_eq!(start(job), launched);
+    }
+    assert!(landing(Purpose::Revert).runs_while_held());
+    let change = Change {
+        base: [(repo("poggle"), commit(1))].into(),
+        head: [(repo("poggle"), commit(2))].into(),
+    };
+    for job in [
+        Job::Plan,
+        Job::WriteChecks {
+            interface: None,
+            covers: BTreeSet::from([criterion("sums", 1)]),
+        },
+        Job::TryChecks { checks: commit(3) },
+        Job::TryAccess,
+        Job::Build {
+            base: change.base.clone(),
+        },
+        Job::Check {
+            change: change.clone(),
+            checks: commit(3),
+        },
+        Job::Judge {
+            check: RunId::new(9),
+        },
+        Job::Review { change },
+        combine(Intent::Change),
+        combine(Intent::Publish),
+        landing(Purpose::Change),
+        landing(Purpose::Publish),
+    ] {
+        assert_eq!(start(job), Step::Wait);
+    }
+    let mut paused = Factory::new(&["poggle"]);
+    paused.issue.paused = true;
+    assert_eq!(paused.next(), Step::Wait);
+}
+
+#[test]
+fn a_run_ends_when_its_pod_is_gone_late_or_makes_no_sense() {
+    let end_after = |change: fn(&mut Factory)| {
+        let mut factory = Factory::new(&["poggle"]);
+        factory.run_until(|step| *step == Step::Wait);
+        change(&mut factory);
+        factory.next()
+    };
+    let id = RunId::new(1);
+    assert_eq!(
+        end_after(|factory| factory.world.seen.clear()),
+        Step::End(id, Outcome::Broken(Cause::Lost))
+    );
+    assert_eq!(
+        end_after(|factory| factory.world.now = Moment(1000)),
+        Step::End(id, Outcome::Broken(Cause::TimedOut))
+    );
+    assert_eq!(
+        end_after(|factory| {
+            let nonsense = Outcome::Passed(Output::Checks(commit(3)));
+            factory
+                .world
+                .seen
+                .insert(RunId::new(1), Seen::Finished(nonsense));
+        }),
+        Step::End(id, Outcome::Broken(Cause::Unusable))
+    );
+}
+
+#[test]
+fn a_new_meaning_stops_the_build_before_it_plans_again() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Plan);
+    factory.issue.state = IssueState::Build;
+    factory.run_until(|step| *step == Step::Wait);
+    factory.issue.covers = BTreeSet::from([criterion("sums", 2)]);
+    let end = factory.next();
+    assert!(matches!(end, Step::End(_, Outcome::Stopped)), "{end:?}");
+    factory.carry_out(end);
+    assert_eq!(
+        factory.run_until(is_back),
+        Step::Back {
+            to: IssueState::Plan,
+            blame: Blame::Nobody
+        }
+    );
+    closed(&mut factory);
+}
+
+#[test]
+fn one_person_claims_a_build_and_loses_it_when_they_go_silent() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.issue.builder = Builder::Claim;
+    assert_eq!(
+        claim(&factory.issue, &factory.world.main),
+        Err(NotClaimed::NotReady)
+    );
+    let mut factory = factory.at_open_gate(IssueState::Plan);
+    factory.issue.state = IssueState::Build;
+    assert_eq!(
+        factory.run_until(|step| !matches!(step, Step::Remove(_))),
+        Step::Wait
+    );
+
+    let job = claim(&factory.issue, &factory.world.main).unwrap();
+    factory.save(job);
+    let run = factory.issue.runs.last_mut().unwrap();
+    run.place = Place::Local(ADA);
+    run.status = Status::Started;
+    let run = run.clone();
+    assert_eq!(
+        claim(&factory.issue, &factory.world.main),
+        Err(NotClaimed::Taken)
+    );
+    assert_eq!(factory.next(), Step::Wait);
+
+    factory.world.now = run.expires_at;
+    assert_eq!(
+        factory.next(),
+        Step::End(run.id, Outcome::Broken(Cause::TimedOut))
+    );
+    let step = factory.next();
+    factory.carry_out(step);
+    claim(&factory.issue, &factory.world.main).unwrap();
+
+    factory.issue.paused = true;
+    assert_eq!(
+        claim(&factory.issue, &factory.world.main),
+        Err(NotClaimed::OnHold)
+    );
+}
+
+#[test]
+fn a_dropped_issue_stops_its_runs() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| *step == Step::Wait);
+    assert!(can_be_dropped(&factory.issue));
+    factory.issue.state = IssueState::Closed;
+    let id = RunId::new(1);
+    assert_eq!(factory.next(), Step::End(id, Outcome::Stopped));
+    let step = factory.next();
+    factory.carry_out(step);
+    assert_eq!(factory.next(), Step::Remove(id));
+}
+
+#[test]
+fn nothing_lands_for_a_goal_that_its_owner_refused() {
+    for state in [IssueState::Plan, IssueState::Build, IssueState::Prove] {
+        let mut factory = Factory::new(&["poggle"]).at_open_gate(state);
+        let goal = factory.issue.goal.as_mut().unwrap();
+        goal.answers.push(Answered {
+            answer: Answer::No,
+            ..yes(ADA, version("goal"))
+        });
+        factory.run_until(|step| *step == Step::Wait);
+        assert_eq!(factory.issue.state, state);
+    }
+}
+
+#[test]
+fn a_new_goal_needs_a_new_yes_and_a_new_interface_needs_new_checks() {
+    let wrote = |factory: &Factory| {
+        let is_writing = |job: &&Job| matches!(job, Job::WriteChecks { .. });
+        factory.launched.iter().filter(is_writing).count()
+    };
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.issue.goal.as_mut().unwrap().version = version("one more criterion");
+    closed(&mut factory);
+    assert_eq!(wrote(&factory), 1);
+    assert!(factory.asked.iter().any(|question| matches!(
+        question,
+        Question::Approve(Unapproved {
+            approval: Approval::Goal,
+            ..
+        })
+    )));
+
+    let mut changed = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    changed.issue.goal.as_mut().unwrap().interface = version("another interface");
+    closed(&mut changed);
+    assert_eq!(wrote(&changed), 2);
+}
+
+#[test]
+fn checks_that_were_never_tried_let_nothing_land() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Build);
+    let more = BTreeSet::from([criterion("sums", 1), criterion("folds", 1)]);
+    factory.issue.covers = more.clone();
+    factory.save(Job::WriteChecks {
+        covers: more,
+        interface: Some(version("interface")),
+    });
+    let late = factory.issue.runs.last_mut().unwrap();
+    late.status = Status::Ended(Outcome::Passed(Output::Checks(commit(77))));
+    assert_eq!(
+        factory.next(),
+        Step::Back {
+            to: IssueState::Plan,
+            blame: Blame::Nobody
+        }
+    );
+}
+
+#[test]
+fn a_revert_that_cannot_go_on_asks_a_person_even_when_paused() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.surprises.push((
+        |job| {
+            matches!(
+                job,
+                Job::Combine {
+                    intent: Intent::Revert { .. },
+                    ..
+                }
+            )
+        },
+        Outcome::Failed,
+    ));
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    factory.issue.paused = true;
+    let step = factory.run_until(|step| matches!(step, Step::Ask(_)));
+    assert!(matches!(step, Step::Ask(Question::Help(Gap::Failed(_)))));
+    factory.issue.undecided = true;
+    assert_eq!(factory.next(), Step::Wait);
+}
+
+#[test]
+fn nobody_approves_a_change_that_came_out_again() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    let asked = factory.asked.len();
+    factory.issue.owner = PersonId::new(3);
+    factory.run_until(is_back);
+    assert_eq!(factory.asked.len(), asked);
+}

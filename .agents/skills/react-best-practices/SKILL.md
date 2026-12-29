@@ -31,6 +31,14 @@ Use refs for transient values that do not drive rendering.
 Subscribe to the specific store value a component needs.
 Do not use memoization for a trivial primitive expression.
 
+## Elements and focus
+
+A component reads only its own element, through a ref.
+Do not search the page, for example with `document.querySelector`. The `dom/no-element-search` lint rule refuses it.
+A part gives its parent what it holds through a prop, a context or a typed handle, such as `usePanelDraft` in the table filters.
+An action that a key starts is a command of `@geonosis/ui/commands`. The component takes only `open` and `onOpenChange`.
+A search that no ref can replace carries a disable comment with its reason.
+
 ## Composition
 
 Prefer children and meaningful slots over many boolean configuration props.

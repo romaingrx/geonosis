@@ -1,0 +1,396 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Geonosis",
+    "description": "The API of the Geonosis server",
+    "license": {
+      "name": "AGPL-3.0-only",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/gateway/run": {
+      "post": {
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Say whether a run may call a model now. The gateway asks before each call.",
+        "operationId": "allow_model_call",
+        "parameters": [
+          {
+            "name": "geonosis-run",
+            "in": "header",
+            "description": "The run in the token",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It may"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "List the issues, from new to old.",
+        "operationId": "list_issues",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Create an issue. It starts in the state `plan`, and the caller owns it.",
+        "operationId": "create_issue",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIssue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{number}": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get one issue by its number.",
+        "operationId": "get_issue",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorBody": {
+        "type": "object",
+        "description": "The body of every error that the API returns.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "One sentence for a person."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "What went wrong. A code never changes its meaning.",
+        "enum": [
+          "invalid_request",
+          "invalid_title",
+          "invalid_product",
+          "unknown_path",
+          "method_not_allowed",
+          "issue_not_found",
+          "goal_not_found",
+          "decision_not_found",
+          "run_not_found",
+          "not_allowed",
+          "outdated",
+          "already_claimed",
+          "on_hold",
+          "not_ready",
+          "run_ended",
+          "internal"
+        ]
+      },
+      "Issue": {
+        "type": "object",
+        "required": [
+          "number",
+          "product",
+          "title",
+          "state",
+          "owner",
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal. None before it is planned, and for work that restores a\npromise.",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Identifies the issue. It never changes.",
+            "minimum": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The login of the person who answers its questions."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "state": {
+            "$ref": "#/components/schemas/IssueState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "IssueState": {
+        "type": "string",
+        "enum": [
+          "plan",
+          "build",
+          "prove",
+          "ship",
+          "closed"
+        ]
+      },
+      "NewIssue": {
+        "type": "object",
+        "required": [
+          "product",
+          "title"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "title": {
+            "type": "string",
+            "description": "One line of text. Spaces around it are dropped.",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "Page_Issue": {
+        "type": "object",
+        "description": "One part of a list.",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductName": {
+        "type": "string",
+        "description": "The permanent name of a product: small letters, digits and single hyphens.",
+        "maxLength": 60,
+        "minLength": 1,
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    }
+  }
+}

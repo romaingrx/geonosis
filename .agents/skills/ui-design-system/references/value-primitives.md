@@ -3,7 +3,7 @@
 Read the current exports under `packages/ui/src/value/`.
 They own consistent missing-value, typography, locale, and display behavior.
 
-Use the primitive for the value's meaning: boolean, date, duration, integer, float, money, email, phone, code, or prose.
+Use the primitive for the value's meaning: boolean, date, duration, integer, float, money, code, or prose.
 Do not format a numeric value as a string before passing it to a numeric primitive.
 Keep date-only values distinct from instants.
 Use the shared timezone provider and locale formatting where the primitive expects them.

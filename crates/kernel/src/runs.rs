@@ -1,0 +1,192 @@
+use core::time::Duration;
+
+use thiserror::Error;
+
+use crate::{
+    actors::Caller,
+    approvals::Version,
+    commits::CommitHash,
+    ids::{PersonId, RunId},
+    repos::{Change, Commits},
+};
+
+mod job;
+
+pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};
+
+/// Seconds since 1970. The caller reads the clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Moment(pub u64);
+
+impl Moment {
+    #[must_use]
+    pub const fn plus(self, time: Duration) -> Self {
+        Self(self.0.saturating_add(time.as_secs()))
+    }
+}
+
+/// One attempt at one step, done by a pod, a person's own machine or core.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Run {
+    pub id: RunId,
+    /// The attempt of the issue that this run belongs to. None for a check of the running
+    /// product that no issue asked for.
+    pub attempt: Option<u32>,
+    pub job: Job,
+    pub place: Place,
+    pub status: Status,
+    /// Every run has a time limit. A person's own machine moves it with each `geo` command.
+    pub expires_at: Moment,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Place {
+    Pod,
+    /// The machine of the person who claimed the issue.
+    Local(PersonId),
+    Core,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Status {
+    /// Saved, before anything happens outside.
+    Asked,
+    Started,
+    Ended(Outcome),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Outcome {
+    Passed(Output),
+    Failed,
+    /// The change is not at fault, the hidden checks are.
+    WrongCheck,
+    /// Nothing was learned about the change.
+    Broken(Cause),
+    /// The work is not wanted any more.
+    Stopped,
+}
+
+/// What a run that passed leaves behind.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Output {
+    Nothing,
+    /// The commit that holds the hidden checks.
+    Checks(CommitHash),
+    Built(Commits),
+    /// The map difference that was found in the code, if there is one.
+    Map(Option<Version>),
+    Landed(CommitHash),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Cause {
+    /// The pod or the machine went away.
+    Lost,
+    TimedOut,
+    /// The model or the code host refused to do it.
+    Refused,
+    /// It handed in something that this kind of run cannot find.
+    Unusable,
+}
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum NotAccepted {
+    #[error("this run has ended, so it can hand in nothing")]
+    Ended,
+    #[error("this is not a result of this kind of run")]
+    WrongResult,
+    #[error("this run belongs to somebody else")]
+    NotYours,
+}
+
+impl Run {
+    #[must_use]
+    pub const fn is_open(&self) -> bool {
+        matches!(self.status, Status::Asked | Status::Started)
+    }
+
+    /// What it left behind. None when it did not pass.
+    pub(crate) const fn output(&self) -> Option<&Output> {
+        if let Status::Ended(Outcome::Passed(output)) = &self.status {
+            Some(output)
+        } else {
+            None
+        }
+    }
+
+    /// The commit with the hidden checks that it wrote.
+    pub(crate) const fn checks(&self) -> Option<&CommitHash> {
+        if let Some(Output::Checks(checks)) = self.output() {
+            Some(checks)
+        } else {
+            None
+        }
+    }
+
+    /// The commits that it built or combined.
+    pub(crate) fn change(&self) -> Option<Change> {
+        let Output::Built(head) = self.output()? else {
+            return None;
+        };
+        match &self.job {
+            Job::Build { base } | Job::Combine { base, .. } => Some(Change {
+                base: base.clone(),
+                head: head.clone(),
+            }),
+            Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. }
+            | Job::TryAccess
+            | Job::Check { .. }
+            | Job::Judge { .. }
+            | Job::Review { .. }
+            | Job::Land(_)
+            | Job::LiveCheck => None,
+        }
+    }
+
+    /// Whether this caller may hand in this result now. A worker that lost its claim
+    /// has an ended run, so it can write nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over or belongs to somebody else, or could not
+    /// have found this.
+    pub fn hand_in(
+        &self,
+        caller: Caller,
+        now: Moment,
+        outcome: &Outcome,
+    ) -> Result<(), NotAccepted> {
+        let is_theirs = match (self.place, caller) {
+            (Place::Pod, Caller::Run(run)) => run == self.id,
+            (Place::Local(owner), Caller::Geo(person)) => {
+                person == owner && matches!(self.job, Job::Build { .. })
+            }
+            (Place::Pod | Place::Local(_) | Place::Core, _) => false,
+        };
+        if !is_theirs {
+            Err(NotAccepted::NotYours)
+        } else if self.expires_at <= now {
+            Err(NotAccepted::Ended)
+        } else {
+            self.accept(outcome)
+        }
+    }
+
+    /// Whether the run can end like this, for what core itself saw.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run has ended, or could not have found this.
+    pub fn accept(&self, outcome: &Outcome) -> Result<(), NotAccepted> {
+        if !self.is_open() {
+            Err(NotAccepted::Ended)
+        } else if !self.job.can_end_with(outcome) {
+            Err(NotAccepted::WrongResult)
+        } else {
+            Ok(())
+        }
+    }
+}

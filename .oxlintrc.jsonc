@@ -1,0 +1,719 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	// An explicit `plugins` list replaces the default set. `typescript`,
+	// `unicorn` and `oxc` are on by default and must stay listed here, or the
+	// rules below that belong to them resolve to nothing and report nothing.
+	"plugins": [
+		"eslint",
+		"typescript",
+		"unicorn",
+		"oxc",
+		"react",
+		"jsx-a11y",
+		"import",
+		"promise",
+		"node",
+	],
+	// The tier-2 design-system gate, the bans on effects and element searches, and the escape-assertion
+	// ban, owned by @geonosis/ui, and the Lingui rules. The root has no
+	// dependency on @geonosis/ui, so its path is relative. A package config
+	// that extends this file gets them too.
+	"jsPlugins": [
+		"./packages/ui/oxlint-plugins/assertions.ts",
+		"./packages/ui/oxlint-plugins/composition.ts",
+		"./packages/ui/oxlint-plugins/data-layer.ts",
+		"./packages/ui/oxlint-plugins/design-tokens.ts",
+		"./packages/ui/oxlint-plugins/dom.ts",
+		"./packages/ui/oxlint-plugins/effects.ts",
+		"./packages/ui/oxlint-plugins/package-walls.ts",
+		"./packages/ui/oxlint-plugins/tailwind-classes.ts",
+		"eslint-plugin-lingui",
+	],
+	"categories": {
+		"correctness": "error",
+		"perf": "error",
+		"suspicious": "error",
+		"pedantic": "error",
+	},
+	"rules": {
+		// The rules of the `perf`, `suspicious` and `pedantic` categories
+		// that stay off:
+		// - `react-in-jsx-scope`: the `react-jsx` transform imports React.
+		// - `prefer-readonly-parameter-types`: it asks for `Readonly` on each
+		//   parameter, which most library types do not accept.
+		// - `strict-boolean-expressions` and `strict-void-return`: they forbid
+		//   ordinary truthiness checks and callbacks that return a value.
+		// - `max-lines`, `max-lines-per-function`, `max-classes-per-file` and
+		//   `max-dependencies`: `complexity` and `max-depth` limit the code
+		//   that is hard to read. A file can hold one family of error classes.
+		// - `require-unicode-regexp`: the `u` flag changes how a pattern reads
+		//   escapes, so each pattern needs a separate check.
+		// - `prefer-top-level-await`: it reports the zod `.catch` schema method
+		//   as a promise chain.
+		// - `no-useless-undefined`: `return undefined` states the result of a
+		//   function that returns `T | undefined`, and the zod
+		//   `.catch(undefined)` needs its argument.
+		// - `prefer-query-selector`: `getElementById` takes any id, and
+		//   `querySelector` needs `CSS.escape` for an id that a prop gives.
+		// - `prefer-number-coercion`: `parseInt` and `parseFloat` read the
+		//   number at the start of a text, such as `12px`. `Number` refuses it.
+		// - `consistent-return`: it does not see that a `switch` over a union
+		//   is exhaustive. tsc checks `noImplicitReturns`, which does.
+		// - The base rules `require-await`, `no-throw-literal` and
+		//   `prefer-promise-reject-errors`: their typescript versions read
+		//   the types.
+		"react/react-in-jsx-scope": "off",
+		"typescript/prefer-readonly-parameter-types": "off",
+		"typescript/strict-boolean-expressions": "off",
+		"typescript/strict-void-return": "off",
+		"max-lines": "off",
+		"max-lines-per-function": "off",
+		"max-classes-per-file": "off",
+		"import/max-dependencies": "off",
+		"require-unicode-regexp": "off",
+		"unicorn/prefer-top-level-await": "off",
+		"unicorn/no-useless-undefined": "off",
+		"typescript/consistent-return": "off",
+		"unicorn/prefer-query-selector": "off",
+		"unicorn/prefer-number-coercion": "off",
+		"require-await": "off",
+		"no-throw-literal": "off",
+		"prefer-promise-reject-errors": "off",
+		// The last callback of a chain has no reader for its return value.
+		"promise/always-return": ["error", { "ignoreLastCallback": true }],
+		// These modules run for their side effects: a stylesheet, a polyfill,
+		// test matchers and a type augmentation.
+		"import/no-unassigned-import": [
+			"error",
+			{
+				"allow": [
+					"**/*.css",
+					"**/*polyfills",
+					"@testing-library/jest-dom/vitest",
+					"./table-meta",
+				],
+			},
+		],
+		// A render function in a prop is a call, not a component. The
+		// `react/static-components` rule reports a component that a render
+		// defines and mounts.
+		"react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+		// The strict rules of the `restriction` and `style` categories. Those
+		// categories stay off as a whole, because some of their rules forbid the
+		// language itself (`no-ternary`, `no-undefined`, `no-async-await`) or
+		// contradict each other (`no-named-export`, `no-default-export`).
+		// These strict rules stay off too:
+		// - `react/todo`: it reports code that the React Compiler cannot read
+		//   yet, such as a tagged template of Lingui.
+		// - `unicorn/number-literal-case`: oxfmt sets the case of a number.
+		// - `typescript/promise-function-async`: it reports each short function
+		//   that only passes a promise on.
+		// - `typescript/method-signature-style`: it changes how tsc checks the
+		//   filter kinds.
+		// - `no-nested-ternary`: JSX that picks one of three elements uses it.
+		"default-case-last": "error",
+		"default-param-last": "error",
+		"func-name-matching": "error",
+		"grouped-accessor-pairs": "error",
+		"guard-for-in": "error",
+		"logical-assignment-operators": "error",
+		"no-alert": "error",
+		"no-empty": "error",
+		"no-extra-label": "error",
+		"no-implicit-coercion": "error",
+		"no-label-var": "error",
+		"no-labels": "error",
+		"no-lone-blocks": "error",
+		"no-multi-assign": "error",
+		"no-multi-str": "error",
+		"no-new-func": "error",
+		"no-param-reassign": "error",
+		"no-proto": "error",
+		"no-regex-spaces": "error",
+		"no-return-assign": "error",
+		"no-script-url": "error",
+		"no-sequences": "error",
+		"no-useless-computed-key": "error",
+		"no-var": "error",
+		"object-shorthand": "error",
+		"operator-assignment": "error",
+		"prefer-arrow-callback": ["error", { "allowNamedFunctions": true }],
+		"prefer-exponentiation-operator": "error",
+		"prefer-numeric-literals": "error",
+		"prefer-object-has-own": "error",
+		"prefer-object-spread": "error",
+		"prefer-regex-literals": "error",
+		"prefer-rest-params": "error",
+		"prefer-spread": "error",
+		"prefer-template": "error",
+		"unicode-bom": "error",
+		"yoda": "error",
+		"import/first": "error",
+		"import/newline-after-import": "error",
+		"import/no-amd": "error",
+		"import/no-commonjs": "error",
+		"import/no-duplicates": "error",
+		"import/no-dynamic-require": "error",
+		"import/no-mutable-exports": "error",
+		"import/no-named-default": "error",
+		"import/no-webpack-loader-syntax": "error",
+		"jsx-a11y/anchor-ambiguous-text": "error",
+		"node/handle-callback-err": "error",
+		"node/no-new-require": "error",
+		"node/no-path-concat": "error",
+		"oxc/bad-bitwise-operator": "error",
+		"oxc/no-const-enum": "error",
+		"promise/catch-or-return": "error",
+		"promise/no-nesting": "error",
+		"promise/no-return-wrap": "error",
+		"promise/param-names": "error",
+		"react/button-has-type": "error",
+		"react/jsx-boolean-value": "error",
+		"react/jsx-curly-brace-presence": "error",
+		"react/jsx-fragments": "error",
+		"react/jsx-pascal-case": "error",
+		"react/no-redundant-should-component-update": "error",
+		"react/no-set-state": "error",
+		"react/no-unknown-property": "error",
+		"react/self-closing-comp": "error",
+		"typescript/adjacent-overload-signatures": "error",
+		"typescript/ban-tslint-comment": "error",
+		"typescript/class-literal-property-style": "error",
+		"typescript/consistent-generic-constructors": "error",
+		"typescript/consistent-indexed-object-style": "error",
+		"typescript/consistent-type-definitions": "error",
+		"typescript/consistent-type-exports": "error",
+		"typescript/consistent-type-imports": [
+			"error",
+			{ "disallowTypeAnnotations": false },
+		],
+		"typescript/no-dynamic-delete": "error",
+		"typescript/no-empty-interface": "error",
+		"typescript/no-empty-object-type": "error",
+		"typescript/no-import-type-side-effects": "error",
+		"typescript/no-inferrable-types": "error",
+		"typescript/no-namespace": "error",
+		"typescript/no-require-imports": "error",
+		"typescript/no-var-requires": "error",
+		"typescript/prefer-for-of": "error",
+		"typescript/prefer-function-type": "error",
+		"typescript/prefer-literal-enum-member": "error",
+		"typescript/prefer-readonly": "error",
+		"typescript/unified-signatures": "error",
+		"unicorn/catch-error-name": "error",
+		"unicorn/consistent-date-clone": "error",
+		"unicorn/consistent-existence-index-check": "error",
+		"unicorn/consistent-template-literal-escape": "error",
+		"unicorn/custom-error-definition": "error",
+		"unicorn/empty-brace-spaces": "error",
+		"unicorn/error-message": "error",
+		"unicorn/filename-case": "error",
+		"unicorn/no-abusive-eslint-disable": "error",
+		"unicorn/no-anonymous-default-export": "error",
+		"unicorn/no-array-for-each": "error",
+		"unicorn/no-array-method-this-argument": "error",
+		"unicorn/no-console-spaces": "error",
+		"unicorn/no-length-as-slice-end": "error",
+		"unicorn/no-magic-array-flat-depth": "error",
+		"unicorn/no-process-exit": "error",
+		"unicorn/no-unreadable-array-destructuring": "error",
+		"unicorn/no-useless-collection-argument": "error",
+		"unicorn/no-zero-fractions": "error",
+		"unicorn/prefer-array-index-of": "error",
+		"unicorn/prefer-bigint-literals": "error",
+		"unicorn/prefer-class-fields": "error",
+		"unicorn/prefer-classlist-toggle": "error",
+		"unicorn/prefer-default-parameters": "error",
+		"unicorn/prefer-dom-node-text-content": "error",
+		"unicorn/prefer-includes": "error",
+		"unicorn/prefer-keyboard-event-key": "error",
+		"unicorn/prefer-logical-operator-over-ternary": "error",
+		"unicorn/prefer-modern-dom-apis": "error",
+		"unicorn/prefer-modern-math-apis": "error",
+		"unicorn/prefer-module": "error",
+		"unicorn/prefer-negative-index": "error",
+		"unicorn/prefer-node-protocol": "error",
+		"unicorn/prefer-number-properties": "error",
+		"unicorn/prefer-object-from-entries": "error",
+		"unicorn/prefer-optional-catch-binding": "error",
+		"unicorn/prefer-reflect-apply": "error",
+		"unicorn/prefer-response-static-json": "error",
+		"unicorn/prefer-spread": "error",
+		"unicorn/prefer-string-trim-start-end": "error",
+		"unicorn/prefer-structured-clone": "error",
+		"unicorn/relative-url-style": "error",
+		"unicorn/require-array-join-separator": "error",
+		"unicorn/require-module-attributes": "error",
+		"unicorn/switch-case-break-position": "error",
+		"unicorn/text-encoding-identifier-case": "error",
+		"unicorn/throw-new-error": "error",
+		// The type-aware rules of the typescript-eslint `strict-type-checked`
+		// and `stylistic-type-checked` presets, with their strict options.
+		// A number reads the same in a template as through `String()`.
+		"typescript/restrict-template-expressions": [
+			"error",
+			{
+				"allowAny": false,
+				"allowBoolean": false,
+				"allowNever": false,
+				"allowNullish": false,
+				"allowNumber": true,
+				"allowRegExp": false,
+			},
+		],
+		"typescript/restrict-plus-operands": [
+			"error",
+			{
+				"allowAny": false,
+				"allowBoolean": false,
+				"allowNullish": false,
+				"allowNumberAndString": false,
+				"allowRegExp": false,
+			},
+		],
+		"typescript/return-await": ["error", "error-handling-correctness-only"],
+		// An arrow such as `() => setOpen(false)` returns its call.
+		"typescript/no-confusing-void-expression": [
+			"error",
+			{ "ignoreArrowShorthand": true },
+		],
+		"typescript/use-unknown-in-catch-callback-variable": "error",
+		"typescript/prefer-reduce-type-parameter": "error",
+		"typescript/prefer-return-this-type": "error",
+		"typescript/no-unsafe-function-type": "error",
+		"typescript/require-await": "error",
+		"typescript/no-unnecessary-condition": "error",
+		"typescript/no-unnecessary-qualifier": "error",
+		"typescript/prefer-nullish-coalescing": "error",
+		"typescript/prefer-optional-chain": "error",
+		"typescript/prefer-find": "error",
+		"typescript/prefer-regexp-exec": "error",
+		"typescript/prefer-string-starts-ends-with": "error",
+		"typescript/non-nullable-type-assertion-style": "error",
+		"typescript/consistent-type-assertions": "error",
+		"typescript/dot-notation": "error",
+		"design-tokens/duration-scale": "error",
+		"design-tokens/no-transition-all": "error",
+		"design-tokens/compositor-transitions": "error",
+		"design-tokens/ease-scale": "error",
+		"design-tokens/no-raw-color": "error",
+		"design-tokens/no-stock-palette": "error",
+		"design-tokens/no-arbitrary-z": "error",
+		"design-tokens/shadow-scale": "error",
+		"design-tokens/radius-scale": "error",
+		"design-tokens/opaque-focus-ring": "error",
+		"design-tokens/no-brand-value": "error",
+		"design-tokens/control-size": "error",
+		"design-tokens/no-arbitrary-spacing": "error",
+		"composition/no-fake-empty-value": "error",
+		"composition/no-local-date-format": "error",
+		"dom/no-element-search": "error",
+		"effects/no-direct-effect": "error",
+		"package-walls/no-relative-escape": "error",
+		"assertions/no-escape-assertion": "error",
+		// The rules of eslint-plugin-better-tailwindcss. Five stay off:
+		// `enforce-logical-properties` replaces `size-4` with
+		// `block-4 inline-4`, `enforce-consistent-line-wrapping` and
+		// `enforce-consistent-class-order` are formatter work, and
+		// `no-deprecated-classes` replaces `rounded` with `rounded-sm`, which
+		// is 0 px on our radius scale. `no-restricted-classes` has no list:
+		// the design-tokens plugin holds the restrictions.
+		//
+		// `collapse` is slow, and it is off for that reason.
+		// `enforce-shorthand-classes` reports most of its merges, but not all.
+		// For example, no rule reports these merges:
+		// - `top-2 bottom-2` into `inset-y-2`, `border-t border-b` into
+		//   `border-y`, and `mask-t-from-50% mask-b-from-50%` into
+		//   `mask-y-from-50%`
+		// - `rounded-tl rounded-tr` into `rounded-t`, and
+		//   `rounded-ss-lg rounded-es-lg` into `rounded-s-lg`
+		// - `overflow-x-auto overflow-y-hidden` into `overflow-x-strip`
+		// - `text-sm leading-5` into `text-sm/5`, where
+		//   `composition/no-raw-typography` is off
+		"tailwind-classes/enforce-canonical-classes": [
+			"error",
+			{ "collapse": false },
+		],
+		"tailwind-classes/enforce-consistent-important-position": "error",
+		"tailwind-classes/enforce-consistent-variable-syntax": "error",
+		"tailwind-classes/enforce-consistent-variant-order": "error",
+		"tailwind-classes/enforce-shorthand-classes": "error",
+		"tailwind-classes/no-concatenated-classes": "error",
+		"tailwind-classes/no-conflicting-classes": "error",
+		"tailwind-classes/no-duplicate-classes": "error",
+		"tailwind-classes/no-unnecessary-whitespace": "error",
+		"tailwind-classes/no-unknown-classes": "error",
+		"composition/no-raw-typography": "error",
+		"composition/text-is-a-leaf": "error",
+		"composition/use-icon-button": "error",
+		"complexity": ["error", { "max": 15 }],
+		"max-depth": "error",
+		"max-nested-callbacks": "error",
+		"max-params": ["error", { "max": 4 }],
+		"jsx-a11y/no-autofocus": "error",
+		"import/no-cycle": ["error", { "ignoreTypes": false }],
+		// tsc checks default imports, and this rule cannot resolve the
+		// Vite query imports such as `?worker&url`.
+		"import/default": "off",
+
+		"no-restricted-imports": [
+			"error",
+			{
+				"paths": [
+					{
+						"name": "lucide-react",
+						"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
+					},
+				],
+				"patterns": [],
+			},
+		],
+		"no-restricted-properties": [
+			"error",
+			{
+				"object": "navigator",
+				"property": "clipboard",
+				"message": "Use copyToClipboard from @geonosis/ui/lib/clipboard.",
+			},
+		],
+		"no-console": ["error", { "allow": ["warn", "error", "info", "debug"] }],
+		// The React Compiler rules of oxlint. They report each component that
+		// the compiler cannot compile. Two rules stay off:
+		// - `preserve-manual-memoization` reports a tagged template, such as
+		//   a Lingui `t`, that a call in a `useMemo` receives. The build
+		//   compiles that code, and it fails on a memo that it cannot keep.
+		// - `exhaustive-effect-dependencies` reports a dependency that only
+		//   starts the effect again, such as the value of an autosave.
+		"react/capitalized-calls": "error",
+		"react/hooks": "error",
+		"react/invariant": "error",
+		"react/memo-dependencies": "error",
+		"react/no-deriving-state-in-effects": "error",
+		"react/rule-suppression": "error",
+		"react/syntax": "error",
+		"react/error-boundaries": "error",
+		"react/globals": "error",
+		"react/immutability": "error",
+		"react/incompatible-library": "error",
+		"react/purity": "error",
+		"react/refs": "error",
+		"react/set-state-in-effect": "error",
+		"react/set-state-in-render": "error",
+		"react/static-components": "error",
+		"react/unsupported-syntax": "error",
+		"react/use-memo": "error",
+		"react/void-use-memo": "error",
+		"react/preserve-manual-memoization": "off",
+		"react/exhaustive-effect-dependencies": "off",
+		"react/jsx-no-script-url": "error",
+		"react/jsx-no-target-blank": "error",
+		"react/jsx-no-useless-fragment": "error",
+		"react/no-clone-element": "error",
+		"react/no-danger": "error",
+		"react/no-react-children": "error",
+		"react/prefer-function-component": "error",
+		"react/no-object-type-as-default-prop": "error",
+		"react/rules-of-hooks": "error",
+		"typescript/ban-ts-comment": ["error", { "minimumDescriptionLength": 10 }],
+		"typescript/prefer-ts-expect-error": "error",
+		// A React event handler may return a promise: React ignores the value.
+		"typescript/no-misused-promises": [
+			"error",
+			{ "checksVoidReturn": { "attributes": false } },
+		],
+		"typescript/switch-exhaustiveness-check": "error",
+		// TanStack Router catches a thrown `redirect()` or `notFound()`.
+		"typescript/only-throw-error": [
+			"error",
+			{
+				"allow": [
+					{
+						"from": "package",
+						"package": "@tanstack/router-core",
+						"name": ["Redirect", "NotFoundError"],
+					},
+				],
+			},
+		],
+		"typescript/no-deprecated": "error",
+		"typescript/prefer-promise-reject-errors": "error",
+		"typescript/no-unsafe-argument": "error",
+		"typescript/no-unsafe-assignment": "error",
+		"typescript/no-unsafe-call": "error",
+		"typescript/no-unsafe-member-access": "error",
+		"typescript/no-unsafe-return": "error",
+		"typescript/no-unnecessary-type-assertion": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-non-null-assertion": "error",
+		"unicorn/no-document-cookie": "error",
+
+		// Every string a user reads goes through Lingui. The `ignore`
+		// patterns skip text that is not copy: strings that do not start
+		// with a capital (classes, keys, directives), PascalCase and
+		// uppercase tokens, identifier prefixes, SVG path data, IANA zones,
+		// and the brand.
+		"lingui/no-unlocalized-strings": [
+			"error",
+			{
+				"ignore": [
+					"^(?![A-Z])",
+					"^[A-Z][a-z]*[A-Z]\\w*$",
+					"^[A-Z0-9]+$",
+					"^[A-Z]+-",
+					"^Mod\\+",
+					"^M[\\s\\d]",
+					"^[A-Z][a-z]+/[A-Za-z_]+$",
+					"^Geonosis$",
+				],
+				"ignoreNames": ["shortcuts", "keys", "family"],
+				"ignoreFunctions": [
+					"*Error",
+					"Set",
+					"Map",
+					"console.*",
+					"matchMedia",
+					"*.matchMedia",
+				],
+			},
+		],
+
+		// `correctness` is narrower than the recommended set it replaces. These
+		// rules each hold a defect class that the replaced set held, and each one
+		// sits outside `correctness`. `eqeqeq` keeps the `== null` idiom, which
+		// the replaced rule also allowed.
+		"eqeqeq": ["error", "always", { "null": "ignore" }],
+		"no-fallthrough": "error",
+		"no-self-compare": "error",
+		"prefer-const": "error",
+		"radix": "error",
+		"no-restricted-globals": [
+			"error",
+			{
+				"name": "isNaN",
+				"message": "Use Number.isNaN, which does not coerce.",
+			},
+			{
+				"name": "isFinite",
+				"message": "Use Number.isFinite, which does not coerce.",
+			},
+		],
+	},
+	"ignorePatterns": [
+		"**/dist",
+		"packages/api/src/generated",
+		"packages/i18n/src/locales",
+	],
+	"overrides": [
+		{
+			// A Pulumi program creates a resource with `new`, and no page shows
+			// its text.
+			"files": ["infra/*/src/**", "infra/shared/**"],
+			"rules": {
+				"no-new": "off",
+				"lingui/no-unlocalized-strings": "off",
+			},
+		},
+		{
+			"files": ["**/oxlint-plugins/**"],
+			"rules": {
+				// An ESTree switch lists the node types that it reads, and `default`
+				// takes the other members of the union.
+				"typescript/switch-exhaustiveness-check": [
+					"error",
+					{ "considerDefaultExhaustiveForUnions": true },
+				],
+				"design-tokens/duration-scale": "off",
+				"design-tokens/no-transition-all": "off",
+				"design-tokens/compositor-transitions": "off",
+				"design-tokens/ease-scale": "off",
+				"design-tokens/no-raw-color": "off",
+				"design-tokens/no-stock-palette": "off",
+				"design-tokens/no-arbitrary-z": "off",
+				"design-tokens/shadow-scale": "off",
+				"design-tokens/radius-scale": "off",
+				"design-tokens/opaque-focus-ring": "off",
+				"design-tokens/no-brand-value": "off",
+				"design-tokens/control-size": "off",
+				"design-tokens/no-arbitrary-spacing": "off",
+			},
+		},
+		// The data-layer rules. They come before the exemptions below, so that
+		// a later override can turn a rule off. A package config that extends
+		// this file matches these globs from its own folder: there, `src/**` is
+		// the source of apps/web or packages/ui. The other packages have no
+		// config of their own, so they match from the root.
+		{
+			"files": ["src/**", "packages/*/src/**"],
+			"rules": { "data-layer/no-on-mutate": "error" },
+		},
+		{
+			"files": ["src/**"],
+			"rules": { "data-layer/no-raw-fetch": "error" },
+		},
+		{
+			// The error guards read the code, and a form maps it to a field.
+			"files": ["src/**", "packages/logic/src/**"],
+			"excludeFiles": [
+				"packages/logic/src/errors/**",
+				"packages/logic/src/forms/form-errors.ts",
+			],
+			"rules": { "data-layer/no-inline-error-code": "error" },
+		},
+		{
+			"files": [
+				"**/scripts/**",
+				"**/tests/**",
+				"**/src/testing/**",
+				"**/*.test.ts",
+				"**/*.test.tsx",
+				"**/*.config.ts",
+				"**/*.config.js",
+				"**/*.config.mjs",
+			],
+			"rules": {
+				"no-console": "off",
+				"no-restricted-properties": "off",
+				"data-layer/no-raw-fetch": "off",
+				"dom/no-element-search": "off",
+				"effects/no-direct-effect": "off",
+				"assertions/no-escape-assertion": "off",
+				"typescript/no-unsafe-type-assertion": "off",
+			},
+		},
+		{
+			// A test asserts the classes and the elements that it renders.
+			"files": [
+				"**/tests/**",
+				"**/src/testing/**",
+				"**/oxlint-plugins/**",
+				"**/*.test.ts",
+				"**/*.test.tsx",
+			],
+			"rules": { "composition/no-raw-typography": "off" },
+		},
+		{
+			// jsdom implements no Cookie Store API, so every test harness that
+			// seeds a cookie must assign `document.cookie` directly.
+			"files": ["**/tests/**", "**/src/testing/**"],
+			"rules": { "unicorn/no-document-cookie": "off" },
+		},
+		{
+			// A test passes marker classes, such as `dimmed-marker`, to see
+			// that a component forwards `className`.
+			"files": ["**/tests/**", "**/src/testing/**"],
+			"rules": { "tailwind-classes/no-unknown-classes": "off" },
+		},
+		// @geonosis/logic — data-layer walls. No rendering, no app imports.
+		{
+			"files": ["packages/logic/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "lucide-react",
+								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
+							},
+							{
+								"name": "react",
+								"message": "@geonosis/logic has no rendering. Use @tanstack/react-query / react-hook-form for hooks.",
+							},
+						],
+						"patterns": [
+							{
+								"group": ["@geonosis/ui", "@geonosis/ui/**"],
+								"message": "@geonosis/logic is the data layer — it must not depend on rendering packages. Dependency direction is logic → api/contracts/i18n only.",
+							},
+							{
+								"group": ["@geonosis/web", "@geonosis/web/**", "@/**"],
+								"message": "@geonosis/logic must not import from any app, and library packages use relative imports only (no path aliases).",
+							},
+						],
+					},
+				],
+			},
+		},
+		// Logic tests exercise query wiring against real fixtures.
+		{
+			"files": ["packages/logic/tests/**"],
+			"rules": {
+				"no-restricted-imports": "off",
+			},
+		},
+		// @geonosis/i18n — framework-free catalogs.
+		{
+			"files": ["packages/i18n/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "lucide-react",
+								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
+							},
+							{
+								"name": "react",
+								"message": "@geonosis/i18n is framework-free. Only @lingui/core belongs here; @lingui/react is consumed by ui and web directly.",
+							},
+							{
+								"name": "@lingui/react",
+								"message": "@geonosis/i18n is framework-free. Only @lingui/core belongs here; @lingui/react is consumed by ui and web directly.",
+							},
+						],
+						"patterns": [],
+					},
+				],
+			},
+		},
+		// @geonosis/contracts — leaf of the dependency graph.
+		{
+			"files": ["packages/contracts/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "lucide-react",
+								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
+							},
+						],
+						"patterns": [
+							{
+								"group": ["@geonosis/**", "@/**"],
+								"message": "@geonosis/contracts is the leaf of the dependency graph — it imports no workspace package and uses relative imports only.",
+							},
+						],
+					},
+				],
+			},
+		},
+		{
+			// Only the web app and @geonosis/ui render text.
+			"files": [
+				"packages/logic/**",
+				"packages/contracts/**",
+				"packages/i18n/**",
+			],
+			"rules": { "lingui/no-unlocalized-strings": "off" },
+		},
+		{
+			// Tests and error classes hold no product copy.
+			// `**/` globs, because an extending package config resolves
+			// these paths from its own folder.
+			"files": [
+				"**/scripts/**",
+				"**/oxlint-plugins/**",
+				"**/*.config.ts",
+				"**/tests/**",
+				"**/*.test.ts",
+				"**/*.test.tsx",
+				"**/src/testing/**",
+				"**/errors.ts",
+			],
+			"rules": { "lingui/no-unlocalized-strings": "off" },
+		},
+	],
+}

@@ -1,19 +1,28 @@
-# Decisions
+# Architecture decisions
 
-One short file for each lasting decision of Romain: context, decision and
-consequences. A file is not edited later. A new file replaces it, and says
-which one it replaces. The Decision part is what Romain decided. An agent may
-write the rest. A proposal does not belong here until Romain accepts it.
+An ADR records a technical choice about the product, for someone who later asks
+"why is it built like this?"
 
-| Number | Decision |
-| --- | --- |
-| [0001](0001-one-product-for-teams.md) | One simple product for teams of people and agents |
-| [0002](0002-understanding-is-a-feature.md) | Understanding is a feature, not the main reason to use the product |
-| [0003](0003-a-disposable-pod-for-each-agent.md) | Each agent gets a disposable pod on k3s |
-| [0004](0004-events-start-with-github-and-a-clock.md) | Events start with GitHub and a clock |
-| [0005](0005-anthropic-models-with-api-keys.md) | Anthropic models with API keys, and any model or harness later |
-| [0006](0006-rust-except-the-web-page.md) | Rust, except for the web page |
-| [0007](0007-access-by-role.md) | Access by role |
-| [0008](0008-merges-need-romain-at-first.md) | Merges need Romain's approval at first |
-| [0009](0009-geonosis-on-itself-later.md) | Geonosis works on itself later |
-| [0010](0010-separate-repos.md) | Separate repos, private at the start |
+## What earns an ADR
+
+All three must be true:
+
+1. It shapes the product's architecture, data, security or main technology.
+2. Going back later would be costly.
+3. There is a real alternative that someone could propose again.
+
+Everything else goes where people already look: a rule for the code in
+`AGENTS.md` or, better, in a check; a rule for the work in
+[workflow.md](../workflow.md); a choice inside one change in its pull request;
+what the product should do, or an open question, in the issue that builds it.
+When several small choices serve one purpose, write one ADR.
+
+## How to write one
+
+Name the file `<number>-<choice>.md`, with these parts: status, context,
+decision, alternatives and consequences. Record a decision only after Romain
+made it. Leave out what is only proposed and how the code works today, because
+both change.
+
+An accepted ADR is not rewritten. A new one replaces it, and both link to each
+other. Only the status and the links of the old one change.

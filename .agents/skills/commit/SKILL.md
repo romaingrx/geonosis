@@ -8,8 +8,7 @@ description: Creates a conventional commit from staged changes when the user req
 Review `git diff --staged` before creating the commit.
 Include only the authorized change. Do not stage unrelated work from another contributor.
 
-Use `type(scope): description` with an imperative subject under 72 characters.
-Use `feat`, `fix`, `docs`, `style`, `refactor`, `test`, or `chore` for the type.
+Use a conventional commit with an imperative subject under 72 characters.
 Use a scope when it helps identify the affected area.
 
 Describe the concrete changes in the body. Group them by feature or area.

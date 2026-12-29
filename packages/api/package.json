@@ -1,0 +1,44 @@
+{
+	"name": "@geonosis/api",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./client": "./src/generated/client/index.ts",
+		"./client-config": "./client-config.ts",
+		"./contract": "./src/generated/contract.gen.ts",
+		"./msw": "./src/generated/msw.gen.ts",
+		"./sdk": "./src/generated/sdk.gen.ts",
+		"./testing": "./src/testing/index.ts",
+		"./testing/node": "./src/testing/node.ts",
+		"./types": "./src/generated/types.gen.ts",
+		"./zod": "./src/generated/zod.gen.ts"
+	},
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"generate": "openapi-ts",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@hey-api/openapi-ts": "0.99.0"
+	},
+	"peerDependencies": {
+		"msw": "^3.0.0",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@types/node": "^26.6.12",
+		"@typescript/native": "catalog:",
+		"msw": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	}
+}

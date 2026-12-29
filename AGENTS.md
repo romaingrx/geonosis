@@ -1,6 +1,7 @@
 # Geonosis
 
-Read the AGENTS.md of each folder that you change.
+Read the AGENTS.md of each folder that you change. docs/README.md says where
+everything else is.
 
 ## Work
 
@@ -16,11 +17,16 @@ Read the AGENTS.md of each folder that you change.
 
 ## Code
 
-- Make wrong states impossible to write: enums, not optional fields.
+- Prefer an error at compile time to one at runtime. Give each value its exact
+  type, and make wrong states impossible to write: enums, not optional fields.
   Match every case by name.
 - Fail with a clear error. No empty strings, invented defaults or silent
   fallbacks.
-- One subject for each module. `issues` is the example to copy.
+- One subject for each module, and one reason to change for each part.
+  `issues` is the example to copy.
+- Write each rule once. Share code when two places must change together, not
+  when they only look alike.
+- Keep interfaces small. Pass in what the code needs, such as a connection.
 - Services own the writes. Routes and the store make no decisions.
 - The kernel has no clock, network or database. Pass the time in.
 - Never edit a generated file. Run `just generate`.
@@ -33,16 +39,15 @@ Turn a rule into a check, and use the first of these that can hold it:
 types, a lint, the walls script, a test, another script. Write it here only
 if none of them can.
 
+## Docs
+
+- Each fact has one home. Link to it, do not repeat it.
+- Do not write what the code, a check or GitHub already says, or what is only
+  planned.
+- Change a text in the same pull request as the thing it describes. Delete it
+  when nobody needs it.
+
 ## Ask a person first
 
-A new dependency, a new part on the map, a change to a gate or a proof,
-a migration that loses data, or work outside the issue.
-
-## Where things are
-
-- Decisions: docs/decisions/
-- Map: architecture.toml, once the map check exists
-- Review rules: REVIEW.md
-- How a change moves from issue to merge: docs/workflow.md
-- Skills: .agents/skills/
-- Crates, packages and the state of the work: docs/README.md
+A new dependency, crate, service or outside system, a change to a gate or a
+proof, a migration that loses data, or work outside the issue.

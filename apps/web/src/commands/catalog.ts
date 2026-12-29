@@ -1,0 +1,59 @@
+import {
+	COMMAND_GROUPS,
+	type CatalogContexts,
+	type CommandGroup,
+	defineCommands,
+	NAV_PREFIX,
+} from "@geonosis/ui/commands";
+import { msg } from "@lingui/core/macro";
+
+const LIST_GROUP: CommandGroup = { id: "list", label: msg`List` };
+
+export const catalog = defineCommands({
+	global: {
+		commands: {
+			goToIssues: {
+				keys: [[NAV_PREFIX, "I"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
+		},
+	},
+	/** Hidden from the palette, because they act on the row under it. */
+	entityList: {
+		extends: "global",
+		commands: {
+			nextRow: {
+				keys: ["J", "ArrowDown"],
+				label: msg`Next row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette"],
+			},
+			previousRow: {
+				keys: ["K", "ArrowUp"],
+				label: msg`Previous row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette"],
+			},
+			openRow: {
+				keys: ["Enter"],
+				label: msg`Open the row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette"],
+			},
+		},
+	},
+	entityDetail: {
+		extends: "global",
+		commands: {
+			back: {
+				keys: ["Escape"],
+				label: msg`Back to the list`,
+				group: COMMAND_GROUPS.Navigation,
+				hideFrom: ["palette"],
+			},
+		},
+	},
+});
+
+export type ListContexts = CatalogContexts<typeof catalog, "entityList">;
+export type DetailContexts = CatalogContexts<typeof catalog, "entityDetail">;

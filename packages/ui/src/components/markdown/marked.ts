@@ -1,0 +1,217 @@
+import {
+	Marked,
+	type Token,
+	Tokenizer,
+	type TokenizerAndRendererExtension,
+	type Tokens,
+} from "marked";
+
+const TAG_TYPES: ReadonlyMap<string, string> = new Map([
+	["strong", "strong"],
+	["em", "em"],
+	["s", "del"],
+]);
+
+/** Code and escaped characters, where a closing tag is text. */
+const LITERAL = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\./gs;
+
+/** The tags that `withMarkTags` writes. Each other tag stays text. */
+const MARK_TAG: TokenizerAndRendererExtension = {
+	name: "markTag",
+	level: "inline",
+	start: (src) => /<(?:strong|em|s)>/.exec(src)?.index,
+	tokenizer(src) {
+		const [open, tag = ""] = /^<(strong|em|s)>/.exec(src) ?? [];
+		const type = TAG_TYPES.get(tag);
+		const close = `</${tag}>`;
+		if (open === undefined || type === undefined || !src.includes(close))
+			return undefined;
+		const end = src
+			.replaceAll(LITERAL, (literal) => " ".repeat(literal.length))
+			.indexOf(close);
+		if (end <= open.length) return undefined;
+		const raw = src.slice(0, end + close.length);
+		const text = src.slice(open.length, end);
+		return {
+			type,
+			raw,
+			text,
+			tokens: this.lexer.inlineTokens(text),
+		};
+	},
+};
+
+/**
+ * Raw HTML, GFM tables and link definitions stay literal text. An image
+ * gives no image, so a text loads nothing: its `!` stays text before the link.
+ * `undefined` skips a tokenizer; `false` would fall back to the default one.
+ */
+export function createMarked(): Marked {
+	return new Marked({
+		gfm: true,
+		breaks: true,
+		extensions: [MARK_TAG],
+		tokenizer: {
+			html: () => undefined,
+			tag: () => undefined,
+			table: () => undefined,
+			def: () => undefined,
+			// No page opens an FTP address, so it stays text.
+			url(src) {
+				return /^ftp:/i.test(src)
+					? undefined
+					: Tokenizer.prototype.url.call(this, src);
+			},
+			link(src) {
+				const token = Tokenizer.prototype.link.call(this, src);
+				return token?.type === "image" ? undefined : token;
+			},
+		},
+	});
+}
+
+/** A numbered list has no tasks, so its checkbox is the start of the text. */
+export function checkboxAsText(item: Tokens.ListItem): Tokens.ListItem {
+	const [checkbox, first, ...rest] = item.tokens;
+	if (checkbox?.type === "checkbox" && first && "tokens" in first) {
+		const tokens = [checkbox, ...(first.tokens ?? [])];
+		return checkboxAsText({ ...item, tokens: [{ ...first, tokens }, ...rest] });
+	}
+	return { ...item, tokens: item.tokens.map((block) => withText(block)) };
+}
+
+const EMPTY_TASK = /^\[([ x])\]\s*$/i;
+
+/** The parser reads a task without a text on its first line as a plain item. */
+function withEmptyTask(item: Tokens.ListItem): Tokens.ListItem {
+	const [first, ...rest] = item.tokens;
+	if (item.task || (first?.type !== "text" && first?.type !== "paragraph")) {
+		return item;
+	}
+	const mark = EMPTY_TASK.exec(String(first.text))?.[1];
+	if (mark === undefined) return item;
+	const line: Token = { type: "paragraph", raw: "", text: "", tokens: [] };
+	return {
+		...item,
+		task: true,
+		checked: mark !== " ",
+		tokens: [line, ...rest],
+	};
+}
+
+/** Splits a bullet list into runs of tasks and runs of plain items. */
+export function splitTasks(
+	items: readonly Tokens.ListItem[],
+): { isTaskList: boolean; items: Tokens.ListItem[] }[] {
+	const lists: { isTaskList: boolean; items: Tokens.ListItem[] }[] = [];
+	for (const item of items.map((each) => withEmptyTask(each))) {
+		const list = lists.at(-1);
+		if (list?.isTaskList === item.task) list.items.push(item);
+		else lists.push({ isTaskList: item.task, items: [item] });
+	}
+	return lists;
+}
+
+/** The parser puts the checkbox in the item, or in its first paragraph. */
+export function withoutCheckbox(item: Tokens.ListItem): Tokens.ListItem {
+	return {
+		...item,
+		tokens: item.tokens
+			.filter((token) => token.type !== "checkbox")
+			.map((block) => dropCheckbox(block)),
+	};
+}
+
+function dropCheckbox(block: Token): Token {
+	if (!("tokens" in block) || !("text" in block)) return block;
+	const [checkbox, ...inlines] = block.tokens ?? [];
+	if (checkbox?.type !== "checkbox") return block;
+	const text = String(block.text);
+	return {
+		...block,
+		text: text.startsWith(checkbox.raw)
+			? text.slice(checkbox.raw.length)
+			: text,
+		tokens: inlines,
+	};
+}
+
+function withText(block: Token): Token {
+	if (!("tokens" in block) || block.tokens?.[0]?.type !== "checkbox")
+		return block;
+	const [{ raw }, ...inlines] = block.tokens;
+	return { ...block, tokens: [{ type: "text", raw, text: raw }, ...inlines] };
+}
+
+/** The editor writes a blank line as a paragraph with one of these texts
+ *  (the `Paragraph` extension of TipTap). */
+export const BLANK_LINES: ReadonlySet<string> = new Set(["&nbsp;", "\u00A0"]);
+
+/** The first line of a tight list item is a text, not a paragraph. */
+export function isBlankLine(block: { type?: string; text?: string }): boolean {
+	return (
+		(block.type === "paragraph" || block.type === "text") &&
+		BLANK_LINES.has(block.text ?? "")
+	);
+}
+
+interface TextTokenLike {
+	readonly type?: string;
+	readonly text?: string;
+	readonly tokens?: readonly TextTokenLike[];
+}
+
+/** Flattens inline Markdown tokens into plain text. */
+export function plainTokenText(tokens: readonly TextTokenLike[]): string {
+	return tokens
+		.map((token) => {
+			if (token.tokens) return plainTokenText(token.tokens);
+			if (token.type === "br") return " ";
+			const text = token.text ?? "";
+			return token.type === "codespan" ? text : decodeEntities(text);
+		})
+		.join("");
+}
+
+/**
+ * Decodes the entities that the editor writes for a character of a text,
+ * as `decodeHtmlEntities` of TipTap does. The code of the first paint must
+ * not import `@tiptap/core`, which brings ProseMirror.
+ */
+export function decodeEntities(text: string): string {
+	return text.replaceAll(
+		/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(lt|gt|quot|amp));/g,
+		(entity, decimal?: string, hex?: string, name?: string) => {
+			if (decimal !== undefined) return fromCodePoint(Number(decimal));
+			if (hex !== undefined) return fromCodePoint(Number.parseInt(hex, 16));
+			const character =
+				name === undefined ? undefined : NAMED_ENTITIES.get(name);
+			if (character === undefined)
+				throw new Error(`Unexpected entity ${entity}.`);
+			return character;
+		},
+	);
+}
+
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
+	["lt", "<"],
+	["gt", ">"],
+	["quot", '"'],
+	["amp", "&"],
+]);
+
+const WINDOWS_1252 = new TextDecoder("windows-1252");
+
+/** HTML maps a reference in the C1 range to its Windows-1252 character. */
+function fromCodePoint(codePoint: number): string {
+	if (
+		codePoint === 0 ||
+		codePoint > 0x10ffff ||
+		(codePoint >= 0xd800 && codePoint <= 0xdfff)
+	) {
+		return "\uFFFD";
+	}
+	return codePoint >= 0x80 && codePoint <= 0x9f
+		? WINDOWS_1252.decode(Uint8Array.of(codePoint))
+		: String.fromCodePoint(codePoint);
+}

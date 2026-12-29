@@ -5,7 +5,7 @@ description: Writes and reviews code comments and published API text. Use for co
 
 # Code comments
 
-Write the code first. Add a comment only when the code cannot explain the reason.
+Write the code first.
 A comment must add information beyond the name and signature.
 
 ## Useful reasons

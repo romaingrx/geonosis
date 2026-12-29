@@ -1,0 +1,93 @@
+/*
+ * The visual identity, and the only file with a raw color, size or font. Each color is
+ * one line: light first, dark second. Only theme.css reads these names,
+ * so a new identity changes this file, and the font packages that
+ * globals.css imports. `tests/styles/` checks the contrast.
+ */
+/*
+ * A build for older browsers turns `light-dark()` into variables that take
+ * their value where they are declared. So each element that sets a color
+ * scheme declares the colors again.
+ */
+:root,
+.dark,
+.scheme-light,
+.scheme-dark {
+	/* Surfaces, from the page up */
+	--brand-background: light-dark(#f7f7f7, #0a0a0b);
+	--brand-surface: light-dark(#ffffff, #111113);
+	--brand-surface-subtle: light-dark(#f6f6f6, #17171a);
+	--brand-hover: light-dark(#f1f1f1, #1c1c1f);
+
+	/* Lines */
+	--brand-border-subtle: light-dark(#efefef, #1c1c1f);
+	--brand-border: light-dark(#e2e2e3, #29292d);
+	--brand-track: light-dark(#e4e4e6, #2b2b30);
+
+	/* Text and icons. `icon-muted` never carries a meaning alone. */
+	--brand-text: light-dark(#1b1b1d, #ededee);
+	--brand-text-secondary: light-dark(#5e5e63, #9c9ca3);
+	--brand-text-tertiary: light-dark(#6f6f75, #85858d);
+	--brand-icon-muted: light-dark(#a5a5aa, #64646b);
+
+	/* The accent as a text or a dot, then as a fill under a white text */
+	--brand-accent: light-dark(#6e56cf, #a493f0);
+	--brand-accent-fill: light-dark(#6e56cf, #6c55c9);
+	--brand-on-accent-fill: light-dark(#ffffff, #ffffff);
+
+	/* For refused and failed, always beside an icon or a word */
+	--brand-danger: light-dark(#c93440, #f2707a);
+	--brand-on-danger: light-dark(#ffffff, #0a0a0b);
+
+	/* The shadow of a floating window. Nothing else has one. */
+	--brand-shadow-float:
+		0 1px 1px light-dark(#0000000a, transparent),
+		0 8px 24px -6px light-dark(#00000014, transparent),
+		0 24px 60px -20px light-dark(#00000024, #000000);
+	--brand-scrim: light-dark(rgb(25 25 28 / 0.45), rgb(0 0 0 / 0.6));
+	--brand-scrim-subtle: light-dark(rgb(25 25 28 / 0.15), rgb(0 0 0 / 0.3));
+}
+
+:root {
+	/* Type */
+	--brand-font-sans:
+		"Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+	--brand-font-mono:
+		"Geist Mono Variable", "Geist Mono Fallback", ui-monospace, monospace;
+	--brand-weight-strong: 550;
+	--brand-size-figure: 1.5rem;
+	--brand-leading-figure: 1.15;
+	--brand-tracking-figure: -0.03em;
+	--brand-size-page: 1.0625rem;
+	--brand-leading-page: 1.3;
+	--brand-tracking-page: -0.018em;
+	--brand-size-title: 0.9375rem;
+	--brand-leading-title: 1.3;
+	--brand-size-body: 0.8125rem;
+	--brand-leading-body: 1.4;
+	--brand-size-caption: 0.75rem;
+	--brand-leading-caption: 1.4;
+
+	/* Shape */
+	--brand-radius-control: 6px;
+	--brand-radius-inset: 8px;
+	--brand-radius-window: 10px;
+	--brand-icon-line: 1.5px;
+	--brand-row: 2rem;
+
+	/* `brand-text` at this opacity still reaches 4.5:1 */
+	--brand-disabled-opacity: 0.65;
+
+	/* Motion: micro, fast, medium, slow. An exit is one step faster. */
+	--duration-micro: 100ms;
+	--duration-fast: 160ms;
+	--duration-medium: 240ms;
+	--duration-slow: 400ms;
+}
+
+@media (width < 48rem) {
+	:root {
+		--brand-size-body: 0.90625rem;
+		--brand-row: 2.75rem;
+	}
+}

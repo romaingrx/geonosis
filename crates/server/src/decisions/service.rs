@@ -1,0 +1,161 @@
+use kernel::{
+    authorization::{Action, Denied, Resource},
+    ids::DecisionId,
+    products::ProductName,
+    reasons::Reason,
+    steps::Question,
+};
+use sqlx::PgConnection;
+use thiserror::Error;
+
+use super::{
+    Answered, Asked, Choice, NewAnswer,
+    questions::NewQuestion,
+    store::{self, SubjectColumn},
+};
+use crate::{
+    context::Context,
+    history::{Entry, changed},
+    issues::{self, Saved},
+};
+
+/// What a caller can do with decisions.
+#[derive(Clone, Debug)]
+pub struct Decisions(Context);
+
+#[derive(Debug, Error)]
+pub enum DecisionError {
+    #[error("this decision does not exist")]
+    NotFound,
+    #[error(transparent)]
+    NotAllowed(#[from] Denied),
+    #[error("this question was answered, or changed after you read it")]
+    Outdated,
+    #[error("`{0}` is not one of the options")]
+    UnknownOption(Choice),
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+}
+
+impl From<Context> for Decisions {
+    fn from(context: Context) -> Self {
+        Self(context)
+    }
+}
+
+impl Decisions {
+    /// Saves the answer of a person. An admin can answer for somebody who is away.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the caller may not answer this, or when it does not fit the
+    /// question that is open now.
+    pub async fn answer(
+        &self,
+        decision: DecisionId,
+        answer: &NewAnswer,
+    ) -> Result<(), DecisionError> {
+        let mut change = self.0.begin().await?;
+        let asked = store::lock(change.connection(), decision)
+            .await?
+            .ok_or(DecisionError::NotFound)?;
+        let action = Action::AnswerDecision {
+            asked: asked.person,
+        };
+        let resource = Resource::new(&asked.product, asked.issue);
+        let mut change = change
+            .authorize(action, resource)
+            .await
+            .map_err(|error| error.or_hidden(DecisionError::NotFound))?;
+        let person = change.person();
+        asked.check(answer)?;
+        let db = change.connection();
+        changed(store::answer(&mut *db, decision, person, &answer.choice, &answer.reason).await?)?;
+        if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
+            issues::forget_failures(db, issue).await?;
+        }
+        let answered = Answered::entry(&asked.product, asked.subject, decision)?;
+        change.record(answered).save().await?;
+        Ok(())
+    }
+
+    /// Stops all new work and merges of a product.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the caller may not do this.
+    pub async fn pause(&self, product: &ProductName, reason: &Reason) -> Result<(), DecisionError> {
+        self.answer_pause(Action::PauseProduct, product, &Choice::yes(), reason)
+            .await
+    }
+
+    /// Lets the work of a product go on after a pause.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the caller may not do this.
+    pub async fn resume(
+        &self,
+        product: &ProductName,
+        reason: &Reason,
+    ) -> Result<(), DecisionError> {
+        self.answer_pause(Action::ResumeProduct, product, &Choice::no(), reason)
+            .await
+    }
+
+    async fn answer_pause(
+        &self,
+        action: Action,
+        product: &ProductName,
+        choice: &Choice,
+        reason: &Reason,
+    ) -> Result<(), DecisionError> {
+        let question = NewQuestion::pause(product);
+        let change = self.0.begin().await?;
+        let mut change = change
+            .authorize(action, Resource::product(product))
+            .await
+            .map_err(|error| error.or_hidden(DecisionError::NotAllowed(Denied::Hidden)))?;
+        let person = change.person();
+        let db = change.connection();
+        let decision = store::insert(&mut *db, &question, person)
+            .await?
+            .ok_or(DecisionError::Outdated)?;
+        changed(store::answer(db, decision, person, choice, reason).await?)?;
+        let answered = Answered::entry(product, question.about.subject(), decision)?;
+        change.record(answered).save().await?;
+        Ok(())
+    }
+}
+
+/// Asks each person once, so core can take the same step again.
+pub(crate) async fn ask(
+    db: &mut PgConnection,
+    about: &Saved,
+    question: &Question,
+) -> sqlx::Result<Vec<Entry>> {
+    let new = NewQuestion::new(about, question)?;
+    let people = match question {
+        Question::Approve(unapproved) => unapproved.owners.clone(),
+        Question::Help(_) => [about.issue.owner].into(),
+    };
+    let mut entries = Vec::new();
+    for person in people {
+        if let Some(decision) = store::insert(&mut *db, &new, person).await? {
+            entries.push(Asked::entry(&new, decision)?);
+        }
+    }
+    Ok(entries)
+}
+
+impl store::Asked {
+    fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
+        if !self.is_open || self.version != answer.version {
+            Err(DecisionError::Outdated)
+        } else if self.choices.contains(&answer.choice) {
+            Ok(())
+        } else {
+            Err(DecisionError::UnknownOption(answer.choice.clone()))
+        }
+    }
+}

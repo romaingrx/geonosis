@@ -1,0 +1,23 @@
+{
+	"name": "@geonosis/infra",
+	"version": "0.0.1",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@pulumi/aws": "7.58.0",
+		"@pulumi/github": "6.15.2",
+		"@pulumi/pulumi": "3.283.0",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@geonosis/tsconfig": "workspace:*",
+		"@geonosis/vitest-config": "workspace:*",
+		"@types/node": "^26.6.12",
+		"@typescript/native": "catalog:",
+		"vitest": "catalog:"
+	}
+}

@@ -1,0 +1,77 @@
+config:
+  adminAddr: "off"
+  statsAddr: "off"
+  session:
+    key: disabled
+  logging:
+    # Level trace writes prompts, and a warning of agent_llm writes an answer that it cannot read.
+    level: info,agent_llm=error
+    format: json
+  customFunctions: |
+    isInline(source) {
+      source.type in ["base64", "text"] || (source.type == "content" && (type(source.content) == string ||
+        source.content.all(c, c.type == "text" || (c.type == "image" && c.source.type == "base64"))))
+    }
+    isPlain(block) {
+      block.type in ["text", "thinking", "redacted_thinking", "tool_use", "tool_reference", "search_result"] ||
+        (block.type in ["image", "document"] && isInline(block.source))
+    }
+    isResult(block) {
+      block.type == "tool_result" &&
+        (!has(block.content) || type(block.content) == string || block.content.all(c, isPlain(c)))
+    }
+frontendPolicies:
+  accessLog:
+    # The text of an error can repeat a value of the request, and http.path holds the query.
+    remove: [error, http.path]
+    add:
+      path: request.path
+gateways:
+  default:
+    port: 4000
+llm:
+  policies:
+    jwtAuth:
+      # Any other mode lets calls without a token through.
+      mode: strict
+      issuer: geonosis
+      audiences: [gateway]
+      jwks:
+        file: /keys/runs.jwks.json
+    # Core says for each call whether the run still works. A token alone would outlive its run.
+    extAuthz:
+      host: $CORE_ADDRESS
+      protocol:
+        http:
+          path: '"/api/gateway/run"'
+          addRequestHeaders:
+            geonosis-run: jwt.sub
+      failureMode:
+        denyWithStatus: 503
+    authorization:
+      rules:
+        # agentgateway sends every path it does not know on to the provider, with the key.
+        - require: request.method == "POST"
+        - require: request.path in ["/v1/messages", "/v1/messages/count_tokens"]
+        - require: llm.requestModel == jwt.model
+        # The provider can call models, fetch addresses and read stored files itself. These lists hold what a harness
+        # needs and none of that. A new field, tool or block stays refused until it is added here.
+        - require: >-
+            llmRequest.all(field, field in ["cache_control", "context_management", "max_tokens", "messages", "metadata",
+            "model", "output_config", "stop_sequences", "stream", "system", "temperature", "thinking", "tool_choice",
+            "tools", "top_k", "top_p"])
+        - require: '!has(llmRequest.tools) || llmRequest.tools.all(t, !has(t.type) || t.type == "custom")'
+        - require: >-
+            llmRequest.messages.all(m, type(m.content) == string || m.content.all(b, isPlain(b) || isResult(b)))
+        - require: >-
+            request.headers.all(name, !name.startsWith("anthropic-") || name in ["anthropic-beta",
+            "anthropic-dangerous-direct-browser-access", "anthropic-version"])
+  models:
+    - name: "claude-*"
+      provider: anthropic
+      params:
+        # An empty address would mean the default one. With the path behind it, the gateway does not start.
+        baseUrl: $ANTHROPIC_URL/v1
+        # Read again when it changes. An OAuth token goes out as a bearer token, any other key as x-api-key.
+        apiKey:
+          file: /keys/anthropic

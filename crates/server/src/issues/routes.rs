@@ -1,35 +1,123 @@
-use api::issues as wire;
-use axum::{Json, Router, extract::Path, http::StatusCode, routing::get};
-use kernel::issues::IssueState;
+use api::{
+    errors::{ErrorBody, ErrorCode},
+    issues as wire,
+    pages::{Page, PageQuery},
+    products as product_wire,
+};
+use axum::{Router, http::StatusCode, routing::get};
+use kernel::{
+    issues::{InvalidTitle, Title},
+    products::ProductName,
+};
+use utoipa::OpenApi;
 
-use super::store::{self, Issue};
+use super::{
+    Issue,
+    service::{IssueError, Issues},
+};
+use crate::{
+    http::{Failure, Json, Path, Query, UsualErrors},
+    numbers::{GoalNumber, IssueNumber},
+    pages::Slice,
+    state::{Depends, People},
+    wire::issue_state,
+};
 
-pub(crate) fn routes() -> Router {
-    Router::new().route("/issues/{number}", get(show))
+#[derive(OpenApi)]
+#[openapi(paths(create_issue, list_issues, get_issue))]
+pub(crate) struct Contract;
+
+pub(crate) fn routes() -> Router<People> {
+    Router::new()
+        .route("/issues", get(list_issues).post(create_issue))
+        .route("/issues/{number}", get(get_issue))
 }
 
-async fn show(Path(number): Path<u32>) -> Result<Json<wire::Issue>, StatusCode> {
-    store::find(number)
-        .map(|issue| Json(issue.into()))
-        .ok_or(StatusCode::NOT_FOUND)
+/// Create an issue. It starts in the state `plan`, and the caller owns it.
+#[utoipa::path(
+    post,
+    path = "/issues",
+    tag = "issues",
+    request_body = wire::NewIssue,
+    responses(
+        (status = CREATED, body = wire::Issue),
+        (status = FORBIDDEN, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn create_issue(
+    Depends(issues): Depends<Issues>,
+    Json(new): Json<wire::NewIssue>,
+) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
+    let product = ProductName::parse(&new.product.0)?;
+    let title = Title::parse(&new.title)?;
+    let issue = issues.create(&product, &title).await?;
+    Ok((StatusCode::CREATED, Json(issue.into())))
+}
+
+/// List the issues, from new to old.
+#[utoipa::path(
+    get,
+    path = "/issues",
+    tag = "issues",
+    params(PageQuery),
+    responses((status = OK, body = Page<wire::Issue>), UsualErrors),
+)]
+async fn list_issues(
+    Depends(issues): Depends<Issues>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<wire::Issue>>, Failure> {
+    let slice = Slice::try_from(query)?;
+    let rows = issues.list(&slice).await?;
+    Ok(Json(slice.page(rows, |issue| issue.number)))
+}
+
+/// Get one issue by its number.
+#[utoipa::path(
+    get,
+    path = "/issues/{number}",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1)),
+    responses(
+        (status = OK, body = wire::Issue),
+        (status = NOT_FOUND, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn get_issue(
+    Depends(issues): Depends<Issues>,
+    Path(number): Path<IssueNumber>,
+) -> Result<Json<wire::Issue>, Failure> {
+    let issue = issues.get(number).await?;
+    Ok(Json(issue.into()))
+}
+
+impl From<IssueError> for Failure {
+    fn from(error: IssueError) -> Self {
+        let code = match error {
+            IssueError::NotFound(_) => ErrorCode::IssueNotFound,
+            IssueError::NotAllowed(_) => ErrorCode::NotAllowed,
+            IssueError::Database(_) => ErrorCode::Internal,
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<InvalidTitle> for Failure {
+    fn from(error: InvalidTitle) -> Self {
+        Self::new(ErrorCode::InvalidTitle, &error)
+    }
 }
 
 impl From<Issue> for wire::Issue {
     fn from(issue: Issue) -> Self {
         Self {
-            number: issue.number,
-            title: issue.title,
-            state: to_wire(issue.state),
+            number: issue.number.get(),
+            product: product_wire::ProductName(issue.product.as_str().to_owned()),
+            title: issue.title.as_str().to_owned(),
+            state: issue_state(issue.state),
+            owner: issue.owner.as_str().to_owned(),
+            goal: issue.goal.map(GoalNumber::get),
         }
-    }
-}
-
-fn to_wire(state: IssueState) -> wire::IssueState {
-    match state {
-        IssueState::Plan => wire::IssueState::Plan,
-        IssueState::Build => wire::IssueState::Build,
-        IssueState::Prove => wire::IssueState::Prove,
-        IssueState::Ship => wire::IssueState::Ship,
-        IssueState::Closed => wire::IssueState::Closed,
     }
 }

@@ -1,0 +1,16 @@
+{
+	"extends": "@geonosis/tsconfig/react-library",
+	"compilerOptions": {
+		"allowImportingTsExtensions": true,
+		"types": ["node"]
+	},
+	"include": [
+		"*.ts",
+		"src/**/*.ts",
+		"src/**/*.tsx",
+		"tests/**/*.ts",
+		"tests/**/*.tsx",
+		"oxlint-plugins/**/*.ts"
+	],
+	"exclude": ["node_modules"]
+}

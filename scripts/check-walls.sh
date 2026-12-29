@@ -2,17 +2,29 @@
 set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-cargo metadata --format-version 1 --no-deps | jq --exit-status --raw-output '
+if grep --recursive --line-number --extended-regexp 'extern crate (std|core)' crates/kernel/src; then
+  echo 'The kernel has no std, so that it cannot read a clock, a file or the network.' >&2
+  exit 1
+fi
+
+# Every crate of ours has its own line, so a new crate cannot hide a link between two others.
+# `outside` limits the crates from the registry. Without it, any of them is allowed.
+cargo metadata --format-version 1 --all-features --locked | jq --exit-status --raw-output '
   {
-    "kernel": ["thiserror"],
-    "api": ["serde", "utoipa"]
-  } as $only
-  | {"geo": ["server", "kernel"]} as $never
-  | [.packages[] | .name as $crate
-      | .dependencies[] | select(.kind != "dev") | .name as $dep
-      | select(
-          ($only[$crate] != null and ($only[$crate] | index($dep)) == null)
-          or (($never[$crate] // []) | index($dep)) != null)
-      | "\($crate) must not depend on \($dep)"]
+    "kernel": {ours: [], outside: ["thiserror"]},
+    "api": {ours: [], outside: ["serde", "serde_json", "time", "utoipa", "uuid"]},
+    "server": {ours: ["api", "kernel"]},
+    "geo": {ours: ["api"]}
+  } as $walls
+  | (.packages | map({key: .id, value: {name, ours: (.source == null)}}) | from_entries) as $packages
+  | [.resolve.nodes[] | $packages[.id] as $crate | select($crate.ours)
+      | $walls[$crate.name] as $wall
+      | if $wall == null then "\($crate.name) has no line in scripts/check-walls.sh"
+        else
+          .deps[] | select(any(.dep_kinds[]; .kind != "dev")) | $packages[.pkg] as $dep
+          | (if $dep.ours then $wall.ours else $wall.outside end) as $allowed
+          | select($allowed != null and ($allowed | index($dep.name)) == null)
+          | "\($crate.name) must not depend on \($dep.name)"
+        end]
   | if length == 0 then "walls ok" else (.[], ("" | halt_error(1))) end
 '
