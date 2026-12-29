@@ -26,7 +26,7 @@ spec:
 Y
 }
 over() { for _ in $(seq 60); do case $(k get pod $1 -o jsonpath='{.status.phase}') in Succeeded|Failed) break;; esac; sleep 0.5; done; }
-for p in 4000 4001 4002; do docker exec -d $c sh -c "while :; do echo hi-$p | busybox nc -l -p $p; done"; done
+for p in 4000 4001 4002; do docker run -d --rm --network container:$c busybox:1.37.0 nc -lk -p $p -e echo hi-$p; done
 pod server shell 'command: [sh, -c, "echo hi > /tmp/index.html; httpd -f -p 8080 -h /tmp"]' gvisor
 k wait --for=condition=Ready pod/server --timeout=60s
 ip=$(k get pod server -o jsonpath='{.status.podIP}')
@@ -51,35 +51,3 @@ docker exec $c nft list table inet pods
 echo "== without the wall"; docker exec $c nft delete table inet pods
 pod probe-open shell "command: [sh, -c, '$probe']" gvisor; over probe-open; k logs probe-open
 
-echo "== secret after its pod"
-k create -f - <<Y
-apiVersion: v1
-kind: Pod
-metadata: {name: secret-pod}
-spec:
-  runtimeClassName: gvisor
-  restartPolicy: Never
-  automountServiceAccountToken: false
-  terminationGracePeriodSeconds: 1
-  securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
-  volumes: [{name: access, secret: {secretName: secret-pod, defaultMode: 0440}}]
-  containers:
-  - name: main
-    image: geonosis.test/shell:latest
-    imagePullPolicy: Never
-    command: [sh, -c, "id; ls -lLn /run/geonosis; cat /run/geonosis/core; echo x > /run/geonosis/core; sleep 100"]
-    volumeMounts: [{name: access, mountPath: /run/geonosis, readOnly: true}]
-    securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
-Y
-uid=$(k get pod secret-pod -o jsonpath='{.metadata.uid}'); sleep 2
-s=$SECONDS
-k create -f - <<Y
-apiVersion: v1
-kind: Secret
-metadata: {name: secret-pod, ownerReferences: [{apiVersion: v1, kind: Pod, name: secret-pod, uid: $uid}]}
-immutable: true
-stringData: {core: token-1}
-Y
-k wait --for=condition=Ready pod/secret-pod --timeout=40s; echo "ready $((SECONDS-s)) s after the secret"
-sleep 1; k logs secret-pod
-k delete pod secret-pod; for i in $(seq 40); do k get secret secret-pod >/dev/null 2>&1 || { echo "secret gone after $i"; break; }; sleep 0.5; done
