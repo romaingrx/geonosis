@@ -1,0 +1,43 @@
+# Where the pods of runs live. k3s applies this file when it starts.
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: runs
+      labels:
+        # Kubernetes refuses a pod that could get out, also when core asks for it.
+        pod-security.kubernetes.io/enforce: restricted
+  - apiVersion: node.k8s.io/v1
+    kind: RuntimeClass
+    metadata:
+      name: gvisor
+    handler: runsc
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: core
+      namespace: runs
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: core
+      namespace: runs
+    rules:
+      - apiGroups: [""]
+        resources: [pods]
+        verbs: [create, delete, list]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: core
+      namespace: runs
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: core
+    subjects:
+      - kind: ServiceAccount
+        name: core
+        namespace: runs

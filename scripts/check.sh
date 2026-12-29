@@ -27,7 +27,7 @@ step cargo deny --all-features --locked check --deny unmatched-allow-build-scrip
 step cargo shear --locked --deny-warnings
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
 step scripts/with-postgres.sh scripts/check-generated.sh
-step scripts/with-postgres.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
+step scripts/with-postgres.sh scripts/with-k3s.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
 step scripts/check-map.sh
 # Without --bins, a program with the name of its library is left out.
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --document-private-items --all-features --locked --quiet

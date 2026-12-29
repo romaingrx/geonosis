@@ -22,6 +22,8 @@ flowchart TD
   style part-aws stroke-dasharray:5 5
   part-github(["<b>github</b><br/>Holds the code, and the rules of its main branch"])
   style part-github stroke-dasharray:5 5
+  part-kubernetes(["<b>kubernetes</b><br/>Runs the pods where agents and checks work"])
+  style part-kubernetes stroke-dasharray:5 5
   part-postgres(["<b>postgres</b><br/>Stores the state and its history"])
   style part-postgres stroke-dasharray:5 5
   end
@@ -35,6 +37,7 @@ flowchart TD
   part-infra -.-> part-github
   part-server --> part-api
   part-server --> part-kernel
+  part-server -.-> part-kubernetes
   part-server -.-> part-postgres
   part-ui --> part-i18n
   part-web --> part-i18n

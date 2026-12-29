@@ -1,0 +1,90 @@
+//! What one pod looks like.
+
+use std::{collections::BTreeMap, num::TryFromIntError, time::Duration};
+
+use k8s_openapi::{
+    api::core::v1::{
+        Capabilities, Container, Pod, PodSecurityContext, PodSpec, ResourceRequirements,
+        SeccompProfile, SecurityContext,
+    },
+    apimachinery::pkg::api::resource::Quantity,
+};
+
+use super::identity::Identity;
+
+/// What each pod may use at most.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PodSize {
+    pub cpus: u32,
+    pub memory_mb: u32,
+    pub disk_mb: u32,
+}
+
+/// The pod of this image, without a way out. The image gets a user without a name or rights.
+pub(super) fn sandbox(
+    identity: &Identity,
+    image: &str,
+    size: PodSize,
+    time_limit: Duration,
+) -> Result<Pod, TryFromIntError> {
+    let container = Container {
+        name: identity.pod_name().to_owned(),
+        image: Some(image.to_owned()),
+        image_pull_policy: Some("Never".to_owned()),
+        resources: Some(resources(size)),
+        security_context: Some(SecurityContext {
+            allow_privilege_escalation: Some(false),
+            capabilities: Some(Capabilities {
+                drop: Some(vec!["ALL".to_owned()]),
+                ..Capabilities::default()
+            }),
+            ..SecurityContext::default()
+        }),
+        ..Container::default()
+    };
+    let spec = PodSpec {
+        containers: vec![container],
+        runtime_class_name: Some("gvisor".to_owned()),
+        automount_service_account_token: Some(false),
+        security_context: Some(PodSecurityContext {
+            run_as_non_root: Some(true),
+            run_as_user: Some(1000),
+            run_as_group: Some(1000),
+            seccomp_profile: Some(SeccompProfile {
+                type_: "RuntimeDefault".to_owned(),
+                ..SeccompProfile::default()
+            }),
+            ..PodSecurityContext::default()
+        }),
+        // Only core decides whether a run gets another try.
+        restart_policy: Some("Never".to_owned()),
+        // Ends the pod also when core is gone.
+        active_deadline_seconds: Some(time_limit.as_secs().try_into()?),
+        // Zero would take a pod off the list while it still works.
+        termination_grace_period_seconds: Some(1),
+        ..PodSpec::default()
+    };
+    Ok(Pod {
+        metadata: identity.metadata(),
+        spec: Some(spec),
+        ..Pod::default()
+    })
+}
+
+fn resources(size: PodSize) -> ResourceRequirements {
+    let memory = Quantity(format!("{}Mi", size.memory_mb));
+    let disk = Quantity(format!("{}Mi", size.disk_mb));
+    let with_cpu = |cpu: String| {
+        BTreeMap::from([
+            ("cpu".to_owned(), Quantity(cpu)),
+            ("memory".to_owned(), memory.clone()),
+            ("ephemeral-storage".to_owned(), disk.clone()),
+        ])
+    };
+    ResourceRequirements {
+        limits: Some(with_cpu(size.cpus.to_string())),
+        // Pods share the processors, so a busy machine is slow and does not refuse them.
+        requests: Some(with_cpu("100m".to_owned())),
+        ..ResourceRequirements::default()
+    }
+}
