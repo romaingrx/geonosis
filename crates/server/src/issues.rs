@@ -6,7 +6,7 @@ mod store;
 
 use api::issues as wire;
 use kernel::{
-    ids::IssueId,
+    ids::{IssueId, PersonId},
     issues::{IssueState, Title},
     products::ProductName,
     steps::Blame,
@@ -15,7 +15,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, Fact, Subject},
+    history::{Entry, Fact, FromTo, Subject},
     keys::Key as _,
     numbers::{GoalNumber, IssueNumber},
     people::Login,
@@ -30,7 +30,7 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::forget_failures,
+    store::{forget_failures, in_progress},
 };
 
 pub(crate) struct Issue {
@@ -102,6 +102,27 @@ impl WentBack {
 
 impl Fact for WentBack {
     const NAME: &'static str = "issue.went_back";
+    const VERSION: i32 = 1;
+}
+
+#[derive(Serialize)]
+struct Reassigned {
+    owner: FromTo<Uuid>,
+}
+
+impl Reassigned {
+    fn new(from: PersonId, to: PersonId) -> Self {
+        Self {
+            owner: FromTo {
+                from: from.uuid(),
+                to: to.uuid(),
+            },
+        }
+    }
+}
+
+impl Fact for Reassigned {
+    const NAME: &'static str = "issue.reassigned";
     const VERSION: i32 = 1;
 }
 

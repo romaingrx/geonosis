@@ -22,6 +22,13 @@ pub trait Fact: Serialize {
     const VERSION: i32;
 }
 
+/// The value of a field before and after a change.
+#[derive(Serialize)]
+pub(crate) struct FromTo<T> {
+    pub(crate) from: T,
+    pub(crate) to: T,
+}
+
 /// The object that a fact is about. The history keeps it as text, such as `issue/12`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Subject {

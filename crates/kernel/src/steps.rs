@@ -2,7 +2,7 @@ use alloc::collections::BTreeMap;
 
 use crate::{
     gates::{Gap, Main, Unapproved},
-    ids::RunId,
+    ids::{PersonId, RunId},
     issues::IssueState,
     runs::{Job, Moment, Outcome},
 };
@@ -46,6 +46,8 @@ pub enum Step {
     /// Deletes the pod of a run that has ended.
     Remove(RunId),
     Ask(Question),
+    /// Makes this person the owner, and asks them what the last owner did not answer.
+    GiveTo(PersonId),
     Advance(IssueState),
     /// Begins the next attempt.
     Back {

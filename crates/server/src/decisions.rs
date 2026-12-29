@@ -7,16 +7,25 @@ mod store;
 
 use std::fmt;
 
-use kernel::{approvals::Version, ids::DecisionId, products::ProductName, reasons::Reason};
+use kernel::{
+    approvals::Version,
+    ids::{DecisionId, PersonId},
+    products::ProductName,
+    reasons::Reason,
+};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 pub use self::service::{DecisionError, Decisions};
 use self::{questions::NewQuestion, store::SubjectColumn};
 pub(crate) use self::{
-    service::{answers, ask},
+    service::{answers, ask, reassign},
     store::is_paused,
 };
-use crate::history::{Entry, Fact, Subject};
+use crate::{
+    history::{Entry, Fact, FromTo, Subject},
+    keys::Key as _,
+};
 
 /// One of the options of a question.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
@@ -86,6 +95,28 @@ struct Asked {
 
 impl Fact for Asked {
     const NAME: &'static str = "decision.asked";
+    const VERSION: i32 = 1;
+}
+
+/// The question now waits for somebody else.
+#[derive(Serialize)]
+struct Reassigned {
+    asked: FromTo<Uuid>,
+}
+
+impl Reassigned {
+    fn new(from: PersonId, to: PersonId) -> Self {
+        Self {
+            asked: FromTo {
+                from: from.uuid(),
+                to: to.uuid(),
+            },
+        }
+    }
+}
+
+impl Fact for Reassigned {
+    const NAME: &'static str = "decision.reassigned";
     const VERSION: i32 = 1;
 }
 

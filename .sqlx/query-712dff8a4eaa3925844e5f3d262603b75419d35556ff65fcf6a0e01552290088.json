@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update decision set asked_id = $3\n        where issue_id = $1 and asked_id = $2 and subject = 'question' and answer is null\n        returning id as \"id: KeyColumn\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "712dff8a4eaa3925844e5f3d262603b75419d35556ff65fcf6a0e01552290088"
+}

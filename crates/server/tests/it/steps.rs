@@ -2,15 +2,19 @@
 
 use kernel::{
     actors::Caller,
+    ids::PersonId,
     issues::IssueState,
-    runs::{Job, Outcome},
+    runs::{Cause, Job, Moment, Outcome},
     steps::{Seen, Step},
 };
 use server::{decisions::Decisions, issues::Issues, steps::take};
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
-use crate::work::{LIMIT, Work, reason, service};
+use crate::{
+    client::{key, member},
+    work::{Work, reason, service},
+};
 
 const CLOSED: Step = Step::Advance(IssueState::Closed);
 
@@ -99,7 +103,7 @@ async fn two_cores_at_once_start_a_job_once(pool: PgPool) {
     for _ in 0..8_u8 {
         let (db, product, sight) = (work.pool.clone(), work.product.clone(), work.sight());
         let issue = work.issue;
-        cores.spawn(async move { take(&db, &product, issue, sight, LIMIT).await.unwrap() });
+        cores.spawn(async move { take(&db, &product, issue, sight).await.unwrap().step });
     }
     let steps = cores.join_all().await;
     let started = steps.iter().filter(|step| matches!(step, Step::Start(_)));
@@ -173,4 +177,107 @@ async fn an_issue_can_be_dropped_until_it_lands(pool: PgPool) {
         .drop(&work.product, work.issue, &no_use)
         .await
         .unwrap_err();
+}
+
+#[sqlx::test]
+async fn an_issue_whose_owner_lost_access_starts_again_for_the_owner_of_the_product(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    work.give_to(bob).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    lose_access(&pool, bob).await;
+
+    assert_eq!(work.step().await, Step::End(run, Outcome::Stopped));
+    assert_eq!(work.step().await, Step::GiveTo(work.ada));
+    assert_eq!(work.step().await, Step::Remove(run));
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+    let worker: Uuid = sqlx::query_scalar("select person_id from run order by id desc limit 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(worker, key(work.ada));
+    work.run_until(|step| *step == CLOSED).await;
+    let reassigned = "select count(*) from event where type = 'issue.reassigned'";
+    assert_eq!(work.number(reassigned).await, 1);
+}
+
+#[sqlx::test]
+async fn the_next_owner_gets_the_open_question(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    work.give_to(bob).await;
+    for _ in 0..3_u8 {
+        let run = work.until_running(|job| *job == Job::Plan).await;
+        work.seen.remove(&run);
+    }
+    while !matches!(work.take().await.unwrap(), Step::Ask(_)) {}
+    lose_access(&pool, bob).await;
+
+    assert_eq!(work.step().await, Step::GiveTo(work.ada));
+    let asked: Vec<Uuid> = sqlx::query_scalar(
+        "select asked_id from decision where answer is null and subject = 'question'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(asked, [key(work.ada)]);
+    work.say_yes().await;
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn an_issue_waits_when_nobody_can_take_it(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    work.give_to(bob).await;
+    work.product.owner = bob;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    lose_access(&pool, bob).await;
+    assert_eq!(work.step().await, Step::End(run, Outcome::Stopped));
+    assert_eq!(work.step().await, Step::Remove(run));
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+
+    sqlx::query("insert into member (person_id, product) values ($1, 'poggle')")
+        .bind(key(bob))
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn a_run_ends_at_the_time_limit_of_its_job(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let started = work.now;
+    let build = Job::Build {
+        base: work.main.clone(),
+    };
+    let run = work.until_running(|job| *job == build).await;
+    let limit = started.plus(build.facts().time_limit);
+    work.now = Moment(limit.0.saturating_sub(1));
+    assert!(!matches!(work.take().await.unwrap(), Step::End(..)));
+    work.now = limit;
+    let late = Outcome::Broken(Cause::TimedOut);
+    assert_eq!(work.take().await.unwrap(), Step::End(run, late));
+}
+
+#[sqlx::test]
+async fn nobody_is_asked_the_same_twice(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    loop {
+        let step = work.take().await.unwrap();
+        if matches!(step, Step::Ask(_)) {
+            break;
+        }
+        work.follow(&step).await;
+    }
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+}
+
+async fn lose_access(pool: &PgPool, person: PersonId) {
+    sqlx::query("delete from member where person_id = $1")
+        .bind(key(person))
+        .execute(pool)
+        .await
+        .unwrap();
 }

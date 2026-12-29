@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use api::{changes::Covered, maps::MapDifference};
 use kernel::{
-    ids::{GoalId, IssueId, PersonId},
+    ids::{GoalId, IssueId, PersonId, RunId},
     issues::{Builder, IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -220,6 +220,53 @@ pub(super) async fn drop(
     .execute(db)
     .await?;
     Ok(dropped.rows_affected() == 1)
+}
+
+/// Whether this person still owned the issue.
+pub(super) async fn give_to(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    from: PersonId,
+    to: PersonId,
+) -> sqlx::Result<bool> {
+    let given = sqlx::query!(
+        "update issue set owner_id = $3 where id = $1 and owner_id = $2",
+        issue.uuid(),
+        from.uuid(),
+        to.uuid(),
+    )
+    .execute(db)
+    .await?;
+    Ok(given.rows_affected() == 1)
+}
+
+/// The issues of a product for which core may have something to do, from old to new. Also
+/// a closed one, until its runs have ended and none of the `seen` runs belongs to it.
+pub(crate) async fn in_progress(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    seen: impl Iterator<Item = RunId> + Send,
+) -> sqlx::Result<Vec<(IssueId, IssueNumber)>> {
+    let seen: Vec<_> = seen.map(RunId::uuid).collect();
+    let rows = sqlx::query!(
+        r#"select id as "id: KeyColumn", number as "number: IssueNumber" from issue
+        where product = $1 and (
+            state <> 'closed'
+            or exists(
+                select from run
+                where issue_id = issue.id and (status <> 'ended' or run.id = any($2))
+            )
+        )
+        order by number"#,
+        product.as_str(),
+        &seen,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.id.into(), row.number))
+        .collect())
 }
 
 /// Both counts start again when a person has looked at the issue.

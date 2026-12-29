@@ -14,7 +14,7 @@ use kernel::{
     criteria::Covered,
     gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, Goal, Issue, IssueState, MapApproval},
+    issues::{Builder, Goal, Issue, IssueState, MapApproval, OwnerAccess},
     repos::{Commits, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
@@ -65,6 +65,10 @@ pub(crate) const fn yes(owner: PersonId, version: Version) -> Answered {
     }
 }
 
+pub(crate) const fn lost(successor: Option<PersonId>) -> OwnerAccess {
+    OwnerAccess::Lost { successor }
+}
+
 impl Factory {
     /// An issue with an approved goal and map change, in a product that is deployed.
     pub(crate) fn new(repos: &[&str]) -> Self {
@@ -81,6 +85,7 @@ impl Factory {
                 failures: 0,
                 returns: 0,
                 owner: ADA,
+                owner_access: OwnerAccess::Kept,
                 covers: BTreeSet::from([criterion("sums", 1)]),
                 repos,
                 blocked_by: BTreeSet::new(),
@@ -156,6 +161,10 @@ impl Factory {
                 self.world.seen.remove(&id);
             }
             Step::Ask(question) => self.ask(question),
+            Step::GiveTo(person) => {
+                self.issue.owner = person;
+                self.issue.owner_access = OwnerAccess::Kept;
+            }
             Step::Advance(state) => self.issue.state = state,
             Step::Back { to, blame } => {
                 self.issue.state = to;

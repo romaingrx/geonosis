@@ -32,4 +32,6 @@ approves a change.
 
 - A feature that people and apps share is built once, on the actor.
 - To add an actor takes two rows in one transaction.
-- When an issue gets another owner, its open runs still work for the first one.
+- When an issue gets another owner because the first one lost access, core stops
+  the open runs that work for the first one, and starts them again. When nobody
+  can take it, it waits.

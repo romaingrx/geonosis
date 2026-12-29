@@ -1,8 +1,13 @@
+use std::time::Duration;
+
 use kernel::{
     actors::Caller,
     ids::RunId,
-    repos::Commits,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Pod, Role, Run, Status},
+    repos::{Change, Commits},
+    runs::{
+        Cause, Intent, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod, Purpose,
+        Role, Run, Status,
+    },
 };
 
 use crate::factory::{ADA, BOB, commit, repo};
@@ -112,4 +117,72 @@ fn only_a_build_is_handed_in_from_a_local_machine() {
     let passed = Outcome::Passed(Output::Nothing);
     let handed_in = run.hand_in(Caller::Geo(ADA), Moment(0), &passed);
     assert_eq!(handed_in, Err(NotAccepted::NotYours));
+}
+
+#[test]
+fn every_job_has_its_time_limit() {
+    let checks = commit(1);
+    let change = Change {
+        base: Commits::new(),
+        head: Commits::new(),
+    };
+    let landing = Landing {
+        purpose: Purpose::Change,
+        repo: repo("poggle"),
+        base: commit(1),
+        head: commit(2),
+        proof: RunId::new(1),
+    };
+    for (job, minutes) in [
+        (Job::Plan, 60),
+        (
+            Job::WriteChecks {
+                covers: [].into(),
+                interface: None,
+            },
+            120,
+        ),
+        (
+            Job::TryChecks {
+                checks: checks.clone(),
+            },
+            60,
+        ),
+        (Job::TryAccess, 15),
+        (
+            Job::Build {
+                base: Commits::new(),
+            },
+            240,
+        ),
+        (
+            Job::Check {
+                change: change.clone(),
+                checks,
+            },
+            60,
+        ),
+        (
+            Job::Judge {
+                check: RunId::new(1),
+            },
+            30,
+        ),
+        (Job::Review { change }, 60),
+        (
+            Job::Combine {
+                intent: Intent::Change,
+                base: Commits::new(),
+            },
+            15,
+        ),
+        (Job::Land(landing), 15),
+        (Job::LiveCheck, 15),
+    ] {
+        assert_eq!(
+            job.facts().time_limit,
+            Duration::from_mins(minutes),
+            "{job:?}"
+        );
+    }
 }

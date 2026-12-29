@@ -1,9 +1,32 @@
 use crate::{
     gates::{Gap, gaps},
-    issues::{Issue, IssueState},
+    issues::{Issue, IssueState, OwnerAccess},
     runs::{Cause, Job, Outcome, Place, Run, Status},
     steps::{Seen, Step, World},
 };
+
+/// Stops what is done for an owner without access, and then gives the issue away. A landing
+/// goes on, because only core works on it.
+pub(super) fn give_away(issue: &Issue) -> Option<Step> {
+    let OwnerAccess::Lost { successor } = issue.owner_access else {
+        return None;
+    };
+    if issue.state == IssueState::Closed {
+        return None;
+    }
+    let is_for_owner = |run: &&Run| {
+        run.is_open()
+            && match run.place {
+                Place::Pod => true,
+                Place::Local(person) => person == issue.owner,
+                Place::Core => false,
+            }
+    };
+    match issue.runs.iter().find(is_for_owner) {
+        Some(run) => Some(Step::End(run.id, Outcome::Stopped)),
+        None => successor.map(Step::GiveTo),
+    }
+}
 
 /// Brings one run in line with what happened outside.
 pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {

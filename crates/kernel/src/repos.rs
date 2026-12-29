@@ -45,6 +45,16 @@ pub struct Change {
     pub head: Commits,
 }
 
+/// The commits that a run puts on top of the newest main.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Combination {
+    Add(Change),
+    /// Everything that came between the base and the head.
+    TakeOut(Change),
+    /// The hidden checks, from the repo of the checks.
+    Publish(CommitHash),
+}
+
 impl Change {
     /// What a person approves when they approve the merge of these commits.
     #[must_use]

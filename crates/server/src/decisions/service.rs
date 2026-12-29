@@ -1,6 +1,6 @@
 use kernel::{
     authorization::{Action, Denied, Resource},
-    ids::{DecisionId, GoalId, IssueId},
+    ids::{DecisionId, GoalId, IssueId, PersonId},
     products::ProductName,
     reasons::Reason,
     steps::Question,
@@ -9,14 +9,14 @@ use sqlx::{PgConnection, PgExecutor};
 use thiserror::Error;
 
 use super::{
-    Answered, Asked, Choice, NewAnswer,
+    Answered, Asked, Choice, NewAnswer, Reassigned,
     answers::Answers,
     questions::NewQuestion,
     store::{self, SubjectColumn},
 };
 use crate::{
     context::Context,
-    history::{Entry, changed},
+    history::{Entry, Subject, changed},
     issues::{self, Saved},
 };
 
@@ -155,6 +155,23 @@ pub(crate) async fn ask(
         }
     }
     Ok(entries)
+}
+
+/// Gives the question that the owner of the issue did not answer to the next owner. An
+/// approval stays with who was asked. The kernel asks the next owner for their own yes to the
+/// merge, and the owner of the goal is somebody else's concern.
+pub(crate) async fn reassign(
+    db: &mut PgConnection,
+    about: &Saved,
+    to: PersonId,
+) -> sqlx::Result<Vec<Entry>> {
+    let from = about.issue.owner;
+    let reassigned = Reassigned::new(from, to);
+    store::reassign(db, about.id, from, to)
+        .await?
+        .into_iter()
+        .map(|decision| Entry::new(&about.product, Subject::Decision(decision), &reassigned))
+        .collect()
 }
 
 impl store::Asked {

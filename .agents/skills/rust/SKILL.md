@@ -15,6 +15,7 @@ When a lint refuses your code, fix the cause. An exception needs
 | A rule | `crates/kernel/src/<subject>.rs`, as a pure function |
 | What a state needs before the next one | `crates/kernel/src/gates/<state>.rs` |
 | What core does next | `crates/kernel/src/steps/` |
+| How core does it outside | `crates/server/src/reconciler.rs` |
 | A type sent over HTTP | `crates/api/src/<subject>.rs` |
 | An endpoint | `crates/server/src/<subject>/routes.rs`, in `routes()` and in `Contract`. A new subject also joins `subjects()` in `app.rs`. |
 | A decision or a write | `crates/server/src/<subject>/service.rs`, or a file with the name of one long step, such as `runs/hand_in.rs`. A subject of one file, such as `claims.rs`, holds its own. |
@@ -82,7 +83,8 @@ The types in `crates/api` are the only source of the contract. A list returns
 `UsualErrors` and adds only its own errors.
 
 Write a trait only when two versions exist. `Source`, `Rule` and `Harness` are the
-exceptions, because they are the places where others add their own.
+exceptions, because they are the places where others add their own. So are `Pods` and
+`CodeHost`, because core is tested with a fake outside.
 
 ## Errors
 

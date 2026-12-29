@@ -172,3 +172,23 @@ pub(super) async fn answer(
     .await?;
     Ok(answered.rows_affected() == 1)
 }
+
+/// The open questions for help that `from` was asked now go to `to`.
+pub(super) async fn reassign(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    from: PersonId,
+    to: PersonId,
+) -> sqlx::Result<Vec<DecisionId>> {
+    let ids = sqlx::query_scalar!(
+        r#"update decision set asked_id = $3
+        where issue_id = $1 and asked_id = $2 and subject = 'question' and answer is null
+        returning id as "id: KeyColumn""#,
+        issue.uuid(),
+        from.uuid(),
+        to.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(ids.into_iter().map(DecisionId::from).collect())
+}

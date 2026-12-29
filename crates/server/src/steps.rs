@@ -1,14 +1,12 @@
 //! The steps of core. Each one is decided and saved in one transaction, so nothing can
 //! change in between, and core can stop after any of them.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    time::Duration,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
+    issues::Issue,
     repos::Commits,
     runs::Moment,
     steps::{Seen, Step, World, next_step},
@@ -18,8 +16,8 @@ use thiserror::Error;
 
 use crate::{
     decisions,
-    history::{Change, Recorded},
-    issues,
+    history::{Change, Core, Recorded},
+    issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
     runs::{self, NewRun},
@@ -43,11 +41,17 @@ pub enum StepError {
     Database(#[from] sqlx::Error),
 }
 
+/// A step that core took.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Taken {
+    pub step: Step,
+    /// As it was when core decided.
+    pub issue: Issue,
+}
+
 /// Takes the next step of an issue and returns it. Everything but [`Step::Launch`] and
 /// [`Step::Remove`] is done then. The caller does those two outside, and they come out
 /// again until `sight` shows that they happened.
-///
-/// A new run has to end within `limit`.
 ///
 /// # Errors
 ///
@@ -58,8 +62,7 @@ pub async fn take(
     product: &Product,
     number: IssueNumber,
     sight: Sight,
-    limit: Duration,
-) -> Result<Step, StepError> {
+) -> Result<Taken, StepError> {
     let mut change = Change::by_core(pool).await?;
     let db = change.connection();
     let saved = issues::lock(db, product, number)
@@ -71,17 +74,32 @@ pub async fn take(
         seen: sight.seen,
     };
     let step = next_step(&saved.issue, &world);
+    let step = save(change, product, &saved, step, world.now).await?;
+    Ok(Taken {
+        step,
+        issue: saved.issue,
+    })
+}
 
+/// Returns [`Step::Wait`] when the step turns out to have nothing to save.
+async fn save(
+    mut change: Change<Core>,
+    product: &Product,
+    saved: &Saved,
+    step: Step,
+    now: Moment,
+) -> sqlx::Result<Step> {
+    let db = change.connection();
     let recorded = match &step {
         Step::Wait | Step::Launch(_) | Step::Remove(_) => return Ok(step),
         Step::Start(job) => {
             let new = NewRun {
                 job,
                 place: job.place(),
-                expires_at: world.now.plus(limit),
+                expires_at: now.plus(job.facts().time_limit),
             };
             // Another issue began to land in this repo a moment ago.
-            let Some((_, asked)) = runs::ask(db, &saved, &new).await? else {
+            let Some((_, asked)) = runs::ask(db, saved, &new).await? else {
                 return Ok(Step::Wait);
             };
             change.record(asked)
@@ -95,11 +113,19 @@ pub async fn take(
             change.record(ended)
         }
         Step::Ask(question) => {
-            let mut asked = decisions::ask(db, &saved, question).await?.into_iter();
+            let mut asked = decisions::ask(db, saved, question).await?.into_iter();
+            // Everybody was asked before.
             let Some(first) = asked.next() else {
-                return Ok(step);
+                return Ok(Step::Wait);
             };
             asked.fold(change.record(first), Recorded::and)
+        }
+        Step::GiveTo(person) => {
+            let reassigned = saved.give_to(db, *person).await?;
+            let asked = decisions::reassign(db, saved, *person).await?;
+            asked
+                .into_iter()
+                .fold(change.record(reassigned), Recorded::and)
         }
         Step::Advance(to) => {
             let advanced = saved.advance(db, *to).await?;
