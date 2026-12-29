@@ -4,7 +4,6 @@ import {
 	type IssueEvent,
 	issueHistoryQueryOptions,
 } from "@geonosis/logic/issues";
-import { ActivityFold } from "@geonosis/ui/components/activity";
 import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { Timeline } from "@geonosis/ui/components/timeline";
 import { TimelineSkeleton } from "@geonosis/ui/patterns/loading";
@@ -12,14 +11,9 @@ import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { AuthorName } from "./author-name";
 import { historyItems } from "./history-items";
-import {
-	HistoryLine,
-	isRunChange,
-	RunBullet,
-	RunSentence,
-} from "./history-line";
+import { HistoryLine } from "./history-line";
+import { RunLine } from "./run-line";
 
 interface IssueHistoryProps {
 	client: Client;
@@ -61,25 +55,15 @@ function HistoryTimeline({ events }: { events: ReadonlyArray<IssueEvent> }) {
 	const { t } = useLingui();
 	return (
 		<Timeline aria-label={t`History`}>
-			{historyItems(events).map(({ event, earlier }) =>
-				earlier.length > 0 && isRunChange(event.change) ? (
-					<ActivityFold
-						key={event.id}
-						bullet={<RunBullet change={event.change} />}
-						time={event.at}
-						summary={
-							<RunSentence
-								author={<AuthorName author={event.by} />}
-								change={event.change}
-							/>
-						}
-					>
-						{earlier.map((step) => (
-							<HistoryLine key={step.id} event={step} />
-						))}
-					</ActivityFold>
+			{historyItems(events).map((item) =>
+				item.kind === "run" ? (
+					<RunLine
+						key={item.event.id}
+						event={item.event}
+						earlier={item.earlier}
+					/>
 				) : (
-					<HistoryLine key={event.id} event={event} />
+					<HistoryLine key={item.event.id} event={item.event} />
 				),
 			)}
 		</Timeline>
