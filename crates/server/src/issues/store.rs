@@ -269,6 +269,18 @@ pub(crate) async fn in_progress(
         .collect())
 }
 
+pub(super) async fn drop_reason(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar!(
+        "select dropped_because from issue where id = $1",
+        issue.uuid(),
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// Both counts start again when a person has looked at the issue.
 pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<()> {
     sqlx::query!(

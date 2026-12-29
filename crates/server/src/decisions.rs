@@ -7,23 +7,22 @@ mod store;
 
 use std::fmt;
 
+use api::decisions::Topic;
 use kernel::{
     approvals::Version,
     ids::{DecisionId, PersonId},
-    products::ProductName,
     reasons::Reason,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub use self::service::{DecisionError, Decisions};
-use self::{questions::NewQuestion, store::SubjectColumn};
 pub(crate) use self::{
     service::{answers, ask, reassign},
-    store::is_paused,
+    store::{Words, is_paused, of_issue},
 };
 use crate::{
-    history::{Entry, Fact, FromTo, Subject},
+    history::{FromTo, Subject},
     keys::Key as _,
 };
 
@@ -63,50 +62,27 @@ impl Choice {
     }
 }
 
-impl Asked {
-    fn entry(new: &NewQuestion<'_>, decision: DecisionId) -> sqlx::Result<Entry> {
-        let asked = Self {
-            subject: new.about.subject(),
-        };
-        Entry::new(new.product, Subject::Decision(decision), &asked)
-    }
-}
-
-impl Answered {
-    fn entry(
-        product: &ProductName,
-        subject: SubjectColumn,
-        decision: DecisionId,
-    ) -> sqlx::Result<Entry> {
-        Entry::new(product, Subject::Decision(decision), &Self { subject })
-    }
-}
-
 impl fmt::Display for Choice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-#[derive(Serialize)]
-struct Asked {
-    subject: SubjectColumn,
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+pub enum DecisionFact {
+    #[serde(rename = "decision.asked")]
+    Asked { subject: Topic, person: Uuid },
+    /// The question now waits for somebody else.
+    #[serde(rename = "decision.reassigned")]
+    Reassigned { asked: FromTo<Uuid> },
+    #[serde(rename = "decision.answered")]
+    Answered { subject: Topic },
 }
 
-impl Fact for Asked {
-    const NAME: &'static str = "decision.asked";
-    const VERSION: i32 = 1;
-}
-
-/// The question now waits for somebody else.
-#[derive(Serialize)]
-struct Reassigned {
-    asked: FromTo<Uuid>,
-}
-
-impl Reassigned {
-    fn new(from: PersonId, to: PersonId) -> Self {
-        Self {
+impl DecisionFact {
+    fn reassigned(from: PersonId, to: PersonId) -> Self {
+        Self::Reassigned {
             asked: FromTo {
                 from: from.uuid(),
                 to: to.uuid(),
@@ -115,17 +91,13 @@ impl Reassigned {
     }
 }
 
-impl Fact for Reassigned {
-    const NAME: &'static str = "decision.reassigned";
-    const VERSION: i32 = 1;
-}
+impl Subject for DecisionId {
+    type Fact = DecisionFact;
 
-#[derive(Serialize)]
-struct Answered {
-    subject: SubjectColumn,
-}
-
-impl Fact for Answered {
-    const NAME: &'static str = "decision.answered";
+    const KIND: &'static str = "decision";
     const VERSION: i32 = 1;
+
+    fn id(self) -> String {
+        self.uuid().to_string()
+    }
 }

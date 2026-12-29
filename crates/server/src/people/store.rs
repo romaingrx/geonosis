@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use kernel::ids::PersonId;
 use sqlx::PgExecutor;
+use uuid::Uuid;
 
 use super::Login;
 use crate::keys::{Key as _, KeyColumn};
@@ -42,4 +45,12 @@ pub(super) async fn make_admin(db: impl PgExecutor<'_>, person: PersonId) -> sql
     .execute(db)
     .await?;
     Ok(made.rows_affected() == 1)
+}
+
+/// Everybody, also those who lost their access.
+pub(crate) async fn names(db: impl PgExecutor<'_>) -> sqlx::Result<BTreeMap<Uuid, String>> {
+    let rows = sqlx::query!("select id, name from actor where kind = 'person'")
+        .fetch_all(db)
+        .await?;
+    Ok(rows.into_iter().map(|row| (row.id, row.name)).collect())
 }

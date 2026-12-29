@@ -48,6 +48,96 @@ msgstr "Valeur de {0}"
 msgid "{ariaLabel}: {shown}"
 msgstr "{ariaLabel} : {shown}"
 
+#. placeholder {0}: change.question
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} answered {option}: {0}"
+msgstr "{author} a répondu {option} : {0}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} approved {approval}"
+msgstr "{author} a approuvé {approval}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} asked {person} to approve {approval}"
+msgstr "{author} a demandé à {person} d’approuver {approval}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} asked {person}: {question}"
+msgstr "{author} a demandé à {person} : {question}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} asked for {job}"
+msgstr "{author} a demandé l’étape {job}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} asked: {question}"
+msgstr "{author} a demandé : {question}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} changed the owner: {from} → {to}"
+msgstr "{author} a changé le responsable : {from} → {to}"
+
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+msgid "{author} changed the plan"
+msgstr "{author} a modifié le plan"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} closed the issue without a change: {from} → {to}"
+msgstr "{author} a fermé l’issue sans changement : {from} → {to}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} created the issue"
+msgstr "{author} a créé l’issue"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} ended {job}: {outcome}"
+msgstr "{author} a terminé l’étape {job} : {outcome}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} ended {job}: {outcome}, {cause}"
+msgstr "{author} a terminé l’étape {job} : {outcome}, {cause}"
+
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+msgid "{author} made an empty plan"
+msgstr "{author} a établi un plan vide"
+
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+msgid "{author} made the plan"
+msgstr "{author} a établi le plan"
+
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+msgid "{author} made the same plan again"
+msgstr "{author} a refait le même plan"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} moved the end of {job}: {from} → {to}"
+msgstr "{author} a déplacé la fin de l’étape {job} : {from} → {to}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} moved the issue: {from} → {to}"
+msgstr "{author} a fait avancer l’issue : {from} → {to}"
+
+#. placeholder {0}: change.question
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} passed a question on: {from} → {to}: {0}"
+msgstr "{author} a transmis une question : {from} → {to} : {0}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} refused {approval}"
+msgstr "{author} a refusé {approval}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} sent the issue back after a failure: {from} → {to}"
+msgstr "{author} a renvoyé l’issue après un échec : {from} → {to}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} sent the issue back: {from} → {to}"
+msgstr "{author} a renvoyé l’issue : {from} → {to}"
+
+#: ../../apps/web/src/features/issues/history/history-line.tsx
+msgid "{author} started {job}"
+msgstr "{author} a commencé l’étape {job}"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "{columnLabel} options"
 msgstr "Options de {columnLabel}"
@@ -60,6 +150,10 @@ msgstr "{count, plural, one {# sélectionné} other {# sélectionnés}}"
 #: ../ui/src/lib/calendar-day.ts
 msgid "{dayText}, {timeText}"
 msgstr "{dayText} à {timeText}"
+
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
+msgid "{from} uses {to}"
+msgstr "{from} utilise {to}"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "{from}–{to} of {total} {label}"
@@ -88,6 +182,11 @@ msgstr "{minimum, plural, one {Choisissez au moins # valeur.} other {Choisissez 
 #: src/zod.ts
 msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 msgstr "{minimum, plural, one {Saisissez au moins # caractère.} other {Saisissez au moins # caractères.}}"
+
+#. placeholder {0}: author.person
+#: ../../apps/web/src/features/issues/history/author-name.tsx
+msgid "{name} for <0>{0}</0>"
+msgstr "{name} pour <0>{0}</0>"
 
 #: ../ui/src/value/truncated-labels.tsx
 msgid "{shown} +{overflow} more"
@@ -155,6 +254,11 @@ msgstr "Gras"
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Broken"
+msgstr "Interrompu"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Build"
 msgstr "Construire"
@@ -167,6 +271,10 @@ msgstr "Liste à puces"
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
 msgstr "Annuler"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Check"
+msgstr "Vérifier"
 
 #: ../../apps/web/src/components/load-error.tsx
 msgid "Check your connection, then try again."
@@ -222,6 +330,10 @@ msgstr "Fermer"
 msgid "Closed"
 msgstr "Fermé"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Combine"
+msgstr "Assembler"
+
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
 msgstr "contient"
@@ -254,6 +366,10 @@ msgstr "Impossible de charger les vues"
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Could not open this document."
 msgstr "Impossible d’ouvrir ce document."
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Covers"
+msgstr "Couvre"
 
 #: ../ui/src/commands/groups.ts
 msgid "Create"
@@ -358,6 +474,10 @@ msgstr "valeur exacte"
 msgid "Exit input"
 msgstr "Quitter le champ"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Failed"
+msgstr "Échoué"
+
 #: ../ui/src/data-table/filters/active-filters.tsx
 #: ../ui/src/data-table/filters/data-table-filter.tsx
 #: ../ui/src/data-table/filters/field-picker.tsx
@@ -399,6 +519,10 @@ msgstr "Général"
 msgid "Go to"
 msgstr "Aller à"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Goal"
+msgstr "Objectif"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Regrouper par"
@@ -431,6 +555,10 @@ msgstr "Tout masquer dans {label}"
 msgid "Hide column"
 msgstr "Masquer la colonne"
 
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "History"
+msgstr "Historique"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Inline code"
 msgstr "Code en ligne"
@@ -451,6 +579,14 @@ msgstr "est l’un de"
 msgid "Issues"
 msgstr "Issues"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it took too long"
+msgstr "trop de temps écoulé"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it was refused"
+msgstr "demande refusée"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Italic"
 msgstr "Italique"
@@ -458,6 +594,18 @@ msgstr "Italique"
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "items"
 msgstr "éléments"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "its pod is gone"
+msgstr "son pod a disparu"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "its result cannot be used"
+msgstr "résultat inutilisable"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Judge"
+msgstr "Arbitrer"
 
 #: ../ui/src/lib/date.ts
 msgid "just now"
@@ -470,6 +618,10 @@ msgstr "Continuer la saisie"
 #: ../ui/src/commands/shortcuts-sheet.tsx
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Land"
+msgstr "Intégrer"
 
 #: ../ui/src/commands/groups.ts
 msgid "Layout"
@@ -486,6 +638,10 @@ msgstr "Clair"
 #: ../../apps/web/src/commands/catalog.ts
 msgid "List"
 msgstr "Liste"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Live check"
+msgstr "Vérifier en production"
 
 #: ../ui/src/components/load-more/load-more-button.tsx
 msgid "Load more"
@@ -509,9 +665,17 @@ msgstr "Chargement…"
 msgid "Locked"
 msgstr "Verrouillée"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Map"
+msgstr "Carte"
+
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "Maximum"
 msgstr "Maximum"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "merges without a person"
+msgstr "les fusions sans personne"
 
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "Min must be ≤ Max."
@@ -620,6 +784,7 @@ msgstr "pas de borne supérieure"
 msgid "No views match."
 msgstr "Aucune vue ne correspond."
 
+#: ../../apps/web/src/features/issues/history/plan-changes.tsx
 #: ../ui/src/patterns/section/section-header.tsx
 msgid "None"
 msgstr "Aucun"
@@ -682,6 +847,10 @@ msgstr "La page {page} est vide ({total} {label})"
 msgid "Page not found"
 msgstr "Page introuvable"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Passed"
+msgstr "Réussi"
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Pick"
 msgstr "Choisir"
@@ -690,6 +859,7 @@ msgstr "Choisir"
 msgid "Pin"
 msgstr "Épingler"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Plan"
 msgstr "Planifier"
@@ -738,6 +908,10 @@ msgstr "Fiches"
 msgid "Reload the page to open this view."
 msgstr "Rechargez la page pour ouvrir cette vue."
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Repos"
+msgstr "Dépôts"
+
 #. placeholder {0}: error.status
 #: ../logic/src/errors/display.ts
 msgid "Request failed (HTTP {0})."
@@ -748,6 +922,10 @@ msgstr "La requête a échoué (HTTP {0})."
 #: ../ui/src/patterns/query-error/query-error.tsx
 msgid "Retry"
 msgstr "Réessayer"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Review"
+msgstr "Relire"
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Right"
@@ -889,6 +1067,10 @@ msgstr "Étape terminée"
 msgid "Step skipped"
 msgstr "Étape ignorée"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Stopped"
+msgstr "Arrêté"
+
 #: ../ui/src/components/format-menu/format-menu.tsx
 msgid "Strikethrough"
 msgstr "Barré"
@@ -904,6 +1086,26 @@ msgstr "Passer en ordre décroissant"
 #: ../ui/src/components/theme/theme.ts
 msgid "System"
 msgstr "Système"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the access"
+msgstr "l’accès"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the change of the map"
+msgstr "le changement de la carte"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the goal"
+msgstr "l’objectif"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the merge"
+msgstr "la fusion"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the pause"
+msgstr "la pause"
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "The record search failed. Type again to retry."
@@ -942,9 +1144,17 @@ msgstr "Afficher ou masquer la barre latérale"
 msgid "Try a different search or clear your filters."
 msgstr "Essayez une autre recherche ou effacez vos filtres."
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Try access"
+msgstr "Essayer les accès"
+
 #: ../logic/src/errors/display.ts
 msgid "Try again in a moment."
 msgstr "Réessayez dans un instant."
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Try checks"
+msgstr "Essayer les vérifications"
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Type a command or search…"
@@ -986,6 +1196,10 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Waits for"
+msgstr "Attend"
+
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
 msgstr "Nous avons rencontré un problème inattendu."
@@ -993,6 +1207,14 @@ msgstr "Nous avons rencontré un problème inattendu."
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"
 msgstr "Panneau large"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Write checks"
+msgstr "Écrire les vérifications"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "Wrong check"
+msgstr "Vérification erronée"
 
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx

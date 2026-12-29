@@ -3,12 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use api::{changes as changes_wire, commits::RepoCommit, issues as wire};
+use api::{changes as changes_wire, commits::RepoCommit, issues as wire, runs as runs_wire};
 use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
     issues::IssueState,
     repos::{Commits, InvalidRepo, Repo},
+    runs::{Cause, Job, Outcome},
 };
 use thiserror::Error;
 
@@ -29,6 +30,43 @@ pub(crate) const fn issue_state(state: IssueState) -> wire::IssueState {
         IssueState::Prove => wire::IssueState::Prove,
         IssueState::Ship => wire::IssueState::Ship,
         IssueState::Closed => wire::IssueState::Closed,
+    }
+}
+
+pub(crate) const fn run_job(job: &Job) -> runs_wire::Job {
+    match job {
+        Job::Plan => runs_wire::Job::Plan,
+        Job::WriteChecks { .. } => runs_wire::Job::WriteChecks,
+        Job::TryChecks { .. } => runs_wire::Job::TryChecks,
+        Job::TryAccess => runs_wire::Job::TryAccess,
+        Job::Build { .. } => runs_wire::Job::Build,
+        Job::Check { .. } => runs_wire::Job::Check,
+        Job::Judge { .. } => runs_wire::Job::Judge,
+        Job::Review { .. } => runs_wire::Job::Review,
+        Job::Combine { .. } => runs_wire::Job::Combine,
+        Job::Land(_) => runs_wire::Job::Land,
+        Job::LiveCheck => runs_wire::Job::LiveCheck,
+    }
+}
+
+pub(crate) const fn run_outcome(
+    outcome: &Outcome,
+) -> (runs_wire::Outcome, Option<runs_wire::Cause>) {
+    match outcome {
+        Outcome::Passed(_) => (runs_wire::Outcome::Passed, None),
+        Outcome::Failed => (runs_wire::Outcome::Failed, None),
+        Outcome::WrongCheck => (runs_wire::Outcome::WrongCheck, None),
+        Outcome::Broken(cause) => (runs_wire::Outcome::Broken, Some(run_cause(*cause))),
+        Outcome::Stopped => (runs_wire::Outcome::Stopped, None),
+    }
+}
+
+const fn run_cause(cause: Cause) -> runs_wire::Cause {
+    match cause {
+        Cause::Lost => runs_wire::Cause::Lost,
+        Cause::TimedOut => runs_wire::Cause::TimedOut,
+        Cause::Refused => runs_wire::Cause::Refused,
+        Cause::Unusable => runs_wire::Cause::Unusable,
     }
 }
 

@@ -1,10 +1,12 @@
+use std::collections::BTreeMap;
+
+use api::decisions::Topic;
 use kernel::{
     approvals::Version,
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
 };
-use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
 use super::{Choice, questions::NewQuestion};
@@ -13,9 +15,8 @@ use crate::{
     keys::{Key as _, KeyColumn},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, sqlx::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "decision_subject", rename_all = "snake_case")]
-#[serde(rename_all = "snake_case")]
 pub(super) enum SubjectColumn {
     Goal,
     MapChange,
@@ -24,6 +25,26 @@ pub(super) enum SubjectColumn {
     Question,
     Pause,
     Trust,
+}
+
+impl From<SubjectColumn> for Topic {
+    fn from(column: SubjectColumn) -> Self {
+        match column {
+            SubjectColumn::Goal => Self::Goal,
+            SubjectColumn::MapChange => Self::MapChange,
+            SubjectColumn::Merge => Self::Merge,
+            SubjectColumn::Access => Self::Access,
+            SubjectColumn::Question => Self::Question,
+            SubjectColumn::Pause => Self::Pause,
+            SubjectColumn::Trust => Self::Trust,
+        }
+    }
+}
+
+/// What somebody read, and what they said.
+pub(crate) struct Words {
+    pub(crate) question: String,
+    pub(crate) answer: Option<(Choice, String)>,
 }
 
 /// One question about an issue or its goal, and what somebody said.
@@ -62,6 +83,32 @@ pub(super) async fn answers(
     )
     .fetch_all(db)
     .await
+}
+
+/// Everything that was asked about this issue or one of its runs. A question about its goal
+/// belongs to the goal.
+pub(crate) async fn of_issue(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<BTreeMap<DecisionId, Words>> {
+    let rows = sqlx::query!(
+        r#"select decision.id as "id: KeyColumn", question, answer as "answer: Choice", reason
+        from decision
+        where issue_id = $1 or run_id in (select id from run where issue_id = $1)"#,
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let words = Words {
+                question: row.question,
+                answer: row.answer.zip(row.reason),
+            };
+            (row.id.into(), words)
+        })
+        .collect())
 }
 
 /// The newest answer counts.

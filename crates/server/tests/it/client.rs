@@ -41,6 +41,14 @@ pub(crate) async fn member(pool: &PgPool, login: &str) -> PersonId {
     person
 }
 
+pub(crate) async fn lose_access(pool: &PgPool, person: PersonId) {
+    sqlx::query("delete from member where person_id = $1")
+        .bind(key(person))
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 pub(crate) async fn send<T: DeserializeOwned>(
     app: Router,
     request: Request<Body>,

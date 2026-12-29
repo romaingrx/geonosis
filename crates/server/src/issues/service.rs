@@ -10,7 +10,7 @@ use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
-    Advanced, Dropped, Issue, Reassigned, WentBack,
+    Issue, IssueFact,
     saved::{Saved, lock},
     store,
 };
@@ -24,7 +24,7 @@ use crate::{
 
 /// What a caller can do with issues.
 #[derive(Clone, Debug)]
-pub struct Issues(Context);
+pub struct Issues(pub(super) Context);
 
 #[derive(Debug, Error)]
 pub enum DropError {
@@ -106,7 +106,7 @@ impl Issues {
         }
         changed(store::drop(change.connection(), saved.id, reason).await?)?;
         change
-            .record(saved.entry(&Dropped::new(saved.issue.state))?)
+            .record(saved.entry(&IssueFact::dropped(saved.issue.state))?)
             .save()
             .await?;
         Ok(())
@@ -121,7 +121,7 @@ impl Saved {
         to: IssueState,
     ) -> sqlx::Result<Entry> {
         changed(store::advance(db, self.id, self.issue.state, to).await?)?;
-        self.entry(&Advanced::new(self.issue.state, to))
+        self.entry(&IssueFact::advanced(self.issue.state, to))
     }
 
     pub(crate) async fn give_to(
@@ -130,7 +130,7 @@ impl Saved {
         person: PersonId,
     ) -> sqlx::Result<Entry> {
         changed(store::give_to(db, self.id, self.issue.owner, person).await?)?;
-        self.entry(&Reassigned::new(self.issue.owner, person))
+        self.entry(&IssueFact::reassigned(self.issue.owner, person))
     }
 
     /// Begins the next attempt.
@@ -141,6 +141,6 @@ impl Saved {
         blame: Blame,
     ) -> sqlx::Result<Entry> {
         changed(store::go_back(db, self.id, self.issue.state, to, blame).await?)?;
-        self.entry(&WentBack::new(self.issue.state, to, blame))
+        self.entry(&IssueFact::went_back(self.issue.state, to, blame))
     }
 }

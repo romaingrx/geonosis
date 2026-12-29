@@ -3,7 +3,6 @@
 use api::goals::GoalText;
 use kernel::{
     actors::Caller,
-    ids::PersonId,
     issues::IssueState,
     runs::{Cause, Job, Moment, Outcome},
     steps::{Seen, Step},
@@ -19,7 +18,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
 use crate::{
-    client::{key, member},
+    client::{key, lose_access, member},
     history::facts,
     work::{Work, criterion, goal_text, reason, service},
 };
@@ -280,14 +279,6 @@ async fn nobody_is_asked_the_same_twice(pool: PgPool) {
         work.follow(&step).await;
     }
     assert_eq!(work.take().await.unwrap(), Step::Wait);
-}
-
-async fn lose_access(pool: &PgPool, person: PersonId) {
-    sqlx::query("delete from member where person_id = $1")
-        .bind(key(person))
-        .execute(pool)
-        .await
-        .unwrap();
 }
 
 #[sqlx::test]

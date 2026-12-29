@@ -4,6 +4,46 @@ export type ClientOptions = {
     baseUrl: `${string}://openapi.json` | (string & {});
 };
 
+export type Author = {
+    kind: 'person';
+    name: string;
+} | {
+    kind: 'app';
+    name: string;
+    /**
+     * For whom it did it.
+     */
+    person: string | null;
+};
+
+/**
+ * Why a run broke.
+ */
+export const Cause = {
+    LOST: 'lost',
+    TIMED_OUT: 'timed_out',
+    REFUSED: 'refused',
+    UNUSABLE: 'unusable'
+} as const;
+
+/**
+ * Why a run broke.
+ */
+export type Cause = typeof Cause[keyof typeof Cause];
+
+/**
+ * One thing that an issue makes true.
+ */
+export type Covered = {
+    id: string;
+    kind: 'criterion';
+    revision: number;
+} | {
+    id: string;
+    kind: 'promise';
+    text: string;
+};
+
 /**
  * The body of every error that the API returns.
  */
@@ -61,6 +101,116 @@ export type Issue = {
     title: string;
 };
 
+/**
+ * What was different after it. `from` is the value before, and `to` the one after.
+ */
+export type IssueChange = {
+    kind: 'created';
+} | {
+    from: IssueState;
+    kind: 'advanced';
+    to: IssueState;
+} | {
+    /**
+     * Whether it counts as a failure of the builder.
+     */
+    failed: boolean;
+    from: IssueState;
+    kind: 'went_back';
+    to: IssueState;
+} | {
+    from: string;
+    kind: 'reassigned';
+    to: string;
+} | {
+    from: IssueState;
+    kind: 'dropped';
+    reason: string;
+} | {
+    from: IssuePlan | null;
+    kind: 'planned';
+    to: IssuePlan;
+} | {
+    job: Job;
+    kind: 'run_asked';
+    run: string;
+} | {
+    job: Job;
+    kind: 'run_started';
+    run: string;
+} | {
+    from: string;
+    job: Job;
+    kind: 'run_renewed';
+    run: string;
+    to: string;
+} | {
+    cause: Cause | null;
+    job: Job;
+    kind: 'run_ended';
+    outcome: Outcome;
+    run: string;
+} | {
+    decision: string;
+    kind: 'asked';
+    /**
+     * None when nobody was asked, because an agent or core decided alone.
+     */
+    person: string | null;
+    question: string;
+    topic: Topic;
+} | {
+    decision: string;
+    from: string;
+    kind: 'question_reassigned';
+    question: string;
+    to: string;
+} | {
+    decision: string;
+    kind: 'answered';
+    /**
+     * One of the options.
+     */
+    option: string;
+    question: string;
+    reason: string;
+    topic: Topic;
+};
+
+/**
+ * Something that happened to an issue, to one of its runs or to a question about it. It
+ * never changes.
+ */
+export type IssueEvent = {
+    at: string;
+    by: Author;
+    change: IssueChange;
+    id: string;
+};
+
+/**
+ * The details that a planner gave an issue.
+ */
+export type IssuePlan = {
+    /**
+     * The numbers of the issues that have to be closed first.
+     */
+    blocked_by: Array<number>;
+    covers: Array<Covered>;
+    /**
+     * The number of its goal. None for work that restores a promise.
+     */
+    goal: number | null;
+    /**
+     * Empty when the shape of the product stays the same.
+     */
+    map_change: Array<MapDifference>;
+    /**
+     * In the order in which they land.
+     */
+    repos: Array<RepoName>;
+};
+
 export const IssueState = {
     PLAN: 'plan',
     BUILD: 'build',
@@ -71,6 +221,62 @@ export const IssueState = {
 
 export type IssueState = typeof IssueState[keyof typeof IssueState];
 
+export const Job = {
+    PLAN: 'plan',
+    WRITE_CHECKS: 'write_checks',
+    TRY_CHECKS: 'try_checks',
+    TRY_ACCESS: 'try_access',
+    BUILD: 'build',
+    CHECK: 'check',
+    JUDGE: 'judge',
+    REVIEW: 'review',
+    COMBINE: 'combine',
+    LAND: 'land',
+    LIVE_CHECK: 'live_check'
+} as const;
+
+export type Job = typeof Job[keyof typeof Job];
+
+/**
+ * One difference between two maps of a product. A person approves the whole list.
+ */
+export type MapDifference = {
+    kind: 'part_added';
+    part: string;
+} | {
+    kind: 'part_removed';
+    part: string;
+} | {
+    from: string;
+    kind: 'link_added';
+    to: string;
+} | {
+    from: string;
+    kind: 'link_removed';
+    to: string;
+} | {
+    kind: 'interface_changed';
+    part: string;
+} | {
+    kind: 'library_added';
+    library: string;
+    part: string;
+} | {
+    kind: 'library_removed';
+    library: string;
+    part: string;
+} | {
+    kind: 'promise_changed';
+    promise: string;
+    /**
+     * None when the promise is gone.
+     */
+    text?: string | null;
+} | {
+    file: string;
+    kind: 'safeguard_changed';
+};
+
 export type NewIssue = {
     product: ProductName;
     /**
@@ -78,6 +284,22 @@ export type NewIssue = {
      */
     title: string;
 };
+
+/**
+ * How a run ended.
+ */
+export const Outcome = {
+    PASSED: 'passed',
+    FAILED: 'failed',
+    WRONG_CHECK: 'wrong_check',
+    BROKEN: 'broken',
+    STOPPED: 'stopped'
+} as const;
+
+/**
+ * How a run ended.
+ */
+export type Outcome = typeof Outcome[keyof typeof Outcome];
 
 /**
  * One part of a list.
@@ -91,9 +313,43 @@ export type PageIssue = {
 };
 
 /**
+ * One part of a list.
+ */
+export type PageIssueEvent = {
+    items: Array<IssueEvent>;
+    /**
+     * The cursor of the next page. The last page has none.
+     */
+    next: string | null;
+};
+
+/**
  * The permanent name of a product: small letters, digits and single hyphens.
  */
 export type ProductName = string;
+
+/**
+ * A repo on the code host, as `owner/name`.
+ */
+export type RepoName = string;
+
+/**
+ * The kind of a [`DecisionSubject`].
+ */
+export const Topic = {
+    GOAL: 'goal',
+    MAP_CHANGE: 'map_change',
+    MERGE: 'merge',
+    ACCESS: 'access',
+    QUESTION: 'question',
+    PAUSE: 'pause',
+    TRUST: 'trust'
+} as const;
+
+/**
+ * The kind of a [`DecisionSubject`].
+ */
+export type Topic = typeof Topic[keyof typeof Topic];
 
 export type AllowModelCallData = {
     body?: never;
@@ -221,3 +477,41 @@ export type GetIssueResponses = {
 };
 
 export type GetIssueResponse = GetIssueResponses[keyof GetIssueResponses];
+
+export type GetIssueHistoryData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/issues/{number}/history';
+};
+
+export type GetIssueHistoryErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetIssueHistoryError = GetIssueHistoryErrors[keyof GetIssueHistoryErrors];
+
+export type GetIssueHistoryResponses = {
+    200: PageIssueEvent;
+};
+
+export type GetIssueHistoryResponse = GetIssueHistoryResponses[keyof GetIssueHistoryResponses];

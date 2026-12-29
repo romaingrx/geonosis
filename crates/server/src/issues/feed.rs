@@ -1,0 +1,208 @@
+//! What happened to an issue, its runs and the questions about it, with the words that the
+//! history only names.
+
+use std::{collections::BTreeMap, iter};
+
+use api::{
+    feed::{IssueChange, IssueEvent},
+    issues::IssuePlan,
+    runs::Job,
+};
+use kernel::ids::{DecisionId, RunId};
+use uuid::Uuid;
+
+use super::{IssueFact, Issues, service::IssueError, store};
+use crate::{
+    decisions::{self, DecisionFact, Words},
+    history::{self, Past, Subject as _},
+    keys::Key as _,
+    numbers::IssueNumber,
+    pages::Slice,
+    people,
+    runs::{self, RunFact},
+    wire::run_job,
+};
+
+/// An event with its place in the history.
+pub(super) struct Happened {
+    pub(super) seq: i64,
+    event: IssueEvent,
+}
+
+#[derive(Clone, Copy)]
+enum About {
+    Issue,
+    Run(RunId, Job),
+    Decision(DecisionId),
+}
+
+/// What the facts about an issue name.
+struct Named {
+    plans: BTreeMap<Uuid, IssuePlan>,
+    decisions: BTreeMap<DecisionId, Words>,
+    drop_reason: Option<String>,
+    people: BTreeMap<Uuid, String>,
+}
+
+impl Issues {
+    /// From new to old.
+    pub(super) async fn history(
+        &self,
+        number: IssueNumber,
+        slice: &Slice<i64>,
+    ) -> Result<Vec<Happened>, IssueError> {
+        let reader = self.0.reader()?;
+        // A run that is asked for between two reads would be missing on every page.
+        let mut db = self.0.snapshot().await?;
+        let issue = store::find(&mut *db, reader, number)
+            .await?
+            .ok_or(IssueError::NotFound(number))?;
+        let runs = runs::of_issue(&mut *db, issue.id).await?;
+        let named = Named {
+            plans: runs::plans_of_issue(&mut *db, issue.id).await?,
+            decisions: decisions::of_issue(&mut *db, issue.id).await?,
+            drop_reason: store::drop_reason(&mut *db, issue.id).await?,
+            people: people::names(&mut *db).await?,
+        };
+        let subjects = subjects(
+            issue.number,
+            runs.iter().map(|run| (run.id, run_job(&run.job))),
+            named.decisions.keys().copied(),
+        );
+        let wanted: Vec<_> = subjects.keys().cloned().collect();
+        history::page(&mut *db, &wanted, slice)
+            .await?
+            .into_iter()
+            .map(|past| {
+                let about = subjects.get(&past.subject).copied();
+                Ok(Happened {
+                    seq: past.seq,
+                    event: IssueEvent {
+                        change: named.change(about.ok_or_else(missing)?, &past)?,
+                        id: past.id,
+                        at: past.at,
+                        by: past.by,
+                    },
+                })
+            })
+            .collect()
+    }
+}
+
+/// By the names that the history gives them.
+fn subjects(
+    issue: IssueNumber,
+    runs: impl Iterator<Item = (RunId, Job)>,
+    decisions: impl Iterator<Item = DecisionId>,
+) -> BTreeMap<String, About> {
+    let runs = runs.map(|(run, job)| (run.name(), About::Run(run, job)));
+    let decisions = decisions.map(|decision| (decision.name(), About::Decision(decision)));
+    iter::once((issue.name(), About::Issue))
+        .chain(runs)
+        .chain(decisions)
+        .collect()
+}
+
+impl Named {
+    fn change(&self, about: About, past: &Past) -> sqlx::Result<IssueChange> {
+        match about {
+            About::Issue => self.of_issue(&past.fact::<IssueNumber>()?),
+            About::Run(run, job) => Ok(of_run(run, job, &past.fact::<RunId>()?)),
+            About::Decision(decision) => self.of_decision(decision, &past.fact::<DecisionId>()?),
+        }
+    }
+
+    fn of_issue(&self, fact: &IssueFact) -> sqlx::Result<IssueChange> {
+        Ok(match fact {
+            IssueFact::Created { .. } => IssueChange::Created,
+            IssueFact::Advanced { state } => IssueChange::Advanced {
+                from: state.from,
+                to: state.to,
+            },
+            IssueFact::WentBack { state, failed } => IssueChange::WentBack {
+                from: state.from,
+                to: state.to,
+                failed: *failed,
+            },
+            IssueFact::Reassigned { owner } => IssueChange::Reassigned {
+                from: self.person(owner.from)?,
+                to: self.person(owner.to)?,
+            },
+            IssueFact::Dropped { state } => IssueChange::Dropped {
+                from: state.from,
+                reason: self.drop_reason.clone().ok_or_else(missing)?,
+            },
+            IssueFact::Planned { plan } => IssueChange::Planned {
+                from: plan.from.map(|run| self.plan(run)).transpose()?,
+                to: self.plan(plan.to)?,
+            },
+        })
+    }
+
+    fn person(&self, id: Uuid) -> sqlx::Result<String> {
+        self.people.get(&id).cloned().ok_or_else(missing)
+    }
+
+    fn plan(&self, run: Uuid) -> sqlx::Result<IssuePlan> {
+        self.plans.get(&run).cloned().ok_or_else(missing)
+    }
+
+    fn of_decision(&self, id: DecisionId, fact: &DecisionFact) -> sqlx::Result<IssueChange> {
+        let words = self.decisions.get(&id).ok_or_else(missing)?;
+        let (decision, question) = (id.uuid(), words.question.clone());
+        Ok(match fact {
+            DecisionFact::Asked { subject, person } => IssueChange::Asked {
+                decision,
+                topic: *subject,
+                question,
+                person: Some(self.person(*person)?),
+            },
+            DecisionFact::Reassigned { asked } => IssueChange::QuestionReassigned {
+                decision,
+                question,
+                from: self.person(asked.from)?,
+                to: self.person(asked.to)?,
+            },
+            DecisionFact::Answered { subject } => {
+                let (option, reason) = words.answer.clone().ok_or_else(missing)?;
+                IssueChange::Answered {
+                    decision,
+                    topic: *subject,
+                    question,
+                    option: option.as_str().to_owned(),
+                    reason,
+                }
+            }
+        })
+    }
+}
+
+fn of_run(id: RunId, job: Job, fact: &RunFact) -> IssueChange {
+    let run = id.uuid();
+    match fact {
+        RunFact::Asked { .. } => IssueChange::RunAsked { run, job },
+        RunFact::Started => IssueChange::RunStarted { run, job },
+        RunFact::Ended { outcome, cause } => IssueChange::RunEnded {
+            run,
+            job,
+            outcome: *outcome,
+            cause: *cause,
+        },
+        RunFact::Renewed { expires_at } => IssueChange::RunRenewed {
+            run,
+            job,
+            from: expires_at.from.0,
+            to: expires_at.to.0,
+        },
+    }
+}
+
+fn missing() -> sqlx::Error {
+    sqlx::Error::Decode("the history names something that is not there".into())
+}
+
+impl From<Happened> for IssueEvent {
+    fn from(happened: Happened) -> Self {
+        happened.event
+    }
+}

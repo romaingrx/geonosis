@@ -102,6 +102,32 @@ pub enum RunStatus {
     Stopped,
 }
 
+/// How a run ended.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Passed,
+    Failed,
+    /// The change is not at fault, the hidden checks are.
+    WrongCheck,
+    /// It says nothing about the change. See [`Cause`].
+    Broken,
+    Stopped,
+}
+
+/// Why a run broke.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Cause {
+    /// Its pod is gone.
+    Lost,
+    TimedOut,
+    /// The model or the code host refused to do it.
+    Refused,
+    /// It handed in something that core cannot use.
+    Unusable,
+}
+
 /// What does the work. Every name comes from a profile, so a new provider, model or
 /// harness changes no code here.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

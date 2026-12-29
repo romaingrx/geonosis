@@ -3,10 +3,10 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
-use super::{Added, Login, Promoted, store};
+use super::{Login, PersonFact, store};
 use crate::{
     database::CONNECT_LIMIT,
-    history::{Change, Entry, Subject},
+    history::{Change, Entry},
 };
 
 #[derive(Debug, Error)]
@@ -42,7 +42,7 @@ async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
     let new = store::insert_actor(&mut *db, login).await?;
     let person = store::find_or_insert(db, new, login).await?;
     if person == new {
-        let added = Entry::without_product(Subject::Person(person), &Added)?;
+        let added = Entry::without_product(person, &PersonFact::Added)?;
         change.record(added).save().await?;
     }
     Ok(person)
@@ -51,7 +51,7 @@ async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
 async fn promote(pool: &PgPool, person: PersonId) -> sqlx::Result<()> {
     let mut change = Change::by_core(pool).await?;
     if store::make_admin(change.connection(), person).await? {
-        let promoted = Entry::without_product(Subject::Person(person), &Promoted::new())?;
+        let promoted = Entry::without_product(person, &PersonFact::PROMOTED)?;
         change.record(promoted).save().await?;
     }
     Ok(())

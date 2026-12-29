@@ -2,6 +2,44 @@
 
 import * as z from 'zod';
 
+export const zAuthor = z.union([
+    z.object({
+        kind: z.enum(['person']),
+        name: z.string()
+    }),
+    z.object({
+        kind: z.enum(['app']),
+        name: z.string(),
+        person: z.string().nullable()
+    })
+]);
+
+/**
+ * Why a run broke.
+ */
+export const zCause = z.enum([
+    'lost',
+    'timed_out',
+    'refused',
+    'unusable'
+]);
+
+/**
+ * One thing that an issue makes true.
+ */
+export const zCovered = z.union([
+    z.object({
+        id: z.string(),
+        kind: z.enum(['criterion']),
+        revision: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    }),
+    z.object({
+        id: z.string(),
+        kind: z.enum(['promise']),
+        text: z.string()
+    })
+]);
+
 /**
  * What went wrong. A code never changes its meaning.
  */
@@ -40,6 +78,78 @@ export const zIssueState = z.enum([
     'closed'
 ]);
 
+export const zJob = z.enum([
+    'plan',
+    'write_checks',
+    'try_checks',
+    'try_access',
+    'build',
+    'check',
+    'judge',
+    'review',
+    'combine',
+    'land',
+    'live_check'
+]);
+
+/**
+ * One difference between two maps of a product. A person approves the whole list.
+ */
+export const zMapDifference = z.union([
+    z.object({
+        kind: z.enum(['part_added']),
+        part: z.string()
+    }),
+    z.object({
+        kind: z.enum(['part_removed']),
+        part: z.string()
+    }),
+    z.object({
+        from: z.string(),
+        kind: z.enum(['link_added']),
+        to: z.string()
+    }),
+    z.object({
+        from: z.string(),
+        kind: z.enum(['link_removed']),
+        to: z.string()
+    }),
+    z.object({
+        kind: z.enum(['interface_changed']),
+        part: z.string()
+    }),
+    z.object({
+        kind: z.enum(['library_added']),
+        library: z.string(),
+        part: z.string()
+    }),
+    z.object({
+        kind: z.enum(['library_removed']),
+        library: z.string(),
+        part: z.string()
+    }),
+    z.object({
+        kind: z.enum(['promise_changed']),
+        promise: z.string(),
+        text: z.string().nullish()
+    }),
+    z.object({
+        file: z.string(),
+        kind: z.enum(['safeguard_changed'])
+    })
+]);
+
+/**
+ * How a run ended.
+ */
+export const zOutcome = z.enum([
+    'passed',
+    'failed',
+    'wrong_check',
+    'broken',
+    'stopped'
+]);
+
 /**
  * The permanent name of a product: small letters, digits and single hyphens.
  */
@@ -64,6 +174,135 @@ export const zNewIssue = z.object({
  */
 export const zPageIssue = z.object({
     items: z.array(zIssue),
+    next: z.string().nullable()
+});
+
+/**
+ * A repo on the code host, as `owner/name`.
+ */
+export const zRepoName = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/);
+
+/**
+ * The details that a planner gave an issue.
+ */
+export const zIssuePlan = z.object({
+    blocked_by: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+    covers: z.array(zCovered),
+    goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    map_change: z.array(zMapDifference),
+    repos: z.array(zRepoName)
+});
+
+/**
+ * The kind of a [`DecisionSubject`].
+ */
+export const zTopic = z.enum([
+    'goal',
+    'map_change',
+    'merge',
+    'access',
+    'question',
+    'pause',
+    'trust'
+]);
+
+/**
+ * What was different after it. `from` is the value before, and `to` the one after.
+ */
+export const zIssueChange = z.union([
+    z.object({
+        kind: z.enum(['created'])
+    }),
+    z.object({
+        from: zIssueState,
+        kind: z.enum(['advanced']),
+        to: zIssueState
+    }),
+    z.object({
+        failed: z.boolean(),
+        from: zIssueState,
+        kind: z.enum(['went_back']),
+        to: zIssueState
+    }),
+    z.object({
+        from: z.string(),
+        kind: z.enum(['reassigned']),
+        to: z.string()
+    }),
+    z.object({
+        from: zIssueState,
+        kind: z.enum(['dropped']),
+        reason: z.string()
+    }),
+    z.object({
+        from: zIssuePlan.nullable(),
+        kind: z.enum(['planned']),
+        to: zIssuePlan
+    }),
+    z.object({
+        job: zJob,
+        kind: z.enum(['run_asked']),
+        run: z.uuid()
+    }),
+    z.object({
+        job: zJob,
+        kind: z.enum(['run_started']),
+        run: z.uuid()
+    }),
+    z.object({
+        from: z.iso.datetime({ offset: true }),
+        job: zJob,
+        kind: z.enum(['run_renewed']),
+        run: z.uuid(),
+        to: z.iso.datetime({ offset: true })
+    }),
+    z.object({
+        cause: zCause.nullable(),
+        job: zJob,
+        kind: z.enum(['run_ended']),
+        outcome: zOutcome,
+        run: z.uuid()
+    }),
+    z.object({
+        decision: z.uuid(),
+        kind: z.enum(['asked']),
+        person: z.string().nullable(),
+        question: z.string(),
+        topic: zTopic
+    }),
+    z.object({
+        decision: z.uuid(),
+        from: z.string(),
+        kind: z.enum(['question_reassigned']),
+        question: z.string(),
+        to: z.string()
+    }),
+    z.object({
+        decision: z.uuid(),
+        kind: z.enum(['answered']),
+        option: z.string(),
+        question: z.string(),
+        reason: z.string(),
+        topic: zTopic
+    })
+]);
+
+/**
+ * Something that happened to an issue, to one of its runs or to a question about it. It
+ * never changes.
+ */
+export const zIssueEvent = z.object({
+    at: z.iso.datetime({ offset: true }),
+    by: zAuthor,
+    change: zIssueChange,
+    id: z.uuid()
+});
+
+/**
+ * One part of a list.
+ */
+export const zPageIssueEvent = z.object({
+    items: z.array(zIssueEvent),
     next: z.string().nullable()
 });
 
@@ -92,3 +331,14 @@ export const zGetIssuePath = z.object({
 });
 
 export const zGetIssueResponse = zIssue;
+
+export const zGetIssueHistoryPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueHistoryQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetIssueHistoryResponse = zPageIssueEvent;

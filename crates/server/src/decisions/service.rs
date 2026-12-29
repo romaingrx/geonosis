@@ -9,15 +9,16 @@ use sqlx::{PgConnection, PgExecutor};
 use thiserror::Error;
 
 use super::{
-    Answered, Asked, Choice, NewAnswer, Reassigned,
+    Choice, DecisionFact, NewAnswer,
     answers::Answers,
     questions::NewQuestion,
     store::{self, SubjectColumn},
 };
 use crate::{
     context::Context,
-    history::{Entry, Subject, changed},
+    history::{Entry, changed},
     issues::{self, Saved},
+    keys::Key as _,
 };
 
 /// What a caller can do with decisions.
@@ -75,7 +76,10 @@ impl Decisions {
         if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
             issues::forget_failures(db, issue).await?;
         }
-        let answered = Answered::entry(&asked.product, asked.subject, decision)?;
+        let answered = DecisionFact::Answered {
+            subject: asked.subject.into(),
+        };
+        let answered = Entry::new(&asked.product, decision, &answered)?;
         change.record(answered).save().await?;
         Ok(())
     }
@@ -123,7 +127,10 @@ impl Decisions {
             .await?
             .ok_or(DecisionError::Outdated)?;
         changed(store::answer(db, decision, person, choice, reason).await?)?;
-        let answered = Answered::entry(product, question.about.subject(), decision)?;
+        let answered = DecisionFact::Answered {
+            subject: question.about.subject().into(),
+        };
+        let answered = Entry::new(product, decision, &answered)?;
         change.record(answered).save().await?;
         Ok(())
     }
@@ -151,7 +158,11 @@ pub(crate) async fn ask(
     let mut entries = Vec::new();
     for person in people {
         if let Some(decision) = store::insert(&mut *db, &new, person).await? {
-            entries.push(Asked::entry(&new, decision)?);
+            let asked = DecisionFact::Asked {
+                subject: new.about.subject().into(),
+                person: person.uuid(),
+            };
+            entries.push(Entry::new(new.product, decision, &asked)?);
         }
     }
     Ok(entries)
@@ -166,11 +177,11 @@ pub(crate) async fn reassign(
     to: PersonId,
 ) -> sqlx::Result<Vec<Entry>> {
     let from = about.issue.owner;
-    let reassigned = Reassigned::new(from, to);
+    let reassigned = DecisionFact::reassigned(from, to);
     store::reassign(db, about.id, from, to)
         .await?
         .into_iter()
-        .map(|decision| Entry::new(&about.product, Subject::Decision(decision), &reassigned))
+        .map(|decision| Entry::new(&about.product, decision, &reassigned))
         .collect()
 }
 
