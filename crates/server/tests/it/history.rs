@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use kernel::{
     actors::Caller,
     authorization::{Action, Resource},
-    ids::{AppId, DecisionId, RunId},
+    ids::{AppId, DecisionId, PersonId, RunId},
     products::ProductName,
 };
 use serde::Serialize;
+use serde_json::Value;
 use server::{
     events::{Detail, Event, InvalidName, Name},
     history::{Change, Entry, Fact, Saved, Subject},
@@ -76,7 +77,7 @@ async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: P
         .map(|(_, subject)| subject)
         .collect();
     assert_eq!(subjects, ["pull_request/12", "issue/1", "issue/2"]);
-    let saved: (String, serde_json::Value) =
+    let saved: (String, Value) =
         sqlx::query_as("select outside, data from event where source = 'github'")
             .fetch_one(&pool)
             .await
@@ -85,6 +86,15 @@ async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: P
         saved,
         ("github/ada".to_owned(), serde_json::json!({"number": 12}))
     );
+}
+
+/// The name and the data of each fact about one subject, from old to new.
+pub(crate) async fn facts(pool: &PgPool, subject: &str) -> Vec<(String, Value)> {
+    sqlx::query_as("select type, data from event where subject = $1 order by seq")
+        .bind(subject)
+        .fetch_all(pool)
+        .await
+        .unwrap()
 }
 
 /// The actor, the person behind it and the run of the newest entry.
@@ -214,6 +224,7 @@ fn the_history_names_each_object_by_its_kind() {
         Subject::Issue(issue),
         Subject::Run(run),
         Subject::Decision(decision),
+        Subject::Person(PersonId::new(9)),
     ]
     .map(|subject| subject.to_string());
     assert_eq!(
@@ -223,6 +234,7 @@ fn the_history_names_each_object_by_its_kind() {
             "issue/12",
             "run/00000000-0000-0000-0000-000000000007",
             "decision/00000000-0000-0000-0000-000000000008",
+            "person/00000000-0000-0000-0000-000000000009",
         ]
     );
 }

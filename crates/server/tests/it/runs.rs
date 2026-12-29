@@ -1,6 +1,7 @@
 use api::{
     changes::Covered,
     commits::CommitHash,
+    goals::GoalText,
     repos::RepoName,
     runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
 };
@@ -12,18 +13,22 @@ use kernel::{
     runs::{Job, NotAccepted, Outcome},
     steps::Step,
 };
+use serde_json::json;
 use server::{
     goals::{EditNumber, Goals, Words},
     issues::InvalidPlan,
     numbers::IssueNumber,
     runs::{HandInError, HandedIn, InvalidHandIn, InvalidResult, Runs, is_current},
 };
-use sqlx::{PgPool, types::Uuid};
+use sqlx::{
+    PgPool,
+    types::{Json, Uuid},
+};
 
 use crate::{
     client::{enroll, key},
-    history::newest,
-    work::{Work, commit, covers, criterion, goal_text, handed_in, service},
+    history::{facts, newest},
+    work::{REPO, Work, commit, covers, criterion, goal_text, handed_in, service},
 };
 
 #[sqlx::test]
@@ -307,4 +312,62 @@ async fn a_run_without_an_agent_is_the_work_of_core(pool: PgPool) {
     let wrong = "select count(*) from run where (app_id = '00000000-0000-0000-0000-000000000001')
         <> (job in ('try_checks', 'check', 'combine', 'land', 'live_check'))";
     assert_eq!(work.number(wrong).await, 0);
+}
+
+#[sqlx::test]
+async fn the_history_names_the_plan_before_and_after(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let first = work.until_running(|job| *job == Job::Plan).await;
+    let planned = work.planned();
+    work.hand_in(Caller::Run(first), first, planned.clone())
+        .await
+        .unwrap();
+    work.run_until(|step| *step == Step::Advance(IssueState::Build))
+        .await;
+    let new = Words::parse(GoalText {
+        criteria: vec![criterion(2, "It folds all")],
+        ..goal_text()
+    });
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    goals
+        .edit(work.goal, EditNumber::FIRST, new.unwrap())
+        .await
+        .unwrap();
+    let second = work.until_running(|job| *job == Job::Plan).await;
+    let replanned = RunResult::Planned {
+        goal: Some(work.goal.get()),
+        covers: vec![Covered::Criterion {
+            id: "folds".to_owned(),
+            revision: 2,
+        }],
+        repos: vec![RepoName(REPO.to_owned())],
+        map_change: Vec::new(),
+        blocked_by: Vec::new(),
+    };
+    work.hand_in(Caller::Run(second), second, replanned.clone())
+        .await
+        .unwrap();
+
+    let id = |run: RunId| Uuid::from_u128(run.get());
+    let plans: Vec<_> = facts(&pool, &format!("issue/{}", work.issue))
+        .await
+        .into_iter()
+        .filter(|(name, _)| name == "issue.planned")
+        .map(|(_, data)| data)
+        .collect();
+    assert_eq!(
+        plans,
+        [
+            json!({"plan": {"from": null, "to": id(first)}}),
+            json!({"plan": {"from": id(first), "to": id(second)}}),
+        ]
+    );
+    for (run, plan) in [(first, planned), (second, replanned)] {
+        let kept: Json<RunResult> = sqlx::query_scalar("select report from run where id = $1")
+            .bind(id(run))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(kept.0, plan);
+    }
 }

@@ -83,7 +83,7 @@ impl Row {
             id: None,
             name: entry.name.to_owned(),
             version: entry.version,
-            product: Some(entry.product.as_str().to_owned()),
+            product: entry.product.map(|product| product.as_str().to_owned()),
             subject: entry.subject.to_string(),
             time: None,
             data: entry.data,

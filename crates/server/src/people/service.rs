@@ -3,8 +3,11 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
-use super::{Login, store};
-use crate::database::CONNECT_LIMIT;
+use super::{Added, Login, Promoted, store};
+use crate::{
+    database::CONNECT_LIMIT,
+    history::{Change, Entry, Subject},
+};
 
 #[derive(Debug, Error)]
 pub enum EnrollError {
@@ -30,17 +33,26 @@ pub async fn enroll(pool: &PgPool, login: &Login) -> Result<PersonId, EnrollErro
 ///
 /// Returns an error when the database fails or does not answer in time.
 pub async fn make_admin(pool: &PgPool, person: PersonId) -> Result<(), EnrollError> {
-    Ok(timeout(CONNECT_LIMIT, store::make_admin(pool, person)).await??)
+    Ok(timeout(CONNECT_LIMIT, promote(pool, person)).await??)
 }
 
 async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
-    let mut transaction = pool.begin().await?;
-    let new = store::insert_actor(&mut *transaction, login).await?;
-    let person = store::find_or_insert(&mut *transaction, new, login).await?;
+    let mut change = Change::by_core(pool).await?;
+    let db = change.connection();
+    let new = store::insert_actor(&mut *db, login).await?;
+    let person = store::find_or_insert(db, new, login).await?;
     if person == new {
-        transaction.commit().await?;
-    } else {
-        transaction.rollback().await?;
+        let added = Entry::without_product(Subject::Person(person), &Added)?;
+        change.record(added).save().await?;
     }
     Ok(person)
+}
+
+async fn promote(pool: &PgPool, person: PersonId) -> sqlx::Result<()> {
+    let mut change = Change::by_core(pool).await?;
+    if store::make_admin(change.connection(), person).await? {
+        let promoted = Entry::without_product(Subject::Person(person), &Promoted::new())?;
+        change.record(promoted).save().await?;
+    }
+    Ok(())
 }

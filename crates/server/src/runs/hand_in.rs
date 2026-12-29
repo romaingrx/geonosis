@@ -12,7 +12,12 @@ use super::{
     service::end,
     store::{self, Locked},
 };
-use crate::{context::Context, issues::InvalidPlan, products::Product};
+use crate::{
+    context::Context,
+    history::Recorded,
+    issues::{InvalidPlan, Planned},
+    products::Product,
+};
 
 /// What a caller can do with runs.
 #[derive(Clone, Debug)]
@@ -73,11 +78,20 @@ impl Runs {
         }
 
         let outcome = judge(db, &locked, handed_in.result()).await?;
-        if let (Some(plan), Some(issue)) = (results::plan(handed_in.result()), locked.issue) {
-            plan.save(db, product, issue).await?;
-        }
+        let planned = match (results::plan(handed_in.result()), locked.issue) {
+            (Some(plan), Some(issue)) => {
+                let fact = Planned::new(store::newest_plan(&mut *db, issue).await?, run);
+                Some(plan.save(db, product, issue, &fact).await?)
+            }
+            _ => None,
+        };
         let ended = end(db, &product.name, run, &outcome, Some(handed_in)).await?;
-        change.in_run(run).record(ended).save().await?;
+        let recorded = change.in_run(run).record(ended);
+        planned
+            .into_iter()
+            .fold(recorded, Recorded::and)
+            .save()
+            .await?;
         Ok(())
     }
 }
