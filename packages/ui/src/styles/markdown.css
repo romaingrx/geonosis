@@ -1,0 +1,210 @@
+/*
+ * The look of a Markdown text, the same in the editor and in the view.
+ * TipTap gives both the same elements, so nothing here depends on which one
+ * shows the text, except what only an editor has: a caret and a selection.
+ */
+@utility markdown {
+	font-size: var(--text-prose);
+	line-height: var(--text-prose--line-height);
+	overflow-wrap: anywhere;
+
+	/* `:where` counts for nothing, so each rule below wins over this one. */
+	& :where(p, ul, ol, blockquote, pre, hr, .tableWrapper) {
+		margin-block: 0.75em 0;
+	}
+	& :is(h1, h2, h3, h4, h5, h6) {
+		margin-block: 1.5em 0;
+		font-size: var(--text-prose);
+		font-weight: var(--font-weight-semibold);
+		line-height: 1.35;
+		text-wrap: balance;
+	}
+	& h1 {
+		font-size: var(--text-prose-title);
+		letter-spacing: -0.015em;
+	}
+	& h2 {
+		font-size: var(--text-prose-heading);
+		letter-spacing: -0.01em;
+	}
+	& :is(h1, h2, h3, h4, h5, h6) + * {
+		margin-block-start: 0.5em;
+	}
+	& :first-child:is(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, hr) {
+		margin-block-start: 0;
+	}
+
+	& strong {
+		font-weight: 600;
+	}
+	& a {
+		text-decoration: underline;
+		text-decoration-color: var(--control);
+		text-underline-offset: 3px;
+		transition: text-decoration-color var(--duration-micro) var(--ease-out);
+		&:hover {
+			text-decoration-color: currentColor;
+		}
+	}
+	& :is(.ProseMirror, .ProseMirror-focused) a {
+		cursor: text;
+	}
+
+	& code {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--well);
+		padding: 0.1em 0.3em;
+		font-size: 0.867em;
+		box-decoration-break: clone;
+	}
+	& pre {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--well);
+		padding: 0.75rem 1rem;
+		overflow-x: auto;
+		& code {
+			border: 0;
+			background: none;
+			padding: 0;
+			overflow-wrap: normal;
+		}
+	}
+
+	& :is(ul, ol) {
+		padding-inline-start: 1.6em;
+	}
+	& ul {
+		list-style: disc;
+	}
+	& ul ul {
+		list-style: circle;
+	}
+	& ol {
+		list-style: decimal;
+	}
+	& li::marker {
+		color: var(--muted-foreground);
+		font-variant-numeric: tabular-nums;
+	}
+	& li + li,
+	& li > :is(ul, ol),
+	& li > div > :is(ul, ol) {
+		margin-block-start: 0.25em;
+	}
+
+	& ul[data-type="taskList"] {
+		list-style: none;
+		padding-inline-start: 0;
+		& > li {
+			display: flex;
+			gap: 0.6em;
+			& > div {
+				flex: 1;
+				min-width: 0;
+			}
+			& > :is(label, span) {
+				display: flex;
+				align-items: center;
+				height: calc(1em * var(--text-prose--line-height));
+			}
+			&[data-checked="true"] > div > p {
+				color: var(--muted-foreground);
+			}
+		}
+		& input {
+			@apply touch-hit-area;
+			position: relative;
+			display: grid;
+			place-content: center;
+			width: 1rem;
+			height: 1rem;
+			border: 1px solid var(--control);
+			border-radius: var(--radius-sm);
+			appearance: none;
+			&::before {
+				content: "";
+				width: 0.625rem;
+				height: 0.625rem;
+				clip-path: polygon(14% 47%, 3% 58%, 38% 92%, 97% 24%, 86% 13%, 37% 70%);
+			}
+			&:checked {
+				border-color: var(--foreground);
+				background: var(--foreground);
+				&::before {
+					background: var(--background);
+				}
+			}
+			&:focus-visible {
+				outline: 2px solid var(--ring);
+				outline-offset: 2px;
+			}
+		}
+	}
+
+	& blockquote {
+		border-inline-start: 2px solid var(--border);
+		padding-inline-start: 1em;
+		color: var(--muted-foreground);
+	}
+	& hr {
+		margin-block: 1.75em;
+		border-top: 1px solid var(--border);
+	}
+	& hr + * {
+		margin-block-start: 0;
+	}
+
+	& .tableWrapper {
+		overflow-x: auto;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+	}
+	& table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	& :is(th, td) {
+		position: relative;
+		border: 1px solid var(--divider);
+		padding: 0.4em 0.75em;
+		text-align: start;
+		vertical-align: top;
+	}
+	& tr:first-child > * {
+		border-block-start: 0;
+	}
+	& tr:last-child > * {
+		border-block-end: 0;
+	}
+	& tr > :first-child {
+		border-inline-start: 0;
+	}
+	& tr > :last-child {
+		border-inline-end: 0;
+	}
+	& th {
+		background: var(--well);
+		font-weight: var(--font-weight-semibold);
+	}
+
+	/* What only an editor has */
+	& .ProseMirror {
+		outline: none;
+	}
+	& p.is-editor-empty:first-child::before {
+		content: attr(data-placeholder);
+		float: left;
+		height: 0;
+		color: var(--muted-foreground);
+		pointer-events: none;
+	}
+	& .selection,
+	& .selectedCell {
+		background: var(--track);
+	}
+	& hr.ProseMirror-selectednode {
+		border-color: var(--ring);
+	}
+}

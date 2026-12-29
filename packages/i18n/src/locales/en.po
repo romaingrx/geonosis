@@ -116,6 +116,14 @@ msgstr "Actions"
 msgid "Actions for {label}"
 msgstr "Actions for {label}"
 
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Add a column to the right"
+msgstr "Add a column to the right"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Add a row below"
+msgstr "Add a row below"
+
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 msgid "after"
 msgstr "after"
@@ -142,11 +150,11 @@ msgstr "before"
 msgid "between"
 msgstr "between"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Block quote"
 msgstr "Block quote"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Bold"
 msgstr "Bold"
 
@@ -159,7 +167,7 @@ msgstr "Breadcrumb"
 msgid "Build"
 msgstr "Build"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
@@ -175,6 +183,10 @@ msgstr "Check your connection, then try again."
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
 msgstr "Check your input."
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Checklist"
+msgstr "Checklist"
 
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
@@ -221,6 +233,10 @@ msgstr "Close"
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Closed"
 msgstr "Closed"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Code block"
+msgstr "Code block"
 
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
@@ -293,6 +309,18 @@ msgstr "dd"
 msgid "Default"
 msgstr "Default"
 
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the column"
+msgstr "Delete the column"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the row"
+msgstr "Delete the row"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the table"
+msgstr "Delete the table"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Descending"
@@ -310,6 +338,10 @@ msgstr "Discard changes?"
 msgid "Displays the mobile sidebar."
 msgstr "Displays the mobile sidebar."
 
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Divider"
+msgstr "Divider"
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Download"
@@ -321,6 +353,10 @@ msgstr "Drag or click to expand"
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag to resize, click to collapse"
 msgstr "Drag to resize, click to collapse"
+
+#: ../ui/src/components/format-menu/link-menu.tsx
+msgid "Edit the link"
+msgstr "Edit the link"
 
 #: ../ui/src/components/date-picker/day-panel.tsx
 msgid "Enter a date as {pattern}."
@@ -403,15 +439,15 @@ msgstr "Go to"
 msgid "Group by"
 msgstr "Group by"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 1"
 msgstr "Heading 1"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 2"
 msgstr "Heading 2"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 3"
 msgstr "Heading 3"
 
@@ -431,9 +467,13 @@ msgstr "Hide all in {label}"
 msgid "Hide column"
 msgstr "Hide column"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Inline code"
 msgstr "Inline code"
+
+#: ../ui/src/components/format-menu/slash-menu.tsx
+msgid "Insert a block"
+msgstr "Insert a block"
 
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
@@ -451,7 +491,7 @@ msgstr "is any of"
 msgid "Issues"
 msgstr "Issues"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Italic"
 msgstr "Italic"
 
@@ -482,6 +522,18 @@ msgstr "Left"
 #: ../ui/src/components/theme/theme.ts
 msgid "Light"
 msgstr "Light"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "line rule"
+msgstr "line rule"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Link"
+msgstr "Link"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Link address"
+msgstr "Link address"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "List"
@@ -624,6 +676,10 @@ msgstr "No views match."
 msgid "None"
 msgstr "None"
 
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Not a web address"
+msgstr "Not a web address"
+
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
 msgstr "Not saved"
@@ -640,7 +696,7 @@ msgstr "Nothing matches “{query}”. Try a different search."
 msgid "Number"
 msgstr "Number"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Numbered list"
 msgstr "Numbered list"
 
@@ -681,6 +737,10 @@ msgstr "Page {page} is empty ({total} {label})"
 #: ../../apps/web/src/components/not-found.tsx
 msgid "Page not found"
 msgstr "Page not found"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Paste or type a link"
+msgstr "Paste or type a link"
 
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Pick"
@@ -738,6 +798,10 @@ msgstr "Records"
 msgid "Reload the page to open this view."
 msgstr "Reload the page to open this view."
 
+#: ../ui/src/components/format-menu/link-menu.tsx
+msgid "Remove the link"
+msgstr "Remove the link"
+
 #. placeholder {0}: error.status
 #: ../logic/src/errors/display.ts
 msgid "Request failed (HTTP {0})."
@@ -760,6 +824,10 @@ msgstr "Rows per page"
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
 msgstr "Save"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Save the link"
+msgstr "Save the link"
 
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save to this view"
@@ -889,7 +957,7 @@ msgstr "Step completed"
 msgid "Step skipped"
 msgstr "Step skipped"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Strikethrough"
 msgstr "Strikethrough"
 
@@ -904,6 +972,10 @@ msgstr "Switch to descending"
 #: ../ui/src/components/theme/theme.ts
 msgid "System"
 msgstr "System"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Table"
+msgstr "Table"
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "The record search failed. Type again to retry."
@@ -929,9 +1001,17 @@ msgstr "This field is required."
 msgid "Time"
 msgstr "Time"
 
+#: ../ui/src/components/format-menu/formats.ts
+msgid "title"
+msgstr "title"
+
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "Title"
 msgstr "Title"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "to-do task"
+msgstr "to-do task"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/components/sidebar/sidebar.tsx
@@ -949,10 +1029,6 @@ msgstr "Try again in a moment."
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Type a command or search…"
 msgstr "Type a command or search…"
-
-#: ../ui/src/components/format-menu/format-menu.tsx
-msgid "Underline"
-msgstr "Underline"
 
 #: ../ui/src/forms/field-suggestions.tsx
 msgid "Undo"

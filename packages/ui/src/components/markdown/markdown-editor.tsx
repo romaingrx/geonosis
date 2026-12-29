@@ -1,16 +1,29 @@
-import { Placeholder } from "@tiptap/extension-placeholder";
+import { Placeholder, Selection } from "@tiptap/extensions";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import { type Ref, useEffect, useMemo, useRef } from "react";
 import { cn } from "../../lib/utils";
 import { type EditorHandle, useEditorHandle } from "../editor-handle";
-import { FormatBubbleMenu, type FormatGroups } from "../format-menu";
-import { PROSE_CLASS } from "./classes";
+import {
+	FormatBubbleMenu,
+	type FormatGroups,
+	LinkBubbleMenu,
+	SlashMenu,
+	TableBubbleMenu,
+} from "../format-menu";
+import { MARKDOWN_CLASS } from "./classes";
 import { createMarkdownExtensions } from "./schema";
 
-const FORMATS: FormatGroups = [
+const TOOLBAR: FormatGroups = [
 	["bold", "italic", "strike", "code"],
-	["heading1", "heading2"],
-	["bulletList", "orderedList", "blockquote"],
+	["heading1", "heading2", "heading3"],
+	["bulletList", "orderedList", "taskList"],
+	["blockquote", "codeBlock"],
+];
+
+const BLOCKS: FormatGroups = [
+	["heading1", "heading2", "heading3"],
+	["bulletList", "orderedList", "taskList"],
+	["blockquote", "codeBlock", "table", "divider"],
 ];
 
 export interface MarkdownEditorProps {
@@ -51,6 +64,8 @@ export function MarkdownEditor({
 	const extensions = useMemo(
 		() => [
 			...createMarkdownExtensions(),
+			// The selected text stays marked while the person types its link.
+			Selection,
 			...(placeholder ? [Placeholder.configure({ placeholder })] : []),
 		],
 		[placeholder],
@@ -115,9 +130,17 @@ export function MarkdownEditor({
 
 	return (
 		<>
-			<EditorContent editor={editor} className={cn(PROSE_CLASS, className)} />
+			<EditorContent
+				editor={editor}
+				className={cn(MARKDOWN_CLASS, className)}
+			/>
 			{editor && editable ? (
-				<FormatBubbleMenu editor={editor} groups={FORMATS} />
+				<>
+					<FormatBubbleMenu editor={editor} groups={TOOLBAR} />
+					<LinkBubbleMenu editor={editor} />
+					<TableBubbleMenu editor={editor} />
+					<SlashMenu editor={editor} groups={BLOCKS} />
+				</>
 			) : null}
 		</>
 	);

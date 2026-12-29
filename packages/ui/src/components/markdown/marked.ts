@@ -15,7 +15,7 @@ const TAG_TYPES: ReadonlyMap<string, string> = new Map([
 /** Code and escaped characters, where a closing tag is text. */
 const LITERAL = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\./gs;
 
-/** The tags that `withMarkTags` writes. Each other tag stays text. */
+/** The tags that `withMarkTags` writes. */
 const MARK_TAG: TokenizerAndRendererExtension = {
 	name: "markTag",
 	level: "inline",
@@ -41,8 +41,19 @@ const MARK_TAG: TokenizerAndRendererExtension = {
 	},
 };
 
+/** A cell of a table has no other way to write a line break. */
+const BREAK_TAG: TokenizerAndRendererExtension = {
+	name: "breakTag",
+	level: "inline",
+	start: (src) => /<br *\/?>/i.exec(src)?.index,
+	tokenizer(src) {
+		const raw = /^<br *\/?>/i.exec(src)?.[0];
+		return raw === undefined ? undefined : { type: "br", raw };
+	},
+};
+
 /**
- * Raw HTML, GFM tables and link definitions stay literal text. An image
+ * Raw HTML and link definitions stay literal text. An image
  * gives no image, so a text loads nothing: its `!` stays text before the link.
  * `undefined` skips a tokenizer; `false` would fall back to the default one.
  */
@@ -50,11 +61,10 @@ export function createMarked(): Marked {
 	return new Marked({
 		gfm: true,
 		breaks: true,
-		extensions: [MARK_TAG],
+		extensions: [MARK_TAG, BREAK_TAG],
 		tokenizer: {
 			html: () => undefined,
 			tag: () => undefined,
-			table: () => undefined,
 			def: () => undefined,
 			// No page opens an FTP address, so it stays text.
 			url(src) {

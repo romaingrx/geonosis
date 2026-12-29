@@ -406,16 +406,65 @@ describe("markdown schema", () => {
 		});
 	});
 
-	it("shows raw HTML and a table as their source text", () => {
+	it("shows raw HTML as its source text", () => {
 		const editor = createEditor();
-		const source = "<script>alert(1)</script>\n\n| a | b |\n| - | - |";
 
-		load(editor, source);
+		load(editor, "<script>alert(1)</script>");
 
-		expect(editor.getText()).toContain("<script>alert(1)</script>");
-		expect(editor.getText()).toContain("| a | b |");
+		expect(editor.getText()).toBe("<script>alert(1)</script>");
 		expect(editor.getHTML()).not.toContain("<script>");
-		expect(editor.getHTML()).not.toContain("<table");
+	});
+
+	it.each([
+		["alignments", "| a | b | c |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |"],
+		[
+			"marks and a link",
+			"| **a** | [b](https://b.test) |\n| - | - |\n| ~~c~~ | *d* |",
+		],
+		[
+			"a pipe in a text and in code",
+			"| a \\| b | `c \\| d` |\n| - | - |\n| 1 | 2 |",
+		],
+		["a line break", "| a | b |\n| - | - |\n| one<br>two | `<br>` |"],
+		["empty cells", "| a |  |\n| - | - |\n|  | 2 |"],
+		["a list marker", "| a |\n| - |\n| - 1 |"],
+		["text around it", "before\n\n| a |\n| - |\n| 1 |\n\nafter"],
+	])("keeps a table with %s through a save", (_, markdown) => {
+		const editor = createEditor();
+		const first = load(editor, markdown);
+
+		expect(JSON.stringify(first)).toContain('"table"');
+		expect(() => editor.state.doc.check()).not.toThrow();
+		expect(load(editor, save(editor, first))).toEqual(first);
+	});
+
+	it("reads a line break of a table cell", () => {
+		const editor = createEditor();
+		load(editor, "| a |\n| - |\n| one<br>two |");
+
+		expect(editor.getHTML()).toContain("one<br>two");
+		expect(editor.getMarkdown()).toContain("| one<br>two |");
+	});
+
+	it("keeps a pasted table that Markdown cannot hold", () => {
+		const editor = createEditor();
+		editor.commands.setContent(
+			'<table><tr><td colspan="2">a</td></tr><tr><th>b</th><td>c</td></tr></table>',
+		);
+		const pasted = editor.getJSON();
+
+		expect(editor.getHTML()).not.toContain("colspan");
+		expect(editor.getText().trim().split(/\s+/)).toEqual(["a", "b", "c"]);
+		expect(load(editor, editor.getMarkdown())).toEqual(pasted);
+	});
+
+	it("makes the next row the header when a person deletes the first one", () => {
+		const editor = createEditor();
+		load(editor, "| a |\n| - |\n| 1 |\n| 2 |");
+
+		editor.chain().setTextSelection(4).deleteRow().run();
+
+		expect(editor.getMarkdown()).toBe("| 1   |\n| --- |\n| 2   |");
 	});
 
 	it.each([

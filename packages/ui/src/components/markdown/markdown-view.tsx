@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { lazyComponent } from "../../lib/lazy-component";
 import { cn } from "../../lib/utils";
 import { NoValue } from "../../value/no-value";
-import { PROSE_CLASS } from "./classes";
+import { MARKDOWN_CLASS } from "./classes";
 import { markdownLine } from "./markdown-line";
 
 // TipTap must stay out of the code of the first paint.
@@ -20,7 +20,7 @@ export interface MarkdownViewProps {
 export function MarkdownView({ source, className }: MarkdownViewProps) {
 	if (!source) return <NoValue className={className} />;
 	return (
-		<div data-slot="markdown-view" className={cn(PROSE_CLASS, className)}>
+		<div data-slot="markdown-view" className={cn(MARKDOWN_CLASS, className)}>
 			<Suspense fallback={<p>{markdownLine(source)}</p>}>
 				<Content source={source} />
 			</Suspense>

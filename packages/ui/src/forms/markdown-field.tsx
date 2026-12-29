@@ -66,8 +66,7 @@ export function MarkdownField<TValues extends FieldValues = FieldValues>({
 const COMPACT_CLASS = cn(
 	"flex flex-col gap-2",
 	"[&:not(:focus-within):has(.is-editor-empty)_.ProseMirror]:min-h-0",
-	"[&:not(:focus-within):has(.is-editor-empty)_.ProseMirror>p]:my-0",
-	"[&:not(:focus-within)_:is(.ProseMirror,.ProseMirror>p)]:[transition:min-height_0s_.3s,margin_0s_.3s]",
+	"[&:not(:focus-within)_.ProseMirror]:[transition:min-height_0s_.3s]",
 );
 
 /** A bare field shows its error state on the text, as it has no border. */
