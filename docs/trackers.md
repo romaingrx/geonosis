@@ -32,6 +32,36 @@ list and limits are for strangers and volume, so they wait for step 2.
 Step 1 also needs a yes for an HTTP client, two tables and a place for the spec
 of an issue. The choices of step 3 are at the end.
 
+## The standards behind it
+
+We use known patterns, and invent none where one exists.
+
+| Part | Standard or pattern |
+| --- | --- |
+| Traits in our code, one adapter for each system | [Ports and adapters](https://alistair.cockburn.us/hexagonal-architecture), with each adapter as an [anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer) |
+| The job compares two current states | The [controller pattern](https://kubernetes.io/docs/concepts/architecture/controller/) of Kubernetes, with a daily look at everything |
+| The base | A three-way merge, as in [`kubectl apply`](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/) |
+| An edit between read and write | Optimistic locking, the idea of [`If-Match`](https://www.rfc-editor.org/rfc/rfc9110.html#name-if-match) in HTTP. Only Dispatch offers it. |
+| One worker for each connection | A [lease](https://kubernetes.io/docs/concepts/architecture/leases/) with a number that grows, checked on each save |
+| Retries | [Backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), `Retry-After`, and a [circuit breaker](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker) for each connection |
+| Events from outside | The fields of [CloudEvents](https://cloudevents.io/), as `events.rs` has now |
+
+What we leave out, and why:
+
+- **[Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html).**
+  It is the standard way to send every event. We only show the latest state, and
+  the query for due links finds it, so an outbox would be a second copy.
+- **A message broker or a job library.** Postgres already holds what is due.
+- **The last write wins.** It is common and simple, but it loses text without
+  telling anyone.
+- **[Standard Webhooks](https://www.standardwebhooks.com/).** GitHub and Linear
+  sign in their own way. Each adapter checks the signature of its system, and
+  the time where the system sends one.
+- **A full [fencing token](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html).**
+  Our database checks the number of the lease, but GitHub and Linear cannot. A
+  worker that stops for longer than its lease could still write an old status
+  there. The next look corrects it or asks.
+
 ## The interfaces
 
 Nothing here is compiled yet.
@@ -142,13 +172,13 @@ for each connection, one link at a time:
 - **A crash after a write** is not mistaken for an edit by a person, because we
   saved what we send before we sent it.
 - **One worker for each connection.** It takes a lease in the database, and every
-  save checks it. Calls time out long before the lease ends. This also keeps the
+  save checks its number. Calls time out long before the lease ends. This also keeps the
   limits of a tracker, and one slow tracker does not delay another.
 - **While a question is open,** the job writes nothing to that issue.
 
 | Answer | What the job does |
 | --- | --- |
-| `Busy`, `Unreachable` | The whole connection waits: as long as the tracker says, or longer each time, with some chance in it |
+| `Busy`, `Unreachable` | The whole connection waits: as long as the tracker says, or longer each time, with jitter. Then one call tries first, before the others go on. |
 | `Denied` | The connection stops and shows one problem, not one for each issue |
 | `Unreadable` | Only this link waits, longer each time |
 | `Changed` | Read again now |
@@ -161,7 +191,7 @@ Postgres is enough. A job library would keep a second list of what is due.
 
 | Table | Holds |
 | --- | --- |
-| `connection` | Name, end of the lease, when to try again, the problem |
+| `connection` | Name, number and end of the lease, when to try again, the problem |
 | `link` | Our issue, the connection and the id there (unique together), the base, what we sent, when to look, when to try again, the reason it stopped |
 
 ## Step 1: Dispatch
