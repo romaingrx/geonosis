@@ -129,6 +129,10 @@ msgstr "Ascending"
 msgid "Back"
 msgstr "Back"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Back to the list"
+msgstr "Back to the list"
+
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 msgid "before"
 msgstr "before"

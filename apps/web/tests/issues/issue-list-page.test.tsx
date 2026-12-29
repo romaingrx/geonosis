@@ -3,12 +3,13 @@ import { handleGetIssue, handleListIssues } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { Issue } from "@geonosis/logic/issues";
+import { createTestQueryClient } from "@geonosis/logic/testing";
 import { openCommandPalette } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openApp } from "../open-app";
 
 const server = setupMswServer({ operations });
@@ -37,6 +38,10 @@ const failedList = () =>
 			{ status: 500 },
 		),
 	);
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 beforeEach(() => {
 	server.use(
@@ -158,8 +163,77 @@ describe("the keys", () => {
 		expect(within(palette).getByRole("combobox")).toHaveValue("j");
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(palette).not.toBeInTheDocument());
+		await waitFor(async () => expect(await row(3)).toHaveFocus());
 		await user.keyboard("j");
 		expect(await row(1)).toHaveFocus();
+	});
+
+	it("go back from an issue to its row in the list", async () => {
+		const user = userEvent.setup();
+		const { router } = openApp("/issues");
+		await row(3);
+		await user.keyboard("jj{Enter}");
+		await screen.findByRole("heading", { name: "Issue 1" });
+
+		const search = screen.getByRole("button", { name: /Search/ });
+		await user.click(search);
+		const first = await screen.findByRole("dialog");
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(first).not.toBeInTheDocument());
+		await waitFor(() => expect(search).toHaveFocus());
+		act(() => search.blur());
+		const palette = await openCommandPalette(user);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(palette).not.toBeInTheDocument());
+		expect(router.state.location.pathname).toBe("/issues/1");
+		expect(document.body).toHaveFocus();
+
+		await user.keyboard("{Escape}");
+		await waitFor(async () => expect(await row(1)).toHaveFocus());
+		await user.keyboard("j");
+		expect(await row(2)).toHaveFocus();
+
+		await user.keyboard("{Enter}");
+		await screen.findByRole("heading", { name: "Issue 2" });
+		await openCommandPalette(user);
+		await user.keyboard("issues{Enter}");
+		await waitFor(async () => expect(await row(2)).toHaveFocus());
+	});
+
+	it("scroll to the row after the page has scrolled to its top", async () => {
+		const scrolls: string[] = [];
+		vi.spyOn(window, "scrollTo").mockImplementation(() => {
+			scrolls.push("top");
+		});
+		vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {
+			scrolls.push("row");
+		});
+		const user = userEvent.setup();
+		openApp("/issues");
+		await row(3);
+		await user.keyboard("j{Enter}");
+		await screen.findByRole("heading", { name: "Issue 3" });
+		scrolls.length = 0;
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(scrolls).toContain("top"));
+		expect(scrolls.at(-1)).toBe("row");
+	});
+
+	it("leave the focus in the palette when the list appears under it", async () => {
+		const user = userEvent.setup();
+		const queryClient = createTestQueryClient();
+		openApp("/issues", queryClient);
+		await row(3);
+		await user.keyboard("j{Enter}");
+		await screen.findByRole("heading", { name: "Issue 3" });
+		queryClient.clear();
+		const answer = heldResponse();
+		server.use(handleListIssues(() => answer.promise));
+		await user.keyboard("{Escape}");
+		const palette = await openCommandPalette(user);
+		answer.resolve(Response.json({ items: ISSUES, next: null }));
+		await screen.findByRole("link", { name: /Issue 3/, hidden: true });
+		expect(within(palette).getByRole("combobox")).toHaveFocus();
 	});
 
 	it("go from an issue to the list, also through the palette", async () => {

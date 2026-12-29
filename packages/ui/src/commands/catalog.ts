@@ -167,6 +167,7 @@ export function commandSpec<
 		destructive: def.destructive,
 		hideFrom: def.hideFrom,
 		onlyWithoutOverlay: def.onlyWithoutOverlay,
+		onlyInTextField: def.onlyInTextField,
 		shortcuts: shortcutsOf(def, slot),
 	};
 }
@@ -302,6 +303,21 @@ function chainOf(contexts: CatalogShape, context: string): string[] {
 	return chain;
 }
 
+function clashKey(
+	command: string,
+	{ onlyInTextField }: CommandDef,
+	steps: ReadonlyArray<string>,
+): string {
+	const key = steps.join(" ");
+	if (!onlyInTextField) return key;
+	if (/Control|Meta/u.test(key)) {
+		throw new CatalogError(
+			`"${command}" runs only in a text field, but a page command with "Mod" also runs there.`,
+		);
+	}
+	return `${key} in a text field`;
+}
+
 function checkChain(contexts: CatalogShape, context: string): void {
 	const names = new Map<string, string>();
 	const bound = new Map<string, string>();
@@ -321,7 +337,7 @@ function checkChain(contexts: CatalogShape, context: string): void {
 			names.set(name, command);
 			for (const shortcut of def.keys ?? []) {
 				const steps = shortcutStepIds(shortcut);
-				const key = steps.join(" ");
+				const key = clashKey(command, def, steps);
 				const existing = bound.get(key);
 				if (existing !== undefined) {
 					throw new CatalogError(

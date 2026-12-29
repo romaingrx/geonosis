@@ -10,7 +10,11 @@ import { type PropsWithChildren, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { useEventListener } from "../hooks/use-event-listener";
-import { controlsThatUseKey, targetUsesKey } from "../lib/key-target";
+import {
+	controlsThatUseKey,
+	targetUsesKey,
+	TEXT_FIELDS,
+} from "../lib/key-target";
 import { chordKey, isSequenceShortcut } from "../lib/shortcut-format";
 import { overlayStack } from "../ui/overlay-layer";
 import { commandStore, isCommandLive } from "./store";
@@ -121,17 +125,17 @@ function useCommandHotkey(command: Command, isLive: boolean): void {
 						run();
 					},
 				};
-			const controls = controlsThatUseKey(
-				chordKey(shortcut),
-				parseHotkey(shortcut),
-			);
+			const inTextField = command.onlyInTextField ?? false;
+			const controls = inTextField
+				? TEXT_FIELDS
+				: controlsThatUseKey(chordKey(shortcut), parseHotkey(shortcut));
 			return {
 				hotkey: shortcut,
 				callback: (event) => {
 					// A text editor prevents each Escape, also when it does nothing.
-					const isUsed = event.defaultPrevented && event.key !== "Escape";
+					const isUsed = event.defaultPrevented && !inTextField;
 					if (isUsed || chordSteps.has(event)) return;
-					if (targetUsesKey(event, controls)) return;
+					if (targetUsesKey(event, controls) !== inTextField) return;
 					event.preventDefault();
 					// A held Mod+K would open and close its dialog again and again.
 					if (event.repeat && (event.metaKey || event.ctrlKey)) return;
@@ -143,7 +147,9 @@ function useCommandHotkey(command: Command, isLive: boolean): void {
 		{
 			enabled: isLive && (command.enabled ?? true),
 			preventDefault: false,
-			conflictBehavior: "warn",
+			// The catalog and `useCommandAudit` report clashes. TSH would also
+			// report a text field and a page that share Escape.
+			conflictBehavior: "allow",
 			meta: { name: command.label },
 		},
 	);
