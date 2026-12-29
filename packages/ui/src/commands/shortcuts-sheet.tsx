@@ -123,7 +123,12 @@ function ShortcutsList({ query }: { query: string }) {
 										// oxlint-disable-next-line react/no-array-index-key -- two shortcuts can format to equal chips
 										<Fragment key={i}>
 											{i > 0 ? (
-												<Text as="span" size="caption" tone="muted">
+												<Text
+													as="span"
+													size="caption"
+													tone="muted"
+													className="no-keyboard:hidden"
+												>
 													{t({
 														message: "or",
 														context: "keyboard shortcut alternatives",

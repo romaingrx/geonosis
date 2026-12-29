@@ -50,7 +50,7 @@ function auditShortcuts(): void {
 	const byShortcut = new Map<string, Command[]>();
 	for (const c of live) {
 		for (const shortcut of c.shortcuts ?? []) {
-			const key = serializeShortcut(shortcut);
+			const key = `${serializeShortcut(shortcut)}${c.onlyInTextField ? " in a text field" : ""}`;
 			byShortcut.set(key, [...(byShortcut.get(key) ?? []), c]);
 		}
 	}

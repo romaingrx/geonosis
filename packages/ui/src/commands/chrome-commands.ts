@@ -40,6 +40,7 @@ export const GEONOSIS_COMMAND_DEFS = {
 		keys: ["Escape"],
 		label: msg`Exit input`,
 		group: COMMAND_GROUPS.Focus,
+		onlyInTextField: true,
 		hideFrom: ["palette", "shortcuts"],
 	},
 } as const satisfies Record<string, CommandDef>;

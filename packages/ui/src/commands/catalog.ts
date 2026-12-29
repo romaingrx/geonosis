@@ -167,6 +167,7 @@ export function commandSpec<
 		destructive: def.destructive,
 		hideFrom: def.hideFrom,
 		onlyWithoutOverlay: def.onlyWithoutOverlay,
+		onlyInTextField: def.onlyInTextField,
 		shortcuts: shortcutsOf(def, slot),
 	};
 }
@@ -321,7 +322,10 @@ function checkChain(contexts: CatalogShape, context: string): void {
 			names.set(name, command);
 			for (const shortcut of def.keys ?? []) {
 				const steps = shortcutStepIds(shortcut);
-				const key = steps.join(" ");
+				const key = [
+					...steps,
+					...(def.onlyInTextField ? ["in a text field"] : []),
+				].join(" ");
 				const existing = bound.get(key);
 				if (existing !== undefined) {
 					throw new CatalogError(

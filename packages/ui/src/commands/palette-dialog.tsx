@@ -100,6 +100,10 @@ export function PaletteDialog({
 				instant
 				scrim="subtle"
 				showCloseButton={false}
+				finalFocus={() => {
+					const { focusedBefore } = paletteStore.getState();
+					return focusedBefore instanceof HTMLElement ? focusedBefore : true;
+				}}
 				className="flex flex-col gap-0 overflow-hidden p-0 max-md:fixed max-md:inset-0 max-md:m-0 max-md:size-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] sm:max-w-160 md:mt-[12vh]"
 			>
 				<PaletteBody records={records} />

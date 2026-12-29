@@ -23,6 +23,11 @@ export function DestinationCommands() {
 		Object.values<AppRoute>({ ...routesById }).flatMap(({ to, options }) => {
 			const destination = options.staticData?.destination;
 			if (!destination) return [];
+			if (to?.includes("$")) {
+				throw new Error(
+					`The page "${to}" needs a parameter, so no command can open it.`,
+				);
+			}
 			const { title, icon, command } = destination;
 			return [
 				commandSpec(catalog.global, command, {

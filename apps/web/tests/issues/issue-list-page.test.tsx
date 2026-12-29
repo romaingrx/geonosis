@@ -158,8 +158,27 @@ describe("the keys", () => {
 		expect(within(palette).getByRole("combobox")).toHaveValue("j");
 		await user.keyboard("{Escape}");
 		await waitFor(() => expect(palette).not.toBeInTheDocument());
+		await waitFor(async () => expect(await row(3)).toHaveFocus());
 		await user.keyboard("j");
 		expect(await row(1)).toHaveFocus();
+	});
+
+	it("go back from an issue to its row in the list", async () => {
+		const user = userEvent.setup();
+		const { router } = openApp("/issues");
+		await row(3);
+		await user.keyboard("jj{Enter}");
+		await screen.findByRole("heading", { name: "Issue 1" });
+
+		const palette = await openCommandPalette(user);
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(palette).not.toBeInTheDocument());
+		expect(router.state.location.pathname).toBe("/issues/1");
+
+		await user.keyboard("{Escape}");
+		await waitFor(async () => expect(await row(1)).toHaveFocus());
+		await user.keyboard("j");
+		expect(await row(2)).toHaveFocus();
 	});
 
 	it("go from an issue to the list, also through the palette", async () => {

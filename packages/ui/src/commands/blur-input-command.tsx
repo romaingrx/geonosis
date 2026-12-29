@@ -23,16 +23,9 @@ export function BlurInputCommand({ scope }: BlurInputCommandProps) {
 		scopeCommand(scope, GEONOSIS_COMMANDS.blurInput, {
 			run: () => {
 				const el = document.activeElement;
-				if (!(el instanceof HTMLElement)) return;
-				if (isFocusableField(el)) el.blur();
+				if (el instanceof HTMLElement) el.blur();
 			},
 		}),
 	);
 	return null;
-}
-
-function isFocusableField(el: HTMLElement): boolean {
-	if (el.isContentEditable) return true;
-	const tag = el.tagName;
-	return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }

@@ -22,6 +22,8 @@ interface PaletteState {
 	open: boolean;
 	/** The root frame first, then the pages pushed on it. */
 	frames: ReadonlyArray<PaletteFrame>;
+	/** The palette takes the focus before its dialog can read the old one. */
+	focusedBefore: Element | null;
 }
 
 let lastFrameId = 0;
@@ -31,17 +33,27 @@ function frame(page: PalettePage): PaletteFrame {
 	return { id: lastFrameId, page };
 }
 
-function closed(): PaletteState {
-	return { open: false, frames: [frame({ kind: "root" })] };
+function rootOnly(): PaletteState["frames"] {
+	return [frame({ kind: "root" })];
 }
 
-export const paletteStore = create<PaletteState>(closed);
+export const paletteStore = create<PaletteState>(() => ({
+	open: false,
+	frames: rootOnly(),
+	focusedBefore: null,
+}));
 
 // An open resets the frames, not a close: the dialog keeps its content
 // while it animates out.
 export function togglePalette(): void {
 	paletteStore.setState((s) =>
-		s.open ? { open: false } : { ...closed(), open: true },
+		s.open
+			? { open: false }
+			: {
+					open: true,
+					frames: rootOnly(),
+					focusedBefore: document.activeElement,
+				},
 	);
 }
 
@@ -55,7 +67,8 @@ export function pushPalettePage(
 ): void {
 	paletteStore.setState((s) => ({
 		open: true,
-		frames: [...(s.open ? s.frames : closed().frames), frame(page)],
+		frames: [...(s.open ? s.frames : rootOnly()), frame(page)],
+		focusedBefore: s.open ? s.focusedBefore : document.activeElement,
 	}));
 }
 
