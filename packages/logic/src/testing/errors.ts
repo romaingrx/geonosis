@@ -24,3 +24,9 @@ const STATUS: Record<ErrorCode, number> = {
 export function apiError(code: ErrorCode, message = `The error ${code}.`) {
 	return new ApiError(STATUS[code], { code, message });
 }
+
+/** An answer with the status and the shape that the server gives to a code. */
+export function errorResponse(code: ErrorCode): Response {
+	const { status, body } = apiError(code);
+	return Response.json(body, { status });
+}
