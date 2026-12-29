@@ -4,7 +4,8 @@ mod store;
 
 use kernel::{
     actors::Caller,
-    authorization::{Channel, Denied, Principal},
+    authorization::{Denied, Principal},
+    ids::AppId,
     products::ProductName,
 };
 use sqlx::PgConnection;
@@ -31,20 +32,29 @@ impl AuthorizeError {
 }
 
 /// Holds the role until the transaction ends, so nobody can take it away before.
-pub(crate) async fn identify(
+pub(crate) async fn load_principal(
     db: &mut PgConnection,
     caller: Caller,
     product: &ProductName,
-) -> Result<(Principal, Channel), AuthorizeError> {
-    let (person, channel) = match caller {
-        Caller::Web(person) => (person, Channel::Web),
-        Caller::Geo(person) => (person, Channel::Geo),
+) -> Result<Principal, AuthorizeError> {
+    Ok(match caller {
+        Caller::Web(person) => Principal::Person {
+            person,
+            role: store::hold_role(db, person, product).await?,
+        },
+        Caller::Geo(person) => Principal::Delegated {
+            app: AppId::GEO,
+            person,
+            role: store::hold_role(db, person, product).await?,
+        },
         Caller::Run(run) => {
             let run = store::run(&mut *db, run, product).await?;
             let run = run.ok_or(Denied::Hidden)?;
-            (run.person, Channel::Run { issue: run.issue })
+            Principal::Run {
+                person: run.person,
+                role: store::hold_role(db, run.person, product).await?,
+                issue: run.issue,
+            }
         }
-    };
-    let role = store::hold_role(db, person, product).await?;
-    Ok((Principal { person, role }, channel))
+    })
 }

@@ -6,7 +6,7 @@ use std::fmt;
 
 use kernel::{
     actors::{By, Caller},
-    authorization::{Action, Channel, Denied, Principal, Resource, authorize},
+    authorization::{Action, Denied, Principal, Resource, authorize},
     ids::{DecisionId, PersonId, RunId},
     products::ProductName,
 };
@@ -99,7 +99,6 @@ pub struct Open {
 pub struct Authorized {
     by: By,
     principal: Principal,
-    channel: Channel,
     resource: Resource,
 }
 
@@ -194,12 +193,11 @@ impl Change<Open> {
         resource: Resource,
     ) -> Result<Change<Authorized>, AuthorizeError> {
         let caller = self.state.caller;
-        let (principal, channel) =
-            authorization::identify(&mut self.transaction, caller, &resource.product).await?;
+        let principal =
+            authorization::load_principal(&mut self.transaction, caller, &resource.product).await?;
         let authorized = Authorized {
             by: caller.into(),
             principal,
-            channel,
             resource,
         };
         authorized.check(action)?;
@@ -212,7 +210,7 @@ impl Change<Open> {
 
 impl Authorized {
     fn check(&self, action: Action) -> Result<(), Denied> {
-        authorize(self.principal, self.channel, action, &self.resource)
+        authorize(self.principal, action, &self.resource)
     }
 }
 
@@ -229,7 +227,7 @@ impl Change<Authorized> {
     /// The person who asks, or for whom the run works.
     #[must_use]
     pub const fn person(&self) -> PersonId {
-        self.state.principal.person
+        self.state.principal.person()
     }
 
     /// Names this run in the history, also when `geo` sends its work.

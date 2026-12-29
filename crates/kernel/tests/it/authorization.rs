@@ -4,19 +4,17 @@ use kernel::{
             self, AnswerDecision, ClaimIssue, DropIssue, HandInRun, PauseProduct, ReleaseClaim,
             RenewClaim, ResumeProduct, RewordGoal, WriteGoal, WriteIssue,
         },
-        Channel::{self, Geo, Web},
         Denied, Principal, Resource,
         Role::{self, Admin, Member},
         authorize,
     },
-    ids::{IssueId, PersonId},
+    ids::{AppId, IssueId, PersonId},
     products::ProductName,
 };
 
 const ME: PersonId = PersonId::new(1);
 const OTHER: PersonId = PersonId::new(2);
 const ISSUE: Option<IssueId> = Some(IssueId::new(7));
-const RUN: Channel = Channel::Run { issue: ISSUE };
 
 const NOBODY: Action = release(None, OTHER);
 const MINE: Action = release(Some(ME), OTHER);
@@ -53,20 +51,35 @@ const fn release(holder: Option<PersonId>, issue_owner: PersonId) -> Action {
     }
 }
 
-fn ask(
-    role: Option<Role>,
-    channel: Channel,
-    action: Action,
-    resource: &Resource,
-) -> Result<(), Denied> {
-    authorize(Principal { person: ME, role }, channel, action, resource)
+const fn person(role: Option<Role>) -> Principal {
+    Principal::Person { person: ME, role }
+}
+
+const fn delegated(app: AppId, role: Option<Role>) -> Principal {
+    Principal::Delegated {
+        app,
+        person: ME,
+        role,
+    }
+}
+
+const fn geo(role: Option<Role>) -> Principal {
+    delegated(AppId::GEO, role)
+}
+
+const fn run(role: Option<Role>, issue: Option<IssueId>) -> Principal {
+    Principal::Run {
+        person: ME,
+        role,
+        issue,
+    }
 }
 
 #[test]
 fn what_is_not_in_the_table_is_refused() {
     let product = ProductName::parse("poggle").unwrap();
     let issue = Resource::new(&product, ISSUE);
-    let on_the_web: &[Action] = &[
+    let by_a_person: &[Action] = &[
         WriteGoal,
         RewordGoal,
         WriteIssue,
@@ -79,7 +92,7 @@ fn what_is_not_in_the_table_is_refused() {
         FOR_ALL,
         FOR_ME,
     ];
-    let in_geo: &[Action] = &[
+    let by_geo: &[Action] = &[
         WriteGoal,
         WriteIssue,
         ClaimIssue,
@@ -89,20 +102,23 @@ fn what_is_not_in_the_table_is_refused() {
         MINE,
         ON_MY_ISSUE,
     ];
-    for (channel, allowed) in [(Web, on_the_web), (Geo, in_geo), (RUN, &[HandInRun])] {
-        for action in ALL {
-            let is_allowed = allowed.contains(&action);
-            let by_admin = is_allowed || (channel == Web && action == FOR_OTHER);
-            for (role, expected) in [
-                (None, Err(Denied::Hidden)),
-                (
-                    Some(Member),
-                    is_allowed.then_some(()).ok_or(Denied::Refused),
-                ),
-                (Some(Admin), by_admin.then_some(()).ok_or(Denied::Refused)),
+    let by_a_run: &[Action] = &[HandInRun];
+    for action in ALL {
+        for role in [None, Some(Member), Some(Admin)] {
+            let is_for_admins = role == Some(Admin) && action == FOR_OTHER;
+            for (principal, is_allowed) in [
+                (person(role), by_a_person.contains(&action) || is_for_admins),
+                (geo(role), by_geo.contains(&action)),
+                (run(role, ISSUE), by_a_run.contains(&action)),
+                (delegated(AppId::CORE, role), false),
             ] {
-                let answer = ask(role, channel, action, &issue);
-                assert_eq!(answer, expected, "{role:?} {channel:?} {action:?}");
+                let expected = match role {
+                    None => Err(Denied::Hidden),
+                    Some(_) if is_allowed => Ok(()),
+                    Some(_) => Err(Denied::Refused),
+                };
+                let answer = authorize(principal, action, &issue);
+                assert_eq!(answer, expected, "{principal:?} {action:?}");
             }
         }
     }
@@ -111,12 +127,12 @@ fn what_is_not_in_the_table_is_refused() {
 #[test]
 fn a_run_touches_only_its_own_issue() {
     let product = ProductName::parse("poggle").unwrap();
-    let live_check = Channel::Run { issue: None };
     for other in (0..200).map(IssueId::new).map(Some).chain([None]) {
         let resource = Resource::new(&product, other);
-        for (channel, own) in [(RUN, ISSUE), (live_check, None)] {
-            let is_allowed = ask(Some(Admin), channel, HandInRun, &resource).is_ok();
-            assert_eq!(is_allowed, other == own, "{channel:?} {other:?}");
+        for own in [ISSUE, None] {
+            let run = run(Some(Admin), own);
+            let is_allowed = authorize(run, HandInRun, &resource).is_ok();
+            assert_eq!(is_allowed, other == own, "{own:?} {other:?}");
         }
     }
 }

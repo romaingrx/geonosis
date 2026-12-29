@@ -1,24 +1,14 @@
-//! Decides what each caller may do. A principal asks for an action on a resource, through a
-//! channel.
+//! Decides what each caller may do. A principal asks for an action on a resource.
 
 mod actions;
-mod channels;
+mod principals;
 mod resources;
 mod roles;
 
 use thiserror::Error;
 
 use self::roles::Scope;
-pub use self::{actions::Action, channels::Channel, resources::Resource, roles::Role};
-use crate::ids::PersonId;
-
-/// The person who asks, or for whom a run works.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Principal {
-    pub person: PersonId,
-    /// In the product of the resource. None when they may not know that it exists.
-    pub role: Option<Role>,
-}
+pub use self::{actions::Action, principals::Principal, resources::Resource, roles::Role};
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum Denied {
@@ -29,23 +19,18 @@ pub enum Denied {
     Refused,
 }
 
-/// Role, channel and resource must all allow it.
+/// The role and the kind of principal must both allow it.
 ///
 /// # Errors
 ///
 /// Returns an error when one of them does not.
-pub fn authorize(
-    principal: Principal,
-    channel: Channel,
-    action: Action,
-    resource: &Resource,
-) -> Result<(), Denied> {
-    let role = principal.role.ok_or(Denied::Hidden)?;
+pub fn authorize(principal: Principal, action: Action, resource: &Resource) -> Result<(), Denied> {
+    let role = principal.role().ok_or(Denied::Hidden)?;
     let is_in_scope = match role.scope(action) {
         Scope::Any => true,
-        Scope::Own => action.is_own(principal.person),
+        Scope::Own => action.is_own(principal),
     };
-    if is_in_scope && channel.permits(action, resource) {
+    if is_in_scope && principal.permits(action, resource) {
         Ok(())
     } else {
         Err(Denied::Refused)

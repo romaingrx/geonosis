@@ -1,3 +1,4 @@
+use super::Principal;
 use crate::ids::PersonId;
 
 /// What someone wants to do, with the people whose own thing it is.
@@ -25,7 +26,8 @@ pub enum Action {
 }
 
 impl Action {
-    pub(super) fn is_own(self, person: PersonId) -> bool {
+    pub(super) fn is_own(self, principal: Principal) -> bool {
+        let person = principal.person();
         match self {
             Self::ReleaseClaim {
                 holder,
