@@ -1,15 +1,15 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into actor (kind, name) values ('person', $1) returning id",
+  "query": "insert into person (id, login) values ($1, $2)\n        on conflict (lower(login)) do update set login = person.login\n        returning id as \"id: KeyColumn\"",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "actor",
+            "table": "person",
             "name": "id"
           }
         }
@@ -17,6 +17,7 @@
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Text"
       ]
     },
@@ -24,5 +25,5 @@
       false
     ]
   },
-  "hash": "4e0115fe8f4133ff9fe76d85b4dd41c4829181e1266949309ffeccd61fd74c2e"
+  "hash": "18521ab5d615b87c2be6f75827ea6b0639ec2455717ca2823a2f2358dfa52b31"
 }
