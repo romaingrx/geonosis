@@ -224,7 +224,7 @@ impl Change<Authorized> {
         self.state.check(action)
     }
 
-    /// The person who asks, or for whom the run works.
+    /// The person who asks, or for whom the app or the run works.
     #[must_use]
     pub const fn person(&self) -> PersonId {
         self.state.principal.person()

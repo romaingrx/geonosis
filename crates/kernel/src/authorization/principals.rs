@@ -1,4 +1,4 @@
-use super::{Action, Resource, Role};
+use super::{Action, Resource, Role, roles::Scope};
 use crate::ids::{AppId, IssueId, PersonId};
 
 /// Who asks. A role is the one in the product of the resource, and None when they may not
@@ -35,15 +35,16 @@ impl Principal {
         }
     }
 
-    pub(super) const fn role(self) -> Option<Role> {
+    /// How far this action may reach. None when the product is hidden from them.
+    pub(super) fn scope(self, action: Action) -> Option<Scope> {
         match self {
             Self::Person { role, .. } | Self::Delegated { role, .. } | Self::Run { role, .. } => {
-                role
+                role.map(|role| role.scope(action))
             }
         }
     }
 
-    /// Can only narrow what the role allows.
+    /// Can only narrow the scope.
     pub(super) fn permits(self, action: Action, resource: &Resource) -> bool {
         match self {
             Self::Person { .. } => match action {

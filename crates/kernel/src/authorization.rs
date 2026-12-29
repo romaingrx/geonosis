@@ -25,8 +25,7 @@ pub enum Denied {
 ///
 /// Returns an error when one of them does not.
 pub fn authorize(principal: Principal, action: Action, resource: &Resource) -> Result<(), Denied> {
-    let role = principal.role().ok_or(Denied::Hidden)?;
-    let is_in_scope = match role.scope(action) {
+    let is_in_scope = match principal.scope(action).ok_or(Denied::Hidden)? {
         Scope::Any => true,
         Scope::Own => action.is_own(principal),
     };

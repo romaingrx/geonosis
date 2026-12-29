@@ -15,9 +15,9 @@ with outside apps and more roles. Engines such as Cedar and Casbin do this too.
   action on a resource. Whoever asks is the principal, as in Cedar, because the
   history already has a subject.
 - A principal is a person, an app that acts for a person, or a run. An app that
-  acts for itself becomes one more kind.
-- A role gives actions, on anything or only on what is one's own. The kind
-  of principal can only take actions away.
+  acts for itself would be one more kind, with its own permissions and no role.
+- A role gives actions, on anything or only on what is one's own. An app
+  or a run never gets more than the role of its person.
 - Sign-in proves who the caller is, and never decides what they may do.
 - The server loads the facts, the kernel decides, and a change that was not
   authorized cannot be saved.
