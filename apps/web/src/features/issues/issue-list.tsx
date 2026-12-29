@@ -4,11 +4,9 @@ import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Text } from "@geonosis/ui/components/text";
 import {
-	createHighlightStore,
 	DataList,
 	type DataListGroup,
 	type EntityFieldSpec,
-	useHighlightCursor,
 	useRecordTable,
 } from "@geonosis/ui/data-table";
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
@@ -17,8 +15,8 @@ import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { TruncatedText } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { linkOptions, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
 import { catalog } from "../../commands/catalog";
+import { useListHighlight } from "../../commands/list-highlights";
 import { useListCommands } from "../../commands/use-list-commands";
 import { ISSUE_STATES } from "./issue-state";
 
@@ -51,8 +49,7 @@ export function IssueList({
 }: IssueListProps) {
 	const { i18n, t } = useLingui();
 	const navigate = useNavigate();
-	const [highlight] = useState(createHighlightStore);
-	const cursor = useHighlightCursor(highlight);
+	const cursor = useListHighlight(SCOPE);
 	useListCommands(SCOPE, {
 		hasRows: issues.length > 0,
 		cursor,

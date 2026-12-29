@@ -5,8 +5,8 @@ export const TEXT_FIELDS =
 /**
  * Keys that a text field edits or moves with, also with `Mod` held. `[`
  * and `]` are here so that the history commands do not take `Mod+[` and
- * `Mod+]` from a person who types. A text field gives other `Mod` and
- * `Escape` shortcuts to the command.
+ * `Mod+]` from a person who types. A text field gives other `Mod`
+ * shortcuts to the command.
  */
 const TEXT_FIELD_KEYS: ReadonlySet<string> = new Set([
 	"Backspace",
@@ -68,8 +68,7 @@ export function controlsThatUseKey(
 	key: string,
 	{ ctrl, meta }: KeyModifiers,
 ): string | null {
-	const textFieldUsesKey =
-		TEXT_FIELD_KEYS.has(key) || (!ctrl && !meta && key !== "Escape");
+	const textFieldUsesKey = TEXT_FIELD_KEYS.has(key) || (!ctrl && !meta);
 	const control = CONTROL_KEYS.get(key);
 	const controls = [
 		...(textFieldUsesKey ? [TEXT_FIELDS] : []),

@@ -42,6 +42,18 @@ export const catalog = defineCommands({
 			},
 		},
 	},
+	entityDetail: {
+		extends: "global",
+		commands: {
+			back: {
+				keys: ["Escape"],
+				label: msg`Back to the list`,
+				group: COMMAND_GROUPS.Navigation,
+				hideFrom: ["palette"],
+			},
+		},
+	},
 });
 
 export type ListContexts = CatalogContexts<typeof catalog, "entityList">;
+export type DetailContexts = CatalogContexts<typeof catalog, "entityDetail">;

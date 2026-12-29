@@ -8,8 +8,8 @@ import type { SelectionCursor } from "./highlight-cursor";
 /**
  * The root of a list with a selection. It makes room for the
  * checkbox of each table row in the gutter before the first cell, and it
- * clears the selection on an Escape from inside the list. A global
- * command holds Escape, so the list cannot register it as a command.
+ * clears the selection on an Escape from inside the list. A command
+ * would also clear it from elsewhere on the page.
  */
 export function SelectionScope({
 	selection,

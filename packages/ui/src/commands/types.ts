@@ -89,6 +89,8 @@ export interface Command {
 	/** The command does not run while an overlay is open, also when it is
 	 *  global (`GLOBAL_COMMANDS_RUN_OVER`). */
 	onlyWithoutOverlay?: true;
+	/** The command runs only from a text field. */
+	onlyInTextField?: true;
 	run: () => void | Promise<void>;
 	/**
 	 * The values that the command asks for. Set it with `pickerInput`,
@@ -183,6 +185,9 @@ export interface CommandDef {
 	readonly hideFrom?: ReadonlyArray<CommandCatalog>;
 	/** The command does not run while an overlay is open. */
 	readonly onlyWithoutOverlay?: true;
+	/** The command runs only from a text field. A command of the page can
+	 *  then use the same key, and it does not run from a text field. */
+	readonly onlyInTextField?: true;
 	/**
 	 * One command for each slot: the registration gives a `slot`, and the
 	 * command takes the key at the index of its slot (the tab digits). A

@@ -431,6 +431,7 @@ describe("useCommandHotkey — a key that something else used", () => {
 				label: "Leave the field",
 				scope: SCOPE_A,
 				shortcuts: ["Escape"],
+				onlyInTextField: true,
 				run,
 			});
 			return (
@@ -449,6 +450,44 @@ describe("useCommandHotkey — a key that something else used", () => {
 		await userEvent.setup().keyboard("{Escape}");
 
 		expect(run).toHaveBeenCalledOnce();
+	});
+
+	it("splits Escape between a text field and the page", async () => {
+		const leave = vi.fn();
+		const back = vi.fn();
+		const warn = vi.spyOn(console, "warn");
+		function Probe() {
+			useRegisterCommand({
+				id: testCommandId("test.leave"),
+				label: "Leave the field",
+				scope: SCOPE_A,
+				shortcuts: ["Escape"],
+				onlyInTextField: true,
+				run: leave,
+			});
+			useRegisterCommand({
+				id: testCommandId("test.back"),
+				label: "Back",
+				scope: SCOPE_A,
+				shortcuts: ["Escape"],
+				run: back,
+			});
+			return <input aria-label="Text" />;
+		}
+		render(<Probe />, { wrapper: Harness });
+		act(() => {
+			activateScope(SCOPE_A);
+		});
+		const user = userEvent.setup();
+		await user.keyboard("{Escape}");
+		expect(leave).not.toHaveBeenCalled();
+		expect(back).toHaveBeenCalledOnce();
+
+		await user.click(screen.getByRole("textbox", { name: "Text" }));
+		await user.keyboard("{Escape}");
+		expect(leave).toHaveBeenCalledOnce();
+		expect(back).toHaveBeenCalledOnce();
+		expect(warn).not.toHaveBeenCalled();
 	});
 
 	it("does not run the command", async () => {
