@@ -5,8 +5,8 @@ use crate::{
     commits::CommitHash,
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
-    repos::{Change, Combination, Commits, Repo},
-    runs::{Intent, Job, Output, Purpose, Run},
+    repos::{Change, Combination, Repo},
+    runs::{Intent, Job, Output, Place, Purpose, Run},
 };
 
 mod title;
@@ -111,6 +111,16 @@ impl IssueState {
 }
 
 impl Issue {
+    /// Whether what happens there still counts. Core works in nobody's name, so it goes on
+    /// for an owner without access.
+    pub(crate) fn accepts_work_in(&self, place: Place) -> bool {
+        match (self.owner_access, place) {
+            (OwnerAccess::Kept, _) | (OwnerAccess::Lost { .. }, Place::Core) => true,
+            (OwnerAccess::Lost { .. }, Place::Local(person)) => person != self.owner,
+            (OwnerAccess::Lost { .. }, Place::Pod) => false,
+        }
+    }
+
     /// New work and merges wait while a person has to look.
     #[must_use]
     pub const fn is_held(&self) -> bool {
@@ -154,10 +164,7 @@ impl Issue {
 
     /// Where main was before each part of the change that is on it now, and after it.
     fn landed(&self) -> Change {
-        let mut landed = Change {
-            base: Commits::new(),
-            head: Commits::new(),
-        };
+        let mut landed = Change::default();
         for run in self.attempt_runs() {
             if let (Job::Land(landing), Some(Output::Landed(commit))) = (&run.job, run.output())
                 && landing.purpose == Purpose::Change

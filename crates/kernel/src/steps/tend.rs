@@ -14,15 +14,8 @@ pub(super) fn give_away(issue: &Issue) -> Option<Step> {
     if issue.state == IssueState::Closed {
         return None;
     }
-    let is_for_owner = |run: &&Run| {
-        run.is_open()
-            && match run.place {
-                Place::Pod => true,
-                Place::Local(person) => person == issue.owner,
-                Place::Core => false,
-            }
-    };
-    match issue.runs.iter().find(is_for_owner) {
+    let mut runs = issue.runs.iter();
+    match runs.find(|run| run.is_open() && !issue.accepts_work_in(run.place)) {
         Some(run) => Some(Step::End(run.id, Outcome::Stopped)),
         None => successor.map(Step::GiveTo),
     }

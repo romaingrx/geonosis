@@ -730,12 +730,8 @@ fn a_combination_names_the_commits_that_it_needs() {
     assert_eq!(take_out, Some(Combination::TakeOut(built)));
     let is_reverted = |step: &Step| matches!(step, Step::Back { .. });
     factory.run_until(is_reverted);
-    let nothing = Change {
-        base: Commits::new(),
-        head: Commits::new(),
-    };
     let after = factory.issue.combination(Intent::Revert { because });
-    assert_eq!(after, Some(Combination::TakeOut(nothing)));
+    assert_eq!(after, Some(Combination::TakeOut(Change::default())));
 }
 
 #[test]

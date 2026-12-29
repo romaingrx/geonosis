@@ -66,7 +66,7 @@ pub(crate) enum Trouble {
     DownAfterLanding,
     /// From then on, it only says where main is.
     BlindAfterLanding,
-    /// The pod of this issue's first run never starts.
+    /// The pod of this run never starts.
     NeverStarts(RunId),
     /// The first pod cannot be removed at once.
     RemoveFails,

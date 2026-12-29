@@ -47,11 +47,15 @@ async fn for_a_moment(work: &Work, outside: &Outside) {
     drop(timeout(Duration::from_millis(200), outside.core(work, PACE).run()).await);
 }
 
-/// Core, agents and people work until every issue is closed. When core stops, it starts
-/// again.
-async fn until_closed(work: &mut Work, outside: &Outside, pace: Pace) {
+async fn until_closed(work: &mut Work, outside: &Outside) {
+    work_until(work, outside, PACE, CLOSED).await;
+}
+
+/// Core, agents and people work until this query counts something. When core stops, it
+/// starts again.
+async fn work_until(work: &mut Work, outside: &Outside, pace: Pace, is_done: &'static str) {
     let core = outside.core(work, pace);
-    let mut done = pin!(outside.live(work, CLOSED));
+    let mut done = pin!(outside.live(work, is_done));
     loop {
         select! {
             _ = core.clone().run() => {}
@@ -65,7 +69,7 @@ async fn until_closed(work: &mut Work, outside: &Outside, pace: Pace) {
 async fn an_issue_goes_from_one_line_to_closed_by_itself(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let outside = Outside::new(Trouble::None);
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     assert_eq!(outside.world().landed.len(), 2, "the change and its checks");
     assert_eq!(work.number(NOT_PASSED).await, 0);
     until(&work, &outside, || outside.world().pods.is_empty()).await;
@@ -76,14 +80,10 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     const BUILT: &str = "select count(*) from run where job = 'build' and outcome = 'passed'";
     let mut work = Work::new(pool).await;
     let outside = Outside::new(Trouble::None);
-    let core = outside.core(&work, PACE);
-    select! {
-        _ = core.run() => {}
-        () = outside.live(&mut work, BUILT) => {}
-    }
+    work_until(&mut work, &outside, PACE, BUILT).await;
     let moved = Commits::from([(repo(), commit(99))]);
     outside.world().main.clone_from(&moved);
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
 
     let combined = outside.world().combined.clone();
     let [
@@ -103,7 +103,7 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
 async fn core_can_stop_at_every_call_outside(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let outside = Outside::new(Trouble::Stops);
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     let stops = outside.number_of_stops();
     assert!(stops > 40, "it only stopped {stops} times");
 
@@ -127,7 +127,7 @@ async fn nothing_counts_as_lost_while_the_pods_do_not_answer(pool: PgPool) {
     assert_eq!(work.number("select count(*) from event").await, events);
 
     outside.world().trouble = Trouble::None;
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     assert_eq!(work.number(NOT_PASSED).await, 0);
 }
 
@@ -145,16 +145,12 @@ async fn a_landing_waits(pool: PgPool, trouble: Trouble) {
     const OPEN: &str = "select count(*) from run where job = 'land' and status <> 'ended'";
     let mut work = Work::new(pool).await;
     let outside = Outside::new(trouble);
-    let core = outside.core(&work, PACE);
-    select! {
-        _ = core.run() => {}
-        () = outside.live(&mut work, OPEN) => {}
-    }
+    work_until(&mut work, &outside, PACE, OPEN).await;
     for_a_moment(&work, &outside).await;
     assert_eq!(work.number(OPEN).await, 1);
 
     outside.world().trouble = Trouble::None;
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     assert_eq!(outside.world().landed.len(), 2);
     assert_eq!(work.number(NOT_PASSED).await, 0);
 }
@@ -165,11 +161,7 @@ async fn a_pause_right_before_a_landing_stops_it(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let pause = Trouble::PauseBeforeLanding(pool.clone(), work.ada, work.product.clone());
     let outside = Outside::new(pause);
-    let core = outside.core(&work, PACE);
-    select! {
-        _ = core.run() => {}
-        () = outside.live(&mut work, PAUSED) => {}
-    }
+    work_until(&mut work, &outside, PACE, PAUSED).await;
     for_a_moment(&work, &outside).await;
     assert!(outside.world().code.is_empty(), "nothing was sent");
 
@@ -178,7 +170,7 @@ async fn a_pause_right_before_a_landing_stops_it(pool: PgPool) {
         .resume(&work.product.name, &reason("Go on"))
         .await
         .unwrap();
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     assert_eq!(outside.world().landed.len(), 2);
 }
 
@@ -201,7 +193,7 @@ async fn a_second_server_takes_over_when_the_first_one_stops(pool: PgPool) {
     assert_eq!(second.world().looks, 0);
     let pods = first.world().pods.clone();
     second.world().pods = pods;
-    until_closed(&mut work, &second, PACE).await;
+    until_closed(&mut work, &second).await;
     assert_eq!(work.number(NOT_PASSED).await, 0);
 }
 
@@ -227,7 +219,7 @@ async fn core_goes_on_when_it_loses_its_lock(pool: PgPool) {
         _ = core.run() => {}
         () = cut => {}
     }
-    until_closed(&mut work, &outside, PACE).await;
+    until_closed(&mut work, &outside).await;
     assert_eq!(outside.world().landed.len(), 2);
 }
 
@@ -254,11 +246,7 @@ async fn an_issue_that_cannot_start_does_not_hold_up_another_one(pool: PgPool) {
         call_limit: Duration::from_millis(20),
         ..PACE
     };
-    let core = outside.core(&work, pace);
-    select! {
-        _ = core.run() => {}
-        () = outside.live(&mut work, ONE_CLOSED) => {}
-    }
+    work_until(&mut work, &outside, pace, ONE_CLOSED).await;
     assert!(!outside.world().started.contains(&run));
 }
 

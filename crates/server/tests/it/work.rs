@@ -216,6 +216,26 @@ impl Work {
         panic!("the issue got nowhere");
     }
 
+    /// Stops when core asked something that nobody answered yet.
+    pub(crate) async fn until_asked(&mut self) {
+        loop {
+            let step = self.take().await.unwrap();
+            if matches!(step, Step::Ask(_)) {
+                break;
+            }
+            self.follow(&step).await;
+        }
+    }
+
+    /// Loses the plan so often that core asks its owner for help.
+    pub(crate) async fn until_help_is_asked(&mut self) {
+        for _ in 0..3_u8 {
+            let run = self.until_running(|job| *job == Job::Plan).await;
+            self.seen.remove(&run);
+        }
+        self.until_asked().await;
+    }
+
     /// The run of the first job like this, once its pod runs.
     pub(crate) async fn until_running(
         &mut self,

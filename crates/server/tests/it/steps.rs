@@ -213,11 +213,7 @@ async fn the_next_owner_gets_the_open_question(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let bob = member(&pool, "bob").await;
     work.give_to(bob).await;
-    for _ in 0..3_u8 {
-        let run = work.until_running(|job| *job == Job::Plan).await;
-        work.seen.remove(&run);
-    }
-    while !matches!(work.take().await.unwrap(), Step::Ask(_)) {}
+    work.until_help_is_asked().await;
     lose_access(&pool, bob).await;
 
     assert_eq!(work.step().await, Step::GiveTo(work.ada));
@@ -244,11 +240,7 @@ async fn an_issue_waits_when_nobody_can_take_it(pool: PgPool) {
     assert_eq!(work.step().await, Step::Remove(run));
     assert_eq!(work.take().await.unwrap(), Step::Wait);
 
-    sqlx::query("insert into member (person_id, product) values ($1, 'poggle')")
-        .bind(key(bob))
-        .execute(&pool)
-        .await
-        .unwrap();
+    member(&pool, "bob").await;
     assert_eq!(work.step().await, Step::Start(Job::Plan));
 }
 
@@ -271,13 +263,7 @@ async fn a_run_ends_at_the_time_limit_of_its_job(pool: PgPool) {
 #[sqlx::test]
 async fn nobody_is_asked_the_same_twice(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    loop {
-        let step = work.take().await.unwrap();
-        if matches!(step, Step::Ask(_)) {
-            break;
-        }
-        work.follow(&step).await;
-    }
+    work.until_asked().await;
     assert_eq!(work.take().await.unwrap(), Step::Wait);
 }
 

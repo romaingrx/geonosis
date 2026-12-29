@@ -39,7 +39,7 @@ impl Repo {
 pub type Commits = BTreeMap<Repo, CommitHash>;
 
 /// The commits to land, and the main branches that they were built on.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Change {
     pub base: Commits,
     pub head: Commits,

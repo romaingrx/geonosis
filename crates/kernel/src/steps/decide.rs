@@ -3,8 +3,8 @@ use alloc::vec::Vec;
 use crate::{
     gates::{Approval, Gap, Unapproved, done, gaps, is_refused},
     ids::RunId,
-    issues::{Builder, Issue, IssueState, OwnerAccess},
-    runs::{Intent, Job, Outcome, Place, Status},
+    issues::{Builder, Issue, IssueState},
+    runs::{Intent, Job, Outcome, Status},
     steps::{
         Blame, Question, Step, World,
         tend::{give_away, stop_open_run, tend},
@@ -57,14 +57,10 @@ pub fn next_step(issue: &Issue, world: &World) -> Step {
     }
 }
 
-/// Only work that takes a broken change out goes on. Without an owner, no pod can hand in
-/// anything, so only core can do it.
+/// Only work that takes a broken change out goes on.
 fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
     match gap {
-        Gap::Missing(job)
-            if job.runs_while_held()
-                && (issue.owner_access == OwnerAccess::Kept || job.place() == Place::Core) =>
-        {
+        Gap::Missing(job) if job.runs_while_held() && issue.accepts_work_in(job.place()) => {
             Some(Step::Start(job))
         }
         // A broken change is on main and does not come out alone.
