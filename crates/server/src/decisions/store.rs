@@ -1,7 +1,5 @@
-use std::collections::BTreeSet;
-
 use kernel::{
-    approvals::{Answer, Answered, Version},
+    approvals::Version,
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
@@ -28,15 +26,13 @@ pub(super) enum SubjectColumn {
     Trust,
 }
 
-/// What people said about one issue, from old to new.
-#[derive(Default)]
-pub(crate) struct Answers {
-    pub(crate) goal: Vec<Answered>,
-    pub(crate) map: Vec<Answered>,
-    pub(crate) merge: Vec<Answered>,
-    /// A question about the issue is open.
-    pub(crate) undecided: bool,
-    pub(crate) retried: BTreeSet<RunId>,
+/// One question about an issue or its goal, and what somebody said.
+pub(super) struct AnswerRow {
+    pub(super) subject: SubjectColumn,
+    pub(super) run: Option<KeyColumn>,
+    pub(super) asked: Option<KeyColumn>,
+    pub(super) version: String,
+    pub(super) answer: Option<Choice>,
 }
 
 pub(super) struct Asked {
@@ -49,12 +45,14 @@ pub(super) struct Asked {
     pub(super) is_open: bool,
 }
 
-pub(crate) async fn answers(
+/// From old to new.
+pub(super) async fn answers(
     db: impl PgExecutor<'_>,
     issue: IssueId,
     goal: Option<GoalId>,
-) -> sqlx::Result<Answers> {
-    let rows = sqlx::query!(
+) -> sqlx::Result<Vec<AnswerRow>> {
+    sqlx::query_as!(
+        AnswerRow,
         r#"select subject as "subject: SubjectColumn", run_id as "run: KeyColumn",
             asked_id as "asked: KeyColumn", version, answer as "answer: Choice"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
@@ -63,41 +61,7 @@ pub(crate) async fn answers(
         goal.map(GoalId::uuid),
     )
     .fetch_all(db)
-    .await?;
-    let mut answers = Answers::default();
-    for row in rows {
-        let approvals = match row.subject {
-            SubjectColumn::Goal => &mut answers.goal,
-            SubjectColumn::MapChange => &mut answers.map,
-            SubjectColumn::Merge => &mut answers.merge,
-            SubjectColumn::Question | SubjectColumn::Access => {
-                let helps = row.subject == SubjectColumn::Question;
-                match (row.answer, row.run) {
-                    (None, _) => answers.undecided = true,
-                    (Some(answer), Some(run)) if helps || answer == Choice::yes() => {
-                        answers.retried.insert(run.into());
-                    }
-                    (Some(_), _) => {}
-                }
-                continue;
-            }
-            SubjectColumn::Pause | SubjectColumn::Trust => continue,
-        };
-        let answer = match row.answer {
-            Some(answer) if answer == Choice::yes() => Answer::Yes,
-            Some(_) => Answer::No,
-            None => continue,
-        };
-        // Postgres saves no approval without the person who was asked.
-        if let Some(owner) = row.asked {
-            approvals.push(Answered {
-                owner: owner.into(),
-                version: Version::new(row.version),
-                answer,
-            });
-        }
-    }
-    Ok(answers)
+    .await
 }
 
 /// The newest answer counts.

@@ -1,15 +1,16 @@
 use kernel::{
     authorization::{Action, Denied, Resource},
-    ids::DecisionId,
+    ids::{DecisionId, GoalId, IssueId},
     products::ProductName,
     reasons::Reason,
     steps::Question,
 };
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 use thiserror::Error;
 
 use super::{
     Answered, Asked, Choice, NewAnswer,
+    answers::Answers,
     questions::NewQuestion,
     store::{self, SubjectColumn},
 };
@@ -126,6 +127,14 @@ impl Decisions {
         change.record(answered).save().await?;
         Ok(())
     }
+}
+
+pub(crate) async fn answers(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    goal: Option<GoalId>,
+) -> sqlx::Result<Answers> {
+    store::answers(db, issue, goal).await.map(Answers::new)
 }
 
 /// Asks each person once, so core can take the same step again.
