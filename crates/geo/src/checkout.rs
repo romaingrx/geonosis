@@ -7,12 +7,13 @@ use std::{
 };
 
 use api::commits::{CommitHash, RepoCommit};
+use backon::Retryable as _;
 use thiserror::Error;
 use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::{
-    patience::patiently,
+    patience::PATIENCE,
     token::{Token, TokenError, TokenFile},
 };
 
@@ -163,14 +164,14 @@ impl Checkout {
     }
 
     async fn git_with_core(&self, arguments: &[&str]) -> Result<(), GitError> {
-        patiently(GitError::can_go_away, async || {
+        let call = async || {
             let token = self.token.read().await?;
             let mut command = command(&self.folder, arguments);
             sign_in(&mut command, &self.remote, &token);
             output(command, arguments).await?;
             Ok(())
-        })
-        .await
+        };
+        call.retry(PATIENCE).when(GitError::can_go_away).await
     }
 }
 

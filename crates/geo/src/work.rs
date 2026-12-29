@@ -165,7 +165,7 @@ fn hand_in(result: RunResult, summary: String, finished: Finished) -> HandIn {
         result,
         summary,
         model_answered: finished.model,
-        cost_micro_usd: Some(finished.cost_micro_usd),
+        cost_micro_usd: finished.cost_micro_usd,
     }
 }
 

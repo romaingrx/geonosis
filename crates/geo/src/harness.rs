@@ -1,11 +1,16 @@
 //! A harness is the program that drives a model, such as Claude Code. Each one
 //! implements [`Harness`], and nothing else in Geonosis knows which one runs.
+//!
+//! Most are programs for a terminal. For those, `program::run` does what they share, so a new
+//! one only says how to start it and what its output means.
 
 mod claude_code;
+mod program;
 
-use std::{error::Error, path::PathBuf};
+use std::{io, path::PathBuf};
 
 use async_trait::async_trait;
+use num_traits::ToPrimitive as _;
 use thiserror::Error;
 
 pub use self::claude_code::ClaudeCode;
@@ -71,8 +76,8 @@ pub struct Finished {
     pub ending: Ending,
     /// The model that the provider says it used. None when it never answered.
     pub model: Option<String>,
-    /// In millionths of a US dollar, as the harness estimates it.
-    pub cost_micro_usd: i64,
+    /// In millionths of a US dollar, as the harness estimates it. None when it does not say.
+    pub cost_micro_usd: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +92,17 @@ pub enum Ending {
 pub enum HarnessError {
     #[error("this harness cannot use {0}")]
     Unsupported(&'static str),
-    #[error("the harness failed")]
-    Failed(#[source] Box<dyn Error + Send + Sync>),
+    #[error("cannot run the harness")]
+    Run(#[from] io::Error),
+    #[error("cannot read or write the JSON of the harness")]
+    Json(#[from] serde_json::Error),
+    #[error("the harness broke off: {0}")]
+    Broken(String),
+}
+
+fn micro_usd(usd: f64) -> Result<i64, HarnessError> {
+    (usd * 1e6)
+        .round()
+        .to_i64()
+        .ok_or_else(|| HarnessError::Broken(format!("it cannot have cost {usd} dollars")))
 }
