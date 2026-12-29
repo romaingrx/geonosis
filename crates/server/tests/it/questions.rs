@@ -65,29 +65,35 @@ async fn say_because(work: &Work, choice: &str, why: &str) -> Result<(), Decisio
 async fn a_question_and_the_end_of_its_run_are_saved_together(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
-    // Core stops while it saves the question.
+    // Core stops right after it wrote one of the two.
     sqlx::raw_sql(
         "create function stop() returns trigger language plpgsql
-            as $$ begin perform pg_terminate_backend(pg_backend_pid()); return new; end $$;
-        create trigger stop after insert on decision execute function stop()",
+            as $$ begin perform pg_terminate_backend(pg_backend_pid()); return new; end $$",
     )
     .execute(&pool)
     .await
     .unwrap();
-    let stopped = work.hand_in(Caller::Run(run), run, asks()).await;
-    assert!(
-        matches!(stopped, Err(HandInError::Database(_))),
-        "{stopped:?}"
-    );
-    assert_eq!(
-        (work.number(QUESTIONS).await, work.number(OPEN).await),
-        (0, 1)
-    );
+    for (create, drop) in [
+        (
+            "create trigger stop after insert on decision execute function stop()",
+            "drop trigger stop on decision",
+        ),
+        (
+            "create trigger stop after update on run execute function stop()",
+            "drop trigger stop on run",
+        ),
+    ] {
+        sqlx::raw_sql(create).execute(&pool).await.unwrap();
+        let stopped = work.hand_in(Caller::Run(run), run, asks()).await;
+        assert!(
+            matches!(stopped, Err(HandInError::Database(_))),
+            "{stopped:?}"
+        );
+        sqlx::raw_sql(drop).execute(&pool).await.unwrap();
+        let saved = (work.number(QUESTIONS).await, work.number(OPEN).await);
+        assert_eq!(saved, (0, 1), "{create}");
+    }
 
-    sqlx::raw_sql("drop trigger stop on decision")
-        .execute(&pool)
-        .await
-        .unwrap();
     // The answer to the first one can get lost.
     for _ in 0..2_u8 {
         work.hand_in(Caller::Run(run), run, asks()).await.unwrap();
