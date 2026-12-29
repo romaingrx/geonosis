@@ -39,7 +39,19 @@ impl Channel {
                 | Action::ResumeProduct
                 | Action::AnswerDecision { .. } => false,
             },
-            Self::Run { issue } => action == Action::HandInRun && issue == resource.issue,
+            Self::Run { issue } => match action {
+                Action::HandInRun => issue == resource.issue,
+                Action::WriteGoal
+                | Action::RewordGoal
+                | Action::WriteIssue
+                | Action::DropIssue
+                | Action::PauseProduct
+                | Action::ResumeProduct
+                | Action::ClaimIssue
+                | Action::RenewClaim
+                | Action::ReleaseClaim { .. }
+                | Action::AnswerDecision { .. } => false,
+            },
         }
     }
 }

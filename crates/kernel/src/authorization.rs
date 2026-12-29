@@ -1,5 +1,5 @@
-//! Decides what each caller may do. The words are those of `OpenID` `AuthZEN`: a principal
-//! asks for an action on a resource, in a context, which here is the channel.
+//! Decides what each caller may do. A principal asks for an action on a resource, through a
+//! channel.
 
 mod actions;
 mod channels;

@@ -156,10 +156,10 @@ async fn a_claim_is_given_back_by_its_holder_or_the_owner_of_the_issue(pool: PgP
         Err(ClaimError::NotAllowed(Denied::Refused))
     ));
     free(Caller::Geo(work.ada)).await.unwrap();
-    assert!(matches!(
-        free(Caller::Geo(work.ada)).await,
-        Err(ClaimError::NotHeld)
-    ));
+    for person in [work.ada, bob] {
+        let again = free(Caller::Geo(person)).await;
+        assert!(matches!(again, Err(ClaimError::NotHeld)), "{again:?}");
+    }
     take(&work, bob).await.unwrap();
     free(Caller::Web(work.ada)).await.unwrap();
     take(&work, bob).await.unwrap();

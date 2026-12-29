@@ -11,8 +11,9 @@ with outside apps and more roles. Engines such as Cedar and Casbin do this too.
 ## Decision
 
 - The rule is Rust code in the kernel, and has no input or output.
-- Its words come from the OpenID Authorization API (AuthZEN): a principal asks
-  for an action on a resource. The channel is the context of the request.
+- Its words follow the OpenID Authorization API (AuthZEN): someone asks for an
+  action on a resource, in a context, which here is the channel. Whoever asks is
+  the principal, as in Cedar, because the history already has a subject.
 - A role gives actions, on anything or only on what is one's own. A channel can
   only take actions away.
 - The server loads the facts, the kernel decides, and a change that was not
@@ -28,7 +29,8 @@ with outside apps and more roles. Engines such as Cedar and Casbin do this too.
 
 ## Consequences
 
-- A new action does not compile until each role and channel says yes or no.
+- A new action does not compile until the rule says how far each role gets with it,
+  and which channels let it through.
 - Roles that customers define, or policies that they write, need data and not
   code. That is the time to look at Cedar again. It would replace the rule, and
   not the services that ask it.

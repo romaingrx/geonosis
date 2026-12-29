@@ -73,6 +73,7 @@ fn what_is_not_in_the_table_is_refused() {
         DropIssue,
         PauseProduct,
         ResumeProduct,
+        NOBODY,
         MINE,
         ON_MY_ISSUE,
         FOR_ALL,
@@ -84,6 +85,7 @@ fn what_is_not_in_the_table_is_refused() {
         ClaimIssue,
         RenewClaim,
         HandInRun,
+        NOBODY,
         MINE,
         ON_MY_ISSUE,
     ];

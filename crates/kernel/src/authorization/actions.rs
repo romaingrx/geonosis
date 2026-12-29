@@ -13,6 +13,7 @@ pub enum Action {
     ClaimIssue,
     RenewClaim,
     ReleaseClaim {
+        /// None when nobody holds it.
         holder: Option<PersonId>,
         issue_owner: PersonId,
     },
@@ -29,7 +30,7 @@ impl Action {
             Self::ReleaseClaim {
                 holder,
                 issue_owner,
-            } => holder == Some(person) || issue_owner == person,
+            } => holder.is_none_or(|holder| holder == person) || issue_owner == person,
             Self::AnswerDecision { asked } => asked.is_none_or(|asked| asked == person),
             Self::WriteGoal
             | Self::RewordGoal
