@@ -47,10 +47,15 @@ async fn asked(work: &mut Work) -> RunId {
 }
 
 async fn say(work: &Work, choice: &str) -> Result<(), DecisionError> {
+    say_because(work, choice, "Good").await
+}
+
+async fn say_because(work: &Work, choice: &str, why: &str) -> Result<(), DecisionError> {
     let (id, answer) = work.open_decisions().await.remove(0);
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     let answer = NewAnswer {
         choice: Choice::new(choice),
+        reason: reason(why),
         ..answer
     };
     decisions.answer(id, &answer).await
@@ -134,20 +139,15 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let first = asked(&mut work).await;
     assert_eq!(earlier(&pool, first).await.unwrap(), []);
-    let (id, answer) = work.open_decisions().await.remove(0);
-    let decisions: Decisions = service(&pool, Caller::Web(work.ada));
-    let answer = NewAnswer {
-        reason: reason("Products overflow,\nso they can wait"),
-        ..answer
-    };
-    decisions.answer(id, &answer).await.unwrap();
+    let why = "Products overflow,\nso they can wait";
+    say_because(&work, "Both", why).await.unwrap();
 
     let next = work.until_running(|job| *job == Job::Plan).await;
     let told = Earlier {
         question: "Which operators?".to_owned(),
         summary: "Done".to_owned(),
         answer: Choice::new("Both"),
-        reason: "Products overflow,\nso they can wait".to_owned(),
+        reason: why.to_owned(),
     };
     assert_eq!(earlier(&pool, next).await.unwrap(), [told]);
     let build = work.until_running(is_build).await;

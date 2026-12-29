@@ -1,7 +1,12 @@
 //! Explores every order of events around one issue. Core, the workers and the code host are
 //! small fakes, and every decision comes from the real functions of the kernel.
 
-use std::{collections::BTreeSet, mem, num::NonZero, thread::available_parallelism};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    mem,
+    num::NonZero,
+    thread::available_parallelism,
+};
 
 use kernel::{
     actors::Caller,
@@ -17,7 +22,7 @@ use kernel::{
 };
 use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
 
-use crate::factory::{ADA, BOB, Factory, lost, needs_answer};
+use crate::factory::{ADA, BOB, Factory, answer, lost, needs_answer};
 
 const LOST_CLAIM: &str = "a worker that lost its claim writes nothing";
 const CHECKED_COMMIT: &str = "only a commit that passed its checks lands";
@@ -25,7 +30,7 @@ const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
 const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
 const NO_STRANGER: &str = "core starts nothing for an owner without access";
 const WAITS: &str = "no build starts before the answer to a question";
-const KEEPS_BASE: &str = "a build that goes on after a question keeps the base of its commits";
+const GOES_ON: &str = "a build after a question has the base and the commits of the one that asked";
 const LANDS_ONCE: &str = "nothing lands twice";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
@@ -163,7 +168,7 @@ impl Model for Orders {
             Event::Claim(person) => state.claim(&self.rules, person),
             Event::Finish(id) => return state.finish(&self.rules, id, None),
             Event::Resume => issue.paused = false,
-            Event::Answer => state.factory.answer(),
+            Event::Answer => answer(issue),
             Event::OwnerReturns => issue.owner_access = OwnerAccess::Kept,
             Event::Trouble(trouble) => {
                 state.troubles = state.troubles.saturating_sub(1);
@@ -210,7 +215,7 @@ impl Model for Orders {
             Property::<Self>::always(WAITS, |model, state| {
                 !state.is_waiting() || state.starts_no_build(&model.rules)
             }),
-            Property::<Self>::always(KEEPS_BASE, |_, state| state.keeps_base()),
+            Property::<Self>::always(GOES_ON, |_, state| state.goes_on()),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
             Property::<Self>::always("one worker builds at a time", |_, state| {
                 let is_building =
@@ -520,23 +525,17 @@ impl State {
     }
 
     /// Commits with the wrong base would look as if they were made on a newer main.
-    fn keeps_base(&self) -> bool {
-        let builds = || {
-            self.factory.issue.runs.iter().filter_map(|run| {
-                if let Job::Build { base, start } = &run.job {
-                    Some((base, start, &run.status))
-                } else {
-                    None
-                }
-            })
-        };
-        builds().all(|(base, start, _)| {
-            base == start
-                || builds().any(|(asked_on, _, status)| {
-                    asked_on == base
-                        && *status
-                            == Status::Ended(Outcome::NeedsAnswer(Output::Built(start.clone())))
-                })
+    fn goes_on(&self) -> bool {
+        let mut asked = BTreeMap::new();
+        self.factory.issue.runs.iter().all(|run| {
+            let Job::Build { base, start } = &run.job else {
+                return true;
+            };
+            let expected = asked.get(&run.attempt).copied().unwrap_or((base, base));
+            if let Status::Ended(Outcome::NeedsAnswer(Output::Built(head))) = &run.status {
+                asked.insert(run.attempt, (base, head));
+            }
+            expected == (base, start)
         })
     }
 
@@ -759,9 +758,7 @@ fn a_merge_repeated_after_a_restart_is_found() {
 /// The issue as if every question of a run was answered.
 fn answered(issue: &Issue) -> Issue {
     let mut issue = issue.clone();
-    let asked = issue.runs.iter().filter(|run| needs_answer(run));
-    issue.retried.extend(asked.map(|run| run.id));
-    issue.undecided = false;
+    answer(&mut issue);
     issue
 }
 
@@ -789,5 +786,22 @@ fn a_build_that_goes_on_with_a_new_base_is_found() {
         next_step,
         ..KERNEL
     };
-    finds_with(Builder::Factory, mistake, KEEPS_BASE);
+    finds_with(Builder::Factory, mistake, GOES_ON);
+}
+
+#[test]
+fn a_build_that_starts_over_after_the_answer_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut step = next_step(issue, world);
+        if let Step::Start(Job::Build { base, start }) = &mut step {
+            base.clone_from(&world.main.commits);
+            start.clone_from(base);
+        }
+        step
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_with(Builder::Factory, mistake, GOES_ON);
 }

@@ -73,6 +73,13 @@ pub(crate) const fn needs_answer(run: &Run) -> bool {
     matches!(run.status, Status::Ended(Outcome::NeedsAnswer(_)))
 }
 
+/// The owner answers the open question of a run.
+pub(crate) fn answer(issue: &mut Issue) {
+    let asked = issue.runs.iter().filter(|run| needs_answer(run));
+    issue.retried.extend(asked.map(|run| run.id));
+    issue.undecided = false;
+}
+
 impl Factory {
     /// An issue with an approved goal and map change, in a product that is deployed.
     pub(crate) fn new(repos: &[&str]) -> Self {
@@ -196,14 +203,6 @@ impl Factory {
             status: Status::Asked,
             expires_at: Moment(1000),
         });
-    }
-
-    /// The owner answers the open question of a run.
-    pub(crate) fn answer(&mut self) {
-        let issue = &mut self.issue;
-        let asked = issue.runs.iter().filter(|run| needs_answer(run));
-        issue.retried.extend(asked.map(|run| run.id));
-        issue.undecided = false;
     }
 
     pub(crate) fn landings(&self) -> Vec<Landing> {

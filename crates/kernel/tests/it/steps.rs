@@ -10,7 +10,7 @@ use kernel::{
     steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
 };
 
-use crate::factory::{ADA, BOB, Factory, commit, criterion, lost, repo, version, yes};
+use crate::factory::{ADA, BOB, Factory, answer, commit, criterion, lost, repo, version, yes};
 
 const fn is_back(step: &Step) -> bool {
     matches!(step, Step::Back { .. })
@@ -419,7 +419,7 @@ fn a_build_goes_on_from_the_newest_question_also_after_a_broken_run() {
             let claimed = claim(&factory.issue, &factory.world.main);
             assert_eq!(claimed, Err(NotClaimed::OnHold));
             assert!(matches!(factory.next(), Step::Remove(_)));
-            factory.answer();
+            answer(&mut factory.issue);
         }
     }
     closed(&mut factory);
