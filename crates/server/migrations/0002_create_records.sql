@@ -277,10 +277,8 @@ create index runs_of_an_issue on run (issue_id, attempt);
 create unique index one_build_for_each_issue on run (issue_id) where job = 'build' and status <> 'ended';
 create unique index one_landing_for_each_repo on run (lower(repo)) where job = 'land' and status <> 'ended';
 
--- The history points to what a run left, such as the plan of an issue in its report. The
--- other columns can still be filled in after the end.
-create trigger a_result_is_final before delete or update of
-        status, outcome, cause, output, landed_commit, summary, report, ended_at on run
+-- The history points to what a run left, such as the plan of an issue in its report.
+create trigger a_result_is_final before update or delete on run
     for each row when (old.status = 'ended') execute function refuse_change();
 create trigger results_are_final before truncate on run
     for each statement execute function refuse_change();

@@ -413,7 +413,7 @@ const FINAL: [(&str, &str); 17] = [
     ("a_goal_has_words", "update goal set edit = 2"),
     ("edits_only_rise", "update goal set edit = 1"),
     ("a_result_is_final", "update run set report = '{}'"),
-    ("a_result_is_final", "update run set outcome = 'passed'"),
+    ("a_result_is_final", "update run set input = '{\"a\": 1}'"),
     ("a_result_is_final", "delete from run"),
     ("results_are_final", "truncate run cascade"),
     ("an_answer_is_final", "update decision set answer = 'no'"),
