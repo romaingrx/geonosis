@@ -93,9 +93,9 @@
 			"description": "Tools of setup.sh. Each is also a crate, with the same versions",
 			"managerFilePatterns": ["/^scripts/setup\\.sh$/"],
 			"matchStrings": [
-				"(?<depName>nextest|deny|prek|just|sqlx)=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+				"(?<depName>nextest|deny|shear|prek|just|sqlx)=(?<currentValue>\\d+\\.\\d+\\.\\d+)"
 			],
-			"packageNameTemplate": "{{#if (equals depName 'nextest')}}cargo-nextest{{else}}{{#if (equals depName 'deny')}}cargo-deny{{else}}{{#if (equals depName 'sqlx')}}sqlx-cli{{else}}{{{depName}}}{{/if}}{{/if}}{{/if}}",
+			"packageNameTemplate": "{{#if (or (equals depName 'nextest') (equals depName 'deny') (equals depName 'shear'))}}cargo-{{{depName}}}{{else}}{{#if (equals depName 'sqlx')}}sqlx-cli{{else}}{{{depName}}}{{/if}}{{/if}}",
 			"datasourceTemplate": "crate",
 			"versioningTemplate": "semver"
 		},
