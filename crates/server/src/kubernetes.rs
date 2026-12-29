@@ -5,43 +5,37 @@ mod identity;
 mod sandbox;
 mod state;
 
-use std::{collections::BTreeMap, error, fmt};
+use std::{collections::BTreeMap, error};
 
 use async_trait::async_trait;
-use k8s_openapi::api::core::v1::{Pod, Secret};
+use k8s_openapi::api::core::v1::Pod;
 use kernel::{ids::RunId, runs::Run};
 use kube::{
     Api, Client, Error, ResourceExt as _,
     api::{DeleteParams, ListParams, PostParams},
 };
-use serde::{Serialize, de::DeserializeOwned};
 
 pub use self::{geo::Addresses, sandbox::PodSize};
-use self::{geo::tokens, identity::Identity, sandbox::sandbox, state::state};
+use self::{identity::Identity, sandbox::sandbox, state::state};
 use crate::{
     products::Product,
     reconciler::{OutsideError, PodState, Pods},
-    run_tokens::Signer,
 };
 
 const NAMESPACE: &str = "runs";
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct KubernetesPods {
     pods: Api<Pod>,
-    secrets: Api<Secret>,
-    signer: Signer,
     addresses: Addresses,
     size: PodSize,
 }
 
 impl KubernetesPods {
     #[must_use]
-    pub fn new(client: Client, signer: Signer, addresses: Addresses, size: PodSize) -> Self {
+    pub fn new(client: Client, addresses: Addresses, size: PodSize) -> Self {
         Self {
-            pods: Api::namespaced(client.clone(), NAMESPACE),
-            secrets: Api::namespaced(client, NAMESPACE),
-            signer,
+            pods: Api::namespaced(client, NAMESPACE),
             addresses,
             size,
         }
@@ -50,18 +44,6 @@ impl KubernetesPods {
 
 fn failed(error: impl Into<Box<dyn error::Error + Send + Sync>>) -> OutsideError {
     OutsideError::Failed(error.into())
-}
-
-/// Does nothing when it exists already.
-async fn create<K>(api: &Api<K>, object: &K) -> Result<(), OutsideError>
-where
-    K: Clone + DeserializeOwned + fmt::Debug + Serialize + Sync,
-{
-    match api.create(&PostParams::default(), object).await {
-        Ok(_) => Ok(()),
-        Err(Error::Api(status)) if status.is_already_exists() => Ok(()),
-        Err(error) => Err(failed(error)),
-    }
 }
 
 #[async_trait]
@@ -85,34 +67,24 @@ impl Pods for KubernetesPods {
 
     async fn start(&self, product: &Product, run: &Run) -> Result<(), OutsideError> {
         let facts = run.job.facts();
-        let access = self.signer.access(run, &product.models).map_err(failed)?;
-        // Before the pods. A pod without its tokens would wait, and look alive.
-        create(&self.secrets, &tokens(run.id, &access)).await?;
         for pod in facts.pods {
             let identity = Identity {
                 run: run.id,
                 pod: *pod,
                 pods_of_run: facts.pods.len(),
             };
-            let sandbox = sandbox(
-                &identity,
-                &product.image,
-                self.size,
-                self.addresses,
-                facts.time_limit,
-            )
-            .map_err(failed)?;
-            create(&self.pods, &sandbox).await?;
+            let sandbox = sandbox(&identity, &product.image, self.size, self.addresses, &facts)
+                .map_err(failed)?;
+            match self.pods.create(&PostParams::default(), &sandbox).await {
+                Ok(_) => {}
+                Err(Error::Api(status)) if status.is_already_exists() => {}
+                Err(error) => return Err(failed(error)),
+            }
         }
         Ok(())
     }
 
     async fn remove(&self, run: RunId) -> Result<(), OutsideError> {
-        // Before the pods. Core asks again only as long as it sees one.
-        self.secrets
-            .delete_opt(&identity::name(run), &DeleteParams::default())
-            .await
-            .map_err(failed)?;
         let of_run = ListParams::default().labels(&Identity::selector(run));
         for pod in self.pods.list(&of_run).await.map_err(failed)? {
             self.pods

@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, env, net::SocketAddr, time::Duration};
 
 use k8s_openapi::api::{
-    authentication::v1::{TokenRequest, TokenRequestSpec},
-    core::v1::{Node, Pod, Secret, ServiceAccount},
+    authentication::v1::{TokenRequest, TokenRequestSpec, TokenReview, TokenReviewSpec},
+    core::v1::{Node, Pod, ServiceAccount},
 };
 use kernel::{
     ids::{PersonId, RunId},
@@ -19,15 +19,11 @@ use server::{
     kubernetes::{Addresses, KubernetesPods, PodSize},
     products::Product,
     reconciler::{PodState, Pods as _},
-    run_tokens::RunToken,
 };
 use tokio::{join, time::sleep};
 use uuid::Uuid;
 
-use crate::{
-    run_tokens::signer,
-    work::{commit, models, repo},
-};
+use crate::work::{commit, repo};
 
 const NAMESPACE: &str = "runs";
 const SIZE: PodSize = PodSize {
@@ -45,7 +41,7 @@ fn addresses() -> Addresses {
 }
 
 fn pods_of(client: Client) -> KubernetesPods {
-    KubernetesPods::new(client, signer(), addresses(), SIZE)
+    KubernetesPods::new(client, addresses(), SIZE)
 }
 
 /// Core with its own account, and an admin who looks and disturbs.
@@ -62,7 +58,6 @@ fn product(image: &str) -> Product {
         repos: vec![repo()],
         checks_repo: repo(),
         image: format!("geonosis.test/{image}"),
-        models: models(),
         live_address: None,
     }
 }
@@ -120,10 +115,6 @@ impl Cluster {
         Api::namespaced(self.admin.clone(), NAMESPACE)
     }
 
-    fn secrets(&self) -> Api<Secret> {
-        Api::namespaced(self.admin.clone(), NAMESPACE)
-    }
-
     async fn state(&self, run: &Run) -> Option<PodState> {
         self.pods.list().await.unwrap().get(&run.id).copied()
     }
@@ -156,32 +147,35 @@ impl Cluster {
         self.has_phase(pod, "Failed").await;
     }
 
-    /// Runs this command in a pod like those of core, except for the change, until it ends.
-    async fn ended(&self, command: &str, change: impl FnOnce(&mut Pod)) -> Pod {
-        let original = check();
-        self.pods
-            .start(&product("poggle"), &original)
-            .await
-            .unwrap();
-        let name = name(&original, "product");
-        let mut pod = self.all().get(&name).await.unwrap();
-        self.pods.remove(original.id).await.unwrap();
+    /// Starts this command in a pod like the ones that core makes, except for the change.
+    async fn copy(
+        &self,
+        (run, pod): (&Run, &str),
+        command: &str,
+        change: impl FnOnce(&mut Pod),
+    ) -> String {
+        self.pods.start(&product("poggle"), run).await.unwrap();
+        let mut copy = self.all().get(&name(run, pod)).await.unwrap();
+        self.pods.remove(run.id).await.unwrap();
 
-        pod.metadata.name = Some(format!("{name}-copy"));
-        pod.metadata.resource_version = None;
-        pod.metadata.uid = None;
-        let spec = pod.spec.as_mut().unwrap();
+        copy.metadata.name = Some(name(&check(), pod));
+        copy.metadata.resource_version = None;
+        copy.metadata.uid = None;
+        let spec = copy.spec.as_mut().unwrap();
         spec.node_name = None;
         for container in &mut spec.containers {
             container.command = Some(["sh", "-c", command].map(str::to_owned).to_vec());
         }
-        change(&mut pod);
-        self.all()
-            .create(&PostParams::default(), &pod)
-            .await
-            .unwrap();
-        self.has_phase(&pod.name_any(), "Succeeded").await;
-        self.all().get(&pod.name_any()).await.unwrap()
+        change(&mut copy);
+        let created = self.all().create(&PostParams::default(), &copy).await;
+        created.unwrap().name_any()
+    }
+
+    /// The same for the pod of a product, until the command ends.
+    async fn ended(&self, command: &str, change: impl FnOnce(&mut Pod)) -> Pod {
+        let name = self.copy((&check(), "product"), command, change).await;
+        self.has_phase(&name, "Succeeded").await;
+        self.all().get(&name).await.unwrap()
     }
 
     async fn prints(&self, command: &str, change: impl FnOnce(&mut Pod)) -> String {
@@ -250,11 +244,7 @@ async fn has_phase(pods: &Api<Pod>, pod: &str, phase: &str) {
 }
 
 fn name(run: &Run, pod: &str) -> String {
-    format!("{}-{pod}", secret(run))
-}
-
-fn secret(run: &Run) -> String {
-    format!("run-{}", Uuid::from_u128(run.id.get()))
+    format!("run-{}-{pod}", Uuid::from_u128(run.id.get()))
 }
 
 #[tokio::test]
@@ -339,10 +329,7 @@ async fn removing_a_run_leaves_the_others_alone() {
     for _ in 0..2 {
         cluster.pods.remove(gone.id).await.unwrap();
         cluster.becomes(&gone, None).await;
-        let left = cluster.secrets().get_opt(&secret(&gone)).await.unwrap();
-        assert_eq!(left, None);
     }
-    cluster.secrets().get(&secret(&stays)).await.unwrap();
     assert_eq!(cluster.state(&stays).await, Some(PodState::Running));
 }
 
@@ -356,10 +343,17 @@ async fn no_answer_is_an_error_and_not_an_empty_list() {
 #[tokio::test]
 async fn a_pod_has_no_rights_and_has_limits() {
     let cluster = Cluster::connect().await;
-    let run = check();
-    cluster.pods.start(&product("poggle"), &run).await.unwrap();
-    for pod in ["product", "checks"] {
-        let saved = cluster.all().get(&name(&run, pod)).await.unwrap();
+    let (check, plan) = (check(), run(Job::Plan));
+    for run in [&check, &plan] {
+        cluster.pods.start(&product("poggle"), run).await.unwrap();
+    }
+    let pods: [(_, _, &[_]); 3] = [
+        (&check, "product", &[]),
+        (&check, "checks", &["core"]),
+        (&plan, "work", &["core", "gateway"]),
+    ];
+    for (run, pod, audiences) in pods {
+        let saved = cluster.all().get(&name(run, pod)).await.unwrap();
         let mut spec = serde_json::to_value(saved.spec).unwrap();
         // Kubernetes adds these by itself.
         for added in [
@@ -375,11 +369,11 @@ async fn a_pod_has_no_rights_and_has_limits() {
         ] {
             spec.as_object_mut().unwrap().remove(added);
         }
-        assert_eq!(spec, spec_of(&run, pod));
+        assert_eq!(spec, spec_of(pod, audiences));
     }
 }
 
-fn spec_of(run: &Run, pod: &str) -> Value {
+fn spec_of(pod: &str, audiences: &[&str]) -> Value {
     let geo = if pod == "product" {
         json!({})
     } else {
@@ -417,10 +411,18 @@ fn spec_of(run: &Run, pod: &str) -> Value {
         "terminationGracePeriodSeconds": 1,
     });
     if pod != "product" {
+        let token = |audience| {
+            json!({"serviceAccountToken": {
+                "audience": audience,
+                "expirationSeconds": 600,
+                "path": audience,
+            }})
+        };
+        let tokens: Vec<_> = audiences.iter().map(token).collect();
         let volumes = json!({"volumes": [
             {"name": "work", "emptyDir": {}},
             {"name": "home", "emptyDir": {}},
-            {"name": "tokens", "secret": {"secretName": secret(run), "defaultMode": 0o440}},
+            {"name": "tokens", "projected": {"defaultMode": 0o644, "sources": tokens}},
         ]});
         add(&mut spec, volumes);
     }
@@ -451,13 +453,37 @@ fn add(object: &mut Value, mut more: Value) {
     object.as_object_mut().unwrap().append(more);
 }
 
+/// What Kubernetes says of a token: the pod that holds it, and for whom it is.
+async fn proven(cluster: &Cluster, token: &str) -> (String, Vec<String>) {
+    let review = TokenReview {
+        spec: TokenReviewSpec {
+            token: token.to_owned(),
+            audiences: Some(["core", "gateway"].map(str::to_owned).to_vec()),
+        },
+        ..TokenReview::default()
+    };
+    let reviews: Api<TokenReview> = Api::all(cluster.admin.clone());
+    let answer = reviews.create(&PostParams::default(), &review).await;
+    let status = answer.unwrap().status.unwrap();
+    assert_eq!(status.error, None);
+    let mut about = status.user.unwrap().extra.unwrap();
+    let mut pod = about
+        .remove("authentication.kubernetes.io/pod-name")
+        .unwrap();
+    (pod.remove(0), status.audiences.unwrap())
+}
+
 #[tokio::test]
 async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
     let cluster = Cluster::connect().await;
     for (run, pod) in [(run(Job::Plan), "work"), (check(), "checks")] {
         cluster.pods.start(&product("poggle"), &run).await.unwrap();
-        let access = signer().access(&run, &models()).unwrap();
-        let gateway = access.gateway.as_ref().map_or("", RunToken::as_str);
+        let shown = cluster.geo_shows(&run, pod).await;
+        let token = |audience: &str| {
+            let start = format!("/run/geonosis/{audience}: ");
+            shown.lines().find_map(|line| line.strip_prefix(&start))
+        };
+        let (core, gateway) = (token("core").unwrap(), token("gateway").unwrap());
         let expected = format!(
             "geo work\n\
              GEONOSIS_ADDRESS=http://10.42.0.1:4001\n\
@@ -469,12 +495,54 @@ async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
              /work is writable\n\
              /home/geo holds 0 files\n\
              /home/geo is writable\n\
-             /run/geonosis/core: {}\n\
+             /run/geonosis/core: {core}\n\
              /run/geonosis/gateway: {gateway}\n",
-            access.core.as_str(),
         );
-        assert_eq!(cluster.geo_shows(&run, pod).await, expected);
+        assert_eq!(shown, expected);
+
+        let proof = |audience: &str| (name(&run, pod), vec![audience.to_owned()]);
+        assert_eq!(proven(&cluster, core).await, proof("core"));
+        if run.job.facts().role.is_some() {
+            assert_eq!(proven(&cluster, gateway).await, proof("gateway"));
+        } else {
+            assert_eq!(gateway, "");
+        }
     }
+}
+
+/// Kubernetes writes a new token after some minutes, in the same way as this note.
+#[tokio::test]
+async fn a_pod_sees_what_kubernetes_changes_beside_its_tokens() {
+    let cluster = Cluster::connect().await;
+    let note = |text| json!({"metadata": {"annotations": {"note": text}}});
+    let command = "cd /run/geonosis; grep old note; until grep new note; do sleep 0.2; done";
+    let pod = cluster
+        .copy((&run(Job::Plan), "work"), command, |pod| {
+            pod.annotations_mut()
+                .insert("note".to_owned(), "old".to_owned());
+            let source = json!({"downwardAPI": {"items": [{
+                "path": "note",
+                "fieldRef": {"fieldPath": "metadata.annotations['note']"},
+            }]}});
+            let volumes = pod.spec.as_mut().unwrap().volumes.as_mut().unwrap();
+            let tokens = volumes
+                .iter_mut()
+                .find_map(|volume| volume.projected.as_mut());
+            let sources = tokens.unwrap().sources.as_mut().unwrap();
+            sources.push(serde_json::from_value(source).unwrap());
+        })
+        .await;
+    cluster.has_phase(&pod, "Running").await;
+    while cluster.log(&pod).await != "old\n" {
+        sleep(Duration::from_millis(200)).await;
+    }
+    cluster
+        .all()
+        .patch(&pod, &PatchParams::default(), &Patch::Merge(note("new")))
+        .await
+        .unwrap();
+    cluster.has_phase(&pod, "Succeeded").await;
+    assert_eq!(cluster.log(&pod).await, "old\nnew\n");
 }
 
 #[tokio::test]
@@ -482,27 +550,6 @@ async fn the_product_gets_no_token_and_no_setting() {
     let cluster = Cluster::connect().await;
     let command = "ls -d /run/geonosis /work 2>/dev/null; env | grep GEONOSIS; true";
     assert_eq!(cluster.prints(command, |_| ()).await, "");
-}
-
-#[tokio::test]
-async fn a_second_start_finishes_the_first_and_keeps_its_tokens() {
-    let cluster = Cluster::connect().await;
-    let run = run(Job::Plan);
-    cluster.pods.start(&product("poggle"), &run).await.unwrap();
-    let first = cluster.secrets().get(&secret(&run)).await.unwrap();
-
-    // As if core had stopped before it made the pod.
-    let pod = name(&run, "work");
-    cluster
-        .all()
-        .delete(&pod, &DeleteParams::default())
-        .await
-        .unwrap();
-    cluster.becomes(&run, None).await;
-
-    cluster.pods.start(&product("poggle"), &run).await.unwrap();
-    assert_eq!(cluster.names(&run).await, [pod]);
-    assert_eq!(cluster.secrets().get(&secret(&run)).await.unwrap(), first);
 }
 
 #[tokio::test]
@@ -590,27 +637,13 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
 #[tokio::test]
 async fn core_has_no_other_rights() {
     let cluster = Cluster::connect().await;
-    let run = check();
-    cluster.pods.start(&product("poggle"), &run).await.unwrap();
     let is_refused = |error: Error| matches!(error, Error::Api(status) if status.is_forbidden());
 
-    let name = secret(&run);
-    let secrets: Api<Secret> = Api::namespaced(cluster.core.clone(), NAMESPACE);
-    let mut saved = cluster.secrets().get(&name).await.unwrap();
-    saved.string_data = Some([("core".to_owned(), "other".to_owned())].into());
-    let patch = Patch::Merge(json!({"stringData": {"core": "other"}}));
-    let params = PostParams::default();
-    for error in [
-        secrets.get(&name).await.unwrap_err(),
-        secrets.list(&ListParams::default()).await.unwrap_err(),
-        secrets.replace(&name, &params, &saved).await.unwrap_err(),
-        secrets
-            .patch(&name, &PatchParams::default(), &patch)
-            .await
-            .unwrap_err(),
-    ] {
-        assert!(is_refused(error));
-    }
+    let accounts: Api<ServiceAccount> = Api::namespaced(cluster.core.clone(), NAMESPACE);
+    let token = accounts
+        .create_token_request("default", &PostParams::default(), &TokenRequest::default())
+        .await;
+    assert!(is_refused(token.unwrap_err()));
 
     let elsewhere: Api<Pod> = Api::namespaced(cluster.core.clone(), "kube-system");
     let seen = elsewhere.list(&ListParams::default()).await;
@@ -619,7 +652,7 @@ async fn core_has_no_other_rights() {
     let runs: Api<Pod> = Api::namespaced(cluster.core, NAMESPACE);
     let mut powerful: Pod = serde_json::from_value(json!({
         "metadata": {"name": "powerful"},
-        "spec": spec_of(&run, "product"),
+        "spec": spec_of("product", &[]),
     }))
     .unwrap();
     powerful.spec.as_mut().unwrap().host_network = Some(true);

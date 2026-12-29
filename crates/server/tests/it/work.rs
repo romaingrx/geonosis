@@ -30,7 +30,7 @@ use server::{
     decisions::{Choice, Decisions, NewAnswer},
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
-    products::{Models, Product},
+    products::Product,
     runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
@@ -54,15 +54,6 @@ pub(crate) struct Work {
     pub(crate) jobs: BTreeMap<RunId, Job>,
     pub(crate) last: Option<Job>,
     pub(crate) next_commit: u8,
-}
-
-pub(crate) fn models() -> Models {
-    Models {
-        planner: "claude-planner".to_owned(),
-        checker: "claude-checker".to_owned(),
-        builder: "claude-builder".to_owned(),
-        reviewer: "claude-reviewer".to_owned(),
-    }
 }
 
 pub(crate) fn repo() -> Repo {
@@ -141,7 +132,6 @@ impl Work {
                 repos: vec![repo()],
                 checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
                 image: "poggle".to_owned(),
-                models: models(),
                 live_address: Some("http://localhost".to_owned()),
             },
             pool,

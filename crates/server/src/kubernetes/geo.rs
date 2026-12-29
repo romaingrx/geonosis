@@ -3,24 +3,21 @@
 use std::{collections::BTreeMap, net::SocketAddr};
 
 use api::runs::{ADDRESS, GATEWAY, GATEWAY_TOKEN_FILE, TOKEN_FILE};
-use k8s_openapi::{
-    api::core::v1::{
-        Container, EmptyDirVolumeSource, EnvVar, Secret, SecretVolumeSource, Volume, VolumeMount,
-    },
-    apimachinery::pkg::apis::meta::v1::ObjectMeta,
+use k8s_openapi::api::core::v1::{
+    Container, EmptyDirVolumeSource, EnvVar, ProjectedVolumeSource, ServiceAccountTokenProjection,
+    Volume, VolumeMount, VolumeProjection,
 };
-use kernel::ids::RunId;
-
-use super::identity;
-use crate::run_tokens::RunAccess;
 
 const WORK_VOLUME: &str = "work";
 const HOME_VOLUME: &str = "home";
 const TOKENS_VOLUME: &str = "tokens";
 
 const TOKENS: &str = "/run/geonosis";
+// Each is the audience of a token and the name of its file.
 const CORE: &str = "core";
 const GATEWAY_TOKEN: &str = "gateway";
+/// The shortest that Kubernetes allows.
+const TOKEN_SECONDS: i64 = 600;
 const WORK: &str = "/work";
 const HOME: &str = "/home/geo";
 
@@ -31,41 +28,40 @@ pub struct Addresses {
     pub gateway: SocketAddr,
 }
 
-/// One file for each token.
-pub(super) fn tokens(run: RunId, access: &RunAccess) -> Secret {
-    let gateway = access.gateway.iter().map(|token| (GATEWAY_TOKEN, token));
-    let files = gateway.chain([(CORE, &access.core)]);
-    Secret {
-        metadata: ObjectMeta {
-            name: Some(identity::name(run)),
-            ..ObjectMeta::default()
-        },
-        string_data: Some(
-            files
-                .map(|(file, token)| (file.to_owned(), token.as_str().to_owned()))
-                .collect(),
-        ),
-        ..Secret::default()
-    }
-}
-
-pub(super) fn volumes(run: RunId) -> Vec<Volume> {
+pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
     let empty = |name: &str| Volume {
         name: name.to_owned(),
         empty_dir: Some(EmptyDirVolumeSource::default()),
         ..Volume::default()
     };
+    // A run without an agent calls no model.
+    let audiences: &[&str] = if has_agent {
+        &[CORE, GATEWAY_TOKEN]
+    } else {
+        &[CORE]
+    };
     let tokens = Volume {
         name: TOKENS_VOLUME.to_owned(),
-        secret: Some(SecretVolumeSource {
-            secret_name: Some(identity::name(run)),
-            // For its user only, who may not write.
-            default_mode: Some(0o440),
-            ..SecretVolumeSource::default()
+        projected: Some(ProjectedVolumeSource {
+            sources: Some(audiences.iter().map(|audience| token(audience)).collect()),
+            ..ProjectedVolumeSource::default()
         }),
         ..Volume::default()
     };
     vec![empty(WORK_VOLUME), empty(HOME_VOLUME), tokens]
+}
+
+/// Kubernetes signs it, names the pod in it, and writes a new one before it ends.
+fn token(audience: &str) -> VolumeProjection {
+    VolumeProjection {
+        service_account_token: Some(ServiceAccountTokenProjection {
+            audience: Some(audience.to_owned()),
+            expiration_seconds: Some(TOKEN_SECONDS),
+            path: audience.to_owned(),
+            ..ServiceAccountTokenProjection::default()
+        }),
+        ..VolumeProjection::default()
+    }
 }
 
 pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {

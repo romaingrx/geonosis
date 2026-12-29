@@ -28,7 +28,6 @@ allow-build-scripts = [
   "ahash",
   "cpufeatures",
   "crossbeam-utils",
-  "curve25519-dalek",
   "encoding_rs",
   "getrandom",
   "httparse",

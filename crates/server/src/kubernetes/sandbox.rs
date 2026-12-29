@@ -1,6 +1,6 @@
 //! What one pod looks like.
 
-use std::{collections::BTreeMap, num::TryFromIntError, time::Duration};
+use std::{collections::BTreeMap, num::TryFromIntError};
 
 use k8s_openapi::{
     api::core::v1::{
@@ -10,7 +10,7 @@ use k8s_openapi::{
     apimachinery::pkg::api::resource::Quantity,
 };
 
-use kernel::runs;
+use kernel::runs::{self, Facts};
 
 use super::{
     geo::{self, Addresses},
@@ -31,7 +31,7 @@ pub(super) fn sandbox(
     image: &str,
     size: PodSize,
     addresses: Addresses,
-    time_limit: Duration,
+    facts: &Facts,
 ) -> Result<Pod, TryFromIntError> {
     let container = Container {
         name: identity.pod_name().to_owned(),
@@ -51,7 +51,7 @@ pub(super) fn sandbox(
     let (container, volumes) = match identity.pod {
         runs::Pod::Work | runs::Pod::Checks => (
             geo::with_geo(container, addresses),
-            Some(geo::volumes(identity.run)),
+            Some(geo::volumes(facts.role.is_some())),
         ),
         runs::Pod::Product => (container, None),
     };
@@ -74,7 +74,7 @@ pub(super) fn sandbox(
         // Only core decides whether a run gets another try.
         restart_policy: Some("Never".to_owned()),
         // Ends the pod also when core is gone.
-        active_deadline_seconds: Some(time_limit.as_secs().try_into()?),
+        active_deadline_seconds: Some(facts.time_limit.as_secs().try_into()?),
         // Zero would take a pod off the list while it still works.
         termination_grace_period_seconds: Some(1),
         ..PodSpec::default()

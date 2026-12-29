@@ -71,7 +71,7 @@ pub(crate) enum Trouble {
     /// The first pod cannot be removed at once.
     RemoveFails,
     /// Somebody pauses the product while core looks at a landing that it did not send yet.
-    PauseBeforeLanding(PgPool, PersonId, Box<Product>),
+    PauseBeforeLanding(PgPool, PersonId, Product),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
