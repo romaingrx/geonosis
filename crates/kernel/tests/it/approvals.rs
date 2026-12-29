@@ -21,6 +21,11 @@ fn answered(owner: PersonId, text: &str, answer: Answer) -> Answered {
 }
 
 #[test]
+fn a_version_keeps_the_text_that_was_approved() {
+    assert_eq!(version("goal").as_str(), "goal");
+}
+
+#[test]
 fn a_change_after_the_yes_needs_a_new_one() {
     let owners = Owners::new(ADA, []);
     let yes = [answered(ADA, "syntax -> types", Answer::Yes)];

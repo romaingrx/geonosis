@@ -107,6 +107,16 @@
 				"image=(?<depName>[a-z0-9./-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"
 			],
 			"datasourceTemplate": "docker"
+		},
+		{
+			"customType": "regex",
+			"description": "Tools that a workflow installs with cargo",
+			"managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+			"matchStrings": [
+				"cargo install --locked (?<depName>[a-z0-9-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+			],
+			"datasourceTemplate": "crate",
+			"versioningTemplate": "semver"
 		}
 	]
 }
