@@ -105,7 +105,10 @@ impl Issues {
             return Err(DropError::TooLate);
         }
         changed(store::drop(change.connection(), saved.id, reason).await?)?;
-        change.record(saved.entry(&Dropped)?).save().await?;
+        change
+            .record(saved.entry(&Dropped::new(saved.issue.state))?)
+            .save()
+            .await?;
         Ok(())
     }
 }
@@ -118,7 +121,7 @@ impl Saved {
         to: IssueState,
     ) -> sqlx::Result<Entry> {
         changed(store::advance(db, self.id, self.issue.state, to).await?)?;
-        self.entry(&Advanced::new(to))
+        self.entry(&Advanced::new(self.issue.state, to))
     }
 
     pub(crate) async fn give_to(
@@ -138,6 +141,6 @@ impl Saved {
         blame: Blame,
     ) -> sqlx::Result<Entry> {
         changed(store::go_back(db, self.id, self.issue.state, to, blame).await?)?;
-        self.entry(&WentBack::new(to, blame))
+        self.entry(&WentBack::new(self.issue.state, to, blame))
     }
 }

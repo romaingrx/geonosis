@@ -77,8 +77,8 @@ pub(crate) async fn renew(
     now: Moment,
     until: Moment,
 ) -> sqlx::Result<Option<Entry>> {
-    if !store::renew(db, run, person, now, until).await? {
-        return Ok(None);
-    }
-    Entry::new(product, Subject::Run(run), &Renewed).map(Some)
+    store::renew(db, run, person, now, until)
+        .await?
+        .map(|extension| Entry::new(product, Subject::Run(run), &Renewed::new(&extension)?))
+        .transpose()
 }

@@ -1,5 +1,6 @@
 //! Core on a real Postgres: what it saves, and what happens when it stops halfway.
 
+use api::goals::GoalText;
 use kernel::{
     actors::Caller,
     ids::PersonId,
@@ -7,13 +8,20 @@ use kernel::{
     runs::{Cause, Job, Moment, Outcome},
     steps::{Seen, Step},
 };
-use server::{decisions::Decisions, issues::Issues, steps::take};
+use serde_json::json;
+use server::{
+    decisions::Decisions,
+    goals::{EditNumber, Goals, Words},
+    issues::Issues,
+    steps::take,
+};
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
 use crate::{
     client::{key, member},
-    work::{Work, reason, service},
+    history::facts,
+    work::{Work, criterion, goal_text, reason, service},
 };
 
 const CLOSED: Step = Step::Advance(IssueState::Closed);
@@ -280,4 +288,66 @@ async fn lose_access(pool: &PgPool, person: PersonId) {
         .execute(pool)
         .await
         .unwrap();
+}
+
+#[sqlx::test]
+async fn the_history_names_both_states_and_none_of_the_words(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.run_until(|step| *step == Step::Advance(IssueState::Build))
+        .await;
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    let new = Words::parse(GoalText {
+        criteria: vec![criterion(2, "It folds all")],
+        ..goal_text()
+    });
+    goals
+        .edit(work.goal, EditNumber::FIRST, new.unwrap())
+        .await
+        .unwrap();
+    work.step().await;
+    let issues: Issues = service(&pool, Caller::Web(work.ada));
+    issues
+        .drop(&work.product, work.issue, &reason("Nobody wants it"))
+        .await
+        .unwrap();
+
+    let moved: Vec<_> = facts(&pool, &format!("issue/{}", work.issue))
+        .await
+        .into_iter()
+        .filter(|(_, data)| data.get("state").is_some())
+        .collect();
+    let states = |from: &str, to: &str| json!({"from": from, "to": to});
+    assert_eq!(
+        moved,
+        [
+            (
+                "issue.advanced".to_owned(),
+                json!({"state": states("plan", "build")})
+            ),
+            (
+                "issue.went_back".to_owned(),
+                json!({"state": states("build", "plan"), "failed": false})
+            ),
+            (
+                "issue.dropped".to_owned(),
+                json!({"state": states("plan", "closed")})
+            ),
+        ]
+    );
+
+    let history: String = sqlx::query_scalar("select string_agg(event::text, ' ') from event")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    // The title, the goal, what a run said, and the reasons for an answer and for the end.
+    for words in [
+        "Fold constants",
+        "Constants are folded",
+        "It folds",
+        "Done",
+        "Good",
+        "Nobody wants it",
+    ] {
+        assert!(!history.contains(words), "{words}");
+    }
 }

@@ -14,7 +14,10 @@ use serde::Serialize;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use self::columns::{CauseColumn, JobColumn, OutcomeColumn};
+use self::{
+    columns::{CauseColumn, JobColumn, OutcomeColumn},
+    store::Extended,
+};
 pub use self::{
     hand_in::{HandInError, Runs},
     results::{HandedIn, InvalidHandIn, InvalidResult},
@@ -24,7 +27,11 @@ pub(crate) use self::{
     store::{NewRun, landing_beside, lock, of_issue},
 };
 pub use crate::wire::InvalidCommits;
-use crate::{history::Fact, keys::Key as _};
+use crate::{
+    history::{Fact, FromTo},
+    keys::Key as _,
+    moments::rfc3339,
+};
 
 /// Whether this run may still act: it has not ended and its time is not over. A run that
 /// does not exist may not.
@@ -86,7 +93,20 @@ impl Fact for Ended {
 }
 
 #[derive(Serialize)]
-struct Renewed;
+struct Renewed {
+    expires_at: FromTo<String>,
+}
+
+impl Renewed {
+    fn new(extension: &Extended) -> sqlx::Result<Self> {
+        Ok(Self {
+            expires_at: FromTo {
+                from: rfc3339(extension.before)?,
+                to: rfc3339(extension.after)?,
+            },
+        })
+    }
+}
 
 impl Fact for Renewed {
     const NAME: &'static str = "run.renewed";
