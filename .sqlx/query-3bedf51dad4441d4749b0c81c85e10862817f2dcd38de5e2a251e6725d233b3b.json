@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update goal set edit = edit + 1, outcome = $3, why = $4, horizon = $5, interface = $6,\n            criteria = $7\n        where id = $1 and edit = $2\n        returning edit as \"edit: EditNumber\"",
+  "query": "with edited as (\n            update goal set edit = edit + 1 where id = $1 and edit = $2 returning id, edit\n        )\n        insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)\n        select id, edit, $3, $4, $5, $6, $7 from edited\n        returning edit as \"edit: EditNumber\"",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Int4",
         "origin": {
           "Table": {
-            "table": "goal",
+            "table": "goal_edit",
             "name": "edit"
           }
         }
@@ -41,5 +41,5 @@
       false
     ]
   },
-  "hash": "e381417bd833464b127461b282db63dcf55fc7b648c3027efd385828dddeb7ae"
+  "hash": "3bedf51dad4441d4749b0c81c85e10862817f2dcd38de5e2a251e6725d233b3b"
 }

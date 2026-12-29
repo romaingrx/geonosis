@@ -86,7 +86,7 @@ impl Goals {
             text: words.into_text(),
             ..old
         };
-        change.record(goal.edited()?).save().await?;
+        change.record(goal.edited(read)?).save().await?;
         Ok(goal)
     }
 }

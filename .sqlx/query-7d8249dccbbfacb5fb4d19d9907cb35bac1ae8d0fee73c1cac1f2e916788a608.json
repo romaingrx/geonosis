@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update person set is_admin = true where id = $1",
+  "query": "update person set is_admin = true where id = $1 and not is_admin",
   "describe": {
     "columns": [],
     "parameters": {
@@ -10,5 +10,5 @@
     },
     "nullable": []
   },
-  "hash": "8702d194d4a1a59300bfa2dcda2cb081e8b14046abc7b98279a735528a178de0"
+  "hash": "7d8249dccbbfacb5fb4d19d9907cb35bac1ae8d0fee73c1cac1f2e916788a608"
 }

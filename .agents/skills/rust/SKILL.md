@@ -56,8 +56,8 @@ async fn create_issue(
   compile before its listener says so too. What all services need next joins `Context`.
   What one route needs next is another extractor.
 - Without a request, such as in a test, `Context::new(pool, caller).into()` gives the
-  same service. Core is no caller: only `steps::take` begins its change with
-  `Change::by_core`, which needs no role. It shares the functions below the services.
+  same service. Core is no caller: only `steps::take`, and the `people` that the server adds
+  when it starts, begin their change with `Change::by_core`, which needs no role. It shares the functions below the services.
 - A service reads as a list of steps: `begin`, lock, `authorize`, decide, write,
   record, save. Give no other answer about the saved state before `authorize`, or it shows
   that something hidden exists. Parsing, wording, facts and longer rules have their own places.

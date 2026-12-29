@@ -6,6 +6,7 @@ use kernel::{
     runs::{Cause, Job, Moment, NotAccepted, Outcome},
     steps::{NotClaimed, Step},
 };
+use serde_json::json;
 use server::{
     claims::{ClaimError, Claims},
     products::Product,
@@ -16,7 +17,7 @@ use tokio::task::JoinSet;
 
 use crate::{
     client::{enroll, key, member},
-    history::newest,
+    history::{facts, newest},
     work::{Work, built, service},
 };
 
@@ -221,4 +222,36 @@ async fn a_run_on_a_laptop_stays_with_the_person_who_claimed_it(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(newest(&pool).await, worker);
+}
+
+#[sqlx::test]
+async fn a_renewal_keeps_the_old_and_the_new_end(pool: PgPool) {
+    let (mut work, _) = ready(pool.clone()).await;
+    let run = take(&work, work.ada).await.unwrap();
+    let subject = format!("run/{}", Uuid::from_u128(run.get()));
+    let end = async || -> String {
+        sqlx::query_scalar(
+            "select to_char(expires_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')
+            from run where id = $1",
+        )
+        .bind(Uuid::from_u128(run.get()))
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    };
+    let from = end().await;
+    work.now = Moment(work.now.0.saturating_add(60));
+    claims(&pool, Caller::Geo(work.ada))
+        .renew(&work.product, run, work.now)
+        .await
+        .unwrap();
+    let to = end().await;
+    assert_ne!(from, to);
+    assert_eq!(
+        facts(&pool, &subject).await.last().unwrap(),
+        &(
+            "run.renewed".to_owned(),
+            json!({"expires_at": {"from": from, "to": to}})
+        )
+    );
 }

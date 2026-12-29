@@ -106,11 +106,13 @@ async fn a_wrong_page_is_an_invalid_request(pool: PgPool) {
 #[sqlx::test]
 async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool) {
     let (_, issue): (_, Issue) = create(&pool, "Fold constants").await;
-    let saved: (String, String, String, uuid::Uuid) =
-        sqlx::query_as("select type, subject, actor_kind::text, actor_id from event")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let saved: (String, String, String, uuid::Uuid) = sqlx::query_as(
+        "select type, subject, actor_kind::text, actor_id from event
+            where product is not null",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     let person = key(ada(&pool).await);
     assert_eq!(
         saved,
@@ -125,6 +127,7 @@ async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool)
 
 #[sqlx::test]
 async fn an_issue_is_not_saved_when_its_history_is_not(pool: PgPool) {
+    ada(&pool).await;
     sqlx::query("alter table event rename to another")
         .execute(&pool)
         .await
