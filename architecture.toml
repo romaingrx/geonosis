@@ -103,6 +103,7 @@ purpose = "The command line for people and agents"
 owner = "romaingrx"
 folders = ["crates/geo"]
 uses = ["api"]
+calls = ["infra", "server"]
 
 [parts.geo.promises.safe-terminal]
 text = "A title cannot send commands to the terminal"

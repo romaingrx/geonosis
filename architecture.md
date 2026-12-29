@@ -26,6 +26,8 @@ flowchart TD
   style part-postgres stroke-dasharray:5 5
   end
   part-geo --> part-api
+  part-geo -.-> part-infra
+  part-geo -.-> part-server
   part-i18n -.-> part-ui
   part-i18n -.-> part-web
   part-i18n -.-> part-web-client

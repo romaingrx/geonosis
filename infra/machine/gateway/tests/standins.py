@@ -1,10 +1,13 @@
 """Servers in the place of the model provider and of core."""
 
 import json
+import subprocess
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Protocol, override
+from urllib.parse import urlsplit
 
 USAGE = {"input_tokens": 11, "cache_creation_input_tokens": 3, "cache_read_input_tokens": 5, "output_tokens": 7}
 MESSAGE = {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-answered", "usage": USAGE}
@@ -22,14 +25,17 @@ class Exchange(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         body = self.rfile.read(int(self.headers.get("content-length", 0)))
         assert isinstance(self.server, Server)
-        self.server.stand_in.answer(self, json.loads(body) if body else {})
+        self.server.stand_in.answer(self, body)
 
     do_POST = do_PUT = do_DELETE = do_HEAD = do_GET
 
     def reply(self, status: int, body: object) -> None:
-        data = json.dumps(body).encode()
+        self.send(status, {"content-type": "application/json"}, json.dumps(body).encode())
+
+    def send(self, status: int, headers: dict[str, str], data: bytes) -> None:
         self.send_response(status)
-        self.send_header("content-type", "application/json")
+        for name, value in headers.items():
+            self.send_header(name, value)
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -48,7 +54,7 @@ class Exchange(BaseHTTPRequestHandler):
 
 
 class StandIn(Protocol):
-    def answer(self, exchange: Exchange, body: dict[str, Any]) -> None: ...
+    def answer(self, exchange: Exchange, body: bytes) -> None: ...
 
 
 class Server(ThreadingHTTPServer):
@@ -76,15 +82,19 @@ class Provider:
     readable: bool = True
     # A streamed answer stops after its first event until the test sets this.
     go_on: threading.Event = field(default_factory=threading.Event)
+    # What a streamed answer asks the harness to run, one command each time, before it ends.
+    commands: list[str] = field(default_factory=list)
+    refuses: bool = False
 
-    def answer(self, exchange: Exchange, body: dict[str, Any]) -> None:
+    def answer(self, exchange: Exchange, body: bytes) -> None:
         headers = {name.lower(): value for name, value in exchange.headers.items()}
-        self.received.append(Received(exchange.path, headers, body))
+        request = json.loads(body) if body else {}
+        self.received.append(Received(exchange.path, headers, request))
         if exchange.path.endswith("/count_tokens"):
             exchange.reply(200, {"input_tokens": 11})
         elif not self.readable:
             exchange.reply(200, {"text": "secret-answer"})
-        elif body.get("stream"):
+        elif request.get("stream"):
             self.stream(exchange)
         else:
             content = [{"type": "text", "text": "secret-answer"}]
@@ -95,23 +105,76 @@ class Provider:
         exchange.event("message_start", message={**MESSAGE, "content": [], "stop_reason": None})
         if not self.go_on.wait(10):
             raise TimeoutError
-        exchange.event("content_block_start", index=0, content_block={"type": "text", "text": ""})
-        exchange.event("content_block_delta", index=0, delta={"type": "text_delta", "text": "secret-answer"})
-        exchange.event("content_block_stop", index=0)
-        exchange.event("message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 7})
+        if self.refuses:
+            stop_reason = "refusal"
+        elif self.commands:
+            stop_reason = "tool_use"
+            asked = {"type": "tool_use", "id": f"toolu_{len(self.commands)}", "name": "Bash", "input": {}}
+            command = json.dumps({"command": self.commands.pop(0)})
+            self.block(exchange, asked, {"type": "input_json_delta", "partial_json": command})
+        else:
+            stop_reason = "end_turn"
+            self.block(exchange, {"type": "text", "text": ""}, {"type": "text_delta", "text": "secret-answer"})
+        exchange.event("message_delta", delta={"stop_reason": stop_reason}, usage={"output_tokens": 7})
         exchange.event("message_stop")
         exchange.chunk(b"")
+
+    def block(self, exchange: Exchange, start: dict[str, Any], delta: dict[str, str]) -> None:
+        exchange.event("content_block_start", index=0, content_block=start)
+        exchange.event("content_block_delta", index=0, delta=delta)
+        exchange.event("content_block_stop", index=0)
 
 
 @dataclass
 class Core:
     ended: set[str] = field(default_factory=set)
     silent: bool = False
+    # Set when it says no to the gateway.
+    refused: threading.Event = field(default_factory=threading.Event)
+    repos: Path = Path()
+    assignment: dict[str, Any] = field(default_factory=dict)
+    handed_in: list[dict[str, Any]] = field(default_factory=list)
 
-    def answer(self, exchange: Exchange, body: dict[str, Any]) -> None:
+    def answer(self, exchange: Exchange, body: bytes) -> None:
+        path = urlsplit(exchange.path).path
         if self.silent:
             exchange.close_connection = True
-        elif exchange.path != "/api/gateway/run":
-            exchange.reply(404, {})
+        elif path == "/api/gateway/run":
+            self.allow(exchange)
+        elif path == "/api/run":
+            exchange.reply(200, self.assignment)
+        elif path == "/api/run/result":
+            self.handed_in.append(json.loads(body))
+            exchange.reply(200, {})
+        elif path.startswith("/api/git/"):
+            self.git(exchange, path.removeprefix("/api/git"), body)
         else:
-            exchange.reply(403 if exchange.headers["geonosis-run"] in self.ended else 200, {})
+            exchange.reply(404, {})
+
+    def allow(self, exchange: Exchange) -> None:
+        if exchange.headers["geonosis-run"] in self.ended:
+            self.refused.set()
+            exchange.reply(403, {})
+        else:
+            exchange.reply(200, {})
+
+    def git(self, exchange: Exchange, path: str, body: bytes) -> None:
+        """Pass the request to the server that comes with git, which speaks CGI."""
+        environment = {
+            "GIT_PROJECT_ROOT": str(self.repos),
+            "GIT_HTTP_EXPORT_ALL": "1",
+            "REMOTE_USER": "run",
+            "REQUEST_METHOD": exchange.command,
+            "PATH_INFO": path,
+            "QUERY_STRING": urlsplit(exchange.path).query,
+            "CONTENT_TYPE": exchange.headers.get("content-type", ""),
+            "HTTP_CONTENT_ENCODING": exchange.headers.get("content-encoding", ""),
+            "GIT_PROTOCOL": exchange.headers.get("git-protocol", ""),
+        }
+        answer = subprocess.run(
+            ["git", "http-backend"], env=environment, input=body, stdout=subprocess.PIPE, check=True
+        )
+        head, _, data = answer.stdout.partition(b"\r\n\r\n")
+        headers = dict(line.split(": ", 1) for line in head.decode().splitlines())
+        status = int(headers.pop("Status", "200").split()[0])
+        exchange.send(status, headers, data)
