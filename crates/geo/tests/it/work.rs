@@ -185,7 +185,10 @@ async fn a_file_that_the_agent_changed_too_counts() {
 #[tokio::test]
 async fn a_file_that_is_staged_and_not_committed_counts() {
     let world = world_with_a_bat("staged", "text eol=crlf", r"echo\n").await;
-    let script = format!("{COMMIT}; printf 'exit\\r\\n' > a.bat; git add a.bat");
+    // A time to come makes git read the file each time.
+    let script = format!(
+        "{COMMIT}; printf 'exit\\r\\n' > a.bat; touch -t 210001010000 a.bat; git add a.bat"
+    );
     assert_failed(&world, &script, "M  a.bat").await;
 }
 
