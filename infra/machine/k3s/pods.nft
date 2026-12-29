@@ -1,0 +1,13 @@
+# What a pod may reach: core and the gateway, on this machine. Load it before k3s starts,
+# because a network policy of Kubernetes would start a moment after its pod.
+table inet pods
+delete table inet pods
+table inet pods {
+  chain from-pods {
+    # Before Kubernetes changes the destination of a packet.
+    type filter hook prerouting priority raw; policy accept;
+    iifname != "cni0" accept
+    fib daddr type local tcp dport { 4001, 4002 } accept
+    counter drop
+  }
+}

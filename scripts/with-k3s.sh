@@ -24,7 +24,8 @@ clean() {
 trap clean EXIT
 
 docker build --quiet --tag "$name" --file "$machine/tests/Dockerfile" "$machine" >/dev/null
-docker run --detach --name "$name" --privileged --tmpfs /run --publish 127.0.0.1::6443 "$name" server >/dev/null
+docker run --detach --name "$name" --privileged --tmpfs /run --publish 127.0.0.1::6443 \
+  --entrypoint sh "$name" -c "nft -f /etc/pods.nft && exec k3s server" >/dev/null
 
 # The binding is the last object of runs.yaml, and no pod starts without the account.
 is_ready() {
