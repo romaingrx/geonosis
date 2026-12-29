@@ -9,7 +9,7 @@ pub(super) async fn is_at_work(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Res
         r#"select exists(
             select from run
             where id = $1 and status <> 'ended' and expires_at > now()
-                and level_on(person_id, product) is not null
+                and role_in(person_id, product) is not null
         ) as "is_at_work!""#,
         run.uuid(),
     )

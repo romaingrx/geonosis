@@ -8,9 +8,9 @@ use axum::http::StatusCode;
 use kernel::{
     actors::Caller,
     approvals::Version,
+    authorization::{Action, Denied, Resource},
     ids::{DecisionId, PersonId, RunId},
     products::ProductName,
-    rights::{Denied, Permission},
     runs::Job,
     steps::Step,
 };
@@ -19,7 +19,7 @@ use server::{
     claims::{ClaimError, Claims},
     decisions::{Choice, DecisionError, Decisions, NewAnswer},
     goals::{EditNumber, GoalError, Goals, Words},
-    history::{Change, Target},
+    history::Change,
     issues::{DropError, Issues},
     people,
     runs::HandInError,
@@ -42,7 +42,7 @@ async fn leave(pool: &PgPool, person: PersonId) {
 }
 
 #[sqlx::test]
-async fn a_right_that_was_removed_while_the_change_waited_does_not_count(pool: PgPool) {
+async fn a_role_taken_away_while_the_change_waited_does_not_count(pool: PgPool) {
     let work = Work::new(pool.clone()).await;
     let bob = member(&pool, "bob").await;
     let mut other = pool.begin().await.unwrap();
@@ -55,7 +55,7 @@ async fn a_right_that_was_removed_while_the_change_waited_does_not_count(pool: P
     let waiting =
         tokio::spawn(async move { issues.drop(&product, issue, &reason("No use")).await });
     until_a_query_waits(&pool).await;
-    // A change that asked before it waited would hold the right.
+    // A change that asked before it waited would hold the role.
     let left = timeout(Duration::from_secs(10), leave(&pool, bob)).await;
     left.unwrap();
     other.commit().await.unwrap();
@@ -70,7 +70,7 @@ async fn a_right_that_was_removed_while_the_change_waited_does_not_count(pool: P
 }
 
 #[sqlx::test]
-async fn a_right_cannot_be_removed_before_an_allowed_change_ends(pool: PgPool) {
+async fn a_role_cannot_be_taken_away_before_an_authorized_change_ends(pool: PgPool) {
     let ada = ada(&pool).await;
     let bob = member(&pool, "bob").await;
     let product = ProductName::parse("poggle").unwrap();
@@ -79,8 +79,8 @@ async fn a_right_cannot_be_removed_before_an_allowed_change_ends(pool: PgPool) {
         (bob, "delete from member where person_id = $1"),
     ] {
         let change = Change::begin(&pool, Caller::Geo(person)).await.unwrap();
-        let allowed = change.allow(Permission::WriteIssue, Target::product(&product));
-        let allowed = allowed.await.unwrap();
+        let authorized = change.authorize(Action::WriteIssue, Resource::product(&product));
+        let authorized = authorized.await.unwrap();
         let removing = tokio::spawn({
             let pool = pool.clone();
             async move {
@@ -89,7 +89,7 @@ async fn a_right_cannot_be_removed_before_an_allowed_change_ends(pool: PgPool) {
             }
         });
         until_a_query_waits(&pool).await;
-        drop(allowed);
+        drop(authorized);
         removing.await.unwrap().unwrap();
     }
 }
@@ -253,7 +253,7 @@ async fn a_run_cannot_touch_another_issue(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_run_ends_with_the_rights_of_its_person(pool: PgPool) {
+async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let bob = member(&pool, "bob").await;
     work.give_to(bob).await;

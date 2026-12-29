@@ -1,8 +1,8 @@
 use kernel::{
     actors::Caller,
+    authorization::Denied,
     ids::{AppId, PersonId, RunId},
     products::ProductName,
-    rights::Denied,
     runs::{Cause, Job, Moment, NotAccepted, Outcome},
     steps::{NotClaimed, Step},
 };
@@ -153,9 +153,13 @@ async fn a_claim_is_given_back_by_its_holder_or_the_owner_of_the_issue(pool: PgP
     take(&work, work.ada).await.unwrap();
     assert!(matches!(
         free(Caller::Geo(bob)).await,
-        Err(ClaimError::NotHeld)
+        Err(ClaimError::NotAllowed(Denied::Refused))
     ));
     free(Caller::Geo(work.ada)).await.unwrap();
+    assert!(matches!(
+        free(Caller::Geo(work.ada)).await,
+        Err(ClaimError::NotHeld)
+    ));
     take(&work, bob).await.unwrap();
     free(Caller::Web(work.ada)).await.unwrap();
     take(&work, bob).await.unwrap();

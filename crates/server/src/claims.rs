@@ -6,9 +6,9 @@
 use std::time::Duration;
 
 use kernel::{
+    authorization::{Action, Denied, Resource},
     ids::{PersonId, RunId},
     repos::Commits,
-    rights::{Denied, Permission},
     runs::{Job, Moment, Outcome, Place, Run},
     steps::{self, NotClaimed},
 };
@@ -17,7 +17,6 @@ use thiserror::Error;
 
 use crate::{
     context::Context,
-    history::Target,
     issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
@@ -68,7 +67,7 @@ impl Claims {
         let mut change = self.0.begin().await?;
         let saved = find(change.connection(), product, number).await?;
         let mut change = change
-            .allow(Permission::Claim, Target::issue(&product.name, saved.id))
+            .authorize(Action::ClaimIssue, Resource::issue(&product.name, saved.id))
             .await
             .map_err(|error| error.or_hidden(ClaimError::IssueNotFound(number)))?;
         let person = change.person();
@@ -102,12 +101,9 @@ impl Claims {
         let locked = runs::lock(change.connection(), &product.name, claim)
             .await?
             .ok_or(ClaimError::NotHeld)?;
-        let target = Target {
-            product: &product.name,
-            issue: locked.issue,
-        };
+        let resource = Resource::new(&product.name, locked.issue);
         let mut change = change
-            .allow(Permission::Claim, target)
+            .authorize(Action::RenewClaim, resource)
             .await
             .map_err(|error| error.or_hidden(ClaimError::NotHeld))?;
         let person = change.person();
@@ -120,8 +116,7 @@ impl Claims {
         Ok(())
     }
 
-    /// Ends the claim on this issue, so that somebody else can build it. The person who holds
-    /// it can do that, and so can the owner of the issue.
+    /// Ends the claim on this issue, so that somebody else can build it.
     ///
     /// # Errors
     ///
@@ -129,21 +124,20 @@ impl Claims {
     pub async fn release(&self, product: &Product, number: IssueNumber) -> Result<(), ClaimError> {
         let mut change = self.0.begin().await?;
         let saved = find(change.connection(), product, number).await?;
+        let claim = saved.issue.runs.iter().find_map(as_claim);
+        let action = Action::ReleaseClaim {
+            holder: claim.map(|(_, holder)| holder),
+            issue_owner: saved.issue.owner,
+        };
         let mut change = change
-            .allow(Permission::Release, Target::issue(&product.name, saved.id))
+            .authorize(action, Resource::issue(&product.name, saved.id))
             .await
             .map_err(|error| error.or_hidden(ClaimError::IssueNotFound(number)))?;
-        let person = change.person();
-        let claim = saved
-            .issue
-            .runs
-            .iter()
-            .find(|run| is_held_by(run, person) || (saved.issue.owner == person && is_claim(run)))
-            .ok_or(ClaimError::NotHeld)?;
+        let (claim, _) = claim.ok_or(ClaimError::NotHeld)?;
         let ended = runs::end(
             change.connection(),
             &product.name,
-            claim.id,
+            claim,
             &Outcome::Stopped,
             None,
         )
@@ -163,10 +157,10 @@ async fn find(
         .ok_or(ClaimError::IssueNotFound(number))
 }
 
-const fn is_claim(run: &Run) -> bool {
-    run.is_open() && matches!((&run.job, run.place), (Job::Build { .. }, Place::Local(_)))
-}
-
-fn is_held_by(run: &Run, person: PersonId) -> bool {
-    is_claim(run) && run.place == Place::Local(person)
+/// The claim and who holds it.
+const fn as_claim(run: &Run) -> Option<(RunId, PersonId)> {
+    match (&run.job, run.place) {
+        (Job::Build { .. }, Place::Local(holder)) if run.is_open() => Some((run.id, holder)),
+        _ => None,
+    }
 }

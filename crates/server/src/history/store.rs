@@ -1,20 +1,11 @@
-use kernel::{
-    actors::{Actor, By, Caller},
-    ids::{PersonId, RunId},
-    products::ProductName,
-    rights::{Level, Way},
-};
+use kernel::actors::{Actor, By};
 use serde_json::Value;
-use sqlx::{PgConnection, PgExecutor};
+use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Access, Entry, Saved};
-use crate::{
-    columns::json,
-    events::Event,
-    keys::{Key as _, KeyColumn},
-};
+use super::{Entry, Saved};
+use crate::{columns::json, events::Event, keys::Key as _};
 
 /// What Geonosis itself writes has this source.
 const OWN: &str = "geonosis";
@@ -114,85 +105,6 @@ impl Row {
             who: Who::Outside(account.unwrap_or_else(|| source.to_owned())),
         })
     }
-}
-
-#[derive(Clone, Copy, Debug, sqlx::Type)]
-#[sqlx(type_name = "level", rename_all = "snake_case")]
-enum LevelColumn {
-    Member,
-    Admin,
-}
-
-impl From<LevelColumn> for Level {
-    fn from(level: LevelColumn) -> Self {
-        match level {
-            LevelColumn::Member => Self::Member,
-            LevelColumn::Admin => Self::Admin,
-        }
-    }
-}
-
-/// None for a run that does not exist.
-pub(super) async fn access(
-    db: &mut PgConnection,
-    caller: Caller,
-    product: &ProductName,
-) -> sqlx::Result<Option<Access>> {
-    let (way, person) = match caller {
-        Caller::Web(person) => (Way::Web, person),
-        Caller::Geo(person) => (Way::Geo, person),
-        Caller::Run(run) => match of_run(&mut *db, run, product).await? {
-            Some(found) => found,
-            None => return Ok(None),
-        },
-    };
-    let level = hold_level(db, person, product).await?;
-    Ok(Some(Access { way, person, level }))
-}
-
-async fn of_run(
-    db: impl PgExecutor<'_>,
-    run: RunId,
-    product: &ProductName,
-) -> sqlx::Result<Option<(Way, PersonId)>> {
-    let row = sqlx::query!(
-        r#"select issue_id as "issue: KeyColumn", person_id as "person: KeyColumn"
-        from run where id = $1 and product = $2"#,
-        run.uuid(),
-        product.as_str(),
-    )
-    .fetch_optional(db)
-    .await?;
-    Ok(row.map(|row| {
-        let issue = row.issue.map(Into::into);
-        (Way::Run { issue }, row.person.into())
-    }))
-}
-
-/// Whoever removes this right waits until the change has ended.
-async fn hold_level(
-    db: &mut PgConnection,
-    person: PersonId,
-    product: &ProductName,
-) -> sqlx::Result<Option<Level>> {
-    sqlx::query!("select from person where id = $1 for share", person.uuid())
-        .execute(&mut *db)
-        .await?;
-    sqlx::query!(
-        "select from member where person_id = $1 and product = $2 for share",
-        person.uuid(),
-        product.as_str(),
-    )
-    .execute(&mut *db)
-    .await?;
-    let level = sqlx::query_scalar!(
-        r#"select level_on($1, $2) as "level: LevelColumn""#,
-        person.uuid(),
-        product.as_str(),
-    )
-    .fetch_one(db)
-    .await?;
-    Ok(level.map(Level::from))
 }
 
 /// Waits until every other change that writes history has ended.

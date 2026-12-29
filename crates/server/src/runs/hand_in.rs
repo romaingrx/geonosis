@@ -1,7 +1,7 @@
 use api::runs::RunResult;
 use kernel::{
+    authorization::{Action, Denied, Resource},
     ids::RunId,
-    rights::{Denied, Permission},
     runs::{Cause, Job, Moment, NotAccepted, Outcome, Output},
 };
 use sqlx::PgConnection;
@@ -12,7 +12,7 @@ use super::{
     service::end,
     store::{self, Locked},
 };
-use crate::{context::Context, history::Target, issues::InvalidPlan, products::Product};
+use crate::{context::Context, issues::InvalidPlan, products::Product};
 
 /// What a caller can do with runs.
 #[derive(Clone, Debug)]
@@ -59,12 +59,9 @@ impl Runs {
         let locked = store::lock(change.connection(), &product.name, run)
             .await?
             .ok_or(HandInError::NotFound)?;
-        let target = Target {
-            product: &product.name,
-            issue: locked.issue,
-        };
+        let resource = Resource::new(&product.name, locked.issue);
         let mut change = change
-            .allow(Permission::HandIn, target)
+            .authorize(Action::HandInRun, resource)
             .await
             .map_err(|error| error.or_hidden(HandInError::NotFound))?;
         let db = change.connection();

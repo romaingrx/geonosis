@@ -26,7 +26,7 @@ create table person (
 -- Code hosts do not tell `ada` from `Ada`.
 create unique index one_person_for_each_login on person (lower(login));
 
-create type level as enum ('member', 'admin');
+create type role as enum ('member', 'admin');
 
 create table member (
     person_id uuid not null references person,
@@ -35,11 +35,11 @@ create table member (
 );
 
 -- Null when this person may not know that the product exists.
-create function level_on(who uuid, what text) returns level
+create function role_in(who uuid, what text) returns role
 language sql stable
 return case
-    when exists(select from person where id = who and is_admin) then 'admin'::level
-    when exists(select from member where person_id = who and product = what) then 'member'::level
+    when exists(select from person where id = who and is_admin) then 'admin'::role
+    when exists(select from member where person_id = who and product = what) then 'member'::role
 end;
 
 -- A program that acts for itself or for a person. An agent is an app, and a run is one

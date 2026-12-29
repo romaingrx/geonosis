@@ -1,8 +1,8 @@
 use kernel::{
+    authorization::{Action, Denied, Resource},
     ids::DecisionId,
     products::ProductName,
     reasons::Reason,
-    rights::{Denied, Permission},
     steps::Question,
 };
 use sqlx::PgConnection;
@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::{Entry, Target, changed},
+    history::{Entry, changed},
     issues::{self, Saved},
 };
 
@@ -59,18 +59,15 @@ impl Decisions {
         let asked = store::lock(change.connection(), decision)
             .await?
             .ok_or(DecisionError::NotFound)?;
-        let target = Target {
-            product: &asked.product,
-            issue: asked.issue,
+        let action = Action::AnswerDecision {
+            asked: asked.person,
         };
+        let resource = Resource::new(&asked.product, asked.issue);
         let mut change = change
-            .allow(Permission::Answer, target)
+            .authorize(action, resource)
             .await
             .map_err(|error| error.or_hidden(DecisionError::NotFound))?;
         let person = change.person();
-        if asked.person.is_some_and(|asked| asked != person) {
-            change.require(Permission::AnswerForAnother)?;
-        }
         asked.check(answer)?;
         let db = change.connection();
         changed(store::answer(&mut *db, decision, person, &answer.choice, &answer.reason).await?)?;
@@ -88,7 +85,8 @@ impl Decisions {
     ///
     /// Returns an error when the caller may not do this.
     pub async fn pause(&self, product: &ProductName, reason: &Reason) -> Result<(), DecisionError> {
-        self.answer_pause(product, &Choice::yes(), reason).await
+        self.answer_pause(Action::PauseProduct, product, &Choice::yes(), reason)
+            .await
     }
 
     /// Lets the work of a product go on after a pause.
@@ -101,11 +99,13 @@ impl Decisions {
         product: &ProductName,
         reason: &Reason,
     ) -> Result<(), DecisionError> {
-        self.answer_pause(product, &Choice::no(), reason).await
+        self.answer_pause(Action::ResumeProduct, product, &Choice::no(), reason)
+            .await
     }
 
     async fn answer_pause(
         &self,
+        action: Action,
         product: &ProductName,
         choice: &Choice,
         reason: &Reason,
@@ -113,7 +113,7 @@ impl Decisions {
         let question = NewQuestion::pause(product);
         let change = self.0.begin().await?;
         let mut change = change
-            .allow(Permission::Pause, Target::product(product))
+            .authorize(action, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(DecisionError::NotAllowed(Denied::Hidden)))?;
         let person = change.person();

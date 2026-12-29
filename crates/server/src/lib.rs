@@ -14,6 +14,7 @@ use utoipa::{OpenApi, openapi};
 
 use self::state::People;
 
+pub mod authorization;
 pub mod claims;
 mod columns;
 pub mod context;

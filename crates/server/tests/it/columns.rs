@@ -2,8 +2,8 @@
 
 use kernel::{
     actors::Actor,
+    authorization::Role,
     issues::{Builder, IssueState},
-    rights::Level,
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
 use sqlx::{AssertSqlSafe, PgPool};
@@ -61,7 +61,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ),
         ("cause", names!(Cause: Lost, TimedOut, Refused, Unusable)),
         ("actor_kind", names!(Actor: Person, App)),
-        ("level", names!(Level: Member, Admin)),
+        ("role", names!(Role: Member, Admin)),
         (
             "decision_subject",
             names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),

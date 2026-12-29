@@ -6,9 +6,9 @@ use api::{
 };
 use kernel::{
     actors::Caller,
+    authorization::Denied,
     ids::{AppId, RunId},
     issues::IssueState,
-    rights::Denied,
     runs::{Job, NotAccepted, Outcome},
     steps::Step,
 };

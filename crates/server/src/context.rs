@@ -1,4 +1,4 @@
-use kernel::{actors::Caller, ids::PersonId, rights::Denied};
+use kernel::{actors::Caller, authorization::Denied, ids::PersonId};
 use sqlx::PgPool;
 
 use crate::history::{Change, Open};
@@ -11,7 +11,7 @@ pub struct Context {
     caller: Caller,
 }
 
-/// Whose rights decide what a query returns.
+/// Whose roles decide what a query returns.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Reader(PersonId);
 

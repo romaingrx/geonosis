@@ -6,17 +6,17 @@ use std::fmt;
 
 use kernel::{
     actors::{By, Caller},
-    ids::{DecisionId, IssueId, PersonId, RunId},
+    authorization::{Action, Channel, Denied, Principal, Resource, authorize},
+    ids::{DecisionId, PersonId, RunId},
     products::ProductName,
-    rights::{Denied, Level, Permission, Way},
 };
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
-use thiserror::Error;
 
 use self::store::Row;
 use crate::{
+    authorization::{self, AuthorizeError},
     columns::json,
     events::Event,
     keys::Key as _,
@@ -54,29 +54,29 @@ pub struct Entry {
 /// Writes that belong together. To write several subjects at once, pass
 /// [`Self::connection`] to the store of each.
 ///
-/// Only [`Recorded`] can be saved, and only a change that was allowed can be recorded. A
+/// Only [`Recorded`] can be saved, and only an authorized change can be recorded. A
 /// change that is dropped writes nothing.
 ///
 /// ```no_run
-/// # use kernel::{actors::Caller, products::ProductName, rights::Permission};
-/// # use server::history::{AllowError, Change, Entry, Recorded, Target};
+/// # use kernel::{actors::Caller, authorization::{Action, Resource}, products::ProductName};
+/// # use server::{authorization::AuthorizeError, history::{Change, Entry, Recorded}};
 /// # async fn change(pool: &sqlx::PgPool, caller: Caller, product: &ProductName, entry: Entry)
-/// # -> Result<Recorded, AllowError> {
+/// # -> Result<Recorded, AuthorizeError> {
 /// let change = Change::begin(pool, caller).await?;
-/// let change = change.allow(Permission::WriteIssue, Target::product(product)).await?;
+/// let change = change.authorize(Action::WriteIssue, Resource::product(product)).await?;
 /// # Ok(
 /// change.record(entry)
 /// # )
 /// # }
 /// ```
 ///
-/// Without `allow`, it does not compile:
+/// Without `authorize`, it does not compile:
 ///
 /// ```compile_fail,E0599
-/// # use kernel::{actors::Caller, products::ProductName, rights::Permission};
-/// # use server::history::{AllowError, Change, Entry, Recorded, Target};
+/// # use kernel::{actors::Caller, authorization::{Action, Resource}, products::ProductName};
+/// # use server::{authorization::AuthorizeError, history::{Change, Entry, Recorded}};
 /// # async fn change(pool: &sqlx::PgPool, caller: Caller, product: &ProductName, entry: Entry)
-/// # -> Result<Recorded, AllowError> {
+/// # -> Result<Recorded, AuthorizeError> {
 /// let change = Change::begin(pool, caller).await?;
 /// # Ok(
 /// change.record(entry)
@@ -96,37 +96,16 @@ pub struct Open {
 }
 
 #[derive(Debug)]
-pub struct Allowed {
+pub struct Authorized {
     by: By,
-    access: Access,
-    issue: Option<IssueId>,
+    principal: Principal,
+    channel: Channel,
+    resource: Resource,
 }
 
-/// Core follows the kernel, so it asks for no right.
+/// Core follows the kernel, so it needs no role.
 #[derive(Debug)]
 pub struct Core;
-
-/// What the rights of a caller in one product depend on.
-#[derive(Clone, Copy, Debug)]
-struct Access {
-    way: Way,
-    person: PersonId,
-    level: Option<Level>,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct Target<'a> {
-    pub product: &'a ProductName,
-    pub issue: Option<IssueId>,
-}
-
-#[derive(Debug, Error)]
-pub enum AllowError {
-    #[error(transparent)]
-    Denied(#[from] Denied),
-    #[error("the database failed: {0}")]
-    Database(#[from] sqlx::Error),
-}
 
 #[derive(Debug)]
 pub struct Recorded {
@@ -178,36 +157,6 @@ impl Entry {
     }
 }
 
-impl<'a> Target<'a> {
-    #[must_use]
-    pub const fn product(product: &'a ProductName) -> Self {
-        Self {
-            product,
-            issue: None,
-        }
-    }
-
-    #[must_use]
-    pub const fn issue(product: &'a ProductName, issue: IssueId) -> Self {
-        Self {
-            product,
-            issue: Some(issue),
-        }
-    }
-}
-
-impl AllowError {
-    /// Answers with `hidden`, as for an object that does not exist, when the caller must not
-    /// see it.
-    pub(crate) fn or_hidden<E: From<Denied> + From<sqlx::Error>>(self, hidden: E) -> E {
-        match self {
-            Self::Denied(Denied::Hidden) => hidden,
-            Self::Denied(Denied::Refused) => Denied::Refused.into(),
-            Self::Database(error) => error.into(),
-        }
-    }
-}
-
 impl<S> Change<S> {
     pub fn connection(&mut self) -> &mut PgConnection {
         &mut self.transaction
@@ -233,54 +182,54 @@ impl Change<Open> {
         })
     }
 
-    /// Lock what the change is about first. Then a right that was removed while the change
-    /// waited does not count, and from here on nobody can remove it before the change ends.
+    /// Lock what the change is about first. Then a role that was taken away while the change
+    /// waited does not count, and from here on nobody can take it away before the change ends.
     ///
     /// # Errors
     ///
     /// Returns an error when the caller may not do this.
-    pub async fn allow(
+    pub async fn authorize(
         mut self,
-        permission: Permission,
-        target: Target<'_>,
-    ) -> Result<Change<Allowed>, AllowError> {
+        action: Action,
+        resource: Resource,
+    ) -> Result<Change<Authorized>, AuthorizeError> {
         let caller = self.state.caller;
-        let access = store::access(&mut self.transaction, caller, target.product)
-            .await?
-            .ok_or(Denied::Hidden)?;
-        let allowed = Allowed {
+        let (principal, channel) =
+            authorization::identify(&mut self.transaction, caller, &resource.product).await?;
+        let authorized = Authorized {
             by: caller.into(),
-            access,
-            issue: target.issue,
+            principal,
+            channel,
+            resource,
         };
-        allowed.check(permission)?;
+        authorized.check(action)?;
         Ok(Change {
             transaction: self.transaction,
-            state: allowed,
+            state: authorized,
         })
     }
 }
 
-impl Allowed {
-    fn check(&self, permission: Permission) -> Result<(), Denied> {
-        permission.check(self.access.way, self.access.level, self.issue)
+impl Authorized {
+    fn check(&self, action: Action) -> Result<(), Denied> {
+        authorize(self.principal, self.channel, action, &self.resource)
     }
 }
 
-impl Change<Allowed> {
-    /// Asks for one more right on the same target.
+impl Change<Authorized> {
+    /// Asks for one more action on the same resource.
     ///
     /// # Errors
     ///
-    /// Returns an error when the caller does not have it.
-    pub fn require(&self, permission: Permission) -> Result<(), Denied> {
-        self.state.check(permission)
+    /// Returns an error when the caller may not do it.
+    pub fn require(&self, action: Action) -> Result<(), Denied> {
+        self.state.check(action)
     }
 
     /// The person who asks, or for whom the run works.
     #[must_use]
     pub const fn person(&self) -> PersonId {
-        self.state.access.person
+        self.state.principal.person
     }
 
     /// Names this run in the history, also when `geo` sends its work.

@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 
 use kernel::{
     actors::Caller,
+    authorization::{Action, Resource},
     ids::{AppId, DecisionId, RunId},
     products::ProductName,
-    rights::Permission,
 };
 use serde::Serialize;
 use server::{
     events::{Detail, Event, InvalidName, Name},
-    history::{Change, Entry, Fact, Saved, Subject, Target},
+    history::{Change, Entry, Fact, Saved, Subject},
     numbers::{GoalNumber, IssueNumber},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -112,21 +112,21 @@ async fn the_history_names_one_actor(pool: PgPool) {
     let behind = Some(key(person));
     let of_run = Caller::Run(RunId::new(run.as_u128()));
     let product = ProductName::parse("poggle").unwrap();
-    for (caller, permission, saved) in [
+    for (caller, action, saved) in [
         (
             Caller::Web(person),
-            Permission::WriteIssue,
+            Action::WriteIssue,
             (behind, None, None),
         ),
         (
             Caller::Geo(person),
-            Permission::WriteIssue,
+            Action::WriteIssue,
             (Some(geo), behind, None),
         ),
-        (of_run, Permission::HandIn, (Some(core), behind, Some(run))),
+        (of_run, Action::HandInRun, (Some(core), behind, Some(run))),
     ] {
         let change = Change::begin(&pool, caller).await.unwrap();
-        let change = change.allow(permission, Target::product(&product)).await;
+        let change = change.authorize(action, Resource::product(&product)).await;
         change.unwrap().record(moved(1)).save().await.unwrap();
         assert_eq!(newest(&pool).await, saved);
     }

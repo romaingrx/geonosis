@@ -1,8 +1,8 @@
 use kernel::{
+    authorization::{Action, Denied, Resource},
     issues::{IssueState, Title},
     products::ProductName,
     reasons::Reason,
-    rights::{Denied, Permission},
     steps::{self, Blame},
 };
 use sqlx::PgConnection;
@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::{Entry, Target, changed},
+    history::{Entry, changed},
     numbers::IssueNumber,
     pages::Slice,
     products::Product,
@@ -72,7 +72,7 @@ impl Issues {
     ) -> Result<Issue, IssueError> {
         let change = self.0.begin().await?;
         let mut change = change
-            .allow(Permission::WriteIssue, Target::product(product))
+            .authorize(Action::WriteIssue, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
@@ -97,10 +97,7 @@ impl Issues {
             .await?
             .ok_or(DropError::NotFound(number))?;
         let mut change = change
-            .allow(
-                Permission::DropIssue,
-                Target::issue(&product.name, saved.id),
-            )
+            .authorize(Action::DropIssue, Resource::issue(&product.name, saved.id))
             .await
             .map_err(|error| error.or_hidden(DropError::NotFound(number)))?;
         if !steps::can_be_dropped(&saved.issue) {

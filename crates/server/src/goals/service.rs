@@ -1,11 +1,11 @@
 use kernel::{
+    authorization::{Action, Denied, Resource},
     products::ProductName,
-    rights::{Denied, Permission},
 };
 use thiserror::Error;
 
 use super::{EditNumber, Goal, InvalidRevision, Words, store};
-use crate::{context::Context, history::Target, numbers::GoalNumber};
+use crate::{context::Context, numbers::GoalNumber};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -42,7 +42,7 @@ impl Goals {
 
         let change = self.0.begin().await?;
         let mut change = change
-            .allow(Permission::WriteGoal, Target::product(product))
+            .authorize(Action::WriteGoal, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
@@ -69,10 +69,10 @@ impl Goals {
             .await?
             .ok_or(GoalError::NotFound(number))?;
         let mut change = change
-            .allow(Permission::WriteGoal, Target::product(&old.product))
+            .authorize(Action::WriteGoal, Resource::product(&old.product))
             .await
             .map_err(|error| error.or_hidden(GoalError::NotFound(number)))?;
-        let may_reword = change.require(Permission::RewordGoal).is_ok();
+        let may_reword = change.require(Action::RewordGoal).is_ok();
         if read != old.edit {
             return Err(GoalError::Outdated);
         }

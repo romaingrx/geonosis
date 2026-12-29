@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select exists(\n            select from run\n            where id = $1 and status <> 'ended' and expires_at > now()\n                and level_on(person_id, product) is not null\n        ) as \"is_at_work!\"",
+  "query": "select exists(\n            select from run\n            where id = $1 and status <> 'ended' and expires_at > now()\n                and role_in(person_id, product) is not null\n        ) as \"is_at_work!\"",
   "describe": {
     "columns": [
       {
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "55ba39d7f81a875a082dd46e3348c02f5c715699cea40ed53d2d12daebba0080"
+  "hash": "34a09b3caf659661fa9debc2f68430e92cd88d914705a8193fe7a4a823f28df8"
 }

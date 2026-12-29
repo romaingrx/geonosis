@@ -57,9 +57,9 @@ async fn create_issue(
   What one route needs next is another extractor.
 - Without a request, such as in a test, `Context::new(pool, caller).into()` gives the
   same service. Core is no caller: only `steps::take` begins its change with
-  `Change::by_core`, which asks for no right. It shares the functions below the services.
-- A service reads as a list of steps: `begin`, lock, `allow`, decide, write,
-  record, save. Give no other answer about the saved state before `allow`, or it shows
+  `Change::by_core`, which needs no role. It shares the functions below the services.
+- A service reads as a list of steps: `begin`, lock, `authorize`, decide, write,
+  record, save. Give no other answer about the saved state before `authorize`, or it shows
   that something hidden exists. Parsing, wording, facts and longer rules have their own places.
 - Parse at the edge into a type with a private field, such as `Title::parse`. A
   service takes only such types. What needs the saved state to be judged, such as a

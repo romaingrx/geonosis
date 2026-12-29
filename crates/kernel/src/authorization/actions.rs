@@ -1,0 +1,45 @@
+use crate::ids::PersonId;
+
+/// What someone wants to do, with the people whose own thing it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Action {
+    WriteGoal,
+    /// Changes the words of a criterion that keeps its approval.
+    RewordGoal,
+    WriteIssue,
+    DropIssue,
+    PauseProduct,
+    ResumeProduct,
+    ClaimIssue,
+    RenewClaim,
+    ReleaseClaim {
+        holder: Option<PersonId>,
+        issue_owner: PersonId,
+    },
+    HandInRun,
+    AnswerDecision {
+        /// None when the question is for everybody.
+        asked: Option<PersonId>,
+    },
+}
+
+impl Action {
+    pub(super) fn is_own(self, person: PersonId) -> bool {
+        match self {
+            Self::ReleaseClaim {
+                holder,
+                issue_owner,
+            } => holder == Some(person) || issue_owner == person,
+            Self::AnswerDecision { asked } => asked.is_none_or(|asked| asked == person),
+            Self::WriteGoal
+            | Self::RewordGoal
+            | Self::WriteIssue
+            | Self::DropIssue
+            | Self::PauseProduct
+            | Self::ResumeProduct
+            | Self::ClaimIssue
+            | Self::RenewClaim
+            | Self::HandInRun => false,
+        }
+    }
+}

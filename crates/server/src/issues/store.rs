@@ -57,7 +57,7 @@ pub(super) async fn find(
         from issue
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
-        where issue.number = $1 and level_on($2, issue.product) is not null"#,
+        where issue.number = $1 and role_in($2, issue.product) is not null"#,
         number.get(),
         reader.person().uuid(),
     )
@@ -81,7 +81,7 @@ pub(super) async fn list(
         join person on person.id = issue.owner_id
         left join goal on goal.id = goal_id
         where ($1::integer is null or issue.number < $1)
-            and level_on($3, issue.product) is not null
+            and role_in($3, issue.product) is not null
         order by issue.number desc
         limit $2"#,
         slice.after.map(IssueNumber::get),

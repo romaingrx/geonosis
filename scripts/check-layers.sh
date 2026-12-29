@@ -50,7 +50,7 @@ refuse "$sql" 'SQL lives in store.rs.' "${services[@]}" "${routes[@]}" "${plain[
 refuse "$http" 'Only routes and the files for all subjects know HTTP.' "${services[@]}" "${stores[@]}" "${plain[@]}" context.rs
 refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().' "${services[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./history.rs)
-refuse 'by_core' 'Only the steps of core need no right. Ask with allow().' "${others[@]}"
+refuse 'by_core' 'Only the steps of core need no role. Ask with authorize().' "${others[@]}"
 refuse 'impl Fact for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
 # The gateway only asks whether a run is at work, and has no service.
