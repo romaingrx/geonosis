@@ -14,5 +14,6 @@ export {
 } from "./field-changes";
 export { modKey, openCommandPalette } from "./keyboard";
 export { resetToInitialState, resetUiModuleStores } from "./module-stores";
+export { renderSuspending } from "./render-suspending";
 export { resetRenderingScheduler } from "./rendering-scheduler";
 export { containing, paragraphTexts } from "./text";
