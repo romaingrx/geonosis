@@ -1,0 +1,307 @@
+import { operations } from "@geonosis/api/contract";
+import { handleGetIssue, handleGetIssueHistory } from "@geonosis/api/msw";
+import { setupMswServer } from "@geonosis/api/testing/node";
+import type { IssueEvent, IssuePlan } from "@geonosis/logic/issues";
+import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { openApp } from "../open-app";
+
+const server = setupMswServer({ operations });
+
+type Change = IssueEvent["change"];
+
+const ADA = { kind: "person", name: "ada" } as const;
+const CORE = { kind: "app", name: "Geonosis", person: null } as const;
+const FACTORY = { kind: "app", name: "Factory", person: "ada" } as const;
+
+const RUN = "01a2c1ba-0000-7000-8000-000000000001";
+const DECISION = "01a2c1ba-0000-7000-8000-000000000002";
+
+const PLAN: IssuePlan = {
+	goal: 1,
+	covers: [{ kind: "criterion", id: "folds", revision: 1 }],
+	repos: ["ada/poggle"],
+	map_change: [],
+	blocked_by: [],
+};
+
+let count = 0;
+
+function event(change: Change, by: IssueEvent["by"] = CORE): IssueEvent {
+	count += 1;
+	const id = `01a2c1ba-0000-7000-8000-1${String(count).padStart(11, "0")}`;
+	return { id, at: "2026-12-29T10:00:00Z", by, change };
+}
+
+function answer(...items: IssueEvent[]) {
+	return handleGetIssueHistory({ body: { items, next: null } });
+}
+
+const failure = () =>
+	handleGetIssueHistory(() =>
+		HttpResponse.json(
+			{ code: "internal", message: "the server failed" },
+			{ status: 500 },
+		),
+	);
+
+async function openHistory() {
+	const app = openApp("/issues/7");
+	await screen.findByRole("heading", { name: "Draw the map" });
+	return app;
+}
+
+async function findLines() {
+	const history = await screen.findByRole("list", { name: "History" });
+	return within(history).getAllByRole("listitem");
+}
+
+async function findLine() {
+	const [line] = await findLines();
+	return line;
+}
+
+beforeEach(() => {
+	server.use(
+		handleGetIssue({
+			body: {
+				number: 7,
+				product: "poggle",
+				title: "Draw the map",
+				state: "build",
+				owner: "ada",
+				goal: null,
+			},
+		}),
+	);
+});
+
+const asked = {
+	kind: "asked",
+	decision: DECISION,
+	question: "Which color?",
+} as const;
+const answered = {
+	kind: "answered",
+	decision: DECISION,
+	question: "Which color?",
+	reason: "Because",
+} as const;
+
+const LINES: ReadonlyArray<[string, IssueEvent]> = [
+	["ada created the issue", event({ kind: "created" }, ADA)],
+	[
+		"Geonosis moved the issue: Plan → Build",
+		event({ kind: "advanced", from: "plan", to: "build" }),
+	],
+	[
+		"Geonosis sent the issue back: Build → Plan",
+		event({ kind: "went_back", from: "build", to: "plan", failed: false }),
+	],
+	[
+		"Geonosis sent the issue back after a failure: Prove → Build",
+		event({ kind: "went_back", from: "prove", to: "build", failed: true }),
+	],
+	[
+		"ada closed the issue without a change: Plan → Closed",
+		event({ kind: "dropped", from: "plan", reason: "Because" }, ADA),
+	],
+	[
+		"Factory for ada made the same plan again",
+		event({ kind: "planned", from: PLAN, to: PLAN }, FACTORY),
+	],
+	[
+		"Factory for ada made an empty plan",
+		event(
+			{
+				kind: "planned",
+				from: null,
+				to: { ...PLAN, goal: null, covers: [], repos: [] },
+			},
+			FACTORY,
+		),
+	],
+	[
+		"Geonosis asked for Build",
+		event({ kind: "run_asked", run: RUN, job: "build" }),
+	],
+	[
+		"Geonosis started Build",
+		event({ kind: "run_started", run: RUN, job: "build" }),
+	],
+	[
+		"Factory for ada ended Build: Passed",
+		event(
+			{
+				kind: "run_ended",
+				run: RUN,
+				job: "build",
+				outcome: "passed",
+				cause: null,
+			},
+			FACTORY,
+		),
+	],
+	[
+		"Geonosis ended Build: Broken, its pod is gone",
+		event({
+			kind: "run_ended",
+			run: RUN,
+			job: "build",
+			outcome: "broken",
+			cause: "lost",
+		}),
+	],
+	[
+		"Geonosis asked ada to approve the merge",
+		event({ ...asked, topic: "merge", person: "ada" }),
+	],
+	[
+		"Geonosis asked ada: Which color?",
+		event({ ...asked, topic: "question", person: "ada" }),
+	],
+	[
+		"Geonosis asked: Which color?",
+		event({ ...asked, topic: "question", person: null }),
+	],
+	[
+		"ada approved the merge",
+		event({ ...answered, topic: "merge", option: "yes" }, ADA),
+	],
+	[
+		"ada refused the merge",
+		event({ ...answered, topic: "merge", option: "no" }, ADA),
+	],
+	[
+		"ada answered violet: Which color?",
+		event({ ...answered, topic: "question", option: "violet" }, ADA),
+	],
+];
+
+describe("the history of an issue", () => {
+	it.each(LINES)("says: %s", async (sentence, line) => {
+		server.use(answer(line));
+		await openHistory();
+		expect(await findLine()).toHaveTextContent(sentence);
+	});
+
+	it("shows the end of a run before and after it moved", async () => {
+		server.use(
+			answer(
+				event({
+					kind: "run_renewed",
+					run: RUN,
+					job: "build",
+					from: "2026-12-30T10:00:00Z",
+					to: "2026-12-31T10:00:00Z",
+				}),
+			),
+		);
+		await openHistory();
+		expect(await findLine()).toHaveTextContent(
+			/moved the end of Build: Dec 30, 2026.* → Dec 31, 2026/,
+		);
+	});
+
+	it("opens a plan on what it says, and a later one on what is new", async () => {
+		const later: IssuePlan = {
+			...PLAN,
+			covers: [{ kind: "criterion", id: "folds", revision: 2 }],
+			map_change: [
+				{ kind: "promise_changed", promise: "starts-fast", text: null },
+				{ kind: "link_added", from: "compiler", to: "folder" },
+			],
+			blocked_by: [3, 2],
+		};
+		server.use(
+			answer(
+				event(
+					{ kind: "planned", from: { ...PLAN, blocked_by: [2, 3] }, to: later },
+					FACTORY,
+				),
+				event({ kind: "planned", from: null, to: PLAN }, FACTORY),
+			),
+		);
+		const { container } = await openHistory();
+		const [changed, made] = await findLines();
+		await userEvent.click(
+			await screen.findByRole("button", { name: /changed the plan/ }),
+		);
+		expect(changed).toHaveTextContent("folds v1 → folds v2");
+		expect(changed).toHaveTextContent(
+			"None → + compiler uses folder, − starts-fast",
+		);
+		expect(changed).not.toHaveTextContent("ada/poggle");
+		expect(changed).not.toHaveTextContent("#2");
+		await userEvent.click(
+			screen.getByRole("button", { name: /made the plan/ }),
+		);
+		expect(made).toHaveTextContent("Goal#1");
+		expect(made).toHaveTextContent("Reposada/poggle");
+		await expectNoAxeViolations(container);
+	});
+
+	it("shows the steps of one run as one line that opens", async () => {
+		server.use(
+			answer(
+				event({
+					kind: "run_ended",
+					run: RUN,
+					job: "build",
+					outcome: "passed",
+					cause: null,
+				}),
+				event({ kind: "run_started", run: RUN, job: "build" }),
+				event({ kind: "created" }, ADA),
+				event({ kind: "run_asked", run: RUN, job: "build" }),
+			),
+		);
+		await openHistory();
+		const run = await screen.findByRole("button", { name: /ended Build/ });
+		expect(await findLines()).toHaveLength(2);
+		expect(screen.queryByText(/started/)).toBeNull();
+		await userEvent.click(run);
+		expect(screen.getByText(/started/)).toBeVisible();
+		expect(screen.getByText(/asked for/)).toBeVisible();
+	});
+
+	it("loads older events, and keeps the others when that fails", async () => {
+		const newest = event({ kind: "advanced", from: "plan", to: "build" });
+		server.use(handleGetIssueHistory({ body: { items: [newest], next: "5" } }));
+		await openHistory();
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(failure());
+		await userEvent.click(more);
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		expect(screen.getByText(/moved the issue/)).toBeVisible();
+
+		const cursors: unknown[] = [];
+		server.use(
+			handleGetIssueHistory(({ request }) => {
+				cursors.push(new URL(request.url).searchParams.get("cursor"));
+				return HttpResponse.json({
+					items: [event({ kind: "created" }, ADA)],
+					next: null,
+				});
+			}),
+		);
+		await userEvent.click(retry);
+		expect(await screen.findByText(/created the issue/)).toBeVisible();
+		expect(cursors).toEqual(["5"]);
+		expect(screen.getByText(/moved the issue/)).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+	});
+
+	it("fails without the rest of the page, and loads again", async () => {
+		server.use(failure());
+		await openHistory();
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		expect(screen.getByRole("heading", { name: "Draw the map" })).toBeVisible();
+		server.use(answer(event({ kind: "created" }, ADA)));
+		await userEvent.click(retry);
+		expect(await screen.findByText(/created the issue/)).toBeVisible();
+	});
+});

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
+    issues::IssuePlan,
     maps,
     runs::{self as wire, HandIn, RunResult, WrittenCheck},
 };
@@ -16,11 +17,7 @@ use kernel::{
 use thiserror::Error;
 
 use super::HandInError;
-use crate::{
-    issues::Plan,
-    numbers::{GoalNumber, IssueNumber},
-    wire::{InvalidCommits, commits, covered},
-};
+use crate::wire::{InvalidCommits, commits, covered};
 
 /// What a run hands in, with details that can be true.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,7 +89,7 @@ pub(super) struct Written {
 }
 
 /// None for every other kind of result.
-pub(super) fn plan(result: &RunResult) -> Option<Plan<'_>> {
+pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     if let RunResult::Planned {
         goal,
         covers,
@@ -101,12 +98,12 @@ pub(super) fn plan(result: &RunResult) -> Option<Plan<'_>> {
         blocked_by,
     } = result
     {
-        Some(Plan {
-            goal: goal.map(GoalNumber::new),
-            covers,
-            repos,
-            map_change,
-            blocked_by: blocked_by.iter().copied().map(IssueNumber::new).collect(),
+        Some(IssuePlan {
+            goal: *goal,
+            covers: covers.clone(),
+            repos: repos.clone(),
+            map_change: map_change.clone(),
+            blocked_by: blocked_by.clone(),
         })
     } else {
         None

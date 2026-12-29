@@ -1,4 +1,6 @@
-use api::runs::RunResult;
+use std::collections::BTreeMap;
+
+use api::{issues::IssuePlan, runs::RunResult};
 use kernel::{
     commits::CommitHash,
     ids::{AppId, IssueId, PersonId, RunId},
@@ -8,13 +10,14 @@ use kernel::{
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 use time::OffsetDateTime;
+use uuid::Uuid;
 
 use super::{
     columns::{
         CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
         Row, StatusColumn,
     },
-    results::{HandedIn, Written},
+    results::{HandedIn, Written, plan},
 };
 use crate::{
     columns::{CommitColumn, RepoColumn},
@@ -91,6 +94,24 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
     .into_iter()
     .map(Run::try_from)
     .collect()
+}
+
+/// What each run that planned this issue handed in.
+pub(crate) async fn plans_of_issue(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<BTreeMap<Uuid, IssuePlan>> {
+    let rows = sqlx::query!(
+        r#"select id, report as "report!: Json<RunResult>" from run
+        where issue_id = $1 and job = 'plan' and outcome = 'passed' and report is not null"#,
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| Some((row.id, plan(&row.report.0)?)))
+        .collect())
 }
 
 /// Locks the issue before its run, as everything that writes both does. None when the

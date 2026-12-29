@@ -50,6 +50,19 @@ pub enum DecisionSubject {
     Trust,
 }
 
+/// The kind of a [`DecisionSubject`].
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Topic {
+    Goal,
+    MapChange,
+    Merge,
+    Access,
+    Question,
+    Pause,
+    Trust,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DecisionState {

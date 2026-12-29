@@ -9,7 +9,7 @@ use sqlx::{PgConnection, PgExecutor};
 use thiserror::Error;
 
 use super::{
-    Answered, Asked, Choice, NewAnswer,
+    Choice, DecisionFact, NewAnswer,
     answers::Answers,
     questions::NewQuestion,
     store::{self, SubjectColumn},
@@ -75,7 +75,10 @@ impl Decisions {
         if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
             issues::forget_failures(db, issue).await?;
         }
-        let answered = Answered::entry(&asked.product, asked.subject, decision)?;
+        let answered = DecisionFact::Answered {
+            subject: asked.subject.into(),
+        };
+        let answered = Entry::new(&asked.product, decision, &answered)?;
         change.record(answered).save().await?;
         Ok(())
     }
@@ -123,7 +126,10 @@ impl Decisions {
             .await?
             .ok_or(DecisionError::Outdated)?;
         changed(store::answer(db, decision, person, choice, reason).await?)?;
-        let answered = Answered::entry(product, question.about.subject(), decision)?;
+        let answered = DecisionFact::Answered {
+            subject: question.about.subject().into(),
+        };
+        let answered = Entry::new(product, decision, &answered)?;
         change.record(answered).save().await?;
         Ok(())
     }
@@ -151,7 +157,10 @@ pub(crate) async fn ask(
     let mut entries = Vec::new();
     for person in people {
         if let Some(decision) = store::insert(&mut *db, &new, person).await? {
-            entries.push(Asked::entry(&new, decision)?);
+            let asked = DecisionFact::Asked {
+                subject: new.about.subject().into(),
+            };
+            entries.push(Entry::new(new.product, decision, &asked)?);
         }
     }
     Ok(entries)

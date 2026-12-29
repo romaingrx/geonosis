@@ -1,5 +1,9 @@
 import { operations } from "@geonosis/api/contract";
-import { handleGetIssue, handleListIssues } from "@geonosis/api/msw";
+import {
+	handleGetIssue,
+	handleGetIssueHistory,
+	handleListIssues,
+} from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { Issue } from "@geonosis/logic/issues";
@@ -46,6 +50,7 @@ afterEach(() => {
 beforeEach(() => {
 	server.use(
 		handleListIssues({ body: { items: ISSUES, next: null } }),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleGetIssue(({ params }) =>
 			HttpResponse.json(issue(Number(params.number))),
 		),

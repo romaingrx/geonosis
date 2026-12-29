@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueErrors, GetIssueResponses, ListIssuesErrors, ListIssuesResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, ListIssuesErrors, ListIssuesResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -121,6 +121,37 @@ export function handleGetIssue(response?: HandleGetIssueResponse | HttpResponseR
     }, options);
 }
 
+export type HandleGetIssueHistoryResponse = {
+    body: GetIssueHistoryResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/issues/{number}/history` operation.
+ */
+export function handleGetIssueHistory(response?: HandleGetIssueHistoryResponse | HttpResponseResolver<{
+    number: string;
+}, never, GetIssueHistoryResponses[200] | GetIssueHistoryErrors[400] | GetIssueHistoryErrors[404] | GetIssueHistoryErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        number: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/issues/:number/history`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `POST /api/gateway/run` operation.
@@ -138,6 +169,10 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/issues/{number}` operation.
      */
     getIssue: typeof handleGetIssue;
+    /**
+     * Handler for the `GET /api/issues/{number}/history` operation.
+     */
+    getIssueHistory: typeof handleGetIssueHistory;
 };
 
 export type CreateMswHandlersResult = {
@@ -158,7 +193,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         allowModelCall: wrap(handleAllowModelCall),
         listIssues: wrap(handleListIssues),
         createIssue: wrap(handleCreateIssue),
-        getIssue: wrap(handleGetIssue)
+        getIssue: wrap(handleGetIssue),
+        getIssueHistory: wrap(handleGetIssueHistory)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -170,6 +206,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),
             invoke(pick.getIssue, overrides.getIssue),
             invoke(pick.listIssues, overrides.listIssues),

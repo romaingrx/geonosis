@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select dropped_because from issue where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "dropped_because",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "dropped_because"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c74ba1588180bbbfd6ad16ac28365ad18be6300eec8fa8553756f1002a73ef6d"
+}

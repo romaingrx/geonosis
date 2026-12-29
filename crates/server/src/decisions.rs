@@ -7,16 +7,16 @@ mod store;
 
 use std::fmt;
 
-use kernel::{approvals::Version, ids::DecisionId, products::ProductName, reasons::Reason};
+use api::decisions::Topic;
+use kernel::{approvals::Version, ids::DecisionId, reasons::Reason};
 use serde::{Deserialize, Serialize};
 
 pub use self::service::{DecisionError, Decisions};
-use self::{questions::NewQuestion, store::SubjectColumn};
 pub(crate) use self::{
     service::{answers, ask},
-    store::is_paused,
+    store::{Words, is_paused, of_issue},
 };
-use crate::history::{Entry, Fact, Subject};
+use crate::{history::Subject, keys::Key as _};
 
 /// One of the options of a question.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
@@ -54,47 +54,28 @@ impl Choice {
     }
 }
 
-impl Asked {
-    fn entry(new: &NewQuestion<'_>, decision: DecisionId) -> sqlx::Result<Entry> {
-        let asked = Self {
-            subject: new.about.subject(),
-        };
-        Entry::new(new.product, Subject::Decision(decision), &asked)
-    }
-}
-
-impl Answered {
-    fn entry(
-        product: &ProductName,
-        subject: SubjectColumn,
-        decision: DecisionId,
-    ) -> sqlx::Result<Entry> {
-        Entry::new(product, Subject::Decision(decision), &Self { subject })
-    }
-}
-
 impl fmt::Display for Choice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-#[derive(Serialize)]
-struct Asked {
-    subject: SubjectColumn,
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+pub enum DecisionFact {
+    #[serde(rename = "decision.asked")]
+    Asked { subject: Topic },
+    #[serde(rename = "decision.answered")]
+    Answered { subject: Topic },
 }
 
-impl Fact for Asked {
-    const NAME: &'static str = "decision.asked";
+impl Subject for DecisionId {
+    type Fact = DecisionFact;
+
+    const KIND: &'static str = "decision";
     const VERSION: i32 = 1;
-}
 
-#[derive(Serialize)]
-struct Answered {
-    subject: SubjectColumn,
-}
-
-impl Fact for Answered {
-    const NAME: &'static str = "decision.answered";
-    const VERSION: i32 = 1;
+    fn id(self) -> String {
+        self.uuid().to_string()
+    }
 }
