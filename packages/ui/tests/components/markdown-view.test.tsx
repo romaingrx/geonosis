@@ -185,13 +185,17 @@ describe("MarkdownContent", () => {
 	});
 });
 
+/** The view as the first page load has it, without the code of its layout. */
+const firstLoad = it.extend("View", async () => {
+	vi.resetModules();
+	const { MarkdownView: View } =
+		await import("@geonosis/ui/components/markdown");
+	return View;
+});
+
 describe("MarkdownView", () => {
-	it("shows the words first, then the layout of the text", async () => {
-		// Another test may have loaded the layout already.
-		vi.resetModules();
-		const { MarkdownView: Fresh } =
-			await import("@geonosis/ui/components/markdown");
-		render(<Fresh source={"# Title\n\nSome **bold** text"} />);
+	firstLoad("shows the words, then their layout", async ({ View }) => {
+		render(<View source={"# Title\n\nSome **bold** text"} />);
 
 		expect(screen.getByText("Title Some bold text")).toBeInTheDocument();
 		expect(
