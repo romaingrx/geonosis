@@ -124,9 +124,14 @@ impl Checkout {
         let mut by_bytes = command(&self.folder, &status);
         by_bytes.env("GIT_ATTR_SOURCE", EMPTY_TREE);
         let changed_by_bytes = output(by_bytes, &status).await?;
+        // A line is two letters, a space and the path, and the letters can differ here.
         let left: Vec<&str> = changed
             .lines()
-            .filter(|line| changed_by_bytes.lines().any(|other| other == *line))
+            .filter(|line| {
+                changed_by_bytes
+                    .lines()
+                    .any(|other| other.get(3..) == line.get(3..))
+            })
             .collect();
         if !left.is_empty() {
             return Ok(Err(Unfinished::NotCommitted(left.join("\n"))));

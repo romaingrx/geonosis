@@ -138,18 +138,19 @@ async fn a_replaced_commit_does_not_hide_another_history() {
     assert_failed(&world, &script, "does not contain").await;
 }
 
-/// git always calls `a.bat` changed there, because the commit does not follow its own
-/// `.gitattributes`.
-async fn world_with_a_changed_file(name: &str) -> World {
+/// The base holds `a.bat` with these attributes and bytes.
+async fn world_with_a_bat(name: &str, attributes: &str, bytes: &str) -> World {
     let world = World::new(name).await;
     let base = shell(
         &world.path("core/ada/poggle"),
-        r"attributes=$(echo '*.bat text' | git hash-object -w --stdin)
-        bat=$(printf 'echo\r\n' | git hash-object -w --stdin)
-        tree=$(printf '100644 blob %s\t.gitattributes\n100644 blob %s\ta.bat\n' $attributes $bat | git mktree)
-        commit=$(git -c user.name=Ada -c user.email=ada@example.com commit-tree -m bat $tree)
-        git update-ref refs/heads/main $commit
-        echo $commit",
+        &format!(
+            r"attributes=$(echo '*.bat {attributes}' | git hash-object -w --stdin)
+            bat=$(printf '{bytes}' | git hash-object -w --stdin)
+            tree=$(printf '100644 blob %s\t.gitattributes\n100644 blob %s\ta.bat\n' $attributes $bat | git mktree)
+            commit=$(git -c user.name=Ada -c user.email=ada@example.com commit-tree -m bat $tree)
+            git update-ref refs/heads/main $commit
+            echo $commit"
+        ),
     );
     world.assign(|assignment| {
         for code in &mut assignment.code {
@@ -159,21 +160,33 @@ async fn world_with_a_changed_file(name: &str) -> World {
     world
 }
 
+/// git always calls `a.bat` changed there.
+async fn world_against_its_attributes(name: &str) -> World {
+    world_with_a_bat(name, "text", r"echo\r\n").await
+}
+
 const COMMIT_BESIDE_IT: &str = "touch a.bat; test -n \"$(git status --porcelain)\"
     echo 5 > folded; git add folded; git commit --quiet --message folded";
 
 #[tokio::test]
 async fn a_file_that_the_agent_did_not_change_does_not_count() {
-    let world = world_with_a_changed_file("not_changed").await;
+    let world = world_against_its_attributes("not_changed").await;
     let handed_in = run(&world, COMMIT_BESIDE_IT).await;
     assert!(matches!(handed_in.result, RunResult::Built { .. }));
 }
 
 #[tokio::test]
 async fn a_file_that_the_agent_changed_too_counts() {
-    let world = world_with_a_changed_file("changed_too").await;
+    let world = world_against_its_attributes("changed_too").await;
     let script = format!("{COMMIT_BESIDE_IT}; echo >> a.bat");
     assert_failed(&world, &script, " M a.bat").await;
+}
+
+#[tokio::test]
+async fn a_file_that_is_staged_and_not_committed_counts() {
+    let world = world_with_a_bat("staged", "text eol=crlf", r"echo\n").await;
+    let script = format!("{COMMIT}; printf 'exit\\r\\n' > a.bat; git add a.bat");
+    assert_failed(&world, &script, "M  a.bat").await;
 }
 
 #[tokio::test]
