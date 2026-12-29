@@ -206,6 +206,14 @@ msgstr "Actions"
 msgid "Actions for {label}"
 msgstr "Actions pour {label}"
 
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Add a column to the right"
+msgstr "Ajouter une colonne à droite"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Add a row below"
+msgstr "Ajouter une ligne en dessous"
+
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 msgid "after"
 msgstr "après"
@@ -232,11 +240,11 @@ msgstr "avant"
 msgid "between"
 msgstr "entre"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Block quote"
 msgstr "Citation"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Bold"
 msgstr "Gras"
 
@@ -254,7 +262,7 @@ msgstr "Interrompu"
 msgid "Build"
 msgstr "Construire"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Bulleted list"
 msgstr "Liste à puces"
 
@@ -274,6 +282,10 @@ msgstr "Vérifiez votre connexion, puis réessayez."
 #: ../logic/src/errors/display.ts
 msgid "Check your input."
 msgstr "Vérifiez votre saisie."
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Checklist"
+msgstr "Liste de tâches"
 
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
@@ -320,6 +332,10 @@ msgstr "Fermer"
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Closed"
 msgstr "Fermé"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Code block"
+msgstr "Bloc de code"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Combine"
@@ -400,6 +416,18 @@ msgstr "jj"
 msgid "Default"
 msgstr "Par défaut"
 
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the column"
+msgstr "Supprimer la colonne"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the row"
+msgstr "Supprimer la ligne"
+
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Delete the table"
+msgstr "Supprimer le tableau"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Descending"
@@ -417,6 +445,10 @@ msgstr "Abandonner les modifications ?"
 msgid "Displays the mobile sidebar."
 msgstr "Affiche la barre latérale mobile."
 
+#: ../ui/src/components/format-menu/formats.ts
+msgid "Divider"
+msgstr "Séparateur"
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Télécharger"
@@ -428,6 +460,10 @@ msgstr "Glissez ou cliquez pour afficher"
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag to resize, click to collapse"
 msgstr "Glissez pour redimensionner, cliquez pour masquer"
+
+#: ../ui/src/components/format-menu/link-menu.tsx
+msgid "Edit the link"
+msgstr "Modifier le lien"
 
 #: ../ui/src/components/date-picker/day-panel.tsx
 msgid "Enter a date as {pattern}."
@@ -502,6 +538,10 @@ msgstr "Trouver une vue…"
 msgid "Focus"
 msgstr "Saisie"
 
+#: ../ui/src/components/format-menu/format-menu.tsx
+msgid "Format"
+msgstr "Mise en forme"
+
 #: ../ui/src/commands/groups.ts
 msgid "General"
 msgstr "Général"
@@ -518,15 +558,15 @@ msgstr "Objectif"
 msgid "Group by"
 msgstr "Regrouper par"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 1"
 msgstr "Titre 1"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 2"
 msgstr "Titre 2"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Heading 3"
 msgstr "Titre 3"
 
@@ -550,9 +590,13 @@ msgstr "Masquer la colonne"
 msgid "History"
 msgstr "Historique"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Inline code"
 msgstr "Code en ligne"
+
+#: ../ui/src/components/format-menu/slash-menu.tsx
+msgid "Insert a block"
+msgstr "Insérer un bloc"
 
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
@@ -578,7 +622,7 @@ msgstr "trop de temps écoulé"
 msgid "it was refused"
 msgstr "demande refusée"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Italic"
 msgstr "Italique"
 
@@ -625,6 +669,19 @@ msgstr "À gauche"
 #: ../ui/src/components/theme/theme.ts
 msgid "Light"
 msgstr "Clair"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "line rule"
+msgstr "ligne trait"
+
+#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/link-menu.tsx
+msgid "Link"
+msgstr "Lien"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Link address"
+msgstr "Adresse du lien"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "List"
@@ -780,6 +837,10 @@ msgstr "Aucune vue ne correspond."
 msgid "None"
 msgstr "Aucun"
 
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Not a web address"
+msgstr "Pas une adresse web"
+
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
 msgstr "Non enregistré"
@@ -796,7 +857,7 @@ msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 msgid "Number"
 msgstr "Numéro"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Numbered list"
 msgstr "Liste numérotée"
 
@@ -841,6 +902,10 @@ msgstr "Page introuvable"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Passed"
 msgstr "Réussi"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Paste or type a link"
+msgstr "Collez ou saisissez un lien"
 
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Pick"
@@ -899,6 +964,10 @@ msgstr "Fiches"
 msgid "Reload the page to open this view."
 msgstr "Rechargez la page pour ouvrir cette vue."
 
+#: ../ui/src/components/format-menu/link-menu.tsx
+msgid "Remove the link"
+msgstr "Retirer le lien"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"
 msgstr "Dépôts"
@@ -929,6 +998,10 @@ msgstr "Lignes par page"
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
 msgstr "Enregistrer"
+
+#: ../ui/src/components/format-menu/link-form.tsx
+msgid "Save the link"
+msgstr "Enregistrer le lien"
 
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save to this view"
@@ -1062,7 +1135,7 @@ msgstr "Étape ignorée"
 msgid "Stopped"
 msgstr "Arrêté"
 
-#: ../ui/src/components/format-menu/format-menu.tsx
+#: ../ui/src/components/format-menu/formats.ts
 msgid "Strikethrough"
 msgstr "Barré"
 
@@ -1077,6 +1150,11 @@ msgstr "Passer en ordre décroissant"
 #: ../ui/src/components/theme/theme.ts
 msgid "System"
 msgstr "Système"
+
+#: ../ui/src/components/format-menu/formats.ts
+#: ../ui/src/components/format-menu/table-menu.tsx
+msgid "Table"
+msgstr "Tableau"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the access"
@@ -1122,9 +1200,17 @@ msgstr "Ce champ est obligatoire."
 msgid "Time"
 msgstr "Heure"
 
+#: ../ui/src/components/format-menu/formats.ts
+msgid "title"
+msgstr "titre"
+
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "Title"
 msgstr "Titre"
+
+#: ../ui/src/components/format-menu/formats.ts
+msgid "to-do task"
+msgstr "tâche à faire"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/components/sidebar/sidebar.tsx
@@ -1150,10 +1236,6 @@ msgstr "Essayer les vérifications"
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Type a command or search…"
 msgstr "Saisir une commande ou rechercher…"
-
-#: ../ui/src/components/format-menu/format-menu.tsx
-msgid "Underline"
-msgstr "Souligné"
 
 #: ../ui/src/forms/field-suggestions.tsx
 msgid "Undo"

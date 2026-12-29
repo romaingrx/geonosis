@@ -31,6 +31,7 @@ import {
 	splitTasks,
 	withoutCheckbox,
 } from "./marked";
+import { markdownTable } from "./table";
 import { tokenString } from "./token-string";
 
 /**
@@ -122,7 +123,7 @@ const SafeParagraph = Paragraph.extend({
 
 // Two trailing spaces break the line too, but a line of spaces alone is blank.
 const BackslashHardBreak = ShiftEnterHardBreak.extend({
-	renderMarkdown: () => "\\\n",
+	renderMarkdown: (node) => (node.attrs?.inline === true ? "<br>" : "\\\n"),
 });
 
 /** Replaces each hard break in the textblocks of a range with a space. */
@@ -415,6 +416,7 @@ export const markdownSchema: Extensions = [
 	MixedList,
 	MarkedTaskList,
 	SingleLineTaskItem.configure({ nested: true }),
+	...markdownTable,
 ];
 
 /** Each parser needs its own `Marked`: TipTap mutates its instance. */

@@ -4,7 +4,6 @@
 @import "@fontsource-variable/geist-mono/index.css";
 @import "./font-fallbacks.css";
 @import "./brand.css";
-@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* The width at which a `DetailBody` puts its properties in a sidebar. */
@@ -42,6 +41,7 @@
 @custom-variant covered-by-sheet (&[data-covered="sheet"]:not([data-starting-style], [data-ending-style]));
 @source "..";
 @import "./theme.css";
+@import "./markdown.css";
 
 @layer base {
 	* {
@@ -99,49 +99,6 @@
 	.lucide * {
 		vector-effect: non-scaling-stroke;
 	}
-
-	/*
-	 * Tiptap editor surface — see `components/markdown/markdown-editor.tsx`.
-	 * Strip the default contenteditable outline (focus signal is the
-	 * caret + placeholder; we deliberately don't add a ring) and wire
-	 * the placeholder pseudo-element supplied by
-	 * `@tiptap/extension-placeholder`.
-	 */
-	.ProseMirror {
-		outline: none;
-	}
-	.ProseMirror p.is-editor-empty:first-child::before {
-		content: attr(data-placeholder);
-		color: var(--muted-foreground);
-		float: left;
-		height: 0;
-		pointer-events: none;
-	}
-}
-
-/* Unlayered: the typography plugin's list styles are in the utilities layer. */
-:is(.ProseMirror, [data-slot="markdown-view"]) ul[data-type="taskList"] {
-	list-style: none;
-	padding-inline-start: 0;
-}
-:is(.ProseMirror, [data-slot="markdown-view"]) ul[data-type="taskList"] li {
-	display: flex;
-	align-items: baseline;
-	gap: calc(var(--spacing) * 2);
-	padding-inline-start: 0;
-}
-:is(.ProseMirror, [data-slot="markdown-view"])
-	ul[data-type="taskList"]
-	li
-	> div {
-	flex: 1;
-}
-:is(.ProseMirror, [data-slot="markdown-view"])
-	ul[data-type="taskList"]
-	li
-	> div
-	> p {
-	margin: 0;
 }
 
 /*

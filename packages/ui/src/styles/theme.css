@@ -83,6 +83,10 @@
 	--text-figure: var(--brand-size-figure);
 	--text-figure--line-height: var(--brand-leading-figure);
 	--text-figure--letter-spacing: var(--brand-tracking-figure);
+	--text-prose: var(--brand-size-prose);
+	--text-prose--line-height: var(--brand-leading-prose);
+	--text-prose-heading: var(--brand-size-prose-heading);
+	--text-prose-title: var(--brand-size-prose-title);
 	--font-weight-semibold: var(--brand-weight-strong);
 
 	--font-sans: var(--brand-font-sans);
@@ -145,26 +149,4 @@
 
 @utility opacity-disabled {
 	opacity: var(--brand-disabled-opacity);
-}
-
-/* Outside a layer, so it wins over the grays of the typography plugin. */
-.prose {
-	--tw-prose-body: var(--foreground);
-	--tw-prose-headings: var(--foreground);
-	--tw-prose-lead: var(--muted-foreground);
-	--tw-prose-links: var(--foreground);
-	--tw-prose-bold: var(--foreground);
-	--tw-prose-counters: var(--muted-foreground);
-	--tw-prose-bullets: var(--control);
-	--tw-prose-hr: var(--border);
-	--tw-prose-quotes: var(--foreground);
-	--tw-prose-quote-borders: var(--border);
-	--tw-prose-captions: var(--muted-foreground);
-	--tw-prose-kbd: var(--foreground);
-	--tw-prose-kbd-shadows: var(--border);
-	--tw-prose-code: var(--foreground);
-	--tw-prose-pre-code: var(--foreground);
-	--tw-prose-pre-bg: var(--well);
-	--tw-prose-th-borders: var(--border);
-	--tw-prose-td-borders: var(--divider);
 }
