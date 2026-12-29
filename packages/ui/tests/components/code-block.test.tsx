@@ -29,10 +29,14 @@ function renderLoaded(
 describe("CodeBlock", () => {
 	const code = 'const a = "b";\n\nlet c = 1;\n';
 
-	it("shows the text at once", () => {
-		expect(
-			renderToString(<CodeBlock code="const a" language="ts" />),
-		).toContain("const a");
+	it("shows the text at once", async () => {
+		// Another test may have loaded the language already.
+		vi.resetModules();
+		const { CodeBlock: Fresh } = await import("@geonosis/ui/components/code");
+
+		expect(renderToString(<Fresh code="const a" language="ts" />)).toContain(
+			"const a",
+		);
 	});
 
 	it("shows the same text in colors", async () => {
