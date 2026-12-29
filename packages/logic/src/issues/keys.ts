@@ -1,4 +1,6 @@
 export const issueKeys = {
 	list: () => ["issues", "list"] as const,
 	detail: (number: number) => ["issues", "detail", number] as const,
+	history: (number: number) =>
+		[...issueKeys.detail(number), "history"] as const,
 };

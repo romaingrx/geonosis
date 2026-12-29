@@ -3,6 +3,7 @@ pub mod checks;
 pub mod commits;
 pub mod decisions;
 pub mod errors;
+pub mod feed;
 pub mod goals;
 pub mod issues;
 pub mod maps;

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::products::ProductName;
+use crate::{changes::Covered, maps::MapDifference, products::ProductName, repos::RepoName};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -38,4 +38,20 @@ pub struct NewIssue {
     /// One line of text. Spaces around it are dropped.
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,
+}
+
+/// The details that a planner gave an issue.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IssuePlan {
+    /// The number of its goal. None for work that restores a promise.
+    #[schema(required)]
+    pub goal: Option<i32>,
+    pub covers: Vec<Covered>,
+    /// In the order in which they land.
+    pub repos: Vec<RepoName>,
+    /// Empty when the shape of the product stays the same.
+    pub map_change: Vec<MapDifference>,
+    /// The numbers of the issues that have to be closed first.
+    pub blocked_by: Vec<i32>,
 }

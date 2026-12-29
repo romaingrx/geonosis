@@ -6,31 +6,30 @@ mod results;
 mod service;
 mod store;
 
+use api::runs as wire;
 use kernel::{
     ids::{IssueId, RunId},
     runs::{Job, Moment, Outcome},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
+use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
-use self::{
-    columns::{CauseColumn, JobColumn, OutcomeColumn},
-    store::Extended,
-};
+use self::store::Extended;
 pub use self::{
     hand_in::{HandInError, Runs},
     results::{HandedIn, InvalidHandIn, InvalidResult},
 };
 pub(crate) use self::{
     service::{ask, end, renew, start},
-    store::{NewRun, landing_beside, lock, of_issue},
+    store::{NewRun, landing_beside, lock, of_issue, plans_of_issue},
 };
 pub use crate::wire::InvalidCommits;
 use crate::{
-    history::{Fact, FromTo},
+    history::{FromTo, Subject},
     keys::Key as _,
-    moments::rfc3339,
+    wire::{run_job, run_outcome},
 };
 
 /// Whether this run may still act: it has not ended and its time is not over. A run that
@@ -44,71 +43,57 @@ pub async fn is_current(db: impl PgExecutor<'_>, run: RunId, now: Moment) -> sql
     Ok(run.is_some_and(|run| run.is_open() && run.expires_at > now))
 }
 
-#[derive(Serialize)]
-struct Asked {
-    issue: Uuid,
-    job: JobColumn,
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+pub enum RunFact {
+    #[serde(rename = "run.asked")]
+    Asked { issue: Uuid, job: wire::Job },
+    #[serde(rename = "run.started")]
+    Started,
+    #[serde(rename = "run.ended")]
+    Ended {
+        outcome: wire::Outcome,
+        cause: Option<wire::Cause>,
+    },
+    #[serde(rename = "run.renewed")]
+    Renewed { expires_at: FromTo<Time> },
 }
 
-impl Asked {
-    fn new(issue: IssueId, job: &Job) -> Self {
-        Self {
+/// A time that the history keeps as text.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct Time(#[serde(with = "rfc3339")] pub(crate) OffsetDateTime);
+
+impl RunFact {
+    fn asked(issue: IssueId, job: &Job) -> Self {
+        Self::Asked {
             issue: issue.uuid(),
-            job: job.into(),
+            job: run_job(job),
         }
     }
-}
 
-impl Fact for Asked {
-    const NAME: &'static str = "run.asked";
-    const VERSION: i32 = 1;
-}
-
-#[derive(Serialize)]
-struct Started;
-
-impl Fact for Started {
-    const NAME: &'static str = "run.started";
-    const VERSION: i32 = 1;
-}
-
-#[derive(Serialize)]
-struct Ended {
-    outcome: OutcomeColumn,
-    cause: Option<CauseColumn>,
-}
-
-impl Ended {
-    fn new(outcome: &Outcome) -> Self {
-        Self {
-            outcome: outcome.into(),
-            cause: CauseColumn::of(outcome),
-        }
+    const fn ended(outcome: &Outcome) -> Self {
+        let (outcome, cause) = run_outcome(outcome);
+        Self::Ended { outcome, cause }
     }
-}
 
-impl Fact for Ended {
-    const NAME: &'static str = "run.ended";
-    const VERSION: i32 = 1;
-}
-
-#[derive(Serialize)]
-struct Renewed {
-    expires_at: FromTo<String>,
-}
-
-impl Renewed {
-    fn new(extension: &Extended) -> sqlx::Result<Self> {
-        Ok(Self {
+    const fn renewed(extension: &Extended) -> Self {
+        Self::Renewed {
             expires_at: FromTo {
-                from: rfc3339(extension.before)?,
-                to: rfc3339(extension.after)?,
+                from: Time(extension.before),
+                to: Time(extension.after),
             },
-        })
+        }
     }
 }
 
-impl Fact for Renewed {
-    const NAME: &'static str = "run.renewed";
+impl Subject for RunId {
+    type Fact = RunFact;
+
+    const KIND: &'static str = "run";
     const VERSION: i32 = 1;
+
+    fn id(self) -> String {
+        self.uuid().to_string()
+    }
 }

@@ -1,11 +1,12 @@
+use api::feed::Author;
 use kernel::actors::{Actor, By};
 use serde_json::Value;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Entry, Saved};
-use crate::{columns::json, events::Event, keys::Key as _};
+use super::{Entry, Past, Saved, facts::SavedFact};
+use crate::{columns::json, events::Event, keys::Key as _, pages::Slice};
 
 /// What Geonosis itself writes has this source.
 const OWN: &str = "geonosis";
@@ -81,12 +82,12 @@ impl Row {
         Self {
             source: OWN.to_owned(),
             id: None,
-            name: entry.name.to_owned(),
+            name: entry.fact.name,
             version: entry.version,
             product: entry.product.map(|product| product.as_str().to_owned()),
-            subject: entry.subject.to_string(),
+            subject: entry.subject,
             time: None,
-            data: entry.data,
+            data: entry.fact.data,
             who: Who::Here(by),
         }
     }
@@ -150,4 +151,54 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<S
     } else {
         Saved::Now
     })
+}
+
+/// What Geonosis itself wrote about these subjects, from new to old. An outside event could
+/// name any subject.
+#[expect(
+    clippy::as_conversions,
+    reason = "sqlx reads this `as` as the type of the parameter"
+)]
+pub(crate) async fn page(
+    db: impl PgExecutor<'_>,
+    subjects: &[String],
+    slice: &Slice<i64>,
+) -> sqlx::Result<Vec<Past>> {
+    let rows = sqlx::query!(
+        r#"select seq, event.id::uuid as "id!", time, event.subject, version, type as "name", data,
+            actor.kind as "kind: ActorColumn", actor.name as "actor", behind.name as "behind?"
+        from event
+        join actor on actor.id = actor_id
+        left join actor behind on behind.id = person_id
+        where source = $1 and subject = any($2) and ($3::bigint is null or seq < $3)
+        order by seq desc
+        limit $4"#,
+        OWN,
+        subjects as &[String],
+        slice.after,
+        slice.rows(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| Past {
+            seq: row.seq,
+            id: row.id,
+            at: row.time,
+            by: match row.kind {
+                ActorColumn::Person => Author::Person { name: row.actor },
+                ActorColumn::App => Author::App {
+                    name: row.actor,
+                    person: row.behind,
+                },
+            },
+            subject: row.subject,
+            version: row.version,
+            fact: SavedFact {
+                name: row.name,
+                data: row.data,
+            },
+        })
+        .collect())
 }

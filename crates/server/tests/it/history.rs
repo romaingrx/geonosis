@@ -6,11 +6,11 @@ use kernel::{
     ids::{AppId, DecisionId, PersonId, RunId},
     products::ProductName,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use server::{
     events::{Detail, Event, InvalidName, Name},
-    history::{Change, Entry, Fact, Saved, Subject},
+    history::{Change, Entry, Saved, Subject},
     numbers::{GoalNumber, IssueNumber},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -19,20 +19,31 @@ use tokio::task::JoinSet;
 
 use crate::client::{ada, key};
 
-#[derive(Serialize)]
-struct Moved {
-    number: i32,
+/// An object that only these tests know.
+#[derive(Clone, Copy)]
+struct Stone(i32);
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+enum StoneFact {
+    #[serde(rename = "stone.moved")]
+    Moved { number: i32 },
 }
 
-impl Fact for Moved {
-    const NAME: &'static str = "test.moved";
+impl Subject for Stone {
+    type Fact = StoneFact;
+
+    const KIND: &'static str = "stone";
     const VERSION: i32 = 1;
+
+    fn id(self) -> String {
+        self.0.to_string()
+    }
 }
 
 fn moved(number: i32) -> Entry {
     let product = ProductName::parse("poggle").unwrap();
-    let subject = Subject::Issue(IssueNumber::new(number));
-    Entry::new(&product, subject, &Moved { number }).unwrap()
+    Entry::new(&product, Stone(number), &StoneFact::Moved { number }).unwrap()
 }
 
 fn name(text: &str) -> Name {
@@ -76,7 +87,7 @@ async fn an_outside_event_and_what_it_led_to_are_saved_together_and_once(pool: P
         .into_iter()
         .map(|(_, subject)| subject)
         .collect();
-    assert_eq!(subjects, ["pull_request/12", "issue/1", "issue/2"]);
+    assert_eq!(subjects, ["pull_request/12", "stone/1", "stone/2"]);
     let saved: (String, Value) =
         sqlx::query_as("select outside, data from event where source = 'github'")
             .fetch_one(&pool)
@@ -220,13 +231,12 @@ fn the_history_names_each_object_by_its_kind() {
     let (goal, issue) = (GoalNumber::new(3), IssueNumber::new(12));
     let (run, decision) = (RunId::new(7), DecisionId::new(8));
     let names = [
-        Subject::Goal(goal),
-        Subject::Issue(issue),
-        Subject::Run(run),
-        Subject::Decision(decision),
-        Subject::Person(PersonId::new(9)),
-    ]
-    .map(|subject| subject.to_string());
+        goal.name(),
+        issue.name(),
+        run.name(),
+        decision.name(),
+        PersonId::new(9).name(),
+    ];
     assert_eq!(
         names,
         [
