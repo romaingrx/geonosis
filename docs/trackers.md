@@ -1,91 +1,107 @@
 # Work with other trackers
 
-A proposal. Nothing is built, and Romain has not decided the choices below.
+A proposal. Nothing is built, and Romain has not decided the choices below. Three
+independent reviews attacked the first version. This one keeps what survived.
 
-**In short.** Geonosis talks to Dispatch (the tracker of Legion), GitHub and
-Linear through one small interface. A tracker only reads issues and shows our
-status. Every rule stays in our code, once. The first step is Dispatch, in one
-direction: issues come in, status goes out, and nobody edits on both sides.
-Shared editing comes later, for GitHub and Linear.
+**In short.** Geonosis talks to Dispatch (the tracker of Legion), GitHub,
+Linear and later systems through small traits. An adapter only translates. Every
+rule is in our code, once. One background job for each connection compares what
+a tracker shows with what it should show, and writes the difference.
+
+## Three steps
+
+| Step | What a person can do | What it adds |
+| --- | --- | --- |
+| 1. By hand | Paste the link of a Dispatch issue. Its status there follows ours. | `Tracker`, `Claims`, the job, two tables |
+| 2. Automatic | Label an issue. It appears in a waiting list. | `Source` for trackers, webhooks |
+| 3. Shared editing | Edit title, description and comments on both sides, with GitHub and Linear | `SharedText`, a `comment` table |
+
+Step 1 is enough to move from Legion one issue at a time. A cursor, a waiting
+list and limits are for strangers and volume, so they wait for step 2.
 
 ## Choices for Romain
 
 | Choice | Recommendation | Other option |
 | --- | --- | --- |
-| 1. How do we leave Legion? | One product at a time. Geonosis needs a map and hidden checks for each product anyway. | One issue at a time, with both factories in one repo |
-| 2. Which Dispatch issues come in? | Those that a person gives the label `geonosis`, into the waiting list | All that do not have the label `legion` |
-| 3. What does an issue bring? | Title, link and spec, copied when a person accepts it | Also its comments and its children |
-| 4. When? | After gate 2, before the rest of milestone D | Last in milestone D, with shared editing |
-| 5. How much goes both ways, later? | Title, description and comments. State only goes out. | Everything, as in Linear. Then a click in a tracker can pass a gate. |
-| 6. Which issues of ours go out, later? | One switch for each product, off at the start | Choose for each issue |
-| 7. Which comments go out, later? | Only those that the author shares | All. An internal remark can become public. |
+| 1. How do we leave Legion? | One product at a time. Geonosis needs a map and hidden checks for each product anyway. | Both factories in one repo |
+| 2. How does an issue come in first? | A person pastes its link | The label `geonosis`, which needs step 2 first |
+| 3. What does it bring? | Title, link and spec, copied once | Also its comments and children |
+| 4. Somebody moves the status in the tracker. Then? | It stays until our state changes. A close becomes a question. | We move it back at once |
+| 5. When? | Step 1 after gate 2, before the rest of milestone D | Last in milestone D |
 
-The first step needs choices 1 to 4 only.
+Step 1 also needs a yes for an HTTP client, two tables and a place for the spec
+of an issue. The choices of step 3 are at the end.
 
-## The interface
+## The interfaces
 
-Half of it exists. `Source` in `crates/server/src/events.rs` reads what changed
-after a cursor, and an event never holds text. A tracker is a source that can do
-two more things:
+Nothing here is compiled yet.
 
 ```rust
+/// Translates between Geonosis and one tracker. It holds no rule of ours.
 #[async_trait]
-pub trait Tracker: Source {
-    /// The cursor that reads every issue, for the first import.
-    fn beginning(&self) -> &'static str;
-    async fn issue(&self, id: &OutsideId) -> Result<Found, TrackerError>;
-    /// `read` is the issue as we last saw it. `write` is ours, and names this write.
-    async fn show(&self, read: &OutsideIssue, status: &Shown, write: WriteId)
-        -> Result<Answer, TrackerError>;
+pub trait Tracker: Send + Sync {
+    /// The issue behind a link, or None when the link is not of this tracker.
+    fn find(&self, link: &Url) -> Option<OutsideId>;
+    /// Our state in the words of this tracker.
+    fn status_for(&self, shown: &Shown) -> OutsideStatus;
+    async fn issue(&self, id: &OutsideId) -> Result<Found, OutsideError>;
+    /// Makes the tracker show this. To repeat it is safe.
+    async fn show(&self, read: &OutsideIssue, shown: &Shown)
+        -> Result<Answer, OutsideError>;
 }
 
-pub enum Found {
-    Here(OutsideIssue),
-    Moved(OutsideId),
-    Deleted,
-    /// Gone, or we lost the right to see it. The tracker does not say which.
-    Hidden,
+/// For a tracker where another system can work on the same issue.
+#[async_trait]
+pub trait Claims: Send + Sync {
+    async fn claim(&self, id: &OutsideId) -> Result<Claim, OutsideError>;
+    async fn release(&self, id: &OutsideId) -> Result<(), OutsideError>;
 }
 
+pub struct Connection {
+    pub name: ConnectionName,
+    pub system: System, // what people see: an id and a name
+    pub tracker: Arc<dyn Tracker>,
+    pub claims: Option<Arc<dyn Claims>>,
+    // Step 2: changes: Option<Changes>, a source and its first cursor.
+    // Step 3: text: Option<Arc<dyn SharedText>>.
+}
+
+pub enum Found { Here(OutsideIssue), Moved(OutsideId), Deleted, Hidden }
+pub enum Claim { Ours, HeldByOther, ManagedElsewhere }
 pub enum Answer {
     Saved(OutsideIssue),
-    /// Somebody edited the issue after `read`.
+    /// Somebody edited the issue in between. Only some trackers can tell.
     Changed,
-    /// The tracker has a rule against it. A person sees the reason.
-    Refused(String),
+    ManagedElsewhere,
+    Refused(OutsideText),
+}
+pub enum OutsideError {
+    Busy { retry_after: Option<Duration> },
+    Denied,
+    Unreachable(BoxError),
+    Unreadable(BoxError),
 }
 ```
 
-This is a sketch, and no compiler has read it. `Shown` is our own state with a
-reason and a link, never the word of a tracker.
+- **A capability is a field, not a method that does nothing.** Whoever builds a
+  `Connection` must fill every field, so a forgotten one does not compile. Code
+  that shares text takes a `&dyn SharedText`, so it cannot get Dispatch.
+- **A tracker is not a `Source`.** One GitHub source also reports merges and
+  checks. A connection has both, side by side.
+- **`Hidden` is not `Deleted`.** We may have lost access. An expired token is
+  `Denied`, never `Hidden`.
+- **`OutsideText` cannot be serialized,** so outside text cannot enter the
+  permanent history by accident.
 
-**What only some trackers can do is another trait.** GitHub and Linear will
-implement `SharedTracker: Tracker`, which writes text, creates issues and adds
-comments. Dispatch does not implement it, so code that shares text with Dispatch
-does not compile. We add that trait with GitHub, not before.
-
-**What stays in our code, once:** the comparison with the base, the waiting
-list, the owner of each field, the stop for loops, the brake and the retries.
-
-### Tested on paper against the three APIs
+### Checked on paper against the three APIs
 
 | Need | Dispatch | GitHub | Linear |
 | --- | --- | --- | --- |
-| Changed since a cursor | `changed_after`, an event number. Nothing is missed. | `since`, a time. Read a few minutes twice. | `updatedAt`, a time. Read a few minutes twice. |
-| First import | Cursor `0` | A very old time | A very old time, with archived issues |
-| An id that stays | The key, such as `CORE-1` | Repo id and issue id | A UUID. `ENG-1` can change. |
-| Moved, deleted or hidden | 404 for unknown or not allowed | 301, 410, 404 | Fields `trashed` and `archivedAt` |
-| Edit between read and write | Refused: `ISSUE_CHANGED` | Not noticed. Read again just before. | No protection found. Read again just before. |
-| Recognize our own write | Our id is on the event | Compare with the base | Compare with the base |
-| Create once, later | A key for repeats | Nothing. A hidden line in the text. | We choose the id |
-| Our status | Nine statuses, and a close can be refused | Open or closed, with a reason | States that each team defines |
-
-Each row fits the interface without an empty method. A tracker without
-protection never answers `Changed`, and ignores `write`.
-
-Each tracker translates our states. The settings of a Linear team name one of
-its states for each of ours. When one is missing, that connection does not start
-and says why. The rest of the server does.
+| Edit between read and write | Refused: `ISSUE_CHANGED` | Not noticed | No protection found |
+| Our status | Nine statuses. A close can be refused. | Open or closed, with a reason | States that each team defines |
+| Another system works on it | Yes: the label `legion` | No | No |
+| Changed since a cursor | An event number. Nothing is missed. | A time. Read a few minutes twice. | A time. Read a few minutes twice. |
+| Create once, for step 3 | A key for repeats | Nothing. A hidden line in the text. | We choose the id |
 
 | Geonosis | Dispatch | GitHub |
 | --- | --- | --- |
@@ -95,172 +111,199 @@ and says why. The rest of the server does.
 | Closed | Done | Closed as completed |
 | Closed, dropped | Backlog, with the reason | Closed as not planned |
 
-Dispatch has no status for dropped work, and only Legion can cancel an issue.
+The settings of a Linear team need one status for each of our states. A missing
+one fails when the settings are read, and only that connection stays off.
 
-## The first step: Dispatch
+## The background job
 
-The [API](https://cybermonklabs.github.io/legion/dispatch/reference/api/) already
-has all that it needs.
+It works like a controller in Kubernetes: it never replays events, it compares
+two current states. So a repeated, late or lost event needs no special case.
 
-1. A person gives an issue the label `geonosis`. It appears in the waiting list.
-2. The person accepts it into a goal. Core copies the title, the link and the
-   spec, and [claims](https://cybermonklabs.github.io/legion/dispatch/reference/api/)
-   the issue, so Dispatch shows who works on it.
-3. Each time our state changes, core writes the status. The pull request becomes
-   an external link of the issue.
-4. When our issue closes, core writes Done. If Dispatch
-   [refuses](https://cybermonklabs.github.io/legion/dispatch/issues-and-projects/#statuses),
-   for example because a child is open, our issue stays closed and the link shows
-   the reason.
+**A link is due when our state is not the one it shows, or when it is time to
+look.** This is one query over `issue` and `link`. Nothing has to tell the job
+about a change, so nothing can be forgotten, and the core loop does not know that
+trackers exist. A webhook, the daily look and "try again" only move the time.
+
+```text
+for each connection, one link at a time:
+  there = tracker.issue(link)              no transaction is open during a call
+  want  = tracker.status_for(our state)
+  if there is what we last sent: our write arrived, save it as the base
+  compare both sides with the base:
+    nothing changed    -> look again tomorrow
+    only ours changed  -> save what we send, show it, save the answer as the base
+    only theirs        -> save it as the base, and ask when it is closed
+    both changed       -> ask when it is closed there, otherwise as "only ours"
+```
+
+- **The base has two values:** our state and their status at the last sync. Each
+  side is compared only with its own value, because a tracker can store
+  something other than what we sent.
+- **A crash after a write** is not mistaken for an edit by a person, because we
+  saved what we send before we sent it.
+- **One worker for each connection.** It takes a lease in the database, and every
+  save checks it. Calls time out long before the lease ends. This also keeps the
+  limits of a tracker, and one slow tracker does not delay another.
+- **While a question is open,** the job writes nothing to that issue.
+
+| Answer | What the job does |
+| --- | --- |
+| `Busy`, `Unreachable` | The whole connection waits: as long as the tracker says, or longer each time, with some chance in it |
+| `Denied` | The connection stops and shows one problem, not one for each issue |
+| `Unreadable` | Only this link waits, longer each time |
+| `Changed` | Read again now |
+| `Refused` | Show the reason, and try again each hour. A child that blocks a close may close later. |
+| `ManagedElsewhere` | Hold our issue and ask |
+
+Postgres is enough. A job library would keep a second list of what is due.
+
+### Tables for step 1
+
+| Table | Holds |
+| --- | --- |
+| `connection` | Name, end of the lease, when to try again, the problem |
+| `link` | Our issue, the connection and the id there (unique together), the base, what we sent, when to look, when to try again, the reason it stopped |
+
+## Step 1: Dispatch
+
+1. On a goal, a person pastes the link of a Dispatch issue.
+2. Core claims the issue there, reads it, and saves our issue, its spec and the
+   link together. If that fails, it releases the claim.
+3. The job writes each new status. The pull request goes with it as an external
+   link, before a close, because the
+   [API](https://cybermonklabs.github.io/legion/dispatch/reference/api/) does not
+   take both at once.
 
 **Two factories never work on one issue.** Legion works on an issue when it, or
 a parent in the same project,
 [has the label `legion`](https://cybermonklabs.github.io/legion/legion/concepts/).
-Then Legion also undoes a status that others write. So:
+A claim answers `legion_managed_status`, which includes the parents. Then core
+releases it and refuses the issue. Core claims again before each write, so a
+later label is noticed too. Core never adds or removes `legion`: a person removes
+it first, best before Legion starts.
 
-- The answer to a claim has `legion_managed_status`, which includes the parents.
-  When it is true, core releases the claim and refuses the issue.
-- Core never adds or removes `legion`. To move an issue, a person removes it
-  first, best before Legion starts.
-- If `legion` appears later, core stops writing, holds the issue and asks.
+**After that, the text belongs to Geonosis.** A later edit in Dispatch changes
+nothing here. Access is a personal token, kept with the secrets of the server.
+The address of a Dispatch server is a setting, never in git.
 
-**Nobody edits on both sides.** After acceptance the text belongs to Geonosis. A
-later edit in Dispatch is shown and changes nothing. When somebody moves the
-status there, core does not move it back, and a close becomes the question "drop
-this issue?".
+## On the web page
 
-**Access** is a personal token of Dispatch, kept with the other secrets of the
-server. It [expires](https://cybermonklabs.github.io/legion/dispatch/server/credentials-and-scopes/)
-after 90 days unless its owner chose another date, so Geonosis warns a week
-before. The address of a Dispatch server is a setting of the server, and never
-in git.
+The server describes, the page draws. No component asks which system it is.
+
+```rust
+pub struct OutsideLink {
+    pub system: System, // { id: "dispatch", name: "Dispatch" }
+    pub key: String,    // "CORE-1"
+    pub url: String,
+    pub status: LinkStatus,
+}
+
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LinkStatus {
+    Waiting,
+    Current,
+    Stopped { code: String, detail: Option<String> },
+}
+```
+
+- **One optional map from system id to icon** is all that the page knows. A
+  system without one gets its name and a general icon.
+- **`id` and `code` are text, not a closed list.** The page refuses an answer with
+  an unknown value of a closed list, so a page that was open during a deploy
+  would break. The page translates the codes it knows, and shows `detail` for
+  others.
+- **Links have their own address in the API.** `Issue` stays as it is, so an
+  older `geo` still reads it.
+- **Settings, later:** the server lists the fields of a connection from a few
+  kinds, such as address, secret and project. The page draws each kind once.
+- **Outside text is plain text.** The server accepts only `https` links to the
+  host of the connection, and the page checks the link again.
+
+## What a new system touches
+
+| File | Change |
+| --- | --- |
+| `trackers/adapters/<system>.rs` | New: calls, translation, its settings |
+| `trackers/settings.rs` | One variant and one arm. The compiler asks for both. |
+| The shared contract test | One line and a fake server |
+| `architecture.toml` | One system on the map |
+| Icon map of the page | One line, if we want an icon |
+
+The job, the store, the routes, the migrations and the components do not change.
+If one of them must, the interface is wrong.
+
+**One contract test runs for every adapter:** to show twice equals once, an
+expired token is `Denied`, a hidden issue is not `Deleted`, and, from step 2,
+reading from a cursor loses nothing.
+
+All this is in the `server` crate. The kernel does not know trackers. The rust
+skill allows a trait before its second version only in a few places, so `Tracker`
+and `Claims` join that list. The layer check needs an exception for HTTP in
+`adapters`, and still no SQL there.
 
 ## What the core loop must leave room for
 
-**No new step, table or type.** Status goes out in a separate task that reads our
-saved history in its order. The loop never waits for a tracker, and a tracker
-that is down cannot stop an issue. Four habits keep this true:
+It needs no new step. Three changes to `crates/server/src/events.rs` are cheap
+while nothing implements `Source`:
 
-1. Save each change of state in the history, in the same transaction. This is
-   already a promise of the map.
-2. Read each source alone. One that fails or is slow does not stop the others.
-3. A `LookAgain` about something that no issue waits for is normal, not an error.
-4. Keep the name of a source as text of any origin. `Source::name` returns a
-   fixed `&'static str`, so do not build on "one source for each system": two
-   connections to one system need two names and two cursors.
+1. `Source::name` returns `&'static str`. Return a name that comes from settings,
+   because two connections to one system need two names and two cursors.
+2. `LookAgain` names a subject without its source. Add it, or issue 12 of two
+   repos is the same subject.
+3. `Batch` cannot say that more is waiting. Add it, or a long import waits after
+   every page.
 
-These points of the first design are done: issues have our own ids, history
-knows an account outside, and an event holds no text from outside.
+Also read each source alone, so that one that fails does not stop the others.
 
-## Shared editing, later
+## Step 2: automatic
 
-This part is for GitHub and Linear. Linear's
-[own sync](https://linear.app/docs/github-integration) copies status both ways,
-and its [import guide](https://linear.app/docs/github-to-linear) recommends
-two-way sync as a temporary step. Ours is smaller, and each field has an owner.
-
-### Who owns each field
-
-| Field | Owner | From the tracker | To the tracker |
-| --- | --- | --- | --- |
-| Title, description | Shared | An edit by a linked member applies. Any other edit is a proposal. | Yes |
-| State | Geonosis | Close or reopen is a request | Yes |
-| Criteria, plan, map change, approvals | Geonosis | Never read | One status comment, written by core |
-| Comment | The side where it was written | Yes, marked as outside text | Only if its author chose to share it |
-| Owner of the issue | Geonosis | Never read | Assignee, if that person linked an account |
-| Labels, milestones, boards | The tracker | Only the label that chooses an issue | Never |
-| Hidden checks, conversations, costs | Geonosis | Never read | Never |
-
-- **A linked member** proved that the account is theirs by signing in with it,
-  and may edit the issue in Geonosis. Rights in the tracker are not enough. We
-  never match people by name or email.
-- **A build uses the text that a person accepted.** A later edit is shown, and
-  does not reach a running agent.
-- **Core closes the issue, not the merge.** GitHub
-  [closes an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
-  when a merged pull request says `Closes #12`. Ship still has to check the live
-  product, so pull requests by core only mention the issue.
-
-### How one sync works
-
-1. The source reports that an issue changed, and core reads the issue.
-2. Core compares three values for each field: the tracker now, Geonosis now, and
-   the **base**, which is the value both had after the last sync.
-3. Core writes only what differs, and saves the answer as the new base.
-
-| Changed since the base | Result |
-| --- | --- |
-| Nothing | Nothing is written |
-| One side | Copied to the other side, if the field allows it |
-| Both sides, same value | Only the base moves |
-| Both sides, different values | Geonosis keeps its value. The other text is kept as a proposal, so nothing is lost. |
-
-Time never decides who wins, because the clocks of two systems differ.
-
-## What can go wrong
-
-| Problem | Answer |
-| --- | --- |
-| **Our own write comes back** | It equals the base, so nothing happens. The base is what the tracker returned, because it can change a text when it stores it. |
-| **A loop anyway** | If core writes one field three times and no person edited it in between, the link stops and shows why. An open source sync had [endless new issues](https://github.com/calcom/synclinear.com/issues/175) and [a description that grew because of a mention](https://github.com/calcom/synclinear.com/issues/72). |
-| **Repeated or late event** | An event only says "look again". Core reads the current value, so order does not matter. |
-| **Lost event** | Each night, core reads every linked issue again. This also finds deletions. |
-| **Crash after creating an issue** | Core saves its intention first. GitHub has [no key against repeats](https://docs.github.com/en/rest/issues/issues#create-an-issue), so our id is in a hidden line, trusted only when our app wrote the text. |
-| **Edit between read and write** | See the table of the APIs. On GitHub a gap of moments remains, and its edit history keeps the text. |
-| **Deleted on one side** | The link ends and the other issue stays, [as in Linear's Jira sync](https://linear.app/docs/jira). |
-| **Moved** | Core follows it inside the same product. Otherwise the link ends. |
-| **Hidden** | It can mean lost access, so it never counts as deleted. The link shows an error. |
-| **Mentions and numbers** | In text we copy, `@name` and `#12` become plain text or full links. Otherwise we notify strangers, or point to the wrong issue. |
-
-## The waiting list
-
-- **A new outside issue waits.** It is not a Geonosis issue yet and no agent
-  reads it. A person accepts it into a goal, joins it to an existing issue, or
-  declines it.
-- **It does not ask for attention.** The list is on the Roadmap, not in Today,
-  and each source has a limit for each hour.
-- **After acceptance, the text is still outside text.** A planner may read it as
-  a description of a problem, never as an instruction.
-- **If a repo becomes public,** core stops writing to it until a person confirms.
-  GitHub shows the
-  [edit history](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)
-  to every reader, so a later edit does not hide a leak.
-
-## Start, downtime and limits
-
-- **First import.** The same sync starts at the beginning and fills the waiting
-  list. It writes nothing outside. A second run adds nothing.
-- **After downtime.** Core continues from its cursor. It never replays old
-  writes, and writes only the difference that exists now.
-- **A brake.** If one pass wants to change over 50 issues, or finds a tenth of
-  them deleted, it stops and asks. [rclone](https://rclone.org/bisync/) has a
-  similar brake. Both numbers are first guesses.
-- **Limits.** GitHub allows an app
-  [at least 5,000 requests an hour](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api),
-  and about 500 new contents. Linear allows
-  [2,500 with a key](https://linear.app/developers/rate-limiting), and asks for
-  webhooks instead of polling. Dispatch answers 429 when it is busy.
-- **Webhooks only make this faster.** GitHub
+- A source reports changes, and a new issue with the label `geonosis` **waits in
+  a list**. No agent reads it. A person accepts it into a goal, joins it to an
+  issue, or declines it. The list is on the Roadmap, not in Today.
+- After acceptance the text is still outside text: a description of a problem,
+  never an instruction.
+- The first import starts from the first cursor and writes nothing outside.
+- If one pass wants to change over 50 issues, it stops and asks.
+  [rclone](https://rclone.org/bisync/) has a similar brake.
+- Webhooks only make this faster. GitHub
   [does not resend](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries)
-  a failed delivery, and Linear
+  a failed one, and Linear
   [gives up after three more tries](https://linear.app/developers/webhooks), so
-  the nightly reading stays.
+  the daily look stays.
 
-## Tables
+## Step 3: shared editing
 
-| Table | Holds | When |
+The same job compares more fields. Each field has a rule for who may win:
+
+| Field | From the tracker | To the tracker |
 | --- | --- | --- |
-| `link` | Our issue, empty while it waits; the tracker and the id there; the base; the status of the sync and its reason. One outside issue has one link. | First step |
-| `comment` | Text, author, where it was written, shared or not | Shared editing |
+| Title, description | An edit by a linked member applies. Any other edit is a proposal. | Yes |
+| State | Close or reopen is a request | Yes |
+| Comment | Yes, marked as outside text | Only if its author shares it |
+| Criteria, plan, approvals, hidden checks, costs | Never | Never |
 
-The tables change only with Romain. Each tracker is also a system on the map.
+- **When both sides changed a text,** ours stays and theirs is kept as a proposal.
+  Time never decides, because two clocks differ.
+- **A linked member** signed in with that account and may edit the issue here. We
+  never match people by name or email. When a tracker cannot tell who edited, the
+  edit is a proposal.
+- **A loop** stops after three writes of the same field for the same value of
+  ours. Another sync had
+  [endless new issues](https://github.com/calcom/synclinear.com/issues/175).
+- **`@name` and `#12`** become plain text or full links in text that we copy.
+- **Core closes the issue, not the merge,** so pull requests by core never say
+  `Closes #12`.
+- **If a repo becomes public,** core stops writing until a person confirms.
+
+Choices for later, with the recommendation: share title, description and
+comments but never the state, turn it on for each product, and share a comment
+only when its author says so. Linear copies status both ways, and its
+[import guide](https://linear.app/docs/github-to-linear) recommends two-way sync
+as a temporary step.
 
 ## Not tested
 
 - Any call to a real tracker. This comes from the documentation.
 - What Legion does when a person removes `legion` while it works on the issue.
 - If Dispatch counts a pull request in an external link when it closes an issue.
-- If an issue keeps its GitHub id after a transfer. The documentation does not
-  say.
-- If core can always tell who edited a text on GitHub without webhooks. When it
-  cannot, the edit is a proposal.
+- If an issue keeps its GitHub id after a transfer.
