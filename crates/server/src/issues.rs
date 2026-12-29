@@ -98,10 +98,7 @@ impl IssueFact {
 
     fn reassigned(from: PersonId, to: PersonId) -> Self {
         Self::Reassigned {
-            owner: FromTo {
-                from: from.uuid(),
-                to: to.uuid(),
-            },
+            owner: FromTo::ids(from, to),
         }
     }
 
@@ -117,6 +114,17 @@ impl IssueFact {
                 from: from.map(RunId::uuid),
                 to: to.uuid(),
             },
+        }
+    }
+
+    fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Reassigned { owner } => vec![owner.from, owner.to],
+            Self::Created { .. }
+            | Self::Advanced { .. }
+            | Self::WentBack { .. }
+            | Self::Dropped { .. }
+            | Self::Planned { .. } => Vec::new(),
         }
     }
 }

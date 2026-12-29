@@ -83,10 +83,15 @@ pub enum DecisionFact {
 impl DecisionFact {
     fn reassigned(from: PersonId, to: PersonId) -> Self {
         Self::Reassigned {
-            asked: FromTo {
-                from: from.uuid(),
-                to: to.uuid(),
-            },
+            asked: FromTo::ids(from, to),
+        }
+    }
+
+    pub(crate) fn people(&self) -> Vec<Uuid> {
+        match self {
+            Self::Asked { person, .. } => vec![*person],
+            Self::Reassigned { asked } => vec![asked.from, asked.to],
+            Self::Answered { .. } => Vec::new(),
         }
     }
 }

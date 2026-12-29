@@ -3,6 +3,7 @@
 //! What core saw is used for one step of each issue, and then it looks again. The model
 //! checker of the kernel tries every order of events for exactly this.
 
+mod leader;
 mod outside;
 
 use std::{
@@ -17,15 +18,15 @@ use kernel::{
     runs::{Cause, Moment, Outcome, Place},
     steps::{Seen, Step},
 };
-use sqlx::{
-    Connection as _, Either, PgConnection, PgPool,
-    postgres::{PgAdvisoryLock, PgAdvisoryLockGuard},
-};
+use sqlx::PgPool;
 use thiserror::Error;
-use tokio::time::{error::Elapsed, sleep, timeout};
+use tokio::time::sleep;
 
-use self::outside::Outside;
 pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
+use self::{
+    leader::{Leader, LeaderError},
+    outside::Outside,
+};
 use crate::{
     issues,
     numbers::IssueNumber,
@@ -33,10 +34,6 @@ use crate::{
     runs,
     steps::{self, Sight, StepError},
 };
-
-/// The name of the lock that makes one server core. It must stay the same, because during an
-/// update the old server and the new one both ask for it.
-const LOCK: &str = "geonosis core";
 
 #[derive(Clone, Debug)]
 pub struct Reconciler<P, C> {
@@ -67,6 +64,8 @@ impl Default for Pace {
 #[derive(Debug, Error)]
 enum RoundError {
     #[error(transparent)]
+    Leader(#[from] LeaderError),
+    #[error(transparent)]
     Step(#[from] StepError),
     #[error(transparent)]
     Outside(#[from] OutsideError),
@@ -74,8 +73,6 @@ enum RoundError {
     Database(#[from] sqlx::Error),
     #[error("the clock shows a time before 1970: {0}")]
     Clock(#[from] SystemTimeError),
-    #[error("the connection that holds the lock gave no answer in time")]
-    Lock(#[from] Elapsed),
 }
 
 impl<P: Pods, C: CodeHost> Reconciler<P, C> {
@@ -110,26 +107,18 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
 
     /// Returns when another server is core, or when the lock may be lost.
     async fn lead(&self) -> Result<(), RoundError> {
-        let mut connection = self.pool.acquire().await?;
-        // Dropped halfway, `try_acquire` can leave the lock on a connection of the pool.
-        connection.close_on_drop();
-        // Not `acquire`: the pool ends a query that waits for long.
-        let Either::Left(mut lock) = PgAdvisoryLock::new(LOCK).try_acquire(connection).await?
-        else {
+        let Some(mut leader) = Leader::elect(&self.pool, self.pace.call_limit).await? else {
             return Ok(());
         };
         loop {
-            if !self.round(&mut lock).await? {
+            if !self.round(&mut leader).await? {
                 sleep(self.pace.rest).await;
             }
         }
     }
 
     /// Whether something was saved, so that more can follow at once.
-    async fn round<L>(&self, lock: &mut PgAdvisoryLockGuard<L>) -> Result<bool, RoundError>
-    where
-        L: AsMut<PgConnection> + AsRef<PgConnection> + Send,
-    {
+    async fn round(&self, leader: &mut Leader) -> Result<bool, RoundError> {
         let pods = match self.look_at_pods().await {
             Ok(pods) => pods,
             Err(error) => {
@@ -143,8 +132,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             for (id, number) in
                 issues::in_progress(&self.pool, &product.name, pods.keys().copied()).await?
             {
-                // Postgres gives the lock away when this connection breaks.
-                timeout(self.pace.call_limit, lock.ping()).await??;
+                leader.confirm().await?;
                 match self.advance(product, (id, number), &pods, &main).await {
                     Ok(is_more) => is_saved |= is_more,
                     Err(error) => report(&format!("issue {number}"), &error),

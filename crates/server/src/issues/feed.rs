@@ -130,20 +130,9 @@ impl About {
 impl Fact {
     fn people(&self) -> Vec<Uuid> {
         match self {
-            Self::Issue(IssueFact::Reassigned { owner: moved })
-            | Self::Decision(_, DecisionFact::Reassigned { asked: moved }) => {
-                vec![moved.from, moved.to]
-            }
-            Self::Decision(_, DecisionFact::Asked { person, .. }) => vec![*person],
-            Self::Issue(
-                IssueFact::Created { .. }
-                | IssueFact::Advanced { .. }
-                | IssueFact::WentBack { .. }
-                | IssueFact::Dropped { .. }
-                | IssueFact::Planned { .. },
-            )
-            | Self::Run(..)
-            | Self::Decision(_, DecisionFact::Answered { .. }) => Vec::new(),
+            Self::Issue(fact) => fact.people(),
+            Self::Run(..) => Vec::new(),
+            Self::Decision(_, fact) => fact.people(),
         }
     }
 }
