@@ -16,6 +16,7 @@ base64ct = { version = "1.8.3", features = ["alloc"] }
 clap = { version = "4.6.10", features = ["derive"] }
 ed25519-dalek = { version = "3.0.0", features = ["pem"] }
 kernel = { path = "crates/kernel" }
+octocrab = { version = "0.55.6", default-features = false, features = ["default-client", "jwt-aws-lc-rs", "rustls", "rustls-ring", "timeout"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }

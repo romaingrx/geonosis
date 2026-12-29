@@ -20,6 +20,7 @@ base64ct.workspace = true
 clap.workspace = true
 ed25519-dalek.workspace = true
 kernel.workspace = true
+octocrab.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -33,3 +34,4 @@ uuid.workspace = true
 [dev-dependencies]
 tokio = { workspace = true, features = ["process", "test-util"] }
 tower.workspace = true
+uuid = { workspace = true, features = ["v4"] }

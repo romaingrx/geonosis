@@ -1,0 +1,420 @@
+//! The few calls that core makes to GitHub, with only the fields that it reads.
+
+use kernel::{
+    commits::{CommitHash, InvalidCommitHash},
+    repos::Repo,
+};
+use octocrab::{FromResponse, Octocrab};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use thiserror::Error;
+use tokio::task::{JoinError, JoinSet};
+
+const MAIN: &str = "refs/heads/main";
+/// GitHub refuses a longer title.
+const TITLE_LIMIT: usize = 256;
+
+const MOVE: &str = "mutation($input: UpdateRefsInput!) {
+    updateRefs(input: $input) { clientMutationId }
+}";
+
+#[derive(Debug, Error)]
+pub enum GitHubError {
+    #[error("GitHub answered {}: {message}", refusal.status())]
+    Refused { refusal: Refusal, message: String },
+    #[error("GitHub did not answer: {0}")]
+    Unanswered(#[source] Box<octocrab::Error>),
+    #[error("GitHub could not say if main moved: {0}")]
+    Unclear(String),
+    #[error("GitHub sent something that is not a commit: {0}")]
+    Commit(#[from] InvalidCommitHash),
+    #[error("a commit has more files than GitHub shows")]
+    TooManyFiles,
+    #[error("a copy of a file was stopped: {0}")]
+    Copy(#[from] JoinError),
+    #[error("core is not connected to {}", .0.as_str())]
+    NotConnected(Repo),
+}
+
+impl From<octocrab::Error> for GitHubError {
+    fn from(error: octocrab::Error) -> Self {
+        if let octocrab::Error::GitHub { source, .. } = error {
+            Self::Refused {
+                refusal: Refusal::of(source.status_code.as_u16()),
+                message: source.message,
+            }
+        } else {
+            Self::Unanswered(Box::new(error))
+        }
+    }
+}
+
+impl GitHubError {
+    fn is(&self, wanted: Refusal) -> bool {
+        matches!(self, Self::Refused { refusal, .. } if *refusal == wanted)
+    }
+}
+
+/// Why GitHub did not do it, by the status of its answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// It does not exist, or the app may not know that it does.
+    NotFound,
+    Conflict,
+    /// It would break a rule, or it exists already.
+    Invalid,
+    Other(u16),
+}
+
+impl Refusal {
+    const fn of(status: u16) -> Self {
+        match status {
+            404 => Self::NotFound,
+            409 => Self::Conflict,
+            422 => Self::Invalid,
+            other => Self::Other(other),
+        }
+    }
+
+    const fn status(self) -> u16 {
+        match self {
+            Self::NotFound => 404,
+            Self::Conflict => 409,
+            Self::Invalid => 422,
+            Self::Other(status) => status,
+        }
+    }
+}
+
+/// One repo, with the rights of the app in it.
+#[derive(Clone, Debug)]
+pub(super) struct Repository {
+    client: Octocrab,
+    repo: Repo,
+    /// How GraphQL calls it.
+    id: String,
+}
+
+/// The hash of the files of a commit.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(transparent)]
+pub(super) struct TreeHash(String);
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub(super) struct File {
+    path: String,
+    mode: String,
+    #[serde(rename = "type")]
+    kind: String,
+    sha: String,
+}
+
+pub(super) struct Commit {
+    pub(super) tree: TreeHash,
+    pub(super) parents: Vec<CommitHash>,
+    pub(super) message: String,
+}
+
+impl Commit {
+    pub(super) fn subject(&self) -> &str {
+        self.message.lines().next().unwrap_or_default()
+    }
+}
+
+pub(super) enum Merged {
+    Fits(TreeHash),
+    Conflict,
+}
+
+pub(super) enum Moved {
+    Done,
+    Refused,
+}
+
+#[derive(Deserialize)]
+struct Hashed {
+    sha: String,
+}
+
+#[derive(Deserialize)]
+struct CommitAnswer {
+    tree: TreeAnswer,
+    parents: Vec<Hashed>,
+    message: String,
+}
+
+#[derive(Deserialize)]
+struct TreeAnswer {
+    sha: TreeHash,
+}
+
+#[derive(Deserialize)]
+struct FilesAnswer {
+    tree: Vec<File>,
+    truncated: bool,
+}
+
+#[derive(Deserialize)]
+struct RefAnswer {
+    #[serde(rename = "ref")]
+    name: String,
+    object: Hashed,
+}
+
+#[derive(Deserialize)]
+struct MergeAnswer {
+    commit: MergedCommit,
+}
+
+#[derive(Deserialize)]
+struct MergedCommit {
+    tree: TreeAnswer,
+}
+
+#[derive(Deserialize)]
+struct CompareAnswer {
+    status: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Blob {
+    content: String,
+    encoding: String,
+}
+
+#[derive(Deserialize)]
+struct MoveAnswer {
+    #[serde(default)]
+    errors: Vec<MoveError>,
+}
+
+#[derive(Deserialize)]
+struct MoveError {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    message: String,
+}
+
+impl Repository {
+    /// Finds the installation of the app that reaches this repo.
+    pub(super) async fn open(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
+        #[derive(Deserialize)]
+        struct Installation {
+            id: u64,
+        }
+        #[derive(Deserialize)]
+        struct Opened {
+            node_id: String,
+        }
+        let path = format!("/repos/{}", repo.as_str());
+        let installation: Installation =
+            app.get(format!("{path}/installation"), None::<&()>).await?;
+        let client = app.installation(installation.id.into())?;
+        let Opened { node_id } = client.get(path, None::<&()>).await?;
+        Ok(Self {
+            client,
+            repo: repo.clone(),
+            id: node_id,
+        })
+    }
+
+    pub(super) async fn main(&self) -> Result<CommitHash, GitHubError> {
+        let main: RefAnswer = self.get("git/ref/heads/main").await?;
+        Ok(CommitHash::parse(&main.object.sha)?)
+    }
+
+    /// Whether this commit is on main, or under it.
+    pub(super) async fn main_has(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
+        let path = format!("compare/{}...main?per_page=1", commit.as_str());
+        match self.get::<CompareAnswer>(&path).await {
+            Ok(found) => Ok(matches!(found.status.as_str(), "ahead" | "identical")),
+            // The repo does not have this commit at all.
+            Err(error) if error.is(Refusal::NotFound) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// All refs that start with this. Unlike a search for one ref, it fails when the app cannot
+    /// see the repo any more.
+    pub(super) async fn refs(&self, start: &str) -> Result<Vec<(String, CommitHash)>, GitHubError> {
+        let found: Vec<RefAnswer> = self.get(&format!("git/matching-refs/{start}")).await?;
+        found
+            .into_iter()
+            .map(|found| Ok((found.name, CommitHash::parse(&found.object.sha)?)))
+            .collect()
+    }
+
+    /// Fails when it exists already.
+    pub(super) async fn create_ref(
+        &self,
+        name: &str,
+        commit: &CommitHash,
+    ) -> Result<(), GitHubError> {
+        let new = json!({"ref": name, "sha": commit.as_str()});
+        self.post::<RefAnswer>("git/refs", &new).await?;
+        Ok(())
+    }
+
+    /// Creates the branch or moves it, wherever it was.
+    pub(super) async fn set_branch(
+        &self,
+        branch: &str,
+        commit: &CommitHash,
+    ) -> Result<(), GitHubError> {
+        let name = format!("heads/{branch}");
+        if self.refs(&name).await?.is_empty() {
+            return self.create_ref(&format!("refs/{name}"), commit).await;
+        }
+        let moved = json!({"sha": commit.as_str(), "force": true});
+        let path = self.path(&format!("git/refs/{name}"));
+        self.client
+            .patch::<RefAnswer, _, _>(path, Some(&moved))
+            .await?;
+        Ok(())
+    }
+
+    pub(super) async fn delete_branch(&self, branch: &str) -> Result<(), GitHubError> {
+        let path = self.path(&format!("git/refs/heads/{branch}"));
+        Ok(self.client.delete(path, None::<&()>).await?)
+    }
+
+    pub(super) async fn commit(&self, commit: &CommitHash) -> Result<Commit, GitHubError> {
+        let found: CommitAnswer = self
+            .get(&format!("git/commits/{}", commit.as_str()))
+            .await?;
+        Ok(Commit {
+            tree: found.tree.sha,
+            parents: found
+                .parents
+                .iter()
+                .map(|parent| CommitHash::parse(&parent.sha))
+                .collect::<Result<_, _>>()?,
+            message: found.message,
+        })
+    }
+
+    pub(super) async fn create_commit(
+        &self,
+        message: &str,
+        tree: &TreeHash,
+        parents: &[&CommitHash],
+    ) -> Result<CommitHash, GitHubError> {
+        let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
+        let new = json!({"message": message, "tree": tree, "parents": parents});
+        let created: Hashed = self.post("git/commits", &new).await?;
+        Ok(CommitHash::parse(&created.sha)?)
+    }
+
+    pub(super) async fn merge(
+        &self,
+        branch: &str,
+        commit: &CommitHash,
+    ) -> Result<Merged, GitHubError> {
+        let new = json!({"base": branch, "head": commit.as_str()});
+        match self.post::<MergeAnswer>("merges", &new).await {
+            Ok(merged) => Ok(Merged::Fits(merged.commit.tree.sha)),
+            Err(error) if error.is(Refusal::Conflict) => Ok(Merged::Conflict),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Every file, also in folders.
+    pub(super) async fn files(&self, tree: &TreeHash) -> Result<Vec<File>, GitHubError> {
+        let found: FilesAnswer = self
+            .get(&format!("git/trees/{}?recursive=1", tree.0))
+            .await?;
+        if found.truncated {
+            return Err(GitHubError::TooManyFiles);
+        }
+        Ok(found
+            .tree
+            .into_iter()
+            .filter(|file| file.kind == "blob")
+            .collect())
+    }
+
+    /// Gives the content of these files to another repo.
+    pub(super) async fn copy(&self, files: Vec<File>, to: &Self) -> Result<Vec<File>, GitHubError> {
+        // One after the other, many files would take longer than core waits.
+        let mut copies = JoinSet::new();
+        for file in files {
+            let (from, to) = (self.clone(), to.clone());
+            copies.spawn(async move {
+                let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
+                let Hashed { sha } = to.post("git/blobs", &blob).await?;
+                Ok::<_, GitHubError>(File { sha, ..file })
+            });
+        }
+        let mut done = Vec::new();
+        while let Some(copy) = copies.join_next().await {
+            done.push(copy??);
+        }
+        Ok(done)
+    }
+
+    pub(super) async fn create_tree(
+        &self,
+        base: &TreeHash,
+        files: &[File],
+    ) -> Result<TreeHash, GitHubError> {
+        let new = json!({"base_tree": base, "tree": files});
+        let created: TreeAnswer = self.post("git/trees", &new).await?;
+        Ok(created.sha)
+    }
+
+    /// Goes on without one when GitHub refuses it, because there is one already or nothing to
+    /// show. If main needs one to move, GitHub says so then.
+    pub(super) async fn open_pull_request(
+        &self,
+        branch: &str,
+        title: &str,
+    ) -> Result<(), GitHubError> {
+        let title: String = title.chars().take(TITLE_LIMIT).collect();
+        let new = json!({"title": title, "head": branch, "base": "main"});
+        match self.post::<Value>("pulls", &new).await {
+            Err(error) if !error.is(Refusal::Invalid) => Err(error),
+            Ok(_) | Err(_) => Ok(()),
+        }
+    }
+
+    /// GitHub moves main only when it is still at `from`. The REST API cannot ask for that.
+    pub(super) async fn move_main(
+        &self,
+        from: &CommitHash,
+        to: &CommitHash,
+    ) -> Result<Moved, GitHubError> {
+        let update = json!({
+            "name": MAIN,
+            "beforeOid": from.as_str(),
+            "afterOid": to.as_str(),
+            "force": false,
+        });
+        let input = json!({"repositoryId": self.id, "refUpdates": [update]});
+        let sent = json!({"query": MOVE, "variables": {"input": input}});
+        let answer: MoveAnswer = self.client.post("/graphql", Some(&sent)).await?;
+        let Some(error) = answer.errors.into_iter().next() else {
+            return Ok(Moved::Done);
+        };
+        match error.kind.as_deref() {
+            // It has no opinion about the landing itself.
+            None | Some("RATE_LIMITED") => Err(GitHubError::Unclear(error.message)),
+            Some(_) => Ok(Moved::Refused),
+        }
+    }
+
+    fn path(&self, path: &str) -> String {
+        format!("/repos/{}/{path}", self.repo.as_str())
+    }
+
+    async fn get<T: DeserializeOwned + FromResponse>(&self, path: &str) -> Result<T, GitHubError> {
+        Ok(self.client.get(self.path(path), None::<&()>).await?)
+    }
+
+    async fn post<T: DeserializeOwned + FromResponse>(
+        &self,
+        path: &str,
+        body: &(impl Serialize + Sync),
+    ) -> Result<T, GitHubError> {
+        Ok(self.client.post(self.path(path), Some(body)).await?)
+    }
+}

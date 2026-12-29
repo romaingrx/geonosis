@@ -84,7 +84,7 @@ owner = "romaingrx"
 group = "Server"
 folders = ["crates/server"]
 uses = ["api", "kernel"]
-calls = ["postgres"]
+calls = ["github", "postgres"]
 
 [parts.server.promises.people-only]
 text = "What is made for people does not exist for pods"
