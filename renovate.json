@@ -65,6 +65,14 @@
 			]
 		},
 		{
+			"description": "Each version of hawk has its own checksum and works with one version of Rust, so a person or an agent adds both",
+			"matchDepNames": ["cargo-hawk"],
+			"groupName": "hawk",
+			"prBodyNotes": [
+				"Before the merge, update `HAWK_SHA256` and `RUSTUP_TOOLCHAIN` in `.github/workflows/ci.yml`."
+			]
+		},
+		{
 			"description": "The program of sqlx has the version of the crate. setup.sh builds it, so it has no checksum",
 			"matchDepNames": ["sqlx"],
 			"groupName": "sqlx"
@@ -115,6 +123,15 @@
 			"matchStrings": [
 				"cargo install --locked (?<depName>[a-z0-9-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
 			],
+			"datasourceTemplate": "crate",
+			"versioningTemplate": "semver"
+		},
+		{
+			"customType": "regex",
+			"description": "Hawk, which CI downloads",
+			"managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
+			"matchStrings": ["HAWK_VERSION: \"(?<currentValue>[0-9.]+)\""],
+			"depNameTemplate": "cargo-hawk",
 			"datasourceTemplate": "crate",
 			"versioningTemplate": "semver"
 		}

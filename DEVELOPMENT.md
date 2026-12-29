@@ -16,5 +16,9 @@ The setup keeps its tools in `.tools`, inside the repo. One of them is
 .tools/bin/just
 ```
 
+CI also runs [hawk](https://github.com/astral-sh/hawk), which finds unused public
+code. It needs its own version of Rust, so the `hawk` job in
+[ci.yml](.github/workflows/ci.yml) shows how to run it.
+
 Read [AGENTS.md](AGENTS.md) before you change something. It holds for people
 too.
