@@ -1,3 +1,8 @@
 # With DATABASE_URL set, sqlx would read the schema of that database instead of .sqlx.
 [env]
 SQLX_OFFLINE = "true"
+
+# A new release waits three days, like in pnpm-workspace.yaml. For an urgent security fix, set
+# CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow for the one `cargo update`.
+[registry]
+global-min-publish-age = "3 days"
