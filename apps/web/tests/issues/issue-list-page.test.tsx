@@ -8,7 +8,7 @@ import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openApp } from "../open-app";
 
 const server = setupMswServer({ operations });
@@ -37,6 +37,10 @@ const failedList = () =>
 			{ status: 500 },
 		),
 	);
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 beforeEach(() => {
 	server.use(
@@ -186,6 +190,25 @@ describe("the keys", () => {
 		await openCommandPalette(user);
 		await user.keyboard("issues{Enter}");
 		await waitFor(async () => expect(await row(2)).toHaveFocus());
+	});
+
+	it("scroll to the row after the page has scrolled to its top", async () => {
+		const scrolls: string[] = [];
+		vi.spyOn(window, "scrollTo").mockImplementation(() => {
+			scrolls.push("top");
+		});
+		vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {
+			scrolls.push("row");
+		});
+		const user = userEvent.setup();
+		openApp("/issues");
+		await row(3);
+		await user.keyboard("j{Enter}");
+		await screen.findByRole("heading", { name: "Issue 3" });
+		scrolls.length = 0;
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(scrolls).toContain("top"));
+		expect(scrolls.at(-1)).toBe("row");
 	});
 
 	it("go from an issue to the list, also through the palette", async () => {
