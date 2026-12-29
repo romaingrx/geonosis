@@ -19,6 +19,7 @@ while IFS= read -r manifest; do
   fi
 
   [[ -d $crate/tests ]] || continue
+  [[ -f $crate/tests/it/main.rs ]] || refuse "$crate/tests/it needs a main.rs. Without it, no test runs."
   for file in "$crate"/tests/*; do
     [[ -e $file ]] || continue
     [[ $file == "$crate/tests/it" ]] || refuse "Move $file into tests/it and add it to main.rs."
