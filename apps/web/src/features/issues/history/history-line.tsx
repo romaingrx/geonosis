@@ -253,13 +253,6 @@ function Question({
 	const { i18n } = useLingui();
 	const { question, topic } = change;
 	const person = <strong>{change.person}</strong>;
-	if (change.person === null) {
-		return (
-			<Trans>
-				{author} asked: {question}
-			</Trans>
-		);
-	}
 	if (topic === "question") {
 		return (
 			<Trans>

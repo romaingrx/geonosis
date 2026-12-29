@@ -362,6 +362,47 @@ async fn a_new_owner_is_there_and_who_was_asked_first(pool: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn a_new_owner_is_asked_again_for_their_own_yes(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let (bob, carol) = (member(&pool, "bob").await, member(&pool, "carol").await);
+    work.run_until(|step| *step == Step::Advance(IssueState::Prove))
+        .await;
+    work.give_to(bob).await;
+    sqlx::query("update issue set map_owners = array[$1]")
+        .bind(key(carol))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut until_asked = async || {
+        loop {
+            let step = work.take().await.unwrap();
+            if matches!(step, Step::Ask(_)) {
+                break;
+            }
+            work.follow(&step).await;
+        }
+    };
+    until_asked().await;
+    lose_access(&pool, bob).await;
+    until_asked().await;
+
+    let kinds = ["asked", "reassigned", "question_reassigned"];
+    let changes: Vec<_> = of_kinds(&history(&work).await, &kinds)
+        .into_iter()
+        .map(|(change, _)| (change["kind"].clone(), change["person"].clone()))
+        .collect();
+    assert_eq!(
+        changes,
+        [
+            (json!("asked"), json!("bob")),
+            (json!("asked"), json!("carol")),
+            (json!("reassigned"), Value::Null),
+            (json!("asked"), json!("ada")),
+        ]
+    );
+}
+
 /// The page would show the end of a run and never that it was asked for.
 #[sqlx::test]
 async fn a_run_that_is_asked_for_during_a_read_is_not_half_there(pool: PgPool) {

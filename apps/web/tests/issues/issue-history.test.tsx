@@ -178,10 +178,6 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		event({ ...asked, topic: "question", person: "ada" }),
 	],
 	[
-		"Geonosis asked: Which color?",
-		event({ ...asked, topic: "question", person: null }),
-	],
-	[
 		"ada approved the merge",
 		event({ ...answered, topic: "merge", option: "yes" }, ADA),
 	],

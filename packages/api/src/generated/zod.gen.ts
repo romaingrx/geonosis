@@ -266,7 +266,7 @@ export const zIssueChange = z.union([
     z.object({
         decision: z.uuid(),
         kind: z.enum(['asked']),
-        person: z.string().nullable(),
+        person: z.string(),
         question: z.string(),
         topic: zTopic
     }),

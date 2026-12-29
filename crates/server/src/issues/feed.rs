@@ -155,7 +155,7 @@ impl Named {
                 decision,
                 topic: *subject,
                 question,
-                person: Some(self.person(*person)?),
+                person: self.person(*person)?,
             },
             DecisionFact::Reassigned { asked } => IssueChange::QuestionReassigned {
                 decision,

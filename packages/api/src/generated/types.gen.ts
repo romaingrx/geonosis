@@ -153,10 +153,7 @@ export type IssueChange = {
 } | {
     decision: string;
     kind: 'asked';
-    /**
-     * None when nobody was asked, because an agent or core decided alone.
-     */
-    person: string | null;
+    person: string;
     question: string;
     topic: Topic;
 } | {

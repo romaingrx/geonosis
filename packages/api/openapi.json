@@ -806,11 +806,7 @@
                 ]
               },
               "person": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "None when nobody was asked, because an agent or core decided alone."
+                "type": "string"
               },
               "question": {
                 "type": "string"

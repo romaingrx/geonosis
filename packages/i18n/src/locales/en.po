@@ -70,10 +70,6 @@ msgid "{author} asked for {job}"
 msgstr "{author} asked for {job}"
 
 #: ../../apps/web/src/features/issues/history/history-line.tsx
-msgid "{author} asked: {question}"
-msgstr "{author} asked: {question}"
-
-#: ../../apps/web/src/features/issues/history/history-line.tsx
 msgid "{author} changed the owner: {from} → {to}"
 msgstr "{author} changed the owner: {from} → {to}"
 

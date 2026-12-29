@@ -96,9 +96,7 @@ pub enum IssueChange {
         decision: Uuid,
         topic: Topic,
         question: String,
-        /// None when nobody was asked, because an agent or core decided alone.
-        #[schema(required)]
-        person: Option<String>,
+        person: String,
     },
     /// Another person has to answer it.
     QuestionReassigned {
