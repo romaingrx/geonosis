@@ -282,7 +282,8 @@ const REFUSED: [(&str, &str); 49] = [
     ),
     (
         "a_question_has_its_words",
-        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(), job = 'plan'",
+        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
+            job = 'plan', output = '{}'",
     ),
     (
         "a_run_leaves_its_output",

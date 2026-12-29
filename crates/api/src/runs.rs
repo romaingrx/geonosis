@@ -240,7 +240,8 @@ pub enum RunResult {
         question: String,
         /// What the owner of the issue can pick. Own words are always possible.
         options: Vec<String>,
-        /// The commits that were pushed to core so far. Empty for a plan.
+        /// A plan has none. A build names each repo of its base, with the commit it pushed or else
+        /// the one of the base.
         code: Vec<RepoCommit>,
     },
     /// The model refused to do it.

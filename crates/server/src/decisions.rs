@@ -33,9 +33,8 @@ use crate::{
 };
 
 /// One of the options of a question, or own words for the question of a run.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, sqlx::Type)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(try_from = "String")]
-#[sqlx(transparent)]
 pub struct Choice(String);
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]

@@ -11,7 +11,7 @@ use sqlx::{PgConnection, PgExecutor, types::Json};
 
 use super::{Choice, questions::NewQuestion};
 use crate::{
-    columns::ProductColumn,
+    columns::{ChoiceColumn, ProductColumn},
     keys::{Key as _, KeyColumn},
 };
 
@@ -63,7 +63,7 @@ pub(super) struct AnswerRow {
     pub(super) run: Option<KeyColumn>,
     pub(super) asked: Option<KeyColumn>,
     pub(super) version: String,
-    pub(super) answer: Option<Choice>,
+    pub(super) answer: Option<ChoiceColumn>,
 }
 
 pub(super) struct Asked {
@@ -87,7 +87,7 @@ pub(super) async fn answers(
     sqlx::query_as!(
         AnswerRow,
         r#"select subject as "subject: SubjectColumn", run_id as "run: KeyColumn",
-            asked_id as "asked: KeyColumn", version, answer as "answer: Choice"
+            asked_id as "asked: KeyColumn", version, answer as "answer: ChoiceColumn"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
         issue.uuid(),
@@ -104,7 +104,7 @@ pub(crate) async fn of_issue(
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<DecisionId, Words>> {
     let rows = sqlx::query!(
-        r#"select decision.id as "id: KeyColumn", question, answer as "answer: Choice", reason
+        r#"select decision.id as "id: KeyColumn", question, answer as "answer: ChoiceColumn", reason
         from decision
         where issue_id = $1 or run_id in (select id from run where issue_id = $1)"#,
         issue.uuid(),
@@ -116,7 +116,7 @@ pub(crate) async fn of_issue(
         .map(|row| {
             let words = Words {
                 question: row.question,
-                answer: row.answer.zip(row.reason),
+                answer: row.answer.map(Choice::from).zip(row.reason),
             };
             (row.id.into(), words)
         })
@@ -132,7 +132,7 @@ pub(crate) async fn of_issue(
 pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
     sqlx::query_as!(
         Earlier,
-        r#"select question, asker.summary as "summary!", answer as "answer!: Choice",
+        r#"select question, asker.summary as "summary!", answer as "answer!: ChoiceColumn",
             reason as "reason!"
         from run
         join run asker on asker.issue_id = run.issue_id and asker.job = run.job
@@ -152,14 +152,14 @@ pub(crate) async fn is_paused(
     product: &ProductName,
 ) -> sqlx::Result<bool> {
     let newest = sqlx::query_scalar!(
-        r#"select answer as "answer!: Choice" from decision
+        r#"select answer as "answer!: ChoiceColumn" from decision
         where product = $1 and subject = 'pause' and answer is not null
         order by answered_at desc, id desc limit 1"#,
         product.as_str(),
     )
     .fetch_optional(db)
     .await?;
-    Ok(newest == Some(Choice::yes()))
+    Ok(newest.map(Choice::from) == Some(Choice::yes()))
 }
 
 /// None when this person has the same question already.

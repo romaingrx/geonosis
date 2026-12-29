@@ -186,7 +186,7 @@ create table run (
     status run_status not null default 'asked',
     outcome outcome,
     cause cause,
-    -- What a pass or a question leaves for the gates: `Output` in the kernel, in the same way.
+    -- What the gates read: `Output` of a pass in the kernel, or the commits of a question.
     output jsonb check (jsonb_typeof(output) = 'object'),
     -- What it did and why it failed. See `Job::facts` in the kernel for who reads it.
     summary text check (summary <> ''),

@@ -198,12 +198,25 @@ impl Job {
             // A judge says who was wrong, and the code host lands a change or refuses it.
             Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
             Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
-            // The question of a run that sees the hidden checks could give one away.
-            Outcome::NeedsAnswer(head) => {
-                matches!(self, Self::Plan if head.is_empty())
-                    || matches!(self, Self::Build { base, .. } if head.keys().eq(base.keys()))
-            }
+            Outcome::NeedsAnswer(head) => self.can_ask_after(head),
             Outcome::Passed(output) => self.can_leave(output),
+        }
+    }
+
+    /// The question of a run that sees the hidden checks could give one away.
+    fn can_ask_after(&self, head: &Commits) -> bool {
+        match self {
+            Self::Plan => head.is_empty(),
+            Self::Build { base, .. } => have_the_same_repos(base, head),
+            Self::WriteChecks { .. }
+            | Self::TryChecks { .. }
+            | Self::TryAccess
+            | Self::Check { .. }
+            | Self::Judge { .. }
+            | Self::Review { .. }
+            | Self::Combine { .. }
+            | Self::Land(_)
+            | Self::LiveCheck => false,
         }
     }
 
@@ -217,10 +230,14 @@ impl Job {
             | Self::LiveCheck => *output == Output::Nothing,
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
             Self::Build { base, .. } | Self::Combine { base, .. } => {
-                matches!(output, Output::Built(head) if head.keys().eq(base.keys()))
+                matches!(output, Output::Built(head) if have_the_same_repos(base, head))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),
         }
     }
+}
+
+fn have_the_same_repos(base: &Commits, head: &Commits) -> bool {
+    head.keys().eq(base.keys())
 }
