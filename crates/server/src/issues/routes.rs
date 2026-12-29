@@ -1,5 +1,6 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
+    feed::IssueEvent,
     issues as wire,
     pages::{Page, PageQuery},
     products as product_wire,
@@ -24,13 +25,14 @@ use crate::{
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(create_issue, list_issues, get_issue))]
+#[openapi(paths(create_issue, list_issues, get_issue, get_issue_history))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<People> {
     Router::new()
         .route("/issues", get(list_issues).post(create_issue))
         .route("/issues/{number}", get(get_issue))
+        .route("/issues/{number}/history", get(get_issue_history))
 }
 
 /// Create an issue. It starts in the state `plan`, and the caller owns it.
@@ -90,6 +92,28 @@ async fn get_issue(
 ) -> Result<Json<wire::Issue>, Failure> {
     let issue = issues.get(number).await?;
     Ok(Json(issue.into()))
+}
+
+/// Get what happened to an issue, its runs and the questions about it, from new to old.
+#[utoipa::path(
+    get,
+    path = "/issues/{number}/history",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1), PageQuery),
+    responses(
+        (status = OK, body = Page<IssueEvent>),
+        (status = NOT_FOUND, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn get_issue_history(
+    Depends(issues): Depends<Issues>,
+    Path(number): Path<IssueNumber>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<IssueEvent>>, Failure> {
+    let slice = Slice::try_from(query)?;
+    let happened = issues.history(number, &slice).await?;
+    Ok(Json(slice.page(happened, |one| one.seq)))
 }
 
 impl From<IssueError> for Failure {

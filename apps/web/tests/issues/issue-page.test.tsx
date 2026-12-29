@@ -1,5 +1,5 @@
 import { operations } from "@geonosis/api/contract";
-import { handleGetIssue } from "@geonosis/api/msw";
+import { handleGetIssue, handleGetIssueHistory } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -7,7 +7,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { createQueryClient } from "../../src/query-client";
 import { openApp } from "../open-app";
 
@@ -21,6 +21,10 @@ const ISSUE = {
 	owner: "ada",
 	goal: null,
 } as const;
+
+beforeEach(() => {
+	server.use(handleGetIssueHistory({ body: { items: [], next: null } }));
+});
 
 describe("the page of an issue", () => {
 	it("shows the title, the number and the state", async () => {

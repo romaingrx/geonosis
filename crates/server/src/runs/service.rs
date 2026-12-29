@@ -8,12 +8,12 @@ use kernel::{
 use sqlx::PgConnection;
 
 use super::{
-    Asked, Ended, Renewed, Started,
+    RunFact,
     results::HandedIn,
     store::{self, NewRun, Worker},
 };
 use crate::{
-    history::{Entry, Subject, changed},
+    history::{Entry, changed},
     issues::Saved,
 };
 
@@ -26,8 +26,8 @@ pub(crate) async fn ask(
     let Some(run) = store::insert(db, about, new, &worker(about, new)).await? else {
         return Ok(None);
     };
-    let asked = Asked::new(about.id, new.job);
-    let entry = Entry::new(&about.product, Subject::Run(run), &asked)?;
+    let asked = RunFact::asked(about.id, new.job);
+    let entry = Entry::new(&about.product, run, &asked)?;
     Ok(Some((run, entry)))
 }
 
@@ -53,7 +53,7 @@ pub(crate) async fn start(
     run: RunId,
 ) -> sqlx::Result<Entry> {
     changed(store::start(db, run).await?)?;
-    Entry::new(product, Subject::Run(run), &Started)
+    Entry::new(product, run, &RunFact::Started)
 }
 
 pub(crate) async fn end(
@@ -64,7 +64,7 @@ pub(crate) async fn end(
     handed_in: Option<&HandedIn>,
 ) -> sqlx::Result<Entry> {
     changed(store::end(db, run, outcome, handed_in).await?)?;
-    Entry::new(product, Subject::Run(run), &Ended::new(outcome))
+    Entry::new(product, run, &RunFact::ended(outcome))
 }
 
 /// None when this person does not hold the run any more. Lock it first, because core does
@@ -79,6 +79,6 @@ pub(crate) async fn renew(
 ) -> sqlx::Result<Option<Entry>> {
     store::renew(db, run, person, now, until)
         .await?
-        .map(|extension| Entry::new(product, Subject::Run(run), &Renewed::new(&extension)?))
+        .map(|extension| Entry::new(product, run, &RunFact::renewed(&extension)))
         .transpose()
 }

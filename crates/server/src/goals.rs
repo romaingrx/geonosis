@@ -11,11 +11,11 @@ use kernel::{
     ids::{GoalId, PersonId},
     products::ProductName,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, Fact, FromTo, Subject},
+    history::{Entry, FromTo, Subject},
     keys::Key as _,
     numbers::GoalNumber,
 };
@@ -42,18 +42,18 @@ pub struct Goal {
 
 impl Goal {
     fn created(&self) -> sqlx::Result<Entry> {
-        let created = Created { id: self.id.uuid() };
-        Entry::new(&self.product, Subject::Goal(self.number), &created)
+        let created = GoalFact::Created { id: self.id.uuid() };
+        Entry::new(&self.product, self.number, &created)
     }
 
     fn edited(&self, from: EditNumber) -> sqlx::Result<Entry> {
-        let edited = Edited {
+        let edited = GoalFact::Edited {
             edit: FromTo {
                 from: from.get(),
                 to: self.edit.get(),
             },
         };
-        Entry::new(&self.product, Subject::Goal(self.number), &edited)
+        Entry::new(&self.product, self.number, &edited)
     }
 
     /// Names exactly what its owner approves.
@@ -72,23 +72,23 @@ impl Goal {
     }
 }
 
-#[derive(Serialize)]
-struct Created {
-    id: Uuid,
-}
-
-impl Fact for Created {
-    const NAME: &'static str = "goal.created";
-    const VERSION: i32 = 1;
-}
-
-#[derive(Serialize)]
-struct Edited {
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(tag = "type", content = "data")]
+pub enum GoalFact {
+    #[serde(rename = "goal.created")]
+    Created { id: Uuid },
     /// Both can be read in `goal_edit`.
-    edit: FromTo<i32>,
+    #[serde(rename = "goal.edited")]
+    Edited { edit: FromTo<i32> },
 }
 
-impl Fact for Edited {
-    const NAME: &'static str = "goal.edited";
+impl Subject for GoalNumber {
+    type Fact = GoalFact;
+
+    const KIND: &'static str = "goal";
     const VERSION: i32 = 1;
+
+    fn id(self) -> String {
+        self.to_string()
+    }
 }
