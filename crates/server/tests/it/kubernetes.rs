@@ -19,13 +19,13 @@ use server::{
     kubernetes::{Addresses, KubernetesPods, PodSize},
     products::Product,
     reconciler::{PodState, Pods as _},
-    run_tokens::{RunToken, Signer},
+    run_tokens::RunToken,
 };
 use tokio::{join, time::sleep};
 use uuid::Uuid;
 
 use crate::{
-    run_tokens::pem,
+    run_tokens::signer,
     work::{commit, models, repo},
 };
 
@@ -42,10 +42,6 @@ fn addresses() -> Addresses {
         core: at(4001),
         gateway: at(4002),
     }
-}
-
-fn signer() -> Signer {
-    Signer::from_pem(&pem()).unwrap()
 }
 
 fn pods_of(client: Client) -> KubernetesPods {
@@ -482,6 +478,13 @@ async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
 }
 
 #[tokio::test]
+async fn the_product_gets_no_token_and_no_setting() {
+    let cluster = Cluster::connect().await;
+    let command = "ls -d /run/geonosis /work 2>/dev/null; env | grep GEONOSIS; true";
+    assert_eq!(cluster.prints(command, |_| ()).await, "");
+}
+
+#[tokio::test]
 async fn a_second_start_finishes_the_first_and_keeps_its_tokens() {
     let cluster = Cluster::connect().await;
     let run = run(Job::Plan);
@@ -568,11 +571,13 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
     ]);
     let mut everything = &open | &closed;
 
+    // The network of the pods exists only after the first pod.
+    let other = cluster.listening_pod().await;
     // The same addresses answer the machine itself.
     let from_machine = cluster.machine_prints(&probe(&everything)).await;
     assert_eq!(answered(&from_machine), everything);
 
-    everything.insert(cluster.listening_pod().await);
+    everything.insert(other);
     let command = probe(&everything);
     let (with_gvisor, without) = join!(
         cluster.prints(&command, |_| ()),

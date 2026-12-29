@@ -14,6 +14,10 @@ use kernel::ids::RunId;
 use super::identity;
 use crate::run_tokens::RunAccess;
 
+const WORK_VOLUME: &str = "work";
+const HOME_VOLUME: &str = "home";
+const TOKENS_VOLUME: &str = "tokens";
+
 const TOKENS: &str = "/run/geonosis";
 const CORE: &str = "core";
 const GATEWAY_TOKEN: &str = "gateway";
@@ -52,7 +56,7 @@ pub(super) fn volumes(run: RunId) -> Vec<Volume> {
         ..Volume::default()
     };
     let tokens = Volume {
-        name: "tokens".to_owned(),
+        name: TOKENS_VOLUME.to_owned(),
         secret: Some(SecretVolumeSource {
             secret_name: Some(identity::name(run)),
             // For its user only, who may not write.
@@ -61,7 +65,7 @@ pub(super) fn volumes(run: RunId) -> Vec<Volume> {
         }),
         ..Volume::default()
     };
-    vec![empty("work"), empty("home"), tokens]
+    vec![empty(WORK_VOLUME), empty(HOME_VOLUME), tokens]
 }
 
 pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {
@@ -79,7 +83,7 @@ pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container 
     };
     let tokens = VolumeMount {
         read_only: Some(true),
-        ..mount("tokens", TOKENS)
+        ..mount(TOKENS_VOLUME, TOKENS)
     };
     Container {
         command: Some(vec!["geo".to_owned(), "work".to_owned()]),
@@ -94,7 +98,11 @@ pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container 
                 })
                 .collect(),
         ),
-        volume_mounts: Some(vec![mount("work", WORK), mount("home", HOME), tokens]),
+        volume_mounts: Some(vec![
+            mount(WORK_VOLUME, WORK),
+            mount(HOME_VOLUME, HOME),
+            tokens,
+        ]),
         ..container
     }
 }

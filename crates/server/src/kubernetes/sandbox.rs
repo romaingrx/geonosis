@@ -13,8 +13,8 @@ use k8s_openapi::{
 use kernel::runs;
 
 use super::{
+    geo::{self, Addresses},
     identity::Identity,
-    work::{self, Addresses},
 };
 
 /// What each pod may use at most.
@@ -50,8 +50,8 @@ pub(super) fn sandbox(
     };
     let (container, volumes) = match identity.pod {
         runs::Pod::Work | runs::Pod::Checks => (
-            work::with_geo(container, addresses),
-            Some(work::volumes(identity.run)),
+            geo::with_geo(container, addresses),
+            Some(geo::volumes(identity.run)),
         ),
         runs::Pod::Product => (container, None),
     };

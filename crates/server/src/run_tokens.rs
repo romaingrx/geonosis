@@ -28,8 +28,8 @@ pub enum NoAccess {
     NotInPod,
 }
 
-/// The tokens of one run. Both end at its time limit, and core refuses them as soon as the
-/// run has ended.
+/// The tokens of one run. Both end at its time limit. The gateway also asks core before each
+/// call if the run is still open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunAccess {
     pub core: RunToken,

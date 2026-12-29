@@ -19,7 +19,11 @@ use server::run_tokens::{InvalidKey, NoAccess, Signer};
 
 use crate::work::models;
 
-pub(crate) fn pem() -> String {
+pub(crate) fn signer() -> Signer {
+    Signer::from_pem(&pem()).unwrap()
+}
+
+fn pem() -> String {
     let key = SigningKey::from_bytes(&[7; 32]);
     key.to_pkcs8_pem(LineEnding::LF).unwrap().to_string()
 }
@@ -43,7 +47,7 @@ fn decoded(part: &str) -> Value {
 
 #[test]
 fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
-    let signer = Signer::from_pem(&pem()).unwrap();
+    let signer = signer();
     let token = signer.access(&run(), &models()).unwrap().gateway.unwrap();
     let (content, proof) = token.as_str().rsplit_once('.').unwrap();
     let (header, claims) = content.split_once('.').unwrap();
@@ -69,7 +73,7 @@ fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
 
 #[test]
 fn a_run_without_an_agent_only_calls_core() {
-    let signer = Signer::from_pem(&pem()).unwrap();
+    let signer = signer();
     let check = Run {
         job: Job::LiveCheck,
         ..run()
@@ -90,19 +94,14 @@ fn a_run_without_an_agent_only_calls_core() {
 
 #[test]
 fn a_run_gets_the_same_tokens_each_time_and_nothing_prints_them() {
-    let access = || {
-        Signer::from_pem(&pem())
-            .unwrap()
-            .access(&run(), &models())
-            .unwrap()
-    };
+    let access = || signer().access(&run(), &models()).unwrap();
     assert_eq!(access(), access());
     assert!(!format!("{:?}", access()).contains(access().core.as_str()));
 }
 
 #[test]
 fn a_run_that_does_not_work_in_a_pod_gets_no_token() {
-    let signer = Signer::from_pem(&pem()).unwrap();
+    let signer = signer();
     let ended = Run {
         status: Status::Ended(Outcome::Stopped),
         ..run()
@@ -118,7 +117,7 @@ fn a_run_that_does_not_work_in_a_pod_gets_no_token() {
 
 #[test]
 fn nothing_shows_the_private_key() {
-    let signer = Signer::from_pem(&pem()).unwrap();
+    let signer = signer();
     let public = signer.public_keys();
     assert_eq!(public["keys"][0].get("d"), None);
     assert!(format!("{signer:?}").contains(public["keys"][0]["x"].as_str().unwrap()));
@@ -142,7 +141,7 @@ fn the_command_prints_the_public_key() {
     let output = print_keys("runs.pem", Some(&pem()));
     assert!(output.status.success());
     let printed: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(printed, Signer::from_pem(&pem()).unwrap().public_keys());
+    assert_eq!(printed, signer().public_keys());
 }
 
 #[test]

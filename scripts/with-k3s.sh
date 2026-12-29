@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs a command with GEONOSIS_TEST_KUBECONFIG set to an empty k3s that ends with it.
-# Set it yourself to use another cluster that has infra/machine/k3s. It is not KUBECONFIG,
+# Set it yourself to use a cluster that this script made. It is not KUBECONFIG,
 # because a shell may hold that for a real cluster, and tests must never write there.
 set -euo pipefail
 
@@ -12,12 +12,12 @@ command -v docker >/dev/null || {
 }
 
 machine=$(dirname -- "${BASH_SOURCE[0]}")/../infra/machine/k3s
-product=geonosis.test/poggle:latest
 name=geonosis-k3s-$$
+product=$name-product
 files=$(mktemp -d)
 clean() {
   docker rm --force --volumes "$name-machine" "$name-outside" "$name" >/dev/null 2>&1 || true
-  docker image rm "$name" >/dev/null 2>&1 || true
+  docker image rm "$name" "$product" >/dev/null 2>&1 || true
   rm -rf "$files"
 }
 trap clean EXIT
@@ -46,6 +46,8 @@ is_ready >/dev/null || {
 
 # A pod never downloads its image.
 docker save "$product" | docker exec --interactive "$name" ctr --namespace k8s.io images import - >/dev/null
+docker exec "$name" ctr --namespace k8s.io images tag \
+  "docker.io/library/$product:latest" geonosis.test/poggle:latest >/dev/null
 
 # The machine itself, and another one at the address where a cloud gives out its keys.
 docker run --detach --name "$name-machine" --network "container:$name" "$product" listen >/dev/null

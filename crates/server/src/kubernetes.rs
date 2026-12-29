@@ -1,9 +1,9 @@
 //! The real pods of runs. What they and core may do in Kubernetes is in `infra/machine/k3s`.
 
+mod geo;
 mod identity;
 mod sandbox;
 mod state;
-mod work;
 
 use std::{collections::BTreeMap, error, fmt};
 
@@ -16,8 +16,8 @@ use kube::{
 };
 use serde::{Serialize, de::DeserializeOwned};
 
-use self::{identity::Identity, sandbox::sandbox, state::state, work::tokens};
-pub use self::{sandbox::PodSize, work::Addresses};
+pub use self::{geo::Addresses, sandbox::PodSize};
+use self::{geo::tokens, identity::Identity, sandbox::sandbox, state::state};
 use crate::{
     products::Product,
     reconciler::{OutsideError, PodState, Pods},
