@@ -8,6 +8,11 @@ ADD --unpack=true --checksum=sha256:cc648b2b0726823a6c1e65c14316d1709a89c34e6171
 
 FROM gvisor-$TARGETARCH AS gvisor
 
+# The image of a product, with a stand-in for geo.
+FROM busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 AS product
+COPY tests/geo tests/listen /bin/
+CMD ["sleep", "infinity"]
+
 FROM rancher/k3s:v1.37.4-k3s1@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a
 COPY --from=gvisor / /bin/
 COPY config.yaml /etc/rancher/k3s/

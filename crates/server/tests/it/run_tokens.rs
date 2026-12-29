@@ -15,9 +15,11 @@ use kernel::{
     runs::{Job, Moment, Outcome, Place, Run, Status},
 };
 use serde_json::{Value, json};
-use server::run_tokens::{InvalidKey, NoToken, Signer};
+use server::run_tokens::{InvalidKey, NoAccess, Signer};
 
-fn pem() -> String {
+use crate::work::models;
+
+pub(crate) fn pem() -> String {
     let key = SigningKey::from_bytes(&[7; 32]);
     key.to_pkcs8_pem(LineEnding::LF).unwrap().to_string()
 }
@@ -42,8 +44,8 @@ fn decoded(part: &str) -> Value {
 #[test]
 fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
     let signer = Signer::from_pem(&pem()).unwrap();
-    let token = signer.sign(&run(), "claude-asked").unwrap();
-    let (content, proof) = token.rsplit_once('.').unwrap();
+    let token = signer.access(&run(), &models()).unwrap().gateway.unwrap();
+    let (content, proof) = token.as_str().rsplit_once('.').unwrap();
     let (header, claims) = content.split_once('.').unwrap();
     assert_eq!(
         decoded(claims),
@@ -52,7 +54,7 @@ fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
             "aud": "gateway",
             "sub": "00000000-0000-0000-0000-000000000001",
             "exp": 2_000_000_000,
-            "model": "claude-asked",
+            "model": "claude-builder",
         })
     );
 
@@ -66,7 +68,40 @@ fn a_token_names_its_run_and_model_and_the_public_key_proves_it() {
 }
 
 #[test]
-fn a_run_that_must_not_call_a_model_gets_no_token() {
+fn a_run_without_an_agent_only_calls_core() {
+    let signer = Signer::from_pem(&pem()).unwrap();
+    let check = Run {
+        job: Job::LiveCheck,
+        ..run()
+    };
+    let access = signer.access(&check, &models()).unwrap();
+    assert_eq!(access.gateway, None);
+    let claims = access.core.as_str().split('.').nth(1).unwrap();
+    assert_eq!(
+        decoded(claims),
+        json!({
+            "iss": "geonosis",
+            "aud": "core",
+            "sub": "00000000-0000-0000-0000-000000000001",
+            "exp": 2_000_000_000,
+        })
+    );
+}
+
+#[test]
+fn a_run_gets_the_same_tokens_each_time_and_nothing_prints_them() {
+    let access = || {
+        Signer::from_pem(&pem())
+            .unwrap()
+            .access(&run(), &models())
+            .unwrap()
+    };
+    assert_eq!(access(), access());
+    assert!(!format!("{:?}", access()).contains(access().core.as_str()));
+}
+
+#[test]
+fn a_run_that_does_not_work_in_a_pod_gets_no_token() {
     let signer = Signer::from_pem(&pem()).unwrap();
     let ended = Run {
         status: Status::Ended(Outcome::Stopped),
@@ -76,16 +111,8 @@ fn a_run_that_must_not_call_a_model_gets_no_token() {
         place: Place::Local(PersonId::new(1)),
         ..run()
     };
-    let without_agent = Run {
-        job: Job::LiveCheck,
-        ..run()
-    };
-    for (run, reason) in [
-        (ended, NoToken::Ended),
-        (local, NoToken::NotInPod),
-        (without_agent, NoToken::NoAgent),
-    ] {
-        assert_eq!(signer.sign(&run, "claude-asked"), Err(reason));
+    for (run, reason) in [(ended, NoAccess::Ended), (local, NoAccess::NotInPod)] {
+        assert_eq!(signer.access(&run, &models()), Err(reason));
     }
 }
 

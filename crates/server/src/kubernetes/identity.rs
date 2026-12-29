@@ -21,6 +21,11 @@ pub(super) struct UnknownPod {
     label: &'static str,
 }
 
+/// The name of what belongs to the whole run, and the start of the name of each pod.
+pub(super) fn name(run: RunId) -> String {
+    format!("run-{}", run.uuid())
+}
+
 /// Which pod of which run this is. Kubernetes keeps it in the labels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Identity {
@@ -64,13 +69,12 @@ impl Identity {
     }
 
     pub(super) fn metadata(&self) -> ObjectMeta {
-        let run = self.run.uuid().to_string();
         let pod = self.pod_name();
         ObjectMeta {
             // Kubernetes refuses a second pod with the same name.
-            name: Some(format!("run-{run}-{pod}")),
+            name: Some(format!("{}-{pod}", name(self.run))),
             labels: Some(BTreeMap::from([
-                (RUN.to_owned(), run),
+                (RUN.to_owned(), self.run.uuid().to_string()),
                 (POD.to_owned(), pod.to_owned()),
                 (PODS_OF_RUN.to_owned(), self.pods_of_run.to_string()),
             ])),

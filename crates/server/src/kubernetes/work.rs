@@ -1,0 +1,100 @@
+//! What the pod that hands in gets, so that `geo` can work in it.
+
+use std::{collections::BTreeMap, net::SocketAddr};
+
+use api::runs::{ADDRESS, GATEWAY, GATEWAY_TOKEN_FILE, TOKEN_FILE};
+use k8s_openapi::{
+    api::core::v1::{
+        Container, EmptyDirVolumeSource, EnvVar, Secret, SecretVolumeSource, Volume, VolumeMount,
+    },
+    apimachinery::pkg::apis::meta::v1::ObjectMeta,
+};
+use kernel::ids::RunId;
+
+use super::identity;
+use crate::run_tokens::RunAccess;
+
+const TOKENS: &str = "/run/geonosis";
+const CORE: &str = "core";
+const GATEWAY_TOKEN: &str = "gateway";
+const WORK: &str = "/work";
+const HOME: &str = "/home/geo";
+
+/// Where a pod finds what it may reach. It has no DNS, so these are no names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Addresses {
+    pub core: SocketAddr,
+    pub gateway: SocketAddr,
+}
+
+/// One file for each token.
+pub(super) fn tokens(run: RunId, access: &RunAccess) -> Secret {
+    let gateway = access.gateway.iter().map(|token| (GATEWAY_TOKEN, token));
+    let files = gateway.chain([(CORE, &access.core)]);
+    Secret {
+        metadata: ObjectMeta {
+            name: Some(identity::name(run)),
+            ..ObjectMeta::default()
+        },
+        string_data: Some(
+            files
+                .map(|(file, token)| (file.to_owned(), token.as_str().to_owned()))
+                .collect(),
+        ),
+        ..Secret::default()
+    }
+}
+
+pub(super) fn volumes(run: RunId) -> Vec<Volume> {
+    let empty = |name: &str| Volume {
+        name: name.to_owned(),
+        empty_dir: Some(EmptyDirVolumeSource::default()),
+        ..Volume::default()
+    };
+    let tokens = Volume {
+        name: "tokens".to_owned(),
+        secret: Some(SecretVolumeSource {
+            secret_name: Some(identity::name(run)),
+            // For its user only, who may not write.
+            default_mode: Some(0o440),
+            ..SecretVolumeSource::default()
+        }),
+        ..Volume::default()
+    };
+    vec![empty("work"), empty("home"), tokens]
+}
+
+pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {
+    let settings = BTreeMap::from([
+        (ADDRESS, format!("http://{}", addresses.core)),
+        (GATEWAY, format!("http://{}", addresses.gateway)),
+        (TOKEN_FILE, format!("{TOKENS}/{CORE}")),
+        (GATEWAY_TOKEN_FILE, format!("{TOKENS}/{GATEWAY_TOKEN}")),
+        ("HOME", HOME.to_owned()),
+    ]);
+    let mount = |name: &str, path: &str| VolumeMount {
+        name: name.to_owned(),
+        mount_path: path.to_owned(),
+        ..VolumeMount::default()
+    };
+    let tokens = VolumeMount {
+        read_only: Some(true),
+        ..mount("tokens", TOKENS)
+    };
+    Container {
+        command: Some(vec!["geo".to_owned(), "work".to_owned()]),
+        working_dir: Some(WORK.to_owned()),
+        env: Some(
+            settings
+                .into_iter()
+                .map(|(name, value)| EnvVar {
+                    name: name.to_owned(),
+                    value: Some(value),
+                    ..EnvVar::default()
+                })
+                .collect(),
+        ),
+        volume_mounts: Some(vec![mount("work", WORK), mount("home", HOME), tokens]),
+        ..container
+    }
+}

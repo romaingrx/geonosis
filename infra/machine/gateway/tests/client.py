@@ -31,7 +31,7 @@ def opened(
         sent.update(headers)
     if run is not None:
         sent["authorization"] = f"Bearer {run}"
-    with closing(http.client.HTTPConnection("gateway", 4000, timeout=20)) as connection:
+    with closing(http.client.HTTPConnection("gateway", 4002, timeout=20)) as connection:
         connection.request(method, path, json.dumps({**REQUEST, **fields}), sent)
         yield connection.getresponse()
 

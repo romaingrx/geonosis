@@ -10,7 +10,12 @@ use k8s_openapi::{
     apimachinery::pkg::api::resource::Quantity,
 };
 
-use super::identity::Identity;
+use kernel::runs;
+
+use super::{
+    identity::Identity,
+    work::{self, Addresses},
+};
 
 /// What each pod may use at most.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,11 +25,12 @@ pub struct PodSize {
     pub disk_mb: u32,
 }
 
-/// The pod of this image, without a way out. The image gets a user without a name or rights.
+/// The image gets a user without a name or rights.
 pub(super) fn sandbox(
     identity: &Identity,
     image: &str,
     size: PodSize,
+    addresses: Addresses,
     time_limit: Duration,
 ) -> Result<Pod, TryFromIntError> {
     let container = Container {
@@ -42,14 +48,23 @@ pub(super) fn sandbox(
         }),
         ..Container::default()
     };
+    let (container, volumes) = match identity.pod {
+        runs::Pod::Work | runs::Pod::Checks => (
+            work::with_geo(container, addresses),
+            Some(work::volumes(identity.run)),
+        ),
+        runs::Pod::Product => (container, None),
+    };
     let spec = PodSpec {
         containers: vec![container],
+        volumes,
         runtime_class_name: Some("gvisor".to_owned()),
         automount_service_account_token: Some(false),
         security_context: Some(PodSecurityContext {
             run_as_non_root: Some(true),
             run_as_user: Some(1000),
             run_as_group: Some(1000),
+            fs_group: Some(1000),
             seccomp_profile: Some(SeccompProfile {
                 type_: "RuntimeDefault".to_owned(),
                 ..SeccompProfile::default()

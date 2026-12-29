@@ -159,7 +159,7 @@ async fn a_landing_waits(pool: PgPool, trouble: Trouble) {
 async fn a_pause_right_before_a_landing_stops_it(pool: PgPool) {
     const PAUSED: &str = "select count(*) from decision where subject = 'pause'";
     let mut work = Work::new(pool.clone()).await;
-    let pause = Trouble::PauseBeforeLanding(pool.clone(), work.ada, work.product.clone());
+    let pause = Trouble::PauseBeforeLanding(pool.clone(), work.ada, Box::new(work.product.clone()));
     let outside = Outside::new(pause);
     work_until(&mut work, &outside, PACE, PAUSED).await;
     for_a_moment(&work, &outside).await;
