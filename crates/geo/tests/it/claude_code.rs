@@ -126,6 +126,14 @@ async fn an_end_without_a_result_is_an_error() {
 }
 
 #[tokio::test]
+async fn an_end_before_the_whole_prompt_is_read_keeps_its_reason() {
+    let mut pod = Pod::new("early");
+    pod.task.prompt = "Fold constants ".repeat(100_000);
+    let ended = pod.run(&format!("cat <<'END'\n{NOT_SIGNED_IN}\nEND")).await;
+    assert!(ended.unwrap_err().to_string().contains("401 no"));
+}
+
+#[tokio::test]
 async fn the_agent_ends_when_nobody_waits_for_it() {
     let pod = Pod::new("dropped");
     let wait_until = async |script: &str| {

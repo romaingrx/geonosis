@@ -3,10 +3,11 @@ mod settings;
 
 use std::path::PathBuf;
 
+use async_trait::async_trait;
 use tokio::process::Command;
 
-use self::{output::Line, settings::Settings};
-use super::{Finished, HarnessError, Instructions, ModelAccess, Program, Task};
+use self::settings::Settings;
+use super::{Finished, Harness, HarnessError, Instructions, ModelAccess, Task, program::run};
 
 /// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
@@ -22,12 +23,6 @@ impl ClaudeCode {
     pub const fn new(program: PathBuf) -> Self {
         Self { program }
     }
-}
-
-impl Program for ClaudeCode {
-    const NAME: &'static str = "claude-code";
-
-    type Line = Line;
 
     fn command(&self, task: &Task) -> Result<Command, HarnessError> {
         let ModelAccess::Gateway(gateway) = &task.model.access else {
@@ -51,8 +46,15 @@ impl Program for ClaudeCode {
         }
         Ok(command)
     }
+}
 
-    fn finished(lines: Vec<Line>) -> Result<Finished, HarnessError> {
-        output::finished(lines)
+#[async_trait]
+impl Harness for ClaudeCode {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
+        output::finished(run(self.command(task)?, task).await?)
     }
 }

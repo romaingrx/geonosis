@@ -1,8 +1,8 @@
 //! A harness is the program that drives a model, such as Claude Code. Each one
 //! implements [`Harness`], and nothing else in Geonosis knows which one runs.
 //!
-//! Most are programs for a terminal. For those, `Program` has everything that they share, so
-//! a new one only says how to start it and what its output means.
+//! Most are programs for a terminal. For those, `program::run` does what they share, so a new
+//! one only says how to start it and what its output means.
 
 mod claude_code;
 mod program;
@@ -14,7 +14,6 @@ use num_traits::ToPrimitive as _;
 use thiserror::Error;
 
 pub use self::claude_code::ClaudeCode;
-use self::program::Program;
 use crate::token::TokenFile;
 
 #[async_trait]
@@ -101,6 +100,9 @@ pub enum HarnessError {
     Broken(String),
 }
 
-fn micro_usd(usd: f64) -> Option<i64> {
-    (usd * 1e6).round().to_i64()
+fn micro_usd(usd: f64) -> Result<i64, HarnessError> {
+    (usd * 1e6)
+        .round()
+        .to_i64()
+        .ok_or_else(|| HarnessError::Broken(format!("it cannot have cost {usd} dollars")))
 }

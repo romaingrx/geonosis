@@ -8,7 +8,7 @@ const NO_MODEL: &str = "<synthetic>";
 /// There are more kinds, and more fields.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub(crate) enum Line {
+pub(super) enum Line {
     Assistant {
         message: Message,
     },
@@ -18,12 +18,12 @@ pub(crate) enum Line {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct Message {
+pub(super) struct Message {
     model: String,
 }
 
 #[derive(Deserialize)]
-pub(crate) struct Summary {
+pub(super) struct Summary {
     is_error: bool,
     /// Missing when it stopped for a reason of its own.
     #[serde(default)]
@@ -63,6 +63,6 @@ pub(super) fn finished(lines: Vec<Line>) -> Result<Finished, HarnessError> {
     Ok(Finished {
         ending,
         model,
-        cost_micro_usd: micro_usd(summary.total_cost_usd),
+        cost_micro_usd: Some(micro_usd(summary.total_cost_usd)?),
     })
 }
