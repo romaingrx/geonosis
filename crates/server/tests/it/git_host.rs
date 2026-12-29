@@ -183,11 +183,22 @@ impl GitHost {
         let mut entries: BTreeMap<String, String> = BTreeMap::new();
         for (path, content) in files {
             let blob = git(&folder, &["hash-object", "-w", "--stdin"], content).unwrap();
-            entries.insert((*path).to_owned(), line(blob));
+            entries.insert((*path).to_owned(), format!("100644,{}", line(blob)));
         }
         let tree = tree_of(&folder, None, &entries);
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
         parse(&commit_tree(&folder, &tree, &parents, message).unwrap())
+    }
+
+    /// The same commit, but this file can be run.
+    pub(crate) fn executable(&self, repo: &Repo, commit: &CommitHash, path: &str) -> CommitHash {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let commit = commit.as_str();
+        let blob = self.git(repo, &["rev-parse", &format!("{commit}:{path}")]);
+        let file = BTreeMap::from([(path.to_owned(), format!("100755,{blob}"))]);
+        let tree = tree_of(&folder, Some(commit), &file);
+        let parent = self.git(repo, &["rev-parse", &format!("{commit}^")]);
+        parse(&commit_tree(&folder, &tree, &[&parent], "Program").unwrap())
     }
 
     pub(crate) fn set_main(&self, repo: &Repo, commit: &CommitHash) {
@@ -291,13 +302,13 @@ fn commit_tree(
     git(folder, &arguments, message.as_bytes()).map(line)
 }
 
-/// The entries of the base, with these files on top.
+/// The entries of the base, with these files on top. Each has a mode and a blob.
 fn tree_of(folder: &Path, base: Option<&str>, files: &BTreeMap<String, String>) -> String {
     let index = folder.join(format!("index-{}", Uuid::new_v4()));
     let run = |arguments: &[&str]| line(git_with(folder, &index, arguments, b"").unwrap());
     run(&["read-tree", base.unwrap_or("--empty")]);
     for (path, blob) in files {
-        let entry = format!("100644,{blob},{path}");
+        let entry = format!("{blob},{path}");
         run(&["update-index", "--add", "--cacheinfo", &entry]);
     }
     let tree = run(&["write-tree"]);
@@ -529,7 +540,7 @@ fn create_tree(folder: &Path, body: &Value) -> Json<Value> {
         .map(|file| {
             (
                 string(file, "path").to_owned(),
-                string(file, "sha").to_owned(),
+                format!("{},{}", string(file, "mode"), string(file, "sha")),
             )
         })
         .collect();

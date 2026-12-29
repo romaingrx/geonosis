@@ -328,9 +328,10 @@ async fn publishing_copies_only_the_files_of_that_commit() {
             (".github/raw", &bytes),
         ],
     );
+    let program = work.host.executable(&checks(), &written, "folds");
     let base = work.host.mains(&[&repo(), &site()]);
     let head = built(
-        work.combine(new_run(), &Combination::Publish(written), &base)
+        work.combine(new_run(), &Combination::Publish(program), &base)
             .await,
     );
     let expected = files(&[
@@ -340,6 +341,8 @@ async fn publishing_copies_only_the_files_of_that_commit() {
         ("checks/.github/raw", &bytes),
     ]);
     assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
+    let list = ["ls-tree", head[&repo()].as_str(), "checks/folds"];
+    assert!(work.host.git(&repo(), &list).starts_with("100755"));
     assert_eq!(head[&site()], base[&site()]);
 }
 
@@ -454,6 +457,19 @@ async fn two_servers_land_a_run_once() {
 }
 
 #[tokio::test]
+async fn a_landing_that_another_server_finished_first_has_landed() {
+    let work = Try::new().await;
+    let head = work
+        .host
+        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
+    let landing = work.landing(&head);
+    work.host.set(Trouble::Overtaken(head.clone()));
+    let landed = Outcome::Passed(Output::Landed(head));
+    assert_eq!(work.land(new_run(), &landing).await, landed);
+    assert_eq!(work.host.moves(), 0);
+}
+
+#[tokio::test]
 async fn main_moves_only_from_the_commit_that_the_landing_names() {
     let work = Try::new().await;
     let between = work
@@ -551,10 +567,12 @@ async fn an_answer_that_says_nothing_is_an_error() {
         let answer = work.github.look(&look).await;
         assert!(answer.is_err(), "{answer:?}");
     }
-    let rule = json!({"type": "UNPROCESSABLE", "message": "Repository rule violations found"});
-    work.host.set(Trouble::Move(failed(rule)));
-    let refused = Seen::Finished(Outcome::Broken(Cause::Refused));
-    assert_eq!(work.github.look(&look).await.unwrap(), Some(refused));
+    let refused = Some(Seen::Finished(Outcome::Broken(Cause::Refused)));
+    for rule in ["UNPROCESSABLE", "BRANCH_PROTECTION_RULE_VIOLATION"] {
+        let error = json!({"type": rule, "message": "Use a pull request"});
+        work.host.set(Trouble::Move(failed(error)));
+        assert_eq!(work.github.look(&look).await.unwrap(), refused);
+    }
     assert_eq!(work.main(), landing.base);
 }
 

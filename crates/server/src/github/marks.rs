@@ -32,7 +32,7 @@ impl Mark {
         repository: &Repository,
         run: RunId,
     ) -> Result<Option<(Self, CommitHash)>, GitHubError> {
-        let refs = repository.refs(&format!("{}/", folder(run))).await?;
+        let refs = repository.refs(&folder(run)).await?;
         Ok(refs.into_iter().find_map(|(name, commit)| {
             let mark = Self::ALL.into_iter().find(|mark| mark.name(run) == name)?;
             Some((mark, commit))

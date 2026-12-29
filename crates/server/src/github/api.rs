@@ -428,10 +428,11 @@ impl Repository {
         let answer: MoveAnswer = self.client.post("/graphql", Some(&sent)).await?;
         if let Some(MoveError { kind, message }) = answer.errors.into_iter().next() {
             return match kind.as_deref() {
-                Some("FORBIDDEN" | "STALE_DATA" | "UNPROCESSABLE") => Ok(Moved::Refused),
-                // Such as a limit on calls. It says nothing about the landing itself.
-                Some(kind) => Err(GitHubError::Unclear(format!("{kind}: {message}"))),
-                None => Err(GitHubError::Unclear(message)),
+                // It says nothing about the landing itself.
+                None | Some("RATE_LIMIT" | "RATE_LIMITED") => Err(GitHubError::Unclear(message)),
+                // GitHub does not list its types. A person sees a refusal, but an error that
+                // stays would block the repo for good.
+                Some(_) => Ok(Moved::Refused),
             };
         }
         match answer.data.and_then(|data| data.moved) {
