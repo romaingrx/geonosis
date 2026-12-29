@@ -44,6 +44,14 @@ fn with_saved_landing() -> Factory {
     factory
 }
 
+/// The code host knows the landing, and core did not note that yet.
+fn with_sent_landing() -> Factory {
+    let mut factory = with_saved_landing();
+    let launch = factory.run_until(|step| matches!(step, Step::Launch(_)));
+    factory.carry_out(launch);
+    factory
+}
+
 #[test]
 fn an_issue_goes_from_plan_to_closed() {
     let mut factory = Factory::new(&["poggle"]);
@@ -110,6 +118,14 @@ fn a_change_is_checked_again_when_main_moved() {
     let landing = factory.landings().remove(0);
     assert_eq!(moved.get(&landing.repo), Some(&landing.base));
     assert_eq!(factory.asked.len(), 1, "a clean combine needs no new yes");
+}
+
+#[test]
+fn a_change_that_was_built_on_the_newest_main_lands_as_it_is() {
+    let factory = with_sent_landing();
+    let landing = factory.landings().remove(0);
+    let built = factory.issue.built().unwrap();
+    assert_eq!(built.head.get(&landing.repo), Some(&landing.head));
 }
 
 #[test]
@@ -235,11 +251,7 @@ fn a_part_comes_out_while_paused_even_when_main_moves() {
 
 #[test]
 fn a_landing_that_github_knows_is_never_given_up() {
-    let mut factory = Factory::new(&["poggle"]);
-    while factory.landings().is_empty() {
-        let step = factory.next();
-        factory.carry_out(step);
-    }
+    let mut factory = with_sent_landing();
     let started = factory.next();
     factory.carry_out(started);
     factory.world.now = Moment(5000);
@@ -330,6 +342,20 @@ fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
     );
     closed(&mut factory);
     assert_eq!(factory.issue.failures, 0);
+}
+
+#[test]
+fn a_check_that_finds_itself_wrong_goes_back_to_plan_without_a_judge() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_check, Outcome::WrongCheck));
+    let is_judge = |step: &Step| matches!(step, Step::Start(Job::Judge { .. }));
+    assert_eq!(
+        factory.run_until(|step| is_back(step) || is_judge(step)),
+        Step::Back {
+            to: IssueState::Plan,
+            blame: Blame::Nobody
+        }
+    );
 }
 
 #[test]
@@ -556,6 +582,29 @@ fn a_dropped_issue_stops_its_runs() {
     let step = factory.next();
     factory.carry_out(step);
     assert_eq!(factory.next(), Step::Remove(id));
+}
+
+#[test]
+fn a_closed_issue_waits_for_the_answer_about_a_landing_that_was_sent() {
+    let mut factory = with_sent_landing();
+    factory.issue.state = IssueState::Closed;
+    let wait = factory.run_until(|step| !matches!(step, Step::Remove(_)));
+    assert_eq!(wait, Step::Wait);
+    factory.carry_out(wait);
+
+    let landed = Outcome::Passed(Output::Landed(factory.landings().remove(0).head));
+    let id = factory.issue.runs.last().unwrap().id;
+    assert_eq!(factory.next(), Step::End(id, landed));
+}
+
+#[test]
+fn a_closed_issue_drops_the_result_of_a_run_that_can_be_stopped() {
+    let mut factory = Factory::new(&["poggle"]);
+    let wait = factory.run_until(|step| *step == Step::Wait);
+    factory.carry_out(wait);
+    factory.issue.state = IssueState::Closed;
+    let stopped = Step::End(RunId::new(1), Outcome::Stopped);
+    assert_eq!(factory.next(), stopped);
 }
 
 #[test]
