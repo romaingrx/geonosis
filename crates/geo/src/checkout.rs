@@ -16,15 +16,15 @@ use crate::{
     token::{Token, TokenError, TokenFile},
 };
 
+/// Every repo has it, see `git hash-object -t tree /dev/null`.
+const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
 pub(crate) struct Checkout {
     folder: PathBuf,
     remote: String,
     token: TokenFile,
     branch: String,
     base: CommitHash,
-    /// What git calls changed before the agent starts, such as a file that does not follow
-    /// the `.gitattributes` of its own commit.
-    changed_before: String,
 }
 
 /// Why there is no commit to hand in.
@@ -55,12 +55,13 @@ pub enum GitError {
 impl GitError {
     /// git has one exit code for everything, so only its message tells a refusal of core.
     fn can_go_away(&self) -> bool {
-        const REFUSALS: [&str; 4] = [
+        const REFUSALS: [&str; 5] = [
             "The requested URL returned error: 4",
             // For 401 and 404 it has sentences of its own.
             "terminal prompts disabled",
             "' not found",
-            "[remote rejected]",
+            "not our ref",
+            "hook declined",
         ];
         match self {
             Self::Start(_) | Self::Token(_) => false,
@@ -79,13 +80,12 @@ impl Checkout {
         start: &RepoCommit,
     ) -> Result<Self, GitError> {
         let repo = &start.repo.0;
-        let mut checkout = Self {
+        let checkout = Self {
             folder: parent.join(repo),
             remote: format!("{address}/api/git/{repo}"),
             token: token.clone(),
             branch: format!("runs/{run}"),
             base: start.commit.clone(),
-            changed_before: String::new(),
         };
         let base = start.commit.0.as_str();
         git(
@@ -107,7 +107,6 @@ impl Checkout {
             .git_with_core(&["fetch", "--quiet", "--no-tags", &checkout.remote, base])
             .await?;
         checkout.git(&["reset", "--quiet", "--hard", base]).await?;
-        checkout.changed_before = checkout.changed().await?;
         Ok(checkout)
     }
 
@@ -118,10 +117,16 @@ impl Checkout {
     /// The commit that the agent left. A command of the agent can still be running, so only
     /// this commit counts from here on.
     pub(crate) async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
-        let changed = self.changed().await?;
+        let status = ["status", "--porcelain"];
+        let changed = self.git(&status).await?;
+        // git also calls a file changed that has the bytes of its commit, but does not follow
+        // its `.gitattributes`. Without attributes, it compares the bytes.
+        let mut by_bytes = command(&self.folder, &status);
+        by_bytes.env("GIT_ATTR_SOURCE", EMPTY_TREE);
+        let changed_by_bytes = output(by_bytes, &status).await?;
         let left: Vec<&str> = changed
             .lines()
-            .filter(|line| !self.changed_before.lines().any(|old| old == *line))
+            .filter(|line| changed_by_bytes.lines().any(|other| other == *line))
             .collect();
         if !left.is_empty() {
             return Ok(Err(Unfinished::NotCommitted(left.join("\n"))));
@@ -146,10 +151,6 @@ impl Checkout {
         // The checks of core decide about the commit, not a hook of the repo.
         self.git_with_core(&["push", "--quiet", "--no-verify", &self.remote, &to])
             .await
-    }
-
-    async fn changed(&self) -> Result<String, GitError> {
-        self.git(&["status", "--porcelain"]).await
     }
 
     async fn git(&self, arguments: &[&str]) -> Result<String, GitError> {
@@ -178,7 +179,8 @@ fn command(folder: &Path, arguments: &[&str]) -> Command {
         .args(arguments)
         .current_dir(folder)
         .env("LC_ALL", "C")
-        // Otherwise an agent can make its commit look like it contains another one.
+        // With one of these, a commit can look like it contains another one.
+        .env("GIT_GRAFT_FILE", "/dev/null")
         .env("GIT_NO_REPLACE_OBJECTS", "1")
         .stdin(Stdio::null())
         .kill_on_drop(true);

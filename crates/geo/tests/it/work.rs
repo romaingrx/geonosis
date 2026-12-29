@@ -138,9 +138,10 @@ async fn a_replaced_commit_does_not_hide_another_history() {
     assert_failed(&world, &script, "does not contain").await;
 }
 
-#[tokio::test]
-async fn a_file_that_the_base_left_changed_does_not_count() {
-    let world = World::new("changed_before").await;
+/// git always calls `a.bat` changed there, because the commit does not follow its own
+/// `.gitattributes`.
+async fn world_with_a_changed_file(name: &str) -> World {
+    let world = World::new(name).await;
     let base = shell(
         &world.path("core/ada/poggle"),
         r"attributes=$(echo '*.bat text' | git hash-object -w --stdin)
@@ -155,10 +156,24 @@ async fn a_file_that_the_base_left_changed_does_not_count() {
             code.commit = CommitHash(base.clone());
         }
     });
-    let script = "test -n \"$(git status --porcelain)\"
-        echo 5 > folded; git add folded; git commit --quiet --message folded";
-    let handed_in = run(&world, script).await;
+    world
+}
+
+const COMMIT_BESIDE_IT: &str = "touch a.bat; test -n \"$(git status --porcelain)\"
+    echo 5 > folded; git add folded; git commit --quiet --message folded";
+
+#[tokio::test]
+async fn a_file_that_the_agent_did_not_change_does_not_count() {
+    let world = world_with_a_changed_file("not_changed").await;
+    let handed_in = run(&world, COMMIT_BESIDE_IT).await;
     assert!(matches!(handed_in.result, RunResult::Built { .. }));
+}
+
+#[tokio::test]
+async fn a_file_that_the_agent_changed_too_counts() {
+    let world = world_with_a_changed_file("changed_too").await;
+    let script = format!("{COMMIT_BESIDE_IT}; echo >> a.bat");
+    assert_failed(&world, &script, " M a.bat").await;
 }
 
 #[tokio::test]

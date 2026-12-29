@@ -115,7 +115,8 @@ fn settings(model: &str, gateway: &str) -> Value {
     json!({
         // A shell runs it, again after each refusal of the gateway.
         "apiKeyHelper": format!("cat \"${GATEWAY_TOKEN_FILE}\""),
-        // Otherwise a skill, an outage or a flagged message can bring in another model.
+        // Otherwise a skill, an outage or a flagged message can bring in another model. The
+        // repo can still add one here, which the gateway refuses.
         "availableModels": [model],
         "switchModelsOnFlag": false,
         "env": {
