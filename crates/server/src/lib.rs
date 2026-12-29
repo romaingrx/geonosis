@@ -13,6 +13,7 @@ pub mod history;
 mod http;
 pub mod issues;
 mod keys;
+pub mod kubernetes;
 pub mod maps;
 mod moments;
 pub mod numbers;

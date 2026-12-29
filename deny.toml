@@ -14,6 +14,8 @@ yanked = "deny"
 [licenses]
 allow = ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0", "Zlib"]
 private = { ignore = true }
+# Only runs while building.
+exceptions = [{ crate = "ar_archive_writer", allow = ["Apache-2.0 WITH LLVM-exception"] }]
 
 [bans]
 multiple-versions = "allow"
@@ -30,16 +32,21 @@ allow-build-scripts = [
   "cpufeatures",
   "crossbeam-utils",
   "curve25519-dalek",
+  "encoding_rs",
   "generic-array",
   "getrandom",
   "httparse",
   "icu_normalizer_data",
   "icu_properties_data",
+  "k8s-openapi",
   "libc",
   "num-traits",
+  "object",
   "octocrab",
   "parking_lot_core",
+  "pest_stack_guard",
   "proc-macro2",
+  "psm",
   "quote",
   "ring",
   "rustls",
@@ -47,6 +54,7 @@ allow-build-scripts = [
   "serde",
   "serde_core",
   "serde_json",
+  "stacker",
   "thiserror",
   "zerocopy",
   "zmij",

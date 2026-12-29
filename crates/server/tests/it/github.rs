@@ -93,6 +93,7 @@ impl Try {
             repos: vec![repo(), site()],
             checks_repo: checks(),
             live_address: None,
+            image: "poggle".to_owned(),
         };
         Self {
             host,
