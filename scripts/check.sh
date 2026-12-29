@@ -21,6 +21,10 @@ step() {
 step prek run --all-files --show-diff-on-failure
 step prek run --all-files --hook-stage manual gitleaks-history
 step scripts/check-docs.sh
+# Before the first build, because a build runs the build scripts of the dependencies.
+step cargo deny --all-features --locked check --deny unmatched-allow-build-script
+# Unused dependencies, and files that no module names, such as a test that never runs.
+step cargo shear --locked --deny-warnings
 step cargo clippy --workspace --all-targets --all-features --locked --quiet -- --deny warnings
 step scripts/with-postgres.sh scripts/check-generated.sh
 step scripts/with-postgres.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
@@ -30,7 +34,6 @@ step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --document
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --document-private-items --all-features --locked --quiet
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
-step cargo deny --all-features --locked check
 step infra/machine/gateway/test.sh
 step pnpm run check
 step scripts/check-licenses.sh

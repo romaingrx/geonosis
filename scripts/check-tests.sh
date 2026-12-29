@@ -19,18 +19,11 @@ while IFS= read -r manifest; do
   fi
 
   [[ -d $crate/tests ]] || continue
+  [[ -f $crate/tests/it/main.rs ]] || refuse "$crate/tests/it needs a main.rs. Without it, no test runs."
   for file in "$crate"/tests/*; do
     [[ -e $file ]] || continue
     [[ $file == "$crate/tests/it" ]] || refuse "Move $file into tests/it and add it to main.rs."
   done
-  for file in "$crate"/tests/it/*.rs; do
-    [[ -e $file ]] || continue
-    module=$(basename "$file" .rs)
-    [[ $module == main ]] || grep --quiet --line-regexp "mod $module;" "$crate/tests/it/main.rs" \
-      || refuse "$file never runs. Add 'mod $module;' to main.rs."
-  done
-  nested=$(find "$crate/tests" -mindepth 3 -name '*.rs')
-  [[ -z $nested ]] || refuse "Move these files into tests/it itself, where main.rs must name them:"$'\n'"$nested"
 done <<<"$manifests"
 [[ $failed == 0 ]] || exit 1
 
