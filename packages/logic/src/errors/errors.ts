@@ -3,11 +3,13 @@ import type { ErrorBody } from "@geonosis/api/types";
 /** The server answered with a declared error body. Narrow it with the guards
  *  of `./guards`. */
 export class ApiError extends Error {
-	constructor(
-		public readonly status: number,
-		public readonly body: ErrorBody,
-	) {
+	public readonly status: number;
+	public readonly body: ErrorBody;
+
+	constructor(status: number, body: ErrorBody) {
 		super(body.message);
+		this.status = status;
+		this.body = body;
 		this.name = "ApiError";
 	}
 }
@@ -15,12 +17,13 @@ export class ApiError extends Error {
 /** An answer that no declared body matches, such as the HTML page of a proxy.
  *  Its status can be a success. */
 export class HttpError extends Error {
-	constructor(
-		public readonly status: number,
-		public readonly body: unknown,
-		options?: { cause?: unknown },
-	) {
+	public readonly status: number;
+	public readonly body: unknown;
+
+	constructor(status: number, body: unknown, options?: { cause?: unknown }) {
 		super(`Request failed (HTTP ${status})`, options);
+		this.status = status;
+		this.body = body;
 		this.name = "HttpError";
 	}
 }

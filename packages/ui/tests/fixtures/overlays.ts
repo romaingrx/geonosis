@@ -30,5 +30,5 @@ export function scrimSlots(): Array<string | undefined> {
 		...document.querySelectorAll<HTMLElement>(
 			'[data-slot$="-overlay"]:not([data-stacked])',
 		),
-	].map((scrim) => scrim.dataset.slot);
+	].map((scrim) => scrim.dataset["slot"]);
 }
