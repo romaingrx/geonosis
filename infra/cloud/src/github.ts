@@ -32,7 +32,7 @@ export function createGithubRules(settings: GithubSettings) {
 				requiredStatusChecks: {
 					strictRequiredStatusChecksPolicy: true,
 					doNotEnforceOnCreate: false,
-					requiredChecks: ["check", "title"].map((context) => ({
+					requiredChecks: ["check", "hawk", "title"].map((context) => ({
 						context,
 						integrationId: githubActions,
 					})),
