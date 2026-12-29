@@ -18,10 +18,13 @@ use axum::{
     Json, Router,
     body::{self, Body},
     extract::{Request, State},
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
+    http::{
+        HeaderMap, StatusCode,
+        header::{AUTHORIZATION, CONTENT_LENGTH},
+    },
     response::{IntoResponse as _, Response},
 };
-use geo::{harness::ModelAccess, token::TokenFile, work::Settings};
+use geo::{harness::Gateway, token::TokenFile, work::Settings};
 use time::OffsetDateTime;
 use tokio::{io::AsyncWriteExt as _, net::TcpListener, process, spawn, time::sleep};
 use uuid::Uuid;
@@ -46,7 +49,7 @@ struct Core {
 
 struct Said {
     assignment: Assignment,
-    /// How many calls get no answer before core is back.
+    /// How many calls get no good answer before core is back.
     outage: usize,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
@@ -98,7 +101,7 @@ impl World {
             settings: Settings {
                 address,
                 token: TokenFile::new(token),
-                gateway: ModelAccess::Gateway {
+                gateway: Gateway {
                     url: "http://gateway".to_owned(),
                     token: TokenFile::new(gateway_token),
                 },
@@ -183,8 +186,8 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         .unwrap()
         .calls
         .push(format!("{} {path}", parts.method));
-    if is_out(&core) {
-        return StatusCode::BAD_GATEWAY.into_response();
+    if let Some(broken) = outage(&core) {
+        return broken;
     }
     if !is_signed_in(&core, &parts.headers) {
         let error = ErrorBody {
@@ -209,11 +212,16 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
     }
 }
 
-fn is_out(core: &Core) -> bool {
+/// The last answer of an outage breaks off in the middle.
+fn outage(core: &Core) -> Option<Response> {
     let mut said = core.said.lock().unwrap();
-    let is_out = said.outage > 0;
-    said.outage = said.outage.saturating_sub(1);
-    is_out
+    let left = said.outage.checked_sub(1)?;
+    said.outage = left;
+    Some(if left == 0 {
+        ([(CONTENT_LENGTH, "100")], "{").into_response()
+    } else {
+        StatusCode::BAD_GATEWAY.into_response()
+    })
 }
 
 fn is_signed_in(core: &Core, headers: &HeaderMap) -> bool {

@@ -54,10 +54,16 @@ pub struct Model {
 pub enum ModelAccess {
     /// Through the gateway, which holds the credential of the provider. The token
     /// proves only which run this is, and ends with it.
-    Gateway { url: String, token: TokenFile },
+    Gateway(Gateway),
     /// With the sign-in of the person on their own machine. The harness finds it itself, and
     /// `geo` never reads it.
     OwnSignIn,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gateway {
+    pub url: String,
+    pub token: TokenFile,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +87,6 @@ pub enum Ending {
 pub enum HarnessError {
     #[error("this harness cannot use {0}")]
     Unsupported(&'static str),
-    #[error("the harness failed: {0}")]
+    #[error("the harness failed")]
     Failed(#[source] Box<dyn Error + Send + Sync>),
 }

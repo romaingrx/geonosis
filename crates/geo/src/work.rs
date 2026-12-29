@@ -19,7 +19,9 @@ use tokio::time::timeout;
 use crate::{
     checkout::{Checkout, GitError},
     core::{Core, CoreError},
-    harness::{Ending, Finished, Harness, HarnessError, Instructions, Model, ModelAccess, Task},
+    harness::{
+        Ending, Finished, Gateway, Harness, HarnessError, Instructions, Model, ModelAccess, Task,
+    },
     token::TokenFile,
 };
 
@@ -28,19 +30,19 @@ use crate::{
 pub struct Settings {
     pub address: String,
     pub token: TokenFile,
-    pub gateway: ModelAccess,
+    pub gateway: Gateway,
     /// Where the code goes.
     pub folder: PathBuf,
 }
 
 #[derive(Debug, Error)]
 pub enum SettingsError {
-    #[error("cannot read the setting {name}: {source}")]
+    #[error("cannot read the setting {name}")]
     Setting {
         name: &'static str,
         source: VarError,
     },
-    #[error("cannot tell the current folder: {0}")]
+    #[error("cannot tell the current folder")]
     Folder(#[from] io::Error),
 }
 
@@ -70,7 +72,7 @@ impl Settings {
         Ok(Self {
             address: setting(ADDRESS)?,
             token: TokenFile::new(setting(TOKEN_FILE)?.into()),
-            gateway: ModelAccess::Gateway {
+            gateway: Gateway {
                 url: setting(GATEWAY)?,
                 token: TokenFile::new(setting(GATEWAY_TOKEN_FILE)?.into()),
             },
@@ -90,7 +92,7 @@ fn setting(name: &'static str) -> Result<String, SettingsError> {
 /// Returns an error when the run could not be done. Then nothing is handed in, and core sees
 /// a pod that ended without a result, which says nothing about the change.
 pub async fn work(settings: &Settings, harnesses: &[&dyn Harness]) -> Result<(), WorkError> {
-    let core = Core::new(&settings.address, &settings.token);
+    let core = Core::new(&settings.address, &settings.token)?;
     let assignment = core.assignment().await?;
     let left = SystemTime::from(assignment.expires_at)
         .duration_since(SystemTime::now())
@@ -134,7 +136,7 @@ async fn build(
             model: Model {
                 name: agent.model,
                 effort: agent.effort,
-                access: settings.gateway.clone(),
+                access: ModelAccess::Gateway(settings.gateway.clone()),
             },
         })
         .await?;

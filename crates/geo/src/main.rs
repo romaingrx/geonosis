@@ -1,4 +1,4 @@
-use std::{error::Error, io, process::ExitCode};
+use std::{error::Error, io, iter, process::ExitCode};
 
 use clap::{Parser, Subcommand};
 use geo::{
@@ -32,6 +32,9 @@ async fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
+            for cause in iter::successors(error.source(), |&cause| cause.source()) {
+                eprintln!("  because: {cause}");
+            }
             ExitCode::FAILURE
         }
     }

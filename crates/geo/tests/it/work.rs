@@ -130,6 +130,38 @@ async fn a_build_on_another_history_fails() {
 }
 
 #[tokio::test]
+async fn a_replaced_commit_does_not_hide_another_history() {
+    let world = World::new("replaced").await;
+    let base = &world.base;
+    let script =
+        format!("git checkout --quiet --orphan other; {COMMIT}; git replace --graft HEAD {base}");
+    assert_failed(&world, &script, "does not contain").await;
+}
+
+#[tokio::test]
+async fn a_file_that_the_base_left_changed_does_not_count() {
+    let world = World::new("changed_before").await;
+    let base = shell(
+        &world.path("core/ada/poggle"),
+        r"attributes=$(echo '*.bat text' | git hash-object -w --stdin)
+        bat=$(printf 'echo\r\n' | git hash-object -w --stdin)
+        tree=$(printf '100644 blob %s\t.gitattributes\n100644 blob %s\ta.bat\n' $attributes $bat | git mktree)
+        commit=$(git -c user.name=Ada -c user.email=ada@example.com commit-tree -m bat $tree)
+        git update-ref refs/heads/main $commit
+        echo $commit",
+    );
+    world.assign(|assignment| {
+        for code in &mut assignment.code {
+            code.commit = CommitHash(base.clone());
+        }
+    });
+    let script = "test -n \"$(git status --porcelain)\"
+        echo 5 > folded; git add folded; git commit --quiet --message folded";
+    let handed_in = run(&world, script).await;
+    assert!(matches!(handed_in.result, RunResult::Built { .. }));
+}
+
+#[tokio::test]
 async fn an_agent_that_says_nothing_keeps_its_work() {
     let world = World::new("silent_agent").await;
     let agent = Script {
@@ -197,7 +229,7 @@ impl Harness for Outage<'_> {
 
     async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
         let finished = self.1.work(task).await;
-        self.0.go_silent_for(1);
+        self.0.go_silent_for(2);
         finished
     }
 }
@@ -212,6 +244,32 @@ async fn a_refusal_of_core_ends_the_work_at_once() {
     };
     assert_eq!(message, "this token is not the one of now");
     assert_eq!(world.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
+    let world = World::new("refused_push").await;
+    let script = format!(
+        "{COMMIT}
+        hook={}
+        printf '#!/bin/sh\\nexit 1\\n' > $hook
+        chmod +x $hook",
+        world.path("core/ada/poggle/hooks/pre-receive").display()
+    );
+    let pushed = work(&world.settings, &[&Script::new(&script)]).await;
+    assert!(matches!(pushed, Err(WorkError::Git(_))), "{pushed:?}");
+    let is_push = |call: &String| call.ends_with("git-receive-pack");
+    assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
+
+    let other = World::new("refused_fetch").await;
+    other.assign(|assignment| {
+        for code in &mut assignment.code {
+            code.repo = RepoName("ada/unknown".to_owned());
+        }
+    });
+    let fetched = work(&other.settings, &[&Script::new(COMMIT)]).await;
+    assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
+    assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
 }
 
 #[tokio::test]

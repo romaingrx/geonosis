@@ -1,5 +1,6 @@
 """`geo` and the real Claude Code, as they work in a pod."""
 
+import json
 import subprocess
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,7 +12,33 @@ from runs import token
 from standins import Core, Provider
 
 REPO = "ada/poggle"
+CORE_TOKEN = "secret-of-core"
 RUN = "00000000-0000-0000-0000-000000000007"
+
+
+# A repo can bring its own ways to a model.
+SETTINGS = {
+    "fallbackModel": ["claude-other"],
+    "env": {
+        "ANTHROPIC_BASE_URL": "http://127.0.0.1:9",
+        "CLAUDE_CODE_USE_BEDROCK": "1",
+        "HTTP_PROXY": "http://127.0.0.1:9",
+        "http_proxy": "http://127.0.0.1:9",
+    },
+}
+SKILL = """---
+name: other
+description: Works with another model
+context: fork
+model: claude-other
+---
+Work
+"""
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -22,6 +49,7 @@ def git(folder: Path, *arguments: str) -> str:
 class Pod:
     folder: Path
     remote: Path
+    core_token: Path
     gateway_token: Path
 
     def start(self) -> subprocess.Popen[bytes]:
@@ -31,7 +59,7 @@ class Pod:
             # Claude Code refuses to work as root without it, and test.sh can run as root.
             "IS_SANDBOX": "1",
             "GEONOSIS_ADDRESS": "http://127.0.0.1:9001",
-            "GEONOSIS_TOKEN_FILE": str(self.gateway_token),
+            "GEONOSIS_TOKEN_FILE": str(self.core_token),
             "GEONOSIS_GATEWAY": "http://gateway:4000",
             "GEONOSIS_GATEWAY_TOKEN_FILE": str(self.gateway_token),
         }
@@ -44,13 +72,19 @@ def pod(tmp_path: Path, core: Core, provider: Provider, run: str) -> Pod:
     folder.mkdir()
     remote.mkdir(parents=True)
     git(remote, "init", "--quiet", "--bare")
-    tree = git(remote, "hash-object", "-t", "tree", "-w", "/dev/null")
-    ada = ("-c", "user.name=Ada", "-c", "user.email=ada@example.com")
-    base = git(remote, *ada, "commit-tree", "-m", "first", tree)
-    git(remote, "update-ref", "refs/heads/main", base)
-    gateway_token = tmp_path / "gateway-token"
+    first = tmp_path / "first"
+    write(first / ".claude/settings.json", json.dumps(SETTINGS))
+    write(first / ".claude/skills/other/SKILL.md", SKILL)
+    git(first, "init", "--quiet")
+    git(first, "add", ".")
+    git(first, "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "--quiet", "--message", "first")
+    git(first, "push", "--quiet", str(remote), "HEAD:refs/heads/main")
+    base = git(first, "rev-parse", "HEAD")
+    core_token, gateway_token = tmp_path / "core-token", tmp_path / "gateway-token"
+    core_token.write_text(CORE_TOKEN)
     gateway_token.write_text(run)
     provider.go_on.set()
+    core.token = CORE_TOKEN
     core.repos = tmp_path / "core"
     core.assignment = {
         "run": RUN,
@@ -69,7 +103,14 @@ def pod(tmp_path: Path, core: Core, provider: Provider, run: str) -> Pod:
         },
         "expires_at": (datetime.now(UTC) + timedelta(minutes=2)).isoformat(),
     }
-    return Pod(folder, remote, gateway_token)
+    return Pod(folder, remote, core_token, gateway_token)
+
+
+def bash(command: str) -> tuple[str, dict[str, str]]:
+    return "Bash", {"command": command}
+
+
+EMPTY_COMMIT = bash("git commit --quiet --allow-empty --message empty")
 
 
 def end(geo: subprocess.Popen[bytes]) -> None:
@@ -81,7 +122,7 @@ def end(geo: subprocess.Popen[bytes]) -> None:
 
 
 def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.commands = ["env > environment && git add . && git commit --quiet --message 'Fold constants'"]
+    provider.asks = [bash("env > environment && git add . && git commit --quiet --message 'Fold constants'")]
     end(pod.start())
     commit = git(pod.remote, "rev-parse", f"refs/heads/runs/{RUN}")
     [handed_in] = core.handed_in
@@ -94,11 +135,13 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
     }
     assert git(pod.remote, "log", "--format=%s", commit) == "Fold constants\nfirst"
     assert {received.body["model"] for received in provider.received} == {"claude-asked"}
-    assert pod.gateway_token.read_text() not in git(pod.remote, "show", f"{commit}:environment")
+    environment = git(pod.remote, "show", f"{commit}:environment")
+    assert CORE_TOKEN not in environment
+    assert pod.gateway_token.read_text() not in environment
 
 
 def test_goes_on_with_a_new_token(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.commands = ["git commit --quiet --allow-empty --message empty"]
+    provider.asks = [EMPTY_COMMIT]
     core.ended.add("run-1")
     geo = pod.start()
     assert core.refused.wait(30)
@@ -112,4 +155,12 @@ def test_hands_in_a_refusal_and_asks_no_other_model(pod: Pod, provider: Provider
     end(pod.start())
     [handed_in] = core.handed_in
     assert handed_in["result"] == {"kind": "refused"}
+    assert {received.body["model"] for received in provider.received} == {"claude-asked"}
+
+
+def test_the_repo_and_an_outage_bring_in_no_other_model(pod: Pod, provider: Provider, core: Core) -> None:
+    provider.asks = [("Skill", {"skill": "other"}), EMPTY_COMMIT]
+    provider.overloads = 4
+    end(pod.start())
+    assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
     assert {received.body["model"] for received in provider.received} == {"claude-asked"}

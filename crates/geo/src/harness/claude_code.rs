@@ -11,10 +11,9 @@ use tokio::{
     try_join,
 };
 
-use super::{Ending, Finished, Harness, HarnessError, Instructions, Model, ModelAccess, Task};
+use super::{Ending, Finished, Harness, HarnessError, Instructions, ModelAccess, Task};
 
-/// Those that need a network are missing, and subagents too, because they can ask for another
-/// model.
+/// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
 
 /// The name that Claude Code gives to messages of its own.
@@ -28,9 +27,9 @@ pub struct ClaudeCode {
 
 #[derive(Debug, Error)]
 enum ClaudeError {
-    #[error("cannot run it: {0}")]
+    #[error("cannot run it")]
     Run(#[from] io::Error),
-    #[error("it wrote a line that is no JSON: {0}")]
+    #[error("it wrote a line that is no JSON")]
     Unreadable(#[from] serde_json::Error),
     #[error("it ended without a result")]
     NoResult,
@@ -81,7 +80,7 @@ impl Harness for ClaudeCode {
     }
 
     async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
-        let ModelAccess::Gateway { url, token } = &task.model.access else {
+        let ModelAccess::Gateway(gateway) = &task.model.access else {
             return Err(HarnessError::Unsupported("the sign-in of a person"));
         };
         if task.instructions != Instructions::OfTheRepo {
@@ -95,9 +94,12 @@ impl Harness for ClaudeCode {
             .args(["--model", &task.model.name, "--tools", TOOLS])
             // Nobody is there to ask. The pod is what holds the agent back.
             .args(["--permission-mode", "bypassPermissions"])
-            .args(["--settings", &settings(&task.model, url).to_string()])
+            .args([
+                "--settings",
+                &settings(&task.model.name, &gateway.url).to_string(),
+            ])
             .current_dir(&task.folder)
-            .env(GATEWAY_TOKEN_FILE, token.path());
+            .env(GATEWAY_TOKEN_FILE, gateway.token.path());
         if let Some(effort) = &task.model.effort {
             command.args(["--effort", effort]);
         }
@@ -107,21 +109,32 @@ impl Harness for ClaudeCode {
     }
 }
 
-/// They win over the settings of the repo, but only where they name the same thing.
-fn settings(model: &Model, gateway: &str) -> Value {
+/// They win over the settings of the repo, but only where they name the same thing. An honest
+/// repo works with them. What holds a hostile one back is the network of the pod.
+fn settings(model: &str, gateway: &str) -> Value {
     json!({
         // A shell runs it, again after each refusal of the gateway.
         "apiKeyHelper": format!("cat \"${GATEWAY_TOKEN_FILE}\""),
-        // Goes on with another model when a message is flagged.
+        // Otherwise a skill, an outage or a flagged message can bring in another model.
+        "availableModels": [model],
         "switchModelsOnFlag": false,
         "env": {
             "ANTHROPIC_BASE_URL": gateway,
             // Both would come before the token of the run.
             "ANTHROPIC_API_KEY": "",
             "ANTHROPIC_AUTH_TOKEN": "",
+            // Other ways to a model.
+            "CLAUDE_CODE_USE_ANTHROPIC_AWS": "",
+            "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD": "",
+            "CLAUDE_CODE_USE_BEDROCK": "",
+            "CLAUDE_CODE_USE_FOUNDRY": "",
+            "CLAUDE_CODE_USE_MANTLE": "",
+            "CLAUDE_CODE_USE_VERTEX": "",
+            "NO_PROXY": "*",
+            "no_proxy": "*",
             "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1",
             // The model for small tasks.
-            "ANTHROPIC_DEFAULT_HAIKU_MODEL": model.name,
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": model,
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             // Otherwise more can come after the last message.
             "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",

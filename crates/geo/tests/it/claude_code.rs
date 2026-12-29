@@ -1,14 +1,21 @@
 //! The driver, with a script in the place of Claude Code. Its lines are recorded from version
 //! 2.1.358, without the fields that nobody reads. The real one runs in the tests of the gateway.
 
-use std::{fs, os::unix::fs::PermissionsExt as _, path::PathBuf};
+use std::{
+    error::Error as _, fs, os::unix::fs::PermissionsExt as _, path::PathBuf, process::Command,
+    time::Duration,
+};
 
 use geo::{
     harness::{
-        ClaudeCode, Ending, Finished, Harness as _, HarnessError, Instructions, Model, ModelAccess,
-        Task,
+        ClaudeCode, Ending, Finished, Gateway, Harness as _, HarnessError, Instructions, Model,
+        ModelAccess, Task,
     },
     token::TokenFile,
+};
+use tokio::{
+    select,
+    time::{sleep, timeout},
 };
 
 const START: &str = r#"{"type":"system","subtype":"init","model":"claude-asked"}"#;
@@ -28,6 +35,9 @@ impl Pod {
         let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
             .join("claude_code")
             .join(name);
+        if folder.exists() {
+            fs::remove_dir_all(&folder).unwrap();
+        }
         fs::create_dir_all(&folder).unwrap();
         let token = folder.join("token");
         fs::write(&token, "secret-token").unwrap();
@@ -38,21 +48,26 @@ impl Pod {
             model: Model {
                 name: "claude-asked".to_owned(),
                 effort: Some("high".to_owned()),
-                access: ModelAccess::Gateway {
+                access: ModelAccess::Gateway(Gateway {
                     url: "http://gateway".to_owned(),
                     token: TokenFile::new(token),
-                },
+                }),
             },
         };
         Self { folder, task }
     }
 
     async fn work(&self, lines: &[&str]) -> Result<Finished, HarnessError> {
+        let lines = lines.join("\n");
+        self.run(&format!(
+            "echo \"$@\" > arguments; env > environment; cat > prompt\ncat <<'END'\n{lines}\nEND"
+        ))
+        .await
+    }
+
+    async fn run(&self, script: &str) -> Result<Finished, HarnessError> {
         let program = self.folder.join("claude");
-        let script = format!(
-            "#!/bin/sh\necho \"$@\" > arguments; env > environment; cat > prompt\ncat <<'END'\n{}\nEND\n",
-            lines.join("\n")
-        );
+        let script = format!("#!/bin/sh\n{script}\n");
         fs::write(&program, script).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         ClaudeCode::new(program).work(&self.task).await
@@ -106,15 +121,37 @@ async fn a_refusal_is_no_error_and_has_a_cost() {
 
 #[tokio::test]
 async fn an_end_without_a_result_is_an_error() {
+    let cause = |ended: Result<Finished, HarnessError>| {
+        let error = ended.unwrap_err();
+        error.source().unwrap().to_string()
+    };
     let broken = Pod::new("broken").work(&[START, NOT_SIGNED_IN]).await;
-    assert!(broken.unwrap_err().to_string().contains("401 no"));
+    assert!(cause(broken).contains("401 no"));
     let cut_off = Pod::new("cut_off").work(&[START, MESSAGE]).await;
-    assert!(
-        cut_off
-            .unwrap_err()
-            .to_string()
-            .contains("without a result")
-    );
+    assert!(cause(cut_off).contains("without a result"));
+}
+
+#[tokio::test]
+async fn the_agent_ends_when_nobody_waits_for_it() {
+    let pod = Pod::new("dropped");
+    let wait_until = async |script: &str| {
+        while !Command::new("sh")
+            .args(["-c", script])
+            .current_dir(&pod.folder)
+            .status()
+            .unwrap()
+            .success()
+        {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    select! {
+        ended = pod.run("echo $$ > new; mv new pid; exec sleep 60") => panic!("{ended:?}"),
+        () = wait_until("test -e pid") => {}
+    }
+    timeout(Duration::from_secs(5), wait_until("! kill -0 $(cat pid)"))
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

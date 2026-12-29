@@ -13,7 +13,7 @@ pub struct TokenFile(PathBuf);
 pub(crate) struct Token(String);
 
 #[derive(Debug, Error)]
-#[error("cannot read the token in {}: {source}", path.display())]
+#[error("cannot read the token in {}", path.display())]
 pub struct TokenError {
     path: PathBuf,
     source: io::Error,

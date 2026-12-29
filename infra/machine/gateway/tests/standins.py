@@ -82,8 +82,10 @@ class Provider:
     readable: bool = True
     # A streamed answer stops after its first event until the test sets this.
     go_on: threading.Event = field(default_factory=threading.Event)
-    # What a streamed answer asks the harness to run, one command each time, before it ends.
-    commands: list[str] = field(default_factory=list)
+    # The tools that a streamed answer asks for with their input, one each time, before it ends.
+    asks: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    # How many calls it refuses because too many come in.
+    overloads: int = 0
     refuses: bool = False
 
     def answer(self, exchange: Exchange, body: bytes) -> None:
@@ -94,6 +96,9 @@ class Provider:
             exchange.reply(200, {"input_tokens": 11})
         elif not self.readable:
             exchange.reply(200, {"text": "secret-answer"})
+        elif self.overloads > 0:
+            self.overloads -= 1
+            exchange.reply(529, {"type": "error", "error": {"type": "overloaded_error", "message": "later"}})
         elif request.get("stream"):
             self.stream(exchange)
         else:
@@ -107,11 +112,11 @@ class Provider:
             raise TimeoutError
         if self.refuses:
             stop_reason = "refusal"
-        elif self.commands:
+        elif self.asks:
             stop_reason = "tool_use"
-            asked = {"type": "tool_use", "id": f"toolu_{len(self.commands)}", "name": "Bash", "input": {}}
-            command = json.dumps({"command": self.commands.pop(0)})
-            self.block(exchange, asked, {"type": "input_json_delta", "partial_json": command})
+            tool, tool_input = self.asks.pop(0)
+            start = {"type": "tool_use", "id": f"toolu_{len(self.asks)}", "name": tool, "input": {}}
+            self.block(exchange, start, {"type": "input_json_delta", "partial_json": json.dumps(tool_input)})
         else:
             stop_reason = "end_turn"
             self.block(exchange, {"type": "text", "text": ""}, {"type": "text_delta", "text": "secret-answer"})
@@ -131,7 +136,9 @@ class Core:
     silent: bool = False
     # Set when it says no to the gateway.
     refused: threading.Event = field(default_factory=threading.Event)
-    repos: Path = Path()
+    # What a pod gets, and the token that it has to show.
+    token: str | None = None
+    repos: Path | None = None
     assignment: dict[str, Any] = field(default_factory=dict)
     handed_in: list[dict[str, Any]] = field(default_factory=list)
 
@@ -141,6 +148,8 @@ class Core:
             exchange.close_connection = True
         elif path == "/api/gateway/run":
             self.allow(exchange)
+        elif exchange.headers["authorization"] != f"Bearer {self.token}":
+            exchange.reply(403, {"code": "not_allowed", "message": "another token"})
         elif path == "/api/run":
             exchange.reply(200, self.assignment)
         elif path == "/api/run/result":

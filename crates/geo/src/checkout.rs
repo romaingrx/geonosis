@@ -22,6 +22,9 @@ pub(crate) struct Checkout {
     token: TokenFile,
     branch: String,
     base: CommitHash,
+    /// What git calls changed before the agent starts, such as a file that does not follow
+    /// the `.gitattributes` of its own commit.
+    changed_before: String,
 }
 
 /// Why there is no commit to hand in.
@@ -37,7 +40,7 @@ pub(crate) enum Unfinished {
 
 #[derive(Debug, Error)]
 pub enum GitError {
-    #[error("cannot run git: {0}")]
+    #[error("cannot run git")]
     Start(#[from] io::Error),
     #[error(transparent)]
     Token(#[from] TokenError),
@@ -50,9 +53,19 @@ pub enum GitError {
 }
 
 impl GitError {
-    /// git does not say whether core refused or did not answer.
-    const fn can_go_away(&self) -> bool {
-        matches!(self, Self::Failed { .. })
+    /// git has one exit code for everything, so only its message tells a refusal of core.
+    fn can_go_away(&self) -> bool {
+        const REFUSALS: [&str; 4] = [
+            "The requested URL returned error: 4",
+            // For 401 and 404 it has sentences of its own.
+            "terminal prompts disabled",
+            "' not found",
+            "[remote rejected]",
+        ];
+        match self {
+            Self::Start(_) | Self::Token(_) => false,
+            Self::Failed { message, .. } => !REFUSALS.iter().any(|one| message.contains(one)),
+        }
     }
 }
 
@@ -66,14 +79,15 @@ impl Checkout {
         start: &RepoCommit,
     ) -> Result<Self, GitError> {
         let repo = &start.repo.0;
-        let checkout = Self {
+        let mut checkout = Self {
             folder: parent.join(repo),
             remote: format!("{address}/api/git/{repo}"),
             token: token.clone(),
             branch: format!("runs/{run}"),
             base: start.commit.clone(),
+            changed_before: String::new(),
         };
-        let base = checkout.base.0.as_str();
+        let base = start.commit.0.as_str();
         git(
             parent,
             &[
@@ -93,6 +107,7 @@ impl Checkout {
             .git_with_core(&["fetch", "--quiet", "--no-tags", &checkout.remote, base])
             .await?;
         checkout.git(&["reset", "--quiet", "--hard", base]).await?;
+        checkout.changed_before = checkout.changed().await?;
         Ok(checkout)
     }
 
@@ -103,9 +118,13 @@ impl Checkout {
     /// The commit that the agent left. A command of the agent can still be running, so only
     /// this commit counts from here on.
     pub(crate) async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
-        let left = self.git(&["status", "--porcelain"]).await?;
+        let changed = self.changed().await?;
+        let left: Vec<&str> = changed
+            .lines()
+            .filter(|line| !self.changed_before.lines().any(|old| old == *line))
+            .collect();
         if !left.is_empty() {
-            return Ok(Err(Unfinished::NotCommitted(left)));
+            return Ok(Err(Unfinished::NotCommitted(left.join("\n"))));
         }
         let head = self.git(&["rev-parse", "HEAD"]).await?;
         if head == self.base.0 {
@@ -129,6 +148,10 @@ impl Checkout {
             .await
     }
 
+    async fn changed(&self) -> Result<String, GitError> {
+        self.git(&["status", "--porcelain"]).await
+    }
+
     async fn git(&self, arguments: &[&str]) -> Result<String, GitError> {
         git(&self.folder, arguments).await
     }
@@ -137,7 +160,7 @@ impl Checkout {
         patiently(GitError::can_go_away, async || {
             let token = self.token.read().await?;
             let mut command = command(&self.folder, arguments);
-            sign_in(&mut command, &token);
+            sign_in(&mut command, &self.remote, &token);
             output(command, arguments).await?;
             Ok(())
         })
@@ -154,6 +177,9 @@ fn command(folder: &Path, arguments: &[&str]) -> Command {
     command
         .args(arguments)
         .current_dir(folder)
+        .env("LC_ALL", "C")
+        // Otherwise an agent can make its commit look like it contains another one.
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
         .stdin(Stdio::null())
         .kill_on_drop(true);
     command
@@ -161,16 +187,25 @@ fn command(folder: &Path, arguments: &[&str]) -> Command {
 
 /// In the environment of this one process, because everyone can read its arguments, and the
 /// settings of the repo stay on the disk.
-fn sign_in(command: &mut Command, token: &Token) {
-    command.envs([
-        ("GIT_TERMINAL_PROMPT", "0"),
-        ("GIT_CONFIG_COUNT", "2"),
-        ("GIT_CONFIG_KEY_0", "http.extraHeader"),
-        ("GIT_CONFIG_KEY_1", "http.followRedirects"),
-        ("GIT_CONFIG_VALUE_1", "false"),
-    ]);
-    let header = format!("Authorization: Bearer {}", token.as_str());
-    command.env("GIT_CONFIG_VALUE_0", header);
+fn sign_in(command: &mut Command, remote: &str, token: &Token) {
+    let settings = [
+        (
+            format!("http.{remote}.extraHeader"),
+            format!("Authorization: Bearer {}", token.as_str()),
+        ),
+        ("http.followRedirects".to_owned(), "false".to_owned()),
+        // Gives up when nothing comes for a minute.
+        ("http.lowSpeedLimit".to_owned(), "1".to_owned()),
+        ("http.lowSpeedTime".to_owned(), "60".to_owned()),
+    ];
+    command
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_CONFIG_COUNT", settings.len().to_string());
+    for (number, (key, value)) in settings.into_iter().enumerate() {
+        command
+            .env(format!("GIT_CONFIG_KEY_{number}"), key)
+            .env(format!("GIT_CONFIG_VALUE_{number}"), value);
+    }
 }
 
 async fn output(mut command: Command, arguments: &[&str]) -> Result<String, GitError> {
