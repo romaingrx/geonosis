@@ -247,14 +247,8 @@ fn open_questions(details: &ChangeDetails) -> usize {
     details.decisions.iter().filter(is_open).count()
 }
 
-/// Nobody takes a question back, so the old one stays open in the database.
-#[sqlx::test]
-async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
-    let mut work = Work::new(pool.clone()).await;
-    work.until_asked().await;
-    assert_eq!(open_questions(&change(&work).await), 1);
-
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
+async fn edit_goal(pool: &PgPool, work: &Work) {
+    let goals: Goals = service(pool, Caller::Web(work.ada));
     let words = Words::parse(GoalText {
         outcome: "Constants are folded twice".to_owned(),
         ..goal_text()
@@ -263,6 +257,15 @@ async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
         .edit(work.goal, EditNumber::FIRST, words.unwrap())
         .await
         .unwrap();
+}
+
+/// Nobody takes a question back, so the old one stays open in the database.
+#[sqlx::test]
+async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    assert_eq!(open_questions(&change(&work).await), 1);
+    edit_goal(&pool, &work).await;
     assert_eq!(open_questions(&change(&work).await), 0);
 
     work.until_asked().await;
@@ -306,19 +309,13 @@ async fn the_next_owner_still_has_to_approve_a_merge_under_way(pool: PgPool) {
 #[sqlx::test]
 async fn nobody_has_to_approve_a_change_that_landed(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
+    work.until_running(|job| matches!(job, Job::Land(_))).await;
+    edit_goal(&pool, &work).await;
+    work.until_asked().await;
+    assert_eq!(open_questions(&change(&work).await), 1);
+
     work.run_until(|step| matches!(step, Step::End(_, Outcome::Passed(Output::Landed(_)))))
         .await;
-    sqlx::query("alter table decision disable trigger an_answer_is_final")
-        .execute(&pool)
-        .await
-        .unwrap();
-    sqlx::query(
-        "update decision set answer = null, reason = null, answered_by = null,
-            answered_by_kind = null, answered_at = null",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
     assert_eq!(open_questions(&change(&work).await), 0);
 }
 

@@ -2,7 +2,7 @@
 
 use api::{
     errors::{ErrorBody, ErrorCode},
-    maps::ProductMap,
+    maps::{MapSummary, ProductMap},
     pages::Page,
 };
 use axum::http::StatusCode;
@@ -88,7 +88,7 @@ async fn the_maps_come_in_pages_by_name(pool: PgPool) {
     let mut path = "/api/maps?limit=2".to_owned();
     let mut names = Vec::new();
     loop {
-        let (_, page): (_, Page<ProductMap>) = get(&pool, &path).await;
+        let (_, page): (_, Page<MapSummary>) = get(&pool, &path).await;
         names.extend(page.items.into_iter().map(|map| map.product.0));
         let Some(next) = page.next else { break };
         path = format!("/api/maps?limit=2&cursor={next}");
@@ -108,7 +108,7 @@ async fn only_people_of_the_product_see_its_map(pool: PgPool) {
     save(&pool, "kiosk", 1).await;
     save(&pool, "poggle", 1).await;
     let bob = member(&pool, "bob").await;
-    let (_, page): (_, Page<ProductMap>) = get_as(&pool, bob, "/api/maps").await;
+    let (_, page): (_, Page<MapSummary>) = get_as(&pool, bob, "/api/maps").await;
     let names: Vec<_> = page
         .items
         .iter()

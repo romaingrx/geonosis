@@ -2,7 +2,7 @@ use kernel::{authorization::Denied, commits::CommitHash, products::ProductName};
 use sqlx::PgPool;
 use thiserror::Error;
 
-use super::{Map, MapFact, MapOf, SavedMap, store};
+use super::{ListedMap, Map, MapFact, MapOf, SavedMap, store};
 use crate::{
     context::Context,
     history::{Change, Entry},
@@ -43,7 +43,7 @@ impl Maps {
     pub(super) async fn list(
         &self,
         slice: &Slice<ProductName>,
-    ) -> Result<Vec<SavedMap>, ReadError> {
+    ) -> Result<Vec<ListedMap>, ReadError> {
         Ok(store::list(self.0.pool(), self.0.reader()?, slice).await?)
     }
 }

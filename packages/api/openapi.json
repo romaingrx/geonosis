@@ -394,7 +394,7 @@
         "tags": [
           "maps"
         ],
-        "summary": "List the newest map of each product, in the order of their names.",
+        "summary": "List the products that have a map, in the order of their names.",
         "operationId": "list_maps",
         "parameters": [
           {
@@ -424,7 +424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_ProductMap"
+                  "$ref": "#/components/schemas/Page_MapSummary"
                 }
               }
             }
@@ -1971,6 +1971,24 @@
         },
         "additionalProperties": false
       },
+      "MapSummary": {
+        "type": "object",
+        "description": "Says that a product has a map, without its shape.",
+        "required": [
+          "product",
+          "saved_at"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "saved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "MapSystem": {
         "type": "object",
         "required": [
@@ -2065,7 +2083,7 @@
         },
         "additionalProperties": false
       },
-      "Page_ProductMap": {
+      "Page_MapSummary": {
         "type": "object",
         "description": "One part of a list.",
         "required": [
@@ -2076,7 +2094,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ProductMap"
+              "$ref": "#/components/schemas/MapSummary"
             }
           },
           "next": {

@@ -86,6 +86,4 @@ export function describeDifference(
 
 /** Two differences that say the same have the same key. */
 export const differenceKey = (difference: MapDifference): string =>
-	JSON.stringify(
-		Object.entries(difference).toSorted(([a], [b]) => a.localeCompare(b)),
-	);
+	JSON.stringify(difference);

@@ -469,6 +469,14 @@ export type MapShape = {
     systems: Array<MapSystem>;
 };
 
+/**
+ * Says that a product has a map, without its shape.
+ */
+export type MapSummary = {
+    product: ProductName;
+    saved_at: string;
+};
+
 export type MapSystem = {
     id: string;
     purpose: string;
@@ -523,8 +531,8 @@ export type PageIssueEvent = {
 /**
  * One part of a list.
  */
-export type PageProductMap = {
-    items: Array<ProductMap>;
+export type PageMapSummary = {
+    items: Array<MapSummary>;
     /**
      * The cursor of the next page. The last page has none.
      */
@@ -869,7 +877,7 @@ export type ListMapsErrors = {
 export type ListMapsError = ListMapsErrors[keyof ListMapsErrors];
 
 export type ListMapsResponses = {
-    200: PageProductMap;
+    200: PageMapSummary;
 };
 
 export type ListMapsResponse = ListMapsResponses[keyof ListMapsResponses];

@@ -1,12 +1,13 @@
-use alloc::collections::BTreeSet;
+use alloc::{collections::BTreeSet, vec::Vec};
 
 use crate::{
     approvals::{Answered, Owners, Version},
     gates::Gap,
     ids::PersonId,
-    issues::Issue,
+    issues::{Goal, Issue, MapApproval},
+    proofs::proof,
     repos::Change,
-    runs::{Job, Purpose, Run, of_attempt, reverted_because},
+    runs::{Run, built, first_landing, of_attempt, reverted_because},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -42,7 +43,7 @@ pub(super) fn merge(issue: &Issue, change: &Change) -> Option<Gap> {
     missing(
         Approval::Merge,
         &change.version(),
-        &merge_owners(issue),
+        &merge_owners(&issue.map, issue.owner),
         &issue.merge_answers,
     )
 }
@@ -56,25 +57,57 @@ pub(crate) fn is_refused(issue: &Issue, unapproved: &Unapproved) -> bool {
             .as_ref()
             .is_some_and(|goal| goal.owners.refused(version, &goal.answers)),
         Approval::MapChange => issue.map.owners.refused(version, &issue.map.answers),
-        Approval::Merge => merge_owners(issue).refused(version, &issue.merge_answers),
+        Approval::Merge => {
+            merge_owners(&issue.map, issue.owner).refused(version, &issue.merge_answers)
+        }
     }
 }
 
 /// Until a part is on main, a no stops the change. After a revert there is nothing left
 /// to approve.
-#[must_use]
-pub fn can_still_be_refused(runs: &[Run], attempt: u32) -> bool {
-    let has_landed = |run: &Run| {
-        run.output().is_some()
-            && matches!(&run.job, Job::Land(landing) if landing.purpose == Purpose::Change)
-    };
-    !of_attempt(runs, attempt).any(has_landed)
+pub(super) fn can_still_be_refused(runs: &[Run], attempt: u32) -> bool {
+    first_landing(of_attempt(runs, attempt)).is_none()
         && reverted_because(of_attempt(runs, attempt)).is_none()
 }
 
+/// Each version that this attempt needs a yes to, and everyone who owns it. An answer that
+/// is there already changes nothing.
+#[must_use]
+pub fn wanted(
+    goal: Option<&Goal>,
+    map: &MapApproval,
+    owner: PersonId,
+    runs: &[Run],
+    attempt: u32,
+) -> Vec<Unapproved> {
+    if !can_still_be_refused(runs, attempt) {
+        return Vec::new();
+    }
+    let from = |approval, version: &Version, owners: &Owners| Unapproved {
+        approval,
+        version: version.clone(),
+        owners: owners.unapproved(version, &[]),
+    };
+    let goal = goal.map(|goal| from(Approval::Goal, &goal.version, &goal.owners));
+    let found = proof(runs, attempt).and_then(|proof| proof.map);
+    let maps = map
+        .planned
+        .iter()
+        .chain(found)
+        .map(|version| from(Approval::MapChange, version, &map.owners));
+    let merge = built(runs, attempt).map(|change| {
+        from(
+            Approval::Merge,
+            &change.version(),
+            &merge_owners(map, owner),
+        )
+    });
+    goal.into_iter().chain(maps).chain(merge).collect()
+}
+
 /// Everyone whose parts the change touches, and the owner of the issue.
-fn merge_owners(issue: &Issue) -> Owners {
-    issue.map.owners.and(issue.owner)
+fn merge_owners(map: &MapApproval, owner: PersonId) -> Owners {
+    map.owners.and(owner)
 }
 
 fn missing(

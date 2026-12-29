@@ -101,6 +101,12 @@ struct Id(String);
 #[serde(try_from = "String")]
 struct Line(String);
 
+/// A product that has a map.
+struct ListedMap {
+    product: ProductName,
+    saved_at: OffsetDateTime,
+}
+
 /// The newest map of a product, for its page.
 struct SavedMap {
     product: ProductName,

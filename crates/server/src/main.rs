@@ -7,7 +7,7 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use kernel::products::{InvalidProductName, ProductName};
+use kernel::products::ProductName;
 use server::{
     Listeners,
     database::{self, OpenError},
@@ -52,7 +52,7 @@ enum MapCommand {
     /// Print what changed on the map between two commits as JSON
     Diff { before: String, after: String },
     /// Migrate the database, then save the map of the current commit for the web page, in the database of `DATABASE_URL`
-    Save { product: String },
+    Save { product: ProductName },
 }
 
 #[derive(Debug, Error)]
@@ -91,8 +91,6 @@ enum CommandError {
     Print(io::Error),
     #[error(transparent)]
     Map(#[from] MapError),
-    #[error(transparent)]
-    Product(#[from] InvalidProductName),
     #[error(transparent)]
     SaveMap(#[from] SaveError),
     #[error("{}: {source}", path.display())]
@@ -179,7 +177,6 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
                 .map_err(CommandError::Print)
         }
         MapCommand::Save { product } => {
-            let product = ProductName::parse(&product)?;
             let commit = Tree::head(root)?;
             let map = maps::true_map(&Tree::of_commit(root, commit.as_str())?)?;
             let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;

@@ -7,7 +7,7 @@ use api::{
     maps::{self, MapDifference},
 };
 use kernel::{
-    approvals::{Owners, Version},
+    approvals::{Answered, Owners, Version},
     ids::{GoalId, IssueId, PersonId},
     issues::{self, OwnerAccess},
     products::ProductName,
@@ -54,29 +54,23 @@ pub(crate) async fn lock(
 
     let issue = issues::Issue {
         state: row.state.into(),
-        attempt: wire::count(row.attempt)?,
-        failures: wire::count(row.failures)?,
-        returns: wire::count(row.returns)?,
+        attempt: count(row.attempt)?,
+        failures: count(row.failures)?,
+        returns: count(row.returns)?,
         owner,
         owner_access: owner_access(&mut *db, product, owner).await?,
         covers: wire::covered(&covers(&row.covers, goal.as_ref())),
         repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
-        map: issues::MapApproval {
-            planned: map_change(row.map_change.as_deref())?,
-            owners: map_owners(&row.map_owners, owner),
-            answers: answers.map,
-        },
+        map: map_approval(
+            row.map_change.as_deref(),
+            &row.map_owners,
+            owner,
+            answers.map,
+        )?,
         goal: goal
             .as_ref()
-            .map(|goal| {
-                Ok::<_, sqlx::Error>(issues::Goal {
-                    version: goal.version()?,
-                    interface: Version::new(goal.text.interface.clone()),
-                    owners: Owners::new(goal.owner, []),
-                    answers: answers.goal,
-                })
-            })
+            .map(|goal| goal_approval(goal, answers.goal))
             .transpose()?,
         merge_answers: answers.merge,
         builder: row.builder.into(),
@@ -124,19 +118,36 @@ pub(super) fn covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
     planned.iter().filter_map(now).collect()
 }
 
-pub(super) fn map_change(change: Option<&Vec<MapDifference>>) -> sqlx::Result<Option<Version>> {
-    let Some(change) = change else {
-        return Ok(None);
-    };
-    let version = maps::version(change).map_err(|error| sqlx::Error::Decode(error.into()))?;
-    Ok(version.map(Version::new))
+/// A number that Postgres never lets go below zero.
+pub(super) fn count(number: i32) -> sqlx::Result<u32> {
+    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
+}
+
+pub(super) fn goal_approval(goal: &Goal, answers: Vec<Answered>) -> sqlx::Result<issues::Goal> {
+    Ok(issues::Goal {
+        version: goal.version()?,
+        interface: Version::new(goal.text.interface.clone()),
+        owners: Owners::new(goal.owner, []),
+        answers,
+    })
 }
 
 /// Until core has read the owners from the map, the owner of the issue answers for them.
-pub(super) fn map_owners(owners: &[KeyColumn], owner: PersonId) -> Owners {
+pub(super) fn map_approval(
+    change: Option<&Vec<MapDifference>>,
+    owners: &[KeyColumn],
+    owner: PersonId,
+    answers: Vec<Answered>,
+) -> sqlx::Result<issues::MapApproval> {
+    let planned = match change {
+        Some(change) => maps::version(change).map_err(|error| sqlx::Error::Decode(error.into()))?,
+        None => None,
+    };
     let owners: BTreeSet<_> = owners.iter().copied().map(PersonId::from).collect();
-    match owners.first() {
-        Some(first) => Owners::new(*first, owners),
-        None => Owners::new(owner, []),
-    }
+    let first = owners.first().copied().unwrap_or(owner);
+    Ok(issues::MapApproval {
+        planned: planned.map(Version::new),
+        owners: Owners::new(first, owners),
+        answers,
+    })
 }

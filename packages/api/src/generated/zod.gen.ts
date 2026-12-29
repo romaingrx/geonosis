@@ -310,6 +310,14 @@ export const zIssue = z.object({
     title: z.string()
 });
 
+/**
+ * Says that a product has a map, without its shape.
+ */
+export const zMapSummary = z.object({
+    product: zProductName,
+    saved_at: z.iso.datetime({ offset: true })
+});
+
 export const zNewIssue = z.object({
     product: zProductName,
     title: z.string().min(1).max(200)
@@ -324,6 +332,14 @@ export const zPageIssue = z.object({
 });
 
 /**
+ * One part of a list.
+ */
+export const zPageMapSummary = z.object({
+    items: z.array(zMapSummary),
+    next: z.string().nullable()
+});
+
+/**
  * The newest map that was saved for a product.
  */
 export const zProductMap = z.object({
@@ -331,14 +347,6 @@ export const zProductMap = z.object({
     product: zProductName,
     saved_at: z.iso.datetime({ offset: true }),
     shape: zMapShape
-});
-
-/**
- * One part of a list.
- */
-export const zPageProductMap = z.object({
-    items: z.array(zProductMap),
-    next: z.string().nullable()
 });
 
 /**
@@ -597,7 +605,7 @@ export const zListMapsQuery = z.object({
     limit: z.int().gte(1).lte(100).optional()
 });
 
-export const zListMapsResponse = zPageProductMap;
+export const zListMapsResponse = zPageMapSummary;
 
 export const zGetMapPath = z.object({
     product: zProductName

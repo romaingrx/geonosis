@@ -51,7 +51,11 @@ function RunItem({ run }: { run: Run }) {
 			<JobName job={run.job} />: {i18n._(label)}
 		</>
 	);
-	if (run.summary === null) {
+	const isEmpty =
+		run.summary === null &&
+		run.model_answered === null &&
+		run.cost_micro_usd === null;
+	if (isEmpty) {
 		return (
 			<ActivityEvent bullet={bullet} time={run.created_at}>
 				{line}
@@ -60,9 +64,11 @@ function RunItem({ run }: { run: Run }) {
 	}
 	return (
 		<ActivityDisclosure bullet={bullet} time={run.created_at} summary={line}>
-			<ActivityDetailText label={t`What it said`}>
-				{run.summary}
-			</ActivityDetailText>
+			{run.summary === null ? null : (
+				<ActivityDetailText label={t`What it said`}>
+					{run.summary}
+				</ActivityDetailText>
+			)}
 			{run.model_answered === null ? null : (
 				<ActivityDetailText label={t`Model`}>
 					{run.model_answered}

@@ -2,7 +2,7 @@ use api::maps::MapShape;
 use kernel::{commits::CommitHash, products::ProductName};
 use sqlx::{PgExecutor, types::Json};
 
-use super::SavedMap;
+use super::{ListedMap, SavedMap};
 use crate::{
     columns::{CommitColumn, ProductColumn},
     context::Reader,
@@ -32,11 +32,10 @@ pub(super) async fn list(
     db: impl PgExecutor<'_>,
     reader: Reader,
     slice: &Slice<ProductName>,
-) -> sqlx::Result<Vec<SavedMap>> {
+) -> sqlx::Result<Vec<ListedMap>> {
     sqlx::query_as!(
-        SavedMap,
-        r#"select product as "product: ProductColumn", commit as "commit: CommitColumn",
-            shape as "shape: Json<MapShape>", saved_at
+        ListedMap,
+        r#"select product as "product: ProductColumn", saved_at
         from map
         where ($1::text is null or product collate "C" > $1)
             and role_in($3, product) is not null

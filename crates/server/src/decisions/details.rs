@@ -34,13 +34,13 @@ pub(crate) async fn details(
 pub(crate) enum Needed {
     /// It is closed.
     Nothing,
-    /// Any help, and a yes to what each approval is about now.
-    Yes(Vec<Unapproved>),
+    /// Help with a run, and a yes to each of these.
+    HelpAnd(Vec<Unapproved>),
 }
 
 impl Needed {
     fn includes(&self, row: &AskedRow) -> bool {
-        let Self::Yes(approvals) = self else {
+        let Self::HelpAnd(approvals) = self else {
             return false;
         };
         let is_wanted = || {

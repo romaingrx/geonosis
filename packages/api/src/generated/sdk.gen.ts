@@ -55,7 +55,7 @@ export const getIssueChange = <ThrowOnError extends boolean = false>(options: Op
 export const getIssueHistory = <ThrowOnError extends boolean = false>(options: Options<GetIssueHistoryData, ThrowOnError>): RequestResult<GetIssueHistoryResponses, GetIssueHistoryErrors, ThrowOnError> => options.client.get<GetIssueHistoryResponses, GetIssueHistoryErrors, ThrowOnError>({ url: '/api/issues/{number}/history', ...options });
 
 /**
- * List the newest map of each product, in the order of their names.
+ * List the products that have a map, in the order of their names.
  */
 export const listMaps = <ThrowOnError extends boolean = false>(options: Options<ListMapsData, ThrowOnError>): RequestResult<ListMapsResponses, ListMapsErrors, ThrowOnError> => options.client.get<ListMapsResponses, ListMapsErrors, ThrowOnError>({ url: '/api/maps', ...options });
 

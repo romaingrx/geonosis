@@ -3,6 +3,7 @@ export type {
 	Cause,
 	ChangeDetails,
 	Covered,
+	Answerer,
 	Decision,
 	Issue,
 	IssueChange,

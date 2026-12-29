@@ -102,11 +102,6 @@ pub(crate) fn covers(covered: &BTreeSet<Covered>) -> Vec<changes_wire::Covered> 
         .collect()
 }
 
-/// A number that Postgres never lets go below zero.
-pub(crate) fn count(number: i32) -> sqlx::Result<u32> {
-    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
-}
-
 pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
     commits
         .iter()

@@ -9,7 +9,7 @@ use crate::{
     criteria::{Covered, unproven},
     ids::RunId,
     repos::Change,
-    runs::{Cause, Job, Outcome, Output, Purpose, Run, of_attempt, reverted_because},
+    runs::{Cause, Job, Outcome, Output, Run, first_landing, of_attempt, reverted_because},
 };
 
 /// The hidden checks that passed on a change.
@@ -133,18 +133,8 @@ pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
     if reverted_because(ours()).is_some() {
         return None;
     }
-    let landed = ours().find_map(|run| {
-        if let Job::Land(landing) = &run.job
-            && landing.purpose == Purpose::Change
-            && run.output().is_some()
-        {
-            Some(landing.proof)
-        } else {
-            None
-        }
-    });
-    let run = match landed {
-        Some(proof) => ours().find(|run| run.id == proof),
+    let run = match first_landing(ours()) {
+        Some(landing) => ours().find(|run| run.id == landing.proof),
         None => ours().rfind(|run| touches_commits(&run.job)),
     }?;
     let (Job::Check { change, checks }, Some(Output::Map(map))) = (&run.job, run.output()) else {

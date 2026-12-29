@@ -6,7 +6,7 @@ export function NotFound() {
 	const { t } = useLingui();
 	const title = t`Page not found`;
 	return (
-		<Page root="issues" title={title}>
+		<Page title={title}>
 			<EmptyState title={title} description={t`Nothing is at this address.`} />
 		</Page>
 	);

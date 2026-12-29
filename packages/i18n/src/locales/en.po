@@ -321,7 +321,7 @@ msgstr "Check your input."
 msgid "Checklist"
 msgstr "Checklist"
 
-#: ../../apps/web/src/features/maps/product-map.tsx
+#: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Choose a part to see what it does and promises."
 msgstr "Choose a part to see what it does and promises."
 
@@ -676,13 +676,12 @@ msgstr "is"
 msgid "is any of"
 msgstr "is any of"
 
-#: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "It has no saved map, or you cannot see this product."
 
@@ -790,7 +789,6 @@ msgstr "Loading…"
 msgid "Locked"
 msgstr "Locked"
 
-#: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/routes/map.tsx
 msgid "Map"
@@ -888,7 +886,7 @@ msgstr "No issues yet"
 msgid "no lower bound"
 msgstr "no lower bound"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "No map of {product}"
 msgstr "No map of {product}"
 
@@ -896,7 +894,7 @@ msgstr "No map of {product}"
 msgid "No map of this product is saved, so only the change is drawn."
 msgstr "No map of this product is saved, so only the change is drawn."
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "No map yet"
 msgstr "No map yet"
 
@@ -1041,7 +1039,7 @@ msgstr "Page {page} is empty ({total} {label})"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: ../../apps/web/src/features/maps/product-map.tsx
+#: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Part"
 
@@ -1084,7 +1082,7 @@ msgstr "Previous week"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "Product"
 msgstr "Product"
 
@@ -1176,7 +1174,7 @@ msgstr "Right"
 msgid "Rows per page"
 msgstr "Rows per page"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Run “geonosis map save” in the repo of a product to show its map here."
 

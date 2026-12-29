@@ -321,7 +321,7 @@ msgstr "Vérifiez votre saisie."
 msgid "Checklist"
 msgstr "Liste de tâches"
 
-#: ../../apps/web/src/features/maps/product-map.tsx
+#: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Choose a part to see what it does and promises."
 msgstr "Choisissez une partie pour voir ce qu’elle fait et ce qu’elle promet."
 
@@ -676,13 +676,12 @@ msgstr "est"
 msgid "is any of"
 msgstr "est l’un de"
 
-#: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "Aucune carte n’est enregistrée, ou vous ne pouvez pas voir ce produit."
 
@@ -790,7 +789,6 @@ msgstr "Chargement…"
 msgid "Locked"
 msgstr "Verrouillée"
 
-#: ../../apps/web/src/components/page.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/routes/map.tsx
 msgid "Map"
@@ -888,7 +886,7 @@ msgstr "Aucune issue pour le moment"
 msgid "no lower bound"
 msgstr "pas de borne inférieure"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "No map of {product}"
 msgstr "Aucune carte de {product}"
 
@@ -896,7 +894,7 @@ msgstr "Aucune carte de {product}"
 msgid "No map of this product is saved, so only the change is drawn."
 msgstr "Aucune carte de ce produit n’est enregistrée, donc seul le changement est dessiné."
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "No map yet"
 msgstr "Pas encore de carte"
 
@@ -1041,7 +1039,7 @@ msgstr "La page {page} est vide ({total} {label})"
 msgid "Page not found"
 msgstr "Page introuvable"
 
-#: ../../apps/web/src/features/maps/product-map.tsx
+#: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Partie"
 
@@ -1084,7 +1082,7 @@ msgstr "Semaine précédente"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "Product"
 msgstr "Produit"
 
@@ -1176,7 +1174,7 @@ msgstr "À droite"
 msgid "Rows per page"
 msgstr "Lignes par page"
 
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/features/maps/map-view.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour voir sa carte ici."
 

@@ -1,4 +1,4 @@
-import type { Decision } from "@geonosis/logic/issues";
+import type { Answerer, Decision } from "@geonosis/logic/issues";
 import { StatusDot, StatusGlyph } from "@geonosis/ui/components/status";
 import { Text } from "@geonosis/ui/components/text";
 import { Time } from "@geonosis/ui/components/timezone";
@@ -51,8 +51,6 @@ function DecisionRow({
 	}
 	const { option, reason, by, at } = state.answer;
 	const options: Record<string, string> = { yes: t`Yes`, no: t`No` };
-	const author =
-		by.kind === "person" || by.kind === "geo" ? by.login : "Geonosis";
 	return (
 		<FactRow
 			mark={
@@ -64,11 +62,22 @@ function DecisionRow({
 			detail={`${options[option] ?? option}: ${reason}`}
 			meta={
 				<>
-					{author}, <Time date={at} format="compact" />
+					{answererName(by)}, <Time date={at} format="compact" />
 				</>
 			}
 		>
 			{question}
 		</FactRow>
 	);
+}
+
+function answererName(by: Answerer): string {
+	switch (by.kind) {
+		case "person":
+		case "geo":
+			return by.login;
+		case "run":
+		case "core":
+			return "Geonosis";
+	}
 }

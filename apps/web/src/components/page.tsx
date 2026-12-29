@@ -9,28 +9,21 @@ import { Button } from "@geonosis/ui/button";
 import { CommandButton, PALETTE_COMMAND_ID } from "@geonosis/ui/commands";
 import { cn } from "@geonosis/ui/lib/utils";
 import { DetailTopBar } from "@geonosis/ui/patterns/detail-layout";
-import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { useDestinations } from "../commands/use-destinations";
 
 const WIDTH = {
 	record: "mx-auto max-w-4xl",
 	full: "",
 } as const;
 
-const ROOTS = {
-	issues: { to: "/issues", label: msg`Issues` },
-	map: { to: "/map", label: msg`Map` },
-} as const;
-
-type Root = keyof typeof ROOTS;
-
 interface PageProps {
 	/** The text of the browser tab. */
 	title: string;
-	/** The list or the drawing that the page belongs to. */
-	root: Root;
+	/** The destination that the page belongs to. A failure belongs to none. */
+	root?: LinkProps["to"];
 	place?: string;
 	width?: keyof typeof WIDTH;
 	children: ReactNode;
@@ -46,8 +39,9 @@ export function Page({
 	children,
 }: PageProps) {
 	const { i18n } = useLingui();
-	const here = ROOTS[root];
-	const others = Object.values(ROOTS).filter((one) => one !== here);
+	const destinations = useDestinations();
+	const here = destinations.find(({ to }) => to === root);
+	const others = destinations.filter((one) => one !== here);
 	return (
 		<>
 			<title>{`${title} · Geonosis`}</title>
@@ -55,13 +49,17 @@ export function Page({
 				<DetailTopBar
 					breadcrumb={
 						<BreadcrumbList>
-							<BreadcrumbItem>
-								<BreadcrumbLink
-									render={<Link to={here.to} activeOptions={{ exact: true }} />}
-								>
-									{i18n._(here.label)}
-								</BreadcrumbLink>
-							</BreadcrumbItem>
+							{here && (
+								<BreadcrumbItem>
+									<BreadcrumbLink
+										render={
+											<Link to={here.to} activeOptions={{ exact: true }} />
+										}
+									>
+										{i18n._(here.title)}
+									</BreadcrumbLink>
+								</BreadcrumbItem>
+							)}
 							{place !== undefined && (
 								<>
 									<BreadcrumbSeparator />
@@ -73,7 +71,7 @@ export function Page({
 						</BreadcrumbList>
 					}
 				>
-					{others.map(({ to, label }) => (
+					{others.map(({ to, title: label }) => (
 						<Button
 							key={to}
 							variant="ghost"

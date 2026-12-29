@@ -3,6 +3,7 @@ import { handleGetMap, handleListMaps } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import type { ProductMap } from "@geonosis/logic/maps";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { setupViewport } from "@geonosis/ui/testing/viewport";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
@@ -10,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { openApp } from "../open-app";
 
 const server = setupMswServer({ operations });
+const viewport = setupViewport();
 
 const SHOP: ProductMap = {
 	product: "shop",
@@ -42,8 +44,9 @@ const SHOP: ProductMap = {
 };
 
 function answer(...items: ProductMap[]) {
+	const listed = items.map(({ product, saved_at }) => ({ product, saved_at }));
 	return [
-		handleListMaps({ body: { items, next: null } }),
+		handleListMaps({ body: { items: listed, next: null } }),
 		handleGetMap(({ params }) => {
 			const map = items.find((one) => one.product === params.product);
 			return map
@@ -99,6 +102,17 @@ describe("the page of the map", () => {
 		expect(
 			within(facts()).getByRole("button", { name: "checkout" }),
 		).toBeVisible();
+	});
+
+	it("keeps the focus in the sheet of a phone", async () => {
+		viewport.setMobile();
+		server.use(...answer(SHOP));
+		openApp("/map?part=checkout");
+		const sheet = await screen.findByRole("dialog", { name: "checkout" });
+		await userEvent.click(
+			within(sheet).getByRole("button", { name: "stripe" }),
+		);
+		expect(screen.getByRole("region", { name: "stripe" })).toHaveFocus();
 	});
 
 	it("closes the part on Escape", async () => {

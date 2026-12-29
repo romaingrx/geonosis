@@ -50,7 +50,7 @@ function IssueRoute() {
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
 		<Page
-			root="issues"
+			root="/issues"
 			title={issue.title}
 			place={`#${issue.number}`}
 			width="full"
@@ -64,7 +64,7 @@ function IssuePending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page root="issues" title={title} width="full">
+		<Page root="/issues" title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<DetailPageSkeleton />
 		</Page>

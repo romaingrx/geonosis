@@ -1,7 +1,7 @@
 use api::{
     commits::CommitHash as WireCommit,
     errors::{ErrorBody, ErrorCode},
-    maps::ProductMap,
+    maps::{MapSummary, ProductMap},
     pages::{Page, PageQuery},
     products as product_wire,
 };
@@ -10,7 +10,7 @@ use kernel::products::ProductName;
 use utoipa::OpenApi;
 
 use super::{
-    SavedMap,
+    ListedMap, SavedMap,
     service::{Maps, ReadError},
 };
 use crate::{
@@ -29,22 +29,22 @@ pub(crate) fn routes() -> Router<People> {
         .route("/maps/{product}", get(get_map))
 }
 
-/// List the newest map of each product, in the order of their names.
+/// List the products that have a map, in the order of their names.
 #[utoipa::path(
     get,
     path = "/maps",
     tag = "maps",
     params(PageQuery),
-    responses((status = OK, body = Page<ProductMap>), UsualErrors),
+    responses((status = OK, body = Page<MapSummary>), UsualErrors),
 )]
 async fn list_maps(
     Depends(maps): Depends<Maps>,
     Query(query): Query<PageQuery>,
-) -> Result<Json<Page<ProductMap>>, Failure> {
+) -> Result<Json<Page<MapSummary>>, Failure> {
     let slice = Slice::try_from(query)?;
     let found = maps.list(&slice).await?;
     Ok(Json(
-        slice.page(found, |map: &SavedMap| map.product.clone()),
+        slice.page(found, |map: &ListedMap| map.product.clone()),
     ))
 }
 
@@ -86,6 +86,15 @@ impl From<SavedMap> for ProductMap {
             commit: WireCommit(map.commit.as_str().to_owned()),
             saved_at: map.saved_at,
             shape: map.shape.0,
+        }
+    }
+}
+
+impl From<ListedMap> for MapSummary {
+    fn from(map: ListedMap) -> Self {
+        Self {
+            product: product_wire::ProductName(map.product.as_str().to_owned()),
+            saved_at: map.saved_at,
         }
     }
 }

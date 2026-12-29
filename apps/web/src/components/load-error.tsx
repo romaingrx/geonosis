@@ -15,7 +15,7 @@ export function LoadError({ error }: ErrorComponentProps) {
 			: null;
 	const display = toDisplayableError(error, { overrides });
 	return (
-		<Page root="issues" title={display.title}>
+		<Page title={display.title}>
 			<QueryError error={display} onRetry={() => void router.invalidate()} />
 		</Page>
 	);

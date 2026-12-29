@@ -1,6 +1,6 @@
 import type { Client } from "@geonosis/api/client";
 import { getMap, listMaps } from "@geonosis/api/sdk";
-import type { PageProductMap, ProductMap } from "@geonosis/api/types";
+import type { PageMapSummary, ProductMap } from "@geonosis/api/types";
 import { zGetMapResponse, zListMapsResponse } from "@geonosis/api/zod";
 import {
 	type InfiniteData,
@@ -34,11 +34,11 @@ export function mapQueryOptions(client: Client, product: string) {
 	});
 }
 
-type MapPages = InfiniteData<PageProductMap, string | undefined>;
+type MapPages = InfiniteData<PageMapSummary, string | undefined>;
 
 export function mapListQueryOptions(client: Client) {
 	return infiniteQueryOptions<
-		PageProductMap,
+		PageMapSummary,
 		RequestError,
 		MapPages,
 		ReturnType<typeof mapKeys.list>,

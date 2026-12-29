@@ -18,6 +18,15 @@ pub struct ProductMap {
     pub shape: MapShape,
 }
 
+/// Says that a product has a map, without its shape.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapSummary {
+    pub product: ProductName,
+    #[serde(with = "rfc3339")]
+    pub saved_at: OffsetDateTime,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MapShape {
