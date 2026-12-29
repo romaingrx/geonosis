@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogTitle } from "@geonosis/ui/dialog";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { renderSuspending } from "@geonosis/ui/testing";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Editor } from "@tiptap/core";
 import { EditorView } from "@tiptap/pm/view";
@@ -318,21 +319,14 @@ function colors(root: HTMLElement) {
 	);
 }
 
-/** React resumes a render that suspends only in an `act` that waits for it. */
-function openView(source: string) {
-	return act(async () => {
-		const { container } = render(<MarkdownView source={source} />);
-		await import("../../src/components/markdown/markdown-content");
-		return container;
-	});
-}
-
 describe("the colors of a code", () => {
 	const source = '```ts\nconst a = "b"; // c\n```';
 
 	it("are the same in the view, and stay out of the text", async () => {
 		const { user, editor, onChange } = await openEditor(source);
-		const view = await openView(source);
+		const { container: view } = await renderSuspending(
+			<MarkdownView source={source} />,
+		);
 
 		await waitFor(() => expect(colors(editor)).not.toEqual([]));
 		await waitFor(() => expect(colors(view)).toEqual(colors(editor)));
@@ -346,14 +340,20 @@ describe("the colors of a code", () => {
 	it("lets no other word of a fence become a class", async () => {
 		const fence = "```ts fixed inset-0\na\n```";
 		const { editor } = await openEditor(fence);
-		const view = await openView(fence);
+		const { container: view } = await renderSuspending(
+			<MarkdownView source={fence} />,
+		);
 
-		for (const root of [editor, view])
-			expect(root.querySelector("code")?.className).toBe("language-ts");
+		await waitFor(() => {
+			for (const root of [editor, view])
+				expect(root.querySelector("code")?.className).toBe("language-ts");
+		});
 	});
 
 	it("does not lose the language in a copy from the view", async () => {
-		const view = await openView(source);
+		const { container: view } = await renderSuspending(
+			<MarkdownView source={source} />,
+		);
 		await waitFor(() => expect(colors(view)).not.toEqual([]));
 		const editor = new Editor({ extensions: createMarkdownExtensions() });
 
