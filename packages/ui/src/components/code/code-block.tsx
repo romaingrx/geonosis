@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { cn } from "../../lib/utils";
-import { CODE_BLOCK_CLASS } from "./classes";
+import { CODE_BLOCK_CLASS, languageClass } from "./classes";
 import { CodeTokens } from "./code-tokens";
 
 export interface CodeBlockProps {
@@ -14,8 +14,7 @@ export interface CodeBlockProps {
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
 	return (
 		<pre data-slot="code-block" className={cn(CODE_BLOCK_CLASS, className)}>
-			{/* oxlint-disable-next-line tailwind-classes/no-concatenated-classes -- not a style: a paste into an editor reads the language from it. */}
-			<code className={language ? `language-${language}` : undefined}>
+			<code className={languageClass(language)}>
 				<Suspense fallback={code}>
 					<CodeTokens code={code} language={language} />
 				</Suspense>

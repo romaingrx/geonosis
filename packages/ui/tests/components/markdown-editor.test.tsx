@@ -334,6 +334,15 @@ describe("the colors of a code", () => {
 		expect(saved?.replace("!", "")).toBe(source);
 	});
 
+	it("lets no other word of a fence become a class", async () => {
+		const fence = "```ts fixed inset-0\na\n```";
+		const { editor } = await openEditor(fence);
+		const view = render(<MarkdownView source={fence} />).container;
+
+		for (const root of [editor, view])
+			expect(root.querySelector("code")?.className).toBe("language-ts");
+	});
+
 	it("does not lose the language in a copy from the view", async () => {
 		const view = render(<MarkdownView source={source} />).container;
 		await waitFor(() => expect(colors(view)).not.toEqual([]));

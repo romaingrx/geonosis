@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { createHighlightPlugin } from "prosemirror-highlight";
 import { createParser } from "prosemirror-highlight/shiki";
-import { requestLanguage, TOKEN_OPTIONS } from "../../lib/highlight";
+import { requestLanguage } from "../../lib/highlight";
 
 /** Colors the code blocks of an editor. The document stays the same. */
 export const HighlightCode = Extension.create({
@@ -15,10 +15,10 @@ export const HighlightCode = Extension.create({
 				if (load.current === undefined)
 					return load.promise.then(() => undefined);
 				if (load.current === null) return [];
-				const { name, highlighter } = load.current;
+				const { name, highlighter, options } = load.current;
 				return createParser(
 					highlighter,
-					TOKEN_OPTIONS,
+					options,
 				)({
 					...block,
 					language: name,

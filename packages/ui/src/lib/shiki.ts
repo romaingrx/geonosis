@@ -5,7 +5,16 @@ import {
 } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { type BundledLanguage, bundledLanguages } from "shiki/langs";
-import { TOKEN_OPTIONS } from "./highlight";
+
+const TOKEN_OPTIONS = { theme: "geonosis", tokenizeMaxLineLength: 2000 };
+
+/** What a reader of tokens needs. */
+export interface CodeLanguage {
+	name: string;
+	highlighter: HighlighterCore;
+	/** The theme, and the length from which a line stays plain. */
+	options: typeof TOKEN_OPTIONS;
+}
 
 /** Each token takes a `--code-*` color of `theme.css`, so one result serves
  *  the light and the dark theme. */
@@ -24,11 +33,9 @@ function isLanguage(name: string): name is BundledLanguage {
 	return Object.hasOwn(bundledLanguages, name);
 }
 
-/** The highlighter once it knows a language, or `null` if there is none. */
-export async function loadLanguage(
-	name: string,
-): Promise<HighlighterCore | null> {
+/** Loads a language, or gives `null` if there is none with this name. */
+export async function loadLanguage(name: string): Promise<CodeLanguage | null> {
 	if (!isLanguage(name)) return null;
 	await highlighter.loadLanguage(bundledLanguages[name]);
-	return highlighter;
+	return { name, highlighter, options: TOKEN_OPTIONS };
 }

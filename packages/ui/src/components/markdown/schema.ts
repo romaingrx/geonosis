@@ -5,6 +5,7 @@ import {
 	type MarkdownParseHelpers,
 	type MarkdownToken,
 	type MarkdownTokenizer,
+	mergeAttributes,
 } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Heading } from "@tiptap/extension-heading";
@@ -23,7 +24,7 @@ import { StarterKit } from "@tiptap/starter-kit";
 import type { marked, Tokens } from "marked";
 import { ShiftEnterHardBreak } from "../../lib/hard-break";
 import { isAllowedHref } from "../../lib/link-href";
-import { CODE_BLOCK_CLASS } from "../code";
+import { CODE_BLOCK_CLASS, languageClass } from "../code";
 import { withMarkTags } from "./mark-tags";
 import {
 	checkboxAsText,
@@ -347,6 +348,17 @@ const SingleLineTaskItem = TaskItem.extend({
 
 /** The fence is longer than each run of backticks in the code. */
 const SafeCodeBlock = CodeBlock.extend({
+	renderHTML({ node, HTMLAttributes }) {
+		const language: unknown = node.attrs.language;
+		const className =
+			typeof language === "string" ? languageClass(language) : undefined;
+		return [
+			"pre",
+			mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
+			["code", { class: className }, 0],
+		];
+	},
+
 	renderMarkdown(node, helpers) {
 		const code = helpers.renderChildren(node.content ?? []);
 		const runs = code.match(/`+/g) ?? [];

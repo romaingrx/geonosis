@@ -1,10 +1,4 @@
-import type { HighlighterCore } from "shiki/core";
-
-/** For each reader of tokens. A longer line stays plain. */
-export const TOKEN_OPTIONS = {
-	theme: "geonosis",
-	tokenizeMaxLineLength: 2000,
-};
+import type { CodeLanguage } from "./shiki";
 
 /** The editor reads a code again after each key, so a long one stays plain. */
 const MAX_LENGTH = 20_000;
@@ -15,11 +9,6 @@ const ALIASES = new Map([
 	["typescriptreact", "tsx"],
 	["javascriptreact", "jsx"],
 ]);
-
-interface CodeLanguage {
-	name: string;
-	highlighter: HighlighterCore;
-}
 
 /** `current` holds the language once it loaded, or `null` if the code stays
  *  plain: the language is unknown, or its grammar did not load. */
@@ -34,8 +23,7 @@ async function load(name: string): Promise<CodeLanguage | null> {
 	try {
 		// The highlighter is large, so only a code with a language fetches it.
 		const { loadLanguage } = await import("./shiki");
-		const highlighter = await loadLanguage(name);
-		return highlighter && { name, highlighter };
+		return await loadLanguage(name);
 	} catch {
 		setTimeout(() => loads.delete(name), RETRY_AFTER);
 		return null;

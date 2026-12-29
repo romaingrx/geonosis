@@ -1,5 +1,5 @@
 import { Fragment, use } from "react";
-import { requestLanguage, TOKEN_OPTIONS } from "../../lib/highlight";
+import { requestLanguage } from "../../lib/highlight";
 
 interface CodeTokensProps {
 	code: string;
@@ -13,7 +13,7 @@ export function CodeTokens({ code, language }: CodeTokensProps) {
 	const loaded = load && use(load.promise);
 	if (!loaded) return code;
 	const { tokens } = loaded.highlighter.codeToTokens(code, {
-		...TOKEN_OPTIONS,
+		...loaded.options,
 		lang: loaded.name,
 	});
 	return tokens.map((line, index) => (
