@@ -116,6 +116,10 @@ impl Try {
         .await
     }
 
+    async fn built(&self, combination: &Combination, base: &Commits) -> Commits {
+        built(self.combine(new_run(), combination, base).await)
+    }
+
     async fn land(&self, id: RunId, landing: &Landing) -> Outcome {
         self.until_finished(&run(id, Job::Land(landing.clone())), async || {
             self.github.land(id, landing).await
@@ -141,6 +145,13 @@ impl Try {
 
     fn main(&self) -> CommitHash {
         self.host.main(&repo())
+    }
+
+    /// One commit on top of main, ready to land.
+    fn fold(&self) -> Landing {
+        let files: Files<'_> = &[("a", b"2\n")];
+        let main = self.main();
+        self.landing(&self.host.commit(&repo(), &[&main], "Fold\n\nMore", files))
     }
 
     fn landing(&self, head: &CommitHash) -> Landing {
@@ -200,10 +211,7 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
     let work = Try::new().await;
     let change = work.change_behind_main();
     let base = work.host.mains(&[&repo()]);
-    let head = built(
-        work.combine(new_run(), &Combination::Add(change), &base)
-            .await,
-    );
+    let head = work.built(&Combination::Add(change), &base).await;
 
     let head = &head[&repo()];
     let expected = files(&[("a", b"two\n"), ("b", b"2\n")]);
@@ -237,14 +245,14 @@ async fn a_repo_without_a_change_keeps_its_commit() {
     let base = work.host.mains(&[&repo(), &site()]);
     for change in [not_named, named.clone()] {
         let combination = Combination::Add(change);
-        let head = built(work.combine(new_run(), &combination, &base).await);
+        let head = work.built(&combination, &base).await;
         assert_eq!(head[&site()], newer);
         assert_ne!(head[&repo()], base[&repo()]);
     }
     work.host.set_main(&repo(), &named.head[&repo()]);
     let landed = work.host.mains(&[&repo(), &site()]);
     let combination = Combination::TakeOut(named);
-    let head = built(work.combine(new_run(), &combination, &landed).await);
+    let head = work.built(&combination, &landed).await;
     assert_eq!(head[&site()], newer);
     assert_ne!(head[&repo()], landed[&repo()]);
 }
@@ -260,10 +268,7 @@ async fn a_change_in_two_repos_gets_a_commit_in_each() {
     change.base.insert(site(), before.clone());
     change.head.insert(site(), there);
     let base = work.host.mains(&[&repo(), &site()]);
-    let head = built(
-        work.combine(new_run(), &Combination::Add(change), &base)
-            .await,
-    );
+    let head = work.built(&Combination::Add(change), &base).await;
     let page = files(&[("page", b"new\n")]);
     assert_eq!(work.host.files(&site(), &head[&site()]), page);
     let code = files(&[("a", b"two\n"), ("b", b"2\n")]);
@@ -293,10 +298,7 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
         head: Commits::from([(repo(), landed.clone())]),
     };
     let base = host.mains(&[&repo()]);
-    let head = built(
-        work.combine(new_run(), &Combination::TakeOut(change), &base)
-            .await,
-    );
+    let head = work.built(&Combination::TakeOut(change), &base).await;
     let head = &head[&repo()];
     assert_eq!(
         host.files(&repo(), head),
@@ -331,10 +333,7 @@ async fn publishing_copies_only_the_files_of_that_commit() {
     );
     let program = work.host.executable(&checks(), &written, "folds");
     let base = work.host.mains(&[&repo(), &site()]);
-    let head = built(
-        work.combine(new_run(), &Combination::Publish(program), &base)
-            .await,
-    );
+    let head = work.built(&Combination::Publish(program), &base).await;
     let expected = files(&[
         ("a", b"one\n"),
         ("b", b"one\n"),
@@ -380,7 +379,7 @@ async fn publishing_goes_on_after_a_lost_answer() {
     ]);
     for lost in 1..100 {
         work.host.set(Trouble::After(lost));
-        let head = built(work.combine(new_run(), &combination, &base).await);
+        let head = work.built(&combination, &base).await;
         assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
         if work.host.calls() < lost {
             return;
@@ -410,10 +409,8 @@ async fn a_change_that_does_not_fit_fails_for_good() {
 #[tokio::test]
 async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     let work = Try::new().await;
-    let head = work
-        .host
-        .commit(&repo(), &[&work.main()], "Fold\n\nMore", &[("a", b"2\n")]);
-    let landing = work.landing(&head);
+    let landing = work.fold();
+    let head = landing.head.clone();
     let id = new_run();
     let look = run(id, Job::Land(landing.clone()));
     assert_eq!(work.github.look(&look).await.unwrap(), None);
@@ -436,10 +433,8 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
 #[tokio::test]
 async fn two_servers_land_a_run_once() {
     let work = Try::new().await;
-    let head = work
-        .host
-        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
-    let landing = work.landing(&head);
+    let landing = work.fold();
+    let head = landing.head.clone();
     let id = new_run();
     work.github.land(id, &landing).await.unwrap();
     let look = run(id, Job::Land(landing));
@@ -460,10 +455,8 @@ async fn two_servers_land_a_run_once() {
 #[tokio::test]
 async fn a_landing_that_another_server_finished_first_has_landed() {
     let work = Try::new().await;
-    let head = work
-        .host
-        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
-    let landing = work.landing(&head);
+    let landing = work.fold();
+    let head = landing.head.clone();
     work.host.set(Trouble::Overtaken(head.clone()));
     let landed = Outcome::Passed(Output::Landed(head));
     assert_eq!(work.land(new_run(), &landing).await, landed);
@@ -497,10 +490,7 @@ async fn main_moves_only_from_the_commit_that_the_landing_names() {
 #[tokio::test]
 async fn a_landing_that_nobody_sent_is_unknown_when_main_moved() {
     let work = Try::new().await;
-    let head = work
-        .host
-        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
-    let landing = work.landing(&head);
+    let landing = work.fold();
     let other = work
         .host
         .commit(&repo(), &[&work.main()], "Other", &[("b", b"2\n")]);
@@ -518,7 +508,7 @@ async fn lose_each_call(trouble: fn(usize) -> Trouble) {
         let change = Combination::Add(work.change_behind_main());
         let base = work.host.mains(&[&repo(), &site()]);
         work.host.set(trouble(lost));
-        let head = built(work.combine(new_run(), &change, &base).await);
+        let head = work.built(&change, &base).await;
         let head = &head[&repo()];
         let landed = work.land(new_run(), &work.landing(head)).await;
 
@@ -549,10 +539,7 @@ async fn a_lost_answer_changes_nothing() {
 #[tokio::test]
 async fn an_answer_that_says_nothing_is_an_error() {
     let work = Try::new().await;
-    let head = work
-        .host
-        .commit(&repo(), &[&work.main()], "Fold", &[("a", b"2\n")]);
-    let landing = work.landing(&head);
+    let landing = work.fold();
     let id = new_run();
     work.github.land(id, &landing).await.unwrap();
     let look = run(id, Job::Land(landing.clone()));
@@ -621,5 +608,5 @@ async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
         matches!(unknown, GitHubError::Refused { refusal, .. } if refusal == Refusal::NotFound)
     );
     let no_key = connect(42, "not a key", repo()).await.unwrap_err();
-    assert!(matches!(no_key, GitHubError::Unanswered(_)));
+    assert!(matches!(no_key, GitHubError::Failed(_)));
 }

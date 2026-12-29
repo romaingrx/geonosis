@@ -23,25 +23,22 @@ pub(super) async fn carry_on(
 ) -> Result<Option<Seen>, GitHubError> {
     let main = repository.main().await?;
     let is_sent = matches!(Mark::find(repository, run).await?, Some((Mark::Landing, _)));
-    if main != landing.base || main == landing.head {
-        // Also without a mark, because what is on main has landed.
-        return if repository.main_has(&landing.head).await? {
-            Ok(Some(landed(&landing.head)))
-        } else {
-            Ok(is_sent.then(refused))
-        };
-    }
-    if !is_sent {
-        return Ok(None);
-    }
-    open_pull_request(repository, run, &landing.head).await?;
-    match repository.move_main(&landing.base, &landing.head).await? {
-        Moved::Done => Ok(Some(landed(&landing.head))),
-        // Another server can have been faster.
-        Moved::Refused if repository.main_has(&landing.head).await? => {
-            Ok(Some(landed(&landing.head)))
+    if main == landing.base && main != landing.head {
+        if !is_sent {
+            return Ok(None);
         }
-        Moved::Refused => Ok(Some(refused())),
+        open_pull_request(repository, run, &landing.head).await?;
+        match repository.move_main(&landing.base, &landing.head).await? {
+            Moved::Done => return Ok(Some(landed(&landing.head))),
+            // Another server can have been faster.
+            Moved::Refused => {}
+        }
+    }
+    // Also without a mark, because what is on main has landed.
+    if repository.main_has(&landing.head).await? {
+        Ok(Some(landed(&landing.head)))
+    } else {
+        Ok(is_sent.then(refused))
     }
 }
 

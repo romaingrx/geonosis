@@ -1,11 +1,11 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
-use kernel::{
-    commits::{CommitHash, InvalidCommitHash},
-    repos::Repo,
-};
+use kernel::{commits::CommitHash, repos::Repo};
 use octocrab::{FromResponse, Octocrab, map_github_error};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{DeserializeOwned, Error as _},
+};
 use serde_json::{Value, json};
 use thiserror::Error;
 use tokio::task::{JoinError, JoinSet};
@@ -24,12 +24,10 @@ const MOVE: &str = "mutation($input: UpdateRefsInput!) {
 pub enum GitHubError {
     #[error("GitHub answered {}: {message}", refusal.status())]
     Refused { refusal: Refusal, message: String },
-    #[error("GitHub did not answer: {0}")]
-    Unanswered(#[source] Box<octocrab::Error>),
+    #[error("a call to GitHub failed: {0}")]
+    Failed(#[source] Box<octocrab::Error>),
     #[error("GitHub could not say if main moved: {0}")]
     Unclear(String),
-    #[error("GitHub sent something that is not a commit: {0}")]
-    Commit(#[from] InvalidCommitHash),
     #[error("a commit has more files than GitHub shows")]
     TooManyFiles,
     #[error("a copy of a file was stopped: {0}")]
@@ -46,7 +44,7 @@ impl From<octocrab::Error> for GitHubError {
                 message: source.message,
             }
         } else {
-            Self::Unanswered(Box::new(error))
+            Self::Failed(Box::new(error))
         }
     }
 }
@@ -135,7 +133,12 @@ pub(super) enum Moved {
 
 #[derive(Deserialize)]
 struct Hashed {
-    sha: String,
+    #[serde(deserialize_with = "commit_hash")]
+    sha: CommitHash,
+}
+
+fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Error> {
+    CommitHash::parse(&String::deserialize(from)?).map_err(D::Error::custom)
 }
 
 #[derive(Deserialize)]
@@ -195,6 +198,11 @@ struct Blob {
 }
 
 #[derive(Deserialize)]
+struct NewBlob {
+    sha: String,
+}
+
+#[derive(Deserialize)]
 struct MoveAnswer {
     data: Option<MoveData>,
     #[serde(default)]
@@ -239,7 +247,7 @@ impl Repository {
 
     pub(super) async fn main(&self) -> Result<CommitHash, GitHubError> {
         let main: RefAnswer = self.get("git/ref/heads/main").await?;
-        Ok(CommitHash::parse(&main.object.sha)?)
+        Ok(main.object.sha)
     }
 
     /// Whether this commit is on main, or under it.
@@ -260,10 +268,10 @@ impl Repository {
     /// see the repo any more.
     pub(super) async fn refs(&self, start: &str) -> Result<Vec<(String, CommitHash)>, GitHubError> {
         let found: Vec<RefAnswer> = self.get(&format!("git/matching-refs/{start}")).await?;
-        found
+        Ok(found
             .into_iter()
-            .map(|found| Ok((found.name, CommitHash::parse(&found.object.sha)?)))
-            .collect()
+            .map(|found| (found.name, found.object.sha))
+            .collect())
     }
 
     /// Fails when it exists already.
@@ -309,11 +317,7 @@ impl Repository {
             .await?;
         Ok(Commit {
             tree: found.tree.sha,
-            parents: found
-                .parents
-                .iter()
-                .map(|parent| CommitHash::parse(&parent.sha))
-                .collect::<Result<_, _>>()?,
+            parents: found.parents.into_iter().map(|parent| parent.sha).collect(),
             message: found.message,
         })
     }
@@ -327,7 +331,7 @@ impl Repository {
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
         let new = json!({"message": message, "tree": tree, "parents": parents});
         let created: Hashed = self.post("git/commits", &new).await?;
-        Ok(CommitHash::parse(&created.sha)?)
+        Ok(created.sha)
     }
 
     pub(super) async fn merge(
@@ -343,7 +347,6 @@ impl Repository {
         }
     }
 
-    /// Every file, also in folders.
     pub(super) async fn files(&self, tree: &TreeHash) -> Result<Vec<File>, GitHubError> {
         let found: FilesAnswer = self
             .get(&format!("git/trees/{}?recursive=1", tree.0))
@@ -374,7 +377,7 @@ impl Repository {
                 let path = format!("{folder}/{}", file.path);
                 copies.spawn(async move {
                     let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
-                    let Hashed { sha } = to.post("git/blobs", &blob).await?;
+                    let NewBlob { sha } = to.post("git/blobs", &blob).await?;
                     Ok::<_, GitHubError>(File { path, sha, ..file })
                 });
             }

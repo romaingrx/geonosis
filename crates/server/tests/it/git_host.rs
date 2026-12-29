@@ -25,17 +25,16 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{any, get, post},
 };
-use base64ct::{Base64, Base64UrlUnpadded, Encoding as _};
+use base64ct::{Base64, Encoding as _};
 use kernel::{
     commits::CommitHash,
     repos::{Commits, Repo},
 };
+use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
-/// Its file in the folder with the repos.
-const PUBLIC_KEY: &str = "app.pem";
 const TOKEN: &str = "token-of-the-installation";
 
 /// GitHub for one test. It stops with the test.
@@ -49,6 +48,7 @@ type Shared = Arc<Mutex<Site>>;
 
 struct Site {
     root: PathBuf,
+    key: DecodingKey,
     calls: usize,
     trouble: Trouble,
     pulls: Vec<Value>,
@@ -108,9 +108,9 @@ impl GitHost {
             git(&folder, &["init", "--quiet", "--bare"], b"").unwrap();
         }
         let public = openssl(&["rsa", "-pubout"], key.as_bytes()).unwrap();
-        fs::write(root.join(PUBLIC_KEY), public).unwrap();
         let shared = Arc::new(Mutex::new(Site {
             root,
+            key: DecodingKey::from_rsa_pem(&public).unwrap(),
             calls: 0,
             trouble: Trouble::None,
             pulls: Vec::new(),
@@ -348,25 +348,14 @@ fn authorization(headers: &HeaderMap) -> &str {
 
 /// Only the app itself may ask this, with a token that it signed for its id.
 fn check_app(shared: &Shared, headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
-    let root = lock(shared).root.clone();
-    let issuer = signed_issuer(&root, authorization(headers));
-    let is_ours = issuer.is_some_and(|issuer| issuer == json!(42) || issuer == json!("42"));
-    let refused = || refuse(StatusCode::UNAUTHORIZED, "The token could not be decoded");
-    is_ours.then_some(()).ok_or_else(refused)
-}
-
-/// Who made this token, if the key of the app signed it.
-fn signed_issuer(root: &Path, header: &str) -> Option<Value> {
-    let (signed, signature) = header.strip_prefix("Bearer ")?.rsplit_once('.')?;
-    let file = root.join(Uuid::new_v4().to_string());
-    fs::write(&file, Base64UrlUnpadded::decode_vec(signature).ok()?).unwrap();
-    let key = root.join(PUBLIC_KEY);
-    let (key, file) = (key.to_str()?, file.to_str()?);
-    let check = ["dgst", "-sha256", "-verify", key, "-signature", file];
-    openssl(&check, signed.as_bytes()).ok()?;
-    let claims = Base64UrlUnpadded::decode_vec(signed.split_once('.')?.1).ok()?;
-    let claims: Value = serde_json::from_slice(&claims).ok()?;
-    Some(claims["iss"].clone())
+    let token = authorization(headers).trim_start_matches("Bearer ");
+    let rules = Validation::new(Algorithm::RS256);
+    decode::<Value>(token, &lock(shared).key, &rules)
+        .ok()
+        // `Validation` lets every issuer that is a number through.
+        .filter(|token| token.claims["iss"] == json!(42))
+        .map(drop)
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "The token could not be decoded"))
 }
 
 fn check_token(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {

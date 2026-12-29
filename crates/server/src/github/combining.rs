@@ -19,24 +19,6 @@ use crate::products::Product;
 /// from its code and its workflows.
 const CHECKS: &str = "checks";
 
-/// What to put on top of one repo.
-enum Patch<'a> {
-    /// What came between two commits.
-    Add(Ends<'a>),
-    /// The same, backwards.
-    TakeOut(Ends<'a>),
-    /// What this commit changed in the repo of the checks.
-    Publish {
-        checks: &'a Repository,
-        commit: &'a CommitHash,
-    },
-}
-
-struct Ends<'a> {
-    base: &'a CommitHash,
-    head: &'a CommitHash,
-}
-
 /// None as long as a repo is missing, because only a second [`combine`] goes on with it.
 pub(super) async fn look(
     github: &GitHub,
@@ -64,24 +46,32 @@ pub(super) async fn combine(
     combination: &Combination,
     base: &Commits,
 ) -> Result<(), GitHubError> {
+    let first = product.repos.iter().find(|repo| base.contains_key(*repo));
     for (repo, onto) in base {
         let repository = github.repository(repo)?;
         if Mark::find(repository, run).await?.is_some() {
             continue;
         }
-        let made = match patch(github, product, combination, base, repo)? {
-            None => Some(onto.clone()),
-            Some(Patch::Add(Ends { base: from, head })) => {
-                let message = repository.commit(head).await?.message;
-                pick(repository, run, (from, head), &message, onto).await?
-            }
-            Some(Patch::TakeOut(Ends { base: to, head })) => {
-                let message = revert_message(&repository.commit(head).await?, head);
-                pick(repository, run, (head, to), &message, onto).await?
-            }
-            Some(Patch::Publish { checks, commit }) => {
+        let made = match combination {
+            Combination::Add(change) => match ends(change, repo) {
+                Some((from, head)) => {
+                    let message = repository.commit(head).await?.message;
+                    pick(repository, run, (from, head), &message, onto).await?
+                }
+                None => Some(onto.clone()),
+            },
+            Combination::TakeOut(change) => match ends(change, repo) {
+                Some((to, head)) => {
+                    let message = revert_message(&repository.commit(head).await?, head);
+                    pick(repository, run, (head, to), &message, onto).await?
+                }
+                None => Some(onto.clone()),
+            },
+            Combination::Publish(commit) if first == Some(repo) => {
+                let checks = github.repository(&product.checks_repo)?;
                 publish(checks, commit, repository, onto).await?
             }
+            Combination::Publish(_) => Some(onto.clone()),
         };
         match made {
             Some(commit) => Mark::Combined.leave(repository, run, &commit).await?,
@@ -91,35 +81,10 @@ pub(super) async fn combine(
     Ok(())
 }
 
-/// None for a repo that keeps its commit.
-fn patch<'a>(
-    github: &'a GitHub,
-    product: &Product,
-    combination: &'a Combination,
-    base: &Commits,
-    repo: &Repo,
-) -> Result<Option<Patch<'a>>, GitHubError> {
-    let ends = |change: &'a Change| {
-        let ends = Ends {
-            base: change.base.get(repo)?,
-            head: change.head.get(repo)?,
-        };
-        (ends.base != ends.head).then_some(ends)
-    };
-    Ok(match combination {
-        Combination::Add(change) => ends(change).map(Patch::Add),
-        Combination::TakeOut(change) => ends(change).map(Patch::TakeOut),
-        Combination::Publish(commit) => {
-            let first = product.repos.iter().find(|one| base.contains_key(*one));
-            if first != Some(repo) {
-                return Ok(None);
-            }
-            Some(Patch::Publish {
-                checks: github.repository(&product.checks_repo)?,
-                commit,
-            })
-        }
-    })
+/// The base and the head of a change in this repo. None when it changes nothing there.
+fn ends<'a>(change: &'a Change, repo: &Repo) -> Option<(&'a CommitHash, &'a CommitHash)> {
+    let (from, to) = (change.base.get(repo)?, change.head.get(repo)?);
+    (from != to).then_some((from, to))
 }
 
 /// Returns None when the difference does not fit.
