@@ -6,6 +6,10 @@ on:
     - cron: "0 5 * * 1"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}
+
+# Nothing by default. Each job gets only what it needs.
 permissions: {}
 
 defaults:
@@ -14,6 +18,7 @@ defaults:
 
 jobs:
   kernel:
+    name: Mistakes in the kernel
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
