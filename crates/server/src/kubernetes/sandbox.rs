@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 const RUN: &str = "run";
 const POD: &str = "pod";
-const SIBLINGS: &str = "pods-of-run";
+const PODS_OF_RUN: &str = "pods-of-run";
 
 /// What each pod may use at most.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub(super) struct Identity {
     pub(super) run: RunId,
     pub(super) pod: runs::Pod,
     /// How many pods the run needs, with this one.
-    pub(super) siblings: usize,
+    pub(super) pods_of_run: usize,
 }
 
 impl Identity {
@@ -54,7 +54,7 @@ impl Identity {
         };
         let text = |label| pod.labels().get(label).map(String::as_str);
         let run = text(RUN).and_then(|run| Uuid::parse_str(run).ok());
-        let siblings = text(SIBLINGS).and_then(|number| number.parse().ok());
+        let pods_of_run = text(PODS_OF_RUN).and_then(|number| number.parse().ok());
         Ok(Self {
             run: RunId::new(run.ok_or_else(|| unknown(RUN))?.as_u128()),
             pod: match text(POD) {
@@ -63,7 +63,7 @@ impl Identity {
                 Some("checks") => runs::Pod::Checks,
                 _ => return Err(unknown(POD)),
             },
-            siblings: siblings.ok_or_else(|| unknown(SIBLINGS))?,
+            pods_of_run: pods_of_run.ok_or_else(|| unknown(PODS_OF_RUN))?,
         })
     }
 
@@ -84,7 +84,7 @@ impl Identity {
             labels: Some(BTreeMap::from([
                 (RUN.to_owned(), run),
                 (POD.to_owned(), pod.to_owned()),
-                (SIBLINGS.to_owned(), self.siblings.to_string()),
+                (PODS_OF_RUN.to_owned(), self.pods_of_run.to_string()),
             ])),
             ..ObjectMeta::default()
         }

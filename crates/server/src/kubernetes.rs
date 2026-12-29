@@ -69,7 +69,7 @@ impl Pods for KubernetesPods {
             let identity = Identity {
                 run: run.id,
                 pod: *pod,
-                siblings: facts.pods.len(),
+                pods_of_run: facts.pods.len(),
             };
             let sandbox =
                 sandbox(&identity, &product.image, self.size, facts.time_limit).map_err(failed)?;
@@ -102,7 +102,7 @@ impl Pods for KubernetesPods {
 fn state(pods: &[(Identity, Pod)]) -> PodState {
     let is_complete = pods
         .iter()
-        .all(|(identity, _)| pods.len() >= identity.siblings);
+        .all(|(identity, _)| pods.len() >= identity.pods_of_run);
     if is_complete && !pods.iter().any(|(identity, pod)| ends_run(identity, pod)) {
         PodState::Running
     } else {
