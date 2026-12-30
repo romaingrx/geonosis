@@ -49,15 +49,15 @@ impl GitHub {
     /// one of the repos.
     pub async fn connect(
         api: &str,
-        app: u64,
-        key: &str,
+        app_id: u64,
+        private_key: &str,
         repos: BTreeSet<Repo>,
     ) -> Result<Self, GitHubError> {
         let app = Octocrab::builder()
             .base_uri(api)?
             .set_connect_timeout(Some(SILENCE))
             .set_read_timeout(Some(SILENCE))
-            .app_from_rsa_pem(app.into(), key)?
+            .app_from_rsa_pem(app_id.into(), private_key)?
             .build()?;
         let mut repositories = BTreeMap::new();
         for repo in repos {
@@ -86,11 +86,11 @@ impl CodeHost for GitHub {
         Ok(self.repository(repo)?.main_commit().await?)
     }
 
-    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
         Ok(match &run.job {
-            Job::Combine { base, .. } => combining::outcome(self, run.id, base).await?,
+            Job::Combine { base, .. } => combining::seen(self, run.id, base).await?,
             Job::Land(landing) => {
-                landing::resume(self.repository(&landing.repo)?, run.id, landing).await?
+                landing::carry_on(self.repository(&landing.repo)?, run.id, landing).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }
@@ -114,7 +114,7 @@ impl CodeHost for GitHub {
         Ok(combining::combine(self, product, run, combination, base).await?)
     }
 
-    /// Only leaves the mark. [`Self::resume`] does the rest, so there is one way to land, also
+    /// Only leaves the mark. [`Self::carry_on`] does the rest, so there is one way to land, also
     /// after a stop.
     async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         let repository = self.repository(&landing.repo)?;

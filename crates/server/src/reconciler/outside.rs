@@ -56,15 +56,15 @@ pub trait CodeHost: Send + Sync {
     /// The newest commit of the main branch.
     async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
 
-    /// Carries on a run that was cut off halfway, and tells how it stands.
+    /// Does what is left of a run that was sent, which can move main, and tells how it stands.
     ///
     /// None only when nothing can come from this run any more, unless it is sent again. Core
     /// may then give it up. Any other run comes to an end without being sent again.
-    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
+    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
 
     /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
     /// repo that the combination does not name keeps its commit of `base`. Does nothing when
-    /// the run is visible to [`Self::resume`] already.
+    /// the run is visible to [`Self::carry_on`] already.
     async fn combine(
         &self,
         product: &Product,
@@ -73,8 +73,9 @@ pub trait CodeHost: Send + Sync {
         base: &Commits,
     ) -> Result<(), OutsideError>;
 
-    /// Moves main, and only from the commit that the landing names. The run must be visible
-    /// to [`Self::resume`] before main can move. Does nothing when it is visible already.
+    /// Asks for main to move, and only from the commit that the landing names.
+    /// [`Self::carry_on`] brings it to its end, and must show the run before main can move.
+    /// Does nothing when the run is visible already.
     async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
 }
 
@@ -103,8 +104,8 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         timeout(self.limit, self.code_host.main_commit(repo)).await?
     }
 
-    pub(super) async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        timeout(self.limit, self.code_host.resume(run)).await?
+    pub(super) async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.carry_on(run)).await?
     }
 
     pub(super) async fn launch(

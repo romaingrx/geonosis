@@ -226,18 +226,18 @@ impl Repository {
     /// Finds the installation of the app that reaches this repo.
     pub(super) async fn connect(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
         #[derive(Deserialize)]
-        struct Installation {
+        struct InstallationAnswer {
             id: u64,
         }
         #[derive(Deserialize)]
-        struct Opened {
+        struct RepositoryAnswer {
             node_id: String,
         }
         let path = format!("/repos/{}", repo.as_str());
-        let installation: Installation =
+        let installation: InstallationAnswer =
             app.get(format!("{path}/installation"), None::<&()>).await?;
         let client = app.installation(installation.id.into())?;
-        let Opened { node_id } = client.get(path, None::<&()>).await?;
+        let RepositoryAnswer { node_id } = client.get(path, None::<&()>).await?;
         Ok(Self {
             client,
             repo: repo.clone(),

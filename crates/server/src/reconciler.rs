@@ -179,7 +179,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         main: &Commits,
     ) -> Result<bool, RoundError> {
         let sight = Sight {
-            seen: self.look_at_runs(id, pods).await?,
+            seen: self.carry_on_runs(id, pods).await?,
             main: main.clone(),
             now: Moment(UNIX_EPOCH.elapsed()?.as_secs()),
         };
@@ -204,9 +204,10 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         }
     }
 
-    /// Adds what the code host knows about the runs of this issue. When it does not answer,
-    /// the issue takes no step, because a run that nobody saw counts as never sent.
-    async fn look_at_runs(
+    /// Lets the code host go on with the runs of this issue, and adds how they stand. When it
+    /// does not answer, the issue takes no step, because a run that nobody saw counts as never
+    /// sent.
+    async fn carry_on_runs(
         &self,
         issue: IssueId,
         pods: &BTreeMap<RunId, Seen>,
@@ -217,7 +218,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             .iter()
             .filter(|run| run.is_open() && run.place == Place::Core)
         {
-            if let Some(found) = self.outside.resume(run).await? {
+            if let Some(found) = self.outside.carry_on(run).await? {
                 seen.insert(run.id, found);
             }
         }

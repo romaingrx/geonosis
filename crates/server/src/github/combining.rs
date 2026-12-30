@@ -22,11 +22,11 @@ const CHECKS_FOLDER: &str = "checks";
 /// What became of the commits of one repo.
 enum Combined {
     Commit(CommitHash),
-    Conflict,
+    Impossible,
 }
 
 /// None as long as a repo is missing, because only a second [`combine`] goes on with it.
-pub(super) async fn outcome(
+pub(super) async fn seen(
     github: &GitHub,
     run: RunId,
     base: &Commits,
@@ -81,7 +81,7 @@ pub(super) async fn combine(
         };
         match combined {
             Combined::Commit(commit) => Mark::Combined.leave(repository, run, &commit).await?,
-            Combined::Conflict => return Mark::Conflict.leave(repository, run, onto).await,
+            Combined::Impossible => return Mark::Conflict.leave(repository, run, onto).await,
         }
     }
     Ok(())
@@ -114,7 +114,7 @@ async fn apply_difference(
         Merged::Fits(tree) => Ok(Combined::Commit(
             repository.create_commit(message, &tree, &[onto]).await?,
         )),
-        Merged::Conflict => Ok(Combined::Conflict),
+        Merged::Conflict => Ok(Combined::Impossible),
     }
 }
 
@@ -127,7 +127,7 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
     )
 }
 
-/// Copies the files that the commit added or changed. A merge counts as a conflict, because it can
+/// Copies the files that the commit added or changed. A merge is refused, because it can
 /// bring in the hidden checks of other issues.
 async fn publish_checks(
     checks: &Repository,
@@ -143,7 +143,7 @@ async fn publish_checks(
             let before = checks.files(&checks.commit(parent).await?.tree).await?;
             files.retain(|file| !before.contains(file));
         }
-        [_, _, ..] => return Ok(Combined::Conflict),
+        [_, _, ..] => return Ok(Combined::Impossible),
     }
     if files.is_empty() {
         return Ok(Combined::Commit(onto.clone()));

@@ -78,7 +78,7 @@ pub(crate) enum Trouble {
 enum Call {
     List,
     Main,
-    Resume,
+    CarryOn,
     Start,
     /// The landing is visible, and main is still where it was.
     Move,
@@ -285,8 +285,8 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        self.pass(Call::Resume, Some(run.id), When::Before).await;
+    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        self.pass(Call::CarryOn, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble
             && run.status == Status::Asked
@@ -309,7 +309,7 @@ impl CodeHost for Outside {
             world.work_on_code();
             seen
         };
-        self.pass(Call::Resume, Some(run.id), When::After).await;
+        self.pass(Call::CarryOn, Some(run.id), When::After).await;
         Ok(seen)
     }
 

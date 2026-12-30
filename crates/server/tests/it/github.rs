@@ -133,7 +133,7 @@ impl GitHubTrial {
         send: impl AsyncFn() -> Result<(), OutsideError>,
     ) -> Outcome {
         for _ in 0..10_u8 {
-            match self.github.resume(run).await {
+            match self.github.carry_on(run).await {
                 Ok(Some(Seen::Finished(outcome))) => return outcome,
                 Ok(Some(Seen::Running)) | Err(_) => {}
                 // An error means that core tries again.
@@ -412,8 +412,8 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     let landing = work.ready_to_land();
     let head = landing.head.clone();
     let id = new_run();
-    let look = run(id, Job::Land(landing.clone()));
-    assert_eq!(work.github.resume(&look).await.unwrap(), None);
+    let landing_run = run(id, Job::Land(landing.clone()));
+    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), None);
     assert_eq!(work.main(), landing.base, "nobody sent it yet");
 
     let landed = Outcome::Passed(Output::Landed(head.clone()));
@@ -437,17 +437,20 @@ async fn two_servers_land_a_run_once() {
     let head = landing.head.clone();
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
-    let look = run(id, Job::Land(landing));
+    let landing_run = run(id, Job::Land(landing));
     let other = work.github.clone();
     let landed = Some(Seen::Finished(Outcome::Passed(Output::Landed(
         head.clone(),
     ))));
-    let (one, two) = join!(work.github.resume(&look), other.resume(&look));
+    let (one, two) = join!(
+        work.github.carry_on(&landing_run),
+        other.carry_on(&landing_run)
+    );
     // One can fail when both create the same branch, and then core looks again.
     for seen in [one, two].into_iter().flatten() {
         assert_eq!(seen, landed);
     }
-    assert_eq!(work.github.resume(&look).await.unwrap(), landed);
+    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), landed);
     assert_eq!(work.main(), head);
     assert_eq!(work.host.moves(), 1);
 }
@@ -495,8 +498,8 @@ async fn a_landing_that_nobody_sent_is_unknown_when_main_moved() {
         .host
         .commit(&repo(), &[&work.main()], "Other", &[("b", b"2\n")]);
     work.host.set_main(&repo(), &other);
-    let look = run(new_run(), Job::Land(landing));
-    assert_eq!(work.github.resume(&look).await.unwrap(), None);
+    let landing_run = run(new_run(), Job::Land(landing));
+    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), None);
 }
 
 /// Each round loses one more call, until the work ends before the lost one.
@@ -542,7 +545,7 @@ async fn an_answer_that_says_nothing_is_an_error() {
     let landing = work.ready_to_land();
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
-    let look = run(id, Job::Land(landing.clone()));
+    let landing_run = run(id, Job::Land(landing.clone()));
     let failed = |error| json!({"data": null, "errors": [error]});
     for unclear in [
         json!({}),
@@ -552,14 +555,14 @@ async fn an_answer_that_says_nothing_is_an_error() {
         failed(json!({"type": "RATE_LIMITED", "message": "Too many requests"})),
     ] {
         work.host.set(Trouble::Move(unclear));
-        let answer = work.github.resume(&look).await;
+        let answer = work.github.carry_on(&landing_run).await;
         assert!(answer.is_err(), "{answer:?}");
     }
     let refused = Some(Seen::Finished(Outcome::Broken(Cause::Refused)));
     for rule in ["UNPROCESSABLE", "BRANCH_PROTECTION_RULE_VIOLATION"] {
         let error = json!({"type": rule, "message": "Use a pull request"});
         work.host.set(Trouble::Move(failed(error)));
-        assert_eq!(work.github.resume(&look).await.unwrap(), refused);
+        assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), refused);
     }
     assert_eq!(work.main(), landing.base);
 }
@@ -575,7 +578,7 @@ async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
         base,
     };
     for job in [combine, Job::Land(landing)] {
-        let answer = work.github.resume(&run(new_run(), job)).await;
+        let answer = work.github.carry_on(&run(new_run(), job)).await;
         assert_eq!(refusal(&answer.unwrap_err()), Refusal::NotFound);
     }
     let main = work.github.main_commit(&repo()).await;

@@ -16,7 +16,7 @@ use super::{
 ///
 /// Main never goes back. So once it left the base without the head, this landing can not
 /// happen any more, not even through a request that is still on its way.
-pub(super) async fn resume(
+pub(super) async fn carry_on(
     repository: &Repository,
     run: RunId,
     landing: &Landing,
