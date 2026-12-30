@@ -17,7 +17,6 @@ use crate::world::{RUN, World, forever, in_seconds, shell};
 
 const COMMIT: &str = "echo 5 > folded; git add .; git commit --quiet --message folded";
 
-/// An agent that runs a script and then says something.
 struct Script {
     script: String,
     ending: Ending,
@@ -48,7 +47,6 @@ impl Harness for Script {
     }
 }
 
-/// An agent that ends in another way than with an answer.
 struct Stuck;
 
 #[async_trait]
@@ -138,7 +136,6 @@ async fn a_replaced_commit_does_not_hide_another_history() {
     assert_failed(&world, &script, "does not contain").await;
 }
 
-/// The base holds `a.bat` with these attributes and bytes.
 async fn world_with_a_bat(name: &str, attributes: &str, bytes: &str) -> World {
     let world = World::new(name).await;
     let base = shell(
@@ -249,7 +246,6 @@ async fn an_outage_of_the_git_server_only_takes_time() {
     ));
 }
 
-/// Core stops answering right before the push.
 struct Outage<'a>(&'a World, Script);
 
 #[async_trait]

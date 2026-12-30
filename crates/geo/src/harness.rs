@@ -29,7 +29,6 @@ pub trait Harness: Send + Sync {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     pub prompt: String,
-    /// Where the agent works.
     pub folder: PathBuf,
     pub instructions: Instructions,
     pub model: Model,
@@ -84,7 +83,6 @@ pub struct Finished {
 pub enum Ending {
     /// The last message of the agent, which can be empty.
     Answered(String),
-    /// The model refused the task.
     Refused,
 }
 

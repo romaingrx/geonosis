@@ -6,7 +6,7 @@ use std::{
 use thiserror::Error;
 use tokio::fs;
 
-/// Where a token is. It is read again for each use, because it can change.
+/// Read again for each use, because it can change.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenFile(PathBuf);
 

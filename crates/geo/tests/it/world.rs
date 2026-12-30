@@ -1,5 +1,3 @@
-//! Core and its git server, as a pod sees them.
-
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -32,7 +30,6 @@ use uuid::Uuid;
 pub(crate) const RUN: Uuid = Uuid::from_u128(7);
 const REPO: &str = "ada/poggle";
 
-/// A pod, and the core that it can reach.
 pub(crate) struct World {
     pub(crate) settings: Settings,
     pub(crate) base: String,
@@ -40,7 +37,6 @@ pub(crate) struct World {
     core: Arc<Core>,
 }
 
-/// What the test tells core, and what core saw.
 struct Core {
     repos: PathBuf,
     token: PathBuf,
@@ -49,14 +45,12 @@ struct Core {
 
 struct Said {
     assignment: Assignment,
-    /// How many calls get no good answer before core is back.
     outage: usize,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
 }
 
 impl World {
-    /// `name` is the one of the test, so that each has its own folder.
     pub(crate) async fn new(name: &str) -> Self {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         if folder.exists() {
@@ -133,7 +127,6 @@ impl World {
         self.core.said.lock().unwrap().handed_in.clone()
     }
 
-    /// Every branch at core, with its commit.
     pub(crate) fn branches(&self) -> String {
         shell(
             &self.core.repos.join(REPO),
@@ -231,7 +224,6 @@ fn is_signed_in(core: &Core, headers: &HeaderMap) -> bool {
         .is_some_and(|sent| *sent == format!("Bearer {}", token.trim()))
 }
 
-/// The server that comes with git, which speaks CGI.
 async fn git(
     repos: &Path,
     (method, path, query): (&str, &str, &str),
@@ -278,7 +270,6 @@ async fn git(
     response.body(Body::from(content)).unwrap()
 }
 
-/// Longer than any test waits.
 pub(crate) async fn forever() {
     sleep(Duration::from_hours(1)).await;
 }

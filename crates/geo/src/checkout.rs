@@ -1,5 +1,3 @@
-//! The code of a run, through the program `git`.
-
 use std::{
     io,
     path::{Path, PathBuf},
@@ -28,7 +26,6 @@ pub(crate) struct Checkout {
     base: CommitHash,
 }
 
-/// Why there is no commit to hand in.
 #[derive(Debug, Error)]
 pub(crate) enum Unfinished {
     #[error("the agent made no commit")]
@@ -72,7 +69,6 @@ impl GitError {
 }
 
 impl Checkout {
-    /// Gets the commit into a new folder below `parent`.
     pub(crate) async fn create(
         parent: &Path,
         address: &str,
@@ -115,8 +111,7 @@ impl Checkout {
         &self.folder
     }
 
-    /// The commit that the agent left. A command of the agent can still be running, so only
-    /// this commit counts from here on.
+    /// A command of the agent can still be running, so only this commit counts from here on.
     pub(crate) async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
         let status = ["status", "--porcelain"];
         let changed = self.git(&status).await?;
@@ -202,7 +197,6 @@ fn sign_in(command: &mut Command, remote: &str, token: &Token) {
             format!("Authorization: Bearer {}", token.as_str()),
         ),
         ("http.followRedirects".to_owned(), "false".to_owned()),
-        // Gives up when nothing comes for a minute.
         ("http.lowSpeedLimit".to_owned(), "1".to_owned()),
         ("http.lowSpeedTime".to_owned(), "60".to_owned()),
     ];

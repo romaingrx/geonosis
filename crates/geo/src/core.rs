@@ -1,5 +1,3 @@
-//! What `geo` asks core about its run. The token says which run it is.
-
 use std::time::Duration;
 
 use api::{
@@ -93,7 +91,6 @@ impl Core {
     }
 }
 
-/// An answer that came in completely.
 struct Answer {
     status: StatusCode,
     body: Vec<u8>,

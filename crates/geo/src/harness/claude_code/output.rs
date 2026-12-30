@@ -5,7 +5,6 @@ use crate::harness::{Ending, Finished, HarnessError, micro_usd};
 /// The name that Claude Code gives to messages of its own.
 const NO_MODEL: &str = "<synthetic>";
 
-/// There are more kinds, and more fields.
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(super) enum Line {
