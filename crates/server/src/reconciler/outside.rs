@@ -54,16 +54,17 @@ pub trait Pods: Send + Sync {
 #[async_trait]
 pub trait CodeHost: Send + Sync {
     /// The newest commit of the main branch.
-    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
+    async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
 
+    /// Carries on a run that was cut off halfway, and tells how it stands.
+    ///
     /// None only when nothing can come from this run any more, unless it is sent again. Core
-    /// may then give it up. A run that it shows comes to an end without being sent again, so
-    /// this also carries on one that was cut off halfway.
-    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
+    /// may then give it up. Any other run comes to an end without being sent again.
+    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
 
     /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
     /// repo that the combination does not name keeps its commit of `base`. Does nothing when
-    /// the run is visible to [`Self::look`] already.
+    /// the run is visible to [`Self::resume`] already.
     async fn combine(
         &self,
         product: &Product,
@@ -73,8 +74,8 @@ pub trait CodeHost: Send + Sync {
     ) -> Result<(), OutsideError>;
 
     /// Moves main, and only from the commit that the landing names. The run must be visible
-    /// to [`Self::look`] before main can move. Does nothing when it is visible already.
-    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
+    /// to [`Self::resume`] before main can move. Does nothing when it is visible already.
+    async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
 }
 
 /// The only way for core to call outside, so that no call can hold it up for long.
@@ -98,12 +99,12 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         timeout(self.limit, self.pods.list()).await?
     }
 
-    pub(super) async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
-        timeout(self.limit, self.code_host.main(repo)).await?
+    pub(super) async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+        timeout(self.limit, self.code_host.main_commit(repo)).await?
     }
 
-    pub(super) async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        timeout(self.limit, self.code_host.look(run)).await?
+    pub(super) async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.resume(run)).await?
     }
 
     pub(super) async fn launch(
@@ -118,7 +119,7 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
                 combination,
                 base,
             } => self.code_host.combine(product, *run, combination, base),
-            Launch::Land { run, landing } => self.code_host.land(*run, landing),
+            Launch::Land { run, landing } => self.code_host.start_landing(*run, landing),
         };
         timeout(self.limit, sent).await?
     }

@@ -45,7 +45,7 @@ fn checks() -> Repo {
 }
 
 /// Core with three repos on GitHub.
-struct Try {
+struct GitHubTrial {
     host: GitHost,
     github: GitHub,
     product: Product,
@@ -75,7 +75,7 @@ const fn run(id: RunId, job: Job) -> Run {
     }
 }
 
-impl Try {
+impl GitHubTrial {
     /// Every repo starts with one commit.
     async fn new() -> Self {
         let repos = [repo(), site(), checks()];
@@ -122,7 +122,7 @@ impl Try {
 
     async fn land(&self, id: RunId, landing: &Landing) -> Outcome {
         self.until_finished(&run(id, Job::Land(landing.clone())), async || {
-            self.github.land(id, landing).await
+            self.github.start_landing(id, landing).await
         })
         .await
     }
@@ -133,7 +133,7 @@ impl Try {
         send: impl AsyncFn() -> Result<(), OutsideError>,
     ) -> Outcome {
         for _ in 0..10_u8 {
-            match self.github.look(run).await {
+            match self.github.resume(run).await {
                 Ok(Some(Seen::Finished(outcome))) => return outcome,
                 Ok(Some(Seen::Running)) | Err(_) => {}
                 // An error means that core tries again.
@@ -148,7 +148,7 @@ impl Try {
     }
 
     /// One commit on top of main, ready to land.
-    fn fold(&self) -> Landing {
+    fn ready_to_land(&self) -> Landing {
         let files: Files<'_> = &[("a", b"2\n")];
         let main = self.main();
         self.landing(&self.host.commit(&repo(), &[&main], "Fold\n\nMore", files))
@@ -208,7 +208,7 @@ fn refusal(error: &OutsideError) -> Refusal {
 
 #[tokio::test]
 async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let change = work.change_behind_main();
     let base = work.host.mains(&[&repo()]);
     let head = work.built(&Combination::Add(change), &base).await;
@@ -231,7 +231,7 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
 
 #[tokio::test]
 async fn a_repo_without_a_change_keeps_its_commit() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let not_named = work.change_behind_main();
     let mut named = not_named.clone();
     let old = work.host.main(&site());
@@ -259,7 +259,7 @@ async fn a_repo_without_a_change_keeps_its_commit() {
 
 #[tokio::test]
 async fn a_change_in_two_repos_gets_a_commit_in_each() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let mut change = work.change_behind_main();
     let before = work.host.main(&site());
     let there = work
@@ -277,7 +277,7 @@ async fn a_change_in_two_repos_gets_a_commit_in_each() {
 
 #[tokio::test]
 async fn taking_a_change_out_keeps_what_came_after_it() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let before = work.main();
     let host = &work.host;
     let landed = host.commit(
@@ -317,7 +317,7 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
 
 #[tokio::test]
 async fn publishing_copies_only_the_files_of_that_commit() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let before = work.host.main(&checks());
     let bytes: Vec<u8> = (0..=255).collect();
     let written = work.host.commit(
@@ -348,7 +348,7 @@ async fn publishing_copies_only_the_files_of_that_commit() {
 
 #[tokio::test]
 async fn publishing_stops_at_a_merge_and_leaves_an_empty_commit_out() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let host = &work.host;
     let start = host.main(&checks());
     let hidden: Files<'_> = &[("hidden", b"x\n")];
@@ -366,7 +366,7 @@ async fn publishing_stops_at_a_merge_and_leaves_an_empty_commit_out() {
 
 #[tokio::test]
 async fn publishing_goes_on_after_a_lost_answer() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let start = work.host.main(&checks());
     let written: Files<'_> = &[("a", b"one\n"), ("folds", b"true\n")];
     let commit = work.host.commit(&checks(), &[&start], "Check", written);
@@ -390,7 +390,7 @@ async fn publishing_goes_on_after_a_lost_answer() {
 
 #[tokio::test]
 async fn a_change_that_does_not_fit_fails_for_good() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let change = work.change_behind_main();
     let other = work
         .host
@@ -408,12 +408,12 @@ async fn a_change_that_does_not_fit_fails_for_good() {
 
 #[tokio::test]
 async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
-    let work = Try::new().await;
-    let landing = work.fold();
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
     let head = landing.head.clone();
     let id = new_run();
     let look = run(id, Job::Land(landing.clone()));
-    assert_eq!(work.github.look(&look).await.unwrap(), None);
+    assert_eq!(work.github.resume(&look).await.unwrap(), None);
     assert_eq!(work.main(), landing.base, "nobody sent it yet");
 
     let landed = Outcome::Passed(Output::Landed(head.clone()));
@@ -425,37 +425,37 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     // Later commits on top change nothing about it, and neither does a second send.
     let later = work.host.commit(&repo(), &[&head], "Later", START);
     work.host.set_main(&repo(), &later);
-    work.github.land(id, &landing).await.unwrap();
+    work.github.start_landing(id, &landing).await.unwrap();
     assert_eq!(work.land(id, &landing).await, landed);
     assert_eq!(work.host.moves(), 1);
 }
 
 #[tokio::test]
 async fn two_servers_land_a_run_once() {
-    let work = Try::new().await;
-    let landing = work.fold();
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
     let head = landing.head.clone();
     let id = new_run();
-    work.github.land(id, &landing).await.unwrap();
+    work.github.start_landing(id, &landing).await.unwrap();
     let look = run(id, Job::Land(landing));
     let other = work.github.clone();
     let landed = Some(Seen::Finished(Outcome::Passed(Output::Landed(
         head.clone(),
     ))));
-    let (one, two) = join!(work.github.look(&look), other.look(&look));
+    let (one, two) = join!(work.github.resume(&look), other.resume(&look));
     // One can fail when both create the same branch, and then core looks again.
     for seen in [one, two].into_iter().flatten() {
         assert_eq!(seen, landed);
     }
-    assert_eq!(work.github.look(&look).await.unwrap(), landed);
+    assert_eq!(work.github.resume(&look).await.unwrap(), landed);
     assert_eq!(work.main(), head);
     assert_eq!(work.host.moves(), 1);
 }
 
 #[tokio::test]
 async fn a_landing_that_another_server_finished_first_has_landed() {
-    let work = Try::new().await;
-    let landing = work.fold();
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
     let head = landing.head.clone();
     work.host.set(Trouble::Overtaken(head.clone()));
     let landed = Outcome::Passed(Output::Landed(head));
@@ -465,7 +465,7 @@ async fn a_landing_that_another_server_finished_first_has_landed() {
 
 #[tokio::test]
 async fn main_moves_only_from_the_commit_that_the_landing_names() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let between = work
         .host
         .commit(&repo(), &[&work.main()], "Between", &[("a", b"2\n")]);
@@ -482,26 +482,26 @@ async fn main_moves_only_from_the_commit_that_the_landing_names() {
     work.host.set(Trouble::None);
     assert_eq!(work.main(), between);
     let id = new_run();
-    work.github.land(id, &landing).await.unwrap();
+    work.github.start_landing(id, &landing).await.unwrap();
     assert_eq!(work.land(id, &landing).await, refused);
     assert_eq!(work.host.moves(), 0);
 }
 
 #[tokio::test]
 async fn a_landing_that_nobody_sent_is_unknown_when_main_moved() {
-    let work = Try::new().await;
-    let landing = work.fold();
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
     let other = work
         .host
         .commit(&repo(), &[&work.main()], "Other", &[("b", b"2\n")]);
     work.host.set_main(&repo(), &other);
     let look = run(new_run(), Job::Land(landing));
-    assert_eq!(work.github.look(&look).await.unwrap(), None);
+    assert_eq!(work.github.resume(&look).await.unwrap(), None);
 }
 
 /// Each round loses one more call, until the work ends before the lost one.
 async fn lose_each_call(trouble: fn(usize) -> Trouble) {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     for lost in 1..100 {
         let start = work.host.commit(&repo(), &[&work.main()], "Start", START);
         work.host.set_main(&repo(), &start);
@@ -538,10 +538,10 @@ async fn a_lost_answer_changes_nothing() {
 
 #[tokio::test]
 async fn an_answer_that_says_nothing_is_an_error() {
-    let work = Try::new().await;
-    let landing = work.fold();
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
     let id = new_run();
-    work.github.land(id, &landing).await.unwrap();
+    work.github.start_landing(id, &landing).await.unwrap();
     let look = run(id, Job::Land(landing.clone()));
     let failed = |error| json!({"data": null, "errors": [error]});
     for unclear in [
@@ -552,21 +552,21 @@ async fn an_answer_that_says_nothing_is_an_error() {
         failed(json!({"type": "RATE_LIMITED", "message": "Too many requests"})),
     ] {
         work.host.set(Trouble::Move(unclear));
-        let answer = work.github.look(&look).await;
+        let answer = work.github.resume(&look).await;
         assert!(answer.is_err(), "{answer:?}");
     }
     let refused = Some(Seen::Finished(Outcome::Broken(Cause::Refused)));
     for rule in ["UNPROCESSABLE", "BRANCH_PROTECTION_RULE_VIOLATION"] {
         let error = json!({"type": rule, "message": "Use a pull request"});
         work.host.set(Trouble::Move(failed(error)));
-        assert_eq!(work.github.look(&look).await.unwrap(), refused);
+        assert_eq!(work.github.resume(&look).await.unwrap(), refused);
     }
     assert_eq!(work.main(), landing.base);
 }
 
 #[tokio::test]
 async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
-    let work = Try::new().await;
+    let work = GitHubTrial::new().await;
     let landing = work.landing(&work.main());
     let base = work.host.mains(&[&repo()]);
     work.host.set(Trouble::Hidden);
@@ -575,13 +575,13 @@ async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
         base,
     };
     for job in [combine, Job::Land(landing)] {
-        let answer = work.github.look(&run(new_run(), job)).await;
+        let answer = work.github.resume(&run(new_run(), job)).await;
         assert_eq!(refusal(&answer.unwrap_err()), Refusal::NotFound);
     }
-    let main = work.github.main(&repo()).await;
+    let main = work.github.main_commit(&repo()).await;
     assert_eq!(refusal(&main.unwrap_err()), Refusal::NotFound);
     let unknown = Repo::parse("ada/unknown").unwrap();
-    let error = work.github.main(&unknown).await.unwrap_err();
+    let error = work.github.main_commit(&unknown).await.unwrap_err();
     assert_eq!(
         error.to_string(),
         "a call outside failed: core is not connected to ada/unknown"

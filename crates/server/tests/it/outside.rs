@@ -78,7 +78,7 @@ pub(crate) enum Trouble {
 enum Call {
     List,
     Main,
-    Look,
+    Resume,
     Start,
     /// The landing is visible, and main is still where it was.
     Move,
@@ -272,7 +272,7 @@ impl Pods for Outside {
 
 #[async_trait]
 impl CodeHost for Outside {
-    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+    async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
         self.pass(Call::Main, None, When::Before).await;
         let commit = {
             let world = self.world();
@@ -285,8 +285,8 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        self.pass(Call::Look, Some(run.id), When::Before).await;
+    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+        self.pass(Call::Resume, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble
             && run.status == Status::Asked
@@ -309,7 +309,7 @@ impl CodeHost for Outside {
             world.work_on_code();
             seen
         };
-        self.pass(Call::Look, Some(run.id), When::After).await;
+        self.pass(Call::Resume, Some(run.id), When::After).await;
         Ok(seen)
     }
 
@@ -329,7 +329,7 @@ impl CodeHost for Outside {
         Ok(())
     }
 
-    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
+    async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, Some(landing.clone())) {
             self.pass(Call::Move, Some(run), When::Before).await;

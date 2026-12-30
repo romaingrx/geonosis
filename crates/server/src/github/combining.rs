@@ -11,16 +11,22 @@ use kernel::{
 use super::{
     GitHub,
     api::{Commit, GitHubError, Merged, Repository},
-    marks::{Mark, branch},
+    marks::{Mark, run_branch},
 };
 use crate::products::Product;
 
 /// The folder of the product for published checks. Nobody approves these files, so they stay away
 /// from its code and its workflows.
-const CHECKS: &str = "checks";
+const CHECKS_FOLDER: &str = "checks";
+
+/// What became of the commits of one repo.
+enum Combined {
+    Commit(CommitHash),
+    Conflict,
+}
 
 /// None as long as a repo is missing, because only a second [`combine`] goes on with it.
-pub(super) async fn look(
+pub(super) async fn outcome(
     github: &GitHub,
     run: RunId,
     base: &Commits,
@@ -52,63 +58,63 @@ pub(super) async fn combine(
         if Mark::find(repository, run).await?.is_some() {
             continue;
         }
-        let made = match combination {
-            Combination::Add(change) => match ends(change, repo) {
+        let combined = match combination {
+            Combination::Add(change) => match changed_range(change, repo) {
                 Some((from, head)) => {
                     let message = repository.commit(head).await?.message;
-                    pick(repository, run, (from, head), &message, onto).await?
+                    apply_difference(repository, run, (from, head), &message, onto).await?
                 }
-                None => Some(onto.clone()),
+                None => Combined::Commit(onto.clone()),
             },
-            Combination::TakeOut(change) => match ends(change, repo) {
+            Combination::TakeOut(change) => match changed_range(change, repo) {
                 Some((to, head)) => {
                     let message = revert_message(&repository.commit(head).await?, head);
-                    pick(repository, run, (head, to), &message, onto).await?
+                    apply_difference(repository, run, (head, to), &message, onto).await?
                 }
-                None => Some(onto.clone()),
+                None => Combined::Commit(onto.clone()),
             },
             Combination::Publish(commit) if first == Some(repo) => {
                 let checks = github.repository(&product.checks_repo)?;
-                publish(checks, commit, repository, onto).await?
+                publish_checks(checks, commit, repository, onto).await?
             }
-            Combination::Publish(_) => Some(onto.clone()),
+            Combination::Publish(_) => Combined::Commit(onto.clone()),
         };
-        match made {
-            Some(commit) => Mark::Combined.leave(repository, run, &commit).await?,
-            None => return Mark::Conflict.leave(repository, run, onto).await,
+        match combined {
+            Combined::Commit(commit) => Mark::Combined.leave(repository, run, &commit).await?,
+            Combined::Conflict => return Mark::Conflict.leave(repository, run, onto).await,
         }
     }
     Ok(())
 }
 
 /// The base and the head of a change in this repo. None when it changes nothing there.
-fn ends<'a>(change: &'a Change, repo: &Repo) -> Option<(&'a CommitHash, &'a CommitHash)> {
+fn changed_range<'a>(change: &'a Change, repo: &Repo) -> Option<(&'a CommitHash, &'a CommitHash)> {
     let (from, to) = (change.base.get(repo)?, change.head.get(repo)?);
     (from != to).then_some((from, to))
 }
 
-/// Returns None when the difference does not fit.
-async fn pick(
+/// Puts what changed between two commits on top of a third one.
+async fn apply_difference(
     repository: &Repository,
     run: RunId,
     (from, to): (&CommitHash, &CommitHash),
     message: &str,
     onto: &CommitHash,
-) -> Result<Option<CommitHash>, GitHubError> {
+) -> Result<Combined, GitHubError> {
     let files = repository.commit(to).await?.tree;
     // One commit with the whole difference and nothing else. So a merge compares with `from`,
     // whatever the history in between looks like.
     let difference = repository.create_commit(message, &files, &[from]).await?;
     // GitHub merges only into a branch.
-    let branch = branch(run);
+    let branch = run_branch(run);
     repository.set_branch(&branch, onto).await?;
     let merged = repository.merge(&branch, &difference).await?;
     repository.delete_branch(&branch).await?;
     match merged {
-        Merged::Fits(tree) => Ok(Some(
+        Merged::Fits(tree) => Ok(Combined::Commit(
             repository.create_commit(message, &tree, &[onto]).await?,
         )),
-        Merged::Conflict => Ok(None),
+        Merged::Conflict => Ok(Combined::Conflict),
     }
 }
 
@@ -121,14 +127,14 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
     )
 }
 
-/// Copies the files that the commit added or changed. Returns None for a merge, because that can
+/// Copies the files that the commit added or changed. A merge counts as a conflict, because it can
 /// bring in the hidden checks of other issues.
-async fn publish(
+async fn publish_checks(
     checks: &Repository,
     commit: &CommitHash,
     repository: &Repository,
     onto: &CommitHash,
-) -> Result<Option<CommitHash>, GitHubError> {
+) -> Result<Combined, GitHubError> {
     let published = checks.commit(commit).await?;
     let mut files = checks.files(&published.tree).await?;
     match published.parents.as_slice() {
@@ -137,16 +143,16 @@ async fn publish(
             let before = checks.files(&checks.commit(parent).await?.tree).await?;
             files.retain(|file| !before.contains(file));
         }
-        [_, _, ..] => return Ok(None),
+        [_, _, ..] => return Ok(Combined::Conflict),
     }
     if files.is_empty() {
-        return Ok(Some(onto.clone()));
+        return Ok(Combined::Commit(onto.clone()));
     }
-    let files = checks.copy(files, repository, CHECKS).await?;
+    let files = checks.copy_files(files, repository, CHECKS_FOLDER).await?;
     let tree = repository.commit(onto).await?.tree;
     let tree = repository.create_tree(&tree, &files).await?;
     let made = repository
         .create_commit(&published.message, &tree, &[onto])
         .await?;
-    Ok(Some(made))
+    Ok(Combined::Commit(made))
 }

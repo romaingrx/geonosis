@@ -132,7 +132,7 @@ pub(super) enum Moved {
 }
 
 #[derive(Deserialize)]
-struct Hashed {
+struct HashAnswer {
     #[serde(deserialize_with = "commit_hash")]
     sha: CommitHash,
 }
@@ -144,7 +144,7 @@ fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Erro
 #[derive(Deserialize)]
 struct CommitAnswer {
     tree: TreeAnswer,
-    parents: Vec<Hashed>,
+    parents: Vec<HashAnswer>,
     message: String,
 }
 
@@ -163,7 +163,7 @@ struct FilesAnswer {
 struct RefAnswer {
     #[serde(rename = "ref")]
     name: String,
-    object: Hashed,
+    object: HashAnswer,
 }
 
 #[derive(Deserialize)]
@@ -198,7 +198,7 @@ struct Blob {
 }
 
 #[derive(Deserialize)]
-struct NewBlob {
+struct BlobAnswer {
     sha: String,
 }
 
@@ -224,7 +224,7 @@ struct MoveError {
 
 impl Repository {
     /// Finds the installation of the app that reaches this repo.
-    pub(super) async fn open(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
+    pub(super) async fn connect(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
         #[derive(Deserialize)]
         struct Installation {
             id: u64,
@@ -245,13 +245,13 @@ impl Repository {
         })
     }
 
-    pub(super) async fn main(&self) -> Result<CommitHash, GitHubError> {
+    pub(super) async fn main_commit(&self) -> Result<CommitHash, GitHubError> {
         let main: RefAnswer = self.get("git/ref/heads/main").await?;
         Ok(main.object.sha)
     }
 
     /// Whether this commit is on main, or under it.
-    pub(super) async fn main_has(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
+    pub(super) async fn main_contains(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
         let path = format!("compare/{}...main?per_page=1", commit.as_str());
         match self.get::<CompareAnswer>(&path).await {
             Ok(found) => Ok(match found.status {
@@ -266,7 +266,10 @@ impl Repository {
 
     /// All refs that start with this. Unlike a search for one ref, it fails when the app cannot
     /// see the repo any more.
-    pub(super) async fn refs(&self, start: &str) -> Result<Vec<(String, CommitHash)>, GitHubError> {
+    pub(super) async fn refs_starting_with(
+        &self,
+        start: &str,
+    ) -> Result<Vec<(String, CommitHash)>, GitHubError> {
         let found: Vec<RefAnswer> = self.get(&format!("git/matching-refs/{start}")).await?;
         Ok(found
             .into_iter()
@@ -292,7 +295,7 @@ impl Repository {
         commit: &CommitHash,
     ) -> Result<(), GitHubError> {
         let name = format!("heads/{branch}");
-        if self.refs(&name).await?.is_empty() {
+        if self.refs_starting_with(&name).await?.is_empty() {
             return self.create_ref(&format!("refs/{name}"), commit).await;
         }
         let moved = json!({"sha": commit.as_str(), "force": true});
@@ -330,7 +333,7 @@ impl Repository {
     ) -> Result<CommitHash, GitHubError> {
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
         let new = json!({"message": message, "tree": tree, "parents": parents});
-        let created: Hashed = self.post("git/commits", &new).await?;
+        let created: HashAnswer = self.post("git/commits", &new).await?;
         Ok(created.sha)
     }
 
@@ -362,7 +365,7 @@ impl Repository {
     }
 
     /// Gives the content of these files to another repo, for this folder of it.
-    pub(super) async fn copy(
+    pub(super) async fn copy_files(
         &self,
         files: Vec<File>,
         to: &Self,
@@ -377,7 +380,7 @@ impl Repository {
                 let path = format!("{folder}/{}", file.path);
                 copies.spawn(async move {
                     let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
-                    let NewBlob { sha } = to.post("git/blobs", &blob).await?;
+                    let BlobAnswer { sha } = to.post("git/blobs", &blob).await?;
                     Ok::<_, GitHubError>(File { path, sha, ..file })
                 });
             }

@@ -24,7 +24,7 @@ impl Mark {
             Self::Conflict => "conflict",
             Self::Landing => "landing",
         };
-        format!("refs/{}/{word}", folder(run))
+        format!("refs/{}/{word}", run_folder(run))
     }
 
     /// The only mark of a run in this repo, because each run leaves one at most.
@@ -32,7 +32,7 @@ impl Mark {
         repository: &Repository,
         run: RunId,
     ) -> Result<Option<(Self, CommitHash)>, GitHubError> {
-        let refs = repository.refs(&folder(run)).await?;
+        let refs = repository.refs_starting_with(&run_folder(run)).await?;
         Ok(refs.into_iter().find_map(|(name, commit)| {
             let mark = Self::ALL.into_iter().find(|mark| mark.name(run) == name)?;
             Some((mark, commit))
@@ -50,10 +50,10 @@ impl Mark {
 }
 
 /// The branch that a run needs on its way.
-pub(super) fn branch(run: RunId) -> String {
-    folder(run)
+pub(super) fn run_branch(run: RunId) -> String {
+    run_folder(run)
 }
 
-fn folder(run: RunId) -> String {
+fn run_folder(run: RunId) -> String {
     format!("geonosis/{}", run.uuid())
 }

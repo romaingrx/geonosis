@@ -159,7 +159,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     async fn look_at_main(&self, product: &Product) -> Commits {
         let mut main = Commits::new();
         for repo in &product.repos {
-            match self.outside.main(repo).await {
+            match self.outside.main_commit(repo).await {
                 Ok(commit) => {
                     main.insert(repo.clone(), commit);
                 }
@@ -217,7 +217,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             .iter()
             .filter(|run| run.is_open() && run.place == Place::Core)
         {
-            if let Some(found) = self.outside.look(run).await? {
+            if let Some(found) = self.outside.resume(run).await? {
                 seen.insert(run.id, found);
             }
         }

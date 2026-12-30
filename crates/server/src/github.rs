@@ -61,7 +61,7 @@ impl GitHub {
             .build()?;
         let mut repositories = BTreeMap::new();
         for repo in repos {
-            let repository = Repository::open(&app, &repo).await?;
+            let repository = Repository::connect(&app, &repo).await?;
             repositories.insert(repo, repository);
         }
         Ok(Self { repositories })
@@ -82,15 +82,15 @@ impl From<GitHubError> for OutsideError {
 
 #[async_trait]
 impl CodeHost for GitHub {
-    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
-        Ok(self.repository(repo)?.main().await?)
+    async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+        Ok(self.repository(repo)?.main_commit().await?)
     }
 
-    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+    async fn resume(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
         Ok(match &run.job {
-            Job::Combine { base, .. } => combining::look(self, run.id, base).await?,
+            Job::Combine { base, .. } => combining::outcome(self, run.id, base).await?,
             Job::Land(landing) => {
-                landing::carry_on(self.repository(&landing.repo)?, run.id, landing).await?
+                landing::resume(self.repository(&landing.repo)?, run.id, landing).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }
@@ -114,9 +114,9 @@ impl CodeHost for GitHub {
         Ok(combining::combine(self, product, run, combination, base).await?)
     }
 
-    /// Only leaves the mark. [`Self::look`] does the rest, so there is one way to land, also
+    /// Only leaves the mark. [`Self::resume`] does the rest, so there is one way to land, also
     /// after a stop.
-    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
+    async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         let repository = self.repository(&landing.repo)?;
         if Mark::find(repository, run).await?.is_none() {
             Mark::Landing.leave(repository, run, &landing.head).await?;

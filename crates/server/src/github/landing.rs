@@ -9,19 +9,19 @@ use kernel::{
 
 use super::{
     api::{GitHubError, Moved, Repository},
-    marks::{Mark, branch},
+    marks::{Mark, run_branch},
 };
 
 /// Brings a landing with a mark to its end, and tells how it ended.
 ///
 /// Main never goes back. So once it left the base without the head, this landing can not
 /// happen any more, not even through a request that is still on its way.
-pub(super) async fn carry_on(
+pub(super) async fn resume(
     repository: &Repository,
     run: RunId,
     landing: &Landing,
 ) -> Result<Option<Seen>, GitHubError> {
-    let main = repository.main().await?;
+    let main = repository.main_commit().await?;
     let is_sent = matches!(Mark::find(repository, run).await?, Some((Mark::Landing, _)));
     if main == landing.base && main != landing.head {
         if !is_sent {
@@ -35,7 +35,7 @@ pub(super) async fn carry_on(
         }
     }
     // Also without a mark, because what is on main has landed.
-    if repository.main_has(&landing.head).await? {
+    if repository.main_contains(&landing.head).await? {
         Ok(Some(landed(&landing.head)))
     } else {
         Ok(is_sent.then(refused))
@@ -56,7 +56,7 @@ async fn open_pull_request(
     run: RunId,
     head: &CommitHash,
 ) -> Result<(), GitHubError> {
-    let branch = branch(run);
+    let branch = run_branch(run);
     let commit = repository.commit(head).await?;
     repository.set_branch(&branch, head).await?;
     repository
