@@ -8,14 +8,13 @@ use k8s_openapi::api::core::v1::{
     Volume, VolumeMount, VolumeProjection,
 };
 
+use super::names::Audience;
+
 const WORK_VOLUME: &str = "work";
 const HOME_VOLUME: &str = "home";
 const TOKENS_VOLUME: &str = "tokens";
 
 const TOKENS: &str = "/run/geonosis";
-// Each is the audience of a token and the name of its file.
-const CORE: &str = "core";
-const GATEWAY_TOKEN: &str = "gateway";
 /// The shortest that Kubernetes allows.
 const TOKEN_SECONDS: i64 = 600;
 const WORK: &str = "/work";
@@ -34,16 +33,15 @@ pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
         empty_dir: Some(EmptyDirVolumeSource::default()),
         ..Volume::default()
     };
-    // A run without an agent calls no model.
-    let audiences: &[&str] = if has_agent {
-        &[CORE, GATEWAY_TOKEN]
+    let audiences: &[Audience] = if has_agent {
+        &[Audience::Core, Audience::Gateway]
     } else {
-        &[CORE]
+        &[Audience::Core]
     };
     let tokens = Volume {
         name: TOKENS_VOLUME.to_owned(),
         projected: Some(ProjectedVolumeSource {
-            sources: Some(audiences.iter().map(|audience| token(audience)).collect()),
+            sources: Some(audiences.iter().copied().map(token).collect()),
             ..ProjectedVolumeSource::default()
         }),
         ..Volume::default()
@@ -52,12 +50,12 @@ pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
 }
 
 /// Kubernetes signs it, names the pod in it, and writes a new one before it ends.
-fn token(audience: &str) -> VolumeProjection {
+fn token(audience: Audience) -> VolumeProjection {
     VolumeProjection {
         service_account_token: Some(ServiceAccountTokenProjection {
-            audience: Some(audience.to_owned()),
+            audience: Some(audience.as_str().to_owned()),
             expiration_seconds: Some(TOKEN_SECONDS),
-            path: audience.to_owned(),
+            path: audience.as_str().to_owned(),
             ..ServiceAccountTokenProjection::default()
         }),
         ..VolumeProjection::default()
@@ -65,11 +63,12 @@ fn token(audience: &str) -> VolumeProjection {
 }
 
 pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {
+    let token_file = |audience: Audience| format!("{TOKENS}/{}", audience.as_str());
     let settings = BTreeMap::from([
         (ADDRESS, format!("http://{}", addresses.core)),
         (GATEWAY, format!("http://{}", addresses.gateway)),
-        (TOKEN_FILE, format!("{TOKENS}/{CORE}")),
-        (GATEWAY_TOKEN_FILE, format!("{TOKENS}/{GATEWAY_TOKEN}")),
+        (TOKEN_FILE, token_file(Audience::Core)),
+        (GATEWAY_TOKEN_FILE, token_file(Audience::Gateway)),
         ("HOME", HOME.to_owned()),
     ]);
     let mount = |name: &str, path: &str| VolumeMount {

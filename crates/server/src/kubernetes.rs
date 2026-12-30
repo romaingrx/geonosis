@@ -2,6 +2,7 @@
 
 mod geo;
 mod identity;
+mod names;
 mod sandbox;
 mod state;
 
@@ -16,13 +17,11 @@ use kube::{
 };
 
 pub use self::{geo::Addresses, sandbox::PodSize};
-use self::{identity::Identity, sandbox::sandbox, state::state};
+use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::state};
 use crate::{
     products::Product,
     reconciler::{OutsideError, PodState, Pods},
 };
-
-const NAMESPACE: &str = "runs";
 
 #[derive(Clone, Debug)]
 pub struct KubernetesPods {

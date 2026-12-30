@@ -126,8 +126,7 @@ impl Cluster {
     }
 
     async fn names(&self, run: &Run) -> Vec<String> {
-        let id = Uuid::from_u128(run.id.get());
-        let of_run = ListParams::default().labels(&format!("geonosis/run={id}"));
+        let of_run = ListParams::default().labels(&format!("geonosis/run={}", id(run)));
         let pods = self.all().list(&of_run).await.unwrap();
         pods.iter().map(ResourceExt::name_any).collect()
     }
@@ -187,7 +186,7 @@ impl Cluster {
         self.all().logs(pod, &LogParams::default()).await.unwrap()
     }
 
-    /// Runs this command on the network of the machine, where no wall stands.
+    /// Runs this command on the network of the machine, without the firewall.
     async fn machine_prints(&self, command: &str) -> String {
         let pod: Pod = serde_json::from_value(json!({
             "metadata": {"generateName": "machine-"},
@@ -243,8 +242,12 @@ async fn has_phase(pods: &Api<Pod>, pod: &str, phase: &str) {
     }
 }
 
+const fn id(run: &Run) -> Uuid {
+    Uuid::from_u128(run.id.get())
+}
+
 fn name(run: &Run, pod: &str) -> String {
-    format!("run-{}-{pod}", Uuid::from_u128(run.id.get()))
+    format!("run-{}-{pod}", id(run))
 }
 
 #[tokio::test]
@@ -369,6 +372,14 @@ async fn a_pod_has_no_rights_and_has_limits() {
             spec.as_object_mut().unwrap().remove(added);
         }
         assert_eq!(spec, spec_of(pod, audiences));
+
+        let labels = json!({
+            "app.kubernetes.io/name": "geonosis",
+            "app.kubernetes.io/component": pod,
+            "app.kubernetes.io/managed-by": "geonosis",
+            "geonosis/run": id(run),
+        });
+        assert_eq!(json!(saved.metadata.labels), labels);
     }
 }
 
@@ -452,7 +463,7 @@ fn add(object: &mut Value, mut more: Value) {
     object.as_object_mut().unwrap().append(more);
 }
 
-/// What Kubernetes says of a token: the pod that holds it, and for whom it is.
+/// The pod and the audiences that Kubernetes confirms for a token.
 async fn proven(cluster: &Cluster, token: &str) -> (String, Vec<String>) {
     let review = TokenReview {
         spec: TokenReviewSpec {
@@ -514,7 +525,7 @@ async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
     }
 }
 
-/// Kubernetes writes a new token after some minutes, in the same way as this note.
+/// Kubernetes replaces a token in the same way as this note, but only after minutes.
 #[tokio::test]
 async fn a_pod_sees_what_kubernetes_changes_beside_its_tokens() {
     let cluster = Cluster::connect().await;
@@ -625,7 +636,6 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
 
     // The network of the pods exists only after the first pod.
     let other = cluster.listening_pod().await;
-    // The same addresses answer the machine itself.
     let from_machine = cluster.machine_prints(&probe(&everything)).await;
     assert_eq!(answered(&from_machine), everything);
 

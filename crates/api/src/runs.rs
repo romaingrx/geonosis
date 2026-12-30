@@ -3,9 +3,9 @@
 //! In a pod, it finds core at [`ADDRESS`] and the gateway at [`GATEWAY`]. The tokens for
 //! them are in files, and it reads a file again each time, because a token lasts only
 //! minutes and Kubernetes writes the next one into the same file. It gets an
-//! [`Assignment`] and sends one [`HandIn`]. Core is also the git remote for the code: a pod pushes its commits to core,
-//! and only core pushes them to the code host. The pod with the product gets no token and
-//! asks for nothing.
+//! [`Assignment`] and sends one [`HandIn`]. Core is also the git remote for the code: a pod
+//! pushes its commits to core, and only core pushes them to the code host. The pod with the
+//! product gets no token and asks for nothing.
 
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, serde::rfc3339};

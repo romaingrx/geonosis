@@ -49,7 +49,7 @@ docker save "$product" | docker exec --interactive "$name" ctr --namespace k8s.i
 docker exec "$name" ctr --namespace k8s.io images tag \
   "docker.io/library/$product:latest" geonosis.test/poggle:latest >/dev/null
 
-# The machine itself, and another one at the address where a cloud gives out its keys.
+# 169.254.169.254 is where a cloud gives out the keys of a machine.
 docker run --detach --name "$name-machine" --network "container:$name" "$product" listen >/dev/null
 docker run --detach --name "$name-outside" --cap-add NET_ADMIN "$product" \
   sh -c "ip address add 169.254.169.254/32 dev eth0; exec listen" >/dev/null

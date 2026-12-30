@@ -15,6 +15,7 @@ use kernel::runs::{self, Facts};
 use super::{
     geo::{self, Addresses},
     identity::Identity,
+    names,
 };
 
 /// What each pod may use at most.
@@ -34,7 +35,7 @@ pub(super) fn sandbox(
     facts: &Facts,
 ) -> Result<Pod, TryFromIntError> {
     let container = Container {
-        name: identity.pod_name().to_owned(),
+        name: names::component(identity.pod).to_owned(),
         image: Some(image.to_owned()),
         image_pull_policy: Some("Never".to_owned()),
         resources: Some(resources(size)),
@@ -58,8 +59,8 @@ pub(super) fn sandbox(
     let spec = PodSpec {
         containers: vec![container],
         volumes,
-        runtime_class_name: Some("gvisor".to_owned()),
-        service_account_name: Some("run".to_owned()),
+        runtime_class_name: Some(names::RUNTIME_CLASS.to_owned()),
+        service_account_name: Some(names::SERVICE_ACCOUNT.to_owned()),
         automount_service_account_token: Some(false),
         security_context: Some(PodSecurityContext {
             run_as_non_root: Some(true),

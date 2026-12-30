@@ -8,10 +8,8 @@ use kube::ResourceExt as _;
 use thiserror::Error;
 use uuid::Uuid;
 
+use super::names::{COMPONENT, GEONOSIS, MANAGED_BY, NAME, PODS_OF_RUN, RUN, component, pod_of};
 use crate::keys::Key as _;
-
-const RUN: &str = "geonosis/run";
-const PODS_OF_RUN: &str = "geonosis/pods-of-run";
 
 #[derive(Debug, Error)]
 #[error("core did not make the pod {0}")]
@@ -45,21 +43,18 @@ impl Identity {
         })
     }
 
-    pub(super) const fn pod_name(&self) -> &'static str {
-        match self.pod {
-            runs::Pod::Work => "work",
-            runs::Pod::Product => "product",
-            runs::Pod::Checks => "checks",
-        }
-    }
-
     pub(super) fn metadata(&self) -> ObjectMeta {
         let run = self.run.uuid().to_string();
-        let pod = self.pod_name();
+        let pod = component(self.pod);
         ObjectMeta {
             // Kubernetes refuses a second pod with the same name.
             name: Some(format!("run-{run}-{pod}")),
-            labels: Some(BTreeMap::from([(RUN.to_owned(), run)])),
+            labels: Some(BTreeMap::from([
+                (NAME.to_owned(), GEONOSIS.to_owned()),
+                (COMPONENT.to_owned(), pod.to_owned()),
+                (MANAGED_BY.to_owned(), GEONOSIS.to_owned()),
+                (RUN.to_owned(), run),
+            ])),
             annotations: Some(BTreeMap::from([(
                 PODS_OF_RUN.to_owned(),
                 self.pods_of_run.to_string(),
@@ -72,11 +67,5 @@ impl Identity {
 /// The run and the pod that a name from [`Identity::metadata`] stands for.
 fn named(name: &str) -> Option<(RunId, runs::Pod)> {
     let (run, pod) = name.strip_prefix("run-")?.rsplit_once('-')?;
-    let pod = match pod {
-        "work" => runs::Pod::Work,
-        "product" => runs::Pod::Product,
-        "checks" => runs::Pod::Checks,
-        _ => return None,
-    };
-    Some((RunId::from_uuid(Uuid::parse_str(run).ok()?), pod))
+    Some((RunId::from_uuid(Uuid::parse_str(run).ok()?), pod_of(pod)?))
 }
