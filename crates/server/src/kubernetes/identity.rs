@@ -6,9 +6,10 @@ use k8s_openapi::{api::core::v1::Pod, apimachinery::pkg::apis::meta::v1::ObjectM
 use kernel::{ids::RunId, runs};
 use kube::ResourceExt as _;
 use thiserror::Error;
-use uuid::Uuid;
 
-use super::names::{COMPONENT, GEONOSIS, MANAGED_BY, NAME, PODS_OF_RUN, RUN, component, pod_of};
+use super::names::{
+    COMPONENT, GEONOSIS, MANAGED_BY, NAME, PODS_OF_RUN, RUN, component, pod_name, read_pod_name,
+};
 use crate::keys::Key as _;
 
 #[derive(Debug, Error)]
@@ -32,7 +33,7 @@ impl Identity {
     pub(super) fn read(saved: &Pod) -> Result<Self, UnknownPod> {
         let name = saved.name_any();
         let unknown = || UnknownPod(name.clone());
-        let (run, pod) = named(&name).ok_or_else(unknown)?;
+        let (run, pod) = read_pod_name(&name).ok_or_else(unknown)?;
         let pods_of_run = saved.annotations().get(PODS_OF_RUN);
         Ok(Self {
             run,
@@ -44,16 +45,14 @@ impl Identity {
     }
 
     pub(super) fn metadata(&self) -> ObjectMeta {
-        let run = self.run.uuid().to_string();
-        let pod = component(self.pod);
         ObjectMeta {
             // Kubernetes refuses a second pod with the same name.
-            name: Some(format!("run-{run}-{pod}")),
+            name: Some(pod_name(self.run, self.pod)),
             labels: Some(BTreeMap::from([
                 (NAME.to_owned(), GEONOSIS.to_owned()),
-                (COMPONENT.to_owned(), pod.to_owned()),
+                (COMPONENT.to_owned(), component(self.pod).to_owned()),
                 (MANAGED_BY.to_owned(), GEONOSIS.to_owned()),
-                (RUN.to_owned(), run),
+                (RUN.to_owned(), self.run.uuid().to_string()),
             ])),
             annotations: Some(BTreeMap::from([(
                 PODS_OF_RUN.to_owned(),
@@ -62,10 +61,4 @@ impl Identity {
             ..ObjectMeta::default()
         }
     }
-}
-
-/// The run and the pod that a name from [`Identity::metadata`] stands for.
-fn named(name: &str) -> Option<(RunId, runs::Pod)> {
-    let (run, pod) = name.strip_prefix("run-")?.rsplit_once('-')?;
-    Some((RunId::from_uuid(Uuid::parse_str(run).ok()?), pod_of(pod)?))
 }

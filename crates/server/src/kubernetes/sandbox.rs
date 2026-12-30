@@ -26,7 +26,6 @@ pub struct PodSize {
     pub disk_mb: u32,
 }
 
-/// The image gets a user without a name or rights.
 pub(super) fn sandbox(
     identity: &Identity,
     image: &str,

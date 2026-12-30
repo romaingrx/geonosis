@@ -218,7 +218,6 @@ impl Cluster {
         format!("{}:4001", pod.status.unwrap().pod_ip.unwrap())
     }
 
-    /// What the stand-in for geo shows of its pod.
     async fn geo_shows(&self, run: &Run, pod: &str) -> String {
         let name = name(run, pod);
         self.has_phase(&name, "Running").await;
