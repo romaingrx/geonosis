@@ -20,7 +20,6 @@ pub(super) struct Settings<'a> {
     env: BTreeMap<&'static str, &'a str>,
 }
 
-/// The same for each task.
 const ENVIRONMENT: [(&str, &str); 14] = [
     // Both would come before the token of the run.
     ("ANTHROPIC_API_KEY", ""),

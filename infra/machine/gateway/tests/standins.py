@@ -84,7 +84,6 @@ class Provider:
     go_on: threading.Event = field(default_factory=threading.Event)
     # The tools that a streamed answer asks for with their input, one each time, before it ends.
     asks: list[tuple[str, dict[str, str]]] = field(default_factory=list)
-    # How many calls it refuses because too many come in.
     overloads: int = 0
     refuses: bool = False
 
@@ -134,9 +133,7 @@ class Provider:
 class Core:
     ended: set[str] = field(default_factory=set)
     silent: bool = False
-    # Set when it says no to the gateway.
     refused: threading.Event = field(default_factory=threading.Event)
-    # What a pod gets, and the token that it has to show.
     token: str | None = None
     repos: Path | None = None
     assignment: dict[str, Any] = field(default_factory=dict)
@@ -168,7 +165,6 @@ class Core:
             exchange.reply(200, {})
 
     def git(self, exchange: Exchange, path: str, body: bytes) -> None:
-        """Pass the request to the server that comes with git, which speaks CGI."""
         environment = {
             "GIT_PROJECT_ROOT": str(self.repos),
             "GIT_HTTP_EXPORT_ALL": "1",

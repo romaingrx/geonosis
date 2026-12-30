@@ -1,5 +1,3 @@
-//! One run in a pod, from its assignment to what it hands in.
-
 use std::{
     env::{self, VarError},
     io,
@@ -25,13 +23,11 @@ use crate::{
     token::TokenFile,
 };
 
-/// What a pod knows before it asks core.
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub address: String,
     pub token: TokenFile,
     pub gateway: Gateway,
-    /// Where the code goes.
     pub folder: PathBuf,
 }
 
@@ -85,8 +81,6 @@ fn setting(name: &'static str) -> Result<String, SettingsError> {
     env::var(name).map_err(|source| SettingsError::Setting { name, source })
 }
 
-/// Does the run of this pod.
-///
 /// # Errors
 ///
 /// Returns an error when the run could not be done. Then nothing is handed in, and core sees

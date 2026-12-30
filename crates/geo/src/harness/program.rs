@@ -10,7 +10,6 @@ use tokio::{
 
 use super::{HarnessError, ModelAccess, Task};
 
-/// Prints the token for the gateway in a shell, for a harness that asks a command for it.
 pub(super) fn print_token() -> String {
     format!("cat \"${GATEWAY_TOKEN_FILE}\"")
 }
