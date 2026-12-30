@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::keys::Key as _;
 
-const RUN: &str = "run";
-const PODS_OF_RUN: &str = "pods-of-run";
+const RUN: &str = "geonosis/run";
+const PODS_OF_RUN: &str = "geonosis/pods-of-run";
 
 #[derive(Debug, Error)]
 #[error("core did not make the pod {0}")]
@@ -35,7 +35,7 @@ impl Identity {
         let name = saved.name_any();
         let unknown = || UnknownPod(name.clone());
         let (run, pod) = named(&name).ok_or_else(unknown)?;
-        let pods_of_run = saved.labels().get(PODS_OF_RUN);
+        let pods_of_run = saved.annotations().get(PODS_OF_RUN);
         Ok(Self {
             run,
             pod,
@@ -59,10 +59,11 @@ impl Identity {
         ObjectMeta {
             // Kubernetes refuses a second pod with the same name.
             name: Some(format!("run-{run}-{pod}")),
-            labels: Some(BTreeMap::from([
-                (RUN.to_owned(), run),
-                (PODS_OF_RUN.to_owned(), self.pods_of_run.to_string()),
-            ])),
+            labels: Some(BTreeMap::from([(RUN.to_owned(), run)])),
+            annotations: Some(BTreeMap::from([(
+                PODS_OF_RUN.to_owned(),
+                self.pods_of_run.to_string(),
+            )])),
             ..ObjectMeta::default()
         }
     }

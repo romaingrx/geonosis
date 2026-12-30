@@ -19,6 +19,13 @@ items:
     metadata:
       name: core
       namespace: runs
+  # The pods of runs. It has no role, and its name is in their tokens.
+  - apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: run
+      namespace: runs
+    automountServiceAccountToken: false
   - apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:

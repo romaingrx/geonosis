@@ -127,7 +127,7 @@ impl Cluster {
 
     async fn names(&self, run: &Run) -> Vec<String> {
         let id = Uuid::from_u128(run.id.get());
-        let of_run = ListParams::default().labels(&format!("run={id}"));
+        let of_run = ListParams::default().labels(&format!("geonosis/run={id}"));
         let pods = self.all().list(&of_run).await.unwrap();
         pods.iter().map(ResourceExt::name_any).collect()
     }
@@ -364,7 +364,6 @@ async fn a_pod_has_no_rights_and_has_limits() {
             "priority",
             "schedulerName",
             "serviceAccount",
-            "serviceAccountName",
             "tolerations",
         ] {
             spec.as_object_mut().unwrap().remove(added);
@@ -401,6 +400,7 @@ fn spec_of(pod: &str, audiences: &[&str]) -> Value {
         "containers": [container],
         "restartPolicy": "Never",
         "runtimeClassName": "gvisor",
+        "serviceAccountName": "run",
         "securityContext": {
             "runAsGroup": 1000,
             "runAsNonRoot": true,
@@ -465,7 +465,12 @@ async fn proven(cluster: &Cluster, token: &str) -> (String, Vec<String>) {
     let answer = reviews.create(&PostParams::default(), &review).await;
     let status = answer.unwrap().status.unwrap();
     assert_eq!(status.error, None);
-    let mut about = status.user.unwrap().extra.unwrap();
+    let user = status.user.unwrap();
+    assert_eq!(
+        user.username.as_deref(),
+        Some("system:serviceaccount:runs:run")
+    );
+    let mut about = user.extra.unwrap();
     let mut pod = about
         .remove("authentication.kubernetes.io/pod-name")
         .unwrap();
@@ -641,7 +646,7 @@ async fn core_has_no_other_rights() {
 
     let accounts: Api<ServiceAccount> = Api::namespaced(cluster.core.clone(), NAMESPACE);
     let token = accounts
-        .create_token_request("default", &PostParams::default(), &TokenRequest::default())
+        .create_token_request("run", &PostParams::default(), &TokenRequest::default())
         .await;
     assert!(is_refused(token.unwrap_err()));
 

@@ -59,6 +59,7 @@ pub(super) fn sandbox(
         containers: vec![container],
         volumes,
         runtime_class_name: Some("gvisor".to_owned()),
+        service_account_name: Some("run".to_owned()),
         automount_service_account_token: Some(false),
         security_context: Some(PodSecurityContext {
             run_as_non_root: Some(true),

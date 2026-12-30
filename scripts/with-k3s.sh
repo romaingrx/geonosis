@@ -32,7 +32,7 @@ docker exec "$name" nft --file /etc/pods.nft
 
 # The binding is the last object of runs.yaml, and no pod starts without the account.
 is_ready() {
-  docker exec "$name" kubectl get --namespace runs rolebinding/core serviceaccount/default \
+  docker exec "$name" kubectl get --namespace runs rolebinding/core serviceaccount/run \
     && docker exec "$name" kubectl wait --for=condition=Ready node --all --timeout=1s
 }
 for _ in {1..120}; do
