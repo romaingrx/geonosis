@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use tokio::process::Command;
 
-use self::settings::Settings;
-use super::{Finished, Harness, HarnessError, Instructions, ModelAccess, Task, program::run};
+use self::{output::Output, settings::Settings};
+use super::{Finished, Harness, HarnessError, OnEvent, Task, program::run};
 
 /// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
@@ -25,15 +25,7 @@ impl ClaudeCode {
     }
 
     fn command(&self, task: &Task) -> Result<Command, HarnessError> {
-        let ModelAccess::Gateway(gateway) = &task.model.access else {
-            return Err(HarnessError::Unsupported("the sign-in of a person"));
-        };
-        if task.instructions != Instructions::OfTheRepo {
-            return Err(HarnessError::Unsupported(
-                "instructions that are not in the repo",
-            ));
-        }
-        let settings = Settings::new(&task.model.name, &gateway.url);
+        let settings = Settings::new(&task.model.name, &task.model.gateway.url);
         let mut command = Command::new(&self.program);
         command
             .args(["--print", "--output-format", "stream-json", "--verbose"])
@@ -54,7 +46,16 @@ impl Harness for ClaudeCode {
         "claude-code"
     }
 
-    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
-        output::finished(run(self.command(task)?, task).await?)
+    async fn work(
+        &self,
+        task: &Task,
+        on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        let mut output = Output::default();
+        run(self.command(task)?, task, |line| {
+            output.read(line, on_event);
+        })
+        .await?;
+        output.finished()
     }
 }
