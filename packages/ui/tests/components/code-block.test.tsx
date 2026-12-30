@@ -1,8 +1,8 @@
 import { CodeBlock } from "@geonosis/ui/components/code";
-import { act, render, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { renderSuspending } from "@geonosis/ui/testing";
+import { act, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { requestLanguage } from "../../src/lib/highlight";
 
 /** The words of a code by their color, without the ones in the main color. */
@@ -15,30 +15,37 @@ function colored(container: HTMLElement): [string, string][] {
 		.filter(([, color]) => color !== "var(--code-foreground)");
 }
 
-/** React resumes a render that suspends only in an `act` that waits for it. */
-function renderLoaded(
-	ui: ReactNode,
-	load: () => ReturnType<typeof requestLanguage>,
-) {
-	return act(async () => {
-		render(ui);
-		await load()?.promise;
+/** The code as the first page load has it: no language is there yet. */
+const firstLoad = it.extend("code", async () => {
+	vi.resetModules();
+	return {
+		...(await import("../../src/components/code")),
+		...(await import("../../src/lib/highlight")),
+	};
+});
+
+const goOnline = () => vi.doUnmock("../../src/lib/shiki");
+
+/** The same, but the code of the highlighter does not arrive. */
+const offline = firstLoad.extend("code", ({ code }, { onCleanup }) => {
+	vi.doMock("../../src/lib/shiki", () => {
+		throw new Error("offline");
 	});
-}
+	onCleanup(goOnline);
+	return code;
+});
 
 describe("CodeBlock", () => {
 	const code = 'const a = "b";\n\nlet c = 1;\n';
 
-	it("shows the text at once", () => {
-		expect(
-			renderToString(<CodeBlock code="const a" language="ts" />),
-		).toContain("const a");
+	firstLoad("shows the text at once", ({ code: { CodeBlock: Block } }) => {
+		expect(renderToString(<Block code="const a" language="ts" />)).toContain(
+			"const a",
+		);
 	});
 
 	it("shows the same text in colors", async () => {
-		await renderLoaded(<CodeBlock code={code} language="ts" />, () =>
-			requestLanguage(code, "ts"),
-		);
+		await renderSuspending(<CodeBlock code={code} language="ts" />);
 
 		await waitFor(() =>
 			expect(colored(document.body)).toContainEqual([
@@ -76,42 +83,30 @@ describe("CodeBlock", () => {
 });
 
 describe("a highlighter that does not load", () => {
-	beforeEach(() => {
-		vi.resetModules();
-		vi.doMock("../../src/lib/shiki", () => {
-			throw new Error("offline");
-		});
-	});
-	afterEach(() => {
-		vi.doUnmock("../../src/lib/shiki");
-		vi.useRealTimers();
-	});
-
-	it("leaves the code as plain text", async () => {
-		const { CodeBlock: Fresh } = await import("../../src/components/code");
-		const { requestLanguage: load } = await import("../../src/lib/highlight");
-		await renderLoaded(
+	offline("leaves the code as plain text", async ({ code }) => {
+		await renderSuspending(
 			<>
 				<p>before</p>
-				<Fresh code="const a" language="ts" />
+				<code.CodeBlock code="const a" language="ts" />
 			</>,
-			() => load("const a", "ts"),
 		);
 
+		const load = code.requestLanguage("const a", "ts");
+		expect(await act(async () => await load?.promise)).toBeNull();
 		expect(document.body).toHaveTextContent("beforeconst a");
 		expect(colored(document.body)).toEqual([]);
 	});
 
-	it("gets a new try later", async () => {
+	offline("gets a new try later", async ({ code }) => {
 		vi.useFakeTimers();
-		const { requestLanguage: load } = await import("../../src/lib/highlight");
-		const first = load("", "ts");
+		onTestFinished(() => void vi.useRealTimers());
+		const first = code.requestLanguage("", "ts");
 		expect(await first?.promise).toBeNull();
-		expect(load("", "ts")).toBe(first);
+		expect(code.requestLanguage("", "ts")).toBe(first);
 
 		vi.advanceTimersByTime(10_000);
-		vi.doUnmock("../../src/lib/shiki");
+		goOnline();
 
-		expect(await load("", "ts")?.promise).not.toBeNull();
+		expect(await code.requestLanguage("", "ts")?.promise).not.toBeNull();
 	});
 });

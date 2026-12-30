@@ -1,33 +1,23 @@
-import { operations } from "@geonosis/api/contract";
 import {
 	handleGetIssue,
 	handleGetIssueHistory,
 	handleListIssues,
 } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
-import { setupMswServer } from "@geonosis/api/testing/node";
 import type { Issue } from "@geonosis/logic/issues";
-import { createTestQueryClient } from "@geonosis/logic/testing";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { openCommandPalette } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openApp } from "../open-app";
+import { setupApp } from "../app";
 
-const server = setupMswServer({ operations });
+const { server, openApp } = setupApp();
 
 function issue(number: number, fields: Partial<Issue> = {}): Issue {
-	return {
-		number,
-		product: "poggle",
-		title: `Issue ${number}`,
-		state: "build",
-		owner: "ada",
-		goal: null,
-		...fields,
-	};
+	return makeIssue({ number, title: `Issue ${number}`, ...fields });
 }
 
 const ISSUES = [issue(3), issue(2, { state: "ship" }), issue(1)];
@@ -35,13 +25,7 @@ const ISSUES = [issue(3), issue(2, { state: "ship" }), issue(1)];
 const row = (number: number) =>
 	screen.findByRole("link", { name: new RegExp(`Issue ${number}`) });
 
-const failedList = () =>
-	handleListIssues(() =>
-		HttpResponse.json(
-			{ code: "internal", message: "the server failed" },
-			{ status: 500 },
-		),
-	);
+const failedList = () => handleListIssues(() => errorResponse("internal"));
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -226,8 +210,7 @@ describe("the keys", () => {
 
 	it("leave the focus in the palette when the list appears under it", async () => {
 		const user = userEvent.setup();
-		const queryClient = createTestQueryClient();
-		openApp("/issues", queryClient);
+		const { queryClient } = openApp("/issues");
 		await row(3);
 		await user.keyboard("j{Enter}");
 		await screen.findByRole("heading", { name: "Issue 3" });
