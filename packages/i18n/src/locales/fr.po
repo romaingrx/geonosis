@@ -890,7 +890,7 @@ msgstr "pas de borne inférieure"
 msgid "No map of {product}"
 msgstr "Aucune carte de {product}"
 
-#: ../../apps/web/src/features/issues/change/map-change.tsx
+#: ../../apps/web/src/features/maps/difference-map.tsx
 msgid "No map of this product is saved, so only the change is drawn."
 msgstr "Aucune carte de ce produit n’est enregistrée, donc seul le changement est dessiné."
 

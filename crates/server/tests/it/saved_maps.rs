@@ -8,7 +8,10 @@ use api::{
 use axum::http::StatusCode;
 use kernel::products::ProductName;
 use serde_json::{Value, json};
-use server::maps::{self, MapError};
+use server::{
+    maps::{self, MapError},
+    saved_maps,
+};
 use sqlx::PgPool;
 
 use crate::{
@@ -20,7 +23,7 @@ use crate::{
 async fn save(pool: &PgPool, product: &str, number: u8) {
     let product = ProductName::parse(product).unwrap();
     let map = maps::true_map(&Shop::new().tree()).unwrap();
-    maps::save(pool, &product, &commit(number), &map)
+    saved_maps::save(pool, &product, &commit(number), &map)
         .await
         .unwrap();
 }

@@ -83,7 +83,3 @@ export function describeDifference(
 			return difference satisfies never;
 	}
 }
-
-/** Two differences that say the same have the same key. */
-export const differenceKey = (difference: MapDifference): string =>
-	JSON.stringify(difference);

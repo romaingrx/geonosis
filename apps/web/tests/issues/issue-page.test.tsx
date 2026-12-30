@@ -1,31 +1,22 @@
-import { operations } from "@geonosis/api/contract";
 import {
 	handleGetIssue,
-	handleGetIssueHistory,
 	handleGetIssueChange,
+	handleGetIssueHistory,
 } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
-import { setupMswServer } from "@geonosis/api/testing/node";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { onlineManager } from "@tanstack/react-query";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { createQueryClient } from "../../src/query-client";
-import { openApp } from "../open-app";
+import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const server = setupMswServer({ operations });
+const { server, openApp } = setupApp();
 
-const ISSUE = {
-	number: 7,
-	product: "poggle",
-	title: "Draw the map",
-	state: "build",
-	owner: "ada",
-	goal: null,
-} as const;
+const ISSUE = makeIssue();
 
 beforeEach(() => {
 	server.use(handleGetIssueChange({ body: NO_CHANGE }));
@@ -52,8 +43,7 @@ describe("the page of an issue", () => {
 	it("says that it loads until the server answers", async () => {
 		const answer = heldResponse();
 		server.use(handleGetIssue(() => answer.promise));
-		// The test client drops the answer before the page can read it.
-		const { container } = openApp("/issues/7", createQueryClient());
+		const { container } = openApp("/issues/7");
 		// The router waits one second before it shows this page.
 		expect(
 			await screen.findByRole("status", undefined, { timeout: 3000 }),
@@ -67,14 +57,7 @@ describe("the page of an issue", () => {
 	});
 
 	it("says that an unknown issue does not exist", async () => {
-		server.use(
-			handleGetIssue(() =>
-				HttpResponse.json(
-					{ code: "issue_not_found", message: "there is no issue 8" },
-					{ status: 404 },
-				),
-			),
-		);
+		server.use(handleGetIssue(() => errorResponse("issue_not_found")));
 		openApp("/issues/8");
 		expect(
 			await screen.findByRole("heading", { name: "Page not found" }),
@@ -103,7 +86,7 @@ describe("the page of an issue", () => {
 		onlineManager.setOnline(false);
 		onTestFinished(() => onlineManager.setOnline(true));
 		server.use(handleGetIssue(() => HttpResponse.error()));
-		openApp("/issues/7", createQueryClient());
+		openApp("/issues/7", { retry: true });
 		// The app sends the request again after one second.
 		expect(
 			await screen.findByText("The server did not answer.", undefined, {
@@ -126,14 +109,7 @@ describe("the page of an issue", () => {
 	});
 
 	it("loads again after a server failure", async () => {
-		server.use(
-			handleGetIssue(() =>
-				HttpResponse.json(
-					{ code: "internal", message: "the server failed" },
-					{ status: 500 },
-				),
-			),
-		);
+		server.use(handleGetIssue(() => errorResponse("internal")));
 		openApp("/issues/7");
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		server.use(handleGetIssue({ body: ISSUE }));

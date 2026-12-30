@@ -11,9 +11,10 @@ use kernel::products::ProductName;
 use server::{
     Listeners,
     database::{self, OpenError},
-    maps::{self, Map, MapError, PAGE, SaveError, Tree},
+    maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
     run_tokens::{InvalidKey, Signer},
+    saved_maps::{self, SaveError},
 };
 use thiserror::Error;
 use tokio::net::TcpListener;
@@ -181,7 +182,7 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
             let map = maps::true_map(&Tree::of_commit(root, commit.as_str())?)?;
             let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
             let pool = database::open(&database).await?;
-            Ok(maps::save(&pool, &product, &commit, &map).await?)
+            Ok(saved_maps::save(&pool, &product, &commit, &map).await?)
         }
     }
 }

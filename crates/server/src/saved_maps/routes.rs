@@ -11,7 +11,7 @@ use utoipa::OpenApi;
 
 use super::{
     ListedMap, SavedMap,
-    service::{Maps, ReadError},
+    service::{ReadError, SavedMaps},
 };
 use crate::{
     http::{Failure, Json, Path, Query, UsualErrors},
@@ -38,7 +38,7 @@ pub(crate) fn routes() -> Router<People> {
     responses((status = OK, body = Page<MapSummary>), UsualErrors),
 )]
 async fn list_maps(
-    Depends(maps): Depends<Maps>,
+    Depends(maps): Depends<SavedMaps>,
     Query(query): Query<PageQuery>,
 ) -> Result<Json<Page<MapSummary>>, Failure> {
     let slice = Slice::try_from(query)?;
@@ -61,7 +61,7 @@ async fn list_maps(
     ),
 )]
 async fn get_map(
-    Depends(maps): Depends<Maps>,
+    Depends(maps): Depends<SavedMaps>,
     Path(product): Path<String>,
 ) -> Result<Json<ProductMap>, Failure> {
     let product = ProductName::parse(&product)?;

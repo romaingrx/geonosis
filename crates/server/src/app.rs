@@ -5,7 +5,7 @@ use kernel::ids::PersonId;
 use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
-use crate::{gateway, http, issues, maps, state::People};
+use crate::{gateway, http, issues, saved_maps, state::People};
 
 const PREFIX: &str = "/api";
 
@@ -17,7 +17,7 @@ struct Contract;
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
         (issues::routes(), issues::Contract::openapi()),
-        (maps::routes(), maps::Contract::openapi()),
+        (saved_maps::routes(), saved_maps::Contract::openapi()),
     ]
 }
 

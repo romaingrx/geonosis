@@ -1,22 +1,20 @@
-import { operations } from "@geonosis/api/contract";
 import {
 	handleGetIssue,
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleGetMap,
 } from "@geonosis/api/msw";
-import { setupMswServer } from "@geonosis/api/testing/node";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { openApp } from "../open-app";
+import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const server = setupMswServer({ operations });
+const { server, openApp } = setupApp();
 
 const AT = "2026-12-29T10:00:00Z";
 const HEAD = "07d3d138e31274711e08c69b2a93ff632ed9cb4d";
@@ -92,22 +90,15 @@ const rows = (name: string) =>
 beforeEach(() => {
 	server.use(
 		handleGetIssue({
-			body: {
-				number: 7,
+			body: makeIssue({
 				product: "shop",
 				title: "Show the date",
 				state: "ship",
-				owner: "ada",
 				goal: 1,
-			},
+			}),
 		}),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
-		handleGetMap(() =>
-			HttpResponse.json(
-				{ code: "map_not_found", message: "there is no map of shop" },
-				{ status: 404 },
-			),
-		),
+		handleGetMap(() => errorResponse("map_not_found")),
 	);
 });
 
@@ -198,14 +189,7 @@ describe("the change on the page of an issue", () => {
 	});
 
 	it("keeps the rest of the page when the change fails", async () => {
-		server.use(
-			handleGetIssueChange(() =>
-				HttpResponse.json(
-					{ code: "internal", message: "the server failed" },
-					{ status: 500 },
-				),
-			),
-		);
+		server.use(handleGetIssueChange(() => errorResponse("internal")));
 		openApp("/issues/7");
 		await screen.findByRole("heading", { name: "Show the date" });
 		const retry = await screen.findByRole("button", { name: "Retry" });

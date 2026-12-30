@@ -1,20 +1,19 @@
-import { operations } from "@geonosis/api/contract";
 import {
 	handleGetIssue,
-	handleGetIssueHistory,
 	handleGetIssueChange,
+	handleGetIssueHistory,
 } from "@geonosis/api/msw";
-import { setupMswServer } from "@geonosis/api/testing/node";
 import type { IssueEvent, IssuePlan } from "@geonosis/logic/issues";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { openApp } from "../open-app";
+import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const server = setupMswServer({ operations });
+const { server, openApp } = setupApp();
 
 type Change = IssueEvent["change"];
 
@@ -45,13 +44,7 @@ function answer(...items: IssueEvent[]) {
 	return handleGetIssueHistory({ body: { items, next: null } });
 }
 
-const failure = () =>
-	handleGetIssueHistory(() =>
-		HttpResponse.json(
-			{ code: "internal", message: "the server failed" },
-			{ status: 500 },
-		),
-	);
+const failure = () => handleGetIssueHistory(() => errorResponse("internal"));
 
 async function openHistory() {
 	const app = openApp("/issues/7");
@@ -70,18 +63,9 @@ async function findLine() {
 }
 
 beforeEach(() => {
-	server.use(handleGetIssueChange({ body: NO_CHANGE }));
 	server.use(
-		handleGetIssue({
-			body: {
-				number: 7,
-				product: "poggle",
-				title: "Draw the map",
-				state: "build",
-				owner: "ada",
-				goal: null,
-			},
-		}),
+		handleGetIssueChange({ body: NO_CHANGE }),
+		handleGetIssue({ body: makeIssue() }),
 	);
 });
 

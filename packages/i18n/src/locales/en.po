@@ -890,7 +890,7 @@ msgstr "no lower bound"
 msgid "No map of {product}"
 msgstr "No map of {product}"
 
-#: ../../apps/web/src/features/issues/change/map-change.tsx
+#: ../../apps/web/src/features/maps/difference-map.tsx
 msgid "No map of this product is saved, so only the change is drawn."
 msgstr "No map of this product is saved, so only the change is drawn."
 

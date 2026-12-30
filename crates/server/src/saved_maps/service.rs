@@ -2,16 +2,17 @@ use kernel::{authorization::Denied, commits::CommitHash, products::ProductName};
 use sqlx::PgPool;
 use thiserror::Error;
 
-use super::{ListedMap, Map, MapFact, MapOf, SavedMap, store};
+use super::{ListedMap, MapFact, MapOf, SavedMap, store};
 use crate::{
     context::Context,
     history::{Change, Entry},
+    maps::Map,
     pages::Slice,
 };
 
 /// What a caller can do with the saved maps.
 #[derive(Clone, Debug)]
-pub struct Maps(Context);
+pub struct SavedMaps(Context);
 
 #[derive(Debug, Error)]
 #[error("cannot save the map: {0}")]
@@ -27,13 +28,13 @@ pub(crate) enum ReadError {
     Database(#[from] sqlx::Error),
 }
 
-impl From<Context> for Maps {
+impl From<Context> for SavedMaps {
     fn from(context: Context) -> Self {
         Self(context)
     }
 }
 
-impl Maps {
+impl SavedMaps {
     pub(super) async fn get(&self, product: &ProductName) -> Result<SavedMap, ReadError> {
         store::find(self.0.pool(), self.0.reader()?, product)
             .await?

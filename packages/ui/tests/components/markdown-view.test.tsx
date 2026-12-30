@@ -1,7 +1,7 @@
 import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { render, screen } from "@testing-library/react";
 import { decodeHtmlEntities, Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MarkdownContent } from "../../src/components/markdown/markdown-content";
 import { decodeEntities } from "../../src/components/markdown/marked";
 import { createMarkdownExtensions } from "../../src/components/markdown/schema";
@@ -185,9 +185,17 @@ describe("MarkdownContent", () => {
 	});
 });
 
+/** The view as the first page load has it, without the code of its layout. */
+const firstLoad = it.extend("View", async () => {
+	vi.resetModules();
+	const { MarkdownView: View } =
+		await import("@geonosis/ui/components/markdown");
+	return View;
+});
+
 describe("MarkdownView", () => {
-	it("shows the words first, then the layout of the text", async () => {
-		render(<MarkdownView source={"# Title\n\nSome **bold** text"} />);
+	firstLoad("shows the words, then their layout", async ({ View }) => {
+		render(<View source={"# Title\n\nSome **bold** text"} />);
 
 		expect(screen.getByText("Title Some bold text")).toBeInTheDocument();
 		expect(

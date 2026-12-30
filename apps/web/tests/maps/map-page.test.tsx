@@ -1,16 +1,15 @@
-import { operations } from "@geonosis/api/contract";
 import { handleGetMap, handleListMaps } from "@geonosis/api/msw";
-import { setupMswServer } from "@geonosis/api/testing/node";
 import type { ProductMap } from "@geonosis/logic/maps";
+import { errorResponse } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { setupViewport } from "@geonosis/ui/testing/viewport";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { openApp } from "../open-app";
+import { setupApp } from "../app";
 
-const server = setupMswServer({ operations });
+const { server, openApp } = setupApp();
 const viewport = setupViewport();
 
 const SHOP: ProductMap = {
@@ -49,12 +48,7 @@ function answer(...items: ProductMap[]) {
 		handleListMaps({ body: { items: listed, next: null } }),
 		handleGetMap(({ params }) => {
 			const map = items.find((one) => one.product === params.product);
-			return map
-				? HttpResponse.json(map)
-				: HttpResponse.json(
-						{ code: "map_not_found", message: "there is no map" },
-						{ status: 404 },
-					);
+			return map ? HttpResponse.json(map) : errorResponse("map_not_found");
 		}),
 	];
 }
@@ -147,14 +141,7 @@ describe("the page of the map", () => {
 	});
 
 	it("offers to load again after a failure", async () => {
-		server.use(
-			handleListMaps(() =>
-				HttpResponse.json(
-					{ code: "internal", message: "the server failed" },
-					{ status: 500 },
-				),
-			),
-		);
+		server.use(handleListMaps(() => errorResponse("internal")));
 		openApp("/map");
 		const retry = await screen.findByRole("button", { name: "Retry" });
 		server.use(...answer(SHOP));
