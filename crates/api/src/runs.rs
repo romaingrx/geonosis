@@ -1,11 +1,8 @@
 //! How `geo` works on a run.
 //!
-//! In a pod, it finds core at [`ADDRESS`] and the gateway at [`GATEWAY`]. The tokens for
-//! them are in files, and it reads a file again each time, because a token lasts only
-//! minutes and Kubernetes writes the next one into the same file. It gets an
-//! [`Assignment`] and sends one [`HandIn`]. Core is also the git remote for the code: a pod
-//! pushes its commits to core, and only core pushes them to the code host. The pod with the
-//! product gets no token and asks for nothing.
+//! It reads the file of a token again each time: a token lasts only minutes, and Kubernetes
+//! writes the next one into the same file. Core is also the git remote of a pod, and only
+//! core pushes to the code host.
 
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, serde::rfc3339};
@@ -20,13 +17,9 @@ use crate::{
     repos::RepoName,
 };
 
-/// The setting with the address of core.
 pub const ADDRESS: &str = "GEONOSIS_ADDRESS";
-/// The setting with the path of the token for core.
 pub const TOKEN_FILE: &str = "GEONOSIS_TOKEN_FILE";
-/// The setting with the address of the gateway to the models.
 pub const GATEWAY: &str = "GEONOSIS_GATEWAY";
-/// The setting with the path of the token for the gateway.
 pub const GATEWAY_TOKEN_FILE: &str = "GEONOSIS_GATEWAY_TOKEN_FILE";
 
 /// One attempt at one step, done by a pod, a person's own machine or core.
