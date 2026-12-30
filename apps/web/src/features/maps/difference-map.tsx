@@ -7,7 +7,8 @@ import { Skeleton } from "@geonosis/ui/skeleton";
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { drawDifference, drawingAt, type MapView } from "./drawing";
-import { BoxText, boxClass, MapCanvas } from "./map-canvas";
+import { BoxText, boxClass } from "./map-box";
+import { MapCanvas } from "./map-canvas";
 
 interface DifferenceMapProps {
 	client: Client;

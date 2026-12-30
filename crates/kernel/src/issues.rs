@@ -108,6 +108,13 @@ impl IssueState {
             Self::Closed => None,
         }
     }
+
+    /// Whether everybody may read what a run of this job said. Until the issue is closed,
+    /// it could tell a builder about the hidden checks.
+    #[must_use]
+    pub fn shows_words_of(self, job: &Job) -> bool {
+        self == Self::Closed || !job.facts().is_secret
+    }
 }
 
 impl Issue {

@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 
 use super::{
     Issue, Issues,
-    saved::{count, covers, goal_approval, map_approval},
+    saved::{count, current_covers, goal_approval, map_approval},
     service::IssueError,
     store,
 };
@@ -88,22 +88,18 @@ impl Loaded {
         proof(&self.runs, self.attempt)
     }
 
-    fn is_closed(&self) -> bool {
-        self.issue.state == IssueState::Closed
-    }
-
-    fn about(&self) -> runs::About<'_> {
+    const fn about(&self) -> runs::About<'_> {
         runs::About {
             issue: self.issue.id,
             number: self.issue.number,
             product: &self.issue.product,
-            is_closed: self.is_closed(),
+            state: self.issue.state,
         }
     }
 
     /// The answers that the change still waits for.
     fn needed(&self) -> sqlx::Result<Needed> {
-        if self.is_closed() {
+        if self.issue.state == IssueState::Closed {
             return Ok(Needed::Nothing);
         }
         let owner = PersonId::from(self.plan.owner);
@@ -129,7 +125,7 @@ impl Loaded {
             })
         };
         let goal = self.goal.as_ref();
-        covers(&self.plan.covers, goal)
+        current_covers(&self.plan.covers, goal)
             .iter()
             .filter_map(|covered| cover(covered, goal, is_proven(covered)))
             .collect()

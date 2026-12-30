@@ -11,18 +11,19 @@ use serde::{Deserialize, de::DeserializeOwned};
 use thiserror::Error;
 use toml::de;
 
-pub(crate) use self::wire::check_names;
+pub(crate) use self::names::check_names;
 pub use self::{
     check::{check, true_map},
     difference::differences,
     drawing::page,
+    names::InvalidName,
     tree::Tree,
-    wire::InvalidName,
 };
 
 mod check;
 mod difference;
 mod drawing;
+mod names;
 mod packages;
 mod tree;
 mod wire;

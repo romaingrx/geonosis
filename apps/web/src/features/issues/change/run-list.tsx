@@ -11,8 +11,8 @@ import { MoneyValue } from "@geonosis/ui/value";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { OUTCOMES } from "../history/labels";
-import { JobName } from "../history/lines/job-name";
+import { JobName } from "../job-name";
+import { OUTCOMES } from "../run-labels";
 import { dollars } from "./dollars";
 
 const STATUSES: Readonly<

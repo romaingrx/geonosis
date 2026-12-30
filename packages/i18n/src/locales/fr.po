@@ -279,12 +279,12 @@ msgstr "Gras"
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Broken"
 msgstr "Interrompu"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/features/issues/issue-state.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Build"
 msgstr "Construire"
 
@@ -305,7 +305,7 @@ msgstr "Interface modifiée"
 msgid "Changed safeguard"
 msgstr "Protection modifiée"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Check"
 msgstr "Vérifier"
 
@@ -379,7 +379,7 @@ msgstr "Fermé"
 msgid "Code block"
 msgstr "Bloc de code"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Combine"
 msgstr "Assembler"
 
@@ -563,7 +563,7 @@ msgstr "valeur exacte"
 msgid "Exit input"
 msgstr "Quitter le champ"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Failed"
 msgstr "Échoué"
 
@@ -709,7 +709,7 @@ msgstr "son pod a disparu"
 msgid "its result cannot be used"
 msgstr "résultat inutilisable"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Judge"
 msgstr "Arbitrer"
 
@@ -729,7 +729,7 @@ msgstr "Raccourcis clavier"
 msgid "Known cost"
 msgstr "Coût connu"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Land"
 msgstr "Intégrer"
 
@@ -762,7 +762,7 @@ msgstr "Adresse du lien"
 msgid "List"
 msgstr "Liste"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Live check"
 msgstr "Vérifier en production"
 
@@ -827,7 +827,7 @@ msgstr "Plus"
 msgid "Move"
 msgstr "Parcourir"
 
-#: ../../apps/web/src/features/maps/map-canvas.tsx
+#: ../../apps/web/src/features/maps/map-box.tsx
 msgid "New"
 msgstr "Nouveau"
 
@@ -1021,7 +1021,7 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "ou"
 
-#: ../../apps/web/src/features/maps/map-canvas.tsx
+#: ../../apps/web/src/features/maps/map-box.tsx
 msgid "Outside"
 msgstr "Externe"
 
@@ -1043,7 +1043,7 @@ msgstr "Page introuvable"
 msgid "Part"
 msgstr "Partie"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Passed"
 msgstr "Réussi"
 
@@ -1059,8 +1059,8 @@ msgstr "Choisir"
 msgid "Pin"
 msgstr "Épingler"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
 #: ../../apps/web/src/features/issues/issue-state.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Plan"
 msgstr "Planifier"
 
@@ -1127,7 +1127,7 @@ msgstr "Rechargez la page pour ouvrir cette vue."
 msgid "Remove the link"
 msgstr "Retirer le lien"
 
-#: ../../apps/web/src/features/maps/map-canvas.tsx
+#: ../../apps/web/src/features/maps/map-box.tsx
 msgid "Removed"
 msgstr "Supprimé"
 
@@ -1162,7 +1162,7 @@ msgstr "La requête a échoué (HTTP {0})."
 msgid "Retry"
 msgstr "Réessayer"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Review"
 msgstr "Relire"
 
@@ -1326,7 +1326,7 @@ msgstr "Étape terminée"
 msgid "Step skipped"
 msgstr "Étape ignorée"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Stopped"
 msgstr "Arrêté"
 
@@ -1432,7 +1432,7 @@ msgstr "Afficher ou masquer la barre latérale"
 msgid "Try a different search or clear your filters."
 msgstr "Essayez une autre recherche ou effacez vos filtres."
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Try access"
 msgstr "Essayer les accès"
 
@@ -1440,7 +1440,7 @@ msgstr "Essayer les accès"
 msgid "Try again in a moment."
 msgstr "Réessayez dans un instant."
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Try checks"
 msgstr "Essayer les vérifications"
 
@@ -1522,11 +1522,11 @@ msgstr "Ce qui va changer sur la carte"
 msgid "Wide panel"
 msgstr "Panneau large"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Write checks"
 msgstr "Écrire les vérifications"
 
-#: ../../apps/web/src/features/issues/history/labels.ts
+#: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Wrong check"
 msgstr "Vérification erronée"
 

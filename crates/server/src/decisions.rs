@@ -2,6 +2,7 @@
 
 mod answers;
 mod details;
+mod needed;
 mod questions;
 mod service;
 mod store;
@@ -19,7 +20,8 @@ use uuid::Uuid;
 
 pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
-    details::{Needed, details},
+    details::details,
+    needed::Needed,
     service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
 };

@@ -13,7 +13,8 @@ import { useRef } from "react";
 import { catalog } from "../../commands/catalog";
 import { CommitValue } from "../../components/commit-value";
 import { drawMap } from "./drawing";
-import { BoxText, boxClass, MapCanvas } from "./map-canvas";
+import { BoxText, boxClass } from "./map-box";
+import { MapCanvas } from "./map-canvas";
 import { PartAside, PartSheet } from "./part-panel";
 
 const SCOPE = catalog.scope("map.part", {

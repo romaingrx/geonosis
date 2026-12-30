@@ -5,13 +5,15 @@ use api::{
     products as product_wire,
 };
 use kernel::{
-    gates::Unapproved,
     ids::{DecisionId, GoalId, IssueId, RunId},
     products::ProductName,
 };
 use sqlx::PgExecutor;
 
-use super::store::{self, AskedRow, SubjectColumn};
+use super::{
+    needed::Needed,
+    store::{self, AskedRow, SubjectColumn},
+};
 use crate::keys::Key as _;
 
 /// What people were asked about this issue, its runs and its goal, from old to new. Nobody
@@ -28,36 +30,6 @@ pub(crate) async fn details(
         .filter(|row| row.answer.is_some() || needed.includes(row))
         .map(Decision::try_from)
         .collect()
-}
-
-/// The answers that an issue can still use.
-pub(crate) enum Needed {
-    /// It is closed.
-    Nothing,
-    /// Help with a run, and a yes to each of these.
-    HelpAnd(Vec<Unapproved>),
-}
-
-impl Needed {
-    fn includes(&self, row: &AskedRow) -> bool {
-        let Self::HelpAnd(approvals) = self else {
-            return false;
-        };
-        let is_wanted = || {
-            approvals.iter().any(|wanted| {
-                SubjectColumn::from(wanted.approval) == row.subject
-                    && wanted.version.as_str() == row.version
-                    && wanted.owners.contains(&row.asked_id.into())
-            })
-        };
-        match row.subject {
-            SubjectColumn::Goal | SubjectColumn::MapChange | SubjectColumn::Merge => is_wanted(),
-            SubjectColumn::Access
-            | SubjectColumn::Question
-            | SubjectColumn::Pause
-            | SubjectColumn::Trust => true,
-        }
-    }
 }
 
 impl TryFrom<AskedRow> for Decision {

@@ -3,6 +3,7 @@
 use api::{products::ProductName as WireProduct, runs as wire};
 use kernel::{
     ids::IssueId,
+    issues::IssueState,
     products::ProductName,
     runs::{Outcome, Place, Run, Status},
 };
@@ -16,7 +17,7 @@ pub(crate) struct About<'a> {
     pub(crate) issue: IssueId,
     pub(crate) number: IssueNumber,
     pub(crate) product: &'a ProductName,
-    pub(crate) is_closed: bool,
+    pub(crate) state: IssueState,
 }
 
 /// In the order of `runs`.
@@ -38,7 +39,6 @@ pub(crate) async fn details(
 
 impl About<'_> {
     fn run(&self, run: &Run, words: Words) -> wire::Run {
-        let may_show = self.is_closed || !run.job.facts().is_secret;
         wire::Run {
             id: run.id.uuid(),
             product: WireProduct(self.product.as_str().to_owned()),
@@ -59,7 +59,9 @@ impl About<'_> {
             agent: None,
             model_answered: words.model_answered,
             cost_micro_usd: words.cost_micro_usd,
-            summary: words.summary.filter(|_| may_show),
+            summary: words
+                .summary
+                .filter(|_| self.state.shows_words_of(&run.job)),
             created_at: words.created_at,
         }
     }
