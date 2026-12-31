@@ -5,6 +5,7 @@
 
 mod api;
 mod combining;
+mod git;
 mod landing;
 mod marks;
 
@@ -24,6 +25,7 @@ use kernel::{
 use octocrab::Octocrab;
 
 pub use self::api::{GitHubError, Refusal};
+pub(crate) use self::git::GitService;
 use self::{api::Repository, marks::Mark};
 use crate::reconciler::{CodeHost, OutsideError};
 
@@ -31,7 +33,7 @@ use crate::reconciler::{CodeHost, OutsideError};
 const SILENCE: Duration = Duration::from_secs(10);
 
 /// The repos that core works in, each through the installation of the same GitHub App.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct GitHub {
     repositories: BTreeMap<Repo, Repository>,
 }

@@ -9,14 +9,17 @@ use axum::{
     middleware,
     routing::{get, post},
 };
-use kernel::{ids::RunId, runs::NotAccepted};
+use kernel::{
+    ids::RunId,
+    runs::{Moment, NotAccepted, Run},
+};
 use thiserror::Error;
-use tokio::sync::OwnedSemaphorePermit;
+use tokio::task::JoinError;
 use utoipa::OpenApi;
 
 use super::{HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError};
 use crate::{
-    http::{self, Failure, Json, UsualErrors},
+    http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
     moments,
     products::Product,
@@ -35,16 +38,42 @@ pub(crate) fn routes() -> Router<Pods> {
 }
 
 /// The run of the pod that asks. No path names a run, so a pod cannot ask for another one.
-struct Own {
+#[derive(Clone)]
+pub(crate) struct Own {
     run: RunId,
     product: Product,
     runs: Runs,
-    _open: OwnedSemaphorePermit,
+    open_requests: OpenRequests,
 }
 
 #[derive(Debug, Error)]
 #[error("core has no settings for the product of this run")]
 struct UnknownProduct;
+
+#[derive(Debug, Error)]
+pub(crate) enum NotOpen {
+    #[error(transparent)]
+    Busy(#[from] TooManyRequests),
+    #[error("a query broke off")]
+    Broken(#[from] JoinError),
+    #[error(transparent)]
+    Refused(#[from] HandInError),
+}
+
+impl Own {
+    /// The run, which must still be at work. Only the query counts as an open request, also when
+    /// the caller hangs up, because GitHub can keep the rest of a request waiting.
+    pub(crate) async fn open(&self, now: Moment) -> Result<Run, NotOpen> {
+        let permit = self.open_requests.admit(self.run)?;
+        let own = self.clone();
+        let query = async move {
+            let found = own.runs.open(&own.product, own.run, now).await;
+            drop(permit);
+            found
+        };
+        Ok(tokio::spawn(query).await??)
+    }
+}
 
 impl FromRequestParts<Pods> for Own {
     type Rejection = Failure;
@@ -52,14 +81,14 @@ impl FromRequestParts<Pods> for Own {
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
         let run = runs.asking()?;
-        let open = state.open_requests.admit(run)?;
+        let _permit = state.open_requests.admit(run)?;
         let name = runs.product(run).await?;
         let product = state.products.find(&name).cloned();
         Ok(Self {
             run,
             product: product.ok_or_else(|| Failure::new(ErrorCode::Internal, &UnknownProduct))?,
             runs,
-            _open: open,
+            open_requests: state.open_requests.clone(),
         })
     }
 }
@@ -79,6 +108,7 @@ impl FromRequestParts<Pods> for Own {
     ),
 )]
 async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
+    let _permit = own.open_requests.admit(own.run)?;
     let now = moments::now()?;
     let assignment = own.runs.assignment(&own.product, own.run, now).await?;
     Ok(Json(assignment))
@@ -101,6 +131,7 @@ async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
 )]
 async fn hand_in(own: Own, Json(handed_in): Json<HandIn>) -> Result<StatusCode, Failure> {
     let handed_in = HandedIn::parse(handed_in)?;
+    let _permit = own.open_requests.admit(own.run)?;
     let now = moments::now()?;
     own.runs
         .hand_in(&own.product, own.run, &handed_in, now)
@@ -144,6 +175,16 @@ impl HandInError {
 impl From<HandInError> for Failure {
     fn from(error: HandInError) -> Self {
         Self::new(error.code(), &error)
+    }
+}
+
+impl From<NotOpen> for Failure {
+    fn from(error: NotOpen) -> Self {
+        match error {
+            NotOpen::Busy(busy) => busy.into(),
+            NotOpen::Broken(_) => Self::new(ErrorCode::Internal, &error),
+            NotOpen::Refused(refused) => refused.into(),
+        }
     }
 }
 

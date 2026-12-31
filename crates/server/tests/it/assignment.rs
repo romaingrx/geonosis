@@ -435,8 +435,16 @@ async fn many_requests_of_one_run_leave_core_free_for_others(pool: PgPool) {
 #[sqlx::test]
 async fn a_run_that_hangs_up_leaves_core_free_for_others(pool: PgPool) {
     let (app, lock) = with_a_busy_run(&pool).await;
-    for _ in 0..many(&pool) {
-        let request = app.clone().oneshot(with_token(ask(), OF_CORE));
+    for path in [
+        WORK,
+        "/api/git/ada/poggle/info/refs?service=git-upload-pack",
+    ]
+    .into_iter()
+    .cycle()
+    .take(many(&pool))
+    {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        let request = app.clone().oneshot(with_token(request, OF_CORE));
         // Dropped before its answer, unless core refuses it.
         drop(timeout(Duration::from_millis(100), request).await);
     }

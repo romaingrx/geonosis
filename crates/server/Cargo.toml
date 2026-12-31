@@ -17,10 +17,12 @@ api.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 clap.workspace = true
+futures-util.workspace = true
 k8s-openapi.workspace = true
 kernel.workspace = true
 kube.workspace = true
 octocrab.workspace = true
+reqwest = { workspace = true, features = ["rustls", "stream"] }
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
