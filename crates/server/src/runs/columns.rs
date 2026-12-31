@@ -47,7 +47,7 @@ macro_rules! column {
 
 column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check, Judge,
     Review, Combine, Land, LiveCheck);
-column!(PurposeColumn, "purpose", Purpose: Change, Revert, Publish);
+column!(PurposeColumn, "purpose", Purpose: Change, Revert);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
 column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, Stopped);
@@ -324,7 +324,6 @@ impl Row {
             JobColumn::Combine => Job::Combine {
                 intent: match self.purpose()? {
                     Purpose::Change => Intent::Change,
-                    Purpose::Publish => Intent::Publish,
                     Purpose::Revert => Intent::Revert {
                         because: present(self.proof_id)?.into(),
                     },
@@ -346,7 +345,6 @@ impl Row {
         Ok(match present(self.purpose)? {
             PurposeColumn::Change => Purpose::Change,
             PurposeColumn::Revert => Purpose::Revert,
-            PurposeColumn::Publish => Purpose::Publish,
         })
     }
 }

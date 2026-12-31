@@ -203,25 +203,9 @@ impl GitHost {
         files: &[(&str, &[u8])],
     ) -> CommitHash {
         let folder = lock(&self.shared).root.join(repo.as_str());
-        let mut entries: BTreeMap<String, String> = BTreeMap::new();
-        for (path, content) in files {
-            let blob = git(&folder, &["hash-object", "-w", "--stdin"], content).unwrap();
-            entries.insert((*path).to_owned(), format!("100644,{}", line(blob)));
-        }
-        let tree = tree_of(&folder, None, &entries);
+        let tree = tree_of(&folder, files);
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
         parse(&commit_tree(&folder, &tree, &parents, message).unwrap())
-    }
-
-    /// The same commit, but this file can be run.
-    pub(crate) fn executable(&self, repo: &Repo, commit: &CommitHash, path: &str) -> CommitHash {
-        let folder = lock(&self.shared).root.join(repo.as_str());
-        let commit = commit.as_str();
-        let blob = self.git(repo, &["rev-parse", &format!("{commit}:{path}")]);
-        let file = BTreeMap::from([(path.to_owned(), format!("100755,{blob}"))]);
-        let tree = tree_of(&folder, Some(commit), &file);
-        let parent = self.git(repo, &["rev-parse", &format!("{commit}^")]);
-        parse(&commit_tree(&folder, &tree, &[&parent], "Program").unwrap())
     }
 
     pub(crate) fn set_main(&self, repo: &Repo, commit: &CommitHash) {
@@ -325,16 +309,15 @@ fn commit_tree(
     git(folder, &arguments, message.as_bytes()).map(line)
 }
 
-/// The entries of the base, with these files on top. Each has a mode and a blob.
-fn tree_of(folder: &Path, base: Option<&str>, files: &BTreeMap<String, String>) -> String {
+fn tree_of(folder: &Path, files: &[(&str, &[u8])]) -> String {
     let index = folder.join(format!("index-{}", Uuid::new_v4()));
-    let run = |arguments: &[&str]| line(git_with(folder, &index, arguments, b"").unwrap());
-    run(&["read-tree", base.unwrap_or("--empty")]);
-    for (path, blob) in files {
-        let entry = format!("{blob},{path}");
-        run(&["update-index", "--add", "--cacheinfo", &entry]);
+    for (path, content) in files {
+        let blob = line(git(folder, &["hash-object", "-w", "--stdin"], content).unwrap());
+        let entry = format!("100644,{blob},{path}");
+        let add = ["update-index", "--add", "--cacheinfo", &entry];
+        git_with(folder, &index, &add, b"").unwrap();
     }
-    let tree = run(&["write-tree"]);
+    let tree = line(git_with(folder, &index, &["write-tree"], b"").unwrap());
     drop(fs::remove_file(index));
     tree
 }
@@ -513,10 +496,6 @@ async fn repo_call(
         }
         ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
-        ("GET", "trees", hash) => tree_answer(&folder, hash),
-        ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
-        ("GET", "blobs", hash) => blob_answer(&folder, hash),
-        ("POST", "blobs", _) => create_blob(&folder, &body),
         ("POST", "merges", _) => return merge(&folder, &body),
         ("GET", "compare", range) => compare(&folder, range),
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
@@ -598,55 +577,6 @@ fn create_commit(folder: &Path, body: &Value) -> Answer {
         string(body, "message"),
     );
     commit_answer(folder, &made.map_err(|error| invalid(&error))?)
-}
-
-fn tree_answer(folder: &Path, hash: &str) -> Answer {
-    let list = line(git(folder, &["ls-tree", "-r", "-t", hash], b"").map_err(|_| missing())?);
-    let entry = |line: &str| {
-        let (kind, path) = line.split_once('\t').unwrap();
-        let mut words = kind.split(' ');
-        let mut word = || words.next().unwrap();
-        json!({"mode": word(), "type": word(), "sha": word(), "path": path})
-    };
-    let entries: Vec<_> = list.lines().map(entry).collect();
-    Ok(Json(
-        json!({"sha": hash, "tree": entries, "truncated": false}),
-    ))
-}
-
-fn create_tree(folder: &Path, body: &Value) -> Json<Value> {
-    let files = body["tree"].as_array().unwrap().iter();
-    let files = files
-        .map(|file| {
-            (
-                string(file, "path").to_owned(),
-                format!("{},{}", string(file, "mode"), string(file, "sha")),
-            )
-        })
-        .collect();
-    let tree = tree_of(folder, body["base_tree"].as_str(), &files);
-    Json(json!({"sha": tree}))
-}
-
-fn blob_answer(folder: &Path, hash: &str) -> Answer {
-    let content = git(folder, &["cat-file", "blob", hash], b"").map_err(|_| missing())?;
-    // GitHub breaks the text into lines.
-    let encoded = Base64::encode_string(&content);
-    let lines: Vec<_> = encoded
-        .as_bytes()
-        .chunks(60)
-        .map(String::from_utf8_lossy)
-        .collect();
-    Ok(Json(
-        json!({"content": lines.join("\n"), "encoding": "base64"}),
-    ))
-}
-
-fn create_blob(folder: &Path, body: &Value) -> Answer {
-    let encoded = string(body, "content").replace('\n', "");
-    let content = Base64::decode_vec(&encoded).map_err(|_| invalid("content is not base64"))?;
-    let hash = git(folder, &["hash-object", "-w", "--stdin"], &content).unwrap();
-    Ok(Json(json!({"sha": line(hash)})))
 }
 
 fn merge(folder: &Path, body: &Value) -> MaybeEmpty {

@@ -62,7 +62,7 @@ fn an_issue_goes_from_plan_to_closed() {
         .iter()
         .map(|landing| landing.purpose)
         .collect();
-    assert_eq!(landed, [Purpose::Change, Purpose::Publish]);
+    assert_eq!(landed, [Purpose::Change]);
     assert!(matches!(
         factory.asked[..],
         [Question::Approve(Unapproved {
@@ -196,17 +196,21 @@ fn a_failed_review_goes_back_while_the_check_still_runs() {
 #[test]
 fn nothing_goes_back_while_the_change_is_on_main() {
     let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
     factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    factory.surprises.push((is_check, Outcome::Failed));
+    let is_combine: fn(&Job) -> bool = |job| matches!(job, Job::Combine { .. });
+    factory.surprises.push((is_combine, Outcome::Failed));
     let step = factory.run_until(|step| is_help(step) || is_back(step));
-    let Step::Ask(Question::Help(Gap::Failed(check))) = step else {
+    let Step::Ask(Question::Help(Gap::Failed(revert))) = step else {
         panic!("{step:?}");
     };
     assert!(!can_be_dropped(&factory.issue));
 
-    factory.issue.retried.insert(check);
-    closed(&mut factory);
-    assert_eq!(factory.issue.attempt, 1);
+    factory.issue.retried.insert(revert);
+    factory.run_until(is_back);
+    assert!(can_be_dropped(&factory.issue));
 }
 
 #[test]
@@ -477,9 +481,7 @@ fn on_hold_only_live_checks_and_reverts_start() {
         },
         Job::Review { change },
         combine(Intent::Change),
-        combine(Intent::Publish),
         landing(Purpose::Change),
-        landing(Purpose::Publish),
     ] {
         assert_eq!(start(job), Step::Wait);
     }
@@ -777,13 +779,8 @@ fn a_combination_names_the_commits_that_it_needs() {
     assert_eq!(add, Some(Combination::Add(built.clone())));
 
     factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    let issue = &factory.issue;
-    let publish = issue.combination(Intent::Publish);
-    let checks = issue.hidden_checks().unwrap().clone();
-    assert_eq!(publish, Some(Combination::Publish(checks)));
-
     let because = RunId::new(1);
-    let take_out = issue.combination(Intent::Revert { because });
+    let take_out = factory.issue.combination(Intent::Revert { because });
     assert_eq!(take_out, Some(Combination::TakeOut(built)));
     let is_reverted = |step: &Step| matches!(step, Step::Back { .. });
     factory.run_until(is_reverted);

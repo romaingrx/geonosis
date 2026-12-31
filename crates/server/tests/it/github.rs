@@ -38,11 +38,7 @@ fn site() -> Repo {
     Repo::parse("ada/poggle-site").unwrap()
 }
 
-fn checks() -> Repo {
-    Repo::parse("ada/poggle-checks").unwrap()
-}
-
-/// Core with three repos on GitHub.
+/// Core with two repos on GitHub.
 struct GitHubTrial {
     host: GitHost,
     github: GitHub,
@@ -80,7 +76,7 @@ const fn run(id: RunId, job: Job) -> Run {
 impl GitHubTrial {
     /// Every repo starts with one commit.
     async fn new() -> Self {
-        let repos = [repo(), site(), checks()];
+        let repos = [repo(), site()];
         let host = GitHost::new(&repos.each_ref(), &KEY).await;
         for repo in &repos {
             let first = host.commit(repo, &[], "Start", START);
@@ -94,7 +90,7 @@ impl GitHubTrial {
 
     /// Core at work: it sends the run until it can be seen.
     async fn combine(&self, id: RunId, combination: &Combination, base: &Commits) -> Outcome {
-        let edits = combination.edits(&[repo(), site()], &checks(), base);
+        let edits = combination.edits(base);
         let job = Job::Combine {
             intent: Intent::Change,
             base: base.clone(),
@@ -302,79 +298,6 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
         landed.as_str()
     );
     assert_eq!(message, expected);
-}
-
-#[tokio::test]
-async fn publishing_copies_only_the_files_of_that_commit() {
-    let work = GitHubTrial::new().await;
-    let before = work.host.main(&checks());
-    let bytes: Vec<u8> = (0..=255).collect();
-    let written = work.host.commit(
-        &checks(),
-        &[&before],
-        "Check the folding",
-        &[
-            ("a", b"one\n"),
-            ("b", b"one\n"),
-            ("folds", b"true\n"),
-            (".github/raw", &bytes),
-        ],
-    );
-    let program = work.host.executable(&checks(), &written, "folds");
-    let base = work.host.mains(&[&repo(), &site()]);
-    let head = work.built(&Combination::Publish(program), &base).await;
-    let expected = files(&[
-        ("a", b"one\n"),
-        ("b", b"one\n"),
-        ("checks/folds", b"true\n"),
-        ("checks/.github/raw", &bytes),
-    ]);
-    assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
-    let list = ["ls-tree", head[&repo()].as_str(), "checks/folds"];
-    assert!(work.host.git(&repo(), &list).starts_with("100755"));
-    assert_eq!(head[&site()], base[&site()]);
-}
-
-#[tokio::test]
-async fn publishing_stops_at_a_merge_and_leaves_an_empty_commit_out() {
-    let work = GitHubTrial::new().await;
-    let host = &work.host;
-    let start = host.main(&checks());
-    let hidden: Files<'_> = &[("hidden", b"x\n")];
-    let mine = host.commit(&checks(), &[&start], "Mine", START);
-    let other = host.commit(&checks(), &[&start], "Hidden", hidden);
-    let merge = host.commit(&checks(), &[&mine, &other], "Merge", hidden);
-    let base = host.mains(&[&repo()]);
-    let publish = async |commit| {
-        let combination = Combination::Publish(commit);
-        work.combine(new_run(), &combination, &base).await
-    };
-    assert_eq!(publish(merge).await, Outcome::Failed);
-    assert_eq!(built(publish(mine).await), base);
-}
-
-#[tokio::test]
-async fn publishing_goes_on_after_a_lost_answer() {
-    let work = GitHubTrial::new().await;
-    let start = work.host.main(&checks());
-    let written: Files<'_> = &[("a", b"one\n"), ("folds", b"true\n")];
-    let commit = work.host.commit(&checks(), &[&start], "Check", written);
-    let combination = Combination::Publish(commit);
-    let base = work.host.mains(&[&repo()]);
-    let expected = files(&[
-        ("a", b"one\n"),
-        ("b", b"one\n"),
-        ("checks/folds", b"true\n"),
-    ]);
-    for lost in 1..100 {
-        work.host.set(Trouble::After(lost));
-        let head = work.built(&combination, &base).await;
-        assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
-        if work.host.calls() < lost {
-            return;
-        }
-    }
-    panic!("the work never ended before the lost call");
 }
 
 #[tokio::test]

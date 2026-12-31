@@ -64,4 +64,12 @@ docker exec "$name" ip route add 169.254.169.254 via "$outside"
 
 address=$(docker port "$name" 6443/tcp)
 docker exec "$name" kubectl config view --raw | sed "s/127.0.0.1:6443/$address/" >"$files/kubeconfig"
-GEONOSIS_TEST_K3S="$name" GEONOSIS_TEST_KUBECONFIG="$files/kubeconfig" "$@"
+GEONOSIS_TEST_K3S="$name" GEONOSIS_TEST_KUBECONFIG="$files/kubeconfig" "$@" || {
+  status=$?
+  # A test that hangs is killed, and says nothing about its pods.
+  docker exec "$name" kubectl describe nodes,pods --all-namespaces >&2 || true
+  docker exec "$name" kubectl logs --namespace runs --selector geonosis/run --prefix --ignore-errors --tail=-1 \
+    | sed 's/: ey.*/: a token/' >&2 || true
+  docker logs --tail 100 "$name" >&2 || true
+  exit "$status"
+}

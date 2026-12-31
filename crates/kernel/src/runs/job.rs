@@ -69,8 +69,6 @@ pub enum Purpose {
     Change,
     /// Takes the change out again.
     Revert,
-    /// Makes the hidden checks visible, once the change is known to work.
-    Publish,
 }
 
 /// A purpose, with the run that is the reason for a revert.
@@ -81,7 +79,6 @@ pub enum Intent {
         /// The run that failed.
         because: RunId,
     },
-    Publish,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -125,7 +122,6 @@ impl Intent {
         match self {
             Self::Change => Purpose::Change,
             Self::Revert { .. } => Purpose::Revert,
-            Self::Publish => Purpose::Publish,
         }
     }
 }

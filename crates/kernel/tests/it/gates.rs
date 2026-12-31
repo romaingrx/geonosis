@@ -5,7 +5,7 @@ use kernel::{
     gates::{Approval, Gap, Unapproved, gaps},
     ids::{IssueId, PersonId},
     issues::{Issue, IssueState},
-    runs::{Cause, Intent, Job, Outcome, Output, Purpose, Status},
+    runs::{Cause, Job, Outcome, Output, Status},
 };
 
 use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version};
@@ -146,23 +146,6 @@ fn prove_compares_the_map_in_the_code_with_the_approved_one() {
 #[test]
 fn ship_needs_each_part_of_the_way_out() {
     assert_needed(IssueState::Ship, |job| *job == Job::LiveCheck);
-
-    let unpublished = gaps_after(IssueState::Ship, |factory| {
-        forget(
-            &mut factory.issue,
-            |job| matches!(job, Job::Land(landing) if landing.purpose == Purpose::Publish),
-        );
-    });
-    assert!(
-        matches!(
-            *unpublished,
-            [Gap::Missing(Job::Combine {
-                intent: Intent::Publish,
-                ..
-            })]
-        ),
-        "{unpublished:?}"
-    );
 
     let unapproved = gaps_after(IssueState::Ship, |factory| {
         forget(&mut factory.issue, |job| {

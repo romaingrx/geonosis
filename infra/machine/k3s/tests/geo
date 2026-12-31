@@ -13,7 +13,7 @@ done
 # Another pod tries to reach this one.
 listen &
 for port in 4001 4003; do
-  until nc "$(hostname -i)" "$port" </dev/null; do sleep 0.1; done
+  until nc -w 1 "$(hostname -i)" "$port" </dev/null; do sleep 0.1; done
 done
 echo ready
 wait

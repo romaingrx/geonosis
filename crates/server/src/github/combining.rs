@@ -62,14 +62,6 @@ pub(super) async fn combine(
                 let message = revert_message(&repository.commit(head).await?, head);
                 apply_difference(repository, run, (head, from), &message, onto).await?
             }
-            Some(Edit::CopyFiles {
-                source,
-                commit,
-                folder,
-            }) => {
-                let source = github.repository(source)?;
-                copy_commit(source, commit, repository, folder, onto).await?
-            }
             None => Combined::Commit(onto.clone()),
         };
         match combined {
@@ -112,33 +104,4 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
         reverted.subject(),
         hash.as_str()
     )
-}
-
-async fn copy_commit(
-    source: &Repository,
-    commit: &CommitHash,
-    repository: &Repository,
-    folder: &str,
-    onto: &CommitHash,
-) -> Result<Combined, GitHubError> {
-    let copied = source.commit(commit).await?;
-    let mut files = source.files(&copied.tree).await?;
-    match copied.parents.as_slice() {
-        [] => {}
-        [parent] => {
-            let before = source.files(&source.commit(parent).await?.tree).await?;
-            files.retain(|file| !before.contains(file));
-        }
-        [_, _, ..] => return Ok(Combined::Impossible),
-    }
-    if files.is_empty() {
-        return Ok(Combined::Commit(onto.clone()));
-    }
-    let files = source.copy_files(files, repository, folder).await?;
-    let tree = repository.commit(onto).await?.tree;
-    let tree = repository.create_tree(&tree, &files).await?;
-    let made = repository
-        .create_commit(&copied.message, &tree, &[onto])
-        .await?;
-    Ok(Combined::Commit(made))
 }

@@ -160,7 +160,7 @@ create type job as enum (
     'plan', 'write_checks', 'try_checks', 'build', 'check', 'judge',
     'review', 'combine', 'land', 'live_check'
 );
-create type purpose as enum ('change', 'revert', 'publish');
+create type purpose as enum ('change', 'revert');
 create type place as enum ('pod', 'local', 'core');
 create type run_status as enum ('asked', 'started', 'ended');
 create type outcome as enum ('passed', 'failed', 'wrong_check', 'broken', 'stopped');

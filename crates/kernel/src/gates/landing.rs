@@ -31,7 +31,7 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
     let change = combined(issue, intent, base, main)?;
     let proof = match intent {
         Intent::Revert { because } => because,
-        Intent::Change | Intent::Publish => checked(issue, &change)?,
+        Intent::Change => checked(issue, &change)?,
     };
     // Never missing: `base` names every repo of the issue, and a run is accepted only with
     // a head for each repo of its base.
@@ -67,7 +67,7 @@ fn combined(issue: &Issue, intent: Intent, base: Commits, main: &Main) -> Eviden
 fn next_repo(issue: &Issue, purpose: Purpose) -> Option<&Repo> {
     let is_open = |repo: &&Repo| !issue.is_landed(purpose, repo);
     match purpose {
-        Purpose::Change | Purpose::Publish => issue.repos.iter().find(is_open),
+        Purpose::Change => issue.repos.iter().find(is_open),
         Purpose::Revert => issue
             .repos
             .iter()

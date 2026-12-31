@@ -60,8 +60,7 @@
             "kind": {
               "Enum": [
                 "change",
-                "revert",
-                "publish"
+                "revert"
               ]
             }
           }

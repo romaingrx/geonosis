@@ -87,7 +87,7 @@ async fn land(pool: &PgPool, landing: &Landing) -> sqlx::Result<Uuid> {
 async fn a_landing_without_its_main_head_or_proof_is_refused(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     let proof = check_run(&pool, id).await;
-    for purpose in ["change", "revert", "publish"] {
+    for purpose in ["change", "revert"] {
         let whole = || Landing {
             issue: id,
             purpose,
