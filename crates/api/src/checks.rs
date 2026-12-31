@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Where the pod with the product answers. The network of the pods spells it again.
+/// Also spelled in `infra/machine/k3s`.
 pub const PRODUCT_PORT: u16 = 4003;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]

@@ -224,7 +224,7 @@ impl Cluster {
         self.all().logs(pod, &LogParams::default()).await.unwrap()
     }
 
-    /// Starts this command outside the namespace of the runs, where no policy holds.
+    /// Outside the namespace of the runs, where no policy holds.
     async fn start_elsewhere(&self, command: &str, more: Value) -> (Api<Pod>, String) {
         let mut spec = json!({
             "restartPolicy": "Never",
@@ -270,7 +270,6 @@ async fn printed_until_ready(pods: &Api<Pod>, pod: &str) -> String {
     }
 }
 
-/// The address of a pod that proved to itself that it answers there.
 async fn listening_address(pods: &Api<Pod>, pod: &str) -> IpAddr {
     printed_until_ready(pods, pod).await;
     let status = pods.get(pod).await.unwrap().status.unwrap();
@@ -730,7 +729,7 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
     assert_eq!(answered(&without), open);
 }
 
-/// Tries again until exactly these answer, because a policy starts a moment after its pod.
+/// A policy starts a moment after its pod.
 fn probe_until(addresses: &BTreeSet<String>, open: &BTreeSet<String>) -> String {
     let probe = probe(addresses);
     let open: Vec<&str> = open.iter().map(String::as_str).collect();

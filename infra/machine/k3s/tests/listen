@@ -1,5 +1,5 @@
 #!/bin/sh
-# Answers on the ports of the page for people, core, the gateway and the product, until it is stopped.
+# The ports of the page for people, core, the gateway and the product.
 for port in 4000 4001 4002 4003; do
   nc -lk -p "$port" -e true &
 done

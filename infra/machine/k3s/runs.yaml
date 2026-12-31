@@ -26,7 +26,6 @@ items:
       name: run
       namespace: runs
     automountServiceAccountToken: false
-  # Until the policies start, a pod reaches what pods.nft leaves open.
   - apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:
@@ -35,7 +34,6 @@ items:
     spec:
       podSelector: {}
       policyTypes: [Ingress]
-  # The product answers the hidden checks, and calls nobody.
   - apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:

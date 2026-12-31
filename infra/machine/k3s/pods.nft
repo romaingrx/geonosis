@@ -1,7 +1,5 @@
-# The wall around the pods of runs. Only two ports of this machine are open to them, core
-# and the gateway, and one port of another pod, the product. The policies in runs.yaml say
-# which pods may use that one. Load this before k3s starts: a policy starts a moment after
-# its pod.
+# What a pod of a run reaches: core, the gateway and the product. The policies in runs.yaml
+# say which pods reach the product. Load this before k3s, because they start after their pod.
 define product_port = 4003
 
 table inet pods
@@ -13,7 +11,7 @@ table inet pods {
     iifname != "cni0" accept
     fib daddr type local tcp dport { 4001, 4002 } accept
     fib daddr oifname "cni0" tcp dport $product_port accept
-    # Answers only. A pod could also open a connection from this port.
+    # Only answers, because a pod could also open a connection from this port.
     fib daddr oifname "cni0" tcp sport $product_port tcp flags & (syn | ack) != syn accept
     drop
   }
@@ -26,7 +24,6 @@ table bridge pods {
   chain between {
     type filter hook forward priority filter; policy accept;
     meta ibrname != "cni0" accept
-    # Without it, no pod finds another one.
     ether type arp accept
     tcp dport $product_port accept
     tcp sport $product_port tcp flags & (syn | ack) != syn accept
