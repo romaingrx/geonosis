@@ -1,0 +1,649 @@
+//! Core as the git remote of a pod, with the real git on both sides of it.
+
+use std::{
+    fs, io, iter,
+    path::PathBuf,
+    process::Stdio,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use axum::{
+    Router,
+    body::{Body, Bytes, to_bytes},
+    http::{Request, StatusCode, header::AUTHORIZATION},
+};
+use futures_util::{StreamExt as _, future, stream};
+use kernel::{
+    commits::CommitHash,
+    ids::RunId,
+    repos::{Commits, Repo},
+    runs::Job,
+    steps::Step,
+};
+use server::{github::GitHub, products::Products};
+use sqlx::{PgPool, types::Uuid};
+use tokio::{
+    io::AsyncWriteExt as _, net::TcpListener, process::Command, sync::oneshot, time::sleep,
+};
+use tower::ServiceExt as _;
+
+use crate::{
+    git_host::{GitHost, TOKEN, Trouble},
+    github::KEY,
+    tokens::{Known, OF_CORE, OF_THE_GATEWAY},
+    work::{Work, repo},
+};
+
+const NONE: &str = "0000000000000000000000000000000000000000";
+const REPORT: &str = "report-status side-band-64k";
+
+struct Pod {
+    host: GitHost,
+    work: Work,
+    run: RunId,
+    base: CommitHash,
+    /// On main, but newer than the start of the run.
+    newer: CommitHash,
+    app: Router,
+    address: String,
+    folder: PathBuf,
+}
+
+impl Drop for Pod {
+    fn drop(&mut self) {
+        drop(fs::remove_dir_all(&self.folder));
+    }
+}
+
+fn checks() -> Repo {
+    Repo::parse("ada/poggle-checks").unwrap()
+}
+
+fn branch_of(run: RunId) -> String {
+    format!("refs/heads/runs/{}", Uuid::from_u128(run.get()))
+}
+
+fn packet(text: &str) -> String {
+    format!("{:04x}{text}", text.len().saturating_add(4))
+}
+
+/// Asks core without git, for what git itself never sends.
+async fn ask(app: Router, token: &str, path: &str, body: Option<Body>) -> (StatusCode, String) {
+    let path = format!("/api/git/{path}");
+    let request = match body {
+        Some(_) => Request::post(path),
+        None => Request::get(path),
+    };
+    let request = request
+        .header(AUTHORIZATION, format!("Bearer {token}"))
+        .body(body.unwrap_or_default())
+        .unwrap();
+    let Ok(response) = app.oneshot(request).await;
+    let status = response.status();
+    let answer = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    (status, String::from_utf8_lossy(&answer).into_owned())
+}
+
+impl Pod {
+    async fn new(pool: PgPool) -> Self {
+        let host = GitHost::new(&[&repo(), &checks()], &KEY).await;
+        let base = host.commit(&repo(), &[], "Start", &[("a", b"one\n")]);
+        let newer = host.commit(&repo(), &[&base], "Newer", &[("a", b"two\n")]);
+        let secret = host.commit(&checks(), &[], "Checks", &[("check", b"hidden\n")]);
+        host.set_main(&repo(), &newer);
+        host.set_main(&checks(), &secret);
+        for name in ["refs/geonosis/run/landing", "refs/heads/runs/another"] {
+            host.git(&repo(), &["update-ref", name, newer.as_str()]);
+        }
+
+        let mut work = Work::new(pool).await;
+        work.main = Commits::from([(repo(), base.clone())]);
+        let run = work
+            .until_running(|job| matches!(job, Job::Build { .. }))
+            .await;
+
+        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks()].into()).await;
+        let app = server::pods_app(
+            work.pool.clone(),
+            Arc::new(Known::of(run)),
+            Products::from_iter([work.product.clone()]),
+            github.unwrap(),
+        );
+        host.set(Trouble::None);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}/api/git", listener.local_addr().unwrap());
+        let served = app.clone();
+        tokio::spawn(async move { axum::serve(listener, served).await.unwrap() });
+
+        let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Uuid::new_v4().to_string());
+        fs::create_dir(&folder).unwrap();
+        let pod = Self {
+            host,
+            work,
+            run,
+            base,
+            newer,
+            app,
+            address,
+            folder,
+        };
+        pod.git(&["init", "--quiet"]).await.unwrap();
+        pod
+    }
+
+    fn remote(&self, repo: &Repo) -> String {
+        format!("{}/{}", self.address, repo.as_str())
+    }
+
+    fn branch(&self) -> String {
+        branch_of(self.run)
+    }
+
+    async fn git_with(&self, token: &str, arguments: &[&str]) -> Result<String, String> {
+        let output = Command::new("git")
+            .arg("-c")
+            .arg(format!("http.extraHeader=Authorization: Bearer {token}"))
+            .args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .current_dir(&self.folder)
+            .env("LC_ALL", "C")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .output()
+            .await
+            .unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap().trim_end().to_owned();
+        if output.status.success() {
+            Ok(text(output.stdout))
+        } else {
+            Err(text(output.stderr))
+        }
+    }
+
+    async fn git(&self, arguments: &[&str]) -> Result<String, String> {
+        self.git_with(OF_CORE, arguments).await
+    }
+
+    async fn fetch(&self, repo: &Repo, commit: &CommitHash) -> Result<String, String> {
+        let remote = self.remote(repo);
+        self.git(&["fetch", "--quiet", "--no-tags", &remote, commit.as_str()])
+            .await
+    }
+
+    /// Fetches the start and commits a file of this many random bytes on top.
+    async fn build(&self, bytes: usize) -> CommitHash {
+        self.fetch(&repo(), &self.base).await.unwrap();
+        self.git(&["checkout", "--quiet", "--detach", self.base.as_str()])
+            .await
+            .unwrap();
+        let random: Vec<u8> = iter::repeat_with(|| Uuid::new_v4().into_bytes())
+            .flatten()
+            .take(bytes)
+            .collect();
+        fs::write(self.folder.join("built"), random).unwrap();
+        self.git(&["add", "."]).await.unwrap();
+        self.git(&["commit", "--quiet", "--message", "Built"])
+            .await
+            .unwrap();
+        CommitHash::parse(&self.git(&["rev-parse", "HEAD"]).await.unwrap()).unwrap()
+    }
+
+    async fn push(&self, what: &[&str]) -> Result<String, String> {
+        let remote = self.remote(&repo());
+        self.git(&[&["push", "--quiet", &remote], what].concat())
+            .await
+    }
+
+    async fn push_own(&self, commit: &CommitHash) -> Result<String, String> {
+        self.push(&[&format!("{}:{}", commit.as_str(), self.branch())])
+            .await
+    }
+
+    fn refs(&self) -> String {
+        self.host.git(&repo(), &["for-each-ref"])
+    }
+
+    fn pushed(&self) -> String {
+        self.host.git(&repo(), &["rev-parse", &self.branch()])
+    }
+
+    async fn pack(&self, commit: &CommitHash) -> Vec<u8> {
+        let mut child = Command::new("git")
+            .args(["pack-objects", "--quiet", "--stdout", "--revs"])
+            .current_dir(&self.folder)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let wanted = format!("{}\n^{}\n", commit.as_str(), self.base.as_str());
+        let mut input = child.stdin.take().unwrap();
+        input.write_all(wanted.as_bytes()).await.unwrap();
+        drop(input);
+        child.wait_with_output().await.unwrap().stdout
+    }
+
+    async fn ask(&self, token: &str, path: &str, body: Option<Body>) -> (StatusCode, String) {
+        ask(self.app.clone(), token, path, body).await
+    }
+
+    async fn refuses_all(&self, token: &str, status: StatusCode) {
+        for (path, body) in [
+            ("info/refs?service=git-upload-pack", None),
+            ("info/refs?service=git-receive-pack", None),
+            ("git-upload-pack", Some(Body::empty())),
+            ("git-receive-pack", Some(Body::empty())),
+        ] {
+            let (answer, _) = self.ask(token, &format!("ada/poggle/{path}"), body).await;
+            assert_eq!(answer, status, "{path}");
+        }
+    }
+
+    async fn set_limit(&self, seconds: u64) {
+        sqlx::query("update run set expires_at = to_timestamp($1::bigint) where job = 'build'")
+            .bind(i64::try_from(seconds).unwrap())
+            .execute(&self.work.pool)
+            .await
+            .unwrap();
+    }
+
+    async fn send_push(&self, body: Body) -> (StatusCode, String) {
+        self.ask(OF_CORE, "ada/poggle/git-receive-pack", Some(body))
+            .await
+    }
+}
+
+#[sqlx::test]
+async fn a_build_fetches_the_commit_that_it_starts_from(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    pod.fetch(&repo(), &pod.base).await.unwrap();
+    let file = format!("{}:a", pod.base.as_str());
+    assert_eq!(pod.git(&["show", &file]).await.unwrap(), "one");
+}
+
+#[sqlx::test]
+async fn no_other_commit_arrives(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+    let remote = pod.remote(&repo());
+    for name in ["main", "runs/another", "refs/geonosis/run/landing"] {
+        let fetched = pod.git(&["fetch", "--quiet", &remote, name]).await;
+        fetched.unwrap_err();
+    }
+    let secret = pod.host.main(&checks());
+    let refused = pod.fetch(&checks(), &secret).await.unwrap_err();
+    assert!(refused.contains("error: 403"), "{refused}");
+    for commit in [&pod.newer, &secret] {
+        pod.git(&["cat-file", "-e", commit.as_str()])
+            .await
+            .unwrap_err();
+    }
+
+    // Also when git is not asked, and the pod wants more than one.
+    let wants = [&pod.base, &pod.newer].map(|one| packet(&format!("want {}\n", one.as_str())));
+    let body = format!("{}0001{}0000", packet("command=fetch\n"), wants.concat());
+    pod.host.set(Trouble::None);
+    let path = "ada/poggle/git-upload-pack";
+    let (status, _) = pod.ask(OF_CORE, path, Some(body.into())).await;
+    assert_eq!(status, StatusCode::OK);
+    let [question] = pod.host.git_calls().try_into().unwrap();
+    let question = String::from_utf8(question).unwrap();
+    assert!(question.contains(pod.base.as_str()), "{question}");
+    assert!(!question.contains(pod.newer.as_str()), "{question}");
+}
+
+#[sqlx::test]
+async fn a_pod_learns_no_other_ref_and_no_token(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    pod.push_own(&built).await.unwrap();
+    // It starts with the name of the branch of this run.
+    let longer = format!("{}-longer", pod.branch());
+    pod.host
+        .git(&repo(), &["update-ref", &longer, pod.newer.as_str()]);
+
+    let pack = pod.pack(&built).await;
+    let command = format!(
+        "{} {} refs/heads/main\0{REPORT}",
+        built.as_str(),
+        built.as_str()
+    );
+    let push = [packet(&command).as_bytes(), b"0000", &pack].concat();
+    let mut answers = Vec::new();
+    for trouble in [
+        Trouble::None,
+        Trouble::Git(StatusCode::FORBIDDEN),
+        Trouble::Git(StatusCode::BAD_GATEWAY),
+        Trouble::Hidden,
+    ] {
+        pod.host.set(trouble);
+        for repo in ["ada/poggle", "ada/poggle-checks", "ada/unknown"] {
+            for (path, body) in [
+                ("info/refs?service=git-upload-pack", None),
+                ("info/refs?service=git-receive-pack", None),
+                ("info/refs", None),
+                ("git-upload-pack", Some(Body::from("0000"))),
+                ("git-receive-pack", Some(Body::from(push.clone()))),
+            ] {
+                let (_, answer) = pod.ask(OF_CORE, &format!("{repo}/{path}"), body).await;
+                answers.push(answer);
+            }
+        }
+    }
+    let answers = answers.concat();
+    assert!(answers.contains(&pod.branch()), "{answers}");
+    assert!(answers.contains(built.as_str()), "{answers}");
+    let secret = pod.host.main(&checks());
+    for hidden in [
+        "refs/geonosis",
+        "runs/another",
+        "-longer",
+        pod.newer.as_str(),
+        secret.as_str(),
+        TOKEN,
+    ] {
+        assert!(!answers.contains(hidden), "{hidden} in {answers}");
+    }
+}
+
+#[sqlx::test]
+async fn a_build_pushes_to_its_own_branch(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    pod.push_own(&built).await.unwrap();
+    assert_eq!(pod.pushed(), built.as_str());
+    let before = pod.refs();
+    pod.push_own(&built).await.unwrap();
+    assert_eq!(pod.refs(), before);
+
+    pod.git(&["commit", "--quiet", "--allow-empty", "--message", "More"])
+        .await
+        .unwrap();
+    pod.push(&[&format!("HEAD:{}", pod.branch())])
+        .await
+        .unwrap();
+    assert_eq!(pod.pushed(), pod.git(&["rev-parse", "HEAD"]).await.unwrap());
+}
+
+#[sqlx::test]
+async fn a_push_leaves_out_what_the_start_holds(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    pod.host.set(Trouble::None);
+    pod.push_own(&built).await.unwrap();
+    let sent = pod.host.git_calls().concat();
+    let start = sent.windows(4).position(|four| four == b"PACK").unwrap();
+    // After the word and the version comes the number of objects.
+    let count = sent.get(start.saturating_add(8)..start.saturating_add(12));
+    assert_eq!(count.unwrap(), [0, 0, 0, 3], "a commit, a tree and a file");
+}
+
+#[sqlx::test]
+async fn core_writes_the_command_of_a_push_itself(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    let command = format!(
+        "{NONE} {} {}\0{REPORT} push-options",
+        built.as_str(),
+        pod.branch()
+    );
+    let push = [
+        packet(&command).as_bytes(),
+        b"0000",
+        &pod.pack(&built).await,
+    ]
+    .concat();
+    pod.host.set(Trouble::None);
+    let (status, answer) = pod.send_push(push.into()).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(pod.pushed(), built.as_str());
+    let sent = pod.host.git_calls().concat();
+    assert!(!String::from_utf8_lossy(&sent).contains("push-options"));
+}
+
+#[sqlx::test]
+async fn a_push_to_anything_else_does_not_reach_github(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    let (before, own) = (pod.refs(), pod.branch());
+    pod.host.set(Trouble::None);
+    for other in [
+        "refs/heads/main",
+        "refs/geonosis/run/landing",
+        "refs/heads/runs/another",
+        "refs/tags/v1",
+        &format!("{own}-longer"),
+    ] {
+        let to = format!("{}:{other}", built.as_str());
+        let refused = pod.push(&["--force", &to]).await.unwrap_err();
+        assert!(
+            refused.contains("(core refuses: a run can only push"),
+            "{refused}"
+        );
+        let both = [&*format!("{}:{own}", built.as_str()), &to];
+        pod.push(&both).await.unwrap_err();
+    }
+
+    let pack = pod.pack(&built).await;
+    let (new, main) = (built.as_str(), "refs/heads/main");
+    let first = packet(&format!("{NONE} {new} {own}\0{REPORT}"));
+    for start in [
+        packet(&format!("{new} {NONE} {own}\0{REPORT}")),
+        packet(&format!("{NONE} {new} {own} {main}\0{REPORT}")),
+        packet(&format!(
+            "{NONE} {new} {own}\n{NONE} {new} {main}\0{REPORT}"
+        )),
+        [&*first, &packet(&format!("{NONE} {new} {main}"))].concat(),
+        [&packet(&format!("shallow {new}")), &*first].concat(),
+        format!("ffff{first}"),
+        "\u{1f}\u{8b}".to_owned(),
+        String::new(),
+    ] {
+        let body = [start.as_bytes(), b"0000", &pack].concat();
+        let (status, answer) = pod.send_push(body.into()).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(answer.contains("a run can only push"), "{start}: {answer}");
+    }
+    // The right branch in a repo that is not of this run.
+    let body = [first.as_bytes(), b"0000", &pack].concat();
+    let path = "ada/poggle-checks/git-receive-pack";
+    let (status, _) = pod.ask(OF_CORE, path, Some(body.into())).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(pod.refs(), before);
+    assert_eq!(pod.host.git_calls(), [[0_u8; 0]; 0]);
+}
+
+#[sqlx::test]
+async fn only_a_run_at_work_reaches_its_code(pool: PgPool) {
+    let mut pod = Pod::new(pool).await;
+    pod.host.set(Trouble::None);
+    pod.refuses_all("wrong", StatusCode::UNAUTHORIZED).await;
+    pod.refuses_all(OF_THE_GATEWAY, StatusCode::UNAUTHORIZED)
+        .await;
+
+    pod.set_limit(1).await;
+    pod.refuses_all(OF_CORE, StatusCode::CONFLICT).await;
+
+    pod.set_limit(pod.work.now.0.saturating_add(600)).await;
+    pod.fetch(&repo(), &pod.base).await.unwrap();
+    pod.host.set(Trouble::None);
+    pod.work.seen.remove(&pod.run);
+    pod.work
+        .run_until(|step| matches!(step, Step::End(..)))
+        .await;
+    pod.refuses_all(OF_CORE, StatusCode::CONFLICT).await;
+    assert_eq!(pod.host.calls(), 0);
+}
+
+/// Sends the start of a push, lets the run end, and then sends the rest.
+async fn assert_stopped(pool: PgPool, held_back: usize) {
+    let mut pod = Pod::new(pool).await;
+    let built = pod.build(3000).await;
+    let before = pod.refs();
+    let command = format!("{NONE} {} {}\0{REPORT}", built.as_str(), pod.branch());
+    let push = [
+        packet(&command).as_bytes(),
+        b"0000",
+        &pod.pack(&built).await,
+    ]
+    .concat();
+    let (start, last) = push.split_at(push.len().saturating_sub(held_back));
+    let first = Ok::<_, io::Error>(start.to_vec());
+    // A pack ends by itself, so more can follow it.
+    let rest = [last.to_vec(), b"more".to_vec()]
+        .into_iter()
+        .take(held_back);
+    let (ended, wait) = oneshot::channel::<()>();
+    let later = stream::once(async {
+        wait.await.unwrap();
+        stream::iter(rest)
+    });
+    let parts = stream::iter([first]).chain(later.flatten().map(Ok));
+    let path = "ada/poggle/git-receive-pack";
+    let body = Some(Body::from_stream(parts));
+    let pushing = tokio::spawn(ask(pod.app.clone(), OF_CORE, path, body));
+    sleep(Duration::from_millis(1100)).await;
+    pod.work.seen.remove(&pod.run);
+    pod.work
+        .run_until(|step| matches!(step, Step::End(..)))
+        .await;
+    ended.send(()).unwrap();
+    let (status, answer) = pushing.await.unwrap();
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert_eq!(pod.refs(), before);
+}
+
+#[sqlx::test]
+async fn a_push_stops_when_its_run_ends(pool: PgPool) {
+    assert_stopped(pool, 5).await;
+}
+
+#[sqlx::test]
+async fn a_whole_push_stops_when_its_run_ends_first(pool: PgPool) {
+    assert_stopped(pool, 0).await;
+}
+
+#[sqlx::test]
+async fn git_shows_why_github_refuses_a_push(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    // Larger than what git sends before it looks at an answer.
+    let built = pod.build(3_000_000).await;
+    pod.host.set(Trouble::Git(StatusCode::FORBIDDEN));
+    let refused = pod.push_own(&built).await.unwrap_err();
+    assert!(
+        refused.contains("(core refuses: GitHub answered 403"),
+        "{refused}"
+    );
+
+    pod.host.set(Trouble::Hidden);
+    let unknown = pod.push_own(&built).await.unwrap_err();
+    assert!(
+        unknown.contains("core refuses: GitHub answered 404"),
+        "{unknown}"
+    );
+
+    pod.host.set(Trouble::Git(StatusCode::BAD_GATEWAY));
+    let down = pod.push_own(&built).await.unwrap_err();
+    assert!(down.contains("error: 500"), "{down}");
+    pod.host.set(Trouble::RateLimit);
+    let busy = pod.push_own(&built).await.unwrap_err();
+    assert!(busy.contains("error: 500"), "{busy}");
+    pod.host.set(Trouble::None);
+    pod.push_own(&built).await.unwrap();
+    assert_eq!(pod.pushed(), built.as_str());
+}
+
+#[sqlx::test]
+async fn a_push_can_arrive_slowly(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let built = pod.build(10).await;
+    let command = format!("{NONE} {} {}\0{REPORT}", built.as_str(), pod.branch());
+    let push = [
+        packet(&command).as_bytes(),
+        b"0000",
+        &pod.pack(&built).await,
+    ]
+    .concat();
+    let size = push.len().div_ceil(12);
+    let parts: Vec<_> = push.chunks(size).map(Bytes::copy_from_slice).collect();
+    // Longer than any other request may take.
+    let body = stream::iter(parts).then(async |part| {
+        sleep(Duration::from_secs(1)).await;
+        Ok::<_, io::Error>(part)
+    });
+    let (status, answer) = pod.send_push(Body::from_stream(body)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(pod.pushed(), built.as_str());
+}
+
+const PART: usize = 1024 * 1024;
+
+/// A push of this many MiB, and how many of them core took.
+fn large(pod: &Pod, parts: usize) -> (Body, Arc<AtomicUsize>) {
+    let new = pod.newer.as_str();
+    let command = format!("{NONE} {new} {}\0{REPORT}", pod.branch());
+    let start = Bytes::from([&packet(&command), "0000PACK"].concat());
+    let taken = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&taken);
+    let part = Bytes::from(vec![0; PART]);
+    let rest = iter::repeat_n(part, parts).inspect(move |_| {
+        count.fetch_add(1, Ordering::Relaxed);
+    });
+    let body = stream::iter(iter::once(start).chain(rest).map(Ok::<_, io::Error>));
+    (Body::from_stream(body), taken)
+}
+
+#[sqlx::test]
+async fn core_never_holds_a_whole_push(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    pod.host.set(Trouble::Stuck);
+    let (body, taken) = large(&pod, 400);
+    tokio::select! {
+        _ = pod.send_push(body) => {}
+        () = sleep(Duration::from_secs(2)) => {}
+    }
+    let taken = taken.load(Ordering::Relaxed);
+    assert!((1..32).contains(&taken), "core took {taken} MiB");
+}
+
+#[sqlx::test]
+async fn a_push_works_after_github_kept_others_waiting(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    // Too much for the buffers in between, so core cannot see that git gave up.
+    let commit = pod.build(12_000_000).await;
+    let what = format!("{}:{}", commit.as_str(), pod.branch());
+    pod.host.set(Trouble::Stuck);
+    let remote = pod.remote(&repo());
+    let impatient = ["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=1"];
+    let push = [&impatient[..], &["push", "--quiet", &remote, &what]].concat();
+    let given_up = future::join_all([pod.git(&push), pod.git(&push), pod.git(&push)]).await;
+    assert!(given_up.iter().all(Result::is_err), "{given_up:?}");
+    pod.host.set(Trouble::None);
+    pod.push_own(&commit).await.unwrap();
+    assert_eq!(pod.pushed(), commit.as_str());
+}
+
+#[sqlx::test]
+async fn a_push_that_is_too_large_gets_the_reason(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let before = pod.refs();
+    let (body, taken) = large(&pod, 501);
+    let (status, answer) = pod.send_push(body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        answer.contains("can have 524288000 bytes at most"),
+        "{answer}"
+    );
+    assert_eq!(
+        taken.load(Ordering::Relaxed),
+        501,
+        "git sends everything first"
+    );
+    assert_eq!(pod.refs(), before);
+}

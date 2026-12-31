@@ -18,7 +18,7 @@ use axum::{
     extract::{Request, State},
     http::{
         HeaderMap, StatusCode,
-        header::{AUTHORIZATION, CONTENT_LENGTH},
+        header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE},
     },
     response::{IntoResponse as _, Response},
 };
@@ -46,6 +46,7 @@ struct Core {
 struct Said {
     assignment: Assignment,
     outage: usize,
+    refusal: Option<String>,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
 }
@@ -82,6 +83,7 @@ impl World {
             said: Mutex::new(Said {
                 assignment: build_from(&base),
                 outage: 0,
+                refusal: None,
                 calls: Vec::new(),
                 handed_in: Vec::new(),
             }),
@@ -113,6 +115,10 @@ impl World {
 
     pub(crate) fn go_silent_for(&self, calls: usize) {
         self.core.said.lock().unwrap().outage = calls;
+    }
+
+    pub(crate) fn refuse_push(&self, reason: &str) {
+        self.core.said.lock().unwrap().refusal = Some(reason.to_owned());
     }
 
     pub(crate) fn path(&self, name: &str) -> PathBuf {
@@ -200,6 +206,13 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         _ => {
             let query = parts.uri.query().unwrap_or_default();
             let method = parts.method.as_str();
+            let refusal = core.said.lock().unwrap().refusal.clone();
+            if let Some(reason) = refusal.filter(|_| query.ends_with("git-receive-pack")) {
+                let line = format!("ERR {reason}");
+                let line = format!("{:04x}{line}0000", line.len().saturating_add(4));
+                let kind = "application/x-git-receive-pack-advertisement";
+                return ([(CONTENT_TYPE, kind)], line).into_response();
+            }
             git(&core.repos, (method, &path, query), &parts.headers, &body).await
         }
     }

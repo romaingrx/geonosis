@@ -22,6 +22,15 @@ pub const TOKEN_FILE: &str = "GEONOSIS_TOKEN_FILE";
 pub const GATEWAY: &str = "GEONOSIS_GATEWAY";
 pub const GATEWAY_TOKEN_FILE: &str = "GEONOSIS_GATEWAY_TOKEN_FILE";
 
+/// The branch of a run, the only one that its pod can push to.
+#[must_use]
+pub fn branch(run: Uuid) -> String {
+    format!("runs/{run}")
+}
+
+/// Starts each reason that core gives git, when the same call would be refused again.
+pub const REFUSED: &str = "core refuses: ";
+
 /// One attempt at one step, done by a pod, a person's own machine or core.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]

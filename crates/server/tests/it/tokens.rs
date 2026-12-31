@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use axum::Router;
 use kernel::ids::RunId;
 use server::{
+    github::GitHub,
     products::Products,
     reconciler::OutsideError,
     tokens::{Audience, Tokens},
@@ -52,5 +53,5 @@ pub(crate) fn pods_app(pool: PgPool) -> Router {
 }
 
 pub(crate) fn pods_app_with(pool: PgPool, known: Known, products: Products) -> Router {
-    server::pods_app(pool, Arc::new(known), products)
+    server::pods_app(pool, Arc::new(known), products, GitHub::default())
 }

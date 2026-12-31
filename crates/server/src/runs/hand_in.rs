@@ -3,7 +3,7 @@ use kernel::{
     authorization::{Action, Denied, Resource},
     ids::RunId,
     products::ProductName,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place},
+    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Run},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -73,6 +73,17 @@ impl Runs {
             .await
             .map_err(|error| error.or_hidden(HandInError::NotFound))?;
         Ok((change, locked))
+    }
+
+    pub(super) async fn open(
+        &self,
+        product: &Product,
+        run: RunId,
+        now: Moment,
+    ) -> Result<Run, HandInError> {
+        let (_, locked) = self.lock(&product.name, run).await?;
+        self.check_open(&locked, now)?;
+        Ok(locked.run)
     }
 
     /// Whether the run is still at work for this caller.

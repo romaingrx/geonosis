@@ -8,7 +8,9 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    decisions, gateway, goals,
+    decisions, gateway, git,
+    github::GitHub,
+    goals,
     http::{self, OpenRequests},
     issues,
     products::Products,
@@ -50,12 +52,20 @@ pub fn people_app(pool: PgPool, person: PersonId) -> Router {
 
 /// The API for the pods of runs. What is made for people does not exist here, so a
 /// pod cannot approve anything.
-pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>, products: Products) -> Router {
-    nest(pod_subjects()).with_state(Pods {
+pub fn pods_app(
+    pool: PgPool,
+    tokens: Arc<dyn Tokens>,
+    products: Products,
+    github: GitHub,
+) -> Router {
+    // git has no place in the contract, and limits of its own.
+    let git = Router::new().nest(PREFIX, git::routes());
+    nest(pod_subjects()).merge(git).with_state(Pods {
         pool,
         tokens,
         products,
         open_requests: OpenRequests::default(),
+        github,
     })
 }
 

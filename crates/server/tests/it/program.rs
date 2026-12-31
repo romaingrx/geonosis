@@ -1,8 +1,11 @@
 //! Starts the real program, because only it has settings, signals and an exit code.
 
-use std::{fs, net::SocketAddr, path::Path};
+use std::{fs, net::SocketAddr, path::Path, process::Stdio};
 
-use sqlx::{ConnectOptions as _, PgPool};
+use axum::{Json, Router, http::StatusCode, routing::post};
+use kernel::{ids::RunId, repos::Repo, runs::Job};
+use serde_json::json;
+use sqlx::{ConnectOptions as _, PgPool, types::Uuid};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
@@ -11,8 +14,11 @@ use tokio::{
 };
 
 use crate::{
+    git_host::{GitHost, TOKEN, Trouble},
+    github::KEY,
     limits::{run_lock, until_a_query_waits},
     settings::{Folder, PRODUCT},
+    work::Work,
 };
 
 /// Of a cluster that nobody asks anything.
@@ -146,6 +152,74 @@ async fn the_key_stays_out_of_the_error(pool: PgPool) {
         "{unread}"
     );
     assert!(!unread.contains(words), "{unread}");
+}
+
+/// Says about every token that it belongs to the pod of this run.
+async fn cluster_with(run: RunId) -> String {
+    let user = json!({
+        "username": "system:serviceaccount:runs:run",
+        "extra": {"authentication.kubernetes.io/pod-name": [
+            format!("run-{}-work", Uuid::from_u128(run.get()))
+        ]},
+    });
+    let review = json!({
+        "apiVersion": "authentication.k8s.io/v1",
+        "kind": "TokenReview",
+        "metadata": {},
+        "spec": {},
+        "status": {"authenticated": true, "audiences": ["core"], "user": user},
+    });
+    let path = "/apis/authentication.k8s.io/v1/tokenreviews";
+    let app = Router::new().route(path, post(async || Json(review)));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    address
+}
+
+#[sqlx::test]
+async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
+    let database = pool.connect_options().to_url_lossy();
+    let mut work = Work::new(pool).await;
+    let is_build = |job: &Job| matches!(job, Job::Build { .. });
+    let run = work.until_running(is_build).await;
+
+    let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"];
+    let repos = repos.map(|repo| Repo::parse(repo).unwrap());
+    let host = GitHost::new(&repos.each_ref(), &KEY).await;
+    host.set(Trouble::Git(StatusCode::BAD_GATEWAY));
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let key = products.0.join("key.pem");
+    fs::write(&key, &*KEY).unwrap();
+    let kubeconfig = products.0.join("kubeconfig.yaml");
+    let cluster = cluster_with(run).await;
+    let text = fs::read_to_string(KUBECONFIG).unwrap();
+    fs::write(&kubeconfig, text.replace("https://127.0.0.1:1", &cluster)).unwrap();
+
+    let pods = free_address().await;
+    let mut child = with_core(database.as_str(), &products, &key)
+        .env("GEONOSIS_PODS_LISTEN", pods.to_string())
+        .env("GEONOSIS_KUBECONFIG", kubeconfig)
+        .env("GEONOSIS_GITHUB_API", &host.address)
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    while !accepts(pods).await {
+        assert_eq!(child.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(5)).await;
+    }
+    let mut stream = TcpStream::connect(pods).await.unwrap();
+    let request = "POST /api/git/ada/poggle/git-upload-pack HTTP/1.1\r\nhost: geonosis\r\n\
+        authorization: Bearer of-core\r\nconnection: close\r\ncontent-length: 0\r\n\r\n";
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 500"), "{answer}");
+    child.start_kill().unwrap();
+    let output = child.wait_with_output().await.unwrap();
+    let log = String::from_utf8(output.stderr).unwrap();
+    assert!(log.contains("GitHub answered 502"), "{log}");
+    assert!(!log.contains(TOKEN), "{log}");
 }
 
 #[sqlx::test]
