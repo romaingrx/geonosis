@@ -51,7 +51,7 @@ impl Issues {
         };
         let goal = loaded.goal.as_ref().map(|goal| goal.id);
         let needed = loaded.needed()?;
-        let decisions = decisions::details(&mut *db, loaded.issue.id, goal, &needed).await?;
+        let decisions = decisions::details(&mut db, reader, &loaded.about(), goal, &needed).await?;
         let runs = runs::details(&mut *db, &loaded.runs, &loaded.about()).await?;
 
         Ok(ChangeDetails {

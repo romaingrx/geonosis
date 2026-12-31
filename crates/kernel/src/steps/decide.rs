@@ -1,10 +1,10 @@
 use alloc::vec::Vec;
 
 use crate::{
-    gates::{Approval, Gap, Unapproved, done, gaps, is_refused},
+    gates::{Approval, Gap, Unapproved, gaps, is_refused},
     ids::RunId,
-    issues::{Builder, Issue, IssueState},
-    runs::{Intent, Job, Outcome, Status},
+    issues::{Builder, Fault, Issue, IssueState},
+    runs::{Intent, Job, Outcome, Run, Status},
     steps::{
         Blame, Question, Step, World,
         tend::{give_away, stop_open_run, tend},
@@ -34,6 +34,9 @@ pub fn next_step(issue: &Issue, world: &World) -> Step {
             .find_map(|gap| close_while_held(issue, gap))
             .unwrap_or(Step::Wait);
     }
+    if let Some(check) = issue.failed_check() {
+        return after_failed_check(issue, check, world);
+    }
     if gaps.is_empty() {
         return Step::Advance(next);
     }
@@ -50,11 +53,27 @@ pub fn next_step(issue: &Issue, world: &World) -> Step {
         }
     });
     match over {
-        Some((to, blame)) => {
-            stop_open_run(&issue.runs, world).unwrap_or_else(|| back_or_help(issue, to, blame))
-        }
+        Some((to, blame)) => give_up_attempt(issue, to, blame, world),
         None => steps.into_iter().next().unwrap_or(Step::Wait),
     }
+}
+
+fn after_failed_check(issue: &Issue, check: RunId, world: &World) -> Step {
+    match issue.faults.get(&check) {
+        // A landing that the code host knows can still succeed, and then no answer counts.
+        None if issue.runs.iter().any(is_open_landing) => Step::Wait,
+        None => Step::Ask(Question::WhoWasWrong(check)),
+        Some(Fault::Change) => give_up_attempt(issue, IssueState::Build, Blame::Build, world),
+        Some(Fault::Checks) => give_up_attempt(issue, IssueState::Plan, Blame::Nobody, world),
+    }
+}
+
+const fn is_open_landing(run: &Run) -> bool {
+    run.is_open() && matches!(run.job, Job::Land(_))
+}
+
+fn give_up_attempt(issue: &Issue, to: IssueState, blame: Blame, world: &World) -> Step {
+    stop_open_run(&issue.runs, world).unwrap_or_else(|| back_or_help(issue, to, blame))
 }
 
 /// Only work that takes a broken change out goes on.
@@ -110,11 +129,8 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         // To go back would forget what is on main.
         _ if issue.has_landed() => Some(Step::Ask(Question::Help(Gap::Failed(id)))),
         _ if wrong_check => Some(back(IssueState::Plan, Blame::Nobody)),
-        Job::Check { .. } => match done(issue, &Job::Judge { check: id }) {
-            Ok(_) => Some(back(IssueState::Build, Blame::Build)),
-            Err(Gap::Failed(_)) => Some(back(IssueState::Plan, Blame::Nobody)),
-            Err(gap) => close(issue, gap),
-        },
+        // `next_step` asks about it before it looks at the gaps.
+        Job::Check { .. } => None,
         Job::Build { .. } | Job::Review { .. } | Job::LiveCheck => {
             Some(back(IssueState::Build, Blame::Build))
         }
@@ -126,7 +142,6 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         Job::TryChecks { .. } => Some(back(IssueState::Plan, Blame::Nobody)),
         Job::Plan
         | Job::WriteChecks { .. }
-        | Job::Judge { .. }
         | Job::Combine {
             intent: Intent::Revert { .. },
             ..

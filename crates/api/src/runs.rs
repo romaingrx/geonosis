@@ -78,7 +78,6 @@ pub enum Job {
     TryChecks,
     Build,
     Check,
-    Judge,
     Review,
     Combine,
     Land,

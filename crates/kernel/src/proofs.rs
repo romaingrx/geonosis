@@ -164,7 +164,6 @@ const fn touches_commits(job: &Job) -> bool {
         Job::Plan
         | Job::WriteChecks { .. }
         | Job::TryChecks { .. }
-        | Job::Judge { .. }
         | Job::Review { .. }
         | Job::Land(_)
         | Job::LiveCheck => false,

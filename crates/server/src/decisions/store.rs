@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
-use api::decisions::Topic;
+use api::{decisions::Topic, runs::RunResult};
 use kernel::{
     approvals::Version,
     gates::Approval,
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
+    issues::IssueState,
     products::ProductName,
     reasons::Reason,
 };
@@ -25,8 +26,19 @@ pub(super) enum SubjectColumn {
     Merge,
     Access,
     Question,
+    FailedCheck,
     Pause,
     Trust,
+}
+
+impl SubjectColumn {
+    /// The owner is asked to go on right after a hidden check failed too often. That question
+    /// names no run.
+    pub(super) fn shows_reason(self, run: Option<KeyColumn>, state: IssueState) -> bool {
+        let is_about_checks =
+            self == Self::FailedCheck || (self == Self::Question && run.is_none());
+        state.shows_hidden_checks() || !is_about_checks
+    }
 }
 
 impl From<Approval> for SubjectColumn {
@@ -47,6 +59,7 @@ impl From<SubjectColumn> for Topic {
             SubjectColumn::Merge => Self::Merge,
             SubjectColumn::Access => Self::Access,
             SubjectColumn::Question => Self::Question,
+            SubjectColumn::FailedCheck => Self::FailedCheck,
             SubjectColumn::Pause => Self::Pause,
             SubjectColumn::Trust => Self::Trust,
         }
@@ -56,7 +69,8 @@ impl From<SubjectColumn> for Topic {
 /// What somebody read, and what they said.
 pub(crate) struct Words {
     pub(crate) question: String,
-    pub(crate) answer: Option<(Choice, String)>,
+    /// The reason is None while nobody may read it.
+    pub(crate) answer: Option<(Choice, Option<String>)>,
 }
 
 /// One question about an issue or its goal, and what somebody said.
@@ -76,6 +90,8 @@ pub(super) struct AskedRow {
     pub(super) goal: Option<i32>,
     pub(super) issue: Option<i32>,
     pub(super) run: Option<KeyColumn>,
+    pub(super) report: Option<Json<RunResult>>,
+    pub(super) summary: Option<String>,
     pub(super) version: String,
     pub(super) question: String,
     pub(super) options: Json<Vec<Choice>>,
@@ -126,7 +142,8 @@ pub(super) async fn asked(
         AskedRow,
         r#"select decision.id as "id: KeyColumn", decision.product as "product: ProductColumn",
             subject as "subject: SubjectColumn", goal.number as "goal?",
-            issue.number as "issue?", run_id as "run: KeyColumn", version, question,
+            issue.number as "issue?", run_id as "run: KeyColumn",
+            run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
             options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
             answer as "answer: Choice", reason, answerer.login as "answered_by?", answered_at
         from decision
@@ -134,6 +151,7 @@ pub(super) async fn asked(
         left join person answerer on answerer.id = answered_by
         left join goal on goal.id = decision.goal_id
         left join issue on issue.id = decision.issue_id
+        left join run on run.id = run_id
         where decision.issue_id = $1
             or run_id in (select id from run where issue_id = $1)
             or (subject = 'goal' and decision.goal_id = $2)
@@ -150,9 +168,11 @@ pub(super) async fn asked(
 pub(crate) async fn of_issue(
     db: impl PgExecutor<'_>,
     issue: IssueId,
+    state: IssueState,
 ) -> sqlx::Result<BTreeMap<DecisionId, Words>> {
     let rows = sqlx::query!(
-        r#"select decision.id as "id: KeyColumn", question, answer as "answer: Choice", reason
+        r#"select id as "id: KeyColumn", subject as "subject: SubjectColumn",
+            run_id as "run: KeyColumn", question, answer as "answer: Choice", reason
         from decision
         where issue_id = $1 or run_id in (select id from run where issue_id = $1)"#,
         issue.uuid(),
@@ -162,9 +182,11 @@ pub(crate) async fn of_issue(
     Ok(rows
         .into_iter()
         .map(|row| {
+            let shows_reason = row.subject.shows_reason(row.run, state);
+            let answer = row.answer.zip(row.reason);
             let words = Words {
                 question: row.question,
-                answer: row.answer.zip(row.reason),
+                answer: answer.map(|(choice, reason)| (choice, shows_reason.then_some(reason))),
             };
             (row.id.into(), words)
         })
@@ -317,7 +339,7 @@ pub(super) async fn answer(
     Ok(answered.rows_affected() == 1)
 }
 
-/// The open questions for help that `from` was asked now go to `to`.
+/// The open questions about runs that `from` was asked now go to `to`.
 pub(super) async fn reassign(
     db: impl PgExecutor<'_>,
     issue: IssueId,
@@ -326,7 +348,8 @@ pub(super) async fn reassign(
 ) -> sqlx::Result<Vec<DecisionId>> {
     let ids = sqlx::query_scalar!(
         r#"update decision set asked_id = $3
-        where issue_id = $1 and asked_id = $2 and subject = 'question' and answer is null
+        where issue_id = $1 and asked_id = $2 and answer is null
+            and subject in ('question', 'failed_check')
         returning id as "id: KeyColumn""#,
         issue.uuid(),
         from.uuid(),

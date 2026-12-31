@@ -78,6 +78,7 @@ pub(crate) async fn lock(
         paused: decisions::is_paused(&mut *db, &product.name).await?,
         undecided: answers.undecided,
         retried: answers.retried,
+        faults: answers.faults,
         runs: runs::of_issue(db, id).await?,
     };
     Ok(Some(Saved {

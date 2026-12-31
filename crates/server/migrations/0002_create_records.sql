@@ -157,7 +157,7 @@ create table issue_blocker (
 );
 
 create type job as enum (
-    'plan', 'write_checks', 'try_checks', 'build', 'check', 'judge',
+    'plan', 'write_checks', 'try_checks', 'build', 'check',
     'review', 'combine', 'land', 'live_check'
 );
 create type purpose as enum ('change', 'revert');
@@ -259,8 +259,8 @@ create table run (
     -- See `Job::can_end_with` in the kernel.
     constraint the_outcome_fits_the_job check (
         case outcome
-            when 'failed' then job not in ('judge', 'land')
-            when 'wrong_check' then job in ('check', 'judge')
+            when 'failed' then job <> 'land'
+            when 'wrong_check' then job = 'check'
             else true
         end
     ),
@@ -293,14 +293,16 @@ create trigger a_result_is_final before update or delete on run
 create trigger results_are_final before truncate on run
     for each statement execute function refuse_change();
 
-create type decision_subject as enum ('goal', 'map_change', 'merge', 'access', 'question', 'pause', 'trust');
+create type decision_subject as enum (
+    'goal', 'map_change', 'merge', 'access', 'question', 'failed_check', 'pause', 'trust'
+);
 
 create table decision (
     id uuid primary key default uuidv7(),
     product text not null check (product <> ''),
     goal_id uuid,
     issue_id uuid,
-    -- The run that a question is about. An answer lets its job try again.
+    -- The run that a question is about.
     run_id uuid,
     subject decision_subject not null,
     -- Names exactly what the answer covers, such as a commit. A later version needs a new answer.
@@ -333,7 +335,7 @@ create table decision (
     ),
     -- Only a question can be decided without a person. Who pauses a product asks themself.
     constraint an_approval_asks_a_person check (subject = 'question' or asked_id is not null),
-    constraint only_a_person_lets_a_run_try_again check (
+    constraint only_a_person_answers_about_a_run check (
         run_id is null or answered_by_kind is null or answered_by_kind = 'person'
     ),
     constraint an_approval_names_its_object check (
@@ -342,11 +344,12 @@ create table decision (
             when 'map_change' then issue_id is not null
             when 'merge' then issue_id is not null
             when 'access' then run_id is not null
+            when 'failed_check' then num_nonnulls(issue_id, run_id) = 2
             else true
         end
     ),
     constraint an_approval_is_yes_or_no check (
-        subject = 'question' or answer is null or answer in ('yes', 'no')
+        subject in ('question', 'failed_check') or answer is null or answer in ('yes', 'no')
     ),
     constraint nobody_waits_unasked check (asked_id is not null or answer is not null)
 );

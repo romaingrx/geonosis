@@ -1,8 +1,7 @@
 use crate::{
     approvals::{Answer, Version},
-    gates::done,
     ids::RunId,
-    issues::Issue,
+    issues::{Fault, Issue},
     runs::{Intent, Job, Outcome, Output, Status},
 };
 
@@ -50,9 +49,7 @@ impl Issue {
             .find_map(|run| match &run.job {
                 Job::Build { .. } => Some(Setback::Build(run.id)),
                 Job::Review { .. } => Some(Setback::Review(run.id)),
-                // It only counts when the judge agrees.
-                Job::Check { .. } => done(&before, &Job::Judge { check: run.id })
-                    .is_ok()
+                Job::Check { .. } => (before.faults.get(&run.id) == Some(&Fault::Change))
                     .then_some(Setback::HiddenChecks),
                 Job::Combine {
                     intent: Intent::Change,
@@ -65,7 +62,6 @@ impl Issue {
                 | Job::Plan
                 | Job::WriteChecks { .. }
                 | Job::TryChecks { .. }
-                | Job::Judge { .. }
                 | Job::Land(_)
                 | Job::LiveCheck => None,
             })

@@ -7,6 +7,7 @@ import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../../components/fact-list";
+import { useReasonText } from "../use-reason-text";
 import { useOptionLabel } from "./use-option-label";
 
 export function AnsweredDecisions({
@@ -38,6 +39,7 @@ function AnsweredDecision({
 	answer: { option, reason, by, at },
 }: AnsweredDecisionProps) {
 	const optionLabel = useOptionLabel();
+	const reasonText = useReasonText();
 	return (
 		<FactRow
 			mark={
@@ -46,7 +48,7 @@ function AnsweredDecision({
 					decorative
 				/>
 			}
-			detail={`${optionLabel(option)}: ${reason}`}
+			detail={`${optionLabel(option)}: ${reasonText(reason)}`}
 			meta={
 				<>
 					{answererName(by)}, <Time date={at} format="compact" />

@@ -40,17 +40,17 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         goals::Horizon,
         runs as wire,
     };
-    let run_job = names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Judge,
+    let run_job = names!(Job: Plan, WriteChecks, TryChecks, Build, Check,
         Review, Combine, Land, LiveCheck);
     let api_job = {
         use wire::Job;
-        names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Judge, Review,
+        names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Review,
             Combine, Land, LiveCheck)
     };
     assert_eq!(run_job, api_job);
     assert_eq!(
-        names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
-        names!(Topic: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+        names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
+        names!(Topic: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
     );
     for (name, expected) in [
         ("job", run_job),
@@ -72,7 +72,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ("role", names!(Role: Member, Admin)),
         (
             "decision_subject",
-            names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+            names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
         ),
     ] {
         let sql = format!("select unnest(enum_range(null::{name}))::text");

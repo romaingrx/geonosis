@@ -117,7 +117,6 @@ async fn prompt(
         Job::WriteChecks { .. }
         | Job::TryChecks { .. }
         | Job::Check { .. }
-        | Job::Judge { .. }
         | Job::Review { .. }
         | Job::Combine { .. }
         | Job::Land(_)

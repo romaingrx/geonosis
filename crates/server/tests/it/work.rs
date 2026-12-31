@@ -84,6 +84,16 @@ pub(crate) fn goal_text() -> GoalText {
     }
 }
 
+pub(crate) fn failed_checks() -> RunResult {
+    RunResult::Checked {
+        results: vec![CheckResult {
+            name: "SECRET name".to_owned(),
+            verdict: Verdict::Failed,
+        }],
+        map: Vec::new(),
+    }
+}
+
 pub(crate) fn handed_in(result: RunResult) -> HandIn {
     HandIn {
         result,
@@ -339,6 +349,15 @@ impl Work {
             .collect()
     }
 
+    pub(crate) async fn answer(&self, option: &str, why: &str) {
+        let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
+        for (id, mut answer) in self.open_decisions().await {
+            answer.choice = Choice::new(option);
+            answer.reason = reason(why);
+            decisions.answer(id, &answer).await.unwrap();
+        }
+    }
+
     pub(crate) async fn say_yes(&self) {
         let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
         for (id, answer) in self.open_decisions().await {
@@ -414,11 +433,9 @@ impl Work {
                 }],
                 map: Vec::new(),
             },
-            Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::Combine { .. }
-            | Job::Land(_)
-            | Job::LiveCheck => RunResult::Passed,
+            Job::Review { .. } | Job::Combine { .. } | Job::Land(_) | Job::LiveCheck => {
+                RunResult::Passed
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ export type {
 	Covered,
 	Answerer,
 	Decision,
+	FailedChecks,
 	Issue,
 	IssueChange,
 	IssueEvent,

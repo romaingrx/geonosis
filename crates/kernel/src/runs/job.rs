@@ -33,10 +33,6 @@ pub enum Job {
         change: Change,
         checks: CommitHash,
     },
-    /// Decides who was wrong when a check failed. It passes when the check was right.
-    Judge {
-        check: RunId,
-    },
     Review {
         change: Change,
     },
@@ -133,7 +129,6 @@ impl Job {
         let (role, pods, can_be_stopped, minutes): (_, &[Pod], _, _) = match self {
             Self::Plan => (Some(Role::Planner), &[Pod::Work], true, 60),
             Self::WriteChecks { .. } => (Some(Role::Checker), &[Pod::Checks], true, 120),
-            Self::Judge { .. } => (Some(Role::Checker), &[Pod::Checks], true, 30),
             Self::Build { .. } => (Some(Role::Builder), &[Pod::Work], true, 240),
             Self::Review { .. } => (Some(Role::Reviewer), &[Pod::Work], true, 60),
             Self::TryChecks { .. } | Self::Check { .. } => {
@@ -174,7 +169,6 @@ impl Job {
             | Self::TryChecks { .. }
             | Self::Build { .. }
             | Self::Check { .. }
-            | Self::Judge { .. }
             | Self::Review { .. } => false,
         }
     }
@@ -184,20 +178,18 @@ impl Job {
             Outcome::Broken(_) => true,
             // Only core stops work that is not wanted any more, and it asks nobody.
             Outcome::Stopped => false,
-            // A judge says who was wrong, and the code host lands a change or refuses it.
-            Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
-            Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
+            // The code host lands a change or refuses it.
+            Outcome::Failed => !matches!(self, Self::Land(_)),
+            Outcome::WrongCheck => matches!(self, Self::Check { .. }),
             Outcome::Passed(output) => self.can_leave(output),
         }
     }
 
     fn can_leave(&self, output: &Output) -> bool {
         match self {
-            Self::Plan
-            | Self::TryChecks { .. }
-            | Self::Judge { .. }
-            | Self::Review { .. }
-            | Self::LiveCheck => *output == Output::Nothing,
+            Self::Plan | Self::TryChecks { .. } | Self::Review { .. } | Self::LiveCheck => {
+                *output == Output::Nothing
+            }
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
             Self::Build { base } | Self::Combine { base, .. } => {
                 matches!(output, Output::Built(head) if head.keys().eq(base.keys()))

@@ -101,7 +101,6 @@ impl CodeHost for GitHub {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => None,
         })

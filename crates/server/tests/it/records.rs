@@ -116,6 +116,14 @@ async fn a_landing_without_its_main_head_or_proof_is_refused(pool: PgPool) {
             rule(land(&pool, &whole()).await),
             "one_landing_for_each_repo"
         );
+        let failed = sqlx::query_scalar(
+            "update run set status = 'ended', outcome = 'failed', ended_at = now() where id = $1
+            returning id",
+        )
+        .bind(saved)
+        .fetch_one(&pool)
+        .await;
+        assert_eq!(rule(failed), "the_outcome_fits_the_job");
         sqlx::query("delete from run where id = $1")
             .bind(saved)
             .execute(&pool)
@@ -285,10 +293,6 @@ const REFUSED: [(&str, &str); 53] = [
     ),
     (
         "the_outcome_fits_the_job",
-        "update run set status = 'ended', outcome = 'failed', ended_at = now(), job = 'judge'",
-    ),
-    (
-        "the_outcome_fits_the_job",
         "update run set status = 'ended', outcome = 'wrong_check', ended_at = now(), job = 'review'",
     ),
     (
@@ -326,6 +330,10 @@ const REFUSED: [(&str, &str); 53] = [
     ),
     (
         "an_approval_names_its_object",
+        "update decision set subject = 'failed_check'",
+    ),
+    (
+        "an_approval_names_its_object",
         "update decision set subject = 'merge'",
     ),
     (
@@ -335,7 +343,7 @@ const REFUSED: [(&str, &str); 53] = [
             answered_by_kind = 'person', answered_at = now()",
     ),
     (
-        "only_a_person_lets_a_run_try_again",
+        "only_a_person_answers_about_a_run",
         "update decision set asked_id = null, run_id = (select id from run), answer = 'a',
             reason = 'b', answered_by = (select id from app limit 1),
             answered_by_kind = 'app', answered_at = now()",

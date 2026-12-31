@@ -1,6 +1,6 @@
 use api::{
     changes::ChangeDetails,
-    decisions::{Decision, DecisionState, DecisionSubject},
+    decisions::{Decision, DecisionState, DecisionSubject, FailedChecks},
     errors::ErrorCode,
 };
 use axum::http::StatusCode;
@@ -9,7 +9,7 @@ use kernel::{
     approvals::Version,
     issues::IssueState,
     runs::{Job, Outcome},
-    steps::Step,
+    steps::{Blame, Step},
 };
 use serde_json::{Value, json};
 use server::{
@@ -19,8 +19,8 @@ use server::{
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
-    client::{answer, get, member},
-    work::{REPO, Work, commit, reason, service},
+    client::{answer, get, get_as, member},
+    work::{REPO, Work, commit, failed_checks, reason, service},
 };
 
 fn new(version: &Version, choice: &str) -> NewAnswer {
@@ -176,4 +176,91 @@ async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     assert_eq!(new.len(), 1);
     assert_eq!(new[0].subject, read.subject);
     assert_ne!(new[0].version, read.version);
+}
+
+#[sqlx::test]
+async fn what_is_said_about_a_failed_check_stays_hidden_while_the_issue_is_open(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work
+        .until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    work.hand_in(Caller::Run(run), run, failed_checks())
+        .await
+        .unwrap();
+    work.until_asked().await;
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    let subject = |found| DecisionSubject::FailedCheck {
+        issue: work.issue.get(),
+        run: Uuid::from_u128(run.get()),
+        found,
+    };
+    let found = FailedChecks {
+        names: vec!["SECRET name".to_owned()],
+        summary: Some("Done".to_owned()),
+    };
+    let question = open(&work).await.remove(0);
+    assert_eq!(question.subject, subject(Some(found)));
+    let bob = member(&pool, "bob").await;
+    let change_page = format!("/api/issues/{}/change", work.issue);
+    let (_, change): (_, ChangeDetails) = get_as(&pool, bob, &change_page).await;
+    assert_eq!(change.decisions.last().unwrap().subject, subject(None));
+
+    work.answer("the checks are wrong", "SECRET").await;
+    let answered = questions(&work).await.pop().unwrap();
+    assert_eq!(answered.subject, subject(None));
+    let history = format!("/api/issues/{}/history", work.issue);
+    for path in [&history, &change_page] {
+        let (_, page): (_, Value) = get(&pool, path).await;
+        let page = page.to_string();
+        assert!(!page.contains("SECRET"), "{page}");
+        assert!(page.contains("the checks are wrong"), "{page}");
+    }
+    let back = work
+        .run_until(|step| matches!(step, Step::Back { .. }))
+        .await;
+    let to_plan = Step::Back {
+        to: IssueState::Plan,
+        blame: Blame::Nobody,
+    };
+    assert_eq!(back, to_plan);
+
+    sqlx::query("update issue set state = 'closed', dropped_because = 'Enough'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, page): (_, Value) = get(&pool, &history).await;
+    assert!(page.to_string().contains("SECRET"), "{page}");
+}
+
+#[sqlx::test]
+async fn the_reason_to_go_on_after_failed_checks_stays_hidden_too(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    for failures in 1..=3 {
+        let run = work
+            .until_running(|job| matches!(job, Job::Check { .. }))
+            .await;
+        work.hand_in(Caller::Run(run), run, failed_checks())
+            .await
+            .unwrap();
+        work.until_asked().await;
+        work.answer("the change is wrong", "Too slow").await;
+        if failures < 3 {
+            work.run_until(|step| matches!(step, Step::Back { .. }))
+                .await;
+            let counted = i64::from(failures);
+            assert_eq!(
+                work.number("select failures::bigint from issue").await,
+                counted
+            );
+        }
+    }
+    work.until_asked().await;
+    work.answer("go on", "SECRET").await;
+    for name in ["change", "history"] {
+        let path = format!("/api/issues/{}/{name}", work.issue);
+        let (_, page): (_, Value) = get(&pool, &path).await;
+        let page = page.to_string();
+        assert!(page.contains("go on"), "{page}");
+        assert!(!page.contains("SECRET"), "{page}");
+    }
 }

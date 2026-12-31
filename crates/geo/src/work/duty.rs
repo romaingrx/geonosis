@@ -27,7 +27,6 @@ impl Duty {
             Job::WriteChecks
             | Job::TryChecks
             | Job::Check
-            | Job::Judge
             | Job::Review
             | Job::Combine
             | Job::Land

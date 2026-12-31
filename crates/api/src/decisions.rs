@@ -15,7 +15,7 @@ pub struct Decision {
     /// Names exactly what the answer covers, such as a commit.
     pub version: String,
     pub question: String,
-    /// `yes` and `no` for everything but a question.
+    /// `yes` and `no` for each approval.
     pub options: Vec<String>,
     pub state: DecisionState,
 }
@@ -44,10 +44,29 @@ pub enum DecisionSubject {
         #[schema(required)]
         run: Option<Uuid>,
     },
+    /// Who was wrong when a hidden check failed.
+    FailedCheck {
+        issue: i32,
+        run: Uuid,
+        /// None after the answer, and for somebody who cannot answer.
+        #[schema(required)]
+        found: Option<FailedChecks>,
+    },
     /// Stops or continues all new work and merges of a product.
     Pause,
     /// Whether a product merges alone.
     Trust,
+}
+
+/// What a person reads before they say who was wrong.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FailedChecks {
+    /// Empty when the checks could not start, such as when the change does not build.
+    pub names: Vec<String>,
+    /// What the run said.
+    #[schema(required)]
+    pub summary: Option<String>,
 }
 
 /// The kind of a [`DecisionSubject`].
@@ -59,6 +78,7 @@ pub enum Topic {
     Merge,
     Access,
     Question,
+    FailedCheck,
     Pause,
     Trust,
 }
@@ -81,7 +101,9 @@ pub enum DecisionState {
 pub struct Answer {
     /// One of the options.
     pub option: String,
-    pub reason: String,
+    /// None while it could tell a builder about the hidden checks.
+    #[schema(required)]
+    pub reason: Option<String>,
     pub by: Answerer,
     #[serde(with = "rfc3339")]
     pub at: OffsetDateTime,

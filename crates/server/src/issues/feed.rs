@@ -64,7 +64,7 @@ impl Issues {
             .await?
             .ok_or(IssueError::NotFound(number))?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
-        let decisions = decisions::of_issue(&mut *db, issue.id).await?;
+        let decisions = decisions::of_issue(&mut *db, issue.id, issue.state).await?;
         let subjects = subjects(
             issue.number,
             runs.iter().map(|run| (run.id, run_job(&run.job))),

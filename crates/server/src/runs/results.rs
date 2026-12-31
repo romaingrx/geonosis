@@ -125,9 +125,7 @@ pub(super) fn outcome(
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),
         (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
         (Job::Plan, RunResult::Planned { .. })
-        | (Job::Judge { .. } | Job::Review { .. } | Job::LiveCheck, RunResult::Passed) => {
-            Output::Nothing
-        }
+        | (Job::Review { .. } | Job::LiveCheck, RunResult::Passed) => Output::Nothing,
         (Job::Build { .. }, RunResult::Built { code }) => {
             Output::Built(commits(code).map_err(InvalidResult::from)?)
         }

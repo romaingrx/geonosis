@@ -24,7 +24,7 @@ export const zAnswer = z.object({
     at: z.iso.datetime({ offset: true }),
     by: zAnswerer,
     option: z.string(),
-    reason: z.string()
+    reason: z.string().nullable()
 });
 
 export const zAuthor = z.union([
@@ -102,39 +102,6 @@ export const zDecisionState = z.union([
 ]);
 
 /**
- * What the decision is about. Goals and issues are named by their number.
- */
-export const zDecisionSubject = z.union([
-    z.object({
-        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['goal'])
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['map_change'])
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['merge'])
-    }),
-    z.object({
-        kind: z.enum(['access']),
-        run: z.uuid()
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
-        kind: z.enum(['question']),
-        run: z.uuid().nullable()
-    }),
-    z.object({
-        kind: z.enum(['pause'])
-    }),
-    z.object({
-        kind: z.enum(['trust'])
-    })
-]);
-
-/**
  * What went wrong. A code never changes its meaning.
  */
 export const zErrorCode = z.enum([
@@ -165,6 +132,53 @@ export const zErrorBody = z.object({
     code: zErrorCode,
     message: z.string()
 });
+
+/**
+ * What a person reads before they say who was wrong.
+ */
+export const zFailedChecks = z.object({
+    names: z.array(z.string()),
+    summary: z.string().nullable()
+});
+
+/**
+ * What the decision is about. Goals and issues are named by their number.
+ */
+export const zDecisionSubject = z.union([
+    z.object({
+        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['merge'])
+    }),
+    z.object({
+        kind: z.enum(['access']),
+        run: z.uuid()
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+        kind: z.enum(['question']),
+        run: z.uuid().nullable()
+    }),
+    z.object({
+        found: zFailedChecks.nullable(),
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['failed_check']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['pause'])
+    }),
+    z.object({
+        kind: z.enum(['trust'])
+    })
+]);
 
 export const zFate = z.union([
     z.object({
@@ -211,7 +225,6 @@ export const zJob = z.enum([
     'try_checks',
     'build',
     'check',
-    'judge',
     'review',
     'combine',
     'land',
@@ -511,6 +524,7 @@ export const zTopic = z.enum([
     'merge',
     'access',
     'question',
+    'failed_check',
     'pause',
     'trust'
 ]);
@@ -591,7 +605,7 @@ export const zIssueChange = z.union([
         kind: z.enum(['answered']),
         option: z.string(),
         question: z.string(),
-        reason: z.string(),
+        reason: z.string().nullable(),
         topic: zTopic
     })
 ]);

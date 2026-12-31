@@ -1,12 +1,15 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
     approvals::{Answer, Answered, Version},
     ids::RunId,
+    issues::Fault,
 };
 
 use super::{
     Choice,
+    details::named,
+    questions,
     store::{AnswerRow, SubjectColumn},
 };
 
@@ -19,10 +22,11 @@ pub(crate) struct Answers {
     /// A question about the issue is open.
     pub(crate) undecided: bool,
     pub(crate) retried: BTreeSet<RunId>,
+    pub(crate) faults: BTreeMap<RunId, Fault>,
 }
 
 impl Answers {
-    pub(super) fn new(rows: Vec<AnswerRow>) -> Self {
+    pub(super) fn new(rows: Vec<AnswerRow>) -> sqlx::Result<Self> {
         let mut answers = Self::default();
         for row in rows {
             let approvals = match row.subject {
@@ -38,6 +42,17 @@ impl Answers {
                         }
                         (Some(_), _) => {}
                     }
+                    continue;
+                }
+                SubjectColumn::FailedCheck => {
+                    let Some(answer) = row.answer else {
+                        answers.undecided = true;
+                        continue;
+                    };
+                    let run = named(row.run)?;
+                    answers
+                        .faults
+                        .insert(run.into(), questions::fault(&answer)?);
                     continue;
                 }
                 SubjectColumn::Pause | SubjectColumn::Trust => continue,
@@ -56,6 +71,6 @@ impl Answers {
                 });
             }
         }
-        answers
+        Ok(answers)
     }
 }

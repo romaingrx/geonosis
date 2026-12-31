@@ -7,12 +7,12 @@ use kernel::{
     actors::Caller,
     gates::Gap,
     ids::{PersonId, RunId},
-    issues::{Builder, Issue, IssueState, OwnerAccess},
+    issues::{Builder, Fault, Issue, IssueState, OwnerAccess},
     repos::{Change, Repo},
     runs::{
         Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
     },
-    steps::{Launch, Question, Seen, Step, World, claim, next_step},
+    steps::{Blame, Launch, Question, Seen, Step, World, claim, next_step},
 };
 use stateright::{Checker as _, CheckerBuilder, HasDiscoveries, Model, Property};
 
@@ -24,6 +24,7 @@ const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
 const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
 const NO_STRANGER: &str = "core starts nothing for an owner without access";
 const LANDS_ONCE: &str = "nothing lands twice";
+const ASKS_FIRST: &str = "after a failed check nothing starts, and a person says who was wrong";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
 #[derive(Clone, Copy)]
@@ -73,6 +74,8 @@ enum Event {
     /// A worker, a pod or the code host is done. A worker can say so again and again.
     Finish(RunId),
     Resume,
+    /// The owner says who was wrong when this check failed.
+    Blame(RunId, Fault),
     /// Somebody gives the owner their access back.
     OwnerReturns,
     Trouble(Trouble),
@@ -131,6 +134,12 @@ impl Model for Orders {
         if issue.paused {
             events.push(Event::Resume);
         }
+        if issue.undecided {
+            let checks = issue.runs.iter().filter(|run| state.is_unanswered(run));
+            events.extend(checks.flat_map(|run| {
+                [Fault::Change, Fault::Checks].map(|fault| Event::Blame(run.id, fault))
+            }));
+        }
         if issue.owner_access == lost(None) {
             events.push(Event::OwnerReturns);
         }
@@ -150,6 +159,10 @@ impl Model for Orders {
             Event::Claim(person) => state.claim(person),
             Event::Finish(id) => return state.finish(&self.rules, id, None),
             Event::Resume => issue.paused = false,
+            Event::Blame(check, fault) => {
+                issue.faults.insert(check, fault);
+                issue.undecided = false;
+            }
             Event::OwnerReturns => issue.owner_access = OwnerAccess::Kept,
             Event::Trouble(trouble) => {
                 state.troubles = state.troubles.saturating_sub(1);
@@ -193,6 +206,9 @@ impl Model for Orders {
                         .is_none_or(|job| job.place() == Place::Core && job.runs_while_held())
             }),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
+            Property::<Self>::always(ASKS_FIRST, |model, state| {
+                state.asks_who_was_wrong(&model.rules)
+            }),
             Property::<Self>::always("one worker builds at a time", |_, state| {
                 let is_building =
                     |run: &&Run| run.is_open() && matches!(run.job, Job::Build { .. });
@@ -231,6 +247,10 @@ impl Model for Orders {
             Property::<Self>::sometimes("an issue closes for its new owner", |_, state| {
                 state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
             }),
+            Property::<Self>::sometimes("an issue closes after wrong checks", |_, state| {
+                let faults = &state.factory.issue.faults;
+                state.closed_after(|run| faults.get(&run.id) == Some(&Fault::Checks))
+            }),
             Property::<Self>::sometimes("an issue closes after a revert", |_, state| {
                 state.closed_after(|run| {
                     landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
@@ -249,6 +269,7 @@ impl State {
             Step::Wait => {}
             Step::Launch(launch) => self.core = Core::Sending(launch),
             Step::Ask(Question::Help(gap)) => self.help(&gap),
+            Step::Ask(Question::WhoWasWrong(_)) => self.factory.issue.undecided = true,
             step @ (Step::Start(_)
             | Step::MarkStarted(_)
             | Step::End(..)
@@ -425,6 +446,34 @@ impl State {
         })
     }
 
+    /// Its hidden checks failed, and nobody said who was wrong.
+    fn is_unanswered(&self, run: &Run) -> bool {
+        let issue = &self.factory.issue;
+        matches!(run.job, Job::Check { .. })
+            && run.status == Status::Ended(Outcome::Failed)
+            && !issue.faults.contains_key(&run.id)
+            && !issue.retried.contains(&run.id)
+    }
+
+    /// While a part of the change is on main, core asks for help instead.
+    fn asks_who_was_wrong(&self, rules: &Rules) -> bool {
+        let issue = &self.factory.issue;
+        let mut runs = issue.runs.iter();
+        let is_answered = !runs.any(|run| self.is_unanswered(run));
+        let mut ours = issue
+            .runs
+            .iter()
+            .filter(|run| run.attempt == Some(issue.attempt));
+        let is_blamed =
+            ours.any(|run| issue.faults.contains_key(&run.id) && !issue.retried.contains(&run.id));
+        if issue.has_landed() || is_answered && !is_blamed {
+            return true;
+        }
+        let next = self.next_step(rules);
+        let goes_on = matches!(next, Step::Start(_) | Step::Launch(_) | Step::Advance(_));
+        !goes_on && (is_answered || !matches!(next, Step::Back { .. }))
+    }
+
     fn is_live(&self) -> bool {
         let Factory { issue, .. } = &self.factory;
         let on_main = self.on_main();
@@ -469,7 +518,6 @@ impl State {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. } => false,
         })
     }
@@ -478,6 +526,7 @@ impl State {
         let Factory { issue, world, .. } = &self.factory;
         issue.state != IssueState::Closed
             && !issue.paused
+            && !issue.undecided
             && issue.owner_access != lost(None)
             && !self.at_work().any(Run::is_open)
             && self.next_step(rules) == Step::Wait
@@ -568,6 +617,29 @@ fn work_for_an_owner_without_access_is_found() {
             ..KERNEL
         },
         NO_STRANGER,
+    );
+}
+
+#[test]
+fn an_issue_that_goes_back_without_an_answer_is_found() {
+    // Core blames the builder itself.
+    let next_step = |issue: &Issue, world: &World| {
+        let step = next_step(issue, world);
+        if matches!(step, Step::Ask(Question::WhoWasWrong(_))) {
+            Step::Back {
+                to: IssueState::Build,
+                blame: Blame::Build,
+            }
+        } else {
+            step
+        }
+    };
+    finds(
+        Rules {
+            next_step,
+            ..KERNEL
+        },
+        ASKS_FIRST,
     );
 }
 
