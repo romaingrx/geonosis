@@ -113,11 +113,15 @@ pub(crate) fn covers(covered: &BTreeSet<Covered>) -> Vec<changes_wire::Covered> 
 pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
     commits
         .iter()
-        .map(|(repo, commit)| RepoCommit {
-            repo: RepoName(repo.as_str().to_owned()),
-            commit: WireCommit(commit.as_str().to_owned()),
-        })
+        .map(|(repo, commit)| repo_commit(repo, commit))
         .collect()
+}
+
+pub(crate) fn repo_commit(repo: &Repo, commit: &CommitHash) -> RepoCommit {
+    RepoCommit {
+        repo: RepoName(repo.as_str().to_owned()),
+        commit: WireCommit(commit.as_str().to_owned()),
+    }
 }
 
 pub(crate) fn commits(code: &[RepoCommit]) -> Result<Commits, InvalidCommits> {

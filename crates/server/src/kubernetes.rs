@@ -3,6 +3,7 @@
 mod geo;
 mod identity;
 mod names;
+mod product;
 mod sandbox;
 mod state;
 mod tokens;
@@ -17,7 +18,9 @@ use kube::{
     api::{DeleteParams, ListParams, PostParams},
 };
 
-pub use self::{geo::Addresses, sandbox::PodSize, tokens::KubernetesTokens};
+pub use self::{
+    geo::Addresses, product::KubernetesProductPods, sandbox::PodSize, tokens::KubernetesTokens,
+};
 use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::pods_of_run};
 use crate::{
     products::Product,

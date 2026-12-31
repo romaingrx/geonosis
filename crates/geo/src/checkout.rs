@@ -85,6 +85,21 @@ impl Checkout {
         start: &RepoCommit,
         to_read: &CommitHash,
     ) -> Result<Self, GitError> {
+        let checkout = Self::fetch(parent, address, token, run, start, to_read).await?;
+        let base = checkout.base.0.as_str();
+        checkout.git(&["reset", "--quiet", "--hard", base]).await?;
+        Ok(checkout)
+    }
+
+    /// Checks out nothing, so both commits stay data.
+    pub(crate) async fn fetch(
+        parent: &Path,
+        address: &str,
+        token: &TokenFile,
+        run: Uuid,
+        start: &RepoCommit,
+        to_read: &CommitHash,
+    ) -> Result<Self, GitError> {
         let repo = &start.repo.0;
         let checkout = Self {
             folder: parent.join(repo),
@@ -93,7 +108,6 @@ impl Checkout {
             branch: runs::branch(run),
             base: start.commit.clone(),
         };
-        let base = start.commit.0.as_str();
         git(
             parent,
             &[
@@ -118,7 +132,6 @@ impl Checkout {
                 &to_read.0,
             ])
             .await?;
-        checkout.git(&["reset", "--quiet", "--hard", base]).await?;
         Ok(checkout)
     }
 

@@ -14,14 +14,14 @@ use tokio::{
 
 use super::{SIZE_LIMIT, one_more};
 
-pub(super) struct Captured {
-    pub(super) status: ExitStatus,
-    pub(super) output: Vec<u8>,
-    pub(super) errors: Vec<u8>,
+pub(crate) struct Captured {
+    pub(crate) status: ExitStatus,
+    pub(crate) output: Vec<u8>,
+    pub(crate) errors: Vec<u8>,
 }
 
 #[derive(Debug, Error)]
-pub(super) enum CaptureError {
+pub(crate) enum CaptureError {
     #[error("it cannot run: {0}")]
     Io(#[from] io::Error),
     #[error("it took too long")]
@@ -48,7 +48,7 @@ impl Drop for Group {
 }
 
 /// Runs the command to its end and holds what it printed. Dropping the future stops it too.
-pub(super) async fn capture(
+pub(crate) async fn capture(
     mut command: Command,
     input: &[u8],
     limit: Duration,

@@ -1,6 +1,6 @@
 //! What core needs from outside.
 
-use std::{collections::BTreeMap, error::Error, time::Duration};
+use std::{collections::BTreeMap, error::Error, fmt::Debug, net::SocketAddr, time::Duration};
 
 use async_trait::async_trait;
 use kernel::{
@@ -53,6 +53,13 @@ pub trait Pods: Send + Sync {
 
     /// Does nothing when the pod is gone already.
     async fn remove(&self, run: RunId) -> Result<(), OutsideError>;
+}
+
+/// Where the product of a run answers.
+#[async_trait]
+pub trait ProductPods: Debug + Send + Sync {
+    /// None while its pod does not run.
+    async fn address(&self, run: RunId) -> Result<Option<SocketAddr>, OutsideError>;
 }
 
 /// Where the code is. It combines commits and moves main.

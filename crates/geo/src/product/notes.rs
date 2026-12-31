@@ -24,6 +24,8 @@ pub enum NoAnswer {
     Refused { reason: String },
     #[error("no answer from the pod of the product: {reason}")]
     Unreachable { reason: String },
+    #[error("the check cannot ask this: {reason}")]
+    Unasked { reason: String },
     #[error("the check did not wait for the answer")]
     Abandoned,
 }
@@ -34,6 +36,8 @@ pub enum NotesError {
     Io(#[from] io::Error),
     #[error("nobody can read the notes")]
     Unreadable(#[from] serde_json::Error),
+    #[error("the check never asked the product")]
+    Empty,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -79,10 +83,14 @@ impl Asked {
 ///
 /// # Errors
 ///
-/// Returns an error when the notes are gone or damaged.
+/// Returns an error when the notes are gone, damaged or empty.
 pub fn unanswered(notes: &Path) -> Result<Vec<NoAnswer>, NotesError> {
+    let notes = fs::read_to_string(notes)?;
+    if notes.is_empty() {
+        return Err(NotesError::Empty);
+    }
     let mut open = BTreeMap::new();
-    for line in fs::read_to_string(notes)?.lines() {
+    for line in notes.lines() {
         match serde_json::from_str(line)? {
             Note::Asked { question } => open.insert(question, NoAnswer::Abandoned),
             Note::Answered { question } => open.remove(&question),

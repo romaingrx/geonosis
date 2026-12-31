@@ -11,6 +11,7 @@ use std::{
     sync::Arc,
 };
 
+use api::maps::UNTRUE_MAP;
 use clap::{Parser, Subcommand};
 use kernel::products::ProductName;
 use kube::{
@@ -21,7 +22,7 @@ use server::{
     ForPods, Listeners,
     database::{self, OpenError},
     github::{GitHub, GitHubError},
-    kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
+    kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
     products::{Products, Settings, SettingsError},
@@ -91,7 +92,7 @@ enum MapCommand {
     },
     /// Draw the map again
     Write,
-    /// Print what changed on the map between two commits as JSON
+    /// Print what changed on the map between two commits as JSON, or end with 3 when the later map is not true
     Diff { before: String, after: String },
     /// Migrate the database, then save the map of the current commit for the web page, in the database of `DATABASE_URL`
     Save { product: ProductName },
@@ -149,6 +150,8 @@ enum CommandError {
     #[error(transparent)]
     Map(#[from] MapError),
     #[error(transparent)]
+    UntrueMap(MapError),
+    #[error(transparent)]
     SaveMap(#[from] SaveError),
     #[error("{}: {source}", path.display())]
     File { path: PathBuf, source: io::Error },
@@ -181,7 +184,11 @@ async fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
-            ExitCode::FAILURE
+            if matches!(error, CommandError::UntrueMap(_)) {
+                ExitCode::from(UNTRUE_MAP)
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
@@ -321,7 +328,8 @@ impl Cluster {
     fn for_pods(self, products: Products, github: GitHub) -> ForPods {
         ForPods {
             listener: self.listener,
-            tokens: Arc::new(KubernetesTokens::new(self.client)),
+            tokens: Arc::new(KubernetesTokens::new(self.client.clone())),
+            product_pods: Arc::new(KubernetesProductPods::new(self.client)),
             products,
             github,
         }
@@ -363,8 +371,14 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
         }
         MapCommand::Diff { before, after } => {
             let before = Tree::of_commit(root, &before)?;
-            let after = Tree::of_commit(root, &after)?;
-            let differences = serde_json::to_string_pretty(&maps::differences(&before, &after)?);
+            let after = Tree::of_commit(root, &after).map_err(untrue)?;
+            let differences = maps::differences(&before, &after).map_err(|error| {
+                match maps::true_map(&after) {
+                    Err(of_later) => untrue(of_later),
+                    Ok(_) => error.into(),
+                }
+            })?;
+            let differences = serde_json::to_string_pretty(&differences);
             writeln!(io::stdout(), "{}", differences.map_err(CommandError::Json)?)
                 .map_err(CommandError::Print)
         }
@@ -374,6 +388,20 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
             let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
             let pool = database::open(&database).await?;
             Ok(saved_maps::save(&pool, &product, &commit, &map).await?)
+        }
+    }
+}
+
+/// Whether the commit is at fault, or git and the machine.
+const fn untrue(error: MapError) -> CommandError {
+    match error {
+        MapError::Missing
+        | MapError::Toml { .. }
+        | MapError::Json { .. }
+        | MapError::NotText { .. }
+        | MapError::Untrue(_) => CommandError::UntrueMap(error),
+        MapError::File { .. } | MapError::Start(_) | MapError::Git(_) | MapError::GitAnswer => {
+            CommandError::Map(error)
         }
     }
 }

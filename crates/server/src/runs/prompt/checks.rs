@@ -30,7 +30,8 @@ Write the hidden checks for the change below, in the repo in this folder. They d
 
 - Nobody has built the change yet, and its builder never sees your checks. So test only what is written below. Read the product to learn how to call it.
 - The top of this repo needs one program, `check`. `check <name>` runs one check, in a new empty folder. The variable `PRODUCT_COMMAND` holds the command of the product. If the program is there already, add to it.
-- Exit code 0 means passed. 1 means failed, also when the feature is missing or the product refuses the call. Any other code means that the check itself is broken, so a crash of the check must not exit with 1.
+- Call the product only from a new folder that `mktemp -d` makes, such as `(cd $folder && $PRODUCT_COMMAND ...)`. It gets every file of that folder, and may change them and leave others. An empty folder inside it cannot be passed on. Only read what the product leaves: start no interpreter, `git` or other tool in that folder, because it could run a file of the product.
+- Exit code 0 means passed. 1 means failed, also when the feature is missing or the product refuses the call. Any other code means that the check itself is broken, so a crash of the check must not exit with 1. When you stop waiting for the product, exit with 1. For a name that it does not know, `check` exits with 2.
 - Write a new `stub.patch` at the top, for `git apply` on the product as it is now. With it, the feature is there but does nothing useful. Try it on a copy of the product.
 - Each criterion and promise needs a check of the kind `new` that names it. That check fails on the product as it is now, and with the stub. A check of the kind `guard` shows that something old still works, and passes on the product as it is now.
 - Earlier checks of this change are not in this repo. Write all of them again.

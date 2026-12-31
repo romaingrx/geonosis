@@ -31,16 +31,16 @@ pub(super) enum FolderError {
 }
 
 /// Goes away with everything in it.
-pub(super) struct OwnFolder(PathBuf);
+pub(crate) struct OwnFolder(PathBuf);
 
 impl OwnFolder {
-    pub(super) fn create(parent: &Path) -> io::Result<Self> {
+    pub(crate) fn create(parent: &Path) -> io::Result<Self> {
         let path = parent.join(Uuid::new_v4().to_string());
         fs::create_dir(&path)?;
         Ok(Self(path))
     }
 
-    pub(super) fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.0
     }
 }

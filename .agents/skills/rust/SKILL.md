@@ -134,7 +134,7 @@ exceptions, because they are the places where others add their own. So are `Pods
 - Do not make a function public for a test.
 - Test an endpoint through `server::people_app()` or `server::pods_app()`, against a real Postgres.
   `#[sqlx::test]` gives each test its own database. To run some of them:
-  `scripts/with-postgres.sh cargo test --package server <name>`.
+  `scripts/with-postgres.sh cargo test --package server --package geo <name>`.
 - The client of the tests compares each answer with the contract: its status and
   its fields. For a new object, also write one whole answer out as JSON.
 - Name a test after the behavior: `an_unknown_issue_is_not_found`.

@@ -1048,13 +1048,13 @@
             "items": {
               "$ref": "#/components/schemas/RepoCommit"
             },
-            "description": "The change to review, on top of `code`. Empty for every other job."
+            "description": "The change to review or to check, on top of `code`. Empty for every other job."
           },
           "checks": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/RepoCommit",
-                "description": "The hidden checks to start from, for the run that writes them. It pushes only there."
+                "description": "The hidden checks, for a run that writes or runs them."
               },
               {
                 "type": "null"
@@ -3445,9 +3445,7 @@
             "description": "Runs the hidden checks against the product. See `checks`.",
             "required": [
               "address",
-              "checks",
-              "seed",
-              "base",
+              "names",
               "kind"
             ],
             "properties": {
@@ -3455,25 +3453,17 @@
                 "type": "string",
                 "description": "Where the product answers."
               },
-              "base": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/RepoCommit"
-                },
-                "description": "What the change was built on, to compare the maps."
-              },
-              "checks": {
-                "$ref": "#/components/schemas/RepoCommit"
-              },
               "kind": {
                 "type": "string",
                 "enum": [
                   "check"
                 ]
               },
-              "seed": {
-                "type": "integer",
-                "format": "int64"
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           }

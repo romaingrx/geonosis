@@ -25,12 +25,26 @@ impl Job {
             Self::Plan => Start::Main,
             Self::Build { base } => Start::At(base),
             Self::WriteChecks { .. } => Start::MainAndChecks,
-            Self::Review { change } => Start::BaseOf(change),
-            Self::TryChecks { .. }
-            | Self::Check { .. }
+            Self::Check { change, .. } | Self::Review { change } => Start::BaseOf(change),
+            Self::TryChecks { .. } | Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => {
+                Start::Nothing
+            }
+        }
+    }
+
+    /// The hidden checks that its pod runs.
+    #[must_use]
+    pub const fn checks(&self) -> Option<&CommitHash> {
+        match self {
+            Self::Check { checks, .. } => Some(checks),
+            Self::Plan
+            | Self::WriteChecks { .. }
+            | Self::TryChecks { .. }
+            | Self::Build { .. }
+            | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
-            | Self::LiveCheck => Start::Nothing,
+            | Self::LiveCheck => None,
         }
     }
 }
@@ -48,11 +62,14 @@ impl Run {
 
     /// The one commit of this repo that its pod may fetch, with everything under it.
     #[must_use]
-    pub fn may_read(&self, repo: &Repo) -> Option<&CommitHash> {
-        match self.job.start() {
-            Start::Main | Start::MainAndChecks | Start::At(_) => self.start_commits()?.get(repo),
-            Start::BaseOf(change) => change.head.get(repo),
-            Start::Nothing => None,
+    pub fn may_read(&self, repo: &Repo, checks_repo: &Repo) -> Option<&CommitHash> {
+        match (self.job.checks(), self.job.start()) {
+            (Some(checks), _) if repo == checks_repo => Some(checks),
+            (_, Start::Main | Start::MainAndChecks | Start::At(_)) => {
+                self.start_commits()?.get(repo)
+            }
+            (_, Start::BaseOf(change)) => change.head.get(repo),
+            (_, Start::Nothing) => None,
         }
     }
 

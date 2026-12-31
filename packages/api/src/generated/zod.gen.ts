@@ -668,10 +668,8 @@ export const zWork = z.union([
     }),
     z.object({
         address: z.string(),
-        base: z.array(zRepoCommit),
-        checks: zRepoCommit,
         kind: z.enum(['check']),
-        seed: z.int()
+        names: z.array(z.string())
     })
 ]);
 

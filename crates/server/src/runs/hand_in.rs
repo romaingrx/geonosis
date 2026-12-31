@@ -134,7 +134,11 @@ impl Runs {
             Output::Checks(commit) => [(product.checks_repo.clone(), commit)].into(),
             Output::Nothing | Output::Map(_) | Output::Landed(_) => return Ok(()),
         };
-        timeout(GITHUB_LIMIT, check_pushed(github, &locked.run, &head)).await??;
+        timeout(
+            GITHUB_LIMIT,
+            check_pushed(github, &locked.run, &product.checks_repo, &head),
+        )
+        .await??;
         Ok(())
     }
 
@@ -193,13 +197,18 @@ impl Runs {
     }
 }
 
-async fn check_pushed(github: &GitHub, run: &Run, head: &Commits) -> Result<(), HandInError> {
+async fn check_pushed(
+    github: &GitHub,
+    run: &Run,
+    checks_repo: &Repo,
+    head: &Commits,
+) -> Result<(), HandInError> {
     let branch = branch(run.id.uuid());
     for (repo, commit) in head {
         if github.tip(repo, &branch).await?.as_ref() != Some(commit) {
             return Err(HandInError::NotPushed(repo.clone()));
         }
-        let contains_start = match run.may_read(repo) {
+        let contains_start = match run.may_read(repo, checks_repo) {
             Some(start) => github.contains(repo, commit, start).await?,
             None => false,
         };

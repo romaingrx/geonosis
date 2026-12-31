@@ -109,7 +109,7 @@ impl FromRequestParts<Pods> for Code {
 impl Code {
     fn readable(&self) -> Result<&CommitHash, GitCallError> {
         self.run
-            .may_read(&self.repo)
+            .may_read(&self.repo, &self.own.product.checks_repo)
             .ok_or(GitCallError::NotAllowed)
     }
 

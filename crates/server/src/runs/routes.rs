@@ -107,10 +107,13 @@ impl FromRequestParts<Pods> for Own {
         UsualErrors,
     ),
 )]
-async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
+async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assignment>, Failure> {
     let _permit = own.open_requests.admit(own.run)?;
     let now = moments::now()?;
-    let assignment = own.runs.assignment(&own.product, own.run, now).await?;
+    let assignment = own
+        .runs
+        .assignment(&own.product, own.run, now, pods.product_addresses.as_ref())
+        .await?;
     Ok(Json(assignment))
 }
 
@@ -204,7 +207,11 @@ impl From<AssignmentError> for Failure {
             AssignmentError::NotAtWork(error) => error.code(),
             AssignmentError::NoWork => ErrorCode::NotAllowed,
             AssignmentError::Unapproved => ErrorCode::NotReady,
-            AssignmentError::Map(_) | AssignmentError::Database(_) => ErrorCode::Internal,
+            // `geo` tries again only when core failed.
+            AssignmentError::NoAddress
+            | AssignmentError::Outside(_)
+            | AssignmentError::Map(_)
+            | AssignmentError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }

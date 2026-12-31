@@ -136,6 +136,15 @@ fn agent_and_prompt(task: Task) -> (Agent, String) {
     }
 }
 
+#[sqlx::test]
+async fn a_check_gets_nothing_until_the_product_has_an_address(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_check).await;
+    // `geo` tries again only when core failed.
+    let core_failed = (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal);
+    assert_eq!(work.refused(run, ask()).await, core_failed);
+}
+
 /// The last part of a prompt.
 fn setback(prompt: &str) -> &str {
     let (_, setback) = prompt
