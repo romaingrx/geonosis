@@ -12,7 +12,7 @@ Search shared components and the current feature before creating a visual primit
 ## Pages
 
 Read [the page rules](references/page-rules.md) before building or changing a page.
-They say where the accent and red may appear, and how a list, a phone page and an empty page look.
+They say how to arrange a page, where the accent and red may appear, and how a list, a phone page and an empty page look.
 
 ## Structure and presentation
 

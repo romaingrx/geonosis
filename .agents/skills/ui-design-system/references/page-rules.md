@@ -9,6 +9,16 @@ Look at the page to check each rule.
 3. **Every page has the same frame.** The top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
 4. **One main action.** A page has one filled button at most.
 
+## Arranging the page of a record
+
+Decide this before you choose a component:
+
+1. **List the questions of the reader,** in the order in which they come up: what waits for me, what is it for, can I trust it, what happened.
+2. **Give each question one group.** Facts that answer the same question stand together. A field of the data is not a reason for a heading.
+3. **Give the first group the most weight:** the only card, and the main button. The next groups are text and lists. History comes last, and shows its newest lines.
+4. **Leave a heading out when the text is clear without it.** Inside a group, use the smaller `group` heading and less space than between groups.
+5. **Put short facts in the properties panel,** and nothing that the page already shows.
+
 ## Color
 
 5. **The accent has three uses:** the main button, what waits for the person, and what is new. Links, numbers, headings and the selected tab never have it.
