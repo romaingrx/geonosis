@@ -78,6 +78,7 @@ pub(crate) enum Trouble {
     /// The app lost its access to every repo.
     Hidden,
     RateLimit,
+    Silent,
     Git(StatusCode),
     /// GitHub takes the start of a push, and then nothing more.
     Stuck,
@@ -357,6 +358,7 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
             let message = "API rate limit exceeded for installation ID 7.";
             refuse(StatusCode::FORBIDDEN, message).into_response()
         }
+        Trouble::Silent => pending().await,
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
@@ -665,7 +667,8 @@ fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
 
 fn compare(folder: &Path, range: &str) -> Answer {
     let (base, head) = range.split_once("...").unwrap();
-    let head = format!("refs/heads/{head}");
+    let branch = format!("refs/heads/{head}");
+    let head = one_ref(folder, &branch).map_or(head, |_| &branch);
     let count = |between: String| git(folder, &["rev-list", "--count", &between], b"").map(line);
     let ahead = count(format!("{base}..{head}")).map_err(|_| missing())?;
     let behind = count(format!("{head}..{base}")).map_err(|_| missing())?;
@@ -744,6 +747,7 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         | Trouble::After(_)
         | Trouble::Hidden
         | Trouble::RateLimit
+        | Trouble::Silent
         | Trouble::Git(_)
         | Trouble::Stuck => {}
     }

@@ -4,7 +4,7 @@ use api::{
 };
 use axum::{
     Router,
-    extract::FromRequestParts,
+    extract::{FromRequestParts, State},
     http::{StatusCode, request::Parts},
     middleware,
     routing::{get, post},
@@ -129,12 +129,19 @@ async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
         UsualErrors,
     ),
 )]
-async fn hand_in(own: Own, Json(handed_in): Json<HandIn>) -> Result<StatusCode, Failure> {
+async fn hand_in(
+    State(pods): State<Pods>,
+    own: Own,
+    Json(handed_in): Json<HandIn>,
+) -> Result<StatusCode, Failure> {
     let handed_in = HandedIn::parse(handed_in)?;
     let _permit = own.open_requests.admit(own.run)?;
-    let now = moments::now()?;
-    own.runs
-        .hand_in(&own.product, own.run, &handed_in, now)
+    let Own {
+        run, product, runs, ..
+    } = &own;
+    runs.check_build(&pods.github, product, *run, &handed_in, moments::now()?)
+        .await?;
+    runs.hand_in(product, *run, &handed_in, moments::now()?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -153,6 +160,8 @@ impl HandInError {
             Self::NotAccepted(NotAccepted::Ended) => ErrorCode::RunEnded,
             Self::NotAccepted(NotAccepted::WrongResult)
             | Self::InvalidResult(_)
+            | Self::NotPushed(_)
+            | Self::OtherHistory(_)
             | Self::InvalidPlan(
                 InvalidPlan::UnknownGoal(_)
                 | InvalidPlan::OtherGoal
@@ -167,7 +176,9 @@ impl HandInError {
             // `geo` tries again only when core failed.
             Self::UnknownImage
             | Self::InvalidPlan(InvalidPlan::Database(_))
-            | Self::Database(_) => ErrorCode::Internal,
+            | Self::Database(_)
+            | Self::GitHub(_)
+            | Self::Silent(_) => ErrorCode::Internal,
         }
     }
 }

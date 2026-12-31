@@ -328,7 +328,16 @@ impl Repository {
 
     /// Whether this commit is on main, or under it.
     pub(super) async fn main_contains(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
-        let path = format!("compare/{}...main?per_page=1", commit.as_str());
+        self.contains("main", commit).await
+    }
+
+    /// Whether this commit is the head, or under it. The head is a branch or a commit.
+    pub(super) async fn contains(
+        &self,
+        head: &str,
+        commit: &CommitHash,
+    ) -> Result<bool, GitHubError> {
+        let path = format!("compare/{}...{head}?per_page=1", commit.as_str());
         match self.get::<CompareAnswer>(&path).await {
             Ok(found) => Ok(match found.status {
                 Position::Ahead | Position::Identical => true,

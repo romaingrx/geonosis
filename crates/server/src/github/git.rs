@@ -43,6 +43,15 @@ impl GitHub {
             .find_map(|(found, commit)| (found == name).then_some(commit)))
     }
 
+    pub(crate) async fn contains(
+        &self,
+        repo: &Repo,
+        head: &CommitHash,
+        commit: &CommitHash,
+    ) -> Result<bool, GitHubError> {
+        self.repository(repo)?.contains(head.as_str(), commit).await
+    }
+
     /// The limit also counts the time to read the answer.
     pub(crate) async fn git(
         &self,
