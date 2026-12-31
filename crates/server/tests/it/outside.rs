@@ -21,7 +21,7 @@ use kernel::{
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, Reconciler, RunPods},
+    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, PodsOfRun, Reconciler},
     runs::HandInError,
 };
 use sqlx::PgPool;
@@ -181,8 +181,8 @@ impl Outside {
                 let result = work.result(&job);
                 // Core may have stopped the run in the meantime.
                 let result = work.hand_in(Caller::Run(run), run, result).await;
-                // `geo` tries again too.
-                if matches!(result, Err(HandInError::Database(_))) {
+                // As `geo` does.
+                if matches!(result, Err(HandInError::UnknownImage)) {
                     continue;
                 }
                 if let Some((_, pod)) = self.world().pods.get_mut(&run) {
@@ -231,7 +231,7 @@ impl World {
 
 #[async_trait]
 impl Pods for Outside {
-    async fn list(&self) -> Result<BTreeMap<RunId, RunPods>, OutsideError> {
+    async fn list(&self) -> Result<BTreeMap<RunId, PodsOfRun>, OutsideError> {
         self.pass(Call::List, None, When::Before).await;
         let pods = {
             let mut world = self.world();
@@ -246,7 +246,7 @@ impl Pods for Outside {
                     let image = Some(IMAGE.to_owned());
                     (
                         *run,
-                        RunPods {
+                        PodsOfRun {
                             state: *state,
                             image,
                         },

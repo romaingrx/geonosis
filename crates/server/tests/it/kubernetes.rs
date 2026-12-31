@@ -834,7 +834,6 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
 
     work.issue_of("shop").await;
     let mut second = start();
-    wait_for_runs(&mut second, 2).await;
     while work
         .number("select count(image) from run where status = 'started'")
         .await

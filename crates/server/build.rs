@@ -9,15 +9,20 @@ fn main() {
         commit::commit(Path::new("."))
     );
 
-    // `migrate!` does not see a new file by itself.
     for path in [
         "build",
         "build.rs",
-        "migrations",
+        "Cargo.toml",
+        "migrations", // `migrate!` does not see a new file by itself.
         "src",
+        "../api/Cargo.toml",
         "../api/src",
+        "../kernel/Cargo.toml",
         "../kernel/src",
+        "../../.cargo",
+        "../../.sqlx",
         "../../Cargo.lock",
+        "../../Cargo.toml",
     ] {
         println!("cargo:rerun-if-changed={path}");
     }

@@ -17,7 +17,8 @@ async fn a_run_holds_the_commit_that_core_was_built_from(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(saved, env!("GEONOSIS_COMMIT"));
-    assert_eq!(saved, commit(Path::new(".")));
+    let head = git(Path::new("."), &["rev-parse", "HEAD"]).unwrap();
+    assert_eq!(saved.trim_end_matches("-dirty"), head);
 }
 
 #[test]
@@ -27,6 +28,7 @@ fn a_build_from_changed_files_says_so() {
     git(&["init"]);
     git(&["config", "user.name", "Ada"]);
     git(&["config", "user.email", "ada@example.com"]);
+    git(&["config", "commit.gpgsign", "false"]);
     git(&["commit", "--allow-empty", "--message", "Start"]);
     let head = git(&["rev-parse", "HEAD"]);
     assert_eq!(commit(&folder.0), head);

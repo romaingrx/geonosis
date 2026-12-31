@@ -18,10 +18,10 @@ use kube::{
 };
 
 pub use self::{geo::Addresses, sandbox::PodSize, tokens::KubernetesTokens};
-use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::read};
+use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::pods_of_run};
 use crate::{
     products::Product,
-    reconciler::{OutsideError, Pods, RunPods},
+    reconciler::{OutsideError, Pods, PodsOfRun},
 };
 
 #[derive(Clone, Debug)]
@@ -48,7 +48,7 @@ fn failed(error: impl Into<Box<dyn error::Error + Send + Sync>>) -> OutsideError
 
 #[async_trait]
 impl Pods for KubernetesPods {
-    async fn list(&self) -> Result<BTreeMap<RunId, RunPods>, OutsideError> {
+    async fn list(&self) -> Result<BTreeMap<RunId, PodsOfRun>, OutsideError> {
         let mut runs: BTreeMap<RunId, Vec<(Identity, Pod)>> = BTreeMap::new();
         for pod in self
             .pods
@@ -61,7 +61,7 @@ impl Pods for KubernetesPods {
         }
         Ok(runs
             .into_iter()
-            .map(|(run, pods)| (run, read(&pods)))
+            .map(|(run, pods)| (run, pods_of_run(&pods)))
             .collect())
     }
 

@@ -242,7 +242,6 @@ create table run (
         end
     ),
     constraint only_pods_have_an_image check (image is null or place = 'pod'),
-    -- A pod that hands in before core saw its image tries again.
     constraint a_result_from_a_pod_has_its_image check (
         report is null or place <> 'pod' or image is not null
     ),

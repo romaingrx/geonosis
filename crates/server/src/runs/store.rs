@@ -25,7 +25,7 @@ use crate::{
     keys::{Key as _, KeyColumn},
     moments::timestamp,
     products::{Agent, Products},
-    reconciler::RunPods,
+    reconciler::PodsOfRun,
 };
 
 const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
@@ -57,6 +57,7 @@ pub(crate) struct Locked {
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
     pub(super) agent: Option<Agent>,
+    pub(super) image: Option<String>,
 }
 
 /// What is saved about a run for people.
@@ -215,7 +216,7 @@ pub(crate) async fn lock(
     .await?;
     let row = sqlx::query!(
         r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary,
-            harness, provider, model_asked, effort
+            harness, provider, model_asked, effort, image
         from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
         product.as_str(),
@@ -239,6 +240,7 @@ pub(crate) async fn lock(
             }),
             _ => None,
         },
+        image: row.image,
     }))
 }
 
@@ -387,7 +389,7 @@ pub(super) async fn insert(
 
 pub(crate) async fn save_images(
     db: impl PgExecutor<'_>,
-    pods: &BTreeMap<RunId, RunPods>,
+    pods: &BTreeMap<RunId, PodsOfRun>,
 ) -> sqlx::Result<()> {
     let (runs, images): (Vec<_>, Vec<_>) = pods
         .iter()
