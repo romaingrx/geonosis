@@ -435,8 +435,16 @@ async fn many_requests_of_one_run_leave_core_free_for_others(pool: PgPool) {
 #[sqlx::test]
 async fn a_run_that_hangs_up_leaves_core_free_for_others(pool: PgPool) {
     let (app, lock) = with_a_busy_run(&pool).await;
-    for _ in 0..many(&pool) {
-        let request = app.clone().oneshot(with_token(ask(), OF_CORE));
+    for path in [
+        WORK,
+        "/api/git/ada/poggle/info/refs?service=git-upload-pack",
+    ]
+    .into_iter()
+    .cycle()
+    .take(many(&pool))
+    {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        let request = app.clone().oneshot(with_token(request, OF_CORE));
         // Dropped before its answer, unless core refuses it.
         drop(timeout(Duration::from_millis(100), request).await);
     }
@@ -538,16 +546,16 @@ async fn the_next_build_knows_about_a_conflict(pool: PgPool) {
 async fn a_result_ends_the_run_and_can_come_twice(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    let result = handed_in(built(200));
+    let result = handed_in(RunResult::Failed);
     work.give(run, &result).await;
-    let ended = "select count(*) from run where job = 'build' and outcome = 'passed'";
+    let ended = "select count(*) from run where job = 'build' and outcome = 'failed'";
     assert_eq!(work.number(ended).await, 1);
     let events = work.number("select count(*) from event").await;
 
     work.give(run, &result).await;
     assert_eq!(work.number("select count(*) from event").await, events);
     let late = (StatusCode::CONFLICT, ErrorCode::RunEnded);
-    let another = saying(built(200), "Something else");
+    let another = saying(RunResult::Failed, "Something else");
     assert_eq!(work.refused(run, give(&another)).await, late);
     assert_eq!(work.refused(run, ask()).await, late);
 }
@@ -600,7 +608,7 @@ async fn each_run_gets_only_its_own_work(pool: PgPool) {
 
     assert!(work.prompt(first).await.contains("Fold constants"));
     assert!(work.prompt(second).await.contains("Another change"));
-    work.give(first, &handed_in(built(200))).await;
+    work.give(first, &handed_in(RunResult::Failed)).await;
     assert_eq!(
         work.assignment(second).await.run,
         Uuid::from_u128(second.get())

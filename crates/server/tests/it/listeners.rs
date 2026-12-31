@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderValue, Request, StatusCode, header::HOST},
 };
 use serde_json::{Value, json};
-use server::{ForPods, Listeners, products::Products};
+use server::{ForPods, Listeners, github::GitHub, products::Products};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -99,6 +99,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
             listener: listen().await,
             tokens: Arc::new(Known::default()),
             products: Products::default(),
+            github: GitHub::default(),
         }),
     };
     let people = listeners.people.local_addr().unwrap();

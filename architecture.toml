@@ -86,7 +86,7 @@ purpose = "Keeps the state, and answers people and pods"
 owner = "romaingrx"
 group = "Server"
 folders = ["crates/server"]
-uses = ["api", "kernel"]
+uses = ["api", "geo", "kernel"]
 calls = ["github", "kubernetes", "postgres"]
 
 [parts.server.promises.people-only]

@@ -3,7 +3,7 @@ use std::fs;
 use api::{
     commits::{CommitHash, RepoCommit},
     repos::RepoName,
-    runs::{HandIn, Job, RunResult, Work},
+    runs::{HandIn, Job, REFUSED, RunResult, Work},
 };
 use async_trait::async_trait;
 use geo::{
@@ -303,6 +303,17 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let is_push = |call: &String| call.ends_with("git-receive-pack");
     assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
 
+    let told = World::new("told_push").await;
+    told.refuse_push(&format!("{REFUSED}GitHub answered 403"));
+    let result = do_run(&told, &Script::new(COMMIT)).await;
+    let Err(WorkError::Git(error)) = result else {
+        panic!("{result:?}");
+    };
+    assert!(error.to_string().contains("GitHub answered 403"), "{error}");
+    let is_question = |call: &String| call == "GET /api/git/ada/poggle/info/refs";
+    let asked = told.calls().into_iter().filter(is_question).count();
+    assert_eq!(asked, 2, "one fetch and one push");
+
     let other = World::new("refused_fetch").await;
     other.assign(|assignment| {
         for code in &mut assignment.code {
@@ -312,6 +323,28 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let fetched = do_run(&other, &Script::new(COMMIT)).await;
     assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
     assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
+}
+
+#[tokio::test]
+async fn a_push_goes_on_after_an_earlier_one_let_go_of_the_branch() {
+    let world = World::new("overlapping_push").await;
+    let repo = world.path("core/ada/poggle");
+    let script = format!(
+        "{COMMIT}
+        hook={0}/hooks/pre-receive
+        lock={0}/refs/heads/runs/{RUN}.lock
+        mkdir -p {0}/refs/heads/runs
+        touch $lock
+        printf \"#!/bin/sh\\n[ -e {0}/seen ] && rm -f $lock\\ntouch {0}/seen\\n\" > $hook
+        chmod +x $hook",
+        repo.display()
+    );
+    let handed_in = run(&world, &script).await;
+    assert!(
+        matches!(handed_in.result, RunResult::Built { .. }),
+        "{}",
+        handed_in.summary
+    );
 }
 
 #[tokio::test]

@@ -50,21 +50,25 @@ const REQUESTS_OF_A_RUN: usize = 3;
 
 #[derive(Debug, Error)]
 #[error("a run has too many open requests")]
-struct TooManyRequests(#[source] TryAcquireError);
+pub(crate) struct TooManyRequests(#[from] TryAcquireError);
+
+impl From<TooManyRequests> for Failure {
+    fn from(error: TooManyRequests) -> Self {
+        Self::new(ErrorCode::Internal, &error)
+    }
+}
 
 /// Keeps one run from taking every connection to the database.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct OpenRequests(Arc<Mutex<BTreeMap<RunId, Arc<Semaphore>>>>);
 
 impl OpenRequests {
-    pub(crate) fn admit(&self, run: RunId) -> Result<OwnedSemaphorePermit, Failure> {
+    pub(crate) fn admit(&self, run: RunId) -> Result<OwnedSemaphorePermit, TooManyRequests> {
         let mut runs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         runs.retain(|_, free| free.available_permits() < REQUESTS_OF_A_RUN);
         let free = runs
             .entry(run)
             .or_insert_with(|| Arc::new(Semaphore::new(REQUESTS_OF_A_RUN)));
-        Arc::clone(free)
-            .try_acquire_owned()
-            .map_err(|full| Failure::new(ErrorCode::Internal, &TooManyRequests(full)))
+        Ok(Arc::clone(free).try_acquire_owned()?)
     }
 }
