@@ -1,28 +1,37 @@
 //! A harness is the program that drives a model, such as Claude Code. Each one
 //! implements [`Harness`], and nothing else in Geonosis knows which one runs.
+//!
+//! Most are programs for a terminal. For those, `program::run` does what they share, so a new
+//! one only says how to start it and what its output means.
 
-use std::{error::Error, fmt, path::PathBuf, time::Duration};
+mod claude_code;
+mod program;
+
+use std::{io, path::PathBuf};
 
 use async_trait::async_trait;
+use num_traits::ToPrimitive as _;
 use thiserror::Error;
+
+pub use self::claude_code::ClaudeCode;
+use crate::token::TokenFile;
 
 #[async_trait]
 pub trait Harness: Send + Sync {
     /// The name in a profile.
     fn name(&self) -> &'static str;
 
-    /// Works on the task until the agent stops. Dropping the future ends the agent.
+    /// Works on the task until the agent stops. Dropping the future ends the agent. A command
+    /// that the agent started can go on, until its pod ends.
     async fn work(&self, task: &Task) -> Result<Finished, HarnessError>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     pub prompt: String,
-    /// Where the agent works.
     pub folder: PathBuf,
     pub instructions: Instructions,
     pub model: Model,
-    pub limit: Duration,
 }
 
 /// Which instructions, settings and hooks the harness loads.
@@ -45,44 +54,53 @@ pub struct Model {
 }
 
 /// How the harness reaches the model.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModelAccess {
     /// Through the gateway, which holds the credential of the provider. The token
     /// proves only which run this is, and ends with it.
-    Gateway { url: String, token: String },
+    Gateway(Gateway),
     /// With the sign-in of the person on their own machine. The harness finds it itself, and
     /// `geo` never reads it.
     OwnSignIn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gateway {
+    pub url: String,
+    pub token: TokenFile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finished {
-    /// The last message of the agent.
-    pub answer: String,
-    /// The model that the provider says it used.
-    pub model: String,
+    pub ending: Ending,
+    /// The model that the provider says it used. None when it never answered.
+    pub model: Option<String>,
+    /// In millionths of a US dollar, as the harness estimates it. None when it does not say.
+    pub cost_micro_usd: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// The last message of the agent, which can be empty.
+    Answered(String),
+    Refused,
 }
 
 #[derive(Debug, Error)]
 pub enum HarnessError {
     #[error("this harness cannot use {0}")]
-    Unsupported(String),
-    #[error("the model refused the task")]
-    Refused,
-    #[error("the agent did not stop in time")]
-    TimedOut,
-    #[error("the harness failed: {0}")]
-    Failed(#[source] Box<dyn Error + Send + Sync>),
+    Unsupported(&'static str),
+    #[error("cannot run the harness")]
+    Run(#[from] io::Error),
+    #[error("cannot read or write the JSON of the harness")]
+    Json(#[from] serde_json::Error),
+    #[error("the harness broke off: {0}")]
+    Broken(String),
 }
 
-impl fmt::Debug for ModelAccess {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Gateway { url, token: _ } => f
-                .debug_struct("Gateway")
-                .field("url", url)
-                .finish_non_exhaustive(),
-            Self::OwnSignIn => f.write_str("OwnSignIn"),
-        }
-    }
+fn micro_usd(usd: f64) -> Result<i64, HarnessError> {
+    (usd * 1e6)
+        .round()
+        .to_i64()
+        .ok_or_else(|| HarnessError::Broken(format!("it cannot have cost {usd} dollars")))
 }

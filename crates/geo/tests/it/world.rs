@@ -1,0 +1,275 @@
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use api::{
+    commits::{CommitHash, RepoCommit},
+    errors::{ErrorBody, ErrorCode},
+    repos::RepoName,
+    runs::{Agent, Assignment, HandIn, Job, Role, Work},
+};
+use axum::{
+    Json, Router,
+    body::{self, Body},
+    extract::{Request, State},
+    http::{
+        HeaderMap, StatusCode,
+        header::{AUTHORIZATION, CONTENT_LENGTH},
+    },
+    response::{IntoResponse as _, Response},
+};
+use geo::{harness::Gateway, token::TokenFile, work::Settings};
+use time::OffsetDateTime;
+use tokio::{io::AsyncWriteExt as _, net::TcpListener, process, spawn, time::sleep};
+use uuid::Uuid;
+
+pub(crate) const RUN: Uuid = Uuid::from_u128(7);
+const REPO: &str = "ada/poggle";
+
+pub(crate) struct World {
+    pub(crate) settings: Settings,
+    pub(crate) base: String,
+    folder: PathBuf,
+    core: Arc<Core>,
+}
+
+struct Core {
+    repos: PathBuf,
+    token: PathBuf,
+    said: Mutex<Said>,
+}
+
+struct Said {
+    assignment: Assignment,
+    outage: usize,
+    calls: Vec<String>,
+    handed_in: Vec<HandIn>,
+}
+
+impl World {
+    pub(crate) async fn new(name: &str) -> Self {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        if folder.exists() {
+            fs::remove_dir_all(&folder).unwrap();
+        }
+        let remote = folder.join("core").join(REPO);
+        let pod = folder.join("pod");
+        fs::create_dir_all(&remote).unwrap();
+        fs::create_dir_all(&pod).unwrap();
+        // The commit of the assignment is not the newest one.
+        shell(
+            &remote,
+            "git init --quiet --bare .
+            tree=$(git mktree </dev/null)
+            commit() { git -c user.name=Ada -c user.email=ada@example.com commit-tree \"$@\" $tree; }
+            first=$(commit -m first)
+            git update-ref refs/heads/main $(commit -m second -p $first)",
+        );
+        let base = shell(&remote, "git rev-parse main~1");
+
+        let token = folder.join("token");
+        fs::write(&token, "first-token\n").unwrap();
+        let gateway_token = folder.join("gateway-token");
+        fs::write(&gateway_token, "gateway-token\n").unwrap();
+
+        let core = Arc::new(Core {
+            repos: folder.join("core"),
+            token: token.clone(),
+            said: Mutex::new(Said {
+                assignment: build_from(&base),
+                outage: 0,
+                calls: Vec::new(),
+                handed_in: Vec::new(),
+            }),
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let app = Router::new().fallback(answer).with_state(Arc::clone(&core));
+        spawn(async { axum::serve(listener, app).await.unwrap() });
+
+        Self {
+            settings: Settings {
+                address,
+                token: TokenFile::new(token),
+                gateway: Gateway {
+                    url: "http://gateway".to_owned(),
+                    token: TokenFile::new(gateway_token),
+                },
+                folder: pod,
+            },
+            base,
+            folder,
+            core,
+        }
+    }
+
+    pub(crate) fn assign(&self, change: impl FnOnce(&mut Assignment)) {
+        change(&mut self.core.said.lock().unwrap().assignment);
+    }
+
+    pub(crate) fn go_silent_for(&self, calls: usize) {
+        self.core.said.lock().unwrap().outage = calls;
+    }
+
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
+    }
+
+    pub(crate) fn calls(&self) -> Vec<String> {
+        self.core.said.lock().unwrap().calls.clone()
+    }
+
+    pub(crate) fn handed_in(&self) -> Vec<HandIn> {
+        self.core.said.lock().unwrap().handed_in.clone()
+    }
+
+    pub(crate) fn branches(&self) -> String {
+        shell(
+            &self.core.repos.join(REPO),
+            "git for-each-ref --format='%(refname) %(objectname)'",
+        )
+    }
+}
+
+pub(crate) fn in_seconds(seconds: i64) -> OffsetDateTime {
+    OffsetDateTime::now_utc().saturating_add(time::Duration::seconds(seconds))
+}
+
+fn build_from(base: &str) -> Assignment {
+    Assignment {
+        run: RUN,
+        job: Job::Build,
+        code: vec![RepoCommit {
+            repo: RepoName(REPO.to_owned()),
+            commit: CommitHash(base.to_owned()),
+        }],
+        work: Work::Prompt {
+            agent: Agent {
+                role: Role::Builder,
+                harness: "script".to_owned(),
+                provider: "anthropic".to_owned(),
+                model: "claude-asked".to_owned(),
+                effort: None,
+            },
+            prompt: "Fold constants".to_owned(),
+        },
+        expires_at: in_seconds(60),
+    }
+}
+
+pub(crate) fn shell(folder: &Path, script: &str) -> String {
+    let output = Command::new("sh")
+        .args(["-ec", script])
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
+    let (parts, body) = request.into_parts();
+    let path = parts.uri.path().to_owned();
+    core.said
+        .lock()
+        .unwrap()
+        .calls
+        .push(format!("{} {path}", parts.method));
+    if let Some(broken) = outage(&core) {
+        return broken;
+    }
+    if !is_signed_in(&core, &parts.headers) {
+        let error = ErrorBody {
+            code: ErrorCode::NotAllowed,
+            message: "this token is not the one of now".to_owned(),
+        };
+        return (StatusCode::FORBIDDEN, Json(error)).into_response();
+    }
+    let body = body::to_bytes(body, usize::MAX).await.unwrap();
+    match path.as_str() {
+        "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
+        "/api/run/result" => {
+            let handed_in = serde_json::from_slice(&body).unwrap();
+            core.said.lock().unwrap().handed_in.push(handed_in);
+            StatusCode::NO_CONTENT.into_response()
+        }
+        _ => {
+            let query = parts.uri.query().unwrap_or_default();
+            let method = parts.method.as_str();
+            git(&core.repos, (method, &path, query), &parts.headers, &body).await
+        }
+    }
+}
+
+/// The last answer of an outage breaks off in the middle.
+fn outage(core: &Core) -> Option<Response> {
+    let mut said = core.said.lock().unwrap();
+    let left = said.outage.checked_sub(1)?;
+    said.outage = left;
+    Some(if left == 0 {
+        ([(CONTENT_LENGTH, "100")], "{").into_response()
+    } else {
+        StatusCode::BAD_GATEWAY.into_response()
+    })
+}
+
+fn is_signed_in(core: &Core, headers: &HeaderMap) -> bool {
+    let token = fs::read_to_string(&core.token).unwrap();
+    headers
+        .get(AUTHORIZATION)
+        .is_some_and(|sent| *sent == format!("Bearer {}", token.trim()))
+}
+
+async fn git(
+    repos: &Path,
+    (method, path, query): (&str, &str, &str),
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Response {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .map_or("", |value| value.to_str().unwrap())
+    };
+    let mut server = process::Command::new("git")
+        .arg("http-backend")
+        .env("GIT_PROJECT_ROOT", repos)
+        .env("GIT_HTTP_EXPORT_ALL", "1")
+        .env("REMOTE_USER", "run")
+        .env("REQUEST_METHOD", method)
+        .env("PATH_INFO", path.strip_prefix("/api/git").unwrap())
+        .env("QUERY_STRING", query)
+        .env("CONTENT_TYPE", header("content-type"))
+        .env("HTTP_CONTENT_ENCODING", header("content-encoding"))
+        .env("GIT_PROTOCOL", header("git-protocol"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    server.stdin.take().unwrap().write_all(body).await.unwrap();
+    let output = server.wait_with_output().await.unwrap().stdout;
+    let end = output
+        .windows(4)
+        .position(|four| four == b"\r\n\r\n")
+        .unwrap();
+    let (head, rest) = output.split_at(end);
+    let mut response = Response::builder();
+    for line in str::from_utf8(head).unwrap().lines() {
+        let (name, value) = line.split_once(": ").unwrap();
+        response = if name == "Status" {
+            response.status(value.split(' ').next().unwrap())
+        } else {
+            response.header(name, value)
+        };
+    }
+    let content = rest.strip_prefix(b"\r\n\r\n").unwrap().to_vec();
+    response.body(Body::from(content)).unwrap()
+}
+
+pub(crate) async fn forever() {
+    sleep(Duration::from_hours(1)).await;
+}

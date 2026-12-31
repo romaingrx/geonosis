@@ -73,6 +73,14 @@
 			]
 		},
 		{
+			"description": "Renovate cannot compute these checksums, so the build refuses the new version until a person or an agent adds them",
+			"matchDepNames": ["@anthropic-ai/claude-code"],
+			"groupName": "claude code",
+			"prBodyNotes": [
+				"Before the merge, update both checksums in `infra/machine/gateway/tests/Dockerfile` from the `manifest.json` of the release."
+			]
+		},
+		{
 			"description": "The program of sqlx has the version of the crate. setup.sh builds it, so it has no checksum",
 			"matchDepNames": ["sqlx"],
 			"groupName": "sqlx"
@@ -134,6 +142,16 @@
 			"depNameTemplate": "cargo-hawk",
 			"datasourceTemplate": "crate",
 			"versioningTemplate": "semver"
+		},
+		{
+			"customType": "regex",
+			"description": "Claude Code, which the tests of the gateway download",
+			"managerFilePatterns": ["/^infra/machine/gateway/tests/Dockerfile$/"],
+			"matchStrings": [
+				"claude-code-releases/(?<currentValue>\\d+\\.\\d+\\.\\d+)/"
+			],
+			"depNameTemplate": "@anthropic-ai/claude-code",
+			"datasourceTemplate": "npm"
 		}
 	]
 }
