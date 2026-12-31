@@ -7,9 +7,17 @@ use super::identity::Identity;
 use crate::reconciler::{PodState, PodsOfRun};
 
 pub(super) fn pods_of_run(pods: &[(Identity, Pod)]) -> PodsOfRun {
+    let is_complete = pods
+        .iter()
+        .all(|(identity, _)| pods.len() >= identity.pods_of_run);
+    let is_over = !is_complete || pods.iter().any(|(identity, pod)| ends_run(identity, pod));
     PodsOfRun {
-        state: state(pods),
-        image: image(pods),
+        state: if is_over {
+            PodState::Exited
+        } else {
+            PodState::Running
+        },
+        image: if is_complete { image(pods) } else { None },
     }
 }
 
@@ -26,17 +34,6 @@ fn image_of(pod: &Pod) -> Option<&str> {
     let containers = pod.status.as_ref()?.container_statuses.as_ref()?;
     let id = containers.first()?.image_id.as_str();
     (!id.is_empty()).then_some(id)
-}
-
-fn state(pods: &[(Identity, Pod)]) -> PodState {
-    let is_complete = pods
-        .iter()
-        .all(|(identity, _)| pods.len() >= identity.pods_of_run);
-    if is_complete && !pods.iter().any(|(identity, pod)| ends_run(identity, pod)) {
-        PodState::Running
-    } else {
-        PodState::Exited
-    }
 }
 
 fn ends_run(identity: &Identity, pod: &Pod) -> bool {

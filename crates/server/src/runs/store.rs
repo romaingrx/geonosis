@@ -25,7 +25,6 @@ use crate::{
     keys::{Key as _, KeyColumn},
     moments::timestamp,
     products::{Agent, Products},
-    reconciler::PodsOfRun,
 };
 
 const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
@@ -387,14 +386,11 @@ pub(super) async fn insert(
     Ok(id.map(RunId::from_uuid))
 }
 
-pub(crate) async fn save_images(
+pub(super) async fn save_images(
     db: impl PgExecutor<'_>,
-    pods: &BTreeMap<RunId, PodsOfRun>,
+    images: impl Iterator<Item = (RunId, String)>,
 ) -> sqlx::Result<()> {
-    let (runs, images): (Vec<_>, Vec<_>) = pods
-        .iter()
-        .filter_map(|(run, pods)| Some((run.uuid(), pods.image.clone()?)))
-        .unzip();
+    let (runs, images): (Vec<_>, Vec<_>) = images.map(|(run, image)| (run.uuid(), image)).unzip();
     sqlx::query!(
         r#"update run set image = seen.image
         from unnest($1::uuid[], $2::text[]) as seen (id, image)

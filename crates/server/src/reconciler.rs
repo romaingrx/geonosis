@@ -131,7 +131,10 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
                 return Ok(false);
             }
         };
-        runs::save_images(&self.pool, &pods).await?;
+        let images = pods
+            .iter()
+            .filter_map(|(run, pods)| Some((*run, pods.image.clone()?)));
+        runs::save_images(&self.pool, images).await?;
         let pods = seen(&pods);
         let mut is_saved = false;
         for product in self.products.iter() {
