@@ -58,7 +58,12 @@ impl GitHub {
             .build()?;
         let mut repositories = BTreeMap::new();
         for repo in repos {
-            let repository = Repository::connect(&app, &repo).await?;
+            let repository = Repository::connect(&app, &repo).await.map_err(|cause| {
+                GitHubError::Unreachable {
+                    repo: repo.clone(),
+                    cause: cause.into(),
+                }
+            })?;
             repositories.insert(repo, repository);
         }
         Ok(Self { repositories })

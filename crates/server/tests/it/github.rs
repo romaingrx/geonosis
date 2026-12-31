@@ -622,12 +622,12 @@ async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
     let other_key = new_key();
     for (app, key) in [(43, &*KEY), (42, &other_key)] {
         let wrong = connect(app, key, repo()).await.unwrap_err();
-        assert!(
-            matches!(wrong, GitHubError::Refused { refusal, .. } if refusal == Refusal::Other(401))
-        );
+        let answer = "the app cannot reach ada/poggle: GitHub answered 401: ";
+        assert!(wrong.to_string().starts_with(answer), "{wrong}");
     }
     let unknown = connect(42, &KEY, site()).await.unwrap_err();
-    assert!(matches!(unknown, GitHubError::NotInstalled(repo) if repo == site()));
+    let answer = "the app cannot reach ada/poggle-site: GitHub answered 404: ";
+    assert!(unknown.to_string().starts_with(answer), "{unknown}");
     let no_key = connect(42, "not a key", repo()).await.unwrap_err();
     assert!(matches!(no_key, GitHubError::Failed(_)));
 }
