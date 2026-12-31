@@ -2,14 +2,11 @@
 
 use std::{collections::BTreeSet, pin::pin, time::Duration};
 
-use kernel::{
-    actors::Caller,
-    repos::{Combination, Commits},
-};
+use kernel::{actors::Caller, repos::Commits};
 use server::{
     decisions::Decisions,
     issues::Issues,
-    reconciler::{Pace, PodState},
+    reconciler::{Difference, Edit, Pace, PodState},
 };
 use sqlx::PgPool;
 use tokio::{
@@ -86,14 +83,13 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     until_closed(&mut work, &outside).await;
 
     let combined = outside.world().combined.clone();
-    let [
-        (Combination::Add(change), first),
-        (Combination::Publish(_), second),
-    ] = combined.as_slice()
-    else {
+    let [(change, first), (checks, second)] = combined.as_slice() else {
         panic!("it combined {combined:?}");
     };
-    assert_eq!(change.base, Commits::from([(repo(), commit(1))]));
+    let from_start =
+        |edit: &Edit| matches!(edit, Edit::Apply(Difference { base, .. }) if *base == commit(1));
+    assert!(from_start(&change[&repo()]), "{change:?}");
+    assert!(matches!(checks[&repo()], Edit::CopyFiles { .. }));
     assert_eq!(first, &moved);
     assert_ne!(second, first, "the change moved main");
     assert_eq!(outside.world().landed.len(), 2);

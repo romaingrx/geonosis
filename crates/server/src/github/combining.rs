@@ -1,9 +1,11 @@
 //! Puts commits on top of others, as one commit in each repo.
 
+use std::collections::BTreeMap;
+
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Change, Combination, Commits, Repo},
+    repos::{Commits, Repo},
     runs::{Outcome, Output},
     steps::Seen,
 };
@@ -13,11 +15,7 @@ use super::{
     api::{Commit, GitHubError, Merged, Repository},
     marks::{Mark, run_branch},
 };
-use crate::products::Product;
-
-/// The folder of the product for published checks. Nobody approves these files, so they stay away
-/// from its code and its workflows.
-const CHECKS_FOLDER: &str = "checks";
+use crate::reconciler::{Difference, Edit};
 
 /// What became of the commits of one repo.
 enum Combined {
@@ -47,37 +45,33 @@ pub(super) async fn seen(
 /// Goes from repo to repo, and leaves out what an earlier call finished.
 pub(super) async fn combine(
     github: &GitHub,
-    product: &Product,
     run: RunId,
-    combination: &Combination,
+    edits: &BTreeMap<Repo, Edit>,
     base: &Commits,
 ) -> Result<(), GitHubError> {
-    let first = product.repos.iter().find(|repo| base.contains_key(*repo));
     for (repo, onto) in base {
         let repository = github.repository(repo)?;
         if Mark::find(repository, run).await?.is_some() {
             continue;
         }
-        let combined = match combination {
-            Combination::Add(change) => match changed_range(change, repo) {
-                Some((from, head)) => {
-                    let message = repository.commit(head).await?.message;
-                    apply_difference(repository, run, (from, head), &message, onto).await?
-                }
-                None => Combined::Commit(onto.clone()),
-            },
-            Combination::TakeOut(change) => match changed_range(change, repo) {
-                Some((to, head)) => {
-                    let message = revert_message(&repository.commit(head).await?, head);
-                    apply_difference(repository, run, (head, to), &message, onto).await?
-                }
-                None => Combined::Commit(onto.clone()),
-            },
-            Combination::Publish(commit) if first == Some(repo) => {
-                let checks = github.repository(&product.checks_repo)?;
-                publish_checks(checks, commit, repository, onto).await?
+        let combined = match edits.get(repo) {
+            Some(Edit::Apply(Difference { base: from, head })) => {
+                let message = repository.commit(head).await?.message;
+                apply_difference(repository, run, (from, head), &message, onto).await?
             }
-            Combination::Publish(_) => Combined::Commit(onto.clone()),
+            Some(Edit::Revert(Difference { base: from, head })) => {
+                let message = revert_message(&repository.commit(head).await?, head);
+                apply_difference(repository, run, (head, from), &message, onto).await?
+            }
+            Some(Edit::CopyFiles {
+                source,
+                commit,
+                folder,
+            }) => {
+                let source = github.repository(source)?;
+                copy_files(source, commit, repository, folder, onto).await?
+            }
+            None => Combined::Commit(onto.clone()),
         };
         match combined {
             Combined::Commit(commit) => Mark::Combined.leave(repository, run, &commit).await?,
@@ -85,12 +79,6 @@ pub(super) async fn combine(
         }
     }
     Ok(())
-}
-
-/// The base and the head of a change in this repo. None when it changes nothing there.
-fn changed_range<'a>(change: &'a Change, repo: &Repo) -> Option<(&'a CommitHash, &'a CommitHash)> {
-    let (from, to) = (change.base.get(repo)?, change.head.get(repo)?);
-    (from != to).then_some((from, to))
 }
 
 /// Puts what changed between two commits on top of a third one.
@@ -127,20 +115,19 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
     )
 }
 
-/// Copies the files that the commit added or changed. A merge is refused, because it can
-/// bring in the hidden checks of other issues.
-async fn publish_checks(
-    checks: &Repository,
+async fn copy_files(
+    source: &Repository,
     commit: &CommitHash,
     repository: &Repository,
+    folder: &str,
     onto: &CommitHash,
 ) -> Result<Combined, GitHubError> {
-    let published = checks.commit(commit).await?;
-    let mut files = checks.files(&published.tree).await?;
-    match published.parents.as_slice() {
+    let copied = source.commit(commit).await?;
+    let mut files = source.files(&copied.tree).await?;
+    match copied.parents.as_slice() {
         [] => {}
         [parent] => {
-            let before = checks.files(&checks.commit(parent).await?.tree).await?;
+            let before = source.files(&source.commit(parent).await?.tree).await?;
             files.retain(|file| !before.contains(file));
         }
         [_, _, ..] => return Ok(Combined::Impossible),
@@ -148,11 +135,11 @@ async fn publish_checks(
     if files.is_empty() {
         return Ok(Combined::Commit(onto.clone()));
     }
-    let files = checks.copy_files(files, repository, CHECKS_FOLDER).await?;
+    let files = source.copy_files(files, repository, folder).await?;
     let tree = repository.commit(onto).await?.tree;
     let tree = repository.create_tree(&tree, &files).await?;
     let made = repository
-        .create_commit(&published.message, &tree, &[onto])
+        .create_commit(&copied.message, &tree, &[onto])
         .await?;
     Ok(Combined::Commit(made))
 }

@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Combination, Commits, Repo},
+    repos::{Commits, Repo},
     runs::{Job, Landing, Moment, Run},
     steps::Seen,
 };
@@ -25,10 +25,7 @@ use octocrab::Octocrab;
 
 pub use self::api::{GitHubError, Refusal};
 use self::{api::Repository, marks::Mark};
-use crate::{
-    products::Product,
-    reconciler::{CodeHost, OutsideError},
-};
+use crate::reconciler::{CodeHost, Edit, OutsideError};
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
@@ -106,12 +103,11 @@ impl CodeHost for GitHub {
 
     async fn combine(
         &self,
-        product: &Product,
         run: RunId,
-        combination: &Combination,
+        edits: &BTreeMap<Repo, Edit>,
         base: &Commits,
     ) -> Result<(), OutsideError> {
-        Ok(combining::combine(self, product, run, combination, base).await?)
+        Ok(combining::combine(self, run, edits, base).await?)
     }
 
     /// Only leaves the mark. [`Self::carry_on`] does the rest, so there is one way to land, also

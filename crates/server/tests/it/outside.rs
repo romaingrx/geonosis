@@ -13,14 +13,14 @@ use kernel::{
     actors::Caller,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Combination, Commits, Repo},
+    repos::{Commits, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, Reconciler},
+    reconciler::{CodeHost, Edit, OutsideError, Pace, PodState, Pods, Reconciler},
 };
 use sqlx::PgPool;
 use tokio::{sync::Notify, time::sleep};
@@ -44,7 +44,7 @@ pub(crate) struct World {
     pub(crate) pods: BTreeMap<RunId, (Job, PodState)>,
     /// Without a landing, it combines.
     pub(crate) code: BTreeMap<RunId, (Option<Landing>, Seen)>,
-    pub(crate) combined: Vec<(Combination, Commits)>,
+    pub(crate) combined: Vec<(BTreeMap<Repo, Edit>, Commits)>,
     /// The runs that really started, once for each time.
     pub(crate) started: Vec<RunId>,
     pub(crate) landed: Vec<RunId>,
@@ -315,14 +315,13 @@ impl CodeHost for Outside {
 
     async fn combine(
         &self,
-        _: &Product,
         run: RunId,
-        combination: &Combination,
+        edits: &BTreeMap<Repo, Edit>,
         base: &Commits,
     ) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, None) {
-            let combined = (combination.clone(), base.clone());
+            let combined = (edits.clone(), base.clone());
             self.world().combined.push(combined);
         }
         self.pass(Call::Start, Some(run), When::After).await;

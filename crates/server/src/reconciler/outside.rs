@@ -6,13 +6,14 @@ use async_trait::async_trait;
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Combination, Commits, Repo},
+    repos::{Commits, Repo},
     runs::{Landing, Moment, Run},
     steps::{Launch, Seen},
 };
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
+use super::edits::{self, Edit};
 use crate::products::Product;
 
 #[derive(Debug, Error)]
@@ -63,14 +64,13 @@ pub trait CodeHost: Send + Sync {
     /// not end a landing that is seen as running, so the code host does at its time limit.
     async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError>;
 
-    /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
-    /// repo that the combination does not name keeps its commit of `base`. Does nothing when
-    /// the run is visible to [`Self::carry_on`] already.
+    /// Makes one commit for each edit, on top of the commit in `base`. A repo without an edit
+    /// keeps its commit of `base`. When one edit does not fit, the whole run fails. Does
+    /// nothing when the run is visible to [`Self::carry_on`] already.
     async fn combine(
         &self,
-        product: &Product,
         run: RunId,
-        combination: &Combination,
+        edits: &BTreeMap<Repo, Edit>,
         base: &Commits,
     ) -> Result<(), OutsideError>;
 
@@ -118,13 +118,17 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         product: &Product,
         launch: &Launch,
     ) -> Result<(), OutsideError> {
+        let edits;
         let sent = match launch {
             Launch::Pod(run) => self.pods.start(product, run),
             Launch::Combine {
                 run,
                 combination,
                 base,
-            } => self.code_host.combine(product, *run, combination, base),
+            } => {
+                edits = edits::edits(product, combination, base);
+                self.code_host.combine(*run, &edits, base)
+            }
             Launch::Land { run, landing } => self.code_host.start_landing(*run, landing),
         };
         timeout(self.limit, sent).await?

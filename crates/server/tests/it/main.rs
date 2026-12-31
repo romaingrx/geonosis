@@ -11,6 +11,7 @@ mod columns;
 mod contract;
 mod database;
 mod decisions;
+mod edits;
 mod feed;
 mod gateway;
 mod git_host;

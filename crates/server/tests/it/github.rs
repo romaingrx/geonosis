@@ -20,7 +20,7 @@ use serde_json::json;
 use server::{
     github::{GitHub, GitHubError, Refusal},
     products::Product,
-    reconciler::{CodeHost as _, OutsideError},
+    reconciler::{CodeHost as _, OutsideError, edits},
 };
 use tokio::join;
 use uuid::Uuid;
@@ -114,7 +114,7 @@ impl GitHubTrial {
         };
         self.until_finished(&run(id, job), async || {
             self.github
-                .combine(&self.product, id, combination, base)
+                .combine(id, &edits(&self.product, combination, base), base)
                 .await
         })
         .await
