@@ -1,13 +1,11 @@
 import json
-import time
 from typing import Any
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from client import REQUEST, Answer, call, opened
 from conftest import ChangeKey
-from runs import FIRST_KEY, token
+from keys import FIRST_KEY
 from standins import Core, Provider
 
 TEXT = {"type": "text", "text": "secret-prompt"}
@@ -55,18 +53,8 @@ def test_streams_each_event_while_the_key_changes(run: str, provider: Provider, 
     assert b"event: message_stop" in rest
 
 
-@pytest.mark.parametrize(
-    "claims",
-    [
-        pytest.param({"aud": "core"}, id="another audience"),
-        pytest.param({"iss": "someone"}, id="another issuer"),
-        pytest.param({"exp": int(time.time()) - 120}, id="expired"),
-        pytest.param({"exp": None}, id="never expires"),
-        pytest.param({"signer": Ed25519PrivateKey.generate()}, id="another signer"),
-    ],
-)
-def test_refuses_a_token_that_core_did_not_sign_for_it(claims: dict[str, Any], provider: Provider) -> None:
-    assert_refused(401, call(token(**claims)), provider)
+def test_refuses_a_token_that_core_does_not_know(provider: Provider) -> None:
+    assert_refused(401, call("fake-unknown"), provider)
 
 
 def test_refuses_a_call_without_a_token(provider: Provider) -> None:
@@ -85,8 +73,9 @@ def test_refuses_when_core_does_not_answer(run: str, provider: Provider, core: C
     assert_refused(503, call(run), provider)
 
 
-def test_refuses_a_token_without_a_model(provider: Provider) -> None:
-    assert_refused(403, call(token(model=None)), provider)
+def test_refuses_a_run_of_another_provider(run: str, provider: Provider, core: Core) -> None:
+    core.calls[run]["provider"] = "another"
+    assert_refused(403, call(run), provider)
 
 
 @pytest.mark.parametrize(

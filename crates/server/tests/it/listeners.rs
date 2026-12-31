@@ -1,23 +1,28 @@
+use std::sync::Arc;
+
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
 use serde_json::json;
-use server::Listeners;
+use server::{ForPods, Listeners};
 use sqlx::PgPool;
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
 };
 
-use crate::client::{ada, json_post, send};
+use crate::{
+    client::{ada, json_post, send},
+    tokens::{Known, pods_app},
+};
 
 #[sqlx::test]
 async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
     let body = json!({"product": "poggle", "title": "Fold constants"});
     let request = json_post("/api/issues", &body);
-    let (status, error): (_, ErrorBody) = send(server::pods_app(pool), request).await;
+    let (status, error): (_, ErrorBody) = send(pods_app(pool), request).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(error.code, ErrorCode::UnknownPath);
 }
@@ -25,10 +30,7 @@ async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
 #[sqlx::test]
 async fn an_unknown_page_gives_the_usual_error_on_both_sides(pool: PgPool) {
     let person = ada(&pool).await;
-    for app in [
-        server::people_app(pool.clone(), person),
-        server::pods_app(pool),
-    ] {
+    for app in [server::people_app(pool.clone(), person), pods_app(pool)] {
         for path in ["/", "/api", "/api/", "/unknown"] {
             let request = Request::get(path).body(Body::empty()).unwrap();
             let (status, error): (_, ErrorBody) = send(app.clone(), request).await;
@@ -43,10 +45,19 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
     let listen = async || TcpListener::bind("127.0.0.1:0").await.unwrap();
     let listeners = Listeners {
         people: listen().await,
-        pods: listen().await,
+        pods: Some(ForPods {
+            listener: listen().await,
+            tokens: Arc::new(Known::default()),
+        }),
     };
     let people = listeners.people.local_addr().unwrap();
-    let pods = listeners.pods.local_addr().unwrap();
+    let pods = listeners
+        .pods
+        .as_ref()
+        .unwrap()
+        .listener
+        .local_addr()
+        .unwrap();
     let person = ada(&pool).await;
     let serving = tokio::spawn(server::serve(listeners, pool, person));
     for (address, status) in [(people, "HTTP/1.1 200"), (pods, "HTTP/1.1 404")] {

@@ -10,6 +10,7 @@ export const operations = [
         response: zAllowModelCallResponse,
         errors: {
             400: zErrorBody,
+            401: zErrorBody,
             403: zErrorBody,
             500: zErrorBody
         }

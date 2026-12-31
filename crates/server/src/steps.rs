@@ -80,10 +80,12 @@ async fn save(
     let recorded = match &step {
         Step::Wait | Step::Launch(_) | Step::Remove(_) => return Ok(step),
         Step::Start(job) => {
+            let facts = job.facts();
             let new = NewRun {
                 job,
                 place: job.place(),
-                expires_at: now.plus(job.facts().time_limit),
+                agent: facts.role.map(|role| product.agents.of(role)),
+                expires_at: now.plus(facts.time_limit),
             };
             // Another issue began to land in this repo a moment ago.
             let Some((_, asked)) = runs::ask(db, saved, &new).await? else {

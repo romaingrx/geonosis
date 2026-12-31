@@ -22,7 +22,7 @@ docker network create --internal "$name" >/dev/null
 
 # The gateway runs as another user than the owner of the folder.
 chmod 755 "$keys"
-docker run --rm --user "$(id -u):$(id -g)" --volume "$keys:/keys" "$name-tests" python runs.py
+docker run --rm --user "$(id -u):$(id -g)" --volume "$keys:/keys" "$name-tests" python keys.py
 
 addresses=(--env CORE_ADDRESS=tests:9001 --env ANTHROPIC_URL=http://tests:9000)
 settings=(--volume "$keys:/keys:ro" "${addresses[@]}")
@@ -41,13 +41,7 @@ docker run --rm "${settings[@]}" "$name" -f /config.yaml --validate-only >/dev/n
 refuses_to_start 'no address of core' --volume "$keys:/keys:ro" --env ANTHROPIC_URL=http://tests:9000
 refuses_to_start 'no address of the provider' --volume "$keys:/keys:ro" --env CORE_ADDRESS=tests:9001
 refuses_to_start 'an empty address of the provider' "${settings[@]}" --env ANTHROPIC_URL=
-for file in anthropic runs.jwks.json; do
-  mkdir "$keys/without"
-  cp "$keys/anthropic" "$keys/runs.jwks.json" "$keys/without/"
-  rm "$keys/without/$file"
-  refuses_to_start "no $file" --volume "$keys/without:/keys:ro" "${addresses[@]}"
-  rm -r "$keys/without"
-done
+refuses_to_start 'no key of the provider' "${addresses[@]}"
 
 docker run --detach --name "$name" --network "$name" --network-alias gateway "${settings[@]}" "$name" >/dev/null
 docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g)" \
@@ -57,11 +51,11 @@ docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g
 }
 
 logs=$(docker logs "$name" 2>&1)
-if grep --extended-regexp 'fake-|secret-|eyJ' <<<"$logs"; then
+if grep --extended-regexp 'fake-|secret-' <<<"$logs"; then
   echo 'the log holds a key, a token, a prompt or an answer' >&2
   exit 1
 fi
-for field in '"jwt.sub":"run-1"' '"path":"/v1/files"' '"gen_ai.request.model":"claude-asked"' \
+for field in '"run":"run-1"' '"path":"/v1/files"' '"gen_ai.request.model":"claude-asked"' \
   '"gen_ai.response.model":"claude-answered"' \
   '"gen_ai.usage.input_tokens":19' '"gen_ai.usage.output_tokens":7'; do
   grep --quiet --fixed-strings "$field" <<<"$logs" || {

@@ -1,6 +1,9 @@
+use std::future;
+
 use api::errors::ErrorCode;
 use axum::{
     extract::{self, FromRequest, FromRequestParts, Request},
+    http::{header::AUTHORIZATION, request::Parts},
     response::{IntoResponse, Response},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -30,6 +33,31 @@ impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for Json<T> {
 impl<T: Serialize> IntoResponse for Json<T> {
     fn into_response(self) -> Response {
         axum::Json(self.0).into_response()
+    }
+}
+
+#[derive(Debug, Error)]
+#[error("send a token as `authorization: Bearer <token>`")]
+struct NoToken;
+
+/// The token of the request, which nobody checked yet.
+pub(crate) struct Bearer(pub(crate) String);
+
+impl<S: Send + Sync> FromRequestParts<S> for Bearer {
+    type Rejection = Failure;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Failure>> {
+        let token = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok()?.strip_prefix("Bearer "))
+            .filter(|token| !token.is_empty())
+            .map(|token| Self(token.to_owned()))
+            .ok_or_else(|| Failure::new(ErrorCode::UnknownToken, &NoToken));
+        future::ready(token)
     }
 }
 

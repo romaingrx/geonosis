@@ -15,26 +15,41 @@
         "tags": [
           "gateway"
         ],
-        "summary": "Say whether a run may call a model now. The gateway asks before each call.",
+        "summary": "Say which model a run may call now. The gateway asks before each call, with the token that\nthe pod sent.",
         "operationId": "allow_model_call",
-        "parameters": [
-          {
-            "name": "geonosis-run",
-            "in": "header",
-            "description": "The run in the token",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
         "responses": {
           "204": {
-            "description": "It may"
+            "description": "It may call this model",
+            "headers": {
+              "geonosis-model": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "geonosis-provider": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "geonosis-run": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1172,6 +1187,7 @@
           "decision_not_found",
           "run_not_found",
           "map_not_found",
+          "unknown_token",
           "not_allowed",
           "outdated",
           "already_claimed",

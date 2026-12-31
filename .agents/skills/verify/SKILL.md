@@ -15,7 +15,7 @@ works.
 3. Start the product as a user does. For the server and the command line:
 
    ```bash
-   .tools/bin/just dev 127.0.0.1:<free port> 127.0.0.1:<another free port>
+   .tools/bin/just dev 127.0.0.1:<free port>
    ```
 
    The database is empty at each start, so create an issue first:

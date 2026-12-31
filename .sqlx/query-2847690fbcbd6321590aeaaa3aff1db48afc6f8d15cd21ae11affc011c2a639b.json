@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\n        on conflict do nothing\n        returning id",
+  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at,\n             harness, provider, model_asked, effort)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,\n            $18, $19)\n        on conflict do nothing\n        returning id",
   "describe": {
     "columns": [
       {
@@ -72,12 +72,16 @@
         "Text",
         "Uuid",
         "Text",
-        "Timestamptz"
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "bdd4382f2d1abc3e27bd8fab4795f210922da9cce9262df7bc947c05cf1aead2"
+  "hash": "2847690fbcbd6321590aeaaa3aff1db48afc6f8d15cd21ae11affc011c2a639b"
 }

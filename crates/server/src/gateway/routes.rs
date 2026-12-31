@@ -2,78 +2,95 @@ use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     Router,
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::{HeaderName, HeaderValue, StatusCode, header::InvalidHeaderValue},
     routing::post,
 };
-use kernel::ids::RunId;
-use sqlx::PgPool;
 use thiserror::Error;
 use utoipa::OpenApi;
-use uuid::Uuid;
 
 use super::store;
 use crate::{
-    http::{Failure, UsualErrors},
+    http::{Bearer, Failure, UsualErrors},
     keys::Key as _,
+    reconciler::OutsideError,
+    state::Pods,
+    tokens::Audience,
 };
 
-/// The gateway fills it in from the token, whatever the pod sent.
-const RUN: &str = "geonosis-run";
+// The gateway reads headers, because it would hold back a streamed answer of the model to
+// read a body.
+const RUN: HeaderName = HeaderName::from_static("geonosis-run");
+const PROVIDER: HeaderName = HeaderName::from_static("geonosis-provider");
+const MODEL: HeaderName = HeaderName::from_static("geonosis-model");
 
 #[derive(OpenApi)]
 #[openapi(paths(allow_model_call))]
 pub(crate) struct Contract;
 
-pub(crate) fn routes() -> Router<PgPool> {
+pub(crate) fn routes() -> Router<Pods> {
     Router::new().route("/gateway/run", post(allow_model_call))
 }
 
 #[derive(Debug, Error)]
 enum Refused {
-    #[error("the header geonosis-run holds no id of a run")]
-    NoRun,
-    // A pod reads this answer, so it does not say which runs exist.
+    #[error("this token belongs to no pod of a run")]
+    UnknownToken,
     #[error("this run cannot call a model now")]
     NotAtWork,
+    #[error(transparent)]
+    Outside(#[from] OutsideError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+    #[error("a header cannot hold the name of this model or provider")]
+    Name(#[from] InvalidHeaderValue),
 }
 
-/// Say whether a run may call a model now. The gateway asks before each call.
+/// Say which model a run may call now. The gateway asks before each call, with the token that
+/// the pod sent.
 #[utoipa::path(
     post,
     path = "/gateway/run",
     tag = "gateway",
-    params(("geonosis-run" = Uuid, Header, description = "The run in the token")),
     responses(
-        (status = NO_CONTENT, description = "It may"),
+        (status = NO_CONTENT, description = "It may call this model", headers(
+            ("geonosis-run" = Uuid),
+            ("geonosis-provider"),
+            ("geonosis-model"),
+        )),
+        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         UsualErrors,
     ),
 )]
 async fn allow_model_call(
-    State(pool): State<PgPool>,
-    headers: HeaderMap,
-) -> Result<StatusCode, Failure> {
-    let run = run(&headers).ok_or(Refused::NoRun)?;
-    if store::is_at_work(&pool, run).await.map_err(Refused::from)? {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(Refused::NotAtWork.into())
-    }
-}
-
-fn run(headers: &HeaderMap) -> Option<RunId> {
-    let id = headers.get(RUN)?.to_str().ok()?;
-    Uuid::try_parse(id).ok().map(RunId::from_uuid)
+    State(pods): State<Pods>,
+    Bearer(token): Bearer,
+) -> Result<(StatusCode, [(HeaderName, HeaderValue); 3]), Failure> {
+    let run = pods
+        .tokens
+        .run(&token, Audience::Gateway)
+        .await
+        .map_err(Refused::from)?
+        .ok_or(Refused::UnknownToken)?;
+    let model = store::model(&pods.pool, run)
+        .await
+        .map_err(Refused::from)?
+        .ok_or(Refused::NotAtWork)?;
+    let value = |text: &str| HeaderValue::from_str(text).map_err(Refused::from);
+    let headers = [
+        (RUN, value(&run.uuid().to_string())?),
+        (PROVIDER, value(&model.provider)?),
+        (MODEL, value(&model.name)?),
+    ];
+    Ok((StatusCode::NO_CONTENT, headers))
 }
 
 impl From<Refused> for Failure {
     fn from(error: Refused) -> Self {
         let code = match error {
-            Refused::NoRun => ErrorCode::InvalidRequest,
+            Refused::UnknownToken => ErrorCode::UnknownToken,
             Refused::NotAtWork => ErrorCode::NotAllowed,
-            Refused::Database(_) => ErrorCode::Internal,
+            Refused::Outside(_) | Refused::Database(_) | Refused::Name(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }
