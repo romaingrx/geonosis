@@ -1,6 +1,10 @@
+mod settings;
+
 use std::sync::Arc;
 
 use kernel::{ids::PersonId, products::ProductName, repos::Repo, runs::Role};
+
+pub use self::settings::{Settings, SettingsError};
 
 /// What core knows about a product. It comes from the settings of the product in git,
 /// never from an agent.
@@ -27,6 +31,10 @@ pub struct Product {
 pub struct Products(Arc<[Product]>);
 
 impl Products {
+    pub fn iter(&self) -> impl Iterator<Item = &Product> {
+        self.0.iter()
+    }
+
     pub(crate) fn find(&self, name: &ProductName) -> Option<&Product> {
         self.0.iter().find(|product| product.name == *name)
     }
