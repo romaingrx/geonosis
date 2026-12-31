@@ -11,13 +11,10 @@ Look at the page to check each rule.
 
 ## Arranging the page of a record
 
-Decide this before you choose a component:
-
-1. **List the questions of the reader,** in the order in which they come up: what waits for me, what is it for, can I trust it, what happened.
-2. **Give each question one group.** Facts that answer the same question stand together. A field of the data is not a reason for a heading.
-3. **Give the first group the most weight:** the only card, and the main button. The next groups are text and lists. History comes last, and shows its newest lines.
-4. **Leave a heading out when the text is clear without it.** Inside a group, use the smaller `group` heading and less space than between groups.
-5. **Put short facts in the properties panel,** and nothing that the page already shows.
+- **Start from the questions of the reader, in order:** what waits for me, what is it for, can I trust it, what happened.
+- **One group for each question.** A field of the data is no reason for a heading, and a clear text needs none.
+- **The first group is the only card.** Text and lists follow. History comes last and shows its newest lines.
+- **Inside a group,** use the `group` heading and less space than between groups.
 
 ## Color
 

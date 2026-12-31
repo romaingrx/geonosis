@@ -527,6 +527,10 @@ msgstr "Divider"
 msgid "Download"
 msgstr "Download"
 
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Draft"
+msgstr "Draft"
+
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag or click to expand"
 msgstr "Drag or click to expand"
@@ -1030,10 +1034,6 @@ msgstr "Not proven"
 msgid "Not saved"
 msgstr "Not saved"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
-msgid "Not sent"
-msgstr "Not sent"
-
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Not started"
 msgstr "Not started"
@@ -1189,7 +1189,7 @@ msgstr "Proven"
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
 msgstr "Reason"
 
@@ -1309,15 +1309,15 @@ msgstr "Saved views"
 msgid "Saving…"
 msgstr "Saving…"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say no"
 msgstr "Say no"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say no to this goal?"
 msgstr "Say no to this goal?"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say why"
 msgstr "Say why"
 
@@ -1522,7 +1522,7 @@ msgstr "This field is required."
 msgid "This is the plan. No code is proven yet."
 msgstr "This is the plan. No code is proven yet."
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 

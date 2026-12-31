@@ -5,7 +5,7 @@ export interface Draft extends Pick<Decision, "id" | "question"> {
 	reason: string;
 }
 
-/** Typed reasons that nobody saved. They outlive a question that changes. */
+/** Unsent reasons, which outlive a question that changes. */
 export function useDrafts() {
 	const [drafts, setDrafts] = useState<ReadonlyArray<Draft>>([]);
 	const write = ({ id, question }: Decision, reason: string | null) =>

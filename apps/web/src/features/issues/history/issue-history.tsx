@@ -53,7 +53,10 @@ export function IssueHistory({ client, number }: IssueHistoryProps) {
 				<LoadMoreButton
 					hasMore={query.hasNextPage && (expanded || hidden === 0)}
 					loading={isFetchingNextPage}
-					onLoadMore={() => void fetchNextPage()}
+					onLoadMore={() => {
+						if (!expanded) toggle();
+						void fetchNextPage();
+					}}
 				/>
 			)}
 		</Section>

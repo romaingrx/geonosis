@@ -26,7 +26,7 @@ export interface AnswerToDecision {
 	answer: NewAnswer;
 }
 
-/** A failed answer reloads too: the question may have changed, or the answer was saved. */
+/** Reloads after a failure too: the answer may have been saved. */
 export function answerDecisionMutation(
 	client: Client,
 	queryClient: QueryClient,

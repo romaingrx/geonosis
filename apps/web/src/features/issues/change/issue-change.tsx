@@ -1,7 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
-import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
+import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
 import { GoalWords } from "../../goals/goal-words";
 import { AnsweredDecisions } from "./answered-decisions";
@@ -30,10 +30,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 			/>
 			<div className="flex flex-col gap-5 empty:hidden">
 				{goal ? (
-					<div className="flex flex-col gap-1.5">
-						<Text as="p" size="title" weight="medium">
-							{goal.text.outcome}
-						</Text>
+					<Section title={goal.text.outcome} className="gap-1.5">
 						{isGoalAsked ? (
 							<GoalWords text={goal.text} />
 						) : (
@@ -42,11 +39,11 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 								className={textVariants({ tone: "muted", leading: "prose" })}
 							/>
 						)}
-					</div>
+					</Section>
 				) : null}
 				<AnsweredDecisions decisions={decisions} />
 			</div>
-			{goal && isGoalAsked ? null : <CoverList covers={change.covers} />}
+			<CoverList covers={change.covers} />
 			<MapChange
 				client={client}
 				product={issue.product}

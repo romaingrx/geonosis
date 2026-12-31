@@ -527,6 +527,10 @@ msgstr "Séparateur"
 msgid "Download"
 msgstr "Télécharger"
 
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Draft"
+msgstr "Brouillon"
+
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag or click to expand"
 msgstr "Glissez ou cliquez pour afficher"
@@ -1030,10 +1034,6 @@ msgstr "Non prouvé"
 msgid "Not saved"
 msgstr "Non enregistré"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
-msgid "Not sent"
-msgstr "Pas envoyé"
-
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Not started"
 msgstr "Pas commencé"
@@ -1189,7 +1189,7 @@ msgstr "Prouvé"
 msgid "Q{quarter} {year}"
 msgstr "T{quarter} {year}"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
 msgstr "Raison"
 
@@ -1309,15 +1309,15 @@ msgstr "Vues enregistrées"
 msgid "Saving…"
 msgstr "Enregistrement…"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say no"
 msgstr "Dire non"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say no to this goal?"
 msgstr "Dire non à cet objectif ?"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say why"
 msgstr "Dites pourquoi"
 
@@ -1522,7 +1522,7 @@ msgstr "Ce champ est obligatoire."
 msgid "This is the plan. No code is proven yet."
 msgstr "C’est le plan. Aucun code n’est encore prouvé."
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 

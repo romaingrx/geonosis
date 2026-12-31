@@ -119,9 +119,10 @@ describe("the change on the page of an issue", () => {
 			"It shows a delayNot proven",
 		]);
 		expect(
-			screen.getByRole("heading", { name: "Do you want to merge this?" }),
+			screen.getByRole("heading", {
+				name: "Do you want to merge this? Waits for ada",
+			}),
 		).toBeVisible();
-		expect(screen.getByText("Waits for ada")).toBeVisible();
 		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
 			expect.stringContaining("Yes: Good"),
 		]);

@@ -177,7 +177,7 @@ describe("an answer on the page of an issue", () => {
 		await first.findByText(/It may still have saved this/);
 		record(() => new HttpResponse(null, { status: 204 }));
 		await userEvent.click(option(`${other.question} Waits for ada`));
-		expect(option(`${MERGE.question} Not sent`)).toBeVisible();
+		expect(option(`${MERGE.question} Draft`)).toBeVisible();
 		const second = await findForm(other.question);
 		await userEvent.type(second.getByRole("textbox"), "Good");
 		await userEvent.click(second.getByRole("button", { name: "Yes" }));
@@ -188,7 +188,7 @@ describe("an answer on the page of an issue", () => {
 			),
 		);
 		expect(second.getByRole("textbox")).toHaveAttribute("readonly");
-		await userEvent.click(option(`${MERGE.question} Not sent`));
+		await userEvent.click(option(`${MERGE.question} Draft`));
 		expect(first.getByText(/It may still have saved this/)).toBeVisible();
 	});
 
@@ -237,8 +237,17 @@ describe("a question on the page of an issue", () => {
 		});
 		expect(within(criteria).getAllByRole("listitem")).toHaveLength(3);
 		expect(criteria).toHaveTextContent("It is fast");
-		expect(screen.getAllByText("It folds sums")).toHaveLength(1);
 		expect(screen.getByText("poggle build --fold")).toBeVisible();
+	});
+
+	it("about a merge comes with what is proven, also beside one about a goal", async () => {
+		show({
+			goal: makeGoal(),
+			decisions: [GOAL, MERGE],
+			covers: [{ id: "1", text: "It folds", check: null, is_proven: false }],
+		});
+		openApp("/issues/7");
+		expect(await screen.findByText("Not proven")).toBeVisible();
 	});
 
 	it("appears while the page is open", async () => {

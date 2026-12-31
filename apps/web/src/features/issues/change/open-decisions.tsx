@@ -1,6 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import type { Decision } from "@geonosis/logic/issues";
 import { useState } from "react";
+import { AnswerForm } from "./answer-form";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
 import { useDrafts } from "./use-drafts";
@@ -17,7 +18,7 @@ export function OpenDecisions({
 	decisions,
 }: OpenDecisionsProps) {
 	const { drafts, write } = useDrafts();
-	/** Null when the person folded all of them. */
+	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
 	const open = decisions.flatMap((decision) =>
 		decision.state.kind === "open"
@@ -29,23 +30,20 @@ export function OpenDecisions({
 	const unsent = drafts.filter(({ id }) => !isOpen(id));
 	if (open.length === 0 && unsent.length === 0) return null;
 	const canFold = open.length > 1;
-	const isGone = chosen === undefined || (chosen !== null && !isOpen(chosen));
-	const unfolded = isGone ? open[0]?.decision.id : chosen;
+	const isKept = chosen === null || (chosen !== undefined && isOpen(chosen));
+	const unfolded = isKept ? chosen : open[0]?.decision.id;
+	const draftOf = (id: string) =>
+		drafts.find((draft) => draft.id === id)?.reason ?? null;
 	return (
 		<div className="flex flex-col gap-4">
 			{open.length === 0 ? null : (
-				<section className="flex flex-col rounded-lg border bg-card p-1">
+				<div className="flex flex-col rounded-lg border bg-card p-1">
 					{open.map(({ decision, asked }) => (
 						<OpenDecision
 							key={decision.id}
-							client={client}
-							issue={issue}
-							decision={decision}
+							question={decision.question}
 							asked={asked}
-							draft={
-								drafts.find(({ id }) => id === decision.id)?.reason ?? null
-							}
-							onDraft={(reason) => write(decision, reason)}
+							hasDraft={draftOf(decision.id) !== null}
 							isOpen={!canFold || decision.id === unfolded}
 							onOpenChange={
 								canFold
@@ -53,9 +51,17 @@ export function OpenDecisions({
 									: undefined
 							}
 							onFocus={() => setChosen(decision.id)}
-						/>
+						>
+							<AnswerForm
+								client={client}
+								issue={issue}
+								decision={decision}
+								draft={draftOf(decision.id)}
+								onDraft={(reason) => write(decision, reason)}
+							/>
+						</OpenDecision>
 					))}
-				</section>
+				</div>
 			)}
 			<output className="flex flex-col gap-3 empty:hidden">
 				{unsent.map((draft) => (

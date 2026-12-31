@@ -157,7 +157,7 @@ async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     let read = open(&work).await.remove(0);
     assert!(matches!(read.subject, DecisionSubject::Merge { .. }));
 
-    // A newer build, without the whole way to it.
+    // Stands in for a newer build.
     sqlx::query("alter table run disable trigger a_result_is_final")
         .execute(&pool)
         .await

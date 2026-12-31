@@ -6,7 +6,7 @@ import {
 import type { IssueEvent, IssuePlan } from "@geonosis/logic/issues";
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -314,6 +314,16 @@ describe("the history of an issue", () => {
 		);
 		expect(await findLines()).toHaveLength(6);
 		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
+	});
+
+	it("shows everything that a person asks for", async () => {
+		const items = Array.from({ length: 5 }, () => event({ kind: "created" }));
+		server.use(handleGetIssueHistory({ body: { items, next: "5" } }));
+		await openHistory();
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(answer(event({ kind: "created" }, ADA)));
+		await userEvent.click(more);
+		await waitFor(async () => expect(await findLines()).toHaveLength(6));
 	});
 
 	it("fails without the rest of the page, and loads again", async () => {
