@@ -1,7 +1,9 @@
 use std::fs;
 
 use api::{
+    changes::Covered,
     commits::{CommitHash, RepoCommit},
+    maps::MapDifference,
     repos::RepoName,
     runs::{HandIn, Job, REFUSED, RunResult, Work},
 };
@@ -12,6 +14,7 @@ use geo::{
     token::TokenFile,
     work::{WorkError, work},
 };
+use serde_json::{Value, json};
 
 use crate::world::{RUN, World, forever, in_seconds, shell};
 
@@ -42,6 +45,13 @@ impl Harness for Script {
         task: &Task,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
+        if let Some(schema) = &task.schema {
+            let schema = schema.to_string();
+            assert!(!schema.contains("$ref"));
+            let objects = schema.matches(r#""properties":"#).count();
+            let closed = schema.matches(r#""additionalProperties":false"#).count();
+            assert_eq!(objects, closed);
+        }
         shell(&task.folder, &self.script);
         Ok(Finished {
             ending: self.ending.clone(),
@@ -227,6 +237,64 @@ async fn a_refusal_of_the_model_is_handed_in_with_its_cost() {
     assert_nothing_left(&world);
 }
 
+async fn world_to_plan(name: &str) -> World {
+    let world = World::new(name).await;
+    world.assign(|assignment| assignment.job = Job::Plan);
+    world
+}
+
+fn planner(answer: &Value) -> Script {
+    Script {
+        ending: Ending::Answered(answer.to_string()),
+        ..Script::new(COMMIT)
+    }
+}
+
+fn plan() -> Value {
+    json!({
+        "summary": "Folds them early",
+        "criteria": [{"id": "folds", "revision": 2}],
+        "repos": ["ada/poggle"],
+        "map_change": [{"kind": "part_added", "part": "folder"}],
+    })
+}
+
+#[tokio::test]
+async fn a_planner_hands_in_its_answer_and_no_commit() {
+    let world = world_to_plan("a_plan").await;
+    do_run(&world, &planner(&plan())).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    let planned = RunResult::Planned {
+        covers: vec![Covered::Criterion {
+            id: "folds".to_owned(),
+            revision: 2,
+        }],
+        repos: vec![RepoName("ada/poggle".to_owned())],
+        map_change: vec![MapDifference::PartAdded {
+            part: "folder".to_owned(),
+        }],
+        blocked_by: Vec::new(),
+    };
+    assert_eq!(handed_in.result, planned);
+    assert_eq!(handed_in.summary, "Folds them early");
+    assert_nothing_left(&world);
+}
+
+#[tokio::test]
+async fn an_answer_in_another_shape_is_never_handed_in() {
+    let world = world_to_plan("another_shape").await;
+    let mut with_a_goal = plan();
+    with_a_goal["goal"] = json!(1);
+    let mut without_repos = plan();
+    without_repos.as_object_mut().unwrap().remove("repos");
+    for answer in [json!("Folded them"), with_a_goal, without_repos] {
+        let result = do_run(&world, &planner(&answer)).await;
+        assert!(matches!(result, Err(WorkError::Answer(_))), "{result:?}");
+        fs::remove_dir_all(world.path("pod/ada")).unwrap();
+    }
+    assert_eq!(world.handed_in(), Vec::new());
+}
+
 #[tokio::test]
 async fn a_new_token_counts_from_the_next_call() {
     let world = World::new("new_token").await;
@@ -367,7 +435,7 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     };
     let result = async || do_run(&world, &Script::new("exit 1")).await;
 
-    world.assign(|assignment| assignment.job = Job::Plan);
+    world.assign(|assignment| assignment.job = Job::Review);
     assert!(matches!(result().await, Err(WorkError::OtherJob)));
     world.assign(|assignment| {
         assignment.job = Job::Build;

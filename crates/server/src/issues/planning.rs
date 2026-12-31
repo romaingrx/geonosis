@@ -15,16 +15,14 @@ use crate::{
     goals::{self, Goal},
     history::Entry,
     maps::{self, InvalidName},
-    numbers::{GoalNumber, IssueNumber},
+    numbers::IssueNumber,
     products::Product,
 };
 
 #[derive(Debug, Error)]
 pub enum InvalidPlan {
-    #[error("goal {0} does not exist in this product")]
-    UnknownGoal(GoalNumber),
-    #[error("a plan keeps the goal that its issue has")]
-    OtherGoal,
+    #[error("a plan covers something and changes a repo")]
+    Empty,
     #[error("the goal does not have the criterion `{0}` in this meaning")]
     UnknownCriterion(String),
     #[error("the promise `{0}` is not in the map")]
@@ -54,16 +52,16 @@ impl Plan {
         issue: IssueId,
         fact: &IssueFact,
     ) -> Result<Entry, InvalidPlan> {
-        let chosen = store::lock_goal(&mut *db, issue).await?;
-        let goal = self.find_goal(db, product).await?;
-        let planned = goal.as_ref().map(|goal| goal.id);
-        if chosen.is_some() && chosen != planned {
-            return Err(InvalidPlan::OtherGoal);
+        if self.0.covers.is_empty() || self.0.repos.is_empty() {
+            return Err(InvalidPlan::Empty);
         }
+        let goal = match store::lock_goal(&mut *db, issue).await? {
+            Some(goal) => goals::find(&mut *db, goal).await?,
+            None => None,
+        };
         self.check_covers(goal.as_ref())?;
         maps::check_names(&self.0.map_change)?;
         let columns = PlanColumns {
-            goal: planned,
             covers: &self.0.covers,
             repos: self.find_repos(product)?,
             map_change: Some(&*self.0.map_change).filter(|change| !change.is_empty()),
@@ -81,20 +79,6 @@ impl Plan {
             return Err(InvalidPlan::Circular);
         }
         Ok(Entry::new(&product.name, number, fact)?)
-    }
-
-    async fn find_goal(
-        &self,
-        db: &mut PgConnection,
-        product: &Product,
-    ) -> Result<Option<Goal>, InvalidPlan> {
-        let Some(number) = self.0.goal.map(GoalNumber::new) else {
-            return Ok(None);
-        };
-        goals::find_by_number(db, &product.name, number)
-            .await?
-            .ok_or(InvalidPlan::UnknownGoal(number))
-            .map(Some)
     }
 
     fn check_covers(&self, goal: Option<&Goal>) -> Result<(), InvalidPlan> {

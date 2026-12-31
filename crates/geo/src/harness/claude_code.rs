@@ -36,6 +36,9 @@ impl ClaudeCode {
         if let Some(effort) = &task.model.effort {
             command.args(["--effort", effort]);
         }
+        if let Some(schema) = &task.schema {
+            command.args(["--json-schema", &schema.to_string()]);
+        }
         Ok(command)
     }
 }
@@ -51,7 +54,7 @@ impl Harness for ClaudeCode {
         task: &Task,
         on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
-        let mut output = Output::default();
+        let mut output = Output::new(task.schema.is_some());
         run(self.command(task)?, task, |line| {
             output.read(line, on_event);
         })

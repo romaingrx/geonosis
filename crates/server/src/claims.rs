@@ -78,6 +78,7 @@ impl Claims {
             place: Place::Local(person),
             agent: None,
             expires_at: now.plus(LIFETIME),
+            main: Commits::new(),
         };
         let (run, asked) = runs::ask(db, &saved, &new)
             .await?

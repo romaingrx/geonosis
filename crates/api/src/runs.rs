@@ -205,9 +205,6 @@ pub enum RunResult {
     Passed,
     /// The details of the issue.
     Planned {
-        /// The number of its goal. It stays the same when the issue has one already. None for
-        /// work that restores a promise.
-        goal: Option<i32>,
         covers: Vec<Covered>,
         /// The repos to change, in the order in which they land.
         repos: Vec<RepoName>,

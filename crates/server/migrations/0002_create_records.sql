@@ -110,7 +110,7 @@ create type builder as enum ('factory', 'claim');
 alter table issue
     add column product text not null check (product <> ''),
     add column owner_id uuid not null references person,
-    -- Empty for work that restores a promise of the map.
+    -- Null for work that restores a promise of the map.
     add column goal_id uuid,
     -- `Vec<Covered>` in the crate api.
     add column covers jsonb not null default '[]'
@@ -178,6 +178,8 @@ create table run (
     -- What decides if the result still counts, such as the commits: what `Job` in the
     -- kernel holds and no other column does. The store of the runs defines its shape.
     input jsonb not null default '{}' check (jsonb_typeof(input) = 'object'),
+    -- Main of each repo when it was asked for, so that its pod always starts from the same.
+    main_commits jsonb not null default '{}' check (jsonb_typeof(main_commits) = 'object'),
     place place not null,
     -- Who does the work, and for whom. Both stay as they were when it was asked for, also
     -- when the issue gets another owner.

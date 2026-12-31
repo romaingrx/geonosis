@@ -22,7 +22,6 @@ export const APPROVALS: Labels<Exclude<Topic, "question">> = {
 };
 
 export const PLAN_FIELDS: Labels<keyof IssuePlan> = {
-	goal: msg`Goal`,
 	covers: msg`Covers`,
 	repos: msg`Repos`,
 	map_change: msg`Map`,

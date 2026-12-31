@@ -49,7 +49,6 @@ pub(crate) struct Planned {
 }
 
 pub(super) struct PlanColumns<'a> {
-    pub(super) goal: Option<GoalId>,
     pub(super) covers: &'a [Covered],
     pub(super) repos: Vec<&'a Repo>,
     pub(super) map_change: Option<&'a [MapDifference]>,
@@ -353,10 +352,9 @@ pub(super) async fn plan(
         .map(|repo| repo.as_str().to_owned())
         .collect();
     sqlx::query_scalar!(
-        r#"update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5
+        r#"update issue set covers = $2, repos = $3, map_change = $4
         where id = $1 returning number as "number: IssueNumber""#,
         issue.uuid(),
-        plan.goal.map(GoalId::uuid),
         Json(plan.covers) as Json<&[Covered]>,
         &repos,
         plan.map_change.map(Json) as Option<Json<&[MapDifference]>>,

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", attempt, job as \"job: JobColumn\", input,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where id = $1",
+  "query": "select id as \"id: KeyColumn\", attempt, job as \"job: JobColumn\", input,\n            main_commits,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where id = $1",
   "describe": {
     "columns": [
       {
@@ -67,6 +67,17 @@
       },
       {
         "ordinal": 4,
+        "name": "main_commits",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "main_commits"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "place: PlaceColumn",
         "type_info": {
           "Custom": {
@@ -88,7 +99,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "person_id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
@@ -99,7 +110,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "status: StatusColumn",
         "type_info": {
           "Custom": {
@@ -121,7 +132,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "outcome: OutcomeColumn",
         "type_info": {
           "Custom": {
@@ -145,7 +156,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "cause: CauseColumn",
         "type_info": {
           "Custom": {
@@ -168,7 +179,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "output",
         "type_info": "Jsonb",
         "origin": {
@@ -179,7 +190,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "purpose: PurposeColumn",
         "type_info": {
           "Custom": {
@@ -201,7 +212,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "repo: RepoColumn",
         "type_info": "Text",
         "origin": {
@@ -212,7 +223,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "base_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -223,7 +234,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "head_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -234,7 +245,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "landed_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -245,7 +256,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "proof_id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
@@ -256,7 +267,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "expires_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -280,6 +291,7 @@
       false,
       false,
       false,
+      false,
       true,
       true,
       true,
@@ -292,5 +304,5 @@
       false
     ]
   },
-  "hash": "f166257a2ef428e543ce86c68c47cd1ed94c3ff17ba661c4f9ccf79c9e74be53"
+  "hash": "dd9576d1cad8261f0b4bee21273944df597a8147cf09f7e51f4cf2460db61fe9"
 }

@@ -13,7 +13,10 @@ use crate::{
 mod code;
 mod job;
 
-pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};
+pub use self::{
+    code::Start,
+    job::{Facts, Intent, Job, Landing, Pod, Purpose, Role},
+};
 
 /// Seconds since 1970. The caller reads the clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -38,6 +41,8 @@ pub struct Run {
     pub status: Status,
     /// Every run has a time limit. A person's own machine moves it with each `geo` command.
     pub expires_at: Moment,
+    /// See [`Start::Main`].
+    pub main: Commits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

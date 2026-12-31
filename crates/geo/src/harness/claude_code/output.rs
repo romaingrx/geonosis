@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::harness::{Ending, Event, Finished, HarnessError, OnEvent, ToolStatus, micro_usd};
 
@@ -58,6 +59,9 @@ pub(super) struct Summary {
     /// Missing when it stopped for a reason of its own.
     #[serde(default)]
     result: String,
+    #[serde(default)]
+    errors: Vec<String>,
+    structured_output: Option<Value>,
     stop_reason: Option<StopReason>,
     total_cost_usd: f64,
 }
@@ -70,13 +74,21 @@ enum StopReason {
     Other,
 }
 
-#[derive(Default)]
 pub(super) struct Output {
+    has_schema: bool,
     model: Option<String>,
     summary: Option<Summary>,
 }
 
 impl Output {
+    pub(super) const fn new(has_schema: bool) -> Self {
+        Self {
+            has_schema,
+            model: None,
+            summary: None,
+        }
+    }
+
     pub(super) fn read(&mut self, line: Line, on_event: &mut OnEvent<'_>) {
         match line {
             Line::Assistant { message } => {
@@ -98,7 +110,14 @@ impl Output {
         let ending = if summary.stop_reason == Some(StopReason::Refusal) {
             Ending::Refused
         } else if summary.is_error {
-            return Err(HarnessError::Broken(summary.result));
+            let reasons = [vec![summary.result], summary.errors].concat();
+            return Err(HarnessError::Broken(reasons.join("\n")));
+        } else if self.has_schema {
+            let Some(answer) = summary.structured_output else {
+                let reason = format!("no answer in the wanted shape: {}", summary.result);
+                return Err(HarnessError::Broken(reason));
+            };
+            Ending::Answered(answer.to_string())
         } else {
             Ending::Answered(summary.result)
         };

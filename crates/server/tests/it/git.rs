@@ -35,6 +35,7 @@ use kernel::{
     runs::Job,
     steps::Step,
 };
+use serde_json::json;
 use server::{github::GitHub, products::Products};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
@@ -107,6 +108,10 @@ async fn ask(app: Router, token: &str, path: &str, body: Option<Body>) -> (Statu
 
 impl Pod {
     async fn new(pool: PgPool) -> Self {
+        Self::of(pool, |job| matches!(job, Job::Build { .. })).await
+    }
+
+    async fn of(pool: PgPool, wanted: fn(&Job) -> bool) -> Self {
         let host = GitHost::new(&[&repo(), &checks()], &KEY).await;
         let base = host.commit(&repo(), &[], "Start", &[("a", b"one\n")]);
         let newer = host.commit(&repo(), &[&base], "Newer", &[("a", b"two\n")]);
@@ -119,9 +124,7 @@ impl Pod {
 
         let mut work = Work::new(pool).await;
         work.main = Commits::from([(repo(), base.clone())]);
-        let run = work
-            .until_running(|job| matches!(job, Job::Build { .. }))
-            .await;
+        let run = work.until_running(wanted).await;
 
         let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks()].into()).await;
         let app = server::pods_app(
@@ -150,6 +153,22 @@ impl Pod {
         };
         pod.git(&["init", "--quiet"]).await.unwrap();
         pod
+    }
+
+    /// Lets the real `geo` do this run.
+    async fn let_geo_work(&self, harness: &dyn Harness) {
+        let token = self.folder.join(".git/token");
+        fs::write(&token, OF_CORE).unwrap();
+        let settings = Settings {
+            address: self.address.strip_suffix("/api/git").unwrap().to_owned(),
+            token: TokenFile::new(token.clone()),
+            gateway: Gateway {
+                url: "http://gateway".to_owned(),
+                token: TokenFile::new(token),
+            },
+            folder: self.folder.clone(),
+        };
+        work(&settings, &[harness], &mut |_| {}).await.unwrap();
     }
 
     fn remote(&self, repo: &Repo) -> String {
@@ -346,6 +365,20 @@ async fn no_other_commit_arrives(pool: PgPool) {
     let question = String::from_utf8(question).unwrap();
     assert!(question.contains(pod.base.as_str()), "{question}");
     assert!(!question.contains(pod.newer.as_str()), "{question}");
+}
+
+#[sqlx::test]
+async fn a_planner_only_reads_the_commit_that_was_main(pool: PgPool) {
+    let pod = Pod::of(pool, |job| *job == Job::Plan).await;
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+    pod.fetch(&checks(), &pod.host.main(&checks()))
+        .await
+        .unwrap_err();
+    let before = pod.refs();
+    let commit = pod.build(10).await;
+    let refused = pod.push_own(&commit).await.unwrap_err();
+    assert!(refused.contains("error: 403"), "{refused}");
+    assert_eq!(pod.refs(), before);
 }
 
 #[sqlx::test]
@@ -795,18 +828,7 @@ impl Harness for Agent {
 #[sqlx::test]
 async fn geo_does_a_whole_build(pool: PgPool) {
     let pod = Pod::new(pool).await;
-    let token = pod.folder.join(".git/token");
-    fs::write(&token, OF_CORE).unwrap();
-    let settings = Settings {
-        address: pod.address.strip_suffix("/api/git").unwrap().to_owned(),
-        token: TokenFile::new(token.clone()),
-        gateway: Gateway {
-            url: "http://gateway".to_owned(),
-            token: TokenFile::new(token),
-        },
-        folder: pod.folder.clone(),
-    };
-    work(&settings, &[&Agent], &mut |_| {}).await.unwrap();
+    pod.let_geo_work(&Agent).await;
 
     assert_eq!(pod.open_builds().await, 0);
     let built = format!("{}:built", pod.pushed());
@@ -816,4 +838,50 @@ async fn geo_does_a_whole_build(pool: PgPool) {
         pod.host.git(&repo(), &["rev-parse", &start]),
         pod.base.as_str()
     );
+}
+
+struct Planner;
+
+#[async_trait]
+impl Harness for Planner {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
+        assert!(task.prompt.contains("- `folds`, revision 1: It folds\n"));
+        let schema = task.schema.as_ref().unwrap();
+        let fields: Vec<_> = schema["properties"].as_object().unwrap().keys().collect();
+        assert_eq!(fields, ["criteria", "map_change", "repos", "summary"]);
+        let answer = json!({
+            "summary": "Folds them early",
+            "criteria": [{"id": "folds", "revision": 1}],
+            "repos": [REPO],
+            "map_change": [{"kind": "part_added", "part": "folder"}],
+        });
+        Ok(Finished {
+            ending: Ending::Answered(answer.to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+#[sqlx::test]
+async fn geo_does_a_whole_plan(pool: PgPool) {
+    let mut pod = Pod::of(pool, |job| *job == Job::Plan).await;
+    pod.let_geo_work(&Planner).await;
+    let planned = "select count(*) from issue where repos = '{ada/poggle}'
+        and covers = '[{\"kind\": \"criterion\", \"id\": \"folds\", \"revision\": 1}]'
+        and map_change = '[{\"kind\": \"part_added\", \"part\": \"folder\"}]'
+        and goal_id = (select id from goal)";
+    assert_eq!(pod.work.number(planned).await, 1);
+    pod.work
+        .run_until(|step| matches!(step, Step::Start(Job::WriteChecks { .. })))
+        .await;
 }

@@ -2,7 +2,6 @@ use api::{
     changes::Covered,
     commits::CommitHash,
     goals::GoalText,
-    issues::Issue,
     maps::MapDifference,
     repos::RepoName,
     runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
@@ -28,9 +27,9 @@ use sqlx::{
 };
 
 use crate::{
-    client::{enroll, get, key, post},
+    client::{enroll, key},
     history::{facts, newest},
-    work::{REPO, Work, commit, covers, criterion, goal_text, handed_in, service},
+    work::{REPO, Work, commit, covers, criterion, goal_text, handed_in, planned, service},
 };
 
 #[sqlx::test]
@@ -38,15 +37,16 @@ async fn the_same_result_can_come_twice(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
     for _ in 0..2_u8 {
-        let planned = work.planned();
-        work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+        work.hand_in(Caller::Run(run), run, planned())
+            .await
+            .unwrap();
     }
     let ends = "select count(*) from event where type = 'run.ended'";
     assert_eq!(work.number(ends).await, 1);
 
     let other = HandIn {
         summary: "Something else".to_owned(),
-        ..handed_in(work.planned())
+        ..handed_in(planned())
     };
     let other = HandedIn::parse(other).unwrap();
     let runs: Runs = service(&pool, Caller::Run(run));
@@ -62,11 +62,11 @@ async fn a_pod_cannot_hand_in_before_core_saw_its_image(pool: PgPool) {
     let mut work = Work::new(pool).await;
     work.run_until(|step| matches!(step, Step::Launch(_))).await;
     let run = *work.jobs.last_key_value().unwrap().0;
-    let early = work.hand_in(Caller::Run(run), run, work.planned()).await;
+    let early = work.hand_in(Caller::Run(run), run, planned()).await;
     assert!(matches!(early, Err(HandInError::UnknownImage)));
     work.run_until(|step| matches!(step, Step::MarkStarted(_)))
         .await;
-    work.hand_in(Caller::Run(run), run, work.planned())
+    work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();
 }
@@ -99,20 +99,20 @@ fn a_result_without_true_details_is_refused() {
 async fn a_run_hands_in_only_its_own_result(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
-    let by_geo = work.hand_in(Caller::Geo(work.ada), run, work.planned());
+    let by_geo = work.hand_in(Caller::Geo(work.ada), run, planned());
     assert!(matches!(
         by_geo.await,
         Err(HandInError::NotAccepted(NotAccepted::NotYours))
     ));
-    let on_the_page = work.hand_in(Caller::Web(work.ada), run, work.planned());
+    let on_the_page = work.hand_in(Caller::Web(work.ada), run, planned());
     assert!(matches!(
         on_the_page.await,
         Err(HandInError::NotAllowed(Denied::Refused))
     ));
     let unknown = RunId::new(7);
-    let by_nobody = work.hand_in(Caller::Run(unknown), run, work.planned());
+    let by_nobody = work.hand_in(Caller::Run(unknown), run, planned());
     assert!(matches!(by_nobody.await, Err(HandInError::NotFound)));
-    let result = work.hand_in(Caller::Run(unknown), unknown, work.planned());
+    let result = work.hand_in(Caller::Run(unknown), unknown, planned());
     assert!(matches!(result.await, Err(HandInError::NotFound)));
 }
 
@@ -218,14 +218,12 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
     .await
     .unwrap();
 
-    let plan =
-        |goal: i32, covers: Vec<Covered>, repo: &str, blocked_by: Vec<i32>| RunResult::Planned {
-            goal: Some(goal),
-            covers,
-            repos: vec![RepoName(repo.to_owned())],
-            map_change: Vec::new(),
-            blocked_by,
-        };
+    let plan = |covers: Vec<Covered>, repo: &str, blocked_by: Vec<i32>| RunResult::Planned {
+        covers,
+        repos: vec![RepoName(repo.to_owned())],
+        map_change: Vec::new(),
+        blocked_by,
+    };
     let newer = vec![Covered::Criterion {
         id: "folds".to_owned(),
         revision: 2,
@@ -235,17 +233,22 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
         text: "Anything".to_owned(),
     }];
     let good = "ada/poggle";
-    let goal = work.goal.get();
+    let no_repos = RunResult::Planned {
+        covers: covers(),
+        repos: Vec::new(),
+        map_change: Vec::new(),
+        blocked_by: Vec::new(),
+    };
     let refused = [
-        plan(99, covers(), good, vec![]),
-        plan(goal, newer, good, vec![]),
-        plan(goal, invented, good, vec![]),
-        plan(goal, covers(), "ada/poggle-checks", vec![]),
-        plan(goal, covers(), good, vec![99]),
-        plan(goal, covers(), good, vec![work.issue.get()]),
-        plan(goal, covers(), good, vec![waiting.get()]),
+        no_repos,
+        plan(Vec::new(), good, vec![]),
+        plan(newer, good, vec![]),
+        plan(invented, good, vec![]),
+        plan(covers(), "ada/poggle-checks", vec![]),
+        plan(covers(), good, vec![99]),
+        plan(covers(), good, vec![work.issue.get()]),
+        plan(covers(), good, vec![waiting.get()]),
         RunResult::Planned {
-            goal: Some(goal),
             covers: covers(),
             repos: vec![RepoName(good.to_owned())],
             map_change: vec![MapDifference::LinkAdded {
@@ -263,7 +266,7 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
             "{result:?}"
         );
     }
-    let planned = "select count(*) from issue where goal_id is not null";
+    let planned = "select count(*) from issue where covers <> '[]'";
     assert_eq!(work.number(planned).await, 0);
     assert!(is_current(&work.pool, run, work.now).await.unwrap());
 }
@@ -294,11 +297,11 @@ async fn a_plan_with_hidden_text_is_refused(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
     for difference in hidden_differences() {
-        let mut planned = work.planned();
-        if let RunResult::Planned { map_change, .. } = &mut planned {
+        let mut plan = planned();
+        if let RunResult::Planned { map_change, .. } = &mut plan {
             map_change.push(difference);
         }
-        let result = work.hand_in(Caller::Run(run), run, planned).await;
+        let result = work.hand_in(Caller::Run(run), run, plan).await;
         assert!(
             matches!(result, Err(HandInError::InvalidPlan(InvalidPlan::Map(_)))),
             "{result:?}"
@@ -331,43 +334,6 @@ async fn a_checked_change_with_hidden_text_is_refused(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_plan_keeps_the_goal_that_a_person_chose(pool: PgPool) {
-    let mut work = Work::new(pool.clone()).await;
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    let words = Words::parse(goal_text()).unwrap();
-    let other = goals.create(&work.product.name, &words).await.unwrap();
-    let body = json!({"product": "poggle", "title": "Fold", "goal": work.goal.get()});
-    let (_, issue): (_, Issue) = post(&pool, "/api/issues", &body).await;
-    work.issue = IssueNumber::new(issue.number);
-
-    let run = work.until_running(|job| *job == Job::Plan).await;
-    let plan = |goal: Option<i32>, covers: Vec<Covered>| RunResult::Planned {
-        goal,
-        covers,
-        repos: vec![RepoName(REPO.to_owned())],
-        map_change: Vec::new(),
-        blocked_by: Vec::new(),
-    };
-    for refused in [
-        plan(Some(other.number.get()), covers()),
-        plan(None, covers()),
-    ] {
-        let result = work.hand_in(Caller::Run(run), run, refused).await;
-        assert!(
-            matches!(
-                result,
-                Err(HandInError::InvalidPlan(InvalidPlan::OtherGoal))
-            ),
-            "{result:?}"
-        );
-    }
-    let (_, unchanged): (_, Issue) = get(&pool, &format!("/api/issues/{}", issue.number)).await;
-    assert_eq!(unchanged, issue);
-    let planned = work.planned();
-    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
-}
-
-#[sqlx::test]
 async fn two_plans_at_once_cannot_wait_for_each_other(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let first = (
@@ -380,7 +346,6 @@ async fn two_plans_at_once_cannot_wait_for_each_other(pool: PgPool) {
         work.until_running(|job| *job == Job::Plan).await,
     );
     let plan = |blocker: IssueNumber| RunResult::Planned {
-        goal: Some(work.goal.get()),
         covers: covers(),
         repos: vec![RepoName("ada/poggle".to_owned())],
         map_change: Vec::new(),
@@ -419,8 +384,9 @@ async fn a_run_in_a_pod_stays_with_the_first_owner_of_its_issue(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
     work.give_to(enroll(&pool, "bob").await).await;
-    let planned = work.planned();
-    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+    work.hand_in(Caller::Run(run), run, planned())
+        .await
+        .unwrap();
     let worker = (
         Some(Uuid::from_u128(AppId::FACTORY.get())),
         Some(key(work.ada)),
@@ -443,8 +409,7 @@ async fn a_run_without_an_agent_is_the_work_of_core(pool: PgPool) {
 async fn the_history_names_the_plan_before_and_after(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let first = work.until_running(|job| *job == Job::Plan).await;
-    let planned = work.planned();
-    work.hand_in(Caller::Run(first), first, planned.clone())
+    work.hand_in(Caller::Run(first), first, planned())
         .await
         .unwrap();
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
@@ -460,7 +425,6 @@ async fn the_history_names_the_plan_before_and_after(pool: PgPool) {
         .unwrap();
     let second = work.until_running(|job| *job == Job::Plan).await;
     let replanned = RunResult::Planned {
-        goal: Some(work.goal.get()),
         covers: vec![Covered::Criterion {
             id: "folds".to_owned(),
             revision: 2,
@@ -487,7 +451,7 @@ async fn the_history_names_the_plan_before_and_after(pool: PgPool) {
             json!({"plan": {"from": id(first), "to": id(second)}}),
         ]
     );
-    for (run, plan) in [(first, planned), (second, replanned)] {
+    for (run, plan) in [(first, planned()), (second, replanned)] {
         let kept: Json<RunResult> = sqlx::query_scalar("select report from run where id = $1")
             .bind(id(run))
             .fetch_one(&pool)

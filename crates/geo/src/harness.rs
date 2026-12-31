@@ -11,6 +11,7 @@ use std::{fmt, io, path::PathBuf};
 
 use async_trait::async_trait;
 use num_traits::ToPrimitive as _;
+use serde_json::Value;
 use thiserror::Error;
 
 pub use self::claude_code::ClaudeCode;
@@ -31,6 +32,8 @@ pub trait Harness: Send + Sync {
 pub struct Task {
     pub prompt: String,
     pub folder: PathBuf,
+    /// The JSON Schema of the answer. None for words.
+    pub schema: Option<Value>,
     pub model: Model,
 }
 
@@ -87,7 +90,7 @@ pub struct Finished {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
-    /// The last message of the agent, which can be empty.
+    /// The last message of the agent, which can be empty. With a schema it is JSON that fits.
     Answered(String),
     Refused,
 }

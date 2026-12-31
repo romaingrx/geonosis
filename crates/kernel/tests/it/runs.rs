@@ -18,6 +18,7 @@ fn build(status: Status) -> Run {
         place: Place::Local(ADA),
         status,
         expires_at: Moment(10),
+        main: Commits::new(),
     }
 }
 

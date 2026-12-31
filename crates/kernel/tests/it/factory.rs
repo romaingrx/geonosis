@@ -187,6 +187,7 @@ impl Factory {
             job,
             status: Status::Asked,
             expires_at: Moment(1000),
+            main: Commits::new(),
         });
     }
 

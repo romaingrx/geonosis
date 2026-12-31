@@ -163,10 +163,9 @@ impl HandInError {
             | Self::NotPushed(_)
             | Self::OtherHistory(_)
             | Self::InvalidPlan(
-                InvalidPlan::UnknownGoal(_)
-                | InvalidPlan::OtherGoal
-                | InvalidPlan::UnknownCriterion(_)
+                InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)
+                | InvalidPlan::Empty
                 | InvalidPlan::UnknownRepo(_)
                 | InvalidPlan::Repeated(_)
                 | InvalidPlan::Map(_)

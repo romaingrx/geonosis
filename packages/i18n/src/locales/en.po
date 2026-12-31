@@ -641,7 +641,6 @@ msgid "Go to"
 msgstr "Go to"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
-#: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Goal"
 msgstr "Goal"
 

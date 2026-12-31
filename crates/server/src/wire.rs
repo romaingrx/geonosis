@@ -15,7 +15,7 @@ use kernel::{
     criteria::Covered,
     issues::IssueState,
     repos::{Commits, InvalidRepo, Repo},
-    runs::{Cause, Job, Outcome},
+    runs::{Cause, Job, Outcome, Role},
 };
 use thiserror::Error;
 
@@ -51,6 +51,15 @@ pub(crate) const fn run_job(job: &Job) -> runs_wire::Job {
         Job::Combine { .. } => runs_wire::Job::Combine,
         Job::Land(_) => runs_wire::Job::Land,
         Job::LiveCheck => runs_wire::Job::LiveCheck,
+    }
+}
+
+pub(crate) const fn run_role(role: Role) -> runs_wire::Role {
+    match role {
+        Role::Planner => runs_wire::Role::Planner,
+        Role::Checker => runs_wire::Role::Checker,
+        Role::Builder => runs_wire::Role::Builder,
+        Role::Reviewer => runs_wire::Role::Reviewer,
     }
 }
 

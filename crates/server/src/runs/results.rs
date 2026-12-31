@@ -96,7 +96,6 @@ pub(super) struct Written {
 /// None for every other kind of result.
 pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     if let RunResult::Planned {
-        goal,
         covers,
         repos,
         map_change,
@@ -104,7 +103,6 @@ pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     } = result
     {
         Some(IssuePlan {
-            goal: *goal,
             covers: covers.clone(),
             repos: repos.clone(),
             map_change: map_change.clone(),

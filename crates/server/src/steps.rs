@@ -7,7 +7,7 @@ use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
     repos::Commits,
-    runs::{Moment, Place},
+    runs::{Moment, Place, Start},
     steps::{Seen, Step, World, next_step},
 };
 use sqlx::{PgConnection, PgPool};
@@ -68,10 +68,19 @@ pub async fn take(
     };
     let step = next_step(&saved.issue, &world);
     // The time of a run begins when it is saved, so it is not saved before it can work.
-    if matches!(&step, Step::Start(job) if job.place() == Place::Pod) && !sight.has_room {
+    if let Step::Start(job) = &step
+        && (job.place() == Place::Pod && !sight.has_room
+            || job.start() == Start::Main && !knows_main(product, &world.main))
+    {
         return Ok(Step::Wait);
     }
-    Ok(save(change, product, &saved, step, world.now).await?)
+    Ok(save(change, product, &saved, step, &world).await?)
+}
+
+/// False while the code host does not answer for one of the repos.
+fn knows_main(product: &Product, main: &Main) -> bool {
+    let mut repos = product.repos.iter();
+    repos.all(|repo| main.commits.contains_key(repo))
 }
 
 /// Returns [`Step::Wait`] when the step turns out to have nothing to save.
@@ -80,7 +89,7 @@ async fn save(
     product: &Product,
     saved: &Saved,
     step: Step,
-    now: Moment,
+    world: &World,
 ) -> sqlx::Result<Step> {
     let db = change.connection();
     let recorded = match &step {
@@ -91,7 +100,11 @@ async fn save(
                 job,
                 place: job.place(),
                 agent: facts.role.map(|role| product.agents.of(role)),
-                expires_at: now.plus(facts.time_limit),
+                expires_at: world.now.plus(facts.time_limit),
+                main: match job.start() {
+                    Start::Main => world.main.commits.clone(),
+                    Start::At(_) | Start::Nothing => Commits::new(),
+                },
             };
             // Another issue began to land in this repo a moment ago.
             let Some((_, asked)) = runs::ask(db, saved, &new).await? else {

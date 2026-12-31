@@ -893,6 +893,7 @@ dependencies = [
  "thiserror",
  "time",
  "tokio",
+ "utoipa",
  "uuid",
 ]
 

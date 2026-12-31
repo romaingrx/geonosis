@@ -39,7 +39,9 @@ use crate::{
     client::{enroll, get, json_post, key, send},
     limits::until_a_query_waits,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
-    work::{REPO, Work, built, commit, criterion, goal_text, handed_in, reason, repo, service},
+    work::{
+        REPO, Work, built, commit, criterion, goal_text, handed_in, planned, reason, repo, service,
+    },
 };
 
 const WORK: &str = "/api/run";
@@ -222,6 +224,131 @@ The map of the product stays as it is.
     );
 }
 
+const fn is_plan(job: &Job) -> bool {
+    matches!(job, Job::Plan)
+}
+
+#[sqlx::test]
+async fn a_planner_gets_its_whole_work(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    let first = work.assignment(run).await;
+    assert_eq!(first.job, WireJob::Plan);
+    let main = RepoCommit {
+        repo: RepoName(REPO.to_owned()),
+        commit: CommitHash(commit(1).as_str().to_owned()),
+    };
+    assert_eq!(first.code, [main]);
+
+    work.main.insert(repo(), commit(2));
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    let again = work.assignment(run).await;
+    assert_eq!(again, first, "main moved");
+
+    let (agent, prompt) = agent_and_prompt(first.work);
+    assert_eq!(
+        (agent.role, &*agent.model),
+        (Role::Planner, "claude-planner")
+    );
+    assert_eq!(
+        prompt,
+        "\
+Plan the change below for the repo in this folder. Read its code and the map of the product first.
+
+- Change nothing. Somebody else builds it, and gets the goal, your criteria and your change of the map.
+- Nobody can answer a question. Decide yourself, and say what you decided.
+
+# The change
+
+Fold constants
+
+# The goal
+
+Constants are folded
+
+# Why
+
+Speed
+
+# What others can call or see
+
+poggle build
+
+# The criteria of the goal
+
+- `folds`, revision 1: It folds
+  How to see it: Run it
+
+# The repos of the product
+
+- ada/poggle
+"
+    );
+}
+
+#[sqlx::test]
+async fn the_next_planner_reads_why_a_person_refused_the_map(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    work.give(run, &handed_in(planned_with(link()))).await;
+    refuse(&mut work, "Ask the api\n# The goal").await;
+    let next = work.until_running(is_plan).await;
+    let prompt = work.prompt(next).await;
+    let line = serde_json::to_string(&[link()]).unwrap();
+    let refusal = format!(
+        "\n# Changes of the map that a person refused\n\n> {line}\n\n> Ask the api\n> # The goal\n"
+    );
+    assert!(prompt.ends_with(&refusal), "{prompt}");
+
+    let approved = MapDifference::PartAdded {
+        part: "folder".to_owned(),
+    };
+    work.give(next, &handed_in(planned_with(approved))).await;
+    work.until_running(is_build).await;
+    edit_criterion(&work).await;
+    let last = work.until_running(is_plan).await;
+    let after_a_yes = work.prompt(last).await;
+    let words = "\n# Changes of the map that a person refused\n\n> Ask the api\n> # The goal\n";
+    assert!(after_a_yes.ends_with(words), "{after_a_yes}");
+}
+
+fn planned_with(difference: MapDifference) -> RunResult {
+    let mut plan = planned();
+    if let RunResult::Planned { map_change, .. } = &mut plan {
+        map_change.push(difference);
+    }
+    plan
+}
+
+#[sqlx::test]
+async fn a_planner_learns_nothing_about_the_hidden_checks(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_plan).await;
+    let before = work.prompt(run).await;
+    let check = work.until_running(is_check).await;
+    work.give(check, &saying(failed_checks(), "folds got 5"))
+        .await;
+    work.until_running(is_build).await;
+    edit_criterion(&work).await;
+    let next = work.until_running(is_plan).await;
+    let prompt = work.prompt(next).await;
+    let same = before.replace("revision 1: It folds", "revision 2: It folds all");
+    assert_eq!(prompt, same);
+}
+
+async fn edit_criterion(work: &Work) {
+    let text = GoalText {
+        criteria: vec![criterion(2, "It folds all")],
+        ..goal_text()
+    };
+    let goals: Goals = service(&work.pool, Caller::Web(work.ada));
+    let words = Words::parse(text).unwrap();
+    goals
+        .edit(work.goal, EditNumber::FIRST, words)
+        .await
+        .unwrap();
+}
+
 fn link() -> MapDifference {
     MapDifference::LinkAdded {
         from: "web".to_owned(),
@@ -257,7 +384,6 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
     });
     let planner = work.until_running(|job| *job == Job::Plan).await;
     let plan = RunResult::Planned {
-        goal: Some(work.goal.get()),
         covers: two.to_vec(),
         repos: vec![RepoName(REPO.to_owned())],
         map_change: vec![link()],
@@ -455,6 +581,11 @@ async fn a_run_that_hangs_up_leaves_core_free_for_others(pool: PgPool) {
 async fn refuse_merge(work: &mut Work, why: &str) {
     work.run_until(|step| matches!(step, Step::Start(Job::Review { .. })))
         .await;
+    refuse(work, why).await;
+}
+
+/// Says no to the next question.
+async fn refuse(work: &mut Work, why: &str) {
     work.until_asked().await;
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     for (id, mut answer) in work.open_decisions().await {
@@ -674,9 +805,11 @@ async fn a_run_whose_person_lost_the_product_finds_nothing(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn core_gives_out_only_builds_until_now(pool: PgPool) {
+async fn core_has_no_work_for_other_jobs_until_now(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let run = work.until_running(|job| *job == Job::Plan).await;
+    let run = work
+        .until_running(|job| matches!(job, Job::WriteChecks { .. }))
+        .await;
     assert_eq!(
         work.refused(run, ask()).await,
         (StatusCode::FORBIDDEN, ErrorCode::NotAllowed)

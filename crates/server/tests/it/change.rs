@@ -58,7 +58,13 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
     assert_eq!(
         details,
         json!({
-            "goal": null,
+            "goal": {
+                "number": 1,
+                "product": "poggle",
+                "owner": "ada",
+                "edit": 1,
+                "text": goal_text(),
+            },
             "covers": [],
             "planned_map": [],
             "proof": null,
