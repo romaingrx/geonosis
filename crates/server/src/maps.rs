@@ -7,6 +7,7 @@ use std::{
     string::FromUtf8Error,
 };
 
+use kernel::characters::{is_blank, is_hidden};
 use serde::{Deserialize, de::DeserializeOwned};
 use thiserror::Error;
 use toml::de;
@@ -84,7 +85,7 @@ struct Promise {
 #[serde(try_from = "String")]
 struct Id(String);
 
-/// One line of text that is not blank.
+/// One line of text that a person can see.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(try_from = "String")]
 struct Line(String);
@@ -166,8 +167,8 @@ impl TryFrom<String> for Line {
     type Error = &'static str;
 
     fn try_from(text: String) -> Result<Self, Self::Error> {
-        if text.trim().is_empty() || text.contains(char::is_control) {
-            Err("write one line of text here")
+        if is_blank(&text) || text.contains(is_hidden) {
+            Err("write one line of text here, without hidden characters")
         } else {
             Ok(Self(text))
         }
