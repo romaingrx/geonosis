@@ -34,16 +34,16 @@ code() {
   step scripts/with-geo.sh infra/machine/gateway/test.sh
 }
 
+nextest=(cargo nextest run --workspace --all-features --locked --cargo-quiet)
+
 tests() {
-  step cargo nextest run --workspace --exclude server --all-features --locked --cargo-quiet
+  step scripts/with-postgres.sh "${nextest[@]}" --filterset 'not test(/^kubernetes::/)'
 }
 
-# These tests need Postgres and k3s.
-server() {
-  local nextest=(cargo nextest run --workspace --all-features --locked --cargo-quiet)
-  # Compiles while they start. The next step waits for it, and shows its errors.
+pods() {
+  # Compiles while k3s starts. The next step waits for it, and shows its errors.
   "${nextest[@]}" --no-run >/dev/null 2>&1 &
-  step scripts/with-postgres.sh scripts/with-k3s.sh "${nextest[@]}" --filterset 'package(server)'
+  step scripts/with-postgres.sh scripts/with-k3s.sh "${nextest[@]}" --filterset 'test(/^kubernetes::/)'
   step scripts/check-map.sh
   # nextest does not run the examples in doc comments.
   step cargo test --doc --workspace --all-features --locked --quiet
@@ -55,12 +55,12 @@ web() {
 }
 
 # CI runs these parts side by side.
-[[ $# -gt 0 ]] || set -- code tests server web
+[[ $# -gt 0 ]] || set -- code tests pods web
 for part; do
   case $part in
-    code | tests | server | web) "$part" ;;
+    code | tests | pods | web) "$part" ;;
     *)
-      echo "There is no part '$part'. Use code, tests, server or web." >&2
+      echo "There is no part '$part'. Use code, tests, pods or web." >&2
       exit 1
       ;;
   esac
