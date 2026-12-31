@@ -7,7 +7,7 @@
 mod claude_code;
 mod program;
 
-use std::{io, path::PathBuf};
+use std::{fmt, io, path::PathBuf};
 
 use async_trait::async_trait;
 use num_traits::ToPrimitive as _;
@@ -23,25 +23,15 @@ pub trait Harness: Send + Sync {
 
     /// Works on the task until the agent stops. Dropping the future ends the agent. A command
     /// that the agent started can go on, until its pod ends.
-    async fn work(&self, task: &Task) -> Result<Finished, HarnessError>;
+    async fn work(&self, task: &Task, on_event: &mut OnEvent<'_>)
+    -> Result<Finished, HarnessError>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     pub prompt: String,
     pub folder: PathBuf,
-    pub instructions: Instructions,
     pub model: Model,
-}
-
-/// Which instructions, settings and hooks the harness loads.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Instructions {
-    /// Those of the repo, for an agent that works on it.
-    OfTheRepo,
-    /// Only this text, for an agent that judges a change. A hook of the change must
-    /// not run where the change is judged.
-    Only(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,24 +40,40 @@ pub struct Model {
     /// when this one refuses.
     pub name: String,
     pub effort: Option<String>,
-    pub access: ModelAccess,
-}
-
-/// How the harness reaches the model.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ModelAccess {
-    /// Through the gateway, which holds the credential of the provider. The token
-    /// proves only which run this is, and ends with it.
-    Gateway(Gateway),
-    /// With the sign-in of the person on their own machine. The harness finds it itself, and
-    /// `geo` never reads it.
-    OwnSignIn,
+    pub gateway: Gateway,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gateway {
     pub url: String,
     pub token: TokenFile,
+}
+
+/// The words are those of the Agent Client Protocol.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    ToolCall { id: String, name: String },
+    ToolCallUpdate { id: String, status: ToolStatus },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolStatus {
+    Completed,
+    Failed,
+}
+
+pub type OnEvent<'a> = dyn FnMut(Event) + Send + 'a;
+
+impl fmt::Display for Event {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ToolCall { id, name } => write!(f, "{id} {} started", name.escape_debug()),
+            Self::ToolCallUpdate { id, status } => match status {
+                ToolStatus::Completed => write!(f, "{id} completed"),
+                ToolStatus::Failed => write!(f, "{id} failed"),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,8 +94,6 @@ pub enum Ending {
 
 #[derive(Debug, Error)]
 pub enum HarnessError {
-    #[error("this harness cannot use {0}")]
-    Unsupported(&'static str),
     #[error("cannot run the harness")]
     Run(#[from] io::Error),
     #[error("cannot read or write the JSON of the harness")]

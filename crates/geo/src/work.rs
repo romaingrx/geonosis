@@ -17,9 +17,7 @@ use tokio::time::timeout;
 use crate::{
     checkout::{Checkout, GitError},
     core::{Core, CoreError},
-    harness::{
-        Ending, Finished, Gateway, Harness, HarnessError, Instructions, Model, ModelAccess, Task,
-    },
+    harness::{Ending, Finished, Gateway, Harness, HarnessError, Model, OnEvent, Task},
     token::TokenFile,
 };
 
@@ -85,14 +83,18 @@ fn setting(name: &'static str) -> Result<String, SettingsError> {
 ///
 /// Returns an error when the run could not be done. Then nothing is handed in, and core sees
 /// a pod that ended without a result, which says nothing about the change.
-pub async fn work(settings: &Settings, harnesses: &[&dyn Harness]) -> Result<(), WorkError> {
+pub async fn work(
+    settings: &Settings,
+    harnesses: &[&dyn Harness],
+    on_event: &mut OnEvent<'_>,
+) -> Result<(), WorkError> {
     let core = Core::new(&settings.address, &settings.token)?;
     let assignment = core.assignment().await?;
     let left = SystemTime::from(assignment.expires_at)
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
     timeout(left, async {
-        let handed_in = build(settings, harnesses, assignment).await?;
+        let handed_in = build(settings, harnesses, assignment, on_event).await?;
         Ok(core.hand_in(&handed_in).await?)
     })
     .await
@@ -103,6 +105,7 @@ async fn build(
     settings: &Settings,
     harnesses: &[&dyn Harness],
     assignment: Assignment,
+    on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let (Job::Build, Work::Prompt { agent, prompt }) = (assignment.job, assignment.work) else {
         return Err(WorkError::OtherJob);
@@ -123,16 +126,18 @@ async fn build(
     )
     .await?;
     let finished = harness
-        .work(&Task {
-            prompt,
-            folder: checkout.folder().to_owned(),
-            instructions: Instructions::OfTheRepo,
-            model: Model {
-                name: agent.model,
-                effort: agent.effort,
-                access: ModelAccess::Gateway(settings.gateway.clone()),
+        .work(
+            &Task {
+                prompt,
+                folder: checkout.folder().to_owned(),
+                model: Model {
+                    name: agent.model,
+                    effort: agent.effort,
+                    gateway: settings.gateway.clone(),
+                },
             },
-        })
+            on_event,
+        )
         .await?;
     let (result, summary) = match finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
