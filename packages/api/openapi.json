@@ -1514,9 +1514,17 @@
             "type": "object",
             "required": [
               "issue",
+              "code",
               "kind"
             ],
             "properties": {
+              "code": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepoDifference"
+                },
+                "description": "The code that the answer covers. Leaves out a repo that stays the same."
+              },
               "issue": {
                 "type": "integer",
                 "format": "int32"
@@ -2959,6 +2967,27 @@
         ],
         "properties": {
           "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RepoDifference": {
+        "type": "object",
+        "description": "What one repo changes, from `base` to `head`.",
+        "required": [
+          "repo",
+          "base",
+          "head"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "head": {
             "$ref": "#/components/schemas/CommitHash"
           },
           "repo": {

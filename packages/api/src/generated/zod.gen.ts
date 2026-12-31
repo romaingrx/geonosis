@@ -142,45 +142,6 @@ export const zFailedChecks = z.object({
     summary: z.string().nullable()
 });
 
-/**
- * What the decision is about. Goals and issues are named by their number.
- */
-export const zDecisionSubject = z.union([
-    z.object({
-        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['goal'])
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['map_change'])
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['merge'])
-    }),
-    z.object({
-        kind: z.enum(['access']),
-        run: z.uuid()
-    }),
-    z.object({
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
-        kind: z.enum(['question']),
-        run: z.uuid().nullable()
-    }),
-    z.object({
-        found: zFailedChecks.nullable(),
-        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-        kind: z.enum(['failed_check']),
-        run: z.uuid()
-    }),
-    z.object({
-        kind: z.enum(['pause'])
-    }),
-    z.object({
-        kind: z.enum(['trust'])
-    })
-]);
-
 export const zFate = z.union([
     z.object({
         check: z.string(),
@@ -347,19 +308,6 @@ export const zPlantedMistake = z.object({
  */
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
-/**
- * A question for one person, or something that an agent decided alone.
- */
-export const zDecision = z.object({
-    id: z.uuid(),
-    options: z.array(z.string()),
-    product: zProductName,
-    question: z.string(),
-    state: zDecisionState,
-    subject: zDecisionSubject,
-    version: z.string()
-});
-
 export const zGoal = z.object({
     edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -451,6 +399,68 @@ export const zRepoCommit = z.object({
 export const zChangeProof = z.object({
     code: z.array(zRepoCommit),
     map: z.array(zMapDifference)
+});
+
+/**
+ * What one repo changes, from `base` to `head`.
+ */
+export const zRepoDifference = z.object({
+    base: zCommitHash,
+    head: zCommitHash,
+    repo: zRepoName
+});
+
+/**
+ * What the decision is about. Goals and issues are named by their number.
+ */
+export const zDecisionSubject = z.union([
+    z.object({
+        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        code: z.array(zRepoDifference),
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['merge'])
+    }),
+    z.object({
+        kind: z.enum(['access']),
+        run: z.uuid()
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+        kind: z.enum(['question']),
+        run: z.uuid().nullable()
+    }),
+    z.object({
+        found: zFailedChecks.nullable(),
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['failed_check']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['pause'])
+    }),
+    z.object({
+        kind: z.enum(['trust'])
+    })
+]);
+
+/**
+ * A question for one person, or something that an agent decided alone.
+ */
+export const zDecision = z.object({
+    id: z.uuid(),
+    options: z.array(z.string()),
+    product: zProductName,
+    question: z.string(),
+    state: zDecisionState,
+    subject: zDecisionSubject,
+    version: z.string()
 });
 
 export const zRole = z.enum([

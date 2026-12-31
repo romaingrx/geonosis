@@ -3,6 +3,7 @@ import type { Decision, Run } from "@geonosis/logic/issues";
 import { useState } from "react";
 import { AnswerForm } from "./answer-form";
 import { AskedRun } from "./asked-run";
+import { CodeLinks } from "./code-links";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
@@ -60,6 +61,9 @@ export function OpenDecisions({
 							decision.subject.found !== null ? (
 								<FailedCheck found={decision.subject.found} />
 							) : null}
+							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
+								<CodeLinks subject={decision.subject} />
+							</div>
 							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm
 								client={client}

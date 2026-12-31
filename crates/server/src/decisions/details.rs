@@ -1,6 +1,7 @@
 //! The questions about an issue, as people see them.
 
 use api::{
+    commits::RepoDifference,
     decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject, FailedChecks},
     products as product_wire,
     runs::{RunResult, Verdict},
@@ -10,6 +11,7 @@ use kernel::{
     ids::{DecisionId, GoalId, RunId},
     issues::IssueState,
     products::ProductName,
+    runs::Run,
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
@@ -17,7 +19,7 @@ use super::{
     needed::Needed,
     store::{self, AskedRow, SubjectColumn},
 };
-use crate::{authorization::person_may, context::Reader, keys::Key as _, runs::About};
+use crate::{authorization::person_may, context::Reader, keys::Key as _, runs::About, wire};
 
 /// What people were asked about this issue, its runs and its goal, from old to new. Nobody
 /// takes a question back, so one that waits for nobody any more is left out.
@@ -27,13 +29,14 @@ pub(crate) async fn details(
     about: &About<'_>,
     goal: Option<GoalId>,
     needed: &Needed,
+    runs: &[Run],
 ) -> sqlx::Result<Vec<Decision>> {
     let rows = store::asked(&mut *db, about.issue, goal).await?;
     let mut decisions = Vec::new();
     for row in rows {
         if row.answer.is_some() || needed.includes(&row) {
             let found = found(&mut *db, reader, about, &row).await?;
-            decisions.push(row.decision(about.state, found)?);
+            decisions.push(row.decision(about.state, found, runs)?);
         }
     }
     Ok(decisions)
@@ -61,11 +64,16 @@ async fn found(
 }
 
 impl AskedRow {
-    fn decision(self, state: IssueState, found: Option<FailedChecks>) -> sqlx::Result<Decision> {
+    fn decision(
+        self,
+        state: IssueState,
+        found: Option<FailedChecks>,
+        runs: &[Run],
+    ) -> sqlx::Result<Decision> {
         let shows_reason = self.subject.shows_reason(self.run, state);
         Ok(Decision {
             id: DecisionId::from(self.id).uuid(),
-            subject: self.subject(found)?,
+            subject: self.subject(found, runs)?,
             product: product_wire::ProductName(ProductName::from(self.product).as_str().to_owned()),
             version: self.version,
             question: self.question,
@@ -87,7 +95,7 @@ impl AskedRow {
         })
     }
 
-    fn subject(&self, found: Option<FailedChecks>) -> sqlx::Result<DecisionSubject> {
+    fn subject(&self, found: Option<FailedChecks>, runs: &[Run]) -> sqlx::Result<DecisionSubject> {
         let run = self.run.map(|run| RunId::from(run).uuid());
         Ok(match self.subject {
             SubjectColumn::Goal => DecisionSubject::Goal {
@@ -98,6 +106,7 @@ impl AskedRow {
             },
             SubjectColumn::Merge => DecisionSubject::Merge {
                 issue: named(self.issue)?,
+                code: merged(runs, &self.version),
             },
             SubjectColumn::Access => DecisionSubject::Access { run: named(run)? },
             SubjectColumn::Question => DecisionSubject::Question {
@@ -113,6 +122,14 @@ impl AskedRow {
             SubjectColumn::Trust => DecisionSubject::Trust,
         })
     }
+}
+
+/// The code that this version of a merge names.
+fn merged(runs: &[Run], version: &str) -> Vec<RepoDifference> {
+    runs.iter()
+        .filter_map(Run::change)
+        .rfind(|change| change.version().as_str() == version)
+        .map_or_default(|change| wire::differences(&change))
 }
 
 /// The names of the hidden checks that failed.

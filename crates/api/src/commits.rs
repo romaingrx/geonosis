@@ -16,3 +16,12 @@ pub struct RepoCommit {
     pub repo: RepoName,
     pub commit: CommitHash,
 }
+
+/// What one repo changes, from `base` to `head`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RepoDifference {
+    pub repo: RepoName,
+    pub base: CommitHash,
+    pub head: CommitHash,
+}

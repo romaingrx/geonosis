@@ -138,7 +138,8 @@ impl Run {
     }
 
     /// The commits that it built or combined.
-    pub(crate) fn change(&self) -> Option<Change> {
+    #[must_use]
+    pub fn change(&self) -> Option<Change> {
         let Output::Built(head) = self.output()? else {
             return None;
         };

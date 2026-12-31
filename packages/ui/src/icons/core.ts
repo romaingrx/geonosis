@@ -4,6 +4,7 @@ export {
 	ArrowDown as SortDescIcon,
 	ArrowDownUp as SortIcon,
 	ArrowUp as SortAscIcon,
+	ArrowUpRight as ExternalIcon,
 	Bold as BoldIcon,
 	Bot as ServiceIcon,
 	Calendar as DateIcon,
