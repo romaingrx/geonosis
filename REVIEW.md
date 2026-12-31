@@ -20,6 +20,9 @@ good work that a person must check again by hand. Look for those first.
    one case? A named function with one caller is fine.
 5. Can a wrong state still be written, or an error be hidden?
 6. Would the tests fail if the code were wrong?
+7. Does each comment that the change adds or edits pass the
+   [`code-comments`](.agents/skills/code-comments/SKILL.md) skill? List the ones
+   that do not in one Minor finding. The builder fixes it before the approval.
 
 ## Look closely at
 
@@ -36,7 +39,7 @@ Each finding gives file and line, the input or event that starts it, the
 wrong result, and a fix. Follow it from a real caller. A name or a guess is
 not evidence. For a design finding, show the better version.
 
-Do not report style, what a failing check already says, or generated files.
+Do not report style other than comments, what a failing check already says, or generated files.
 
 ## Result
 

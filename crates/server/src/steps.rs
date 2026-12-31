@@ -40,9 +40,10 @@ pub enum StepError {
     Database(#[from] sqlx::Error),
 }
 
-/// Takes the next step of an issue and returns it. Everything but [`Step::Launch`] and
-/// [`Step::Remove`] is done then. The caller does those two outside, and they come out
-/// again until `sight` shows that they happened.
+/// Takes the next step of an issue and returns it.
+///
+/// The caller does [`Step::Launch`] and [`Step::Remove`] outside, and they come out again
+/// until `sight` shows that they happened.
 ///
 /// # Errors
 ///
