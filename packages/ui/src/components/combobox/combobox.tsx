@@ -47,7 +47,7 @@ export interface ComboboxSelection {
  * The accessible name of the trigger and of the search input. A form
  * field passes the id of its label.
  */
-export type ComboboxName =
+type ComboboxName =
 	| { "aria-label": string; "aria-labelledby"?: never }
 	| { "aria-labelledby": string; "aria-label"?: never };
 
@@ -58,7 +58,7 @@ export type ComboboxName =
  */
 export type ComboboxProps<T> = ComboboxBaseProps<T> & ComboboxName;
 
-export interface ComboboxBaseProps<T> {
+interface ComboboxBaseProps<T> {
 	value: T | null;
 	onValueChange: (next: T) => void;
 	items: readonly T[];

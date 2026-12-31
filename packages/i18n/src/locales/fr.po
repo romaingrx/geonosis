@@ -49,10 +49,6 @@ msgstr "Opérateur de {0}"
 msgid "{0} value"
 msgstr "Valeur de {0}"
 
-#: ../ui/src/components/inline-edit/inline-edit.tsx
-msgid "{ariaLabel}: {shown}"
-msgstr "{ariaLabel} : {shown}"
-
 #. placeholder {0}: change.question
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} answered {option}: {0}"
@@ -142,10 +138,6 @@ msgstr "{author} a commencé l’étape {job}"
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "{columnLabel} options"
 msgstr "Options de {columnLabel}"
-
-#: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
-msgid "{count, plural, one {# selected} other {# selected}}"
-msgstr "{count, plural, one {# sélectionné} other {# sélectionnés}}"
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 #: ../ui/src/lib/calendar-day.ts
@@ -398,15 +390,6 @@ msgstr "Continuer"
 #: ../ui/src/lib/clipboard.ts
 msgid "Copied to clipboard."
 msgstr "Copié dans le presse-papiers."
-
-#: ../ui/src/components/copy-chip/copy-chip.tsx
-msgid "Copied."
-msgstr "Copié."
-
-#. placeholder {0}: label ?? value
-#: ../ui/src/components/copy-chip/copy-chip.tsx
-msgid "Copy {0}"
-msgstr "Copier {0}"
 
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Cost"
@@ -967,10 +950,6 @@ msgstr "Absent du plan"
 msgid "Not proven"
 msgstr "Non prouvé"
 
-#: ../ui/src/components/save-status/save-status.tsx
-msgid "Not saved"
-msgstr "Non enregistré"
-
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Not started"
 msgstr "Pas commencé"
@@ -1086,10 +1065,6 @@ msgstr "Semaine précédente"
 msgid "Product"
 msgstr "Produit"
 
-#: ../ui/src/components/stepper/stepper.tsx
-msgid "Progress"
-msgstr "Progression"
-
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Promises"
 msgstr "Promesses"
@@ -1198,17 +1173,9 @@ msgstr "Enregistrer le lien"
 msgid "Save to this view"
 msgstr "Enregistrer dans cette vue"
 
-#: ../ui/src/components/save-status/save-status.tsx
-msgid "Saved"
-msgstr "Enregistré"
-
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"
 msgstr "Vues enregistrées"
-
-#: ../ui/src/components/save-status/save-status.tsx
-msgid "Saving…"
-msgstr "Enregistrement…"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
@@ -1268,10 +1235,6 @@ msgstr "Sélectionner {title}"
 msgid "Select row"
 msgstr "Sélectionner la ligne"
 
-#: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
-msgid "Selection"
-msgstr "Sélection"
-
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
 msgstr "Livrer"
@@ -1309,7 +1272,6 @@ msgid "Skip to content"
 msgstr "Aller au contenu"
 
 #: ../logic/src/errors/display.ts
-#: ../ui/src/lib/errors.ts
 msgid "Something went wrong."
 msgstr "Une erreur est survenue."
 
@@ -1317,14 +1279,6 @@ msgstr "Une erreur est survenue."
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Sort by"
 msgstr "Trier par"
-
-#: ../ui/src/components/stepper/stepper.tsx
-msgid "Step completed"
-msgstr "Étape terminée"
-
-#: ../ui/src/components/stepper/stepper.tsx
-msgid "Step skipped"
-msgstr "Étape ignorée"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Stopped"
@@ -1459,10 +1413,6 @@ msgstr "Inconnu"
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Unpin"
 msgstr "Désépingler"
-
-#: ../ui/src/components/save-status/save-status.tsx
-msgid "Unsaved changes"
-msgstr "Modifications non enregistrées"
 
 #: ../ui/src/forms/field-suggestions.tsx
 msgid "Use them"

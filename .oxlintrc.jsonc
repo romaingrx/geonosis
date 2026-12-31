@@ -383,7 +383,7 @@
 		//   a Lingui `t`, that a call in a `useMemo` receives. The build
 		//   compiles that code, and it fails on a memo that it cannot keep.
 		// - `exhaustive-effect-dependencies` reports a dependency that only
-		//   starts the effect again, such as the value of an autosave.
+		//   starts the effect again.
 		"react/capitalized-calls": "error",
 		"react/hooks": "error",
 		"react/invariant": "error",
