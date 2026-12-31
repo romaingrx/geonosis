@@ -1,9 +1,11 @@
 //! How `geo` works on a run.
 //!
-//! In a pod, it finds the address of core in [`ADDRESS`] and the token of its run in
-//! [`TOKEN`]. It gets an [`Assignment`] and sends one [`HandIn`]. Core is also the git
-//! remote for the code: a pod pushes its commits to core, and only core pushes them to
-//! the code host. The pod with the product gets no token and asks for nothing.
+//! In a pod, it finds core at [`ADDRESS`] and the gateway at [`GATEWAY`]. The tokens for
+//! them are in files, and it reads a file again each time: a pod that was frozen wakes up
+//! with new files, but with its old environment. It gets an [`Assignment`] and sends one
+//! [`HandIn`]. Core is also the git remote for the code: a pod pushes its commits to core,
+//! and only core pushes them to the code host. The pod with the product gets no token and
+//! asks for nothing.
 
 use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, serde::rfc3339};
@@ -20,8 +22,12 @@ use crate::{
 
 /// The setting with the address of core.
 pub const ADDRESS: &str = "GEONOSIS_ADDRESS";
-/// The setting with the token of the run, which ends with it.
-pub const TOKEN: &str = "GEONOSIS_TOKEN";
+/// The setting with the path of the token for core, which ends with the run.
+pub const TOKEN_FILE: &str = "GEONOSIS_TOKEN_FILE";
+/// The setting with the address of the gateway to the models.
+pub const GATEWAY: &str = "GEONOSIS_GATEWAY";
+/// The setting with the path of the token for the gateway, which ends with the run.
+pub const GATEWAY_TOKEN_FILE: &str = "GEONOSIS_GATEWAY_TOKEN_FILE";
 
 /// One attempt at one step, done by a pod, a person's own machine or core.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
