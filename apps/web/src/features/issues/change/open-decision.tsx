@@ -46,6 +46,7 @@ export function OpenDecision({
 		...answerDecisionMutation(client, useQueryClient(), issue),
 		onError: (_, { answer: { reason } }) => onDraft(reason),
 	});
+	const isSent = isPending || isSuccess;
 	const answer = (option: string) =>
 		form.handleSubmit(async ({ reason }) => {
 			const isSure =
@@ -77,6 +78,7 @@ export function OpenDecision({
 					<TextareaField<{ reason: string | null }>
 						name="reason"
 						label={t`Reason`}
+						readOnly={isSent}
 					/>
 					{error === null ? null : (
 						<ErrorText>{saveErrorText(error)}</ErrorText>
@@ -87,7 +89,7 @@ export function OpenDecision({
 								key={option}
 								type="button"
 								variant={isMain && index === 0 ? "default" : "outline"}
-								disabled={isPending || isSuccess}
+								disabled={isSent}
 								focusableWhenDisabled
 								onClick={() => void answer(option)()}
 							>

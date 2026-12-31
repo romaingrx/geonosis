@@ -187,6 +187,7 @@ describe("an answer on the page of an issue", () => {
 				"true",
 			),
 		);
+		expect(second.getByRole("textbox")).toHaveAttribute("readonly");
 		expect(first.getByText(/It may still have saved this/)).toBeVisible();
 	});
 
