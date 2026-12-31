@@ -5,7 +5,7 @@ use kernel::ids::PersonId;
 use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
-use crate::{gateway, http, issues, state::People};
+use crate::{gateway, http, issues, saved_maps, state::People};
 
 const PREFIX: &str = "/api";
 
@@ -15,7 +15,10 @@ struct Contract;
 
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
-    vec![(issues::routes(), issues::Contract::openapi())]
+    vec![
+        (issues::routes(), issues::Contract::openapi()),
+        (saved_maps::routes(), saved_maps::Contract::openapi()),
+    ]
 }
 
 /// The same for the pods of runs, and for the gateway that serves them.

@@ -1,4 +1,5 @@
 use api::{
+    changes::ChangeDetails,
     errors::{ErrorBody, ErrorCode},
     feed::IssueEvent,
     issues as wire,
@@ -25,13 +26,20 @@ use crate::{
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(create_issue, list_issues, get_issue, get_issue_history))]
+#[openapi(paths(
+    create_issue,
+    list_issues,
+    get_issue,
+    get_issue_change,
+    get_issue_history
+))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<People> {
     Router::new()
         .route("/issues", get(list_issues).post(create_issue))
         .route("/issues/{number}", get(get_issue))
+        .route("/issues/{number}/change", get(get_issue_change))
         .route("/issues/{number}/history", get(get_issue_history))
 }
 
@@ -92,6 +100,25 @@ async fn get_issue(
 ) -> Result<Json<wire::Issue>, Failure> {
     let issue = issues.get(number).await?;
     Ok(Json(issue.into()))
+}
+
+/// Get everything that a person needs to decide on the change of an issue.
+#[utoipa::path(
+    get,
+    path = "/issues/{number}/change",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1)),
+    responses(
+        (status = OK, body = ChangeDetails),
+        (status = NOT_FOUND, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn get_issue_change(
+    Depends(issues): Depends<Issues>,
+    Path(number): Path<IssueNumber>,
+) -> Result<Json<ChangeDetails>, Failure> {
+    Ok(Json(issues.change(number).await?))
 }
 
 /// Get what happened to an issue, its runs and the questions about it, from new to old.

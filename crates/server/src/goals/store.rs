@@ -76,6 +76,21 @@ impl From<Horizon> for HorizonColumn {
     }
 }
 
+/// For a page. The goal can change right afterwards.
+pub(crate) async fn read(db: &mut PgConnection, goal: GoalId) -> sqlx::Result<Option<Goal>> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            edit as "edit: EditNumber"
+        from goal where id = $1"#,
+        goal.uuid(),
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    with_words(db, row).await
+}
+
 /// Keeps the goal as it is until the end of the transaction.
 pub(crate) async fn find(db: &mut PgConnection, goal: GoalId) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(

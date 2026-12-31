@@ -19,6 +19,13 @@ export function clientConfig(input: string, output: string): UserConfig {
 				compatibilityVersion: 4,
 				// The server can write a time with an offset, such as `+00:00`.
 				dates: { offset: true },
+				$resolvers: {
+					// JSON carries an int64 as a number, and its type is `number`.
+					number: ({ $, plugin, schema }) =>
+						schema.format === "int64"
+							? $(plugin.imports.z).attr("int").call()
+							: undefined,
+				},
 			},
 			// A handler without a response fails, so each test states its data.
 			{ name: "msw", source: [] },

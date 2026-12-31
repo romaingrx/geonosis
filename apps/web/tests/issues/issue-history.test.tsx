@@ -1,4 +1,8 @@
-import { handleGetIssue, handleGetIssueHistory } from "@geonosis/api/msw";
+import {
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+} from "@geonosis/api/msw";
 import type { IssueEvent, IssuePlan } from "@geonosis/logic/issues";
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -7,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
+import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
 
@@ -58,7 +63,10 @@ async function findLine() {
 }
 
 beforeEach(() => {
-	server.use(handleGetIssue({ body: makeIssue() }));
+	server.use(
+		handleGetIssueChange({ body: NO_CHANGE }),
+		handleGetIssue({ body: makeIssue() }),
+	);
 });
 
 const asked = {

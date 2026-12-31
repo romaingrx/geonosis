@@ -7,11 +7,13 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
+use kernel::products::ProductName;
 use server::{
     Listeners,
     database::{self, OpenError},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
+    saved_maps::{self, SaveError},
 };
 use thiserror::Error;
 use tokio::net::TcpListener;
@@ -47,6 +49,8 @@ enum MapCommand {
     Write,
     /// Print what changed on the map between two commits as JSON
     Diff { before: String, after: String },
+    /// Migrate the database, then save the map of the current commit for the web page, in the database of `DATABASE_URL`
+    Save { product: ProductName },
 }
 
 #[derive(Debug, Error)]
@@ -81,6 +85,8 @@ enum CommandError {
     Print(io::Error),
     #[error(transparent)]
     Map(#[from] MapError),
+    #[error(transparent)]
+    SaveMap(#[from] SaveError),
     #[error("{}: {source}", path.display())]
     File { path: PathBuf, source: io::Error },
     #[error("{PAGE} is old, run `geonosis map write`")]
@@ -96,7 +102,7 @@ async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Serve => serve().await,
         Command::Openapi => print_openapi(),
-        Command::Map(command) => map(command),
+        Command::Map(command) => map(command).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -134,7 +140,7 @@ async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener
         })
 }
 
-fn map(command: MapCommand) -> Result<(), CommandError> {
+async fn map(command: MapCommand) -> Result<(), CommandError> {
     let root = Path::new(".");
     match command {
         MapCommand::Check { tests } => {
@@ -162,6 +168,13 @@ fn map(command: MapCommand) -> Result<(), CommandError> {
             let differences = serde_json::to_string_pretty(&maps::differences(&before, &after)?);
             writeln!(io::stdout(), "{}", differences.map_err(CommandError::Json)?)
                 .map_err(CommandError::Print)
+        }
+        MapCommand::Save { product } => {
+            let commit = Tree::head(root)?;
+            let map = maps::true_map(&Tree::of_commit(root, commit.as_str())?)?;
+            let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
+            let pool = database::open(&database).await?;
+            Ok(saved_maps::save(&pool, &product, &commit, &map).await?)
         }
     }
 }

@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, ListIssuesErrors, ListIssuesResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -121,6 +121,37 @@ export function handleGetIssue(response?: HandleGetIssueResponse | HttpResponseR
     }, options);
 }
 
+export type HandleGetIssueChangeResponse = {
+    body: GetIssueChangeResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/issues/{number}/change` operation.
+ */
+export function handleGetIssueChange(response?: HandleGetIssueChangeResponse | HttpResponseResolver<{
+    number: string;
+}, never, GetIssueChangeResponses[200] | GetIssueChangeErrors[400] | GetIssueChangeErrors[404] | GetIssueChangeErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        number: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/issues/:number/change`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleGetIssueHistoryResponse = {
     body: GetIssueHistoryResponses[200];
     status?: 200;
@@ -135,6 +166,64 @@ export function handleGetIssueHistory(response?: HandleGetIssueHistoryResponse |
     return http.get<{
         number: string;
     }, never>(`${options?.baseUrl ?? '*'}/api/issues/:number/history`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListMapsResponse = {
+    body: ListMapsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/maps` operation.
+ */
+export function handleListMaps(response?: HandleListMapsResponse | HttpResponseResolver<never, never, ListMapsResponses[200] | ListMapsErrors[400] | ListMapsErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/maps`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetMapResponse = {
+    body: GetMapResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/maps/{product}` operation.
+ */
+export function handleGetMap(response?: HandleGetMapResponse | HttpResponseResolver<{
+    product: string;
+}, never, GetMapResponses[200] | GetMapErrors[400] | GetMapErrors[404] | GetMapErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        product: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/maps/:product`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
@@ -170,9 +259,21 @@ export type MswHandlerFactories = {
      */
     getIssue: typeof handleGetIssue;
     /**
+     * Handler for the `GET /api/issues/{number}/change` operation.
+     */
+    getIssueChange: typeof handleGetIssueChange;
+    /**
      * Handler for the `GET /api/issues/{number}/history` operation.
      */
     getIssueHistory: typeof handleGetIssueHistory;
+    /**
+     * Handler for the `GET /api/maps` operation.
+     */
+    listMaps: typeof handleListMaps;
+    /**
+     * Handler for the `GET /api/maps/{product}` operation.
+     */
+    getMap: typeof handleGetMap;
 };
 
 export type CreateMswHandlersResult = {
@@ -194,7 +295,10 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listIssues: wrap(handleListIssues),
         createIssue: wrap(handleCreateIssue),
         getIssue: wrap(handleGetIssue),
-        getIssueHistory: wrap(handleGetIssueHistory)
+        getIssueChange: wrap(handleGetIssueChange),
+        getIssueHistory: wrap(handleGetIssueHistory),
+        listMaps: wrap(handleListMaps),
+        getMap: wrap(handleGetMap)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -206,11 +310,14 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),
             invoke(pick.getIssue, overrides.getIssue),
+            invoke(pick.getMap, overrides.getMap),
             invoke(pick.listIssues, overrides.listIssues),
-            invoke(pick.createIssue, overrides.createIssue)
+            invoke(pick.createIssue, overrides.createIssue),
+            invoke(pick.listMaps, overrides.listMaps)
         ];
     };
     return { all, pick };

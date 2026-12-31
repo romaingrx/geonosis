@@ -21,6 +21,22 @@ pub fn check(tree: &Tree, tests: &BTreeSet<String>) -> Result<Map, MapError> {
     let map = Map::read(tree)?;
     let mut problems = problems(&map, tree)?;
     problems.extend(promises(&map, tests));
+    judged(map, problems)
+}
+
+/// The map, when the files agree with it. It does not look for the tests of the promises,
+/// because only a build knows them.
+///
+/// # Errors
+///
+/// Returns an error when the map is not true, or when a file cannot be read.
+pub fn true_map(tree: &Tree) -> Result<Map, MapError> {
+    let map = Map::read(tree)?;
+    let problems = problems(&map, tree)?;
+    judged(map, problems)
+}
+
+fn judged(map: Map, problems: Vec<String>) -> Result<Map, MapError> {
     if problems.is_empty() {
         Ok(map)
     } else {
@@ -29,7 +45,7 @@ pub fn check(tree: &Tree, tests: &BTreeSet<String>) -> Result<Map, MapError> {
 }
 
 /// Every problem that the files show, without running anything.
-pub(super) fn problems(map: &Map, tree: &Tree) -> Result<Vec<String>, MapError> {
+fn problems(map: &Map, tree: &Tree) -> Result<Vec<String>, MapError> {
     let packages = packages::read(tree)?;
     let mut problems = folders(map, tree);
     problems.extend(files(map, tree));

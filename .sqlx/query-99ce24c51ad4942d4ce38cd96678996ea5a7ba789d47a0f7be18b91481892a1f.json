@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select report as \"report!: Json<RunResult>\" from run where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "report!: Json<RunResult>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "report"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "99ce24c51ad4942d4ce38cd96678996ea5a7ba789d47a0f7be18b91481892a1f"
+}

@@ -1,7 +1,18 @@
 import type { Client } from "@geonosis/api/client";
-import { getIssue, getIssueHistory, listIssues } from "@geonosis/api/sdk";
-import type { Issue, PageIssue, PageIssueEvent } from "@geonosis/api/types";
 import {
+	getIssue,
+	getIssueChange,
+	getIssueHistory,
+	listIssues,
+} from "@geonosis/api/sdk";
+import type {
+	ChangeDetails,
+	Issue,
+	PageIssue,
+	PageIssueEvent,
+} from "@geonosis/api/types";
+import {
+	zGetIssueChangeResponse,
 	zGetIssueHistoryResponse,
 	zGetIssueResponse,
 	zListIssuesResponse,
@@ -27,6 +38,23 @@ export function issueQueryOptions(client: Client, number: number) {
 			unwrapSdk(
 				getIssue({ client, path: { number }, signal }),
 				zGetIssueResponse,
+			),
+	});
+}
+
+/** What a person needs to decide on the change of the issue. */
+export function issueChangeQueryOptions(client: Client, number: number) {
+	return queryOptions<
+		ChangeDetails,
+		RequestError,
+		ChangeDetails,
+		ReturnType<typeof issueKeys.change>
+	>({
+		queryKey: issueKeys.change(number),
+		queryFn: ({ signal }) =>
+			unwrapSdk(
+				getIssueChange({ client, path: { number }, signal }),
+				zGetIssueChangeResponse,
 			),
 	});
 }

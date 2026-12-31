@@ -50,7 +50,8 @@ impl IntoResponse for Failure {
             | ErrorCode::IssueNotFound
             | ErrorCode::GoalNotFound
             | ErrorCode::DecisionNotFound
-            | ErrorCode::RunNotFound => StatusCode::NOT_FOUND,
+            | ErrorCode::RunNotFound
+            | ErrorCode::MapNotFound => StatusCode::NOT_FOUND,
             ErrorCode::Outdated
             | ErrorCode::AlreadyClaimed
             | ErrorCode::OnHold

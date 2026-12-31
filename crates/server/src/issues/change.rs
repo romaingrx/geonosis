@@ -1,0 +1,162 @@
+//! What a person needs to decide on the change of an issue.
+
+use std::slice;
+
+use api::changes::{ChangeDetails, ChangeGoal, ChangeProof, Cover, Covered};
+use kernel::{
+    gates::wanted,
+    ids::PersonId,
+    issues::IssueState,
+    proofs::{Proof, proof},
+    runs::Run,
+};
+use sqlx::PgConnection;
+
+use super::{
+    Issue, Issues,
+    saved::{count, current_covers, goal_approval, map_approval},
+    service::IssueError,
+    store,
+};
+use crate::{
+    decisions::{self, Needed},
+    goals::{self, Goal},
+    numbers::IssueNumber,
+    runs, wire,
+};
+
+/// What is saved about the change of an issue.
+struct Loaded {
+    issue: Issue,
+    plan: store::Planned,
+    goal: Option<Goal>,
+    attempt: u32,
+    /// From old to new.
+    runs: Vec<Run>,
+}
+
+impl Issues {
+    pub(super) async fn change(&self, number: IssueNumber) -> Result<ChangeDetails, IssueError> {
+        let reader = self.0.reader()?;
+        let mut db = self.0.snapshot().await?;
+        let issue = store::find(&mut *db, reader, number)
+            .await?
+            .ok_or(IssueError::NotFound(number))?;
+        let loaded = Loaded::read(&mut db, issue).await?;
+
+        let proof = loaded.proof();
+        let found_map = match &proof {
+            Some(proof) => Some(runs::found_map(&mut *db, proof.run).await?),
+            None => None,
+        };
+        let goal = loaded.goal.as_ref().map(|goal| goal.id);
+        let needed = loaded.needed()?;
+        let decisions = decisions::details(&mut *db, loaded.issue.id, goal, &needed).await?;
+        let runs = runs::details(&mut *db, &loaded.runs, &loaded.about()).await?;
+
+        Ok(ChangeDetails {
+            covers: loaded.covers(proof.as_ref()),
+            proof: proof.zip(found_map).map(|(proof, map)| ChangeProof {
+                code: wire::code(&proof.change.head),
+                map,
+            }),
+            goal: loaded.goal.as_ref().map(change_goal),
+            planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
+            decisions,
+            runs,
+        })
+    }
+}
+
+impl Loaded {
+    async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
+        let plan = store::planned(&mut *db, issue.id).await?;
+        let goal = match plan.goal {
+            Some(goal) => goals::read(&mut *db, goal.into()).await?,
+            None => None,
+        };
+        Ok(Self {
+            attempt: count(plan.attempt)?,
+            runs: runs::of_issue(db, issue.id).await?,
+            issue,
+            plan,
+            goal,
+        })
+    }
+
+    fn proof(&self) -> Option<Proof<'_>> {
+        proof(&self.runs, self.attempt)
+    }
+
+    const fn about(&self) -> runs::About<'_> {
+        runs::About {
+            issue: self.issue.id,
+            number: self.issue.number,
+            product: &self.issue.product,
+            state: self.issue.state,
+        }
+    }
+
+    /// The answers that the change still waits for.
+    fn needed(&self) -> sqlx::Result<Needed> {
+        if self.issue.state == IssueState::Closed {
+            return Ok(Needed::Nothing);
+        }
+        let owner = PersonId::from(self.plan.owner);
+        let goal = self.goal.as_ref();
+        let goal = goal
+            .map(|goal| goal_approval(goal, Vec::new()))
+            .transpose()?;
+        let change = self.plan.map_change.as_deref();
+        let map = map_approval(change, &self.plan.map_owners, owner, Vec::new())?;
+        Ok(Needed::HelpAnd(wanted(
+            goal.as_ref(),
+            &map,
+            owner,
+            &self.runs,
+            self.attempt,
+        )))
+    }
+
+    fn covers(&self, proof: Option<&Proof<'_>>) -> Vec<Cover> {
+        let is_proven = |covered: &Covered| {
+            proof.is_some_and(|proof| {
+                wire::covered(slice::from_ref(covered)).is_subset(proof.covers)
+            })
+        };
+        let goal = self.goal.as_ref();
+        current_covers(&self.plan.covers, goal)
+            .iter()
+            .filter_map(|covered| cover(covered, goal, is_proven(covered)))
+            .collect()
+    }
+}
+
+fn change_goal(goal: &Goal) -> ChangeGoal {
+    ChangeGoal {
+        number: goal.number.get(),
+        outcome: goal.text.outcome.clone(),
+        why: goal.text.why.clone(),
+    }
+}
+
+/// None for a criterion that its goal does not have any more.
+fn cover(covered: &Covered, goal: Option<&Goal>, is_proven: bool) -> Option<Cover> {
+    Some(match covered {
+        Covered::Promise { id, text } => Cover {
+            id: id.clone(),
+            text: text.clone(),
+            check: None,
+            is_proven,
+        },
+        Covered::Criterion { id, .. } => {
+            let criterion = goal?.criterion(id)?;
+            Cover {
+                id: id.clone(),
+                text: criterion.text.clone(),
+                check: Some(criterion.check.clone()),
+                is_proven,
+            }
+        }
+    })
+}

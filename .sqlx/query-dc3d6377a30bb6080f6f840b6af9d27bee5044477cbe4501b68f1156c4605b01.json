@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select product as \"product: ProductColumn\", commit as \"commit: CommitColumn\",\n            shape as \"shape: Json<MapShape>\", saved_at\n        from map where product = $1 and role_in($2, product) is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "map",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "commit: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "map",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "shape: Json<MapShape>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "map",
+            "name": "shape"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "saved_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "map",
+            "name": "saved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "dc3d6377a30bb6080f6f840b6af9d27bee5044477cbe4501b68f1156c4605b01"
+}

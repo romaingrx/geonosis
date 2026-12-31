@@ -13,6 +13,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@dagrejs/dagre": "catalog:",
 		"@geonosis/api": "workspace:*",
 		"@geonosis/i18n": "workspace:*",
 		"@geonosis/logic": "workspace:*",

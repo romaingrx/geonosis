@@ -3,7 +3,7 @@ import { PageHeader } from "../page-header";
 
 interface DetailTopBarProps {
 	/** The crumbs of the path to the record: a `BreadcrumbList`. */
-	breadcrumb: ReactNode;
+	breadcrumb?: ReactNode;
 	/** The place of the record in the list that the reader came from. */
 	stepper?: ReactNode;
 	/** The primary action. */
@@ -20,10 +20,12 @@ export function DetailTopBar({
 	return (
 		<PageHeader className="pb-0">
 			<PageHeader.Row className="min-h-8 flex-nowrap items-center">
-				<PageHeader.Breadcrumb className="min-w-0">
-					{breadcrumb}
-				</PageHeader.Breadcrumb>
-				<PageHeader.Actions className="gap-3">
+				{breadcrumb ? (
+					<PageHeader.Breadcrumb className="min-w-0">
+						{breadcrumb}
+					</PageHeader.Breadcrumb>
+				) : null}
+				<PageHeader.Actions className="ml-auto gap-3">
 					{stepper}
 					{children}
 				</PageHeader.Actions>
