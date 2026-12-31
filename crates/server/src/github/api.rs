@@ -16,10 +16,10 @@ const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
 
-const FIND: &str = "query($repository: ID!, $branch: String!) {
+const PULL_REQUEST_STATE: &str = "query($repository: ID!, $branch: String!) {
     repository: node(id: $repository) {
         ... on Repository {
-            pullRequests(headRefName: $branch, states: OPEN, first: 1) {
+            pullRequests(headRefName: $branch, baseRefName: \"main\", states: OPEN, first: 1) {
                 nodes { mergeStateStatus }
             }
         }
@@ -223,7 +223,7 @@ pub(super) enum PullRequestState {
 
 #[derive(Deserialize)]
 struct PullRequestsAnswer {
-    repository: RepositoryPullRequests,
+    repository: Option<RepositoryPullRequests>,
 }
 
 #[derive(Deserialize)]
@@ -246,7 +246,7 @@ struct PullRequestNode {
 #[derive(Deserialize)]
 struct GraphAnswer<T> {
     data: Option<T>,
-    #[serde(default = "Vec::new")]
+    #[serde(default)]
     errors: Vec<GraphError>,
 }
 
@@ -452,13 +452,14 @@ impl Repository {
         branch: &str,
     ) -> Result<Option<PullRequestState>, GitHubError> {
         let variables = json!({"repository": self.id, "branch": branch});
-        let answer: GraphAnswer<PullRequestsAnswer> = self.graph(FIND, &variables).await?;
+        let answer: GraphAnswer<PullRequestsAnswer> =
+            self.graph(PULL_REQUEST_STATE, &variables).await?;
         if let Some(error) = answer.errors.into_iter().next() {
             return Err(GitHubError::Unclear(error.message));
         }
-        let found = answer.data.ok_or_else(empty_answer)?;
-        let pulls = found.repository.pull_requests.nodes;
-        Ok(pulls.first().map(|pull| pull.merge_state_status))
+        let repository = answer.data.and_then(|data| data.repository);
+        let pulls = repository.ok_or_else(empty_answer)?.pull_requests;
+        Ok(pulls.nodes.first().map(|pull| pull.merge_state_status))
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to
