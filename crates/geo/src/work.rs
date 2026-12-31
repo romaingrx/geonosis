@@ -18,7 +18,8 @@ use crate::{
     checkout::{Checkout, GitError},
     core::{Core, CoreError},
     harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
-    token::TokenFile,
+    reason::reason,
+    token::{TokenFile, without_tokens},
 };
 
 #[derive(Clone, Debug)]
@@ -60,6 +61,8 @@ pub enum WorkError {
     UnknownHarness(String),
     #[error("the time of this run is over")]
     Late,
+    #[error("{reason}\ncore did not get this reason")]
+    Untold { reason: String, source: CoreError },
 }
 
 impl Settings {
@@ -85,8 +88,7 @@ fn setting(name: &'static str) -> Result<String, SettingsError> {
 
 /// # Errors
 ///
-/// Returns an error when the run could not be done. Then nothing is handed in, and core sees
-/// a pod that ended without a result, which says nothing about the change.
+/// Returns an error when the run could not be done. Core gets the reason if it can.
 pub async fn work(
     settings: &Settings,
     harnesses: &[&dyn Harness],
@@ -97,12 +99,29 @@ pub async fn work(
     let left = SystemTime::from(assignment.expires_at)
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
-    timeout(left, async {
-        let handed_in = hand_in(settings, harnesses, assignment, on_event).await?;
-        Ok(core.hand_in(&handed_in).await?)
+    let worked = timeout(left, hand_in(settings, harnesses, assignment, on_event))
+        .await
+        .or(Err(WorkError::Late))?;
+    match worked {
+        Ok(handed_in) => Ok(core.hand_in(&handed_in).await?),
+        Err(error) => Err(match tell(&core, &error).await {
+            Ok(()) => error,
+            Err(source) => WorkError::Untold {
+                reason: reason(&error),
+                source,
+            },
+        }),
+    }
+}
+
+async fn tell(core: &Core, error: &WorkError) -> Result<(), CoreError> {
+    core.hand_in(&HandIn {
+        result: RunResult::BrokeOff,
+        summary: without_tokens(&said(&reason(error))),
+        model_answered: None,
+        cost_micro_usd: None,
     })
     .await
-    .or(Err(WorkError::Late))?
 }
 
 async fn hand_in(

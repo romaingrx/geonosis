@@ -1,7 +1,7 @@
 use std::{
     env,
     error::Error,
-    io, iter,
+    io,
     net::{Ipv4Addr, SocketAddr},
     process::ExitCode,
 };
@@ -12,6 +12,7 @@ use geo::{
     harness::ClaudeCode,
     issues,
     product::{self, BUILD_LIMIT, QUESTION_LIMIT, StandIn},
+    reason::reason,
     work::{self, Settings},
 };
 use tokio::net::TcpListener;
@@ -54,10 +55,7 @@ async fn main() -> ExitCode {
     match run(Cli::parse().command).await {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("{error}");
-            for cause in iter::successors(error.source(), |&cause| cause.source()) {
-                eprintln!("  because: {cause}");
-            }
+            eprintln!("{}", reason(&*error));
             ExitCode::FAILURE
         }
     }

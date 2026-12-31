@@ -78,7 +78,8 @@ export const Cause = {
     LOST: 'lost',
     TIMED_OUT: 'timed_out',
     REFUSED: 'refused',
-    UNUSABLE: 'unusable'
+    UNUSABLE: 'unusable',
+    BROKE_OFF: 'broke_off'
 } as const;
 
 /**
@@ -753,11 +754,7 @@ export type Run = {
     place: Place;
     product: ProductName;
     status: RunStatus;
-    /**
-     * What it did and why it failed. None until it ends, and until the issue is closed
-     * when it could tell something about the hidden checks.
-     */
-    summary: string | null;
+    summary: RunSummary | null;
 };
 
 export type RunIssue = {
@@ -809,6 +806,8 @@ export type RunResult = {
     kind: 'wrong_check';
 } | {
     kind: 'refused';
+} | {
+    kind: 'broke_off';
 };
 
 export const RunStatus = {
@@ -822,6 +821,16 @@ export const RunStatus = {
 } as const;
 
 export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
+
+/**
+ * What a run did and why it failed.
+ */
+export type RunSummary = {
+    kind: 'shown';
+    text: string;
+} | {
+    kind: 'hidden';
+};
 
 /**
  * The kind of a [`DecisionSubject`].

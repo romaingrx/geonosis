@@ -295,6 +295,17 @@ impl Work {
         self.until_asked().await;
     }
 
+    /// Lets this job break off so often that core asks for help.
+    pub(crate) async fn until_broken_off(&mut self, wanted: impl Fn(&Job) -> bool + Send + Sync) {
+        for _ in 0..3_u8 {
+            let run = self.until_running(&wanted).await;
+            self.hand_in(Caller::Run(run), run, RunResult::BrokeOff)
+                .await
+                .unwrap();
+        }
+        self.until_asked().await;
+    }
+
     /// The run of the first job like this, once its pod runs.
     pub(crate) async fn until_running(
         &mut self,

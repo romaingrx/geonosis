@@ -1,7 +1,8 @@
 import type { Client } from "@geonosis/api/client";
-import type { Decision } from "@geonosis/logic/issues";
+import type { Decision, Run } from "@geonosis/logic/issues";
 import { useState } from "react";
 import { AnswerForm } from "./answer-form";
+import { AskedRun } from "./asked-run";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
@@ -11,12 +12,14 @@ interface OpenDecisionsProps {
 	client: Client;
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
+	runs: ReadonlyArray<Run>;
 }
 
 export function OpenDecisions({
 	client,
 	issue,
 	decisions,
+	runs,
 }: OpenDecisionsProps) {
 	const { drafts, write } = useDrafts();
 	/** Undefined until the person chooses, null when they folded all. */
@@ -57,6 +60,7 @@ export function OpenDecisions({
 							decision.subject.found !== null ? (
 								<FailedCheck found={decision.subject.found} />
 							) : null}
+							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm
 								client={client}
 								issue={issue}

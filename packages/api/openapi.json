@@ -1122,7 +1122,8 @@
           "lost",
           "timed_out",
           "refused",
-          "unusable"
+          "unusable",
+          "broke_off"
         ]
       },
       "ChangeDetails": {
@@ -3035,11 +3036,15 @@
             "$ref": "#/components/schemas/RunStatus"
           },
           "summary": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "What it did and why it failed. None until it ends, and until the issue is closed\nwhen it could tell something about the hidden checks."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary",
+                "description": "None when it said nothing."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -3278,6 +3283,21 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "The work could not be finished. The summary says why.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "broke_off"
+                ]
+              }
+            }
           }
         ]
       },
@@ -3292,6 +3312,44 @@
           "broken",
           "stopped"
         ]
+      },
+      "RunSummary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "shown"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Until the issue is closed, because it could tell something about the hidden checks.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "hidden"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a run did and why it failed."
       },
       "Topic": {
         "type": "string",

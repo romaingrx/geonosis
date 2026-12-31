@@ -164,7 +164,7 @@ create type purpose as enum ('change', 'revert');
 create type place as enum ('pod', 'local', 'core');
 create type run_status as enum ('asked', 'started', 'ended');
 create type outcome as enum ('passed', 'failed', 'wrong_check', 'broken', 'stopped');
-create type cause as enum ('lost', 'timed_out', 'refused', 'unusable');
+create type cause as enum ('lost', 'timed_out', 'refused', 'unusable', 'broke_off');
 
 -- One attempt at one step. Claims, merges and reverts are runs too.
 create table run (

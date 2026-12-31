@@ -9,6 +9,7 @@ export const CAUSES: Labels<Cause> = {
 	timed_out: msg`it took too long`,
 	refused: msg`it was refused`,
 	unusable: msg`its result cannot be used`,
+	broke_off: msg`it broke off`,
 };
 
 /** What a person says yes or no to. Null for a question with options of its own. */

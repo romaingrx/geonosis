@@ -18,6 +18,7 @@ export type {
 	Outcome,
 	Run,
 	RunStatus,
+	RunSummary,
 	Topic,
 } from "@geonosis/api/types";
 export { answerDecisionMutation, openIssueMutation } from "./mutations";
