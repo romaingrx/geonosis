@@ -128,7 +128,7 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         | Job::WriteChecks { .. }
         | Job::Judge { .. }
         | Job::Combine {
-            intent: Intent::Revert { .. } | Intent::Publish,
+            intent: Intent::Revert { .. },
             ..
         }
         | Job::Land(_) => Some(Step::Ask(Question::Help(Gap::Failed(id)))),

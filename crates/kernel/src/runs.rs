@@ -234,7 +234,7 @@ pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) 
             ..
         } => Some(*because),
         Job::Combine {
-            intent: Intent::Change | Intent::Publish,
+            intent: Intent::Change,
             ..
         }
         | Job::Plan

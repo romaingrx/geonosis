@@ -162,7 +162,6 @@ impl Issue {
                 Some(Combination::Add(change))
             }
             Intent::Revert { .. } => Some(Combination::TakeOut(self.landed())),
-            Intent::Publish => self.hidden_checks().cloned().map(Combination::Publish),
         }
     }
 

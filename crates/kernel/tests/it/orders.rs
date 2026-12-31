@@ -371,7 +371,6 @@ impl State {
             match landing.purpose {
                 Purpose::Change => on_main.push((run, landing)),
                 Purpose::Revert => on_main.retain(|(_, other)| other.repo != landing.repo),
-                Purpose::Publish => {}
             }
         }
         on_main
@@ -421,8 +420,8 @@ impl State {
     fn nothing_lands_twice(&self) -> bool {
         let mut on_main = BTreeSet::new();
         self.landed().all(|(_, landing)| match landing.purpose {
-            Purpose::Revert => on_main.remove(&(&landing.repo, Purpose::Change)),
-            Purpose::Change | Purpose::Publish => on_main.insert((&landing.repo, landing.purpose)),
+            Purpose::Revert => on_main.remove(&landing.repo),
+            Purpose::Change => on_main.insert(&landing.repo),
         })
     }
 

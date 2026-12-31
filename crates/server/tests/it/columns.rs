@@ -60,7 +60,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ),
         ("horizon", names!(Horizon: Now, Next, Later)),
         ("builder", names!(Builder: Factory, Claim)),
-        ("purpose", names!(Purpose: Change, Revert, Publish)),
+        ("purpose", names!(Purpose: Change, Revert)),
         ("place", names!(Place: Pod, Local, Core)),
         ("run_status", names!(Status: Asked, Started, Ended)),
         (

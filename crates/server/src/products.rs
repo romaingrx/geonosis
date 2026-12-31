@@ -16,7 +16,7 @@ pub struct Product {
     pub owner: PersonId,
     /// Every repo that a planner can choose from.
     pub repos: Vec<Repo>,
-    /// Private. It holds the hidden checks until an issue is closed.
+    /// Private. It holds the hidden checks.
     pub checks_repo: Repo,
     /// The image of its pods. It is on the machine already, and runs as user 1000. It holds
     /// `geo`, which starts in every pod.

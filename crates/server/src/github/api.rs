@@ -9,12 +9,9 @@ use serde::{
 };
 use serde_json::{Value, json};
 use thiserror::Error;
-use tokio::task::{JoinError, JoinSet};
 
 use super::SILENCE;
 
-/// GitHub refuses many calls at once.
-const COPIES_AT_ONCE: usize = 8;
 const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
@@ -43,10 +40,6 @@ pub enum GitHubError {
     Git(#[from] reqwest::Error),
     #[error("GitHub could not say if main moved: {0}")]
     Unclear(String),
-    #[error("a commit has more files than GitHub shows")]
-    TooManyFiles,
-    #[error("a copy of a file was stopped: {0}")]
-    Copy(#[from] JoinError),
     #[error("the app cannot reach {}: {cause}", repo.as_str())]
     Unreachable {
         repo: Repo,
@@ -136,18 +129,8 @@ pub(super) struct Repository {
 #[serde(transparent)]
 pub(super) struct TreeHash(String);
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
-pub(super) struct File {
-    path: String,
-    mode: String,
-    #[serde(rename = "type")]
-    kind: String,
-    sha: String,
-}
-
 pub(super) struct Commit {
     pub(super) tree: TreeHash,
-    pub(super) parents: Vec<CommitHash>,
     pub(super) message: String,
 }
 
@@ -180,19 +163,12 @@ fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Erro
 #[derive(Deserialize)]
 struct CommitAnswer {
     tree: TreeAnswer,
-    parents: Vec<HashAnswer>,
     message: String,
 }
 
 #[derive(Deserialize)]
 struct TreeAnswer {
     sha: TreeHash,
-}
-
-#[derive(Deserialize)]
-struct FilesAnswer {
-    tree: Vec<File>,
-    truncated: bool,
 }
 
 #[derive(Deserialize)]
@@ -225,17 +201,6 @@ enum Position {
     Behind,
     Diverged,
     Identical,
-}
-
-#[derive(Deserialize, Serialize)]
-struct Blob {
-    content: String,
-    encoding: String,
-}
-
-#[derive(Deserialize)]
-struct BlobAnswer {
-    sha: String,
 }
 
 /// Whether the rules of main let GitHub merge a pull request.
@@ -411,7 +376,6 @@ impl Repository {
             .await?;
         Ok(Commit {
             tree: found.tree.sha,
-            parents: found.parents.into_iter().map(|parent| parent.sha).collect(),
             message: found.message,
         })
     }
@@ -439,57 +403,6 @@ impl Repository {
             Err(error) if error.is(Refusal::Conflict) => Ok(Merged::Conflict),
             Err(error) => Err(error),
         }
-    }
-
-    pub(super) async fn files(&self, tree: &TreeHash) -> Result<Vec<File>, GitHubError> {
-        let found: FilesAnswer = self
-            .get(&format!("git/trees/{}?recursive=1", tree.0))
-            .await?;
-        if found.truncated {
-            return Err(GitHubError::TooManyFiles);
-        }
-        Ok(found
-            .tree
-            .into_iter()
-            .filter(|file| file.kind == "blob")
-            .collect())
-    }
-
-    /// Gives the content of these files to another repo, for this folder of it.
-    pub(super) async fn copy_files(
-        &self,
-        files: Vec<File>,
-        to: &Self,
-        folder: &str,
-    ) -> Result<Vec<File>, GitHubError> {
-        let mut done = Vec::new();
-        // One after the other, many files would take longer than core waits.
-        for some in files.chunks(COPIES_AT_ONCE) {
-            let mut copies = JoinSet::new();
-            for file in some.iter().cloned() {
-                let (from, to) = (self.clone(), to.clone());
-                let path = format!("{folder}/{}", file.path);
-                copies.spawn(async move {
-                    let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
-                    let BlobAnswer { sha } = to.post("git/blobs", &blob).await?;
-                    Ok::<_, GitHubError>(File { path, sha, ..file })
-                });
-            }
-            while let Some(copy) = copies.join_next().await {
-                done.push(copy??);
-            }
-        }
-        Ok(done)
-    }
-
-    pub(super) async fn create_tree(
-        &self,
-        base: &TreeHash,
-        files: &[File],
-    ) -> Result<TreeHash, GitHubError> {
-        let new = json!({"base_tree": base, "tree": files});
-        let created: TreeAnswer = self.post("git/trees", &new).await?;
-        Ok(created.sha)
     }
 
     /// None when no pull request from this branch to main is open.

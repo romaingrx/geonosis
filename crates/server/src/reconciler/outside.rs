@@ -132,7 +132,7 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
                 combination,
                 base,
             } => {
-                edits = combination.edits(&product.repos, &product.checks_repo, base);
+                edits = combination.edits(base);
                 self.code_host.combine(*run, &edits, base)
             }
             Launch::Land { run, landing } => self.code_host.start_landing(*run, landing),

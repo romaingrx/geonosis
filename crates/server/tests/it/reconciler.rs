@@ -71,7 +71,7 @@ async fn an_issue_goes_from_one_line_to_closed_by_itself(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let outside = Outside::new(Trouble::None);
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2, "the change and its checks");
+    assert_eq!(outside.world().landed.len(), 1);
     assert_eq!(work.number(NOT_PASSED).await, 0);
     until(&work, &outside, || outside.world().pods.is_empty()).await;
 }
@@ -97,17 +97,15 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     until_closed(&mut work, &outside).await;
 
     let combined = outside.world().combined.clone();
-    let [(change, first), (checks, second)] = combined.as_slice() else {
+    let [(change, onto)] = combined.as_slice() else {
         panic!("it combined {combined:?}");
     };
     let from_start =
         |edit: &Edit| matches!(edit, Edit::Apply(Difference { base, .. }) if *base == commit(1));
-    assert_eq!((change.len(), checks.len()), (1, 1));
+    assert_eq!(change.len(), 1);
     assert!(from_start(&change[&repo()]), "{change:?}");
-    assert!(matches!(checks[&repo()], Edit::CopyFiles { .. }));
-    assert_eq!(first, &moved);
-    assert_ne!(second, first, "the change moved main");
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(onto, &moved);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]
@@ -116,9 +114,9 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
     let outside = Outside::new(Trouble::Stops);
     until_closed(&mut work, &outside).await;
     let stops = outside.number_of_stops();
-    assert!(stops > 40, "it only stopped {stops} times");
+    assert!(stops > 30, "it only stopped {stops} times");
 
-    assert_eq!(outside.world().landed.len(), 2, "the change and its checks");
+    assert_eq!(outside.world().landed.len(), 1);
     let started = outside.world().started.clone();
     let once: BTreeSet<_> = started.iter().collect();
     assert_eq!(once.len(), started.len(), "no run starts twice");
@@ -163,7 +161,7 @@ async fn a_landing_waits(pool: PgPool, trouble: Trouble) {
 
     outside.world().trouble = Trouble::None;
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
     assert_eq!(work.number(NOT_PASSED).await, 0);
 }
 
@@ -184,7 +182,7 @@ async fn a_pause_right_before_a_landing_stops_it(pool: PgPool) {
         .await
         .unwrap();
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]
@@ -233,7 +231,7 @@ async fn core_goes_on_when_it_loses_its_lock(pool: PgPool) {
         () = cut => {}
     }
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]

@@ -59,7 +59,7 @@ impl Issue {
                     ..
                 } => Some(Setback::Conflict),
                 Job::Combine {
-                    intent: Intent::Revert { .. } | Intent::Publish,
+                    intent: Intent::Revert { .. },
                     ..
                 }
                 | Job::Plan
