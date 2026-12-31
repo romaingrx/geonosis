@@ -5,5 +5,6 @@
 
 mod claude_code;
 mod issues;
+mod product;
 mod work;
 mod world;

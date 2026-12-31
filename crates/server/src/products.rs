@@ -2,6 +2,7 @@ mod settings;
 
 use std::sync::Arc;
 
+use api::checks::FilePath;
 use kernel::{ids::PersonId, products::ProductName, repos::Repo, runs::Role};
 
 pub use self::settings::{Settings, SettingsError};
@@ -18,12 +19,22 @@ pub struct Product {
     /// Private. It holds the hidden checks until an issue is closed.
     pub checks_repo: Repo,
     /// The image of its pods. It is on the machine already, and runs as user 1000. It holds
-    /// `geo`, which starts in the pods that hand in.
+    /// `geo`, which starts in every pod.
     pub image: String,
+    pub program: Program,
     pub agents: Agents,
     /// Where the product runs after a merge. None when it runs nowhere, and then nothing
     /// needs a live check.
     pub live_address: Option<String>,
+}
+
+/// What a user of the product runs, and what the hidden checks try.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Program {
+    /// For `sh` in the folder of the code.
+    pub build: String,
+    /// Where the build leaves it, seen from the same folder.
+    pub path: FilePath,
 }
 
 /// The settings of every product that core works on.

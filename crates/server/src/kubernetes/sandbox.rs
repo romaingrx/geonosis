@@ -17,6 +17,7 @@ use super::{
     identity::Identity,
     names,
 };
+use crate::products::Product;
 
 /// What each pod may use at most.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,14 +29,14 @@ pub struct PodSize {
 
 pub(super) fn sandbox(
     identity: &Identity,
-    image: &str,
+    product: &Product,
     size: PodSize,
     addresses: Addresses,
     facts: &Facts,
 ) -> Result<Pod, TryFromIntError> {
     let container = Container {
         name: names::component(identity.pod).to_owned(),
-        image: Some(image.to_owned()),
+        image: Some(product.image.clone()),
         image_pull_policy: Some("Never".to_owned()),
         resources: Some(resources(size)),
         security_context: Some(SecurityContext {
@@ -51,13 +52,16 @@ pub(super) fn sandbox(
     let (container, volumes) = match identity.pod {
         runs::Pod::Work | runs::Pod::Checks => (
             geo::with_geo(container, addresses),
-            Some(geo::volumes(facts.role.is_some())),
+            geo::volumes(facts.role.is_some()),
         ),
-        runs::Pod::Product => (container, None),
+        runs::Pod::Product => (
+            geo::with_product(container, &product.program, addresses),
+            vec![geo::work_volume()],
+        ),
     };
     let spec = PodSpec {
         containers: vec![container],
-        volumes,
+        volumes: Some(volumes),
         runtime_class_name: Some(names::RUNTIME_CLASS.to_owned()),
         service_account_name: Some(names::SERVICE_ACCOUNT.to_owned()),
         automount_service_account_token: Some(false),

@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use api::checks::FilePath;
 use kernel::{
     products::ProductName,
     repos::{InvalidRepo, Repo},
@@ -14,7 +15,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use toml::de;
 
-use super::{Agent, Agents, Product, Products};
+use super::{Agent, Agents, Product, Products, Program};
 use crate::people::{self, EnrollError, InvalidLogin, Login};
 
 const FILE: &str = "product.toml";
@@ -65,8 +66,16 @@ struct File {
     repos: Vec<RepoName>,
     checks_repo: RepoName,
     image: Text,
+    program: ProgramTable,
     live_address: Option<Text>,
     agents: AgentsTable,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProgramTable {
+    build: Text,
+    path: FilePath,
 }
 
 #[derive(Debug, Deserialize)]
@@ -191,6 +200,7 @@ impl Settings {
                 repos: file.repos.into_iter().map(|repo| repo.0).collect(),
                 checks_repo: file.checks_repo.0,
                 image: file.image.0,
+                program: file.program.into(),
                 agents: file.agents.into(),
                 live_address: file.live_address.map(|address| address.0),
             });
@@ -239,6 +249,15 @@ fn read_product(folder: &Path) -> Result<Written, SettingsError> {
         return Err(wrong(&path, Mistake::NoRepo));
     }
     Ok(Written { path, name, file })
+}
+
+impl From<ProgramTable> for Program {
+    fn from(table: ProgramTable) -> Self {
+        Self {
+            build: table.build.0,
+            path: table.path,
+        }
+    }
 }
 
 impl From<AgentsTable> for Agents {

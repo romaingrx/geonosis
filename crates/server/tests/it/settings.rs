@@ -1,7 +1,8 @@
 use std::{fs, os::unix::fs::symlink, path::PathBuf};
 
+use api::checks::FilePath;
 use kernel::{products::ProductName, repos::Repo, runs::Role};
-use server::products::{Agent, Settings, SettingsError};
+use server::products::{Agent, Program, Settings, SettingsError};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -12,6 +13,7 @@ owner = "Ada"
 repos = ["ada/poggle", "ada/site"]
 checks_repo = "ada/poggle-checks"
 image = "geonosis.test/poggle"
+program = { build = "make", path = "out/poggle" }
 
 [agents]
 planner = { harness = "claude-code", provider = "anthropic", model = "claude-planner" }
@@ -66,6 +68,11 @@ async fn every_product_of_the_folder_is_read(pool: PgPool) {
         effort: Some("high".to_owned()),
     };
     assert_eq!(*builder, expected);
+    let program = Program {
+        build: "make".to_owned(),
+        path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+    };
+    assert_eq!(poggle.program, program);
     assert_eq!(poggle.live_address, None);
 }
 
@@ -85,6 +92,7 @@ fn a_mistake_is_named_with_its_file() {
             "missing field `image`",
         ),
         (change("geonosis.test/poggle", " "), "this text is empty"),
+        (change("path = ", "folder = "), "unknown field `folder`"),
         (change("\"Ada\"", "\"\""), "a login cannot be empty"),
         (change("ada/site", "site"), "a repo is `owner/name`"),
         (
