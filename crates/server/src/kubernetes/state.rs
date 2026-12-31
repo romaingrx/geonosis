@@ -1,12 +1,34 @@
 //! What the pods of a run say about it.
 
+use std::collections::BTreeSet;
+
 use k8s_openapi::api::core::v1::{ContainerStatus, Pod};
 use kernel::runs;
 
 use super::identity::Identity;
-use crate::reconciler::PodState;
+use crate::reconciler::{PodState, RunPods};
 
-pub(super) fn state(pods: &[(Identity, Pod)]) -> PodState {
+pub(super) fn read(pods: &[(Identity, Pod)]) -> RunPods {
+    RunPods {
+        state: state(pods),
+        image: image(pods),
+    }
+}
+
+/// Two ids when the image changed between the starts of two pods.
+fn image(pods: &[(Identity, Pod)]) -> Option<String> {
+    let images: Option<BTreeSet<&str>> = pods.iter().map(|(_, pod)| image_of(pod)).collect();
+    Some(images?.into_iter().collect::<Vec<_>>().join(" "))
+}
+
+/// The id is empty until the container starts.
+fn image_of(pod: &Pod) -> Option<&str> {
+    let containers = pod.status.as_ref()?.container_statuses.as_ref()?;
+    let id = containers.first()?.image_id.as_str();
+    (!id.is_empty()).then_some(id)
+}
+
+fn state(pods: &[(Identity, Pod)]) -> PodState {
     let is_complete = pods
         .iter()
         .all(|(identity, _)| pods.len() >= identity.pods_of_run);

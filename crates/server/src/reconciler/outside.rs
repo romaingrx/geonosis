@@ -31,6 +31,13 @@ pub enum PodState {
     Exited,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunPods {
+    pub state: PodState,
+    /// Its id, not its name, because a name can move. None until all pods have started.
+    pub image: Option<String>,
+}
+
 /// Where agents and checks work. A run can have more than one pod, see `Job::facts` in the
 /// kernel, but here they count as one.
 ///
@@ -39,7 +46,7 @@ pub enum PodState {
 pub trait Pods: Send + Sync {
     /// Every pod that there is. One that is left out counts as lost, so when this cannot see
     /// all of them, it has to fail.
-    async fn list(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError>;
+    async fn list(&self) -> Result<BTreeMap<RunId, RunPods>, OutsideError>;
 
     /// Does nothing when the run has its pod already.
     async fn start(&self, product: &Product, run: &Run) -> Result<(), OutsideError>;
@@ -96,7 +103,7 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         }
     }
 
-    pub(super) async fn pods(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+    pub(super) async fn pods(&self) -> Result<BTreeMap<RunId, RunPods>, OutsideError> {
         timeout(self.limit, self.pods.list()).await?
     }
 

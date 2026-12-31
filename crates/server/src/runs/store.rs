@@ -25,9 +25,10 @@ use crate::{
     keys::{Key as _, KeyColumn},
     moments::timestamp,
     products::{Agent, Products},
+    reconciler::RunPods,
 };
 
-const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
 
 pub(crate) struct NewRun<'a> {
     pub(crate) job: &'a Job,
@@ -382,6 +383,26 @@ pub(super) async fn insert(
     .fetch_optional(db)
     .await?;
     Ok(id.map(RunId::from_uuid))
+}
+
+pub(crate) async fn save_images(
+    db: impl PgExecutor<'_>,
+    pods: &BTreeMap<RunId, RunPods>,
+) -> sqlx::Result<()> {
+    let (runs, images): (Vec<_>, Vec<_>) = pods
+        .iter()
+        .filter_map(|(run, pods)| Some((run.uuid(), pods.image.clone()?)))
+        .unzip();
+    sqlx::query!(
+        r#"update run set image = seen.image
+        from unnest($1::uuid[], $2::text[]) as seen (id, image)
+        where run.id = seen.id and run.image is null and run.status <> 'ended'"#,
+        &runs,
+        &images,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 /// Whether the run was only asked for until now.

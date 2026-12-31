@@ -5,6 +5,7 @@
 
 mod assignment;
 mod authorization;
+mod built_from;
 mod change;
 mod claims;
 mod client;

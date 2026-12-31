@@ -170,7 +170,7 @@ impl Cluster {
     }
 
     async fn state(&self, run: &Run) -> Option<PodState> {
-        self.pods.list().await.unwrap().get(&run.id).copied()
+        Some(self.pods.list().await.unwrap().get(&run.id)?.state)
     }
 
     async fn becomes(&self, run: &Run, state: Option<PodState>) {
@@ -729,6 +729,41 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
 }
 
 #[tokio::test]
+async fn the_image_of_a_run_stays_when_its_name_moves() {
+    let cluster = Cluster::connect().await;
+    let mut poggle = product("poggle");
+    poggle.image = "geonosis.test/moves".to_owned();
+    let image_of = async |run: &Run| {
+        cluster.pods.start(&poggle, run).await.unwrap();
+        loop {
+            let pods = cluster.pods.list().await.unwrap();
+            if let Some(image) = &pods[&run.id].image {
+                return image.clone();
+            }
+            sleep(Duration::from_millis(200)).await;
+        }
+    };
+    let (before, after) = (check(), check());
+    let first = image_of(&before).await;
+    move_image("geonosis.test/other", "geonosis.test/moves").await;
+    let second = image_of(&after).await;
+    assert_ne!(first, second);
+    assert_eq!(image_of(&before).await, first);
+}
+
+async fn move_image(from: &str, to: &str) {
+    let machine = env::var("GEONOSIS_TEST_K3S").unwrap();
+    let names = [from, to].map(|name| format!("{name}:latest"));
+    let moved = Command::new("docker")
+        .args(["exec", &machine, "ctr", "--namespace", "k8s.io"])
+        .args(["images", "tag", "--force"])
+        .args(names)
+        .status()
+        .await;
+    assert!(moved.unwrap().success());
+}
+
+#[tokio::test]
 async fn core_has_no_other_rights() {
     let cluster = Cluster::connect().await;
     let is_refused = |error: Error| matches!(error, Error::Api(status) if status.is_forbidden());
@@ -800,13 +835,21 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
     work.issue_of("shop").await;
     let mut second = start();
     wait_for_runs(&mut second, 2).await;
+    while work
+        .number("select count(image) from run where status = 'started'")
+        .await
+        < 2
+    {
+        assert_eq!(second.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(50)).await;
+    }
     second.kill().await.unwrap();
     let runs = started().await;
     assert!(runs.is_superset(&open));
     let pods = cluster.pods.list().await.unwrap();
     for run in runs {
         let run = RunId::new(run.as_u128());
-        assert_eq!(pods.get(&run), Some(&PodState::Running));
+        assert_eq!(pods[&run].state, PodState::Running);
         cluster.pods.remove(run).await.unwrap();
     }
 }

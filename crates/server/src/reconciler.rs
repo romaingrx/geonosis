@@ -23,7 +23,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::sleep;
 
-pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods, RunPods};
 use self::{
     leader::{Leader, LeaderError},
     outside::Outside,
@@ -147,16 +147,17 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         Ok(is_saved)
     }
 
-    async fn look_at_pods(&self) -> Result<BTreeMap<RunId, Seen>, OutsideError> {
+    async fn look_at_pods(&self) -> Result<BTreeMap<RunId, Seen>, RoundError> {
         let pods = self.outside.pods().await?;
+        runs::save_images(&self.pool, &pods).await?;
         // A run in a pod ends well only through what it hands in, and it does that first.
-        let seen = |pod| match pod {
+        let seen = |state| match state {
             PodState::Running => Seen::Running,
             PodState::Exited => Seen::Finished(Outcome::Broken(Cause::Lost)),
         };
         Ok(pods
             .into_iter()
-            .map(|(run, pod)| (run, seen(pod)))
+            .map(|(run, pods)| (run, seen(pods.state)))
             .collect())
     }
 
