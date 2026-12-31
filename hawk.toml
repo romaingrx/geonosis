@@ -13,27 +13,6 @@ reason = "the terminal program"
 
 [[override]]
 lint = "hawk::dead_public"
-crate = "api"
-item = "runs::ADDRESS"
-level = "expect"
-reason = "geo reads it once it works on a run"
-
-[[override]]
-lint = "hawk::dead_public"
-crate = "api"
-item = "runs::TOKEN"
-level = "expect"
-reason = "geo reads it once it works on a run"
-
-[[override]]
-lint = "hawk::dead_public"
-crate = "geo"
-item = "harness::Harness"
-level = "expect"
-reason = "the first harness implements it"
-
-[[override]]
-lint = "hawk::dead_public"
 crate = "server"
 item = "events::Source"
 level = "expect"
