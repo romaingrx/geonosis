@@ -18,7 +18,7 @@ use super::{
 use crate::{
     decisions, issues,
     keys::Key as _,
-    moments::timestamp,
+    moments::date_time,
     products::Product,
     wire::{code, run_job},
 };
@@ -87,7 +87,7 @@ impl Runs {
                 },
                 prompt: brief.prompt()?,
             },
-            expires_at: Timestamp(timestamp(locked.run.expires_at)?),
+            expires_at: Timestamp(date_time(locked.run.expires_at)?),
         })
     }
 }

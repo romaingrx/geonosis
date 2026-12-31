@@ -23,7 +23,7 @@ use crate::{
     columns::{CommitColumn, ProductColumn, RepoColumn},
     issues::Saved,
     keys::{Key as _, KeyColumn},
-    moments::timestamp,
+    moments::date_time,
     products::Agent,
 };
 
@@ -355,7 +355,7 @@ pub(super) async fn insert(
         job.landing.map(|landing| landing.head.as_str()),
         job.proof.map(RunId::uuid),
         CORE_VERSION,
-        timestamp(new.expires_at)?,
+        date_time(new.expires_at)?,
         new.agent.map(|agent| agent.harness.as_str()),
         new.agent.map(|agent| agent.provider.as_str()),
         new.agent.map(|agent| agent.model.as_str()),
@@ -394,8 +394,8 @@ pub(super) async fn renew(
         returning old.expires_at as "before!", new.expires_at as "after!""#,
         run.uuid(),
         person.uuid(),
-        timestamp(now)?,
-        timestamp(until)?,
+        date_time(now)?,
+        date_time(until)?,
     )
     .fetch_optional(db)
     .await
