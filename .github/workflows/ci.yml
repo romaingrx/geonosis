@@ -29,6 +29,7 @@ jobs:
           - part: code
             images: infra/machine/gateway infra/machine/gateway/tests
           - part: tests
+          - part: server
             images: infra/machine/k3s
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
@@ -44,6 +45,7 @@ jobs:
 
       # In the background, while the next steps restore the caches. The checks wait for what is missing.
       - name: Start to download the images
+        if: matrix.images
         env:
           FOLDERS: ${{ matrix.images }}
         run: |

@@ -35,9 +35,15 @@ code() {
 }
 
 tests() {
-  # Compiles while Postgres and k3s start. The next step waits for it, and shows its errors.
-  cargo nextest run --no-run --workspace --all-features --locked --cargo-quiet >/dev/null 2>&1 &
-  step scripts/with-postgres.sh scripts/with-k3s.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
+  step cargo nextest run --workspace --exclude server --all-features --locked --cargo-quiet
+}
+
+# These tests need Postgres and k3s.
+server() {
+  local nextest=(cargo nextest run --workspace --all-features --locked --cargo-quiet)
+  # Compiles while they start. The next step waits for it, and shows its errors.
+  "${nextest[@]}" --no-run >/dev/null 2>&1 &
+  step scripts/with-postgres.sh scripts/with-k3s.sh "${nextest[@]}" --filterset 'package(server)'
   step scripts/check-map.sh
   # nextest does not run the examples in doc comments.
   step cargo test --doc --workspace --all-features --locked --quiet
@@ -49,12 +55,12 @@ web() {
 }
 
 # CI runs these parts side by side.
-[[ $# -gt 0 ]] || set -- code tests web
+[[ $# -gt 0 ]] || set -- code tests server web
 for part; do
   case $part in
-    code | tests | web) "$part" ;;
+    code | tests | server | web) "$part" ;;
     *)
-      echo "There is no part '$part'. Use code, tests or web." >&2
+      echo "There is no part '$part'. Use code, tests, server or web." >&2
       exit 1
       ;;
   esac
