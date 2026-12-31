@@ -1,0 +1,669 @@
+//! A stand-in for GitHub: the few calls that core makes, on repos of the real git.
+
+#![expect(
+    clippy::indexing_slicing,
+    clippy::map_err_ignore,
+    clippy::unwrap_in_result,
+    reason = "a call that this does not know fails the test"
+)]
+
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Write as _,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
+
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{Path as UrlPath, Request, State},
+    http::{HeaderMap, Method, StatusCode, header::AUTHORIZATION},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{any, get, post},
+};
+use base64ct::{Base64, Encoding as _};
+use kernel::{
+    commits::CommitHash,
+    repos::{Commits, Repo},
+};
+use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use serde_json::{Value, json};
+use tokio::{net::TcpListener, task::JoinHandle};
+use uuid::Uuid;
+
+const TOKEN: &str = "token-of-the-installation";
+
+/// GitHub for one test. It stops with the test.
+pub(crate) struct GitHost {
+    pub(crate) address: String,
+    shared: Shared,
+    server: JoinHandle<()>,
+}
+
+type Shared = Arc<Mutex<Site>>;
+
+struct Site {
+    root: PathBuf,
+    key: DecodingKey,
+    calls: usize,
+    trouble: Trouble,
+    pulls: Vec<Value>,
+    moves: usize,
+}
+
+#[derive(Clone)]
+pub(crate) enum Trouble {
+    None,
+    /// The call with this number fails before GitHub does it.
+    Before(usize),
+    /// GitHub does the call with this number, but its answer gets lost.
+    After(usize),
+    /// Main moves to this commit right before it should land.
+    Overtaken(CommitHash),
+    /// Every move of main fails like this.
+    Move(Value),
+    /// A rule of main refuses it, for example because a check still runs.
+    Blocked,
+    /// The app lost its access to every repo.
+    Hidden,
+}
+
+type Answer = Result<Json<Value>, (StatusCode, Json<Value>)>;
+
+/// For the calls that can end without a body.
+type MaybeEmpty = Result<Response, (StatusCode, Json<Value>)>;
+
+fn refuse(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) {
+    (status, Json(json!({"message": message})))
+}
+
+fn invalid(message: &str) -> (StatusCode, Json<Value>) {
+    refuse(StatusCode::UNPROCESSABLE_ENTITY, message)
+}
+
+fn missing() -> (StatusCode, Json<Value>) {
+    refuse(StatusCode::NOT_FOUND, "Not Found")
+}
+
+fn lock(shared: &Shared) -> MutexGuard<'_, Site> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Drop for GitHost {
+    fn drop(&mut self) {
+        self.server.abort();
+        drop(fs::remove_dir_all(&lock(&self.shared).root));
+    }
+}
+
+impl GitHost {
+    /// `key` is the private key of the app.
+    pub(crate) async fn new(repos: &[&Repo], key: &str) -> Self {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("git-{}", Uuid::new_v4()));
+        for repo in repos {
+            let folder = root.join(repo.as_str());
+            fs::create_dir_all(&folder).unwrap();
+            git(&folder, &["init", "--quiet", "--bare"], b"").unwrap();
+        }
+        let public = openssl(&["rsa", "-pubout"], key.as_bytes()).unwrap();
+        let shared = Arc::new(Mutex::new(Site {
+            root,
+            key: DecodingKey::from_rsa_pem(&public).unwrap(),
+            calls: 0,
+            trouble: Trouble::None,
+            pulls: Vec::new(),
+            moves: 0,
+        }));
+        let app = Router::new()
+            .route("/repos/{owner}/{name}/installation", get(installation))
+            .route("/app/installations/7/access_tokens", post(access_token))
+            .route("/repos/{owner}/{name}", get(repository))
+            .route("/repos/{owner}/{name}/{*call}", any(repo_call))
+            .route("/graphql", post(graph))
+            .layer(middleware::from_fn_with_state(Arc::clone(&shared), disturb))
+            .with_state(Arc::clone(&shared));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        Self {
+            address,
+            shared,
+            server,
+        }
+    }
+
+    /// Begins to count again.
+    pub(crate) fn set(&self, trouble: Trouble) {
+        let mut site = lock(&self.shared);
+        site.calls = 0;
+        site.moves = 0;
+        site.pulls.clear();
+        site.trouble = trouble;
+    }
+
+    /// How many calls came since the last [`Self::set`].
+    pub(crate) fn calls(&self) -> usize {
+        lock(&self.shared).calls
+    }
+
+    /// How often main moved through the API since then.
+    pub(crate) fn moves(&self) -> usize {
+        lock(&self.shared).moves
+    }
+
+    /// The title and the commit of each pull request since then.
+    pub(crate) fn pulls(&self) -> Vec<(String, String)> {
+        let text = |value: &Value| value.as_str().unwrap().to_owned();
+        let site = lock(&self.shared);
+        site.pulls
+            .iter()
+            .map(|pull| (text(&pull["title"]), text(&pull["sha"])))
+            .collect()
+    }
+
+    pub(crate) fn git(&self, repo: &Repo, arguments: &[&str]) -> String {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let output = git(&folder, arguments, b"").unwrap();
+        String::from_utf8(output).unwrap().trim_end().to_owned()
+    }
+
+    /// Commits exactly these files.
+    pub(crate) fn commit(
+        &self,
+        repo: &Repo,
+        parents: &[&CommitHash],
+        message: &str,
+        files: &[(&str, &[u8])],
+    ) -> CommitHash {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let mut entries: BTreeMap<String, String> = BTreeMap::new();
+        for (path, content) in files {
+            let blob = git(&folder, &["hash-object", "-w", "--stdin"], content).unwrap();
+            entries.insert((*path).to_owned(), format!("100644,{}", line(blob)));
+        }
+        let tree = tree_of(&folder, None, &entries);
+        let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
+        parse(&commit_tree(&folder, &tree, &parents, message).unwrap())
+    }
+
+    /// The same commit, but this file can be run.
+    pub(crate) fn executable(&self, repo: &Repo, commit: &CommitHash, path: &str) -> CommitHash {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let commit = commit.as_str();
+        let blob = self.git(repo, &["rev-parse", &format!("{commit}:{path}")]);
+        let file = BTreeMap::from([(path.to_owned(), format!("100755,{blob}"))]);
+        let tree = tree_of(&folder, Some(commit), &file);
+        let parent = self.git(repo, &["rev-parse", &format!("{commit}^")]);
+        parse(&commit_tree(&folder, &tree, &[&parent], "Program").unwrap())
+    }
+
+    pub(crate) fn set_main(&self, repo: &Repo, commit: &CommitHash) {
+        self.git(repo, &["update-ref", "refs/heads/main", commit.as_str()]);
+    }
+
+    pub(crate) fn main(&self, repo: &Repo) -> CommitHash {
+        parse(&self.git(repo, &["rev-parse", "refs/heads/main"]))
+    }
+
+    /// Every file of a commit with its content.
+    pub(crate) fn files(&self, repo: &Repo, commit: &CommitHash) -> BTreeMap<String, Vec<u8>> {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let list = self.git(repo, &["ls-tree", "-r", "--name-only", commit.as_str()]);
+        list.lines()
+            .map(|path| {
+                let object = format!("{}:{path}", commit.as_str());
+                let content = git(&folder, &["cat-file", "blob", &object], b"").unwrap();
+                (path.to_owned(), content)
+            })
+            .collect()
+    }
+
+    pub(crate) fn mains(&self, repos: &[&Repo]) -> Commits {
+        repos
+            .iter()
+            .map(|repo| ((*repo).clone(), self.main(repo)))
+            .collect()
+    }
+}
+
+fn parse(text: &str) -> CommitHash {
+    CommitHash::parse(text).unwrap()
+}
+
+fn line(output: Vec<u8>) -> String {
+    String::from_utf8(output).unwrap().trim_end().to_owned()
+}
+
+/// Runs git in this repo, and returns what it printed or said about its failure.
+fn git(folder: &Path, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    git_with(folder, &folder.join("index"), arguments, input)
+}
+
+fn git_with(
+    folder: &Path,
+    index: &Path,
+    arguments: &[&str],
+    input: &[u8],
+) -> Result<Vec<u8>, String> {
+    let mut command = Command::new("git");
+    // Inside of a hook, these name the repo of these tests.
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"] {
+        command.env_remove(name);
+    }
+    for role in ["AUTHOR", "COMMITTER"] {
+        command.env(format!("GIT_{role}_NAME"), "Ada");
+        command.env(format!("GIT_{role}_EMAIL"), "ada@example.com");
+    }
+    command
+        .current_dir(folder)
+        .env("GIT_INDEX_FILE", index)
+        .args(["-c", "commit.gpgsign=false"])
+        .args(arguments);
+    output_of(command, input)
+}
+
+pub(crate) fn openssl(arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut command = Command::new("openssl");
+    command.args(arguments);
+    output_of(command, input)
+}
+
+fn output_of(mut command: Command, input: &[u8]) -> Result<Vec<u8>, String> {
+    let mut child = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // A program that does not read its input can be gone already.
+    drop(child.stdin.take().unwrap().write_all(input));
+    let output = child.wait_with_output().unwrap();
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).into_owned())
+    }
+}
+
+fn commit_tree(
+    folder: &Path,
+    tree: &str,
+    parents: &[&str],
+    message: &str,
+) -> Result<String, String> {
+    let mut arguments = vec!["commit-tree", tree];
+    for parent in parents {
+        arguments.extend(["-p", parent]);
+    }
+    git(folder, &arguments, message.as_bytes()).map(line)
+}
+
+/// The entries of the base, with these files on top. Each has a mode and a blob.
+fn tree_of(folder: &Path, base: Option<&str>, files: &BTreeMap<String, String>) -> String {
+    let index = folder.join(format!("index-{}", Uuid::new_v4()));
+    let run = |arguments: &[&str]| line(git_with(folder, &index, arguments, b"").unwrap());
+    run(&["read-tree", base.unwrap_or("--empty")]);
+    for (path, blob) in files {
+        let entry = format!("{blob},{path}");
+        run(&["update-index", "--add", "--cacheinfo", &entry]);
+    }
+    let tree = run(&["write-tree"]);
+    drop(fs::remove_file(index));
+    tree
+}
+
+/// Counts each call, and makes the one fail that the test chose.
+async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> Response {
+    let (call, trouble) = {
+        let mut site = lock(&shared);
+        site.calls = site.calls.saturating_add(1);
+        (site.calls, site.trouble.clone())
+    };
+    let failed = || refuse(StatusCode::BAD_GATEWAY, "Server Error").into_response();
+    match trouble {
+        Trouble::Before(number) if number == call => failed(),
+        Trouble::After(number) if number == call => {
+            next.run(request).await;
+            failed()
+        }
+        Trouble::Hidden => missing().into_response(),
+        Trouble::None
+        | Trouble::Before(_)
+        | Trouble::After(_)
+        | Trouble::Overtaken(_)
+        | Trouble::Blocked
+        | Trouble::Move(_) => next.run(request).await,
+    }
+}
+
+fn authorization(headers: &HeaderMap) -> &str {
+    headers
+        .get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+}
+
+/// Only the app itself may ask this, with a token that it signed for its id.
+fn check_app(shared: &Shared, headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+    let token = authorization(headers).trim_start_matches("Bearer ");
+    let rules = Validation::new(Algorithm::RS256);
+    decode::<Value>(token, &lock(shared).key, &rules)
+        .ok()
+        // `Validation` lets every issuer that is a number through.
+        .filter(|token| token.claims["iss"] == json!(42))
+        .map(drop)
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "The token could not be decoded"))
+}
+
+fn check_token(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+    authorization(headers)
+        .ends_with(TOKEN)
+        .then_some(())
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "Bad credentials"))
+}
+
+async fn installation(
+    State(shared): State<Shared>,
+    UrlPath((owner, name)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Answer {
+    check_app(&shared, &headers)?;
+    folder(&shared, &owner, &name)?;
+    Ok(Json(json!({"id": 7})))
+}
+
+async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
+    check_app(&shared, &headers)?;
+    Ok(Json(json!({
+        "token": TOKEN,
+        "expires_at": "2999-01-01T00:00:00Z",
+        "permissions": {},
+    })))
+}
+
+fn folder(shared: &Shared, owner: &str, name: &str) -> Result<PathBuf, (StatusCode, Json<Value>)> {
+    let folder = lock(shared).root.join(owner).join(name);
+    folder.exists().then_some(folder).ok_or_else(missing)
+}
+
+async fn repository(
+    State(shared): State<Shared>,
+    UrlPath((owner, name)): UrlPath<(String, String)>,
+    headers: HeaderMap,
+) -> Answer {
+    check_token(&headers)?;
+    folder(&shared, &owner, &name)?;
+    Ok(Json(json!({"node_id": format!("{owner}/{name}")})))
+}
+
+async fn repo_call(
+    State(shared): State<Shared>,
+    UrlPath((owner, name, call)): UrlPath<(String, String, String)>,
+    method: Method,
+    headers: HeaderMap,
+    body: Bytes,
+) -> MaybeEmpty {
+    check_token(&headers)?;
+    let folder = folder(&shared, &owner, &name)?;
+    let body: Value = serde_json::from_slice(&body).unwrap_or_default();
+    let call = call.strip_prefix("git/").unwrap_or(&call);
+    let (start, rest) = call.split_once('/').unwrap_or((call, ""));
+    let answer = match (method.as_str(), start, rest) {
+        ("GET", "ref", at) => one_ref(&folder, &format!("refs/{at}")).ok_or_else(missing),
+        ("GET", "matching-refs", start) => Ok(matching_refs(&folder, start)),
+        ("POST", "refs", _) => create_ref(&folder, &body),
+        ("PATCH", "refs", at) => move_ref(&folder, at, &body),
+        ("DELETE", "refs", at) => {
+            git(&folder, &["update-ref", "-d", &format!("refs/{at}")], b"").unwrap();
+            return Ok(StatusCode::NO_CONTENT.into_response());
+        }
+        ("GET", "commits", hash) => commit_answer(&folder, hash),
+        ("POST", "commits", _) => create_commit(&folder, &body),
+        ("GET", "trees", hash) => tree_answer(&folder, hash),
+        ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
+        ("GET", "blobs", hash) => blob_answer(&folder, hash),
+        ("POST", "blobs", _) => create_blob(&folder, &body),
+        ("POST", "merges", _) => return merge(&folder, &body),
+        ("GET", "compare", range) => compare(&folder, range),
+        ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
+        _ => Err(missing()),
+    };
+    answer.map(IntoResponse::into_response)
+}
+
+fn string<'a>(body: &'a Value, field: &str) -> &'a str {
+    body[field].as_str().unwrap()
+}
+
+fn one_ref(folder: &Path, name: &str) -> Option<Json<Value>> {
+    let hash = git(folder, &["rev-parse", "--verify", "--quiet", name], b"").ok()?;
+    Some(Json(json!({"ref": name, "object": {"sha": line(hash)}})))
+}
+
+fn matching_refs(folder: &Path, start: &str) -> Json<Value> {
+    let format = "--format=%(refname) %(objectname)";
+    let all = line(git(folder, &["for-each-ref", format], b"").unwrap());
+    let start = format!("refs/{start}");
+    let found = all.lines().filter(|found| found.starts_with(&start));
+    Json(
+        found
+            .map(|found| {
+                let (name, hash) = found.split_once(' ').unwrap();
+                json!({"ref": name, "object": {"sha": hash}})
+            })
+            .collect(),
+    )
+}
+
+fn create_ref(folder: &Path, body: &Value) -> Answer {
+    let (name, hash) = (string(body, "ref"), string(body, "sha"));
+    let none = "0".repeat(40);
+    git(folder, &["update-ref", name, hash, &none], b"")
+        .map_err(|_| invalid("Reference already exists"))?;
+    one_ref(folder, name).ok_or_else(missing)
+}
+
+fn move_ref(folder: &Path, name: &str, body: &Value) -> Answer {
+    let name = format!("refs/{name}");
+    if name == "refs/heads/main" || body["force"] != json!(true) {
+        return Err(invalid("main moves only in one way"));
+    }
+    git(folder, &["rev-parse", "--verify", &name], b"")
+        .map_err(|_| invalid("Reference does not exist"))?;
+    git(folder, &["update-ref", &name, string(body, "sha")], b"").unwrap();
+    one_ref(folder, &name).ok_or_else(missing)
+}
+
+fn commit_answer(folder: &Path, hash: &str) -> Answer {
+    let show = ["show", "--no-patch", "--format=%T%n%P%n%B", hash];
+    let shown = line(git(folder, &show, b"").map_err(|_| missing())?);
+    let mut lines = shown.splitn(3, '\n');
+    let tree = lines.next().unwrap();
+    let parents: Vec<_> = lines
+        .next()
+        .unwrap()
+        .split_whitespace()
+        .map(|parent| json!({"sha": parent}))
+        .collect();
+    let message = lines.next().unwrap_or_default();
+    Ok(Json(
+        json!({"sha": hash, "tree": {"sha": tree}, "parents": parents, "message": message}),
+    ))
+}
+
+fn create_commit(folder: &Path, body: &Value) -> Answer {
+    let parents: Vec<_> = body["parents"].as_array().unwrap().iter().collect();
+    let parents: Vec<_> = parents
+        .iter()
+        .map(|parent| parent.as_str().unwrap())
+        .collect();
+    let made = commit_tree(
+        folder,
+        string(body, "tree"),
+        &parents,
+        string(body, "message"),
+    );
+    commit_answer(folder, &made.map_err(|error| invalid(&error))?)
+}
+
+fn tree_answer(folder: &Path, hash: &str) -> Answer {
+    let list = line(git(folder, &["ls-tree", "-r", "-t", hash], b"").map_err(|_| missing())?);
+    let entry = |line: &str| {
+        let (kind, path) = line.split_once('\t').unwrap();
+        let mut words = kind.split(' ');
+        let mut word = || words.next().unwrap();
+        json!({"mode": word(), "type": word(), "sha": word(), "path": path})
+    };
+    let entries: Vec<_> = list.lines().map(entry).collect();
+    Ok(Json(
+        json!({"sha": hash, "tree": entries, "truncated": false}),
+    ))
+}
+
+fn create_tree(folder: &Path, body: &Value) -> Json<Value> {
+    let files = body["tree"].as_array().unwrap().iter();
+    let files = files
+        .map(|file| {
+            (
+                string(file, "path").to_owned(),
+                format!("{},{}", string(file, "mode"), string(file, "sha")),
+            )
+        })
+        .collect();
+    let tree = tree_of(folder, body["base_tree"].as_str(), &files);
+    Json(json!({"sha": tree}))
+}
+
+fn blob_answer(folder: &Path, hash: &str) -> Answer {
+    let content = git(folder, &["cat-file", "blob", hash], b"").map_err(|_| missing())?;
+    // GitHub breaks the text into lines.
+    let encoded = Base64::encode_string(&content);
+    let lines: Vec<_> = encoded
+        .as_bytes()
+        .chunks(60)
+        .map(String::from_utf8_lossy)
+        .collect();
+    Ok(Json(
+        json!({"content": lines.join("\n"), "encoding": "base64"}),
+    ))
+}
+
+fn create_blob(folder: &Path, body: &Value) -> Answer {
+    let encoded = string(body, "content").replace('\n', "");
+    let content = Base64::decode_vec(&encoded).map_err(|_| invalid("content is not base64"))?;
+    let hash = git(folder, &["hash-object", "-w", "--stdin"], &content).unwrap();
+    Ok(Json(json!({"sha": line(hash)})))
+}
+
+fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
+    let branch = format!("refs/heads/{}", string(body, "base"));
+    let base = line(git(folder, &["rev-parse", &branch], b"").map_err(|_| missing())?);
+    let head = string(body, "head");
+    if git(folder, &["merge-base", "--is-ancestor", head, &base], b"").is_ok() {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    let tree = git(folder, &["merge-tree", "--write-tree", &base, head], b"")
+        .map_err(|_| refuse(StatusCode::CONFLICT, "Merge conflict"))?;
+    let tree = line(tree);
+    let merged = commit_tree(folder, &tree, &[&base, head], "Merge").unwrap();
+    git(folder, &["update-ref", &branch, &merged], b"").unwrap();
+    let answer = json!({"sha": merged, "commit": {"tree": {"sha": tree}}});
+    Ok(Json(answer).into_response())
+}
+
+fn compare(folder: &Path, range: &str) -> Answer {
+    let (base, head) = range.split_once("...").unwrap();
+    let head = format!("refs/heads/{head}");
+    let count = |between: String| git(folder, &["rev-list", "--count", &between], b"").map(line);
+    let ahead = count(format!("{base}..{head}")).map_err(|_| missing())?;
+    let behind = count(format!("{head}..{base}")).map_err(|_| missing())?;
+    let status = match (ahead.as_str(), behind.as_str()) {
+        ("0", "0") => "identical",
+        (_, "0") => "ahead",
+        ("0", _) => "behind",
+        _ => "diverged",
+    };
+    Ok(Json(json!({"status": status})))
+}
+
+fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {
+    let head = string(body, "head");
+    let found = one_ref(folder, &format!("refs/heads/{head}"));
+    let sha = found.ok_or_else(|| invalid("head is invalid"))?["object"]["sha"].clone();
+    let mut site = lock(shared);
+    if site.pulls.iter().any(|pull| pull["head"] == head) {
+        return Err(invalid("A pull request already exists"));
+    }
+    let pull = json!({"title": string(body, "title"), "head": head, "sha": sha});
+    site.pulls.push(pull.clone());
+    Ok(Json(pull))
+}
+
+async fn graph(
+    State(shared): State<Shared>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Answer {
+    check_token(&headers)?;
+    if string(&body, "query").starts_with("query") {
+        return Ok(pull_state(&shared, &body["variables"]["branch"]));
+    }
+    move_main(&shared, &body)
+}
+
+fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {
+    let site = lock(shared);
+    let state = if matches!(site.trouble, Trouble::Blocked) {
+        "BLOCKED"
+    } else {
+        "CLEAN"
+    };
+    let of_branch = site.pulls.iter().filter(|pull| pull["head"] == *branch);
+    let nodes: Vec<_> = of_branch
+        .map(|_| json!({"mergeStateStatus": state}))
+        .collect();
+    Json(json!({"data": {"repository": {"pullRequests": {"nodes": nodes}}}}))
+}
+
+fn move_main(shared: &Shared, body: &Value) -> Answer {
+    let input = &body["variables"]["input"];
+    let update = &input["refUpdates"][0];
+    let mut site = lock(shared);
+    let folder = site.root.join(string(input, "repositoryId"));
+    let (name, before, after) = (
+        string(update, "name"),
+        string(update, "beforeOid"),
+        string(update, "afterOid"),
+    );
+    let refused = |kind: &str| {
+        let error = json!({"type": kind, "message": "it is not at that commit"});
+        Ok(Json(
+            json!({"data": {"updateRefs": null}, "errors": [error]}),
+        ))
+    };
+    match site.trouble.clone() {
+        Trouble::Move(answer) => return Ok(Json(answer)),
+        Trouble::Blocked => return refused("UNPROCESSABLE"),
+        Trouble::Overtaken(commit) => {
+            git(&folder, &["update-ref", name, commit.as_str()], b"").unwrap();
+        }
+        Trouble::None | Trouble::Before(_) | Trouble::After(_) | Trouble::Hidden => {}
+    }
+    let is_forward = ["merge-base", "--is-ancestor", before, after];
+    if git(&folder, &is_forward, b"").is_err() || update["force"] != json!(false) {
+        return refused("UNPROCESSABLE");
+    }
+    if git(&folder, &["update-ref", name, after, before], b"").is_err() {
+        return refused("STALE_DATA");
+    }
+    site.moves = site.moves.saturating_add(1);
+    Ok(Json(
+        json!({"data": {"updateRefs": {"clientMutationId": null}}}),
+    ))
+}

@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Combination, Commits, Repo},
-    runs::{Landing, Run},
+    repos::{Commits, Edit, Repo},
+    runs::{Landing, Moment, Run},
     steps::{Launch, Seen},
 };
 use thiserror::Error;
@@ -54,27 +54,29 @@ pub trait Pods: Send + Sync {
 #[async_trait]
 pub trait CodeHost: Send + Sync {
     /// The newest commit of the main branch.
-    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
+    async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError>;
 
+    /// Does what is left of a run that was sent, which can move main, and tells how it stands.
+    ///
     /// None only when nothing can come from this run any more, unless it is sent again. Core
-    /// may then give it up. A run that it shows comes to an end without being sent again, so
-    /// this also carries on one that was cut off halfway.
-    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
+    /// may then give it up. Any other run comes to an end without being sent again. Core does
+    /// not end a landing that is seen as running, so the code host does at its time limit.
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError>;
 
-    /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
-    /// repo that the combination does not name keeps its commit of `base`. Does nothing when
-    /// the run is visible to [`Self::look`] already.
+    /// Makes one commit for each edit, on top of the commit in `base`. A repo without an edit
+    /// keeps its commit of `base`. When one edit does not fit, the run ends as
+    /// `Outcome::Failed`. Does nothing when the run is visible to [`Self::carry_on`] already.
     async fn combine(
         &self,
-        product: &Product,
         run: RunId,
-        combination: &Combination,
+        edits: &BTreeMap<Repo, Edit>,
         base: &Commits,
     ) -> Result<(), OutsideError>;
 
-    /// Moves main, and only from the commit that the landing names. The run must be visible
-    /// to [`Self::look`] before main can move. Does nothing when it is visible already.
-    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
+    /// Asks for main to move, and only from the commit that the landing names.
+    /// [`Self::carry_on`] brings it to its end, and must show the run before main can move.
+    /// Does nothing when the run is visible already.
+    async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError>;
 }
 
 /// The only way for core to call outside, so that no call can hold it up for long.
@@ -98,12 +100,16 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         timeout(self.limit, self.pods.list()).await?
     }
 
-    pub(super) async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
-        timeout(self.limit, self.code_host.main(repo)).await?
+    pub(super) async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+        timeout(self.limit, self.code_host.main_commit(repo)).await?
     }
 
-    pub(super) async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        timeout(self.limit, self.code_host.look(run)).await?
+    pub(super) async fn carry_on(
+        &self,
+        run: &Run,
+        now: Moment,
+    ) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.carry_on(run, now)).await?
     }
 
     pub(super) async fn launch(
@@ -111,14 +117,18 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         product: &Product,
         launch: &Launch,
     ) -> Result<(), OutsideError> {
+        let edits;
         let sent = match launch {
             Launch::Pod(run) => self.pods.start(product, run),
             Launch::Combine {
                 run,
                 combination,
                 base,
-            } => self.code_host.combine(product, *run, combination, base),
-            Launch::Land { run, landing } => self.code_host.land(*run, landing),
+            } => {
+                edits = combination.edits(&product.repos, &product.checks_repo, base);
+                self.code_host.combine(*run, &edits, base)
+            }
+            Launch::Land { run, landing } => self.code_host.start_landing(*run, landing),
         };
         timeout(self.limit, sent).await?
     }

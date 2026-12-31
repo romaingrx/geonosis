@@ -159,7 +159,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     async fn look_at_main(&self, product: &Product) -> Commits {
         let mut main = Commits::new();
         for repo in &product.repos {
-            match self.outside.main(repo).await {
+            match self.outside.main_commit(repo).await {
                 Ok(commit) => {
                     main.insert(repo.clone(), commit);
                 }
@@ -178,10 +178,11 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         pods: &BTreeMap<RunId, Seen>,
         main: &Commits,
     ) -> Result<bool, RoundError> {
+        let now = Moment(UNIX_EPOCH.elapsed()?.as_secs());
         let sight = Sight {
-            seen: self.look_at_runs(id, pods).await?,
+            seen: self.carry_on_runs(id, pods, now).await?,
             main: main.clone(),
-            now: Moment(UNIX_EPOCH.elapsed()?.as_secs()),
+            now,
         };
         match steps::take(&self.pool, product, number, sight).await? {
             Step::Wait => Ok(false),
@@ -204,12 +205,14 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         }
     }
 
-    /// Adds what the code host knows about the runs of this issue. When it does not answer,
-    /// the issue takes no step, because a run that nobody saw counts as never sent.
-    async fn look_at_runs(
+    /// Lets the code host go on with the runs of this issue, and adds how they stand. When it
+    /// does not answer, the issue takes no step, because a run that nobody saw counts as never
+    /// sent.
+    async fn carry_on_runs(
         &self,
         issue: IssueId,
         pods: &BTreeMap<RunId, Seen>,
+        now: Moment,
     ) -> Result<BTreeMap<RunId, Seen>, RoundError> {
         let mut seen = pods.clone();
         let runs = runs::of_issue(&self.pool, issue).await?;
@@ -217,7 +220,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             .iter()
             .filter(|run| run.is_open() && run.place == Place::Core)
         {
-            if let Some(found) = self.outside.look(run).await? {
+            if let Some(found) = self.outside.carry_on(run, now).await? {
                 seen.insert(run.id, found);
             }
         }

@@ -13,8 +13,8 @@ use kernel::{
     actors::Caller,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Combination, Commits, Repo},
-    runs::{Cause, Job, Landing, Outcome, Output, Run, Status},
+    repos::{Commits, Edit, Repo},
+    runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
 use server::{
@@ -44,7 +44,7 @@ pub(crate) struct World {
     pub(crate) pods: BTreeMap<RunId, (Job, PodState)>,
     /// Without a landing, it combines.
     pub(crate) code: BTreeMap<RunId, (Option<Landing>, Seen)>,
-    pub(crate) combined: Vec<(Combination, Commits)>,
+    pub(crate) combined: Vec<(BTreeMap<Repo, Edit>, Commits)>,
     /// The runs that really started, once for each time.
     pub(crate) started: Vec<RunId>,
     pub(crate) landed: Vec<RunId>,
@@ -78,7 +78,7 @@ pub(crate) enum Trouble {
 enum Call {
     List,
     Main,
-    Look,
+    CarryOn,
     Start,
     /// The landing is visible, and main is still where it was.
     Move,
@@ -272,7 +272,7 @@ impl Pods for Outside {
 
 #[async_trait]
 impl CodeHost for Outside {
-    async fn main(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
+    async fn main_commit(&self, repo: &Repo) -> Result<CommitHash, OutsideError> {
         self.pass(Call::Main, None, When::Before).await;
         let commit = {
             let world = self.world();
@@ -285,8 +285,8 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn look(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        self.pass(Call::Look, Some(run.id), When::Before).await;
+    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Seen>, OutsideError> {
+        self.pass(Call::CarryOn, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble
             && run.status == Status::Asked
@@ -309,27 +309,26 @@ impl CodeHost for Outside {
             world.work_on_code();
             seen
         };
-        self.pass(Call::Look, Some(run.id), When::After).await;
+        self.pass(Call::CarryOn, Some(run.id), When::After).await;
         Ok(seen)
     }
 
     async fn combine(
         &self,
-        _: &Product,
         run: RunId,
-        combination: &Combination,
+        edits: &BTreeMap<Repo, Edit>,
         base: &Commits,
     ) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, None) {
-            let combined = (combination.clone(), base.clone());
+            let combined = (edits.clone(), base.clone());
             self.world().combined.push(combined);
         }
         self.pass(Call::Start, Some(run), When::After).await;
         Ok(())
     }
 
-    async fn land(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
+    async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, Some(landing.clone())) {
             self.pass(Call::Move, Some(run), When::Before).await;
