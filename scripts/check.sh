@@ -35,6 +35,8 @@ code() {
 }
 
 tests() {
+  # Compiles while Postgres and k3s start. The next step waits for it, and shows its errors.
+  cargo nextest run --no-run --workspace --all-features --locked --cargo-quiet >/dev/null 2>&1 &
   step scripts/with-postgres.sh scripts/with-k3s.sh cargo nextest run --workspace --all-features --locked --cargo-quiet
   step scripts/check-map.sh
   # nextest does not run the examples in doc comments.
