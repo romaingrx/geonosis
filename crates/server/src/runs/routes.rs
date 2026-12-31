@@ -12,7 +12,7 @@ use kernel::{ids::RunId, runs::NotAccepted};
 use thiserror::Error;
 use utoipa::OpenApi;
 
-use super::{AssignmentError, HandInError, HandedIn, InvalidHandIn, Runs};
+use super::{HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError};
 use crate::{
     http::{Failure, Json, UsualErrors},
     issues::InvalidPlan,

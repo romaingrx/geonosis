@@ -21,7 +21,7 @@ pub(super) struct Brief {
 pub(super) enum Reason {
     Build(Option<String>),
     Review(Option<String>),
-    Refused(Option<String>),
+    Refused(String),
     HiddenChecks,
     LiveCheck,
     Conflict,
@@ -104,7 +104,7 @@ impl fmt::Display for Reason {
         let (what, words) = match self {
             Self::Build(words) => ("The build itself failed.", words.as_deref()),
             Self::Review(words) => ("A reviewer refused it.", words.as_deref()),
-            Self::Refused(words) => ("A person refused to merge it.", words.as_deref()),
+            Self::Refused(words) => ("A person refused to merge it.", Some(words.as_str())),
             Self::HiddenChecks => (
                 "It failed the checks that you do not see. Nobody can tell you more about them.",
                 None,
@@ -117,9 +117,11 @@ impl fmt::Display for Reason {
             Self::SameMap => ("It did not make the planned change of the map.", None),
         };
         f.write_str(what)?;
-        match words {
-            Some(words) => write!(f, "\n\n{words}"),
-            None => Ok(()),
+        // Quoted, so that a heading in these words is no heading of the prompt.
+        for (index, line) in words.into_iter().flat_map(str::lines).enumerate() {
+            let start = if index == 0 { "\n\n" } else { "\n" };
+            write!(f, "{start}{}", format!("> {line}").trim_end())?;
         }
+        Ok(())
     }
 }

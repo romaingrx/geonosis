@@ -21,16 +21,15 @@ use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
 use self::store::Extended;
-pub use self::{
-    assignment::AssignmentError,
-    hand_in::{HandInError, Runs},
-    results::{HandedIn, InvalidHandIn, InvalidResult},
-};
 pub(crate) use self::{
     details::{About, details},
     routes::{Contract, routes},
     service::{ask, end, renew, start},
-    store::{NewRun, agent_at_work, found_map, landing_beside, lock, of_issue, plans_of_issue},
+    store::{NewRun, found_map, landing_beside, lock, of_issue, plans_of_issue},
+};
+pub use self::{
+    hand_in::{HandInError, Runs},
+    results::{HandedIn, InvalidHandIn, InvalidResult},
 };
 pub use crate::wire::InvalidCommits;
 use crate::{

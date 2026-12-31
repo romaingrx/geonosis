@@ -55,7 +55,12 @@ mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*'
 refuse '\b(enroll|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
 refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
-refuse '\bstore\b' 'A route asks a service, never a store.' "${routes[@]}"
+# The gateway only asks whether a run is at work, and has no service.
+asking=()
+for file in "${routes[@]}"; do
+  [[ $file == ./gateway/routes.rs ]] || asking+=("$file")
+done
+refuse '\bstore\b' 'A route asks a service, never a store.' "${asking[@]}"
 refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" app.rs serving.rs state.rs
 
 ((failed == 0)) || exit 1

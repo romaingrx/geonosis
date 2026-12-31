@@ -55,6 +55,7 @@ pub(crate) struct Locked {
     pub(crate) issue: Option<IssueId>,
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
+    pub(super) agent: Option<Agent>,
 }
 
 /// What is saved about a run for people.
@@ -86,24 +87,6 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     .await?
     .map(Run::try_from)
     .transpose()
-}
-
-/// None unless this run has an agent, has not ended, is in time, and its person still sees
-/// the product.
-pub(crate) async fn agent_at_work(
-    db: impl PgExecutor<'_>,
-    run: RunId,
-) -> sqlx::Result<Option<Agent>> {
-    sqlx::query_as!(
-        Agent,
-        r#"select harness as "harness!", provider as "provider!", model_asked as "model!", effort
-        from run
-        where id = $1 and status <> 'ended' and expires_at > now()
-            and role_in(person_id, product) is not null and harness is not null"#,
-        run.uuid(),
-    )
-    .fetch_optional(db)
-    .await
 }
 
 pub(super) async fn product(
@@ -230,7 +213,8 @@ pub(crate) async fn lock(
     .fetch_optional(&mut *db)
     .await?;
     let row = sqlx::query!(
-        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary
+        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary,
+            harness, provider, model_asked, effort
         from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
         product.as_str(),
@@ -245,6 +229,15 @@ pub(crate) async fn lock(
         issue: row.issue.map(IssueId::from),
         report: row.report.map(|report| report.0),
         summary: row.summary,
+        agent: match (row.harness, row.provider, row.model_asked) {
+            (Some(harness), Some(provider), Some(model)) => Some(Agent {
+                harness,
+                provider,
+                model,
+                effort: row.effort,
+            }),
+            _ => None,
+        },
     }))
 }
 

@@ -42,14 +42,9 @@ enum Unproven {
 }
 
 impl Pods {
-    /// The run whose pod sent this request, proven by its token for this audience.
-    pub(crate) async fn run(
-        &self,
-        parts: &mut Parts,
-        audience: Audience,
-    ) -> Result<RunId, Failure> {
-        let Bearer(token) = Bearer::from_request_parts(parts, self).await?;
-        let run = self.tokens.run(&token, audience).await;
+    /// The run whose pod holds this token.
+    pub(crate) async fn run(&self, token: &str, audience: Audience) -> Result<RunId, Failure> {
+        let run = self.tokens.run(token, audience).await;
         Ok(run.map_err(Unproven::from)?.ok_or(Unproven::UnknownToken)?)
     }
 }
@@ -97,7 +92,8 @@ impl FromRequestParts<Pods> for Context {
     type Rejection = Failure;
 
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
-        let run = state.run(parts, Audience::Core).await?;
+        let Bearer(token) = Bearer::from_request_parts(parts, state).await?;
+        let run = state.run(&token, Audience::Core).await?;
         Ok(Self::new(state.pool.clone(), Caller::Run(run)))
     }
 }

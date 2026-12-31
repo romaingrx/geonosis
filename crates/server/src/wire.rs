@@ -15,11 +15,9 @@ use kernel::{
     criteria::Covered,
     issues::IssueState,
     repos::{Commits, InvalidRepo, Repo},
-    runs::{Cause, Job, Outcome, Role},
+    runs::{Cause, Job, Outcome},
 };
 use thiserror::Error;
-
-use crate::products::Agent;
 
 #[derive(Debug, Error)]
 pub enum InvalidCommits {
@@ -112,22 +110,6 @@ pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
             commit: WireCommit(commit.as_str().to_owned()),
         })
         .collect()
-}
-
-/// None for a job without an agent.
-pub(crate) fn run_agent(job: &Job, agent: Agent) -> Option<runs_wire::Agent> {
-    Some(runs_wire::Agent {
-        role: match job.facts().role? {
-            Role::Planner => runs_wire::Role::Planner,
-            Role::Checker => runs_wire::Role::Checker,
-            Role::Builder => runs_wire::Role::Builder,
-            Role::Reviewer => runs_wire::Role::Reviewer,
-        },
-        harness: agent.harness,
-        provider: agent.provider,
-        model: agent.model,
-        effort: agent.effort,
-    })
 }
 
 pub(crate) fn commits(code: &[RepoCommit]) -> Result<Commits, InvalidCommits> {

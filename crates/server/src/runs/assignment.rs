@@ -1,6 +1,6 @@
-use api::runs::{Assignment, Work};
+use api::runs::{Agent, Assignment, Role, Work};
 use kernel::{
-    ids::RunId,
+    ids::{IssueId, RunId},
     runs::{Job, Moment},
     steps::Setback,
 };
@@ -13,15 +13,15 @@ use super::{
     store,
 };
 use crate::{
-    decisions, goals, issues,
+    decisions, issues,
     keys::Key as _,
     moments::timestamp,
     products::Product,
-    wire::{code, run_agent, run_job},
+    wire::{code, run_job},
 };
 
 #[derive(Debug, Error)]
-pub enum AssignmentError {
+pub(crate) enum AssignmentError {
     /// Who may hand in may also ask for the work.
     #[error(transparent)]
     NotAtWork(#[from] HandInError),
@@ -37,12 +37,7 @@ pub enum AssignmentError {
 
 impl Runs {
     /// What to do in this run. It changes nothing, so the run can ask again.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the caller does not work on this run now, or when core has
-    /// nothing to give out for it.
-    pub async fn assignment(
+    pub(crate) async fn assignment(
         &self,
         product: &Product,
         run: RunId,
@@ -50,13 +45,12 @@ impl Runs {
     ) -> Result<Assignment, AssignmentError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
         self.check_open(&locked, now).map_err(HandInError::from)?;
-        let (Job::Build { base }, Some(issue)) = (&locked.run.job, locked.issue) else {
+        let (Job::Build { base }, Some(issue), Some(agent)) =
+            (&locked.run.job, locked.issue, locked.agent)
+        else {
             return Err(AssignmentError::NoWork);
         };
         let db = change.connection();
-        let agent = store::agent_at_work(&mut *db, run)
-            .await?
-            .ok_or(AssignmentError::NoWork)?;
 
         let planned = issues::planned(&mut *db, issue).await?;
         let saved = issues::lock(&mut *db, product, planned.number)
@@ -65,26 +59,29 @@ impl Runs {
         if !saved.issue.has_approved_goal() {
             return Err(AssignmentError::Unapproved);
         }
-        let goal = match saved.goal {
-            Some(goal) => goals::find(&mut *db, goal).await?,
+        let setback = match saved.issue.setback() {
+            Some(setback) => Some(reason(db, issue, setback).await?),
             None => None,
         };
         let brief = Brief {
             title: planned.title,
-            goal,
+            goal: saved.goal,
             covers: planned.covers.0,
             map_change: planned.map_change.map_or_default(|map| map.0),
-            setback: match saved.issue.setback() {
-                Some(setback) => Some(reason(db, &saved, setback).await?),
-                None => None,
-            },
+            setback,
         };
         Ok(Assignment {
             run: run.uuid(),
             job: run_job(&locked.run.job),
             code: code(base),
             work: Work::Prompt {
-                agent: run_agent(&locked.run.job, agent).ok_or(AssignmentError::NoWork)?,
+                agent: Agent {
+                    role: Role::Builder,
+                    harness: agent.harness,
+                    provider: agent.provider,
+                    model: agent.model,
+                    effort: agent.effort,
+                },
                 prompt: brief.prompt()?,
             },
             expires_at: timestamp(locked.run.expires_at)?,
@@ -93,15 +90,13 @@ impl Runs {
 }
 
 /// Adds what the reviewer, the builder before or a person said.
-async fn reason(
-    db: &mut PgConnection,
-    saved: &issues::Saved,
-    setback: Setback,
-) -> sqlx::Result<Reason> {
+async fn reason(db: &mut PgConnection, issue: IssueId, setback: Setback) -> sqlx::Result<Reason> {
     Ok(match setback {
         Setback::Build(run) => Reason::Build(store::summary(db, run).await?),
         Setback::Review(run) => Reason::Review(store::summary(db, run).await?),
-        Setback::Refused => Reason::Refused(decisions::merge_refusal(db, saved.id).await?),
+        Setback::Refused(version) => {
+            Reason::Refused(decisions::merge_refusal(db, issue, &version).await?)
+        }
         Setback::HiddenChecks => Reason::HiddenChecks,
         Setback::LiveCheck => Reason::LiveCheck,
         Setback::Conflict => Reason::Conflict,

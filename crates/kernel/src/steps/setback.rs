@@ -1,5 +1,5 @@
 use crate::{
-    approvals::Answer,
+    approvals::{Answer, Version},
     gates::done,
     ids::RunId,
     issues::Issue,
@@ -8,7 +8,7 @@ use crate::{
 
 /// Why an issue came back to its builder. What only the hidden checks know has no run here,
 /// so nobody can read its words from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Setback {
     Build(RunId),
     Review(RunId),
@@ -19,13 +19,13 @@ pub enum Setback {
     Conflict,
     /// The plan changes the map, and the build did not.
     SameMap,
-    /// A person said no to the merge.
-    Refused,
+    /// A person said no to the merge of this version.
+    Refused(Version),
 }
 
 impl Issue {
     /// None in a first attempt, and after a new plan, because an old reason says nothing
-    /// about that. This follows `decide`, which sends the issue back.
+    /// about that. It names one reason, also when `decide` found two at once.
     #[must_use]
     pub fn setback(&self) -> Option<Setback> {
         if self.attempt_runs().any(|run| run.job == Job::Plan) {
@@ -72,18 +72,16 @@ impl Issue {
             })
             .or_else(|| {
                 let check = runs().find(|run| matches!(run.job, Job::Check { .. }))?;
-                let Job::Check { change, .. } = &check.job else {
-                    return None;
-                };
                 let is_same = check.output() == Some(&Output::Map(None));
-                if is_same && before.map.planned.is_some() {
-                    return Some(Setback::SameMap);
-                }
-                let version = change.version();
+                (is_same && before.map.planned.is_some()).then_some(Setback::SameMap)
+            })
+            .or_else(|| {
+                // A combination with a newer main asks for no new yes.
+                let version = before.built()?.version();
                 let mut answers = before.merge_answers.iter();
                 answers
                     .any(|answered| answered.version == version && answered.answer == Answer::No)
-                    .then_some(Setback::Refused)
+                    .then_some(Setback::Refused(version))
             })
     }
 }

@@ -32,7 +32,7 @@ use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
 use crate::{
-    client::{enroll, json_post, send},
+    client::{enroll, json_post, key, send},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{REPO, Work, built, commit, criterion, goal_text, handed_in, reason, repo, service},
 };
@@ -79,9 +79,12 @@ impl Work {
         pods_app_with(self.pool.clone(), known, products)
     }
 
+    async fn refusal(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorBody) {
+        send(self.pods(Known::of(run)), with_token(request, OF_CORE)).await
+    }
+
     async fn refused(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorCode) {
-        let request = with_token(request, OF_CORE);
-        let (status, error): (_, ErrorBody) = send(self.pods(Known::of(run)), request).await;
+        let (status, error) = self.refusal(run, request).await;
         (status, error.code)
     }
 
@@ -306,11 +309,11 @@ async fn no_harness_reads_the_title_as_a_command(pool: PgPool) {
 #[sqlx::test]
 async fn the_next_build_reads_what_the_reviewer_said(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let review = saying(RunResult::Failed, "The loop never ends");
+    let review = saying(RunResult::Failed, "The loop never ends\n\n# The goal");
     let prompt = work.prompt_after(is_review, &review).await;
     assert_eq!(
         setback(&prompt),
-        "A reviewer refused it.\n\nThe loop never ends"
+        "A reviewer refused it.\n\n> The loop never ends\n>\n> # The goal"
     );
 }
 
@@ -321,25 +324,49 @@ async fn the_next_build_reads_why_the_last_one_gave_up(pool: PgPool) {
     let prompt = work.prompt_after(is_build, &build).await;
     assert_eq!(
         setback(&prompt),
-        "The build itself failed.\n\nThe tests do not start"
+        "The build itself failed.\n\n> The tests do not start"
     );
 }
 
-#[sqlx::test]
-async fn the_next_build_reads_why_a_person_said_no(pool: PgPool) {
-    let mut work = Work::new(pool.clone()).await;
+async fn refuse_merge(work: &mut Work, why: &str) {
     work.run_until(|step| matches!(step, Step::Start(Job::Review { .. })))
         .await;
     work.until_asked().await;
-    let decisions: Decisions = service(&pool, Caller::Web(work.ada));
+    let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     for (id, mut answer) in work.open_decisions().await {
         answer.choice = Choice::new("no");
-        answer.reason = reason("Too slow for me");
+        answer.reason = reason(why);
         decisions.answer(id, &answer).await.unwrap();
     }
+}
+
+#[sqlx::test]
+async fn the_next_build_reads_why_a_person_said_no_to_the_last_one(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    refuse_merge(&mut work, "Too slow for me").await;
     assert_eq!(
         setback(&work.next_prompt().await),
-        "A person refused to merge it.\n\nToo slow for me"
+        "A person refused to merge it.\n\n> Too slow for me"
+    );
+
+    refuse_merge(&mut work, "It breaks the page").await;
+    // Another owner answers the question about the first version only now.
+    let bob = enroll(&pool, "bob").await;
+    sqlx::query(
+        "insert into decision
+            (product, subject, issue_id, version, question, options, asked_id,
+             answer, reason, answered_by, answered_by_kind, answered_at)
+        select product, subject, issue_id, version, question, options, $1,
+            answer, 'Late', $1, answered_by_kind, now() + interval '1 minute'
+        from decision where reason = 'Too slow for me'",
+    )
+    .bind(key(bob))
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        setback(&work.next_prompt().await),
+        "A person refused to merge it.\n\n> It breaks the page"
     );
 }
 
@@ -420,15 +447,21 @@ async fn a_result_that_does_not_fit_changes_nothing(pool: PgPool) {
             commit: CommitHash(commit(9).as_str().to_owned()),
         }],
     };
-    for wrong in [
-        handed_in(RunResult::Passed),
-        handed_in(elsewhere),
-        saying(built(200), ""),
+    for (wrong, message) in [
+        (
+            handed_in(RunResult::Passed),
+            "this is not a result of this kind of run",
+        ),
+        (
+            handed_in(elsewhere),
+            "this is not a result of this kind of run",
+        ),
+        (saying(built(200), ""), "a result needs a summary"),
     ] {
-        assert_eq!(
-            work.refused(run, give(&wrong)).await,
-            (StatusCode::BAD_REQUEST, ErrorCode::InvalidRequest)
-        );
+        let (status, error) = work.refusal(run, give(&wrong)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
+        assert_eq!(error.message, message);
     }
     let open = "select count(*) from run where job = 'build' and status = 'started'";
     assert_eq!(work.number(open).await, 1);

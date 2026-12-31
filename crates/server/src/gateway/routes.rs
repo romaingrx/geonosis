@@ -1,18 +1,17 @@
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     Router,
-    extract::{FromRequestParts, State},
-    http::{HeaderName, HeaderValue, StatusCode, header::InvalidHeaderValue, request::Parts},
+    extract::State,
+    http::{HeaderName, HeaderValue, StatusCode, header::InvalidHeaderValue},
     routing::post,
 };
-use kernel::ids::RunId;
 use thiserror::Error;
 use utoipa::OpenApi;
 
+use super::store;
 use crate::{
-    http::{Failure, UsualErrors},
+    http::{Bearer, Failure, UsualErrors},
     keys::Key as _,
-    runs,
     state::Pods,
     tokens::Audience,
 };
@@ -29,17 +28,6 @@ pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<Pods> {
     Router::new().route("/gateway/run", post(allow_model_call))
-}
-
-/// The run that wants to call a model.
-struct Asking(RunId);
-
-impl FromRequestParts<Pods> for Asking {
-    type Rejection = Failure;
-
-    async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
-        state.run(parts, Audience::Gateway).await.map(Self)
-    }
 }
 
 #[derive(Debug, Error)]
@@ -71,17 +59,18 @@ enum Refused {
 )]
 async fn allow_model_call(
     State(pods): State<Pods>,
-    Asking(run): Asking,
+    Bearer(token): Bearer,
 ) -> Result<(StatusCode, [(HeaderName, HeaderValue); 3]), Failure> {
-    let agent = runs::agent_at_work(&pods.pool, run)
+    let run = pods.run(&token, Audience::Gateway).await?;
+    let model = store::model(&pods.pool, run)
         .await
         .map_err(Refused::from)?
         .ok_or(Refused::NotAtWork)?;
     let value = |text: &str| HeaderValue::from_str(text).map_err(Refused::from);
     let headers = [
         (RUN, value(&run.uuid().to_string())?),
-        (PROVIDER, value(&agent.provider)?),
-        (MODEL, value(&agent.model)?),
+        (PROVIDER, value(&model.provider)?),
+        (MODEL, value(&model.name)?),
     ];
     Ok((StatusCode::NO_CONTENT, headers))
 }

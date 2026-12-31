@@ -846,6 +846,11 @@ const fn is_review(job: &Job) -> bool {
     matches!(job, Job::Review { .. })
 }
 
+fn refuse_merge(factory: &mut Factory) {
+    let answers = factory.issue.merge_answers.iter_mut();
+    answers.for_each(|answered| answered.answer = Answer::No);
+}
+
 #[test]
 fn a_first_build_has_no_setback() {
     let mut factory = Factory::new(&["poggle"]);
@@ -861,6 +866,11 @@ fn a_setback_names_the_run_that_says_why() {
     assert_eq!(first, last(&factory, is_build).map(Setback::Build));
     let second = builds_again(&mut factory);
     assert_eq!(second, last(&factory, is_review).map(Setback::Review));
+    for run in &factory.issue.runs {
+        // The next build reads what these said.
+        let is_read = is_build(&run.job) || is_review(&run.job);
+        assert!(!is_read || !run.job.facts().is_secret);
+    }
 }
 
 #[test]
@@ -910,15 +920,26 @@ fn a_no_is_a_setback_only_for_the_change_that_it_refused() {
     let mut factory = Factory::new(&["poggle"]);
     let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
     factory.carry_out(question);
-    factory
-        .issue
-        .merge_answers
-        .iter_mut()
-        .for_each(|answered| answered.answer = Answer::No);
-    assert_eq!(builds_again(&mut factory), Some(Setback::Refused));
+    refuse_merge(&mut factory);
+    let version = factory.issue.built().unwrap().version();
+    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
 
     factory.surprises.push((is_check, Outcome::WrongCheck));
     assert_eq!(builds_again(&mut factory), None);
+}
+
+#[test]
+fn the_next_owner_can_refuse_what_was_combined_with_a_newer_main() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.move_main(repo("poggle"));
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    let next_owner = PersonId::new(3);
+    factory.issue.owner_access = lost(Some(next_owner));
+    let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
+    factory.carry_out(question);
+    refuse_merge(&mut factory);
+    let version = factory.issue.built().unwrap().version();
+    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
 }
 
 #[test]
