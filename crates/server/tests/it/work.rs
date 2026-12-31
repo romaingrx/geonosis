@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     changes::Covered,
+    checks::FilePath,
     commits::{CommitHash as WireCommit, RepoCommit},
     goals::{Criterion, GoalText, Horizon},
     issues::Issue,
@@ -30,7 +31,7 @@ use server::{
     decisions::{Choice, Decisions, NewAnswer},
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
-    products::{Agent, Agents, Product},
+    products::{Agent, Agents, Product, Program},
     runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
@@ -147,6 +148,10 @@ impl Work {
                 repos: vec![repo()],
                 checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
                 image: "poggle".to_owned(),
+                program: Program {
+                    build: "make".to_owned(),
+                    path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+                },
                 agents: agents(),
                 live_address: Some("http://localhost".to_owned()),
             },

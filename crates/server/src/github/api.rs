@@ -47,6 +47,12 @@ pub enum GitHubError {
     TooManyFiles,
     #[error("a copy of a file was stopped: {0}")]
     Copy(#[from] JoinError),
+    #[error("the app cannot reach {}: {cause}", repo.as_str())]
+    Unreachable {
+        repo: Repo,
+        #[source]
+        cause: Box<Self>,
+    },
     #[error("core is not connected to {}", .0.as_str())]
     NotConnected(Repo),
 }

@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use api::checks::PRODUCT_PORT;
+use api::checks::{FilePath, PRODUCT_PORT};
 use k8s_openapi::{
     api::{
         authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
@@ -27,7 +27,7 @@ use kube::{
 use serde_json::{Value, json};
 use server::{
     kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
-    products::Product,
+    products::{Product, Program},
     reconciler::{PodState, Pods as _},
     tokens::{Audience, Tokens as _},
 };
@@ -80,6 +80,10 @@ fn product(image: &str) -> Product {
         repos: vec![repo()],
         checks_repo: repo(),
         image: format!("geonosis.test/{image}"),
+        program: Program {
+            build: "make $(OUT)".to_owned(),
+            path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+        },
         agents: agents(),
         live_address: None,
     }
@@ -463,7 +467,7 @@ async fn a_pod_has_no_rights_and_has_limits() {
 
 fn spec_of(pod: &str, audiences: &[&str]) -> Value {
     let geo = if pod == "product" {
-        json!({})
+        with_product()
     } else {
         with_geo()
     };
@@ -498,6 +502,7 @@ fn spec_of(pod: &str, audiences: &[&str]) -> Value {
         },
         "terminationGracePeriodSeconds": 1,
     });
+    let mut volumes = vec![json!({"name": "work", "emptyDir": {}})];
     if pod != "product" {
         let token = |audience| {
             json!({"serviceAccountToken": {
@@ -507,14 +512,24 @@ fn spec_of(pod: &str, audiences: &[&str]) -> Value {
             }})
         };
         let tokens: Vec<_> = audiences.iter().map(token).collect();
-        let volumes = json!({"volumes": [
-            {"name": "work", "emptyDir": {}},
-            {"name": "home", "emptyDir": {}},
-            {"name": "tokens", "projected": {"defaultMode": 0o644, "sources": tokens}},
-        ]});
-        add(&mut spec, volumes);
+        volumes.extend([
+            json!({"name": "home", "emptyDir": {}}),
+            json!({"name": "tokens", "projected": {"defaultMode": 0o644, "sources": tokens}}),
+        ]);
     }
+    add(&mut spec, json!({"volumes": volumes}));
     spec
+}
+
+fn with_product() -> Value {
+    json!({
+        "command": [
+            "geo", "serve-product", "--build", "make $$(OUT)", "--program", "out/poggle",
+            "--closed", "10.42.0.1:4001", "--closed", "10.42.0.1:4002",
+        ],
+        "workingDir": "/work",
+        "volumeMounts": [{"name": "work", "mountPath": "/work"}],
+    })
 }
 
 fn with_geo() -> Value {
@@ -666,10 +681,13 @@ async fn a_pod_sees_what_kubernetes_changes_beside_its_tokens() {
 }
 
 #[tokio::test]
-async fn the_product_gets_no_token_and_no_setting() {
+async fn the_product_gets_a_folder_but_no_token_and_no_setting() {
     let cluster = Cluster::connect().await;
-    let command = "ls -d /run/geonosis /work 2>/dev/null; env | grep GEONOSIS; true";
-    assert_eq!(cluster.prints("product", command, |_| ()).await, "");
+    let command = "ls -d /run/geonosis 2>/dev/null; env | grep GEONOSIS; touch new; ls -d $PWD/*";
+    assert_eq!(
+        cluster.prints("product", command, |_| ()).await,
+        "/work/new\n"
+    );
 }
 
 #[tokio::test]
