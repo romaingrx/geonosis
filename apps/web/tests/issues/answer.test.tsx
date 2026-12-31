@@ -4,7 +4,11 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 } from "@geonosis/api/msw";
-import type { ChangeDetails, Decision } from "@geonosis/logic/issues";
+import {
+	type ChangeDetails,
+	type Decision,
+	issueChangeQueryOptions,
+} from "@geonosis/logic/issues";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -61,6 +65,9 @@ async function openQuestion(decision: Decision, goal = false) {
 
 const reason = () => screen.getByRole("textbox", { name: "Reason" });
 const option = (name: string) => screen.getByRole("button", { name });
+
+const findForm = async (name: string) =>
+	within(await screen.findByRole("form", { name }));
 
 /** Records what the page sends, and answers with `respond`. */
 function record(respond: () => Response) {
@@ -144,7 +151,9 @@ describe("an answer on the page of an issue", () => {
 		await userEvent.type(reason(), "Not like this");
 		await userEvent.click(option("No"));
 		expect(await screen.findByText("Yes: Bob likes it")).toBeVisible();
-		expect(screen.getByRole("status")).toHaveTextContent(/Not like this$/);
+		expect(screen.getByRole("status")).toHaveTextContent(
+			/was answered or changed while you wrote.*Not like this$/,
+		);
 	});
 
 	it("keeps the reason when it does not arrive", async () => {
@@ -159,6 +168,28 @@ describe("an answer on the page of an issue", () => {
 		expect(option("Yes")).toBeEnabled();
 	});
 
+	it("that did not arrive is still marked after another one", async () => {
+		const other = { ...GOAL, question: "Do you want this map?" };
+		show({ decisions: [MERGE, other] });
+		openApp("/issues/7");
+		const first = await findForm(MERGE.question);
+		const second = await findForm(other.question);
+		record(() => HttpResponse.error());
+		await userEvent.type(first.getByRole("textbox"), "It works");
+		await userEvent.click(first.getByRole("button", { name: "Yes" }));
+		await first.findByText(/It may still have saved this/);
+		record(() => new HttpResponse(null, { status: 204 }));
+		await userEvent.type(second.getByRole("textbox"), "Good");
+		await userEvent.click(second.getByRole("button", { name: "Yes" }));
+		await waitFor(() =>
+			expect(second.getByRole("button", { name: "Yes" })).toHaveAttribute(
+				"aria-disabled",
+				"true",
+			),
+		);
+		expect(first.getByText(/It may still have saved this/)).toBeVisible();
+	});
+
 	it("warns before a no to a goal stops the issue", async () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));
 		await openQuestion(GOAL, true);
@@ -168,9 +199,15 @@ describe("an answer on the page of an issue", () => {
 		expect(dialog).toHaveTextContent(
 			"This issue then stops. A new goal needs a new issue.",
 		);
-		expect(sent).toEqual([]);
 		await userEvent.click(
-			within(dialog).getByRole("button", { name: "Say no" }),
+			within(dialog).getByRole("button", { name: "Cancel" }),
+		);
+		expect(sent).toEqual([]);
+		await userEvent.click(option("No"));
+		await userEvent.click(
+			within(await screen.findByRole("alertdialog")).getByRole("button", {
+				name: "Say no",
+			}),
 		);
 		await waitFor(() => expect(sent).toHaveLength(1));
 	});
@@ -225,5 +262,38 @@ describe("a question on the page of an issue", () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await screen.findByText("It works")).toBeVisible();
 		expect(reason()).toHaveValue("");
+	});
+
+	it("that comes back still has what was typed", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		await openQuestion(MERGE);
+		await user.type(reason(), "It works");
+		show({});
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await screen.findByText(/You wrote/)).toBeVisible();
+		show({ decisions: [MERGE] });
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+	});
+
+	it("keeps its draft away from another issue", async () => {
+		record(() => {
+			show({});
+			return errorResponse("outdated");
+		});
+		const { router, queryClient } = await openQuestion(MERGE);
+		await userEvent.type(reason(), "Only for this one");
+		await userEvent.click(option("Yes"));
+		await screen.findByText(/You wrote/);
+		await queryClient.query(
+			issueChangeQueryOptions(router.options.context.client, 8),
+		);
+		server.use(
+			handleGetIssue({ body: makeIssue({ number: 8, title: "Other" }) }),
+		);
+		await router.navigate({ to: "/issues/$number", params: { number: 8 } });
+		await screen.findByRole("heading", { name: "Other" });
+		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 });

@@ -1,8 +1,7 @@
 import type { Client } from "@geonosis/api/client";
-import { answerDecisionMutation, type Decision } from "@geonosis/logic/issues";
+import type { Decision } from "@geonosis/logic/issues";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FactList } from "../../../components/fact-list";
 import { AnsweredDecision } from "./answered-decision";
 import { OpenDecision } from "./open-decision";
@@ -19,11 +18,7 @@ interface DecisionListProps {
 /** What people were asked. A question that still waits comes first. */
 export function DecisionList({ client, issue, decisions }: DecisionListProps) {
 	const { t } = useLingui();
-	const { drafts, write, discard } = useDrafts();
-	const { mutate, variables, error, isPending, isSuccess } = useMutation(
-		answerDecisionMutation(client, useQueryClient(), issue),
-	);
-	const isLast = (id: string) => variables?.decision === id;
+	const { drafts, write } = useDrafts();
 	const title = t`Decisions`;
 	const open = decisions.flatMap((decision) =>
 		decision.state.kind === "open"
@@ -35,9 +30,7 @@ export function DecisionList({ client, issue, decisions }: DecisionListProps) {
 	);
 	const isOpen = (id: string) =>
 		open.some(({ decision }) => decision.id === id);
-	const unsent = drafts.filter(
-		({ id }) => !isOpen(id) && !(isPending && isLast(id)),
-	);
+	const unsent = drafts.filter(({ id }) => !isOpen(id));
 	if (decisions.length === 0 && unsent.length === 0) {
 		return <Section title={title} empty />;
 	}
@@ -47,18 +40,13 @@ export function DecisionList({ client, issue, decisions }: DecisionListProps) {
 				{open.map(({ decision, asked }, index) => (
 					<OpenDecision
 						key={decision.id}
+						client={client}
+						issue={issue}
 						decision={decision}
 						asked={asked}
 						isMain={index === 0}
-						isPending={isPending || (isSuccess && isLast(decision.id))}
-						error={isLast(decision.id) ? error : null}
-						onWrite={(reason) => write(decision, reason)}
-						onAnswer={(answer) =>
-							mutate(
-								{ decision: decision.id, answer },
-								{ onSuccess: () => discard(decision.id) },
-							)
-						}
+						draft={drafts.find(({ id }) => id === decision.id)?.reason ?? null}
+						onDraft={(reason) => write(decision, reason)}
 					/>
 				))}
 				{answered.toReversed().map(({ id, question, answer }) => (
