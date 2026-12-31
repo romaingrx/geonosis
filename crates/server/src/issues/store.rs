@@ -121,21 +121,26 @@ pub(super) async fn insert(
     product: &ProductName,
     title: &Title,
     owner: PersonId,
+    goal: Option<GoalId>,
 ) -> sqlx::Result<Issue> {
     sqlx::query_as!(
         Issue,
         r#"with created as (
-            insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)
-            returning id, number, product, title, state, owner_id
+            insert into issue (product, title, state, owner_id, goal_id)
+            values ($1, $2, 'plan', $3, $4)
+            returning id, number, product, title, state, owner_id, goal_id
         )
-        select created.id as "id: KeyColumn", number as "number: IssueNumber",
-            product as "product: ProductColumn", title as "title: TitleColumn",
+        select created.id as "id: KeyColumn", created.number as "number: IssueNumber",
+            created.product as "product: ProductColumn", title as "title: TitleColumn",
             state as "state: StateColumn", login as "owner: LoginColumn",
-            null::integer as "goal: GoalNumber"
-        from created join person on person.id = owner_id"#,
+            goal.number as "goal?: GoalNumber"
+        from created
+        join person on person.id = created.owner_id
+        left join goal on goal.id = goal_id"#,
         product.as_str(),
         title.as_str(),
         owner.uuid(),
+        goal.map(GoalId::uuid),
     )
     .fetch_one(db)
     .await
@@ -316,6 +321,7 @@ pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> 
     Ok(())
 }
 
+/// Writes nothing when the issue has another goal.
 #[expect(
     clippy::as_conversions,
     reason = "sqlx reads this `as` as the type of the parameter"
@@ -324,14 +330,15 @@ pub(super) async fn plan(
     db: impl PgExecutor<'_>,
     issue: IssueId,
     plan: &PlanColumns<'_>,
-) -> sqlx::Result<IssueNumber> {
+) -> sqlx::Result<Option<IssueNumber>> {
     let repos: Vec<_> = plan
         .repos
         .iter()
         .map(|repo| repo.as_str().to_owned())
         .collect();
     sqlx::query_scalar!(
-        r#"update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5 where id = $1
+        r#"update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5
+        where id = $1 and (goal_id is null or goal_id = $2)
         returning number as "number: IssueNumber""#,
         issue.uuid(),
         plan.goal.map(GoalId::uuid),
@@ -339,7 +346,7 @@ pub(super) async fn plan(
         &repos,
         plan.map_change.map(Json) as Option<Json<&[MapDifference]>>,
     )
-    .fetch_one(db)
+    .fetch_optional(db)
     .await
 }
 

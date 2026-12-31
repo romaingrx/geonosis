@@ -38,6 +38,9 @@ pub struct NewIssue {
     /// One line of text. Spaces around it are dropped.
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,
+    /// The number of its goal, which no plan can change. None leaves it to the plan.
+    #[schema(minimum = 1)]
+    pub goal: Option<i32>,
 }
 
 /// The details that a planner gave an issue.

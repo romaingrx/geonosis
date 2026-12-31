@@ -32,6 +32,14 @@ impl From<Context> for Goals {
 }
 
 impl Goals {
+    pub(super) async fn get(&self, number: GoalNumber) -> Result<Goal, GoalError> {
+        let reader = self.0.reader()?;
+        let mut db = self.0.snapshot().await?;
+        store::find_for(&mut db, reader, number)
+            .await?
+            .ok_or(GoalError::NotFound(number))
+    }
+
     /// Saves a new goal. Whoever creates it owns it, and is asked to approve it later.
     ///
     /// # Errors

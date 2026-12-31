@@ -144,6 +144,24 @@ export type Covered = {
     text: string;
 };
 
+export type Criterion = {
+    /**
+     * How to see that it is true.
+     */
+    check: string;
+    /**
+     * Permanent.
+     */
+    id: string;
+    /**
+     * Rises only when the meaning changes. Then its proof does not count any more.
+     * A new criterion, or a new meaning, takes the edit that the caller read plus one, and
+     * 1 in a new goal. So a revision never comes back.
+     */
+    revision: number;
+    text: string;
+};
+
 /**
  * A question for one person, or something that an agent decided alone.
  */
@@ -242,6 +260,48 @@ export const ErrorCode = {
  * What went wrong. A code never changes its meaning.
  */
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
+
+export type Goal = {
+    /**
+     * Counts the edits, also the small ones. What a person approves is [`version`].
+     */
+    edit: number;
+    /**
+     * Identifies the goal. It never changes.
+     */
+    number: number;
+    /**
+     * The login of the person who approves it.
+     */
+    owner: string;
+    product: ProductName;
+    text: GoalText;
+};
+
+export type GoalText = {
+    criteria: Array<Criterion>;
+    horizon: Horizon;
+    /**
+     * What others can call or see. The hidden checks are written from it alone.
+     */
+    interface: string;
+    outcome: string;
+    why: string;
+};
+
+/**
+ * The place on the roadmap.
+ */
+export const Horizon = {
+    NOW: 'now',
+    NEXT: 'next',
+    LATER: 'later'
+} as const;
+
+/**
+ * The place on the roadmap.
+ */
+export type Horizon = typeof Horizon[keyof typeof Horizon];
 
 export type Issue = {
     /**
@@ -483,7 +543,16 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type NewGoal = {
+    product: ProductName;
+    text: GoalText;
+};
+
 export type NewIssue = {
+    /**
+     * The number of its goal, which no plan can change. None leaves it to the plan.
+     */
+    goal?: number | null;
     product: ProductName;
     /**
      * One line of text. Spaces around it are dropped.
@@ -685,6 +754,62 @@ export type AllowModelCallResponses = {
 
 export type AllowModelCallResponse = AllowModelCallResponses[keyof AllowModelCallResponses];
 
+export type CreateGoalData = {
+    body: NewGoal;
+    path?: never;
+    query?: never;
+    url: '/api/goals';
+};
+
+export type CreateGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type CreateGoalError = CreateGoalErrors[keyof CreateGoalErrors];
+
+export type CreateGoalResponses = {
+    201: Goal;
+};
+
+export type CreateGoalResponse = CreateGoalResponses[keyof CreateGoalResponses];
+
+export type GetGoalData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/goals/{number}';
+};
+
+export type GetGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetGoalError = GetGoalErrors[keyof GetGoalErrors];
+
+export type GetGoalResponses = {
+    200: Goal;
+};
+
+export type GetGoalResponse = GetGoalResponses[keyof GetGoalResponses];
+
 export type ListIssuesData = {
     body?: never;
     path?: never;
@@ -733,6 +858,7 @@ export type CreateIssueErrors = {
      */
     400: ErrorBody;
     403: ErrorBody;
+    404: ErrorBody;
     /**
      * The server failed.
      */

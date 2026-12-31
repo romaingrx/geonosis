@@ -1,13 +1,18 @@
 use std::time::Duration;
 
-use api::goals::{Criterion, GoalText};
+use api::{
+    errors::{ErrorBody, ErrorCode},
+    goals::{Criterion, GoalText},
+};
+use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
-use serde_json::json;
+use serde_json::{Value, json};
 use server::goals::{EditNumber, Goal, GoalError, Goals, InvalidRevision, InvalidWords, Words};
 use sqlx::PgPool;
 use tokio::time::timeout;
 
 use crate::{
+    client::{enroll, get, get_as, json_post, post, send},
     history::facts,
     work::{Work, criterion, goal_text, service},
 };
@@ -137,6 +142,67 @@ fn a_goal_that_is_not_whole_is_refused() {
     assert_eq!(nothing, InvalidWords::Incomplete);
     let twice = refused(|text| text.criteria.push(criterion(1, "It folds")));
     assert_eq!(twice, InvalidWords::Repeated("folds".to_owned()));
+}
+
+fn new_goal() -> Value {
+    json!({"product": "poggle", "text": goal_text()})
+}
+
+/// Written out, because the types and the contract would change together.
+#[sqlx::test]
+async fn a_new_goal_can_be_read_again(pool: PgPool) {
+    let (status, created): (_, Value) = post(&pool, "/api/goals", &new_goal()).await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(
+        created,
+        json!({
+            "number": 1,
+            "product": "poggle",
+            "owner": "ada",
+            "edit": 1,
+            "text": {
+                "outcome": "Constants are folded",
+                "why": "Speed",
+                "horizon": "now",
+                "interface": "poggle build",
+                "criteria": [
+                    {"id": "folds", "revision": 1, "text": "It folds", "check": "Run it"},
+                ],
+            },
+        })
+    );
+    let (read, found): (_, Value) = get(&pool, "/api/goals/1").await;
+    assert_eq!((read, found), (StatusCode::OK, created));
+}
+
+#[sqlx::test]
+async fn a_goal_that_is_not_whole_is_not_saved(pool: PgPool) {
+    let mut blank = new_goal();
+    blank["text"]["outcome"] = json!(" ");
+    let mut newer = new_goal();
+    newer["text"]["criteria"][0]["revision"] = json!(2);
+    for body in [blank, newer] {
+        let (status, error): (_, ErrorBody) = post(&pool, "/api/goals", &body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
+    }
+    assert_eq!(versions(&pool).await, []);
+}
+
+#[sqlx::test]
+async fn a_product_without_a_role_shows_no_goal_and_takes_none(pool: PgPool) {
+    let (_, _): (_, Value) = post(&pool, "/api/goals", &new_goal()).await;
+    let bob = enroll(&pool, "bob").await;
+    let (status, hidden): (_, ErrorBody) = get_as(&pool, bob, "/api/goals/1").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, unknown): (_, ErrorBody) = get_as(&pool, bob, "/api/goals/9").await;
+    assert_eq!(hidden.code, ErrorCode::GoalNotFound);
+    assert_eq!(hidden.message.replace('1', "9"), unknown.message);
+
+    let app = server::people_app(pool.clone(), bob);
+    let (refused, _): (_, ErrorBody) = send(app, json_post("/api/goals", &new_goal())).await;
+    assert_eq!(refused, StatusCode::FORBIDDEN);
+    assert_eq!(versions(&pool).await.len(), 1);
 }
 
 /// Every version that was saved, from old to new.

@@ -2,6 +2,7 @@ use api::{
     changes::Covered,
     commits::CommitHash,
     goals::GoalText,
+    issues::Issue,
     maps::MapDifference,
     repos::RepoName,
     runs::{CheckKind, CheckResult, HandIn, RunResult, Verdict, WrittenCheck},
@@ -27,7 +28,7 @@ use sqlx::{
 };
 
 use crate::{
-    client::{enroll, key},
+    client::{enroll, get, key, post},
     history::{facts, newest},
     work::{REPO, Work, commit, covers, criterion, goal_text, handed_in, service},
 };
@@ -251,6 +252,40 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
     let planned = "select count(*) from issue where goal_id is not null";
     assert_eq!(work.number(planned).await, 0);
     assert!(is_current(&work.pool, run, work.now).await.unwrap());
+}
+
+#[sqlx::test]
+async fn a_plan_keeps_the_goal_that_a_person_chose(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let goals: Goals = service(&pool, Caller::Web(work.ada));
+    let words = Words::parse(goal_text()).unwrap();
+    let other = goals.create(&work.product.name, &words).await.unwrap();
+    let body = json!({"product": "poggle", "title": "Fold", "goal": work.goal.get()});
+    let (_, issue): (_, Issue) = post(&pool, "/api/issues", &body).await;
+    work.issue = IssueNumber::new(issue.number);
+
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let plan = |goal: Option<i32>, covers: Vec<Covered>| RunResult::Planned {
+        goal,
+        covers,
+        repos: vec![RepoName(REPO.to_owned())],
+        map_change: Vec::new(),
+        blocked_by: Vec::new(),
+    };
+    for refused in [plan(Some(other.number.get()), covers()), plan(None, vec![])] {
+        let result = work.hand_in(Caller::Run(run), run, refused).await;
+        assert!(
+            matches!(
+                result,
+                Err(HandInError::InvalidPlan(InvalidPlan::OtherGoal))
+            ),
+            "{result:?}"
+        );
+    }
+    let (_, unchanged): (_, Issue) = get(&pool, &format!("/api/issues/{}", issue.number)).await;
+    assert_eq!(unchanged, issue);
+    let planned = work.planned();
+    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
 }
 
 #[sqlx::test]

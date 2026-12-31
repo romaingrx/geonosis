@@ -89,6 +89,13 @@ export const zCovered = z.union([
     })
 ]);
 
+export const zCriterion = z.object({
+    check: z.string().min(1),
+    id: z.string().min(1),
+    revision: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    text: z.string().min(1)
+});
+
 export const zDecisionState = z.union([
     z.object({
         asked: z.string(),
@@ -164,6 +171,23 @@ export const zErrorCode = z.enum([
 export const zErrorBody = z.object({
     code: zErrorCode,
     message: z.string()
+});
+
+/**
+ * The place on the roadmap.
+ */
+export const zHorizon = z.enum([
+    'now',
+    'next',
+    'later'
+]);
+
+export const zGoalText = z.object({
+    criteria: z.array(zCriterion).min(1),
+    horizon: zHorizon,
+    interface: z.string(),
+    outcome: z.string().min(1),
+    why: z.string().min(1)
 });
 
 export const zIssueState = z.enum([
@@ -302,6 +326,14 @@ export const zDecision = z.object({
     version: z.string()
 });
 
+export const zGoal = z.object({
+    edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    owner: z.string(),
+    product: zProductName,
+    text: zGoalText
+});
+
 export const zIssue = z.object({
     goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -319,7 +351,13 @@ export const zMapSummary = z.object({
     saved_at: z.iso.datetime({ offset: true })
 });
 
+export const zNewGoal = z.object({
+    product: zProductName,
+    text: zGoalText
+});
+
 export const zNewIssue = z.object({
+    goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
     product: zProductName,
     title: z.string().min(1).max(200)
 });
@@ -562,6 +600,16 @@ export const zPageIssueEvent = z.object({
  * It may call this model
  */
 export const zAllowModelCallResponse = z.void();
+
+export const zCreateGoalBody = zNewGoal;
+
+export const zCreateGoalResponse = zGoal;
+
+export const zGetGoalPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetGoalResponse = zGoal;
 
 export const zListIssuesQuery = z.object({
     cursor: z.string().optional(),

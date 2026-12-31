@@ -224,6 +224,10 @@ msgstr "Actions pour {label}"
 msgid "Add a column to the right"
 msgstr "Ajouter une colonne à droite"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Add a criterion"
+msgstr "Ajouter un critère"
+
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
 msgstr "Ajouter une ligne en dessous"
@@ -436,6 +440,10 @@ msgstr "Créer"
 msgid "Create new view…"
 msgstr "Créer une nouvelle vue…"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Criterion {position}"
+msgstr "Critère {position}"
+
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Current"
 msgstr "Actuelle"
@@ -622,6 +630,11 @@ msgstr "Aller à"
 msgid "Goal"
 msgstr "Objectif"
 
+#. placeholder {0}: goal.number
+#: ../../apps/web/src/routes/goals.$number.tsx
+msgid "Goal {0}"
+msgstr "Objectif {0}"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Regrouper par"
@@ -658,6 +671,10 @@ msgstr "Masquer la colonne"
 msgid "History"
 msgstr "Historique"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "How to check it"
+msgstr "Comment le vérifier"
+
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Inline code"
 msgstr "Code en ligne"
@@ -665,6 +682,14 @@ msgstr "Code en ligne"
 #: ../ui/src/components/format-menu/slash-menu.tsx
 msgid "Insert a block"
 msgstr "Insérer un bloc"
+
+#: ../../apps/web/src/features/goals/goal-words.tsx
+msgid "Interface"
+msgstr "Interface"
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Interface (optional)"
+msgstr "Interface (facultatif)"
 
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
@@ -684,6 +709,10 @@ msgstr "Issues"
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "Aucune carte n’est enregistrée, ou vous ne pouvez pas voir ce produit."
+
+#: ../../apps/web/src/components/save-error-text.ts
+msgid "It may still have saved this. Check your connection before you try again."
+msgstr "Il a peut-être enregistré quand même. Vérifiez votre connexion avant de réessayer."
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "it took too long"
@@ -733,6 +762,10 @@ msgstr "Coût connu"
 msgid "Land"
 msgstr "Intégrer"
 
+#: ../../apps/web/src/features/goals/horizons.ts
+msgid "Later"
+msgstr "Plus tard"
+
 #: ../ui/src/commands/groups.ts
 msgid "Layout"
 msgstr "Disposition"
@@ -770,6 +803,8 @@ msgstr "Vérifier en production"
 msgid "Load more"
 msgstr "Afficher plus"
 
+#: ../../apps/web/src/routes/goals.$number.tsx
+#: ../../apps/web/src/routes/goals.new.tsx
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 #: ../../apps/web/src/routes/map.tsx
@@ -831,6 +866,15 @@ msgstr "Parcourir"
 msgid "New"
 msgstr "Nouveau"
 
+#: ../../apps/web/src/routes/goals.new.tsx
+msgid "New goal"
+msgstr "Nouvel objectif"
+
+#: ../../apps/web/src/commands/catalog.ts
+#: ../../apps/web/src/features/goals/new-issue-dialog.tsx
+msgid "New issue"
+msgstr "Nouvelle issue"
+
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "New library"
 msgstr "Nouvelle bibliothèque"
@@ -850,6 +894,10 @@ msgstr "Nouvelle partie ou nouveau système"
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
 msgstr "Nouvelle vue"
+
+#: ../../apps/web/src/features/goals/horizons.ts
+msgid "Next"
+msgstr "Ensuite"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Next page"
@@ -987,6 +1035,10 @@ msgstr "Il n’y a rien à cette adresse."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 
+#: ../../apps/web/src/features/goals/horizons.ts
+msgid "Now"
+msgstr "Maintenant"
+
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "Number"
 msgstr "Numéro"
@@ -1008,6 +1060,10 @@ msgstr "Ouvrir {0}"
 msgid "Open {allLabel}"
 msgstr "Ouvrir {allLabel}"
 
+#: ../../apps/web/src/features/goals/new-issue-dialog.tsx
+msgid "Open issue"
+msgstr "Ouvrir l’issue"
+
 #: ../ui/src/components/action-menu/action-menu.tsx
 msgid "Open menu"
 msgstr "Ouvrir le menu"
@@ -1021,10 +1077,15 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "ou"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Outcome"
+msgstr "Résultat"
+
 #: ../../apps/web/src/features/maps/map-box.tsx
 msgid "Outside"
 msgstr "Externe"
 
+#: ../../apps/web/src/features/goals/goal-page.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
@@ -1080,6 +1141,8 @@ msgstr "Ligne précédente"
 msgid "Previous week"
 msgstr "Semaine précédente"
 
+#: ../../apps/web/src/features/goals/goal-page.tsx
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
@@ -1122,6 +1185,10 @@ msgstr "Fiches"
 #: ../ui/src/data-table/views/views-load-error.tsx
 msgid "Reload the page to open this view."
 msgstr "Rechargez la page pour ouvrir cette vue."
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Remove criterion {position}"
+msgstr "Supprimer le critère {position}"
 
 #: ../ui/src/components/format-menu/link-menu.tsx
 msgid "Remove the link"
@@ -1170,9 +1237,18 @@ msgstr "Relire"
 msgid "Right"
 msgstr "À droite"
 
+#: ../../apps/web/src/features/goals/goal-page.tsx
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Roadmap"
+msgstr "Feuille de route"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Rows per page"
 msgstr "Lignes par page"
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Run “geonosis map save” in the repo of a product to choose it here."
+msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour le choisir ici."
 
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
@@ -1189,6 +1265,10 @@ msgstr "Exécutions"
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
 msgstr "Enregistrer"
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Save goal"
+msgstr "Enregistrer l’objectif"
 
 #: ../ui/src/components/format-menu/link-form.tsx
 msgid "Save the link"
@@ -1419,6 +1499,10 @@ msgstr "titre"
 msgid "Title"
 msgstr "Titre"
 
+#: ../../apps/web/src/features/goals/new-issue-dialog.tsx
+msgid "Title of the issue"
+msgstr "Titre de l’issue"
+
 #: ../ui/src/components/format-menu/formats.ts
 msgid "to-do task"
 msgstr "tâche à faire"
@@ -1502,6 +1586,10 @@ msgstr "Attend {0}"
 msgid "We hit an unexpected problem."
 msgstr "Nous avons rencontré un problème inattendu."
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "What is true once it is done."
+msgstr "Ce qui est vrai une fois que c’est fait."
+
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "What it said"
 msgstr "Ce qu’elle a dit"
@@ -1510,13 +1598,24 @@ msgstr "Ce qu’elle a dit"
 msgid "What moved on the map"
 msgstr "Ce qui a changé sur la carte"
 
+#: ../../apps/web/src/features/goals/goal-words.tsx
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "What must be true"
 msgstr "Ce qui doit être vrai"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "What others will call or see, such as a command or a route."
+msgstr "Ce que les autres appelleront ou verront, comme une commande ou une route."
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"
+
+#: ../../apps/web/src/features/goals/goal-words.tsx
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Why"
+msgstr "Pourquoi"
 
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"

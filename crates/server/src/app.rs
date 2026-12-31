@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    gateway, http, issues, saved_maps,
+    gateway, goals, http, issues, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
 };
@@ -22,6 +22,7 @@ struct Contract;
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
+        (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
     ]
