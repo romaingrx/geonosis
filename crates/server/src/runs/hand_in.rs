@@ -49,11 +49,13 @@ impl From<Context> for Runs {
 }
 
 impl Runs {
-    /// The run that asks for itself, and its product.
-    pub(super) async fn own(&self) -> Result<(RunId, ProductName), HandInError> {
-        let run = self.0.caller().run().ok_or(HandInError::NotFound)?;
+    pub(super) fn asking(&self) -> Result<RunId, HandInError> {
+        self.0.caller().run().ok_or(HandInError::NotFound)
+    }
+
+    pub(super) async fn product(&self, run: RunId) -> Result<ProductName, HandInError> {
         let product = store::product(self.0.pool(), run).await?;
-        Ok((run, product.ok_or(HandInError::NotFound)?))
+        product.ok_or(HandInError::NotFound)
     }
 
     /// Locks the run, for a caller who may hand in for it.

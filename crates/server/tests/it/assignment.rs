@@ -1,5 +1,7 @@
 //! What a pod gets when it asks for its work, and what it can hand in.
 
+use std::{iter, mem, time::Duration};
+
 use api::{
     changes::Covered,
     commits::{CommitHash, RepoCommit},
@@ -27,12 +29,15 @@ use server::{
     decisions::{Choice, Decisions},
     goals::{EditNumber, Goals, Words},
     products::Products,
+    tokens::Audience,
 };
-use sqlx::{PgPool, types::Uuid};
+use sqlx::{PgPool, Postgres, Transaction, types::Uuid};
+use tokio::time::timeout;
 use tower::ServiceExt as _;
 
 use crate::{
-    client::{enroll, json_post, key, send},
+    client::{enroll, get, json_post, key, send},
+    limits::until_a_query_waits,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{REPO, Work, built, commit, criterion, goal_text, handed_in, reason, repo, service},
 };
@@ -57,6 +62,8 @@ fn with_token(mut request: Request<Body>, token: &str) -> Request<Body> {
     request.headers_mut().insert(AUTHORIZATION, value);
     request
 }
+
+const OF_ANOTHER: &str = "of-another";
 
 fn ask() -> Request<Body> {
     Request::get(WORK).body(Body::empty()).unwrap()
@@ -331,6 +338,110 @@ async fn the_next_build_reads_why_the_last_one_gave_up(pool: PgPool) {
         setback(&prompt),
         "The build itself failed.\n\n> The tests do not start"
     );
+}
+
+#[sqlx::test]
+async fn long_words_do_not_fill_the_next_prompt(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let mut run = work.until_running(is_build).await;
+    let kept = "é".repeat(10_000);
+    for (words, rest) in [
+        (kept.clone(), ""),
+        (
+            format!("{kept}!"),
+            "\n\nOnly the first 10000 characters are here.",
+        ),
+    ] {
+        work.give(run, &saying(RunResult::Failed, &words)).await;
+        run = work.until_running(is_build).await;
+        assert_eq!(
+            setback(&work.prompt(run).await),
+            format!("The build itself failed.\n\n> {kept}{rest}")
+        );
+    }
+}
+
+/// The pods of two runs, and a lock that each request of the first one waits for.
+async fn with_a_busy_run(pool: &PgPool) -> (axum::Router, Transaction<'static, Postgres>) {
+    let mut work = Work::new(pool.clone()).await;
+    let busy = work.until_running(is_build).await;
+    let other_issue = work.another_issue().await;
+    let busy_issue = mem::replace(&mut work.issue, other_issue);
+    work.seen.clear();
+    let other = work.until_running(is_build).await;
+    let app = work.pods(Known {
+        runs: [
+            (OF_CORE, (busy, Audience::Core)),
+            (OF_ANOTHER, (other, Audience::Core)),
+        ]
+        .into(),
+        is_down: false,
+    });
+    let mut lock = pool.begin().await.unwrap();
+    sqlx::query("select from issue where number = $1 for update")
+        .bind(busy_issue.get())
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    (app, lock)
+}
+
+/// More than there are connections to the database.
+fn many(pool: &PgPool) -> usize {
+    let connections = usize::try_from(pool.options().get_max_connections()).unwrap();
+    connections.saturating_mul(3)
+}
+
+async fn others_get_an_answer(pool: &PgPool, app: &axum::Router) {
+    let others = async {
+        let (of_person, _): (_, Value) = get(pool, "/api/issues").await;
+        assert_eq!(of_person, StatusCode::OK);
+        let (of_run, _): (_, Assignment) = send(app.clone(), with_token(ask(), OF_ANOTHER)).await;
+        assert_eq!(of_run, StatusCode::OK);
+    };
+    timeout(Duration::from_secs(2), others).await.unwrap();
+}
+
+#[sqlx::test]
+async fn many_requests_of_one_run_leave_core_free_for_others(pool: PgPool) {
+    let (app, lock) = with_a_busy_run(&pool).await;
+    let requests: Vec<_> =
+        iter::repeat_with(|| tokio::spawn(app.clone().oneshot(with_token(ask(), OF_CORE))))
+            .take(many(&pool))
+            .collect();
+    until_a_query_waits(&pool).await;
+    others_get_an_answer(&pool, &app).await;
+
+    lock.rollback().await.unwrap();
+    let mut answers = Vec::new();
+    for request in requests {
+        let Ok(response) = request.await.unwrap();
+        answers.push(response.status());
+    }
+    answers.sort();
+    let (taken, refused) = answers.split_at(3);
+    assert_eq!(taken, [StatusCode::OK; 3]);
+    // After this answer `geo` tries again.
+    assert!(
+        refused
+            .iter()
+            .all(|status| *status == StatusCode::INTERNAL_SERVER_ERROR),
+        "{refused:?}"
+    );
+    let (status, _): (_, Assignment) = send(app, with_token(ask(), OF_CORE)).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn a_run_that_hangs_up_leaves_core_free_for_others(pool: PgPool) {
+    let (app, lock) = with_a_busy_run(&pool).await;
+    for _ in 0..many(&pool) {
+        let request = app.clone().oneshot(with_token(ask(), OF_CORE));
+        // Dropped before its answer, unless core refuses it.
+        drop(timeout(Duration::from_millis(100), request).await);
+    }
+    others_get_an_answer(&pool, &app).await;
+    lock.rollback().await.unwrap();
 }
 
 async fn refuse_merge(work: &mut Work, why: &str) {

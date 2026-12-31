@@ -6,15 +6,17 @@ use axum::{
     Router,
     extract::FromRequestParts,
     http::{StatusCode, request::Parts},
+    middleware,
     routing::{get, post},
 };
 use kernel::{ids::RunId, runs::NotAccepted};
 use thiserror::Error;
+use tokio::sync::OwnedSemaphorePermit;
 use utoipa::OpenApi;
 
 use super::{HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError};
 use crate::{
-    http::{Failure, Json, UsualErrors},
+    http::{self, Failure, Json, UsualErrors},
     issues::InvalidPlan,
     moments,
     products::Product,
@@ -29,6 +31,7 @@ pub(crate) fn routes() -> Router<Pods> {
     Router::new()
         .route("/run", get(get_assignment))
         .route("/run/result", post(hand_in))
+        .layer(middleware::from_fn(http::finish))
 }
 
 /// The run of the pod that asks. No path names a run, so a pod cannot ask for another one.
@@ -36,6 +39,7 @@ struct Own {
     run: RunId,
     product: Product,
     runs: Runs,
+    _open: OwnedSemaphorePermit,
 }
 
 #[derive(Debug, Error)]
@@ -47,12 +51,15 @@ impl FromRequestParts<Pods> for Own {
 
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
-        let (run, name) = runs.own().await?;
+        let run = runs.asking()?;
+        let open = state.open_requests.admit(run)?;
+        let name = runs.product(run).await?;
         let product = state.products.find(&name).cloned();
         Ok(Self {
             run,
             product: product.ok_or_else(|| Failure::new(ErrorCode::Internal, &UnknownProduct))?,
             runs,
+            _open: open,
         })
     }
 }
