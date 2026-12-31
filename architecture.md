@@ -37,6 +37,7 @@ flowchart TD
   part-infra -.-> part-github
   part-server --> part-api
   part-server --> part-kernel
+  part-server -.-> part-github
   part-server -.-> part-kubernetes
   part-server -.-> part-postgres
   part-ui --> part-i18n

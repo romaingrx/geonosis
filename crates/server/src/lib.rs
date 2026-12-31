@@ -7,6 +7,7 @@ pub mod database;
 pub mod decisions;
 pub mod events;
 mod gateway;
+pub mod github;
 pub mod goals;
 pub mod history;
 mod http;

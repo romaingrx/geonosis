@@ -45,6 +45,10 @@ pub struct Change {
     pub head: Commits,
 }
 
+/// The folder of the product for published checks. Nobody approves these files, so they stay away
+/// from its code and its workflows.
+const CHECKS_FOLDER: &str = "checks";
+
 /// The commits that a run puts on top of the newest main.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Combination {
@@ -55,7 +59,74 @@ pub enum Combination {
     Publish(CommitHash),
 }
 
+/// What the new commit of one repo brings. A code host carries it out and adds no rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Edit {
+    /// The new commit has the message of the head.
+    Apply(Difference),
+    /// Takes the difference out and keeps what came later, with the message of `git revert`
+    /// for the head.
+    Revert(Difference),
+    /// Copies the files that one commit of another repo added or changed, with its message.
+    /// Without such a file, there is no new commit. A merge commit has to be refused as an
+    /// edit that does not fit, because it can bring in the hidden checks of other issues.
+    CopyFiles {
+        source: Repo,
+        commit: CommitHash,
+        /// Where they go in the repo of the new commit. Below it, their paths stay the same.
+        folder: &'static str,
+    },
+}
+
+/// What changed from `base` to `head`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Difference {
+    pub base: CommitHash,
+    pub head: CommitHash,
+}
+
+impl Combination {
+    /// The edits on top of `base`. Leaves out a repo that keeps its commit. `repos` are those
+    /// of the product, and the first one that the issue touches gets the checks.
+    #[must_use]
+    pub fn edits(
+        &self,
+        repos: &[Repo],
+        checks_repo: &Repo,
+        base: &Commits,
+    ) -> BTreeMap<Repo, Edit> {
+        match self {
+            Self::Add(change) => change.edits(base, Edit::Apply),
+            Self::TakeOut(change) => change.edits(base, Edit::Revert),
+            Self::Publish(commit) => {
+                let first = repos.iter().find(|repo| base.contains_key(*repo));
+                let copy = |repo: &Repo| {
+                    let edit = Edit::CopyFiles {
+                        source: checks_repo.clone(),
+                        commit: commit.clone(),
+                        folder: CHECKS_FOLDER,
+                    };
+                    (repo.clone(), edit)
+                };
+                first.map(copy).into_iter().collect()
+            }
+        }
+    }
+}
+
 impl Change {
+    fn edits(&self, base: &Commits, edit: fn(Difference) -> Edit) -> BTreeMap<Repo, Edit> {
+        base.keys()
+            .filter_map(|repo| {
+                let difference = Difference {
+                    base: self.base.get(repo)?.clone(),
+                    head: self.head.get(repo)?.clone(),
+                };
+                (difference.base != difference.head).then(|| (repo.clone(), edit(difference)))
+            })
+            .collect()
+    }
+
     /// What a person approves when they approve the merge of these commits.
     #[must_use]
     pub fn version(&self) -> Version {
