@@ -2,6 +2,7 @@ import {
 	handleGetIssue,
 	handleGetIssueHistory,
 	handleListIssues,
+	handleGetIssueChange,
 } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import type { Issue } from "@geonosis/logic/issues";
@@ -13,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupApp } from "../app";
+import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
 
@@ -32,6 +34,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+	server.use(handleGetIssueChange({ body: NO_CHANGE }));
 	server.use(
 		handleListIssues({ body: { items: ISSUES, next: null } }),
 		handleGetIssueHistory({ body: { items: [], next: null } }),

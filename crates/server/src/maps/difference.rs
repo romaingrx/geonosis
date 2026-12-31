@@ -20,11 +20,7 @@ use super::{
 ///
 /// Returns an error when the later map is not true, or when one cannot be read.
 pub fn differences(before: &Tree, after: &Tree) -> Result<Vec<MapDifference>, MapError> {
-    let new = Map::read(after)?;
-    let problems = check::problems(&new, after)?;
-    if !problems.is_empty() {
-        return Err(MapError::Untrue(problems));
-    }
+    let new = check::true_map(after)?;
     let old = match Map::read(before) {
         // The first map of a product adds everything.
         Err(MapError::Missing) => Map::default(),

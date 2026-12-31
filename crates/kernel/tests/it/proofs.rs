@@ -1,14 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
+    issues::IssueState,
     proofs::{
-        CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict, Weakness, check_outcome,
-        weaknesses,
+        CheckKind, Fate, PlantedMistake, Proof, Trial, TriedCheck, Verdict, Weakness,
+        check_outcome, proof, weaknesses,
     },
-    runs::{Cause, Outcome, Output},
+    runs::{Cause, Intent, Job, Outcome, Output, Status},
+    steps::Step,
 };
 
-use crate::factory::criterion;
+use crate::factory::{Factory, criterion};
 
 fn check(kind: CheckKind, on_main: Verdict, on_stub: Verdict) -> TriedCheck {
     TriedCheck {
@@ -123,4 +125,91 @@ fn a_check_run_passes_only_with_a_pass_from_each_check() {
         check_outcome(&BTreeSet::new(), &BTreeMap::new(), None),
         unusable
     );
+}
+
+fn proven(factory: &Factory) -> Option<Proof<'_>> {
+    proof(&factory.issue.runs, factory.issue.attempt)
+}
+
+const fn is_check(job: &Job) -> bool {
+    matches!(job, Job::Check { .. })
+}
+
+#[test]
+fn the_hidden_checks_prove_what_they_were_written_for() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    let found = proven(&factory).unwrap();
+    assert_eq!(*found.covers, BTreeSet::from([criterion("sums", 1)]));
+    assert_eq!(Some(found.change.clone()), factory.issue.built());
+
+    // A new meaning does not change what was proven.
+    factory.issue.covers = BTreeSet::from([criterion("sums", 2)]);
+    assert_eq!(
+        *proven(&factory).unwrap().covers,
+        BTreeSet::from([criterion("sums", 1)])
+    );
+}
+
+#[test]
+fn nothing_is_proven_before_the_newest_commits_pass() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| matches!(step, Step::Start(job) if is_check(job)));
+    assert_eq!(proven(&factory), None);
+
+    let proved = factory.at_open_gate(IssueState::Prove);
+    let mut later = proved.clone();
+    later.issue.attempt = later.issue.attempt.saturating_add(1);
+    assert_eq!(proven(&later), None);
+
+    let mut rebuilt = proved;
+    let base = rebuilt.world.main.commits.clone();
+    rebuilt.save(Job::Build { base });
+    assert_eq!(proven(&rebuilt), None);
+}
+
+#[test]
+fn a_failed_check_proves_nothing() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.run_until(|step| matches!(step, Step::Start(Job::Judge { .. })));
+    assert_eq!(proven(&factory), None);
+}
+
+#[test]
+fn a_landed_change_keeps_the_proof_of_the_whole_change() {
+    let factory = Factory::new(&["poggle", "web"]).at_open_gate(IssueState::Ship);
+    let found = proven(&factory).unwrap();
+    assert!(
+        found
+            .change
+            .head
+            .keys()
+            .eq(&BTreeSet::from_iter(factory.issue.repos.clone()))
+    );
+    let run = factory.issue.run(found.run).unwrap();
+    let planned = factory.issue.map.planned.clone();
+    assert_eq!(
+        run.status,
+        Status::Ended(Outcome::Passed(Output::Map(planned)))
+    );
+}
+
+#[test]
+fn a_change_that_comes_out_is_not_proven() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    let step = factory.run_until(|step| {
+        matches!(
+            step,
+            Step::Start(Job::Combine {
+                intent: Intent::Revert { .. },
+                ..
+            })
+        )
+    });
+    assert!(proven(&factory).is_some());
+    factory.carry_out(step);
+    assert_eq!(proven(&factory), None);
 }

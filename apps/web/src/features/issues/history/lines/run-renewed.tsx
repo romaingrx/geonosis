@@ -1,6 +1,6 @@
 import { Time } from "@geonosis/ui/components/timezone";
 import { Trans } from "@lingui/react/macro";
-import { JobName } from "./job-name";
+import { JobName } from "../../job-name";
 import type { RunStep, SentenceProps } from "./line";
 
 function Sentence({ author, change }: SentenceProps<"run_renewed">) {

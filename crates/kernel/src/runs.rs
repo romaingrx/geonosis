@@ -190,3 +190,52 @@ impl Run {
         }
     }
 }
+
+pub(crate) fn of_attempt(runs: &[Run], attempt: u32) -> impl DoubleEndedIterator<Item = &Run> {
+    runs.iter().filter(move |run| run.attempt == Some(attempt))
+}
+
+/// The commits of the newest build, if it passed, before they are combined with main.
+pub(crate) fn built(runs: &[Run], attempt: u32) -> Option<Change> {
+    let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
+    of_attempt(runs, attempt).rfind(is_build)?.change()
+}
+
+/// The merge that put the first part of the change on main.
+pub(crate) fn first_landing<'run>(
+    mut runs: impl Iterator<Item = &'run Run>,
+) -> Option<&'run Landing> {
+    runs.find_map(|run| {
+        if let Job::Land(landing) = &run.job
+            && landing.purpose == Purpose::Change
+        {
+            run.output().map(|_| landing)
+        } else {
+            None
+        }
+    })
+}
+
+/// The run that made the change come out again.
+pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) -> Option<RunId> {
+    runs.find_map(|run| match &run.job {
+        Job::Combine {
+            intent: Intent::Revert { because },
+            ..
+        } => Some(*because),
+        Job::Combine {
+            intent: Intent::Change | Intent::Publish,
+            ..
+        }
+        | Job::Plan
+        | Job::WriteChecks { .. }
+        | Job::TryChecks { .. }
+        | Job::TryAccess
+        | Job::Build { .. }
+        | Job::Check { .. }
+        | Job::Judge { .. }
+        | Job::Review { .. }
+        | Job::Land(_)
+        | Job::LiveCheck => None,
+    })
+}

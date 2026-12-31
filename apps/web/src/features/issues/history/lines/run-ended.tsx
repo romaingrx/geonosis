@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { CAUSES, OUTCOMES } from "../labels";
-import { JobName } from "./job-name";
+import { JobName } from "../../job-name";
+import { OUTCOMES } from "../../run-labels";
+import { CAUSES } from "../labels";
 import type { RunStep, SentenceProps } from "./line";
 
 function Sentence({ author, change }: SentenceProps<"run_ended">) {

@@ -5,7 +5,7 @@ mod service;
 mod store;
 mod words;
 
-use api::goals::{self as wire, GoalText};
+use api::goals::{self as wire, Criterion, GoalText};
 use kernel::{
     approvals::Version,
     ids::{GoalId, PersonId},
@@ -20,7 +20,7 @@ use crate::{
     numbers::GoalNumber,
 };
 
-pub(crate) use self::store::{find, find_by_number};
+pub(crate) use self::store::{find, find_by_number, read};
 pub use self::{
     revisions::{EditNumber, InvalidRevision},
     service::{GoalError, Goals},
@@ -63,12 +63,9 @@ impl Goal {
             .map_err(|error| sqlx::Error::Encode(error.into()))
     }
 
-    /// The revision that a criterion has now. None when the goal does not have it any more.
-    pub(crate) fn revision(&self, criterion: &str) -> Option<u32> {
-        let mut criteria = self.text.criteria.iter();
-        criteria
-            .find(|other| other.id == criterion)
-            .map(|found| found.revision)
+    /// The words that a criterion has now. None when the goal does not have it any more.
+    pub(crate) fn criterion(&self, id: &str) -> Option<&Criterion> {
+        self.text.criteria.iter().find(|one| one.id == id)
     }
 }
 

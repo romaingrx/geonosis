@@ -246,6 +246,67 @@
         }
       }
     },
+    "/api/issues/{number}/change": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get everything that a person needs to decide on the change of an issue.",
+        "operationId": "get_issue_change",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues/{number}/history": {
       "get": {
         "tags": [
@@ -327,10 +388,264 @@
           }
         }
       }
+    },
+    "/api/maps": {
+      "get": {
+        "tags": [
+          "maps"
+        ],
+        "summary": "List the products that have a map, in the order of their names.",
+        "operationId": "list_maps",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MapSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maps/{product}": {
+      "get": {
+        "tags": [
+          "maps"
+        ],
+        "summary": "Get the newest map of one product.",
+        "operationId": "get_map",
+        "parameters": [
+          {
+            "name": "product",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProductName"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMap"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Agent": {
+        "type": "object",
+        "description": "What does the work. Every name comes from a profile, so a new provider, model or\nharness changes no code here.",
+        "required": [
+          "role",
+          "harness",
+          "provider",
+          "model",
+          "effort"
+        ],
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Answer": {
+        "type": "object",
+        "required": [
+          "option",
+          "reason",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Answerer"
+          },
+          "option": {
+            "type": "string",
+            "description": "One of the options."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Answerer": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "login",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              },
+              "login": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An agent on this person's own machine.",
+            "required": [
+              "login",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "geo"
+                ]
+              },
+              "login": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "core"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Author": {
         "oneOf": [
           {
@@ -390,6 +705,153 @@
           "unusable"
         ]
       },
+      "ChangeDetails": {
+        "type": "object",
+        "description": "Everything about the change of one issue that a person needs to decide on it.",
+        "required": [
+          "goal",
+          "covers",
+          "planned_map",
+          "proof",
+          "decisions",
+          "runs"
+        ],
+        "properties": {
+          "covers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cover"
+            },
+            "description": "What the issue has to make true."
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Decision"
+            },
+            "description": "Also those about its goal and its runs, from old to new."
+          },
+          "goal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChangeGoal",
+                "description": "None before it is planned, and for work that restores a promise."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_map": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapDifference"
+            },
+            "description": "Empty when the shape of the product should stay the same."
+          },
+          "proof": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChangeProof",
+                "description": "None until the hidden checks passed on the newest commits."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "description": "From old to new."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeGoal": {
+        "type": "object",
+        "description": "The goal that a change serves.",
+        "required": [
+          "number",
+          "outcome",
+          "why"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeProof": {
+        "type": "object",
+        "description": "What passed the hidden checks.",
+        "required": [
+          "code",
+          "map"
+        ],
+        "properties": {
+          "code": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepoCommit"
+            }
+          },
+          "map": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapDifference"
+            },
+            "description": "What the code really changes on the map."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommitHash": {
+        "type": "string",
+        "description": "The full hash of a git commit.",
+        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+      },
+      "Cover": {
+        "type": "object",
+        "description": "A criterion or a promise, in the words that it has now.",
+        "required": [
+          "id",
+          "text",
+          "check",
+          "is_proven"
+        ],
+        "properties": {
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How to see that it is true. None for a promise, which names its test on the map."
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_proven": {
+            "type": "boolean",
+            "description": "Whether the newest commits passed the hidden checks for this meaning."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Covered": {
         "oneOf": [
           {
@@ -443,6 +905,241 @@
         ],
         "description": "One thing that an issue makes true."
       },
+      "Decision": {
+        "type": "object",
+        "description": "A question for one person, or something that an agent decided alone.",
+        "required": [
+          "id",
+          "product",
+          "subject",
+          "version",
+          "question",
+          "options",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`yes` and `no` for everything but a question."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "question": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DecisionState"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/DecisionSubject"
+          },
+          "version": {
+            "type": "string",
+            "description": "Names exactly what the answer covers, such as a commit."
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecisionState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Waits for the person with this login.",
+            "required": [
+              "asked",
+              "kind"
+            ],
+            "properties": {
+              "asked": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "open"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "asked",
+              "answer",
+              "kind"
+            ],
+            "properties": {
+              "answer": {
+                "$ref": "#/components/schemas/Answer"
+              },
+              "asked": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "None when nobody was asked, because an agent or core decided alone."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "answered"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "DecisionSubject": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "goal",
+              "kind"
+            ],
+            "properties": {
+              "goal": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "goal"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue",
+              "kind"
+            ],
+            "properties": {
+              "issue": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "map_change"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue",
+              "kind"
+            ],
+            "properties": {
+              "issue": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "merge"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Lets one run use something that its profile does not allow.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "access"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue",
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "issue": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "question"
+                ]
+              },
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "The run that got nowhere. The answer lets its job try again."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Stops or continues all new work and merges of a product.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pause"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Whether a product merges alone.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "trust"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What the decision is about. Goals and issues are named by their number."
+      },
       "ErrorBody": {
         "type": "object",
         "description": "The body of every error that the API returns.",
@@ -474,6 +1171,7 @@
           "goal_not_found",
           "decision_not_found",
           "run_not_found",
+          "map_not_found",
           "not_allowed",
           "outdated",
           "already_claimed",
@@ -1182,6 +1880,131 @@
         ],
         "description": "One difference between two maps of a product. A person approves the whole list."
       },
+      "MapPart": {
+        "type": "object",
+        "required": [
+          "id",
+          "purpose",
+          "owner",
+          "uses",
+          "calls",
+          "promises"
+        ],
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Links to a part or a system that a person declared, because no code shows them."
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "description": "A login on the code host."
+          },
+          "promises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPromise"
+            }
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Links to a part that the code shows."
+          }
+        },
+        "additionalProperties": false
+      },
+      "MapPromise": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "check"
+        ],
+        "properties": {
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The test that guards it. Without one, the promise is unguarded."
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MapShape": {
+        "type": "object",
+        "required": [
+          "parts",
+          "systems"
+        ],
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPart"
+            }
+          },
+          "systems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSystem"
+            },
+            "description": "What runs outside the code of the product."
+          }
+        },
+        "additionalProperties": false
+      },
+      "MapSummary": {
+        "type": "object",
+        "description": "Says that a product has a map, without its shape.",
+        "required": [
+          "product",
+          "saved_at"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "saved_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MapSystem": {
+        "type": "object",
+        "required": [
+          "id",
+          "purpose"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewIssue": {
         "type": "object",
         "required": [
@@ -1260,6 +2083,108 @@
         },
         "additionalProperties": false
       },
+      "Page_MapSummary": {
+        "type": "object",
+        "description": "One part of a list.",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapSummary"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Place": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pod"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The machine of the person who claimed the issue.",
+            "required": [
+              "login",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "local"
+                ]
+              },
+              "login": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "core"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ProductMap": {
+        "type": "object",
+        "description": "The newest map that was saved for a product.",
+        "required": [
+          "product",
+          "commit",
+          "saved_at",
+          "shape"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash",
+            "description": "The commit that it was read from."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "saved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "shape": {
+            "$ref": "#/components/schemas/MapShape"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProductName": {
         "type": "string",
         "description": "The permanent name of a product: small letters, digits and single hyphens.",
@@ -1267,10 +2192,153 @@
         "minLength": 1,
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
       },
+      "RepoCommit": {
+        "type": "object",
+        "description": "One commit in one repo.",
+        "required": [
+          "repo",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          }
+        },
+        "additionalProperties": false
+      },
       "RepoName": {
         "type": "string",
         "description": "A repo on the code host, as `owner/name`.",
         "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "planner",
+          "checker",
+          "builder",
+          "reviewer"
+        ]
+      },
+      "Run": {
+        "type": "object",
+        "description": "One attempt at one step, done by a pod, a person's own machine or core.",
+        "required": [
+          "id",
+          "product",
+          "issue",
+          "job",
+          "place",
+          "status",
+          "agent",
+          "model_answered",
+          "cost_micro_usd",
+          "summary",
+          "created_at"
+        ],
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Agent",
+                "description": "None for a step without an agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_micro_usd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "In millionths of a US dollar."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issue": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunIssue",
+                "description": "None for a check of the running product that no issue asked for."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "model_answered": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Differs from the model of the agent when the provider answered with another one."
+          },
+          "place": {
+            "$ref": "#/components/schemas/Place"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it did and why it failed. None until it ends, and until the issue is closed\nwhen it could tell something about the hidden checks."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunIssue": {
+        "type": "object",
+        "required": [
+          "number",
+          "attempt"
+        ],
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rises each time the issue goes back.",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "asked",
+          "started",
+          "passed",
+          "failed",
+          "wrong_check",
+          "broken",
+          "stopped"
+        ]
       },
       "Topic": {
         "type": "string",

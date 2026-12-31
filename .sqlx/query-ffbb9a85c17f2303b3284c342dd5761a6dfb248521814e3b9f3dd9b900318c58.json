@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select attempt, owner_id as \"owner: KeyColumn\", goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\",\n            map_owners as \"map_owners: Vec<KeyColumn>\"\n        from issue where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempt",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "attempt"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "goal: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "goal_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "covers: Json<Vec<Covered>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "covers"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "map_change: Json<Vec<MapDifference>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "map_change"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "map_owners: Vec<KeyColumn>",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "map_owners"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "ffbb9a85c17f2303b3284c342dd5761a6dfb248521814e3b9f3dd9b900318c58"
+}
