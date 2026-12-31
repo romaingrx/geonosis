@@ -28,7 +28,7 @@ use crate::{
     work::repo,
 };
 
-static KEY: LazyLock<String> = LazyLock::new(new_key);
+pub(crate) static KEY: LazyLock<String> = LazyLock::new(new_key);
 
 fn new_key() -> String {
     String::from_utf8(openssl(&["genrsa", "2048"], b"").unwrap()).unwrap()

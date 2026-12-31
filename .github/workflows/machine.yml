@@ -1,0 +1,71 @@
+name: Machine
+
+# Sets up a fresh machine with the processor of a Mac, and looks at what runs there.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/machine.yml
+      - Cargo.lock
+      - crates/server/src/main.rs
+      - infra/machine/**
+      - rust-toolchain.toml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing by default. Each job gets only what it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    name: Set up a machine
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Remove what a fresh Ubuntu does not have
+        run: sudo apt-get purge --quiet=2 'docker-*' containerd.io 'postgresql*'
+
+      - name: Refuse to start without the key
+        run: |
+          if output=$(sudo infra/machine/setup.sh dev 2>&1); then exit 1; fi
+          grep --fixed-strings /etc/geonosis/gateway/anthropic <<<"$output"
+          [[ ! -e /etc/geonosis ]]
+          if command -v psql k3s; then exit 1; fi
+
+      - name: Set up the machine
+        run: |
+          echo not-a-key | sudo install -D --mode 600 /dev/stdin /etc/geonosis/gateway/anthropic
+          sudo infra/machine/setup.sh dev
+
+      - name: Save an issue
+        run: |
+          curl --fail --silent --show-error --json '{"product": "poggle", "title": "Fold constants"}' \
+            http://127.0.0.1:4000/api/issues
+
+      - name: Set it up again
+        run: sudo infra/machine/setup.sh dev
+
+      - name: Read the issue
+        run: curl --fail --silent --show-error http://127.0.0.1:4000/api/issues/1 | grep 'Fold constants'
+
+      - name: Test the machine
+        run: sudo infra/machine/test.sh
+
+      - name: Show the logs
+        if: failure()
+        run: |
+          sudo journalctl --no-pager --lines 100 --unit geonosis --unit k3s || true
+          sudo docker logs --tail 50 geonosis-gateway || true
