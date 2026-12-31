@@ -33,6 +33,10 @@ tester.run("max-lines", rule, {
 			name: "a directive above three lines",
 			code: "// oxlint-disable-next-line no-alert -- a\n// b\n// c\n// d\nrun();",
 		},
+		{
+			name: "a type directive below three lines",
+			code: "// a\n// b\n// c\n// @ts-expect-error d\nrun();",
+		},
 	],
 	invalid: [
 		{

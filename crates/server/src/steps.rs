@@ -40,15 +40,10 @@ pub enum StepError {
     Database(#[from] sqlx::Error),
 }
 
-/// Takes the next step of an issue and returns it.
+/// Takes the next step of an issue. An error writes nothing, and the step comes out again.
 ///
-/// The caller does [`Step::Launch`] and [`Step::Remove`] outside, and they come out again
-/// until `sight` shows that they happened.
-///
-/// # Errors
-///
-/// Returns an error when the issue does not exist or the database fails. Then nothing is
-/// written, and the same step comes out again.
+/// The caller does [`Step::Launch`] and [`Step::Remove`] outside. They come out again until
+/// `sight` shows that they happened. Every other step is done when this returns.
 pub async fn take(
     pool: &PgPool,
     product: &Product,

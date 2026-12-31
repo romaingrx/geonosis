@@ -7,7 +7,7 @@ const MESSAGE =
 	"cannot show, and delete the rest. A reason that needs more carries " +
 	"`oxlint-disable-next-line comments/max-lines -- <reason>`.";
 
-const DIRECTIVE = /^\s*(?:oxlint|eslint)-(?:disable|enable)/;
+const DIRECTIVE = /^\s*(?:(?:oxlint|eslint)-(?:disable|enable)|@ts-)/;
 
 function textLines(comment: Comment): number {
 	return comment.value.split("\n").filter((line) => /[^\s*]/.test(line)).length;
