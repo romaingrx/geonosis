@@ -63,7 +63,7 @@ class Pod:
             "GEONOSIS_GATEWAY": "http://gateway:4002",
             "GEONOSIS_GATEWAY_TOKEN_FILE": str(self.gateway_token),
         }
-        return subprocess.Popen(["geo", "work"], cwd=self.folder, env=environment)
+        return subprocess.Popen(["geo", "work"], cwd=self.folder, env=environment, stdout=subprocess.PIPE)
 
 
 @pytest.fixture
@@ -113,17 +113,22 @@ def bash(command: str) -> tuple[str, dict[str, str]]:
 EMPTY_COMMIT = bash("git commit --quiet --allow-empty --message empty")
 
 
-def end(geo: subprocess.Popen[bytes]) -> None:
+def end(geo: subprocess.Popen[bytes]) -> str:
     """Wait, but not for all the retries of Claude Code when something is wrong."""
     try:
-        assert geo.wait(60) == 0
+        log, _ = geo.communicate(timeout=60)
     finally:
         geo.kill()
+    assert geo.returncode == 0
+    return log.decode()
 
 
 def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.asks = [bash("env > environment && git add . && git commit --quiet --message 'Fold constants'")]
-    end(pod.start())
+    provider.asks = [
+        bash("env > environment && git add . && git commit --quiet --message 'Fold constants'"),
+        ("Read", {"file_path": "secret-file"}),
+    ]
+    assert end(pod.start()) == "toolu_1 Bash started\ntoolu_1 completed\ntoolu_0 Read started\ntoolu_0 failed\n"
     commit = git(pod.remote, "rev-parse", f"refs/heads/runs/{RUN}")
     [handed_in] = core.handed_in
     assert handed_in["cost_micro_usd"] > 0
