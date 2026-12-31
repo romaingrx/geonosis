@@ -25,7 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [code, tests]
+        include:
+          - part: code
+            images: infra/machine/gateway infra/machine/gateway/tests
+          - part: tests
+            images: infra/machine/k3s
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -37,6 +41,14 @@ jobs:
           # gitleaks reads every commit.
           fetch-depth: 0
           persist-credentials: false
+
+      # In the background, while the next steps restore the caches. The checks wait for what is missing.
+      - name: Start to download the images
+        env:
+          FOLDERS: ${{ matrix.images }}
+        run: |
+          for folder in $FOLDERS; do docker build --quiet "$folder" &>/dev/null & done
+          scripts/with-postgres.sh true &>/dev/null &
 
       - name: Cache the tools and the build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
