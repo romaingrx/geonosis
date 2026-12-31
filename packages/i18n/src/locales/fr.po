@@ -1030,6 +1030,10 @@ msgstr "Non prouvé"
 msgid "Not saved"
 msgstr "Non enregistré"
 
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Not sent"
+msgstr "Pas envoyé"
+
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Not started"
 msgstr "Pas commencé"
@@ -1312,6 +1316,10 @@ msgstr "Dire non"
 #: ../../apps/web/src/features/issues/change/open-decision.tsx
 msgid "Say no to this goal?"
 msgstr "Dire non à cet objectif ?"
+
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Say why"
+msgstr "Dites pourquoi"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx

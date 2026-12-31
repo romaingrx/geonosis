@@ -171,12 +171,14 @@ describe("an answer on the page of an issue", () => {
 		show({ decisions: [MERGE, other] });
 		openApp("/issues/7");
 		const first = await findForm(MERGE.question);
-		const second = await findForm(other.question);
 		record(() => HttpResponse.error());
 		await userEvent.type(first.getByRole("textbox"), "It works");
 		await userEvent.click(first.getByRole("button", { name: "Yes" }));
 		await first.findByText(/It may still have saved this/);
 		record(() => new HttpResponse(null, { status: 204 }));
+		await userEvent.click(option(`${other.question} Waits for ada`));
+		expect(option(`${MERGE.question} Not sent`)).toBeVisible();
+		const second = await findForm(other.question);
 		await userEvent.type(second.getByRole("textbox"), "Good");
 		await userEvent.click(second.getByRole("button", { name: "Yes" }));
 		await waitFor(() =>
@@ -186,6 +188,7 @@ describe("an answer on the page of an issue", () => {
 			),
 		);
 		expect(second.getByRole("textbox")).toHaveAttribute("readonly");
+		await userEvent.click(option(`${MERGE.question} Not sent`));
 		expect(first.getByText(/It may still have saved this/)).toBeVisible();
 	});
 
@@ -249,6 +252,37 @@ describe("a question on the page of an issue", () => {
 		expect(
 			await screen.findByRole("form", { name: MERGE.question }),
 		).toBeVisible();
+	});
+
+	it("folds while another one is open, and opens when that one is answered", async () => {
+		const other = { ...GOAL, question: "Do you want this map?" };
+		show({ decisions: [MERGE, other] });
+		openApp("/issues/7");
+		await screen.findByRole("form", { name: MERGE.question });
+		expect(screen.queryByRole("form", { name: other.question })).toBeNull();
+		record(() => {
+			show({ decisions: [answered(MERGE, "It works"), other] });
+			return new HttpResponse(null, { status: 204 });
+		});
+		await userEvent.type(reason(), "It works");
+		await userEvent.click(option("Yes"));
+		expect(
+			await screen.findByRole("form", { name: other.question }),
+		).toBeVisible();
+	});
+
+	it("stays open while a new one arrives before it", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		await openQuestion(MERGE);
+		await user.type(reason(), "It wo");
+		show({
+			decisions: [{ ...GOAL, question: "Do you want this map?" }, MERGE],
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await screen.findByRole("button", { name: /Do you want this map/ });
+		await user.keyboard("rks");
+		expect(reason()).toHaveValue("It works");
 	});
 
 	it("that changes keeps what was typed for the one before", async () => {
