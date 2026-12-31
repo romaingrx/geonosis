@@ -6,29 +6,25 @@ import {
 } from "@geonosis/logic/issues";
 import { Button } from "@geonosis/ui/button";
 import { useConfirm } from "@geonosis/ui/components/confirm-dialog";
+import { Heading } from "@geonosis/ui/components/heading";
 import { StatusDot } from "@geonosis/ui/components/status";
+import { Text } from "@geonosis/ui/components/text";
 import { ErrorText, Form, TextareaField, useZodForm } from "@geonosis/ui/forms";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FactRow } from "../../../components/fact-list";
 import { saveErrorText } from "../../../components/save-error-text";
 import { useOptionLabel } from "./use-option-label";
 
 interface OpenDecisionProps {
 	client: Client;
-	/** The number of the issue that the question is about. */
 	issue: number;
 	decision: Decision;
-	/** Who has to answer. */
 	asked: string;
-	/** Only the first question has the main button of the page. */
 	isMain: boolean;
-	/** The reason that was typed before, and that nobody has saved. */
 	draft: string | null;
 	onDraft: (reason: string | null) => void;
 }
 
-/** A question with a button for each of its options. */
 export function OpenDecision({
 	client,
 	issue,
@@ -63,16 +59,21 @@ export function OpenDecision({
 			}
 		});
 	return (
-		<FactRow
-			mark={<StatusDot tone="accent" decorative />}
-			meta={<Trans>Waits for {asked}</Trans>}
-		>
-			<strong>{question}</strong>
+		<section className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+			<header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<Heading size="section" className="flex items-center gap-2">
+					<StatusDot tone="accent" decorative />
+					{question}
+				</Heading>
+				<Text as="span" size="caption" tone="muted">
+					<Trans>Waits for {asked}</Trans>
+				</Text>
+			</header>
 			<Form {...form}>
 				<form
 					noValidate
 					aria-label={question}
-					className="mt-3 flex max-w-2xl flex-col gap-3"
+					className="flex flex-col gap-3"
 					onChange={() => onDraft(form.getValues("reason"))}
 				>
 					<TextareaField<{ reason: string | null }>
@@ -99,6 +100,6 @@ export function OpenDecision({
 					</div>
 				</form>
 			</Form>
-		</FactRow>
+		</section>
 	);
 }

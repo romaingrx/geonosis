@@ -30,7 +30,6 @@ async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
     }
 }
 
-/// A website can point its own name at this machine.
 #[sqlx::test]
 async fn people_are_served_only_at_localhost_or_an_ip_address(pool: PgPool) {
     let app = server::people_app(pool.clone(), ada(&pool).await);

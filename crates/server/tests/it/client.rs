@@ -81,7 +81,6 @@ pub(crate) async fn get_as<T: DeserializeOwned>(
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
-/// Sends an answer, and gives the error when it was refused.
 pub(crate) async fn answer(
     pool: &PgPool,
     decision: Uuid,

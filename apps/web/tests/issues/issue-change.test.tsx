@@ -118,11 +118,13 @@ describe("the change on the page of an issue", () => {
 			"It shows a dateOpen itProven",
 			"It shows a delayNot proven",
 		]);
-		const [open, answered] = rows("Decisions");
-		expect(open).toHaveTextContent(
-			/^Do you want to merge this\?.*Waits for ada$/,
-		);
-		expect(answered).toHaveTextContent("Yes: Good");
+		expect(
+			screen.getByRole("heading", { name: "Do you want to merge this?" }),
+		).toBeVisible();
+		expect(screen.getByText("Waits for ada")).toBeVisible();
+		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
+			expect.stringContaining("Yes: Good"),
+		]);
 		expect(screen.getByText("1 of 2")).toBeVisible();
 		expect(screen.getByText("$0.41")).toBeVisible();
 		await expectNoAxeViolations(container);
@@ -207,7 +209,7 @@ describe("the change on the page of an issue", () => {
 
 	it("says that nothing is planned yet", async () => {
 		await openChange(NO_CHANGE);
-		expect(screen.getAllByText("None")).toHaveLength(3);
+		expect(screen.getAllByText("None")).toHaveLength(2);
 	});
 
 	it("keeps the rest of the page when the change fails", async () => {

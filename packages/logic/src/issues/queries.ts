@@ -42,7 +42,6 @@ export function issueQueryOptions(client: Client, number: number) {
 	});
 }
 
-/** How often the page looks for a new question. */
 const CHANGE_INTERVAL_MS = 5000;
 
 /** What a person needs to decide on the change of the issue. */

@@ -26,8 +26,7 @@ export interface AnswerToDecision {
 	answer: NewAnswer;
 }
 
-/** Answers a question about the issue. Also a failed answer loads the issue again,
- *  because it can mean that the question changed or that the answer was saved. */
+/** A failed answer reloads too: the question may have changed, or the answer was saved. */
 export function answerDecisionMutation(
 	client: Client,
 	queryClient: QueryClient,

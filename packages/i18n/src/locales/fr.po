@@ -478,7 +478,7 @@ msgctxt "date field pattern"
 msgid "dd"
 msgstr "jj"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/answered-decisions.tsx
 msgid "Decisions"
 msgstr "Décisions"
 
@@ -571,6 +571,10 @@ msgstr "Saisissez une valeur valide."
 msgid "Enter a whole number."
 msgstr "Saisissez un nombre entier."
 
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Evidence"
+msgstr "Preuves"
+
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
 msgstr "valeur exacte"
@@ -632,7 +636,6 @@ msgstr "Général"
 msgid "Go to"
 msgstr "Aller à"
 
-#: ../../apps/web/src/features/issues/change/issue-change.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Goal"
@@ -1388,9 +1391,17 @@ msgstr "Tout afficher"
 msgid "Show all in {label}"
 msgstr "Tout afficher dans {label}"
 
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Show earlier history"
+msgstr "Afficher l’historique antérieur"
+
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "Show fewer fields"
 msgstr "Afficher moins de champs"
+
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Show only the newest"
+msgstr "Afficher seulement le plus récent"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Show the map"
@@ -1592,7 +1603,6 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
@@ -1630,7 +1640,6 @@ msgstr "Ce que les autres appelleront ou verront, comme une commande ou une rout
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"
 
-#: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Why"
 msgstr "Pourquoi"

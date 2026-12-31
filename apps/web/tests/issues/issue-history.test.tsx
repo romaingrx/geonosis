@@ -295,6 +295,27 @@ describe("the history of an issue", () => {
 		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
 	});
 
+	it("starts with the newest five, and shows the rest when asked", async () => {
+		server.use(
+			handleGetIssueHistory({
+				body: {
+					items: Array.from({ length: 6 }, () =>
+						event({ kind: "reassigned", from: "bob", to: "ada" }),
+					),
+					next: "6",
+				},
+			}),
+		);
+		await openHistory();
+		expect(await findLines()).toHaveLength(5);
+		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show earlier history" }),
+		);
+		expect(await findLines()).toHaveLength(6);
+		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
+	});
+
 	it("fails without the rest of the page, and loads again", async () => {
 		server.use(failure());
 		await openHistory();

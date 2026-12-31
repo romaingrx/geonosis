@@ -4,7 +4,6 @@ import { ProseValue } from "@geonosis/ui/value";
 import { Trans } from "@lingui/react/macro";
 import type { Draft } from "./use-drafts";
 
-/** What a person typed for a question that does not wait any more. */
 export function UnsentDraft({ draft: { question, reason } }: { draft: Draft }) {
 	return (
 		<div className="flex flex-col gap-1">

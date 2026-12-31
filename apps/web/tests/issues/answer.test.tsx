@@ -52,7 +52,6 @@ const answered = (decision: Decision, reason: string): Decision => ({
 	},
 });
 
-/** What the server says about the change from now on. */
 const show = (change: Partial<ChangeDetails>) =>
 	server.use(handleGetIssueChange({ body: { ...NO_CHANGE, ...change } }));
 
@@ -69,7 +68,6 @@ const option = (name: string) => screen.getByRole("button", { name });
 const findForm = async (name: string) =>
 	within(await screen.findByRole("form", { name }));
 
-/** Records what the page sends, and answers with `respond`. */
 function record(respond: () => Response) {
 	const sent: unknown[] = [];
 	server.use(
@@ -236,6 +234,7 @@ describe("a question on the page of an issue", () => {
 		});
 		expect(within(criteria).getAllByRole("listitem")).toHaveLength(3);
 		expect(criteria).toHaveTextContent("It is fast");
+		expect(screen.getAllByText("It folds sums")).toHaveLength(1);
 		expect(screen.getByText("poggle build --fold")).toBeVisible();
 	});
 
@@ -243,7 +242,7 @@ describe("a question on the page of an issue", () => {
 		startFakeClock();
 		show({});
 		openApp("/issues/7");
-		await screen.findByRole("heading", { name: "Decisions" });
+		await screen.findByRole("heading", { name: "What must be true" });
 		expect(screen.queryByRole("form")).toBeNull();
 		show({ decisions: [MERGE] });
 		await vi.advanceTimersByTimeAsync(5000);

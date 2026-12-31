@@ -2,13 +2,12 @@ import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
-import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
-import { useLingui } from "@lingui/react/macro";
 import { GoalWords } from "../../goals/goal-words";
+import { AnsweredDecisions } from "./answered-decisions";
 import { CoverList } from "./cover-list";
-import { DecisionList } from "./decision-list";
 import { MapChange } from "./map-change";
+import { OpenDecisions } from "./open-decisions";
 import { RunList } from "./run-list";
 
 interface IssueChangeProps {
@@ -17,54 +16,44 @@ interface IssueChangeProps {
 	change: ChangeDetails;
 }
 
-/** The sections of the change, in the order in which a person decides on it. */
 export function IssueChange({ client, issue, change }: IssueChangeProps) {
+	const { goal, decisions } = change;
+	const isGoalAsked = decisions.some(
+		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
+	);
 	return (
 		<>
-			{change.goal ? (
-				<GoalOfChange goal={change.goal} decisions={change.decisions} />
-			) : null}
-			<DecisionList
+			<OpenDecisions
 				client={client}
 				issue={issue.number}
-				decisions={change.decisions}
+				decisions={decisions}
 			/>
+			<div className="flex flex-col gap-5 empty:hidden">
+				{goal ? (
+					<div className="flex flex-col gap-1.5">
+						<Text as="p" size="title" weight="medium">
+							{goal.text.outcome}
+						</Text>
+						{isGoalAsked ? (
+							<GoalWords text={goal.text} />
+						) : (
+							<ProseValue
+								text={goal.text.why}
+								className={textVariants({ tone: "muted", leading: "prose" })}
+							/>
+						)}
+					</div>
+				) : null}
+				<AnsweredDecisions decisions={decisions} />
+			</div>
+			{goal && isGoalAsked ? null : <CoverList covers={change.covers} />}
 			<MapChange
 				client={client}
 				product={issue.product}
 				planned={change.planned_map}
 				proof={change.proof}
 			/>
-			<CoverList covers={change.covers} />
 			<RunList runs={change.runs} />
-		</>
-	);
-}
-
-/** All its words while somebody is asked for a yes to them. */
-function GoalOfChange({
-	goal,
-	decisions,
-}: {
-	goal: NonNullable<ChangeDetails["goal"]>;
-	decisions: ChangeDetails["decisions"];
-}) {
-	const { t } = useLingui();
-	const isAsked = decisions.some(
-		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
-	);
-	return (
-		<>
-			<Section title={t`Goal`} className="gap-1">
-				<Text as="p">{goal.text.outcome}</Text>
-				{isAsked ? null : (
-					<ProseValue
-						text={goal.text.why}
-						className={textVariants({ tone: "muted", leading: "prose" })}
-					/>
-				)}
-			</Section>
-			{isAsked ? <GoalWords text={goal.text} /> : null}
 		</>
 	);
 }

@@ -1,19 +1,19 @@
 import type { Client } from "@geonosis/api/client";
 import { toDisplayableError } from "@geonosis/logic/errors";
-import {
-	type IssueEvent,
-	issueHistoryQueryOptions,
-} from "@geonosis/logic/issues";
+import { issueHistoryQueryOptions } from "@geonosis/logic/issues";
 import { LoadMoreButton } from "@geonosis/ui/components/load-more";
+import { ShowMoreButton, useShowMore } from "@geonosis/ui/components/show-more";
 import { Timeline } from "@geonosis/ui/components/timeline";
 import { TimelineSkeleton } from "@geonosis/ui/patterns/loading";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { historyItems } from "./history-items";
+import { type HistoryItem, historyItems } from "./history-items";
 import { HistoryLine } from "./history-line";
 import { RunLine } from "./run-line";
+
+const SHOWN_AT_FIRST = 5;
 
 interface IssueHistoryProps {
 	client: Client;
@@ -26,12 +26,21 @@ export function IssueHistory({ client, number }: IssueHistoryProps) {
 	const query = useInfiniteQuery(issueHistoryQueryOptions(client, number));
 	const { data, error, isFetchingNextPage, refetch, fetchNextPage } = query;
 	const failure = isFetchingNextPage ? null : error;
+	const { shown, hidden, expanded, toggle } = useShowMore(
+		historyItems(data?.pages.flatMap((page) => page.items) ?? []),
+		SHOWN_AT_FIRST,
+	);
 	return (
 		<Section title={t`History`} aria-busy={query.isPending}>
 			{data ? (
-				<HistoryTimeline events={data.pages.flatMap((page) => page.items)} />
+				<HistoryTimeline items={shown} />
 			) : failure ? null : (
 				<TimelineSkeleton />
+			)}
+			{hidden === 0 ? null : (
+				<ShowMoreButton expanded={expanded} onToggle={toggle}>
+					{expanded ? t`Show only the newest` : t`Show earlier history`}
+				</ShowMoreButton>
 			)}
 			{failure ? (
 				<QueryError
@@ -42,7 +51,7 @@ export function IssueHistory({ client, number }: IssueHistoryProps) {
 				/>
 			) : (
 				<LoadMoreButton
-					hasMore={query.hasNextPage}
+					hasMore={query.hasNextPage && (expanded || hidden === 0)}
 					loading={isFetchingNextPage}
 					onLoadMore={() => void fetchNextPage()}
 				/>
@@ -51,11 +60,11 @@ export function IssueHistory({ client, number }: IssueHistoryProps) {
 	);
 }
 
-function HistoryTimeline({ events }: { events: ReadonlyArray<IssueEvent> }) {
+function HistoryTimeline({ items }: { items: ReadonlyArray<HistoryItem> }) {
 	const { t } = useLingui();
 	return (
 		<Timeline aria-label={t`History`}>
-			{historyItems(events).map((item) =>
+			{items.map((item) =>
 				item.kind === "run" ? (
 					<RunLine
 						key={item.event.id}
