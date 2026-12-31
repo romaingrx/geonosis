@@ -37,4 +37,5 @@ mod saved_maps;
 mod settings;
 mod steps;
 mod tokens;
+mod trial;
 mod work;

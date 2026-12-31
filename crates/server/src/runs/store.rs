@@ -286,28 +286,38 @@ pub(super) async fn written(
     }
 }
 
-/// The report of the last trial with its checks, if they were too weak.
+pub(super) struct WeakTrial {
+    pub(super) checks: CommitHash,
+    pub(super) report: RunResult,
+    pub(super) summary: String,
+}
+
+/// The last trial, if its checks were too weak.
 pub(super) async fn weak_checks(
     db: impl PgExecutor<'_>,
     issue: IssueId,
-) -> sqlx::Result<Option<(CommitHash, RunResult)>> {
+) -> sqlx::Result<Option<WeakTrial>> {
     let last = sqlx::query!(
         r#"select input ->> 'checks' as "checks!", outcome = 'failed' as "is_weak!",
-            report as "report: Json<RunResult>"
+            report as "report: Json<RunResult>", summary
         from run where issue_id = $1 and job = 'try_checks' and status = 'ended'
         order by ended_at desc, id desc limit 1"#,
         issue.uuid(),
     )
     .fetch_optional(db)
     .await?;
-    let Some((checks, report)) = last
+    let Some((checks, report, summary)) = last
         .filter(|last| last.is_weak)
-        .and_then(|last| Some((last.checks, last.report?.0)))
+        .and_then(|last| Some((last.checks, last.report?.0, last.summary?)))
     else {
         return Ok(None);
     };
-    let commit = CommitHash::parse(&checks).map_err(|error| sqlx::Error::Decode(error.into()))?;
-    Ok(Some((commit, report)))
+    let checks = CommitHash::parse(&checks).map_err(|error| sqlx::Error::Decode(error.into()))?;
+    Ok(Some(WeakTrial {
+        checks,
+        report,
+        summary,
+    }))
 }
 
 /// Whether an earlier run of this attempt wrote these checks. Then they were tried for what

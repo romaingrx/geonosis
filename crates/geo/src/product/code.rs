@@ -44,7 +44,11 @@ impl Code {
         fs::write(&file, bundle)?;
         git(path, &["fetch", "--quiet", ".git/sent.bundle", SENT]).await?;
         fs::remove_file(&file)?;
-        git(path, &["checkout", "--quiet", "--detach", &commit.0]).await?;
+        // A commit can hold a name that no disk takes.
+        match git(path, &["checkout", "--quiet", "--detach", &commit.0]).await {
+            Err(GitError::Failed { message, .. }) => return Err(CodeError::NotBuilt(message)),
+            done => done?,
+        };
 
         // Open from the start, because the build can put something else at its place.
         let log = File::options()

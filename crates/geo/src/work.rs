@@ -55,6 +55,10 @@ pub enum WorkError {
     Checks,
     #[error("cannot start a hidden check")]
     Bench(#[source] io::Error),
+    #[error("main does not build: {0}")]
+    Main(String),
+    #[error("the pod of the product did not answer a check")]
+    NoProduct,
     #[error("cannot compare the maps: {0}")]
     NoMap(String),
     #[error(transparent)]

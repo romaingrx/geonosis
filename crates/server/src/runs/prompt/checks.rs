@@ -20,9 +20,13 @@ pub(in crate::runs) struct ChecksBrief<'a> {
 }
 
 /// What the last trial found.
-pub(in crate::runs) struct Weak {
-    pub(in crate::runs) weaknesses: Vec<Weakness>,
-    pub(in crate::runs) checks: Vec<TriedCheck>,
+pub(in crate::runs) enum Weak {
+    /// They could not be tried, for example because the stub does not build.
+    Untried { reason: String },
+    Tried {
+        weaknesses: Vec<Weakness>,
+        checks: Vec<TriedCheck>,
+    },
 }
 
 const RULES: &str = "\
@@ -70,9 +74,12 @@ impl ChecksBrief<'_> {
     }
 
     fn weak(&self) -> String {
-        self.weak.as_ref().map_or_default(|weak| {
-            let lines = weak.weaknesses.iter().map(|weakness| weak.line(weakness));
-            lines.collect::<Vec<_>>().join("\n")
+        self.weak.as_ref().map_or_default(|weak| match weak {
+            Weak::Untried { reason } => Quoted(reason).to_string(),
+            Weak::Tried { weaknesses, checks } => {
+                let lines = weaknesses.iter().map(|weakness| line(weakness, checks));
+                lines.collect::<Vec<_>>().join("\n")
+            }
         })
     }
 
@@ -85,33 +92,31 @@ impl ChecksBrief<'_> {
     }
 }
 
-impl Weak {
-    fn line(&self, weakness: &Weakness) -> String {
-        match weakness {
-            Weakness::Unproven(Covered::Criterion { id, .. } | Covered::Promise { id, .. }) => {
-                format!("- No check proves `{id}`.")
-            }
-            Weakness::PassesWithoutFeature(name)
-            | Weakness::PassesWithStub(name)
-            | Weakness::GuardFails(name)
-            | Weakness::Broken(name) => self.verdicts(name),
-            Weakness::MissedMistake(name) => {
-                format!("- No check failed with the mistake `{name}` in the product.")
-            }
+fn line(weakness: &Weakness, checks: &[TriedCheck]) -> String {
+    match weakness {
+        Weakness::Unproven(Covered::Criterion { id, .. } | Covered::Promise { id, .. }) => {
+            format!("- No check proves `{id}`.")
+        }
+        Weakness::PassesWithoutFeature(name)
+        | Weakness::PassesWithStub(name)
+        | Weakness::GuardFails(name)
+        | Weakness::Broken(name) => verdicts(name, checks),
+        Weakness::MissedMistake(name) => {
+            format!("- No check failed with the mistake `{name}` in the product.")
         }
     }
+}
 
-    fn verdicts(&self, name: &str) -> String {
-        let check = self.checks.iter().find(|check| check.name == name);
-        check.map_or_default(|check| {
-            let kind = match check.kind {
-                CheckKind::New => "new",
-                CheckKind::Guard => "guard",
-            };
-            let (on_main, on_stub) = (word(check.on_main), word(check.on_stub));
-            format!("- `{name}`, kind `{kind}`: {on_main} on the product, {on_stub} with the stub.")
-        })
-    }
+fn verdicts(name: &str, checks: &[TriedCheck]) -> String {
+    let check = checks.iter().find(|check| check.name == name);
+    check.map_or_default(|check| {
+        let kind = match check.kind {
+            CheckKind::New => "new",
+            CheckKind::Guard => "guard",
+        };
+        let (on_main, on_stub) = (word(check.on_main), word(check.on_stub));
+        format!("- `{name}`, kind `{kind}`: {on_main} on the product, {on_stub} with the stub.")
+    })
 }
 
 const fn word(verdict: Verdict) -> &'static str {

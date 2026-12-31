@@ -57,6 +57,7 @@ pub(crate) struct Work {
     pub(crate) next_commit: u8,
     /// The change and its checks, for a test that needs them as real commits.
     pub(crate) real: Option<Real>,
+    pub(crate) written: Vec<(&'static str, CheckKind)>,
 }
 
 #[derive(Clone)]
@@ -201,6 +202,7 @@ impl Work {
             last: None,
             next_commit: 100,
             real: None,
+            written: vec![("folds", CheckKind::New)],
         };
         work.issue = work.another_issue().await;
         work
@@ -446,11 +448,15 @@ impl Work {
             Job::Plan => planned(),
             Job::WriteChecks { .. } => RunResult::ChecksWritten {
                 commit: WireCommit(self.checks().as_str().to_owned()),
-                checks: vec![WrittenCheck {
-                    name: name(),
-                    proves: covers(),
-                    kind: CheckKind::New,
-                }],
+                checks: self
+                    .written
+                    .iter()
+                    .map(|(check, kind)| WrittenCheck {
+                        name: (*check).to_owned(),
+                        proves: covers(),
+                        kind: *kind,
+                    })
+                    .collect(),
             },
             Job::TryChecks { .. } => RunResult::Tried {
                 checks: vec![TriedCheck {

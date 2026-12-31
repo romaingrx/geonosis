@@ -22,13 +22,11 @@ impl Job {
     #[must_use]
     pub const fn start(&self) -> Start<'_> {
         match self {
-            Self::Plan => Start::Main,
+            Self::Plan | Self::TryChecks { .. } => Start::Main,
             Self::Build { base } => Start::At(base),
             Self::WriteChecks { .. } => Start::MainAndChecks,
             Self::Check { change, .. } | Self::Review { change } => Start::BaseOf(change),
-            Self::TryChecks { .. } | Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => {
-                Start::Nothing
-            }
+            Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => Start::Nothing,
         }
     }
 
@@ -36,10 +34,9 @@ impl Job {
     #[must_use]
     pub const fn checks(&self) -> Option<&CommitHash> {
         match self {
-            Self::Check { checks, .. } => Some(checks),
+            Self::TryChecks { checks } | Self::Check { checks, .. } => Some(checks),
             Self::Plan
             | Self::WriteChecks { .. }
-            | Self::TryChecks { .. }
             | Self::Build { .. }
             | Self::Review { .. }
             | Self::Combine { .. }

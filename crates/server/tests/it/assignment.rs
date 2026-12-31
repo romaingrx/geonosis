@@ -873,9 +873,7 @@ async fn a_run_whose_person_lost_the_product_finds_nothing(pool: PgPool) {
 #[sqlx::test]
 async fn core_has_no_work_for_other_jobs_until_now(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let run = work
-        .until_running(|job| matches!(job, Job::TryChecks { .. }))
-        .await;
+    let run = work.until_running(|job| *job == Job::LiveCheck).await;
     assert_eq!(
         work.refused(run, ask()).await,
         (StatusCode::FORBIDDEN, ErrorCode::NotAllowed)
@@ -1045,6 +1043,18 @@ async fn only_the_next_author_reads_why_a_person_called_the_checks_wrong(pool: P
     let build = work.until_running(is_build).await;
     let whole = serde_json::to_string(&work.assignment(build).await).unwrap();
     assert!(!whole.contains("SECRET"), "{whole}");
+}
+
+#[sqlx::test]
+async fn the_next_author_reads_why_nobody_could_try_the_checks(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let trial = work.until_running(is_trying).await;
+    let failed = saying(RunResult::Failed, "The stub does not build.");
+    work.give(trial, &failed).await;
+    let next = work.until_running(is_writing).await;
+    let prompt = work.prompt(next).await;
+    let why = "\n# Why the last checks were too weak\n\n> The stub does not build.\n";
+    assert!(prompt.contains(why), "{prompt}");
 }
 
 #[sqlx::test]
