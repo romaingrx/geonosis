@@ -39,6 +39,23 @@ export type Answerer = {
     kind: 'core';
 };
 
+/**
+ * What `geo` gets when it asks for the work of its run.
+ */
+export type Assignment = {
+    /**
+     * The code to start from.
+     */
+    code: Array<RepoCommit>;
+    /**
+     * After this moment the run can hand in nothing.
+     */
+    expires_at: string;
+    job: Job;
+    run: string;
+    work: Work;
+};
+
 export type Author = {
     kind: 'person';
     name: string;
@@ -108,6 +125,15 @@ export type ChangeProof = {
      * What the code really changes on the map.
      */
     map: Array<MapDifference>;
+};
+
+export const CheckKind = { NEW: 'new', GUARD: 'guard' } as const;
+
+export type CheckKind = typeof CheckKind[keyof typeof CheckKind];
+
+export type CheckResult = {
+    name: string;
+    verdict: Verdict;
 };
 
 /**
@@ -261,6 +287,16 @@ export const ErrorCode = {
  */
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 
+export type Fate = {
+    check: string;
+    kind: 'caught_by';
+} | {
+    kind: 'accepted';
+    reason: string;
+} | {
+    kind: 'missed';
+};
+
 export type Goal = {
     /**
      * Counts the edits, also the small ones. What a person approves is [`version`].
@@ -287,6 +323,19 @@ export type GoalText = {
     interface: string;
     outcome: string;
     why: string;
+};
+
+/**
+ * What `geo` sends at the end of a run. Sending it again changes nothing.
+ */
+export type HandIn = {
+    cost_micro_usd?: number | null;
+    model_answered?: string | null;
+    result: RunResult;
+    /**
+     * What it did and why it failed, for the person and for the next run.
+     */
+    summary: string;
 };
 
 /**
@@ -620,6 +669,14 @@ export type Place = {
 };
 
 /**
+ * A mistake that was put into the product on purpose.
+ */
+export type PlantedMistake = {
+    fate: Fate;
+    name: string;
+};
+
+/**
  * The newest map that was saved for a product.
  */
 export type ProductMap = {
@@ -694,6 +751,54 @@ export type RunIssue = {
     number: number;
 };
 
+export type RunResult = {
+    kind: 'passed';
+} | {
+    /**
+     * The numbers of the issues that have to be closed first.
+     */
+    blocked_by: Array<number>;
+    covers: Array<Covered>;
+    /**
+     * The number of its goal. It stays the same when the issue has one already. None for
+     * work that restores a promise.
+     */
+    goal?: number | null;
+    kind: 'planned';
+    /**
+     * Empty when the shape of the product stays the same.
+     */
+    map_change: Array<MapDifference>;
+    /**
+     * The repos to change, in the order in which they land.
+     */
+    repos: Array<RepoName>;
+} | {
+    code: Array<RepoCommit>;
+    kind: 'built';
+} | {
+    checks: Array<WrittenCheck>;
+    commit: CommitHash;
+    kind: 'checks_written';
+} | {
+    checks: Array<TriedCheck>;
+    kind: 'tried';
+    mistakes: Array<PlantedMistake>;
+} | {
+    kind: 'checked';
+    /**
+     * The difference between the map in the code and the one of its base.
+     */
+    map: Array<MapDifference>;
+    results: Array<CheckResult>;
+} | {
+    kind: 'failed';
+} | {
+    kind: 'wrong_check';
+} | {
+    kind: 'refused';
+};
+
 export const RunStatus = {
     ASKED: 'asked',
     STARTED: 'started',
@@ -723,6 +828,50 @@ export const Topic = {
  * The kind of a [`DecisionSubject`].
  */
 export type Topic = typeof Topic[keyof typeof Topic];
+
+export type TriedCheck = {
+    name: string;
+    /**
+     * On main, where the feature is missing.
+     */
+    on_main: Verdict;
+    /**
+     * On a feature that is there but does nothing useful.
+     */
+    on_stub: Verdict;
+};
+
+export const Verdict = {
+    PASSED: 'passed',
+    FAILED: 'failed',
+    BROKEN: 'broken'
+} as const;
+
+export type Verdict = typeof Verdict[keyof typeof Verdict];
+
+export type Work = {
+    agent: Agent;
+    kind: 'prompt';
+    prompt: string;
+} | {
+    /**
+     * Where the product answers.
+     */
+    address: string;
+    /**
+     * What the change was built on, to compare the maps.
+     */
+    base: Array<RepoCommit>;
+    checks: RepoCommit;
+    kind: 'check';
+    seed: number;
+};
+
+export type WrittenCheck = {
+    kind: CheckKind;
+    name: string;
+    proves: Array<Covered>;
+};
 
 export type AllowModelCallData = {
     body?: never;
@@ -1033,3 +1182,66 @@ export type GetMapResponses = {
 };
 
 export type GetMapResponse = GetMapResponses[keyof GetMapResponses];
+
+export type GetAssignmentData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/run';
+};
+
+export type GetAssignmentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetAssignmentError = GetAssignmentErrors[keyof GetAssignmentErrors];
+
+export type GetAssignmentResponses = {
+    200: Assignment;
+};
+
+export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
+
+export type HandInData = {
+    body: HandIn;
+    path?: never;
+    query?: never;
+    url: '/api/run/result';
+};
+
+export type HandInErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type HandInError = HandInErrors[keyof HandInErrors];
+
+export type HandInResponses = {
+    /**
+     * It is saved
+     */
+    204: void;
+};
+
+export type HandInResponse = HandInResponses[keyof HandInResponses];

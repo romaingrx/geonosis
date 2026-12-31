@@ -68,6 +68,10 @@ fn a_result_without_true_details_is_refused() {
         model_answered: Some(String::new()),
         ..whole.clone()
     };
+    let cut = HandIn {
+        summary: "Done\0".to_owned(),
+        ..whole.clone()
+    };
     let paid = HandIn {
         cost_micro_usd: Some(-1),
         ..whole
@@ -76,6 +80,7 @@ fn a_result_without_true_details_is_refused() {
         (silent, InvalidHandIn::NoSummary),
         (nameless, InvalidHandIn::NoModel),
         (paid, InvalidHandIn::NegativeCost),
+        (cut, InvalidHandIn::Nul),
     ] {
         assert_eq!(HandedIn::parse(details), Err(error));
     }

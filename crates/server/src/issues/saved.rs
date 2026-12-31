@@ -8,7 +8,7 @@ use api::{
 };
 use kernel::{
     approvals::{Answered, Owners, Version},
-    ids::{GoalId, IssueId, PersonId},
+    ids::{IssueId, PersonId},
     issues::{self, OwnerAccess},
     products::ProductName,
     repos::Repo,
@@ -30,7 +30,7 @@ pub(crate) struct Saved {
     pub(crate) id: IssueId,
     pub(crate) number: IssueNumber,
     pub(crate) product: ProductName,
-    pub(crate) goal: Option<GoalId>,
+    pub(crate) goal: Option<Goal>,
     pub(crate) issue: issues::Issue,
 }
 
@@ -84,7 +84,7 @@ pub(crate) async fn lock(
         id,
         number,
         product: product.name.clone(),
-        goal: goal.map(|goal| goal.id),
+        goal,
         issue,
     }))
 }

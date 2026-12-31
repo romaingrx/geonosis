@@ -37,6 +37,15 @@ impl Caller {
             Self::Run(_) => None,
         }
     }
+
+    /// The run that asks for itself.
+    #[must_use]
+    pub const fn run(self) -> Option<RunId> {
+        match self {
+            Self::Run(run) => Some(run),
+            Self::Web(_) | Self::Geo(_) => None,
+        }
+    }
 }
 
 impl AppId {

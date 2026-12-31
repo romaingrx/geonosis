@@ -19,6 +19,7 @@ use server::{
     kubernetes::KubernetesTokens,
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
+    products::Products,
     saved_maps::{self, SaveError},
 };
 use thiserror::Error;
@@ -169,6 +170,8 @@ async fn for_pods() -> Result<Option<ForPods>, CommandError> {
     Ok(Some(ForPods {
         listener,
         tokens: Arc::new(KubernetesTokens::new(client)),
+        // Core cannot read the settings of a product from git yet.
+        products: Products::default(),
     }))
 }
 

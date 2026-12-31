@@ -87,7 +87,7 @@ impl<'a> NewQuestion<'a> {
         let (about, text) = match unapproved.approval {
             // One yes to a goal serves all of its issues.
             Approval::Goal => (
-                About::Goal(saved.goal.ok_or(sqlx::Error::RowNotFound)?),
+                About::Goal(saved.goal.as_ref().ok_or(sqlx::Error::RowNotFound)?.id),
                 "Do you want this goal as it is now?",
             ),
             Approval::MapChange => (

@@ -205,7 +205,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 48] = [
+const REFUSED: [(&str, &str); 51] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -230,6 +230,12 @@ const REFUSED: [(&str, &str); 48] = [
     ),
     ("run_person_id_fkey", "update run set person_id = app_id"),
     ("run_app_id_fkey", "update run set app_id = person_id"),
+    ("an_agent_is_whole", "update run set harness = 'claude-code'"),
+    (
+        "an_agent_is_whole",
+        "update run set provider = 'anthropic', model_asked = 'claude'",
+    ),
+    ("an_agent_is_whole", "update run set effort = 'high'"),
     ("started_with_a_time", "update run set status = 'started'"),
     (
         "ended_with_an_outcome",

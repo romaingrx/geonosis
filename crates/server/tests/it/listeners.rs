@@ -6,7 +6,7 @@ use axum::{
     http::{Request, StatusCode},
 };
 use serde_json::json;
-use server::{ForPods, Listeners};
+use server::{ForPods, Listeners, products::Products};
 use sqlx::PgPool;
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -48,6 +48,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
         pods: Some(ForPods {
             listener: listen().await,
             tokens: Arc::new(Known::default()),
+            products: Products::default(),
         }),
     };
     let people = listeners.people.local_addr().unwrap();
