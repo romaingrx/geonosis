@@ -420,7 +420,10 @@ async fn repo_call(
             git(&folder, &["update-ref", "-d", &format!("refs/{at}")], b"").unwrap();
             return Ok(StatusCode::NO_CONTENT.into_response());
         }
-        ("GET", "commits", hash) => commit_answer(&folder, hash),
+        ("GET", "commits", rest) => match rest.strip_suffix("/pulls") {
+            Some(hash) => Ok(pulls_of(&shared, hash)),
+            None => commit_answer(&folder, rest),
+        },
         ("POST", "commits", _) => create_commit(&folder, &body),
         ("GET", "trees", hash) => tree_answer(&folder, hash),
         ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
@@ -587,6 +590,13 @@ fn compare(folder: &Path, range: &str) -> Answer {
         _ => "diverged",
     };
     Ok(Json(json!({"status": status})))
+}
+
+fn pulls_of(shared: &Shared, hash: &str) -> Json<Value> {
+    let site = lock(shared);
+    let found = site.pulls.iter().filter(|pull| pull["sha"] == hash);
+    let answer = |_| json!({"state": "open", "head": {"sha": hash}, "base": {"ref": "main"}});
+    Json(found.map(answer).collect())
 }
 
 fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {

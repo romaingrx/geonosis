@@ -90,7 +90,7 @@ impl CodeHost for GitHub {
         Ok(match &run.job {
             Job::Combine { base, .. } => combining::seen(self, run.id, base).await?,
             Job::Land(landing) => {
-                landing::carry_on(self.repository(&landing.repo)?, run.id, landing).await?
+                landing::carry_on(self.repository(&landing.repo)?, run, landing).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }

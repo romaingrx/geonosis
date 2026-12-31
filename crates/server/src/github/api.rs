@@ -203,6 +203,19 @@ struct BlobAnswer {
 }
 
 #[derive(Deserialize)]
+struct PullRequestAnswer {
+    state: String,
+    head: HashAnswer,
+    base: BaseAnswer,
+}
+
+#[derive(Deserialize)]
+struct BaseAnswer {
+    #[serde(rename = "ref")]
+    branch: String,
+}
+
+#[derive(Deserialize)]
 struct MoveAnswer {
     data: Option<MoveData>,
     #[serde(default)]
@@ -399,6 +412,16 @@ impl Repository {
         let new = json!({"base_tree": base, "tree": files});
         let created: TreeAnswer = self.post("git/trees", &new).await?;
         Ok(created.sha)
+    }
+
+    /// Whether an open pull request would bring exactly this commit to main.
+    pub(super) async fn has_pull_request(&self, head: &CommitHash) -> Result<bool, GitHubError> {
+        let found: Vec<PullRequestAnswer> = self
+            .get(&format!("commits/{}/pulls", head.as_str()))
+            .await?;
+        Ok(found.iter().any(|pull| {
+            pull.state == "open" && pull.head.sha == *head && pull.base.branch == "main"
+        }))
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to

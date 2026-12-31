@@ -64,6 +64,7 @@ fn new_run() -> RunId {
     RunId::new(Uuid::new_v4().as_u128())
 }
 
+/// Its time is over, so nothing waits for a rule of main.
 const fn run(id: RunId, job: Job) -> Run {
     Run {
         id,
@@ -428,6 +429,32 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     work.github.start_landing(id, &landing).await.unwrap();
     assert_eq!(work.land(id, &landing).await, landed);
     assert_eq!(work.host.moves(), 1);
+}
+
+#[tokio::test]
+async fn a_landing_waits_for_the_checks_of_its_pull_request() {
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
+    let id = new_run();
+    work.github.start_landing(id, &landing).await.unwrap();
+    let landing_run = Run {
+        expires_at: Moment(u64::MAX),
+        ..run(id, Job::Land(landing.clone()))
+    };
+    let error = json!({"type": "UNPROCESSABLE", "message": "Required status check is expected"});
+    work.host.set(Trouble::Move(
+        json!({"data": {"updateRefs": null}, "errors": [error]}),
+    ));
+    for _ in 0..2_u8 {
+        let seen = work.github.carry_on(&landing_run).await.unwrap();
+        assert_eq!(seen, Some(Seen::Running));
+    }
+    assert_eq!(work.host.pulls().len(), 1);
+
+    work.host.set(Trouble::None);
+    let landed = Seen::Finished(Outcome::Passed(Output::Landed(landing.head)));
+    let seen = work.github.carry_on(&landing_run).await.unwrap();
+    assert_eq!(seen, Some(landed));
 }
 
 #[tokio::test]
