@@ -1,4 +1,4 @@
-//! What the pod that hands in gets, so that `geo` can work in it.
+//! What each pod gets, so that `geo` can work in it.
 
 use std::{collections::BTreeMap, net::SocketAddr};
 
@@ -9,7 +9,7 @@ use k8s_openapi::api::core::v1::{
 };
 
 use super::names::audience_name;
-use crate::tokens::Audience;
+use crate::{products::Program, tokens::Audience};
 
 const WORK_VOLUME: &str = "work";
 const HOME_VOLUME: &str = "home";
@@ -28,12 +28,19 @@ pub struct Addresses {
     pub gateway: SocketAddr,
 }
 
-pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
-    let empty = |name: &str| Volume {
+fn empty(name: &str) -> Volume {
+    Volume {
         name: name.to_owned(),
         empty_dir: Some(EmptyDirVolumeSource::default()),
         ..Volume::default()
-    };
+    }
+}
+
+pub(super) fn work_volume() -> Volume {
+    empty(WORK_VOLUME)
+}
+
+pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
     let audiences: &[Audience] = if has_agent {
         &[Audience::Core, Audience::Gateway]
     } else {
@@ -47,7 +54,7 @@ pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
         }),
         ..Volume::default()
     };
-    vec![empty(WORK_VOLUME), empty(HOME_VOLUME), tokens]
+    vec![work_volume(), empty(HOME_VOLUME), tokens]
 }
 
 /// Kubernetes signs it, names the pod in it, and writes a new one before it ends.
@@ -63,6 +70,41 @@ fn token(audience: Audience) -> VolumeProjection {
     }
 }
 
+fn mount(name: &str, path: &str) -> VolumeMount {
+    VolumeMount {
+        name: name.to_owned(),
+        mount_path: path.to_owned(),
+        ..VolumeMount::default()
+    }
+}
+
+pub(super) fn with_product(
+    container: Container,
+    program: &Program,
+    addresses: Addresses,
+) -> Container {
+    // Kubernetes would fill in variables.
+    let as_written = |text: &str| text.replace('$', "$$");
+    let command = [
+        "geo",
+        "serve-product",
+        "--build",
+        &as_written(&program.build),
+        "--program",
+        &as_written(program.path.as_str()),
+        "--closed",
+        &addresses.core.to_string(),
+        "--closed",
+        &addresses.gateway.to_string(),
+    ];
+    Container {
+        command: Some(command.map(str::to_owned).to_vec()),
+        working_dir: Some(WORK.to_owned()),
+        volume_mounts: Some(vec![mount(WORK_VOLUME, WORK)]),
+        ..container
+    }
+}
+
 pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {
     let token_file = |audience: Audience| format!("{TOKENS}/{}", audience_name(audience));
     let settings = BTreeMap::from([
@@ -72,11 +114,6 @@ pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container 
         (GATEWAY_TOKEN_FILE, token_file(Audience::Gateway)),
         ("HOME", HOME.to_owned()),
     ]);
-    let mount = |name: &str, path: &str| VolumeMount {
-        name: name.to_owned(),
-        mount_path: path.to_owned(),
-        ..VolumeMount::default()
-    };
     let tokens = VolumeMount {
         read_only: Some(true),
         ..mount(TOKENS_VOLUME, TOKENS)

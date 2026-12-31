@@ -2,6 +2,7 @@ owner = "dev"
 repos = ["dev/poggle"]
 checks_repo = "dev/poggle-checks"
 image = "geonosis.test/product"
+program = { build = "make", path = "out/poggle" }
 
 [agents]
 planner = { harness = "claude-code", provider = "anthropic", model = "test" }

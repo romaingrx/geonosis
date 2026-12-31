@@ -73,8 +73,8 @@ impl Pods for KubernetesPods {
                 pod: *pod,
                 pods_of_run: facts.pods.len(),
             };
-            let sandbox = sandbox(&identity, &product.image, self.size, self.addresses, &facts)
-                .map_err(failed)?;
+            let sandbox =
+                sandbox(&identity, product, self.size, self.addresses, &facts).map_err(failed)?;
             match self.pods.create(&PostParams::default(), &sandbox).await {
                 Ok(_) => {}
                 Err(Error::Api(status)) if status.is_already_exists() => {}

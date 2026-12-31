@@ -177,7 +177,7 @@ impl Checkout {
     }
 }
 
-async fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
+pub(crate) async fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
     output(command(folder, arguments), arguments).await
 }
 
