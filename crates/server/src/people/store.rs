@@ -17,6 +17,16 @@ pub(super) async fn insert_actor(db: impl PgExecutor<'_>, login: &Login) -> sqlx
     Ok(id.into())
 }
 
+pub(super) async fn find(db: impl PgExecutor<'_>, login: &Login) -> sqlx::Result<Option<PersonId>> {
+    let id = sqlx::query_scalar!(
+        r#"select id as "id: KeyColumn" from person where lower(login) = lower($1)"#,
+        login.as_str(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(id.map(Into::into))
+}
+
 /// Saves the person under the new id, or returns the id of the one who exists.
 pub(super) async fn find_or_insert(
     db: impl PgExecutor<'_>,

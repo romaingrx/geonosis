@@ -27,6 +27,15 @@ pub async fn enroll(pool: &PgPool, login: &Login) -> Result<PersonId, EnrollErro
     Ok(timeout(CONNECT_LIMIT, find_or_save(pool, login)).await??)
 }
 
+/// None when core does not know a person with this login, in capital or small letters.
+///
+/// # Errors
+///
+/// Returns an error when the database fails or does not answer in time.
+pub async fn find(pool: &PgPool, login: &Login) -> Result<Option<PersonId>, EnrollError> {
+    Ok(timeout(CONNECT_LIMIT, store::find(pool, login)).await??)
+}
+
 /// Lets this person see and do everything that a person may.
 ///
 /// # Errors

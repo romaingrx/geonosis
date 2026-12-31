@@ -7,7 +7,7 @@ use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
     repos::Commits,
-    runs::Moment,
+    runs::{Moment, Place},
     steps::{Seen, Step, World, next_step},
 };
 use sqlx::{PgConnection, PgPool};
@@ -30,6 +30,8 @@ pub struct Sight {
     pub main: Commits,
     /// A run in a pod ends well only through its result, never here.
     pub seen: BTreeMap<RunId, Seen>,
+    /// Whether one more run may work in a pod.
+    pub has_room: bool,
 }
 
 #[derive(Debug, Error)]
@@ -61,6 +63,10 @@ pub async fn take(
         seen: sight.seen,
     };
     let step = next_step(&saved.issue, &world);
+    // The time of a run begins when it is saved, so it is not saved before it can work.
+    if matches!(&step, Step::Start(job) if job.place() == Place::Pod) && !sight.has_room {
+        return Ok(Step::Wait);
+    }
     Ok(save(change, product, &saved, step, world.now).await?)
 }
 
