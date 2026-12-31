@@ -8,7 +8,7 @@ use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
 use serde_json::{Value, json};
 use server::goals::{EditNumber, Goal, GoalError, Goals, InvalidRevision, InvalidWords, Words};
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
 
 use crate::{
@@ -142,6 +142,41 @@ fn a_goal_that_is_not_whole_is_refused() {
     assert_eq!(nothing, InvalidWords::Incomplete);
     let twice = refused(|text| text.criteria.push(criterion(1, "It folds")));
     assert_eq!(twice, InvalidWords::Repeated("folds".to_owned()));
+}
+
+#[test]
+fn a_goal_with_hidden_text_is_refused() {
+    type Field = fn(&mut GoalText) -> &mut String;
+    let fields: [(&str, Field); 6] = [
+        ("the outcome", |text| &mut text.outcome),
+        ("the reason", |text| &mut text.why),
+        ("the interface", |text| &mut text.interface),
+        ("the id of a criterion", |text| &mut text.criteria[0].id),
+        ("the text of a criterion", |text| &mut text.criteria[0].text),
+        ("the check of a criterion", |text| {
+            &mut text.criteria[0].check
+        }),
+    ];
+    for (name, field) in fields {
+        for hidden in ['\0', '\r', '\u{1B}', '\u{200B}', '\u{202E}', '\u{E0041}'] {
+            let random = Uuid::new_v4();
+            let mut words = random.to_string();
+            words.insert(usize::from(random.as_bytes()[0] % 37), hidden);
+            for hiding in [words, hidden.to_string()] {
+                let mut text = goal_text();
+                field(&mut text).clone_from(&hiding);
+                let refused = Words::parse(text);
+                assert_eq!(refused, Err(InvalidWords::Hidden(name)), "{hiding:?}");
+            }
+        }
+        for visible in [
+            "👩\u{200D}💻 and ❤\u{FE0F}",
+            "می\u{200C}خواهم, שלום \u{200E}1",
+            "fn main() {\n\tfold();\n}\n",
+        ] {
+            with(|text| visible.clone_into(field(text)));
+        }
+    }
 }
 
 fn new_goal() -> Value {
