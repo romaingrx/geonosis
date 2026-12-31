@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Commits, Repo},
+    repos::{Commits, Edit, Repo},
     runs::{Job, Landing, Moment, Run},
     steps::Seen,
 };
@@ -25,7 +25,7 @@ use octocrab::Octocrab;
 
 pub use self::api::{GitHubError, Refusal};
 use self::{api::Repository, marks::Mark};
-use crate::reconciler::{CodeHost, Edit, OutsideError};
+use crate::reconciler::{CodeHost, OutsideError};
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);

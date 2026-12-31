@@ -20,7 +20,7 @@ use serde_json::json;
 use server::{
     github::{GitHub, GitHubError, Refusal},
     products::Product,
-    reconciler::{CodeHost as _, OutsideError, edits},
+    reconciler::{CodeHost as _, OutsideError},
 };
 use tokio::join;
 use uuid::Uuid;
@@ -108,14 +108,13 @@ impl GitHubTrial {
 
     /// Core at work: it sends the run until it can be seen.
     async fn combine(&self, id: RunId, combination: &Combination, base: &Commits) -> Outcome {
+        let edits = combination.edits(&self.product.repos, &self.product.checks_repo, base);
         let job = Job::Combine {
             intent: Intent::Change,
             base: base.clone(),
         };
         self.until_finished(&run(id, job), async || {
-            self.github
-                .combine(id, &edits(&self.product, combination, base), base)
-                .await
+            self.github.combine(id, &edits, base).await
         })
         .await
     }

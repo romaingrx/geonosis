@@ -3,7 +3,6 @@
 //! What core saw is used for one step of each issue, and then it looks again. The model
 //! checker of the kernel tries every order of events for exactly this.
 
-mod edits;
 mod leader;
 mod outside;
 
@@ -23,10 +22,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::sleep;
 
-pub use self::{
-    edits::{Difference, Edit, edits},
-    outside::{CodeHost, OutsideError, PodState, Pods},
-};
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
 use self::{
     leader::{Leader, LeaderError},
     outside::Outside,

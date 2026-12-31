@@ -446,7 +446,7 @@ impl Repository {
         Ok(created.sha)
     }
 
-    /// None when no pull request of this branch is open.
+    /// None when no pull request from this branch to main is open.
     pub(super) async fn pull_request_state(
         &self,
         branch: &str,

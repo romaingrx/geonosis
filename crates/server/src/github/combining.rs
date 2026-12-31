@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Commits, Repo},
+    repos::{Commits, Difference, Edit, Repo},
     runs::{Outcome, Output},
     steps::Seen,
 };
@@ -15,7 +15,6 @@ use super::{
     api::{Commit, GitHubError, Merged, Repository},
     marks::{Mark, run_branch},
 };
-use crate::reconciler::{Difference, Edit};
 
 /// What became of the commits of one repo.
 enum Combined {
@@ -69,7 +68,7 @@ pub(super) async fn combine(
                 folder,
             }) => {
                 let source = github.repository(source)?;
-                copy_files(source, commit, repository, folder, onto).await?
+                copy_commit(source, commit, repository, folder, onto).await?
             }
             None => Combined::Commit(onto.clone()),
         };
@@ -115,7 +114,7 @@ fn revert_message(reverted: &Commit, hash: &CommitHash) -> String {
     )
 }
 
-async fn copy_files(
+async fn copy_commit(
     source: &Repository,
     commit: &CommitHash,
     repository: &Repository,

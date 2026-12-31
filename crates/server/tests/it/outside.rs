@@ -13,14 +13,14 @@ use kernel::{
     actors::Caller,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Commits, Repo},
+    repos::{Commits, Edit, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, Edit, OutsideError, Pace, PodState, Pods, Reconciler},
+    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, Reconciler},
 };
 use sqlx::PgPool;
 use tokio::{sync::Notify, time::sleep};

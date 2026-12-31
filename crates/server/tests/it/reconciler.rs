@@ -2,11 +2,14 @@
 
 use std::{collections::BTreeSet, pin::pin, time::Duration};
 
-use kernel::{actors::Caller, repos::Commits};
+use kernel::{
+    actors::Caller,
+    repos::{Commits, Difference, Edit},
+};
 use server::{
     decisions::Decisions,
     issues::Issues,
-    reconciler::{Difference, Edit, Pace, PodState},
+    reconciler::{Pace, PodState},
 };
 use sqlx::PgPool;
 use tokio::{
@@ -88,6 +91,7 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     };
     let from_start =
         |edit: &Edit| matches!(edit, Edit::Apply(Difference { base, .. }) if *base == commit(1));
+    assert_eq!((change.len(), checks.len()), (1, 1));
     assert!(from_start(&change[&repo()]), "{change:?}");
     assert!(matches!(checks[&repo()], Edit::CopyFiles { .. }));
     assert_eq!(first, &moved);
