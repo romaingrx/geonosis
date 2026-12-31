@@ -38,6 +38,22 @@ sudo /opt/geonosis/infra/machine/setup.sh <your GitHub login>
 The API for people then answers on port 4000, also on the Mac. `just web` there
 shows the page. Run `setup.sh` again after you pull new code or write another key.
 
+### Let core work on issues
+
+Until you do this, core only answers people. It needs a GitHub App that is
+installed on the repos of your products, also on those with the hidden checks,
+and may write contents and pull requests.
+
+1. Write the id of the app: `echo GEONOSIS_GITHUB_APP=<id> | sudo tee /etc/geonosis/loop.env`.
+   A line there also replaces one of the [defaults](machine/core/loop-defaults.env).
+2. Save the private key of the app, and paste it as before:
+   `sudo install --mode 600 /dev/stdin /etc/geonosis/github.pem`
+3. Write the settings of each product to `/etc/geonosis/products/<product>/product.toml`,
+   like [this one](machine/tests/product.toml). The owner is your GitHub login.
+4. Import the image of each product, because a pod never downloads one:
+   `sudo docker save <image> | sudo k3s ctr images import -`
+5. Run `setup.sh` again. It says when a setting is missing.
+
 ## Make the state bucket, once
 
 ```bash

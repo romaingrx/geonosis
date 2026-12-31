@@ -10,6 +10,8 @@ Environment=GEONOSIS_LISTEN=127.0.0.1:4000
 Environment=GEONOSIS_PODS_LISTEN=0.0.0.0:4001
 Environment=GEONOSIS_KUBECONFIG=/etc/geonosis/kubeconfig
 EnvironmentFile=/etc/geonosis/core.env
+# A person writes it, and what it says wins.
+EnvironmentFile=-/etc/geonosis/loop.env
 ExecStart=/usr/local/bin/geonosis serve
 Restart=always
 RestartSec=2
