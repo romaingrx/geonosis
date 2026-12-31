@@ -45,6 +45,7 @@ impl IntoResponse for Failure {
             ErrorCode::InvalidRequest | ErrorCode::InvalidTitle | ErrorCode::InvalidProduct => {
                 StatusCode::BAD_REQUEST
             }
+            ErrorCode::UnknownToken => StatusCode::UNAUTHORIZED,
             ErrorCode::NotAllowed => StatusCode::FORBIDDEN,
             ErrorCode::UnknownPath
             | ErrorCode::IssueNotFound

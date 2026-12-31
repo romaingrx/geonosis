@@ -76,6 +76,7 @@ impl Claims {
         let new = NewRun {
             job: &steps::claim(&saved.issue, &main)?,
             place: Place::Local(person),
+            agent: None,
             expires_at: now.plus(LIFETIME),
         };
         let (run, asked) = runs::ask(db, &saved, &new)

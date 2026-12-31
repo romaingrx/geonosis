@@ -17,7 +17,7 @@ export type HandleAllowModelCallResponse = {
 /**
  * Handler for the `POST /api/gateway/run` operation.
  */
-export function handleAllowModelCall(response?: HandleAllowModelCallResponse | HttpResponseResolver<never, never, null | AllowModelCallErrors[400] | AllowModelCallErrors[403] | AllowModelCallErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+export function handleAllowModelCall(response?: HandleAllowModelCallResponse | HttpResponseResolver<never, never, null | AllowModelCallErrors[400] | AllowModelCallErrors[401] | AllowModelCallErrors[403] | AllowModelCallErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
     return http.post<never, never>(`${options?.baseUrl ?? '*'}/api/gateway/run`, info => {
         if (typeof response === 'function') {
             return response(info);

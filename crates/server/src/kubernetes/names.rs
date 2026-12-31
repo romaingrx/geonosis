@@ -4,7 +4,7 @@
 use kernel::{ids::RunId, runs};
 use uuid::Uuid;
 
-use crate::keys::Key as _;
+use crate::{keys::Key as _, tokens::Audience};
 
 pub(super) const NAMESPACE: &str = "runs";
 pub(super) const SERVICE_ACCOUNT: &str = "run";
@@ -18,18 +18,18 @@ pub(super) const COMPONENT: &str = "app.kubernetes.io/component";
 pub(super) const MANAGED_BY: &str = "app.kubernetes.io/managed-by";
 pub(super) const GEONOSIS: &str = "geonosis";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Audience {
-    Core,
-    Gateway,
+/// Where a token says which pod it belongs to.
+pub(super) const POD_NAME: &str = "authentication.kubernetes.io/pod-name";
+
+/// How a token names the account of the pods.
+pub(super) fn username() -> String {
+    format!("system:serviceaccount:{NAMESPACE}:{SERVICE_ACCOUNT}")
 }
 
-impl Audience {
-    pub(super) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Core => "core",
-            Self::Gateway => "gateway",
-        }
+pub(super) const fn audience_name(audience: Audience) -> &'static str {
+    match audience {
+        Audience::Core => "core",
+        Audience::Gateway => "gateway",
     }
 }
 

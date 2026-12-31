@@ -8,7 +8,8 @@ use k8s_openapi::api::core::v1::{
     Volume, VolumeMount, VolumeProjection,
 };
 
-use super::names::Audience;
+use super::names::audience_name;
+use crate::tokens::Audience;
 
 const WORK_VOLUME: &str = "work";
 const HOME_VOLUME: &str = "home";
@@ -53,9 +54,9 @@ pub(super) fn volumes(has_agent: bool) -> Vec<Volume> {
 fn token(audience: Audience) -> VolumeProjection {
     VolumeProjection {
         service_account_token: Some(ServiceAccountTokenProjection {
-            audience: Some(audience.as_str().to_owned()),
+            audience: Some(audience_name(audience).to_owned()),
             expiration_seconds: Some(TOKEN_SECONDS),
-            path: audience.as_str().to_owned(),
+            path: audience_name(audience).to_owned(),
             ..ServiceAccountTokenProjection::default()
         }),
         ..VolumeProjection::default()
@@ -63,7 +64,7 @@ fn token(audience: Audience) -> VolumeProjection {
 }
 
 pub(super) fn with_geo(container: Container, addresses: Addresses) -> Container {
-    let token_file = |audience: Audience| format!("{TOKENS}/{}", audience.as_str());
+    let token_file = |audience: Audience| format!("{TOKENS}/{}", audience_name(audience));
     let settings = BTreeMap::from([
         (ADDRESS, format!("http://{}", addresses.core)),
         (GATEWAY, format!("http://{}", addresses.gateway)),
