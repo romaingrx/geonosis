@@ -30,7 +30,7 @@ jobs:
             images: infra/machine/gateway infra/machine/gateway/tests
           - part: tests
             images: infra/machine/k3s
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     permissions:
       contents: read
@@ -74,7 +74,7 @@ jobs:
         run: scripts/check.sh "$PART"
 
   web:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
     needs: [rust, web]
     # GitHub counts a skipped check as a success, so this one always runs.
     if: always()
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 2
     steps:
       - name: Refuse a job that did not succeed
@@ -111,13 +111,13 @@ jobs:
   # Finds public code that no program and no test uses. The compiler sees only what one crate uses.
   # The rules of main ask for a check with this name.
   hawk:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     permissions:
       contents: read
     env:
       HAWK_VERSION: "0.1.18"
-      HAWK_SHA256: 84e2b65a8571d0aaa84fe1fea154abdbf88effff64e59a890abfb1d554ad78a1
+      HAWK_SHA256: b078c250b3f742b110ba9c2c906408dd198d08a4a7e805eccc5b83b6fa0a1d22
       # Hawk works only with the version of Rust that it was built with.
       RUSTUP_TOOLCHAIN: "1.100.0"
       # The checks of our own lints run with our version of Rust.
@@ -140,10 +140,10 @@ jobs:
         run: |
           archive="$RUNNER_TEMP/hawk.tar.gz"
           curl --fail --silent --show-error --location --retry 3 --output "$archive" \
-            "https://github.com/astral-sh/hawk/releases/download/$HAWK_VERSION/cargo-hawk-x86_64-unknown-linux-gnu.tar.gz"
+            "https://github.com/astral-sh/hawk/releases/download/$HAWK_VERSION/cargo-hawk-aarch64-unknown-linux-gnu.tar.gz"
           echo "$HAWK_SHA256  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/cargo-hawk-x86_64-unknown-linux-gnu" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/cargo-hawk-aarch64-unknown-linux-gnu" >> "$GITHUB_PATH"
 
       - name: Find unused public code
         run: cargo hawk check --only dead-public -D warnings
