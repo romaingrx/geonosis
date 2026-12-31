@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 import {
 	type FieldArray,
 	type FieldArrayPath,
@@ -39,17 +39,18 @@ export function RowsField<
 	children,
 }: RowsFieldProps<TValues, TName>) {
 	const { fields, append, remove } = useFieldArray<TValues, TName>({ name });
+	const labelId = useId();
 	const addRef = useRef<HTMLButtonElement>(null);
 	return (
 		<div data-slot="rows-field" className="flex flex-col gap-6">
 			{fields.map(({ id }, index) => (
 				<fieldset
 					key={id}
-					aria-label={rowLabel(index + 1)}
+					aria-labelledby={`${labelId}-${id}`}
 					className="flex min-w-0 flex-col gap-4"
 				>
 					<div className="flex h-7 items-center justify-between">
-						<Text as="span" tone="muted">
+						<Text as="span" id={`${labelId}-${id}`} tone="muted">
 							{rowLabel(index + 1)}
 						</Text>
 						{fields.length > 1 && (

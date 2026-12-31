@@ -1899,7 +1899,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The number of its goal. None for work that restores a promise."
+            "description": "The number of its goal. It stays the same when the issue has one already. None for\nwork that restores a promise."
           },
           "map_change": {
             "type": "array",

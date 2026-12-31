@@ -35,7 +35,7 @@ export function FactRow({ mark, detail, meta, children }: FactRowProps) {
 				{mark}
 			</span>
 			<div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:gap-4">
-				<div className="min-w-0 flex-1 wrap-break-word whitespace-pre-line">
+				<div className="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">
 					{children}
 					{detail ? (
 						<div className="text-muted-foreground">{detail}</div>

@@ -7,10 +7,11 @@ import type { NewGoal } from "@geonosis/logic/goals";
 import { errorResponse, makeGoal } from "@geonosis/logic/testing";
 import { openCommandPalette } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { setupApp } from "../app";
 
 const { server, openApp } = setupApp();
@@ -182,6 +183,20 @@ describe("the page that writes a goal", () => {
 		expect(field("Outcome")).toHaveValue("Constants are folded");
 		expect(field("How to check it")).toHaveValue("Run fold_sums");
 		expect(router.state.location.pathname).toBe("/goals/new");
+	});
+
+	it("shows a failure when the browser is offline", async () => {
+		const user = userEvent.setup();
+		server.use(maps("poggle"));
+		takeGoals(() => HttpResponse.error());
+		openApp("/goals/new");
+		await fillIn(user);
+		onlineManager.setOnline(false);
+		onTestFinished(() => onlineManager.setOnline(true));
+		await save(user);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"The server did not answer.",
+		);
 	});
 
 	it("asks before a person leaves words that are not saved", async () => {

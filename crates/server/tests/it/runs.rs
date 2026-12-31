@@ -272,7 +272,10 @@ async fn a_plan_keeps_the_goal_that_a_person_chose(pool: PgPool) {
         map_change: Vec::new(),
         blocked_by: Vec::new(),
     };
-    for refused in [plan(Some(other.number.get()), covers()), plan(None, vec![])] {
+    for refused in [
+        plan(Some(other.number.get()), covers()),
+        plan(None, covers()),
+    ] {
         let result = work.hand_in(Caller::Run(run), run, refused).await;
         assert!(
             matches!(

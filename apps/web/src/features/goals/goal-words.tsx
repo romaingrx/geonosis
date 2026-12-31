@@ -1,8 +1,12 @@
 import type { Goal } from "@geonosis/logic/goals";
 import { Text } from "@geonosis/ui/components/text";
+import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
+import { ProseValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../components/fact-list";
+
+const PROSE = textVariants({ leading: "prose" });
 
 export function GoalWords({ text }: Pick<Goal, "text">) {
 	const { t } = useLingui();
@@ -10,13 +14,13 @@ export function GoalWords({ text }: Pick<Goal, "text">) {
 	return (
 		<>
 			<Section title={t`Why`}>
-				<Words>{text.why}</Words>
+				<ProseValue text={text.why} className={PROSE} />
 			</Section>
 			{text.interface === "" ? (
 				<Section title={t`Interface`} empty />
 			) : (
 				<Section title={t`Interface`}>
-					<Words>{text.interface}</Words>
+					<ProseValue text={text.interface} className={PROSE} />
 				</Section>
 			)}
 			<Section title={criteria}>
@@ -37,17 +41,5 @@ export function GoalWords({ text }: Pick<Goal, "text">) {
 				</FactList>
 			</Section>
 		</>
-	);
-}
-
-function Words({ children }: { children: string }) {
-	return (
-		<Text
-			as="p"
-			leading="prose"
-			className="wrap-break-word whitespace-pre-line"
-		>
-			{children}
-		</Text>
 	);
 }

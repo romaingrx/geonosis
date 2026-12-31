@@ -321,7 +321,20 @@ pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> 
     Ok(())
 }
 
-/// Writes nothing when the issue has another goal.
+/// The goal stays the same until the end of the transaction.
+pub(super) async fn lock_goal(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<GoalId>> {
+    sqlx::query_scalar!(
+        r#"select goal_id as "goal: KeyColumn" from issue where id = $1 for no key update"#,
+        issue.uuid(),
+    )
+    .fetch_one(db)
+    .await
+    .map(|goal| goal.map(GoalId::from))
+}
+
 #[expect(
     clippy::as_conversions,
     reason = "sqlx reads this `as` as the type of the parameter"
@@ -330,7 +343,7 @@ pub(super) async fn plan(
     db: impl PgExecutor<'_>,
     issue: IssueId,
     plan: &PlanColumns<'_>,
-) -> sqlx::Result<Option<IssueNumber>> {
+) -> sqlx::Result<IssueNumber> {
     let repos: Vec<_> = plan
         .repos
         .iter()
@@ -338,15 +351,14 @@ pub(super) async fn plan(
         .collect();
     sqlx::query_scalar!(
         r#"update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5
-        where id = $1 and (goal_id is null or goal_id = $2)
-        returning number as "number: IssueNumber""#,
+        where id = $1 returning number as "number: IssueNumber""#,
         issue.uuid(),
         plan.goal.map(GoalId::uuid),
         Json(plan.covers) as Json<&[Covered]>,
         &repos,
         plan.map_change.map(Json) as Option<Json<&[MapDifference]>>,
     )
-    .fetch_optional(db)
+    .fetch_one(db)
     .await
 }
 

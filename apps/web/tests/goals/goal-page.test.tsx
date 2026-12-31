@@ -61,6 +61,16 @@ describe("the page of a goal", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("says that a goal has no interface", async () => {
+		const { text } = GOAL;
+		server.use(
+			handleGetGoal({ body: { ...GOAL, text: { ...text, interface: "" } } }),
+		);
+		openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Interface" });
+		expect(screen.getByRole("main")).toHaveTextContent("InterfaceNone");
+	});
+
 	it("says that an unknown goal does not exist", async () => {
 		server.use(handleGetGoal(() => errorResponse("goal_not_found")));
 		openApp("/goals/9");

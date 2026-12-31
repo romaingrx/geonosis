@@ -341,8 +341,9 @@ create table decision (
     constraint nobody_waits_unasked check (asked_id is not null or answer is not null)
 );
 
+-- An index takes no long text, and the version of a goal holds its words.
 create unique index one_open_question_for_each_person
-    on decision (asked_id, product, subject, version, issue_id, goal_id, run_id) nulls not distinct
+    on decision (asked_id, product, subject, md5(version), issue_id, goal_id, run_id) nulls not distinct
     where answer is null;
 
 create trigger an_answer_is_final before update or delete on decision

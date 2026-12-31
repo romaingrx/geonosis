@@ -181,7 +181,11 @@ async fn a_goal_that_is_not_whole_is_not_saved(pool: PgPool) {
     blank["text"]["outcome"] = json!(" ");
     let mut newer = new_goal();
     newer["text"]["criteria"][0]["revision"] = json!(2);
-    for body in [blank, newer] {
+    let mut unseen = new_goal();
+    unseen["text"]["interface"] = json!("poggle\u{200B}build");
+    let mut unsavable = new_goal();
+    unsavable["text"]["why"] = json!("Speed\0");
+    for body in [blank, newer, unseen, unsavable] {
         let (status, error): (_, ErrorBody) = post(&pool, "/api/goals", &body).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error.code, ErrorCode::InvalidRequest);

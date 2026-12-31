@@ -1,5 +1,7 @@
 //! What Postgres refuses, whatever the code does.
 
+use std::iter;
+
 use kernel::ids::AppId;
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
@@ -468,13 +470,18 @@ async fn a_failed_run_keeps_what_it_found(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_person_is_asked_once(pool: PgPool) {
+async fn a_person_is_asked_once_also_about_long_words(pool: PgPool) {
     issue(&pool, None).await.unwrap();
+    // Words that do not compress, because an index refuses a long value.
+    let long: String = iter::repeat_with(|| Uuid::new_v4().to_string())
+        .take(300)
+        .collect();
     let ask = || {
         sqlx::query_scalar::<_, Uuid>(
             "insert into decision (product, subject, version, question, asked_id, options)
-            select 'poggle', 'question', '1', 'Which one?', id, '[]' from person returning id",
+            select 'poggle', 'question', $1, 'Which one?', id, '[]' from person returning id",
         )
+        .bind(&long)
         .fetch_one(&pool)
     };
     ask().await.unwrap();

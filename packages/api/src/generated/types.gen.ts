@@ -416,7 +416,8 @@ export type IssuePlan = {
     blocked_by: Array<number>;
     covers: Array<Covered>;
     /**
-     * The number of its goal. None for work that restores a promise.
+     * The number of its goal. It stays the same when the issue has one already. None for
+     * work that restores a promise.
      */
     goal: number | null;
     /**

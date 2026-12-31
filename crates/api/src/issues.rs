@@ -47,7 +47,8 @@ pub struct NewIssue {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IssuePlan {
-    /// The number of its goal. None for work that restores a promise.
+    /// The number of its goal. It stays the same when the issue has one already. None for
+    /// work that restores a promise.
     #[schema(required)]
     pub goal: Option<i32>,
     pub covers: Vec<Covered>,

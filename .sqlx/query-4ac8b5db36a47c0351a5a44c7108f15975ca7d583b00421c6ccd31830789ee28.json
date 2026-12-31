@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5\n        where id = $1 and (goal_id is null or goal_id = $2)\n        returning number as \"number: IssueNumber\"",
+  "query": "update issue set goal_id = $2, covers = $3, repos = $4, map_change = $5\n        where id = $1 returning number as \"number: IssueNumber\"",
   "describe": {
     "columns": [
       {
@@ -28,5 +28,5 @@
       false
     ]
   },
-  "hash": "d8121a8aa1f4374f954de6c95832dbdc9932ce928f4661b1d9d17da933443128"
+  "hash": "4ac8b5db36a47c0351a5a44c7108f15975ca7d583b00421c6ccd31830789ee28"
 }
