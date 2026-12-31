@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use crate::harness::{Ending, Finished, HarnessError, micro_usd};
+use crate::harness::{Ending, Event, Finished, HarnessError, OnEvent, ToolStatus, micro_usd};
 
 /// The name that Claude Code gives to messages of its own.
 const NO_MODEL: &str = "<synthetic>";
@@ -9,6 +9,9 @@ const NO_MODEL: &str = "<synthetic>";
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(super) enum Line {
     Assistant {
+        message: Answer,
+    },
+    User {
         message: Message,
     },
     Result(Summary),
@@ -17,8 +20,36 @@ pub(super) enum Line {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Message {
+pub(super) struct Answer {
     model: String,
+    content: Content,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Message {
+    content: Content,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Content {
+    Blocks(Vec<Block>),
+    Text(#[expect(dead_code, reason = "only its type counts")] String),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Block {
+    ToolUse {
+        id: String,
+        name: String,
+    },
+    ToolResult {
+        tool_use_id: String,
+        is_error: Option<bool>,
+    },
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Deserialize)]
@@ -39,29 +70,67 @@ enum StopReason {
     Other,
 }
 
-pub(super) fn finished(lines: Vec<Line>) -> Result<Finished, HarnessError> {
-    let mut model = None;
-    let mut summary = None;
-    for line in lines {
+#[derive(Default)]
+pub(super) struct Output {
+    model: Option<String>,
+    summary: Option<Summary>,
+}
+
+impl Output {
+    pub(super) fn read(&mut self, line: Line, on_event: &mut OnEvent<'_>) {
         match line {
-            Line::Assistant { message } if message.model != NO_MODEL => model = Some(message.model),
-            Line::Result(last) => summary = Some(last),
-            Line::Assistant { .. } | Line::Other => {}
+            Line::Assistant { message } => {
+                if message.model != NO_MODEL {
+                    self.model = Some(message.model);
+                }
+                message.content.report(on_event);
+            }
+            Line::User { message } => message.content.report(on_event),
+            Line::Result(summary) => self.summary = Some(summary),
+            Line::Other => {}
         }
     }
-    let Some(summary) = summary else {
-        return Err(HarnessError::Broken("it ended without a result".to_owned()));
-    };
-    let ending = if summary.stop_reason == Some(StopReason::Refusal) {
-        Ending::Refused
-    } else if summary.is_error {
-        return Err(HarnessError::Broken(summary.result));
-    } else {
-        Ending::Answered(summary.result)
-    };
-    Ok(Finished {
-        ending,
-        model,
-        cost_micro_usd: Some(micro_usd(summary.total_cost_usd)?),
-    })
+
+    pub(super) fn finished(self) -> Result<Finished, HarnessError> {
+        let Some(summary) = self.summary else {
+            return Err(HarnessError::Broken("it ended without a result".to_owned()));
+        };
+        let ending = if summary.stop_reason == Some(StopReason::Refusal) {
+            Ending::Refused
+        } else if summary.is_error {
+            return Err(HarnessError::Broken(summary.result));
+        } else {
+            Ending::Answered(summary.result)
+        };
+        Ok(Finished {
+            ending,
+            model: self.model,
+            cost_micro_usd: Some(micro_usd(summary.total_cost_usd)?),
+        })
+    }
+}
+
+impl Content {
+    fn report(self, on_event: &mut OnEvent<'_>) {
+        let Self::Blocks(blocks) = self else {
+            return;
+        };
+        for block in blocks {
+            match block {
+                Block::ToolUse { id, name } => on_event(Event::ToolCall { id, name }),
+                Block::ToolResult {
+                    tool_use_id,
+                    is_error,
+                } => on_event(Event::ToolCallUpdate {
+                    id: tool_use_id,
+                    status: if is_error == Some(true) {
+                        ToolStatus::Failed
+                    } else {
+                        ToolStatus::Completed
+                    },
+                }),
+                Block::Other => {}
+            }
+        }
+    }
 }

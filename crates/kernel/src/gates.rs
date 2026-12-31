@@ -17,7 +17,7 @@ mod ship;
 
 pub(crate) use self::{approval::is_refused, evidence::done};
 pub use self::{
-    approval::{Approval, Unapproved},
+    approval::{Approval, Unapproved, wanted},
     evidence::BROKEN_LIMIT,
 };
 

@@ -25,6 +25,7 @@ pub enum ErrorCode {
     GoalNotFound,
     DecisionNotFound,
     RunNotFound,
+    MapNotFound,
     /// The caller may not do this. Only a person on the web page can approve.
     NotAllowed,
     /// It changed after the caller read it.

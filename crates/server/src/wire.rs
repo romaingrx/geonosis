@@ -3,7 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use api::{changes as changes_wire, commits::RepoCommit, issues as wire, runs as runs_wire};
+use api::{
+    changes as changes_wire,
+    commits::{CommitHash as WireCommit, RepoCommit},
+    issues as wire,
+    repos::RepoName,
+    runs as runs_wire,
+};
 use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
@@ -93,6 +99,16 @@ pub(crate) fn covers(covered: &BTreeSet<Covered>) -> Vec<changes_wire::Covered> 
                 changes_wire::Covered::Criterion { id, revision }
             }
             Covered::Promise { id, text } => changes_wire::Covered::Promise { id, text },
+        })
+        .collect()
+}
+
+pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
+    commits
+        .iter()
+        .map(|(repo, commit)| RepoCommit {
+            repo: RepoName(repo.as_str().to_owned()),
+            commit: WireCommit(commit.as_str().to_owned()),
         })
         .collect()
 }

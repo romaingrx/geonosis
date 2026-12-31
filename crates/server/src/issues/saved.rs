@@ -2,9 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use api::{changes::Covered, maps};
+use api::{
+    changes::Covered,
+    maps::{self, MapDifference},
+};
 use kernel::{
-    approvals::{Owners, Version},
+    approvals::{Answered, Owners, Version},
     ids::{GoalId, IssueId, PersonId},
     issues::{self, OwnerAccess},
     products::ProductName,
@@ -12,11 +15,12 @@ use kernel::{
 };
 use sqlx::PgConnection;
 
-use super::store::{self, Row};
+use super::store;
 use crate::{
     authorization::has_role,
     decisions,
     goals::{self, Goal},
+    keys::KeyColumn,
     numbers::IssueNumber,
     products::Product,
     runs, wire,
@@ -55,24 +59,18 @@ pub(crate) async fn lock(
         returns: count(row.returns)?,
         owner,
         owner_access: owner_access(&mut *db, product, owner).await?,
-        covers: wire::covered(&covers(&row, goal.as_ref())),
+        covers: wire::covered(&current_covers(&row.covers, goal.as_ref())),
         repos: row.repos.iter().cloned().map(Repo::from).collect(),
         blocked_by: store::open_blockers(&mut *db, id).await?,
-        map: issues::MapApproval {
-            planned: map_change(&row)?,
-            owners: map_owners(&row, owner),
-            answers: answers.map,
-        },
+        map: map_approval(
+            row.map_change.as_deref(),
+            &row.map_owners,
+            owner,
+            answers.map,
+        )?,
         goal: goal
             .as_ref()
-            .map(|goal| {
-                Ok::<_, sqlx::Error>(issues::Goal {
-                    version: goal.version()?,
-                    interface: Version::new(goal.text.interface.clone()),
-                    owners: Owners::new(goal.owner, []),
-                    answers: answers.goal,
-                })
-            })
+            .map(|goal| goal_approval(goal, answers.goal))
             .transpose()?,
         merge_answers: answers.merge,
         builder: row.builder.into(),
@@ -109,34 +107,47 @@ async fn owner_access(
 
 /// The issue names its criteria, and the goal says what they mean now. So a new meaning
 /// makes the hidden checks outdated, and a criterion that is gone is not proven any more.
-fn covers(row: &Row, goal: Option<&Goal>) -> Vec<Covered> {
+pub(super) fn current_covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
     let now = |covered: &Covered| match covered {
         Covered::Promise { .. } => Some(covered.clone()),
         Covered::Criterion { id, .. } => Some(Covered::Criterion {
             id: id.clone(),
-            revision: goal?.revision(id)?,
+            revision: goal?.criterion(id)?.revision,
         }),
     };
-    row.covers.iter().filter_map(now).collect()
+    planned.iter().filter_map(now).collect()
 }
 
-fn map_change(row: &Row) -> sqlx::Result<Option<Version>> {
-    let Some(change) = &row.map_change else {
-        return Ok(None);
-    };
-    let version = maps::version(change).map_err(|error| sqlx::Error::Decode(error.into()))?;
-    Ok(version.map(Version::new))
+/// A number that Postgres never lets go below zero.
+pub(super) fn count(number: i32) -> sqlx::Result<u32> {
+    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
+}
+
+pub(super) fn goal_approval(goal: &Goal, answers: Vec<Answered>) -> sqlx::Result<issues::Goal> {
+    Ok(issues::Goal {
+        version: goal.version()?,
+        interface: Version::new(goal.text.interface.clone()),
+        owners: Owners::new(goal.owner, []),
+        answers,
+    })
 }
 
 /// Until core has read the owners from the map, the owner of the issue answers for them.
-fn map_owners(row: &Row, owner: PersonId) -> Owners {
-    let owners: BTreeSet<_> = row.map_owners.iter().copied().map(PersonId::from).collect();
-    match owners.first() {
-        Some(first) => Owners::new(*first, owners),
-        None => Owners::new(owner, []),
-    }
-}
-
-fn count(number: i32) -> sqlx::Result<u32> {
-    u32::try_from(number).map_err(|error| sqlx::Error::Decode(error.into()))
+pub(super) fn map_approval(
+    change: Option<&Vec<MapDifference>>,
+    owners: &[KeyColumn],
+    owner: PersonId,
+    answers: Vec<Answered>,
+) -> sqlx::Result<issues::MapApproval> {
+    let planned = match change {
+        Some(change) => maps::version(change).map_err(|error| sqlx::Error::Decode(error.into()))?,
+        None => None,
+    };
+    let owners: BTreeSet<_> = owners.iter().copied().map(PersonId::from).collect();
+    let first = owners.first().copied().unwrap_or(owner);
+    Ok(issues::MapApproval {
+        planned: planned.map(Version::new),
+        owners: Owners::new(first, owners),
+        answers,
+    })
 }

@@ -75,10 +75,10 @@ calls = ["pay"]
     ("web/page/src/page.ts", r#"import "../src/other";"#),
 ];
 
-struct Shop(BTreeMap<String, String>);
+pub(crate) struct Shop(BTreeMap<String, String>);
 
 impl Shop {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let own = |(path, text): &(&str, &str)| ((*path).to_owned(), (*text).to_owned());
         Self(SHOP.iter().map(own).collect())
     }
@@ -89,7 +89,7 @@ impl Shop {
     }
 
     /// Changes a text that must be in the file.
-    fn replace(mut self, path: &str, old: &str, new: &str) -> Self {
+    pub(crate) fn replace(mut self, path: &str, old: &str, new: &str) -> Self {
         let text = self.0.get_mut(path).unwrap();
         assert!(text.contains(old), "{path} does not hold {old}");
         *text = text.replace(old, new);
@@ -100,7 +100,7 @@ impl Shop {
         self.replace("architecture.toml", old, new)
     }
 
-    fn tree(&self) -> Tree {
+    pub(crate) fn tree(&self) -> Tree {
         let bytes = |(path, text): (&String, &String)| (path.clone(), text.clone().into_bytes());
         self.0.iter().map(bytes).collect()
     }
@@ -673,7 +673,14 @@ fn a_commit_and_a_folder_give_the_same_files() {
     fs::write(folder.join("a folder/é.bin"), b"\0 blob 3\n\xff\n").unwrap();
     git(&folder, &["init", "--quiet"]);
     git(&folder, &["add", "--all"]);
+    let empty = Tree::head(&folder);
+    assert!(matches!(empty, Err(MapError::Git(_))));
     git(&folder, &["commit", "--quiet", "--message=shop"]);
+    let head = Tree::head(&folder).unwrap();
+    assert_eq!(
+        Tree::of_commit(&folder, head.as_str()).unwrap(),
+        Tree::of_commit(&folder, "HEAD").unwrap()
+    );
 
     let committed = Tree::of_commit(&folder, "HEAD").unwrap();
     assert_eq!(committed, Tree::of_folder(&folder).unwrap());

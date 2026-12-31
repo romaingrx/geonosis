@@ -1,6 +1,8 @@
 //! What people are asked, and what they answered.
 
 mod answers;
+mod details;
+mod needed;
 mod questions;
 mod service;
 mod store;
@@ -17,15 +19,17 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
+pub(crate) use self::{
+    details::details,
+    needed::Needed,
+    questions::RunQuestion,
+    service::{answers, ask, reassign},
+    store::{Words, is_paused, of_issue},
+};
 pub use self::{
     questions::EmptyQuestion,
     service::{DecisionError, Decisions},
     store::{Earlier, earlier},
-};
-pub(crate) use self::{
-    questions::RunQuestion,
-    service::{answers, ask, reassign},
-    store::{Words, is_paused, of_issue},
 };
 use crate::{
     history::{FromTo, Subject},

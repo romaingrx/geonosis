@@ -5,8 +5,8 @@ use std::{fs, os::unix::fs::PermissionsExt as _, path::PathBuf, process::Command
 
 use geo::{
     harness::{
-        ClaudeCode, Ending, Finished, Gateway, Harness as _, HarnessError, Instructions, Model,
-        ModelAccess, Task,
+        ClaudeCode, Ending, Event, Finished, Gateway, Harness as _, HarnessError, Model, OnEvent,
+        Task, ToolStatus,
     },
     token::TokenFile,
 };
@@ -18,6 +18,10 @@ use tokio::{
 const START: &str = r#"{"type":"system","subtype":"init","model":"claude-asked"}"#;
 const MESSAGE: &str = r#"{"type":"assistant","message":{"model":"claude-answered","content":[]}}"#;
 const OWN_MESSAGE: &str = r#"{"type":"assistant","message":{"model":"<synthetic>","content":[]}}"#;
+const TOOLS: &str = r#"{"type":"assistant","message":{"model":"claude-answered","content":[{"type":"thinking","thinking":""},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"ls"}},{"type":"tool_use","id":"toolu_2","name":"Read","input":{"file_path":"a"}}]}}"#;
+const TOOL_RESULTS: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"a","is_error":null},{"type":"tool_result","tool_use_id":"toolu_2","content":"no such file","is_error":true}]}}"#;
+const TEXT: &str = r#"{"type":"user","message":{"role":"user","content":"Use the skill"}}"#;
+const UNKNOWN: &str = r#"{"type":"new_kind","message":7}"#;
 const DONE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","total_cost_usd":0.00036799999999999995,"result":"All done"}"#;
 const REFUSED: &str = r#"{"type":"result","subtype":"success","is_error":true,"stop_reason":"refusal","total_cost_usd":0.5,"result":"API Error: flagged"}"#;
 const NOT_SIGNED_IN: &str = r#"{"type":"result","subtype":"success","is_error":true,"stop_reason":"stop_sequence","total_cost_usd":0,"result":"API Error: 401 no"}"#;
@@ -41,14 +45,13 @@ impl Pod {
         let task = Task {
             prompt: "Fold constants".to_owned(),
             folder: folder.clone(),
-            instructions: Instructions::OfTheRepo,
             model: Model {
                 name: "claude-asked".to_owned(),
                 effort: Some("high".to_owned()),
-                access: ModelAccess::Gateway(Gateway {
+                gateway: Gateway {
                     url: "http://gateway".to_owned(),
                     token: TokenFile::new(token),
-                }),
+                },
             },
         };
         Self { folder, task }
@@ -63,11 +66,19 @@ impl Pod {
     }
 
     async fn run(&self, script: &str) -> Result<Finished, HarnessError> {
+        self.watch(script, &mut |_| {}).await
+    }
+
+    async fn watch(
+        &self,
+        script: &str,
+        on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
         let program = self.folder.join("claude");
         let script = format!("#!/bin/sh\n{script}\n");
         fs::write(&program, script).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
-        ClaudeCode::new(program).work(&self.task).await
+        ClaudeCode::new(program).work(&self.task, on_event).await
     }
 
     fn read(&self, name: &str) -> String {
@@ -157,14 +168,52 @@ async fn the_agent_ends_when_nobody_waits_for_it() {
 }
 
 #[tokio::test]
-async fn says_what_it_cannot_do_yet() {
-    let mut pod = Pod::new("cannot");
-    pod.task.model.access = ModelAccess::OwnSignIn;
-    let signed_in = pod.work(&[DONE]).await;
-    assert!(matches!(signed_in, Err(HarnessError::Unsupported(_))));
+async fn tells_of_a_tool_before_the_agent_goes_on() {
+    let pod = Pod::new("tools");
+    let mut events = Vec::new();
+    let script = format!(
+        "echo '{START}'; echo '{TOOLS}'
+        until test -e toolu_2; do sleep 0.01; done
+        echo '{TOOL_RESULTS}'
+        until test -e toolu_2_ended; do sleep 0.01; done
+        echo '{TEXT}'; echo '{UNKNOWN}'; echo '{DONE}'"
+    );
+    let mut on_event = |event| {
+        let seen = match &event {
+            Event::ToolCall { id, .. } => id.clone(),
+            Event::ToolCallUpdate { id, .. } => format!("{id}_ended"),
+        };
+        fs::write(pod.folder.join(seen), "").unwrap();
+        events.push(event);
+    };
+    timeout(Duration::from_secs(5), pod.watch(&script, &mut on_event))
+        .await
+        .unwrap()
+        .unwrap();
+    let call = |id: &str, name: &str| Event::ToolCall {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let update = |id: &str, status| Event::ToolCallUpdate {
+        id: id.to_owned(),
+        status,
+    };
+    assert_eq!(
+        events,
+        [
+            call("toolu_1", "Bash"),
+            call("toolu_2", "Read"),
+            update("toolu_1", ToolStatus::Completed),
+            update("toolu_2", ToolStatus::Failed),
+        ]
+    );
+}
 
-    let mut judge = Pod::new("judge");
-    judge.task.instructions = Instructions::Only("Judge it".to_owned());
-    let judged = judge.work(&[DONE]).await;
-    assert!(matches!(judged, Err(HarnessError::Unsupported(_))));
+#[test]
+fn an_event_stays_on_its_line_of_the_log() {
+    let event = Event::ToolCall {
+        id: "toolu_1".to_owned(),
+        name: "Bash\ntoolu_1 completed".to_owned(),
+    };
+    assert_eq!(event.to_string().lines().count(), 1);
 }

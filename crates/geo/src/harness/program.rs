@@ -8,7 +8,7 @@ use tokio::{
     try_join,
 };
 
-use super::{HarnessError, ModelAccess, Task};
+use super::{HarnessError, Task};
 
 pub(super) fn print_token() -> String {
     format!("cat \"${GATEWAY_TOKEN_FILE}\"")
@@ -19,20 +19,19 @@ pub(super) fn print_token() -> String {
 pub(super) async fn run<L: DeserializeOwned>(
     mut command: Command,
     task: &Task,
-) -> Result<Vec<L>, HarnessError> {
-    if let ModelAccess::Gateway(gateway) = &task.model.access {
-        command.env(GATEWAY_TOKEN_FILE, gateway.token.path());
-    }
+    on_line: impl FnMut(L),
+) -> Result<(), HarnessError> {
     let mut program = command
+        .env(GATEWAY_TOKEN_FILE, task.model.gateway.token.path())
         .current_dir(&task.folder)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .kill_on_drop(true)
         .spawn()?;
     let ask = ask(program.stdin.take(), &task.prompt);
-    let ((), lines) = try_join!(ask, read(program.stdout.take()))?;
+    try_join!(ask, read(program.stdout.take(), on_line))?;
     program.wait().await?;
-    Ok(lines)
+    Ok(())
 }
 
 async fn ask(input: Option<ChildStdin>, prompt: &str) -> Result<(), HarnessError> {
@@ -46,14 +45,16 @@ async fn ask(input: Option<ChildStdin>, prompt: &str) -> Result<(), HarnessError
     }
 }
 
-async fn read<L: DeserializeOwned>(output: Option<ChildStdout>) -> Result<Vec<L>, HarnessError> {
+async fn read<L: DeserializeOwned>(
+    output: Option<ChildStdout>,
+    mut on_line: impl FnMut(L),
+) -> Result<(), HarnessError> {
     let Some(output) = output else {
-        return Ok(Vec::new());
+        return Ok(());
     };
     let mut written = BufReader::new(output).lines();
-    let mut lines = Vec::new();
     while let Some(line) = written.next_line().await? {
-        lines.push(serde_json::from_str(&line)?);
+        on_line(serde_json::from_str(&line)?);
     }
-    Ok(lines)
+    Ok(())
 }

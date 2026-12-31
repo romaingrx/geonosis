@@ -1,6 +1,7 @@
 use kernel::{
     actors::Caller,
     ids::RunId,
+    issues::IssueState,
     repos::{Change, Commits},
     runs::{
         Cause, Intent, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod, Purpose,
@@ -98,6 +99,13 @@ fn the_hidden_checks_never_share_a_pod_with_the_product() {
     assert!(Job::LiveCheck.facts().is_secret);
     assert!(!build(Status::Asked).job.facts().is_secret);
     assert_eq!(build(Status::Asked).job.facts().pods, [Pod::Work]);
+}
+
+#[test]
+fn words_about_the_hidden_checks_wait_until_the_issue_is_closed() {
+    assert!(!IssueState::Ship.shows_words_of(&Job::LiveCheck));
+    assert!(IssueState::Closed.shows_words_of(&Job::LiveCheck));
+    assert!(IssueState::Build.shows_words_of(&build(Status::Asked).job));
 }
 
 #[test]

@@ -2,6 +2,31 @@
 
 import * as z from 'zod';
 
+export const zAnswerer = z.union([
+    z.object({
+        kind: z.enum(['person']),
+        login: z.string()
+    }),
+    z.object({
+        kind: z.enum(['geo']),
+        login: z.string()
+    }),
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['core'])
+    })
+]);
+
+export const zAnswer = z.object({
+    at: z.iso.datetime({ offset: true }),
+    by: zAnswerer,
+    option: z.string(),
+    reason: z.string()
+});
+
 export const zAuthor = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -25,6 +50,30 @@ export const zCause = z.enum([
 ]);
 
 /**
+ * The goal that a change serves.
+ */
+export const zChangeGoal = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    outcome: z.string(),
+    why: z.string()
+});
+
+/**
+ * The full hash of a git commit.
+ */
+export const zCommitHash = z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/);
+
+/**
+ * A criterion or a promise, in the words that it has now.
+ */
+export const zCover = z.object({
+    check: z.string().nullable(),
+    id: z.string(),
+    is_proven: z.boolean(),
+    text: z.string()
+});
+
+/**
  * One thing that an issue makes true.
  */
 export const zCovered = z.union([
@@ -37,6 +86,51 @@ export const zCovered = z.union([
         id: z.string(),
         kind: z.enum(['promise']),
         text: z.string()
+    })
+]);
+
+export const zDecisionState = z.union([
+    z.object({
+        asked: z.string(),
+        kind: z.enum(['open'])
+    }),
+    z.object({
+        answer: zAnswer,
+        asked: z.string().nullable(),
+        kind: z.enum(['answered'])
+    })
+]);
+
+/**
+ * What the decision is about. Goals and issues are named by their number.
+ */
+export const zDecisionSubject = z.union([
+    z.object({
+        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['merge'])
+    }),
+    z.object({
+        kind: z.enum(['access']),
+        run: z.uuid()
+    }),
+    z.object({
+        issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+        kind: z.enum(['question']),
+        run: z.uuid().nullable()
+    }),
+    z.object({
+        kind: z.enum(['pause'])
+    }),
+    z.object({
+        kind: z.enum(['trust'])
     })
 ]);
 
@@ -53,6 +147,7 @@ export const zErrorCode = z.enum([
     'goal_not_found',
     'decision_not_found',
     'run_not_found',
+    'map_not_found',
     'not_allowed',
     'outdated',
     'already_claimed',
@@ -139,6 +234,31 @@ export const zMapDifference = z.union([
     })
 ]);
 
+export const zMapPromise = z.object({
+    check: z.string().nullable(),
+    id: z.string(),
+    text: z.string()
+});
+
+export const zMapPart = z.object({
+    calls: z.array(z.string()),
+    id: z.string(),
+    owner: z.string(),
+    promises: z.array(zMapPromise),
+    purpose: z.string(),
+    uses: z.array(z.string())
+});
+
+export const zMapSystem = z.object({
+    id: z.string(),
+    purpose: z.string()
+});
+
+export const zMapShape = z.object({
+    parts: z.array(zMapPart),
+    systems: z.array(zMapSystem)
+});
+
 /**
  * How a run ended.
  */
@@ -151,10 +271,36 @@ export const zOutcome = z.enum([
     'stopped'
 ]);
 
+export const zPlace = z.union([
+    z.object({
+        kind: z.enum(['pod'])
+    }),
+    z.object({
+        kind: z.enum(['local']),
+        login: z.string()
+    }),
+    z.object({
+        kind: z.enum(['core'])
+    })
+]);
+
 /**
  * The permanent name of a product: small letters, digits and single hyphens.
  */
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+/**
+ * A question for one person, or something that an agent decided alone.
+ */
+export const zDecision = z.object({
+    id: z.uuid(),
+    options: z.array(z.string()),
+    product: zProductName,
+    question: z.string(),
+    state: zDecisionState,
+    subject: zDecisionSubject,
+    version: z.string()
+});
 
 export const zIssue = z.object({
     goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
@@ -163,6 +309,14 @@ export const zIssue = z.object({
     product: zProductName,
     state: zIssueState,
     title: z.string()
+});
+
+/**
+ * Says that a product has a map, without its shape.
+ */
+export const zMapSummary = z.object({
+    product: zProductName,
+    saved_at: z.iso.datetime({ offset: true })
 });
 
 export const zNewIssue = z.object({
@@ -179,6 +333,24 @@ export const zPageIssue = z.object({
 });
 
 /**
+ * One part of a list.
+ */
+export const zPageMapSummary = z.object({
+    items: z.array(zMapSummary),
+    next: z.string().nullable()
+});
+
+/**
+ * The newest map that was saved for a product.
+ */
+export const zProductMap = z.object({
+    commit: zCommitHash,
+    product: zProductName,
+    saved_at: z.iso.datetime({ offset: true }),
+    shape: zMapShape
+});
+
+/**
  * A repo on the code host, as `owner/name`.
  */
 export const zRepoName = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/);
@@ -192,6 +364,86 @@ export const zIssuePlan = z.object({
     goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     map_change: z.array(zMapDifference),
     repos: z.array(zRepoName)
+});
+
+/**
+ * One commit in one repo.
+ */
+export const zRepoCommit = z.object({
+    commit: zCommitHash,
+    repo: zRepoName
+});
+
+/**
+ * What passed the hidden checks.
+ */
+export const zChangeProof = z.object({
+    code: z.array(zRepoCommit),
+    map: z.array(zMapDifference)
+});
+
+export const zRole = z.enum([
+    'planner',
+    'checker',
+    'builder',
+    'reviewer'
+]);
+
+/**
+ * What does the work. Every name comes from a profile, so a new provider, model or
+ * harness changes no code here.
+ */
+export const zAgent = z.object({
+    effort: z.string().nullable(),
+    harness: z.string(),
+    model: z.string(),
+    provider: z.string(),
+    role: zRole
+});
+
+export const zRunIssue = z.object({
+    attempt: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zRunStatus = z.enum([
+    'asked',
+    'started',
+    'passed',
+    'failed',
+    'wrong_check',
+    'needs_answer',
+    'broken',
+    'stopped'
+]);
+
+/**
+ * One attempt at one step, done by a pod, a person's own machine or core.
+ */
+export const zRun = z.object({
+    agent: zAgent.nullable(),
+    cost_micro_usd: z.int().nullable(),
+    created_at: z.iso.datetime({ offset: true }),
+    id: z.uuid(),
+    issue: zRunIssue.nullable(),
+    job: zJob,
+    model_answered: z.string().nullable(),
+    place: zPlace,
+    product: zProductName,
+    status: zRunStatus,
+    summary: z.string().nullable()
+});
+
+/**
+ * Everything about the change of one issue that a person needs to decide on it.
+ */
+export const zChangeDetails = z.object({
+    covers: z.array(zCover),
+    decisions: z.array(zDecision),
+    goal: zChangeGoal.nullable(),
+    planned_map: z.array(zMapDifference),
+    proof: zChangeProof.nullable(),
+    runs: z.array(zRun)
 });
 
 /**
@@ -333,6 +585,12 @@ export const zGetIssuePath = z.object({
 
 export const zGetIssueResponse = zIssue;
 
+export const zGetIssueChangePath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueChangeResponse = zChangeDetails;
+
 export const zGetIssueHistoryPath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
@@ -343,3 +601,16 @@ export const zGetIssueHistoryQuery = z.object({
 });
 
 export const zGetIssueHistoryResponse = zPageIssueEvent;
+
+export const zListMapsQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zListMapsResponse = zPageMapSummary;
+
+export const zGetMapPath = z.object({
+    product: zProductName
+});
+
+export const zGetMapResponse = zProductMap;

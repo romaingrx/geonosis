@@ -3,11 +3,13 @@ use std::collections::BTreeMap;
 use api::decisions::Topic;
 use kernel::{
     approvals::Version,
+    gates::Approval,
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
+use time::OffsetDateTime;
 
 use super::{Choice, questions::NewQuestion};
 use crate::{
@@ -25,6 +27,16 @@ pub(super) enum SubjectColumn {
     Question,
     Pause,
     Trust,
+}
+
+impl From<Approval> for SubjectColumn {
+    fn from(approval: Approval) -> Self {
+        match approval {
+            Approval::Goal => Self::Goal,
+            Approval::MapChange => Self::MapChange,
+            Approval::Merge => Self::Merge,
+        }
+    }
 }
 
 impl From<SubjectColumn> for Topic {
@@ -66,6 +78,25 @@ pub(super) struct AnswerRow {
     pub(super) answer: Option<ChoiceColumn>,
 }
 
+/// A question for a person, with the names that people use.
+pub(super) struct AskedRow {
+    pub(super) id: KeyColumn,
+    pub(super) product: ProductColumn,
+    pub(super) subject: SubjectColumn,
+    pub(super) goal: Option<i32>,
+    pub(super) issue: Option<i32>,
+    pub(super) run: Option<KeyColumn>,
+    pub(super) version: String,
+    pub(super) question: String,
+    pub(super) options: Json<Vec<Choice>>,
+    pub(super) asked_id: KeyColumn,
+    pub(super) asked: String,
+    pub(super) answer: Option<ChoiceColumn>,
+    pub(super) reason: Option<String>,
+    pub(super) answered_by: Option<String>,
+    pub(super) answered_at: Option<OffsetDateTime>,
+}
+
 pub(super) struct Asked {
     pub(super) product: ProductName,
     pub(super) person: Option<PersonId>,
@@ -90,6 +121,35 @@ pub(super) async fn answers(
             asked_id as "asked: KeyColumn", version, answer as "answer: ChoiceColumn"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
+        issue.uuid(),
+        goal.map(GoalId::uuid),
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// From old to new.
+pub(super) async fn asked(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    goal: Option<GoalId>,
+) -> sqlx::Result<Vec<AskedRow>> {
+    sqlx::query_as!(
+        AskedRow,
+        r#"select decision.id as "id: KeyColumn", decision.product as "product: ProductColumn",
+            subject as "subject: SubjectColumn", goal.number as "goal?",
+            issue.number as "issue?", run_id as "run: KeyColumn", version, question,
+            options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
+            answer as "answer: ChoiceColumn", reason, answerer.login as "answered_by?", answered_at
+        from decision
+        join person asked on asked.id = asked_id
+        left join person answerer on answerer.id = answered_by
+        left join goal on goal.id = decision.goal_id
+        left join issue on issue.id = decision.issue_id
+        where decision.issue_id = $1
+            or run_id in (select id from run where issue_id = $1)
+            or (subject = 'goal' and decision.goal_id = $2)
+        order by decision.id"#,
         issue.uuid(),
         goal.map(GoalId::uuid),
     )

@@ -6,7 +6,7 @@ use crate::{
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
-    runs::{Intent, Job, Output, Place, Purpose, Run},
+    runs::{Intent, Job, Output, Place, Purpose, Run, built, of_attempt, reverted_because},
 };
 
 mod title;
@@ -108,6 +108,13 @@ impl IssueState {
             Self::Closed => None,
         }
     }
+
+    /// Whether everybody may read what a run of this job said. Until the issue is closed,
+    /// it could tell a builder about the hidden checks.
+    #[must_use]
+    pub fn shows_words_of(self, job: &Job) -> bool {
+        self == Self::Closed || !job.facts().is_secret
+    }
 }
 
 impl Issue {
@@ -133,16 +140,13 @@ impl Issue {
     }
 
     pub(crate) fn attempt_runs(&self) -> impl DoubleEndedIterator<Item = &Run> {
-        self.runs
-            .iter()
-            .filter(|run| run.attempt == Some(self.attempt))
+        of_attempt(&self.runs, self.attempt)
     }
 
     /// The commits of the newest build, if it passed, before they are combined with main.
     #[must_use]
     pub fn built(&self) -> Option<Change> {
-        let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
-        self.attempt_runs().rev().find(is_build)?.change()
+        built(&self.runs, self.attempt)
     }
 
     /// What the newest build that asked a person left for the next one.
@@ -211,25 +215,6 @@ impl Issue {
 
     /// Why the change comes out. It stays the same when main moves in between.
     pub(crate) fn reverted_because(&self) -> Option<RunId> {
-        self.attempt_runs().find_map(|run| match &run.job {
-            Job::Combine {
-                intent: Intent::Revert { because },
-                ..
-            } => Some(*because),
-            Job::Combine {
-                intent: Intent::Change | Intent::Publish,
-                ..
-            }
-            | Job::Plan
-            | Job::WriteChecks { .. }
-            | Job::TryChecks { .. }
-            | Job::TryAccess
-            | Job::Build { .. }
-            | Job::Check { .. }
-            | Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::Land(_)
-            | Job::LiveCheck => None,
-        })
+        reverted_because(self.attempt_runs())
     }
 }

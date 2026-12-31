@@ -1,4 +1,8 @@
 use alloc::{borrow::ToOwned as _, string::String};
+use core::{
+    fmt::{self, Display, Formatter},
+    str::FromStr,
+};
 
 use thiserror::Error;
 
@@ -36,5 +40,19 @@ impl ProductName {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl FromStr for ProductName {
+    type Err = InvalidProductName;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        Self::parse(text)
+    }
+}
+
+impl Display for ProductName {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }

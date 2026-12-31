@@ -19,6 +19,7 @@ use thiserror::Error;
 use super::HandInError;
 use crate::{
     decisions::{EmptyQuestion, RunQuestion},
+    maps::{InvalidName, check_names},
     wire::{InvalidCommits, commits, covered},
 };
 
@@ -55,6 +56,8 @@ pub enum InvalidResult {
     SameChecks,
     #[error("the map cannot be written as JSON: {0}")]
     Map(#[from] serde_json::Error),
+    #[error(transparent)]
+    Name(#[from] InvalidName),
 }
 
 impl HandedIn {
@@ -168,6 +171,7 @@ pub(super) fn outcome(
             let written = written.ok_or(NotAccepted::WrongResult)?;
             let names = written.checks.iter().map(|check| check.name.clone());
             let results = by_name(results, |check| (&check.name, verdict(check.verdict)))?;
+            check_names(map).map_err(InvalidResult::from)?;
             let map = maps::version(map).map_err(InvalidResult::from)?;
             return Ok(check_outcome(
                 &names.collect(),

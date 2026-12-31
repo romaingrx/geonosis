@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use api::{issues::IssuePlan, runs::RunResult};
+use api::{issues::IssuePlan, maps::MapDifference, runs::RunResult};
 use kernel::{
     commits::CommitHash,
     ids::{AppId, IssueId, PersonId, RunId},
@@ -54,6 +54,17 @@ pub(crate) struct Locked {
     pub(super) summary: Option<String>,
 }
 
+/// What is saved about a run for people.
+pub(super) struct Words {
+    pub(super) attempt: i32,
+    /// The login of the person for whom it works.
+    pub(super) person: String,
+    pub(super) model_answered: Option<String>,
+    pub(super) cost_micro_usd: Option<i64>,
+    pub(super) summary: Option<String>,
+    pub(super) created_at: OffsetDateTime,
+}
+
 pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
     sqlx::query_as!(
         Row,
@@ -94,6 +105,53 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
     .into_iter()
     .map(Run::try_from)
     .collect()
+}
+
+pub(super) async fn words(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<BTreeMap<RunId, Words>> {
+    let rows = sqlx::query!(
+        r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, model_answered,
+            cost_micro_usd, summary, created_at
+        from run join person on person.id = person_id
+        where issue_id = $1"#,
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let words = Words {
+                attempt: row.attempt,
+                person: row.login,
+                model_answered: row.model_answered,
+                cost_micro_usd: row.cost_micro_usd,
+                summary: row.summary,
+                created_at: row.created_at,
+            };
+            (row.id.into(), words)
+        })
+        .collect())
+}
+
+/// What a run of the hidden checks found in the code of the change.
+pub(crate) async fn found_map(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Vec<MapDifference>> {
+    let report = sqlx::query_scalar!(
+        r#"select report as "report!: Json<RunResult>" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    if let RunResult::Checked { map, .. } = report.0 {
+        Ok(map)
+    } else {
+        Err(sqlx::Error::Decode("this run compared no maps".into()))
+    }
 }
 
 /// What each run that planned this issue handed in.

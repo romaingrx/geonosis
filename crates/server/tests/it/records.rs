@@ -203,7 +203,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 49] = [
+const REFUSED: [(&str, &str); 51] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -338,6 +338,15 @@ const REFUSED: [(&str, &str); 49] = [
         "update decision set asked_id = null, run_id = (select id from run), answer = 'a',
             reason = 'b', answered_by = (select id from app limit 1),
             answered_by_kind = 'app', answered_at = now()",
+    ),
+    // Maps.
+    (
+        "map_commit_check",
+        "insert into map (product, commit, shape) values ('poggle', 'main', '{}')",
+    ),
+    (
+        "map_shape_check",
+        "insert into map (product, commit, shape) values ('poggle', repeat('a', 40), '[]')",
     ),
     // The history.
     (

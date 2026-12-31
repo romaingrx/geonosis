@@ -1,4 +1,8 @@
-import { handleGetIssue, handleGetIssueHistory } from "@geonosis/api/msw";
+import {
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+} from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -8,12 +12,14 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setupApp } from "../app";
+import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
 
 const ISSUE = makeIssue();
 
 beforeEach(() => {
+	server.use(handleGetIssueChange({ body: NO_CHANGE }));
 	server.use(handleGetIssueHistory({ body: { items: [], next: null } }));
 });
 
