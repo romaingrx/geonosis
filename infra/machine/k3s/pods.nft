@@ -1,0 +1,24 @@
+# The wall around the pods of runs. Only two ports of this machine are open to them, core
+# and the gateway. Load it before k3s starts: a network policy of Kubernetes would start a
+# moment after its pod.
+table inet pods
+delete table inet pods
+table inet pods {
+  chain out {
+    # Before Kubernetes changes the destination of a packet.
+    type filter hook prerouting priority raw; policy accept;
+    iifname != "cni0" accept
+    fib daddr type local tcp dport { 4001, 4002 } accept
+    drop
+  }
+}
+
+# From pod to pod, which the table above sees only with the right settings of the kernel.
+table bridge pods
+delete table bridge pods
+table bridge pods {
+  chain between {
+    type filter hook forward priority filter; policy accept;
+    meta ibrname "cni0" drop
+  }
+}

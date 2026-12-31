@@ -1,6 +1,4 @@
 [runsc_config]
-# A network policy starts a moment after its pod, and until then everything is open.
-network = "none"
 # Kubernetes gives each container a file of the machine to write in, /dev/termination-log,
 # and does not count its size. With "all", what a pod writes there never leaves the sandbox.
 overlay2 = "all:self"

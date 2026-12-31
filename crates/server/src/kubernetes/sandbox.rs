@@ -1,6 +1,6 @@
 //! What one pod looks like.
 
-use std::{collections::BTreeMap, num::TryFromIntError, time::Duration};
+use std::{collections::BTreeMap, num::TryFromIntError};
 
 use k8s_openapi::{
     api::core::v1::{
@@ -10,7 +10,13 @@ use k8s_openapi::{
     apimachinery::pkg::api::resource::Quantity,
 };
 
-use super::identity::Identity;
+use kernel::runs::{self, Facts};
+
+use super::{
+    geo::{self, Addresses},
+    identity::Identity,
+    names,
+};
 
 /// What each pod may use at most.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,15 +26,15 @@ pub struct PodSize {
     pub disk_mb: u32,
 }
 
-/// The pod of this image, without a way out. The image gets a user without a name or rights.
 pub(super) fn sandbox(
     identity: &Identity,
     image: &str,
     size: PodSize,
-    time_limit: Duration,
+    addresses: Addresses,
+    facts: &Facts,
 ) -> Result<Pod, TryFromIntError> {
     let container = Container {
-        name: identity.pod_name().to_owned(),
+        name: names::component(identity.pod).to_owned(),
         image: Some(image.to_owned()),
         image_pull_policy: Some("Never".to_owned()),
         resources: Some(resources(size)),
@@ -42,9 +48,18 @@ pub(super) fn sandbox(
         }),
         ..Container::default()
     };
+    let (container, volumes) = match identity.pod {
+        runs::Pod::Work | runs::Pod::Checks => (
+            geo::with_geo(container, addresses),
+            Some(geo::volumes(facts.role.is_some())),
+        ),
+        runs::Pod::Product => (container, None),
+    };
     let spec = PodSpec {
         containers: vec![container],
-        runtime_class_name: Some("gvisor".to_owned()),
+        volumes,
+        runtime_class_name: Some(names::RUNTIME_CLASS.to_owned()),
+        service_account_name: Some(names::SERVICE_ACCOUNT.to_owned()),
         automount_service_account_token: Some(false),
         security_context: Some(PodSecurityContext {
             run_as_non_root: Some(true),
@@ -59,7 +74,7 @@ pub(super) fn sandbox(
         // Only core decides whether a run gets another try.
         restart_policy: Some("Never".to_owned()),
         // Ends the pod also when core is gone.
-        active_deadline_seconds: Some(time_limit.as_secs().try_into()?),
+        active_deadline_seconds: Some(facts.time_limit.as_secs().try_into()?),
         // Zero would take a pod off the list while it still works.
         termination_grace_period_seconds: Some(1),
         ..PodSpec::default()
