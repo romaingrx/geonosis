@@ -1555,10 +1555,6 @@ msgstr "Afficher ou masquer la barre latérale"
 msgid "Try a different search or clear your filters."
 msgstr "Essayez une autre recherche ou effacez vos filtres."
 
-#: ../../apps/web/src/features/issues/run-labels.ts
-msgid "Try access"
-msgstr "Essayer les accès"
-
 #: ../logic/src/errors/display.ts
 msgid "Try again in a moment."
 msgstr "Réessayez dans un instant."

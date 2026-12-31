@@ -54,7 +54,6 @@ fn plan_names_what_is_missing() {
         matches!(job, Job::WriteChecks { .. })
     });
     assert_needed(IssueState::Plan, |job| matches!(job, Job::TryChecks { .. }));
-    assert_needed(IssueState::Plan, |job| *job == Job::TryAccess);
 }
 
 #[test]
@@ -228,18 +227,18 @@ fn a_new_meaning_makes_the_checks_outdated() {
 fn a_third_broken_run_needs_a_person() {
     let broken = |times: usize| {
         gaps_after(IssueState::Plan, |factory| {
-            forget(&mut factory.issue, |job| matches!(job, Job::TryAccess));
+            forget(&mut factory.issue, |job| *job == Job::Plan);
             for _ in 0..times {
-                factory.save(Job::TryAccess);
+                factory.save(Job::Plan);
             }
             end_all(
                 &mut factory.issue,
-                |job| *job == Job::TryAccess,
+                |job| *job == Job::Plan,
                 &Outcome::Broken(Cause::Lost),
             );
         })
     };
-    assert_eq!(broken(2), [Gap::Missing(Job::TryAccess)]);
+    assert_eq!(broken(2), [Gap::Missing(Job::Plan)]);
     assert!(matches!(*broken(3), [Gap::Stuck(_)]));
 }
 
@@ -247,13 +246,13 @@ fn a_third_broken_run_needs_a_person() {
 fn a_person_can_let_a_broken_run_try_again() {
     let gaps = gaps_after(IssueState::Plan, |factory| {
         for run in &mut factory.issue.runs {
-            if run.job == Job::TryAccess {
+            if run.job == Job::Plan {
                 run.status = Status::Ended(Outcome::Failed);
                 factory.issue.retried.insert(run.id);
             }
         }
     });
-    assert_eq!(gaps, [Gap::Missing(Job::TryAccess)]);
+    assert_eq!(gaps, [Gap::Missing(Job::Plan)]);
 }
 
 #[test]

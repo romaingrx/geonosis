@@ -7,7 +7,6 @@ export const JOBS: Readonly<Record<Job, MessageDescriptor>> = {
 	plan: msg`Plan`,
 	write_checks: msg`Write checks`,
 	try_checks: msg`Try checks`,
-	try_access: msg`Try access`,
 	build: msg`Build`,
 	check: msg`Check`,
 	judge: msg`Judge`,

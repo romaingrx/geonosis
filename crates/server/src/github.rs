@@ -99,7 +99,6 @@ impl CodeHost for GitHub {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
             | Job::Judge { .. }

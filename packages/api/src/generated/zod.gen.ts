@@ -209,7 +209,6 @@ export const zJob = z.enum([
     'plan',
     'write_checks',
     'try_checks',
-    'try_access',
     'build',
     'check',
     'judge',

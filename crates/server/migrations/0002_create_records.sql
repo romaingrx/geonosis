@@ -157,7 +157,7 @@ create table issue_blocker (
 );
 
 create type job as enum (
-    'plan', 'write_checks', 'try_checks', 'try_access', 'build', 'check', 'judge',
+    'plan', 'write_checks', 'try_checks', 'build', 'check', 'judge',
     'review', 'combine', 'land', 'live_check'
 );
 create type purpose as enum ('change', 'revert', 'publish');

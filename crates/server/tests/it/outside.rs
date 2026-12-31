@@ -71,6 +71,8 @@ pub(crate) enum Trouble {
     DownAfterLanding,
     /// From then on, it only says where main is.
     BlindAfterLanding,
+    /// A pod that builds ends without a result.
+    BuildsBreak,
     /// The pod of this run never starts.
     NeverStarts(RunId),
     /// The first pod cannot be removed at once.
@@ -178,11 +180,17 @@ impl Outside {
                 .map(|(run, (job, _))| (*run, job.clone()))
                 .collect();
             for (run, job) in running {
+                let breaks = matches!(self.world().trouble, Trouble::BuildsBreak)
+                    && matches!(job, Job::Build { .. });
                 let result = work.result(&job);
                 // Core may have stopped the run in the meantime.
-                let result = work.hand_in(Caller::Run(run), run, result).await;
-                // As `geo` does.
-                if matches!(result, Err(HandInError::UnknownImage)) {
+                let waits = !breaks
+                    && matches!(
+                        work.hand_in(Caller::Run(run), run, result).await,
+                        Err(HandInError::UnknownImage)
+                    );
+                if waits {
+                    // As `geo` does.
                     continue;
                 }
                 if let Some((_, pod)) = self.world().pods.get_mut(&run) {

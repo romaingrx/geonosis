@@ -2292,7 +2292,6 @@
           "plan",
           "write_checks",
           "try_checks",
-          "try_access",
           "build",
           "check",
           "judge",

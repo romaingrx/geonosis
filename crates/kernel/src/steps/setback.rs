@@ -65,7 +65,6 @@ impl Issue {
                 | Job::Plan
                 | Job::WriteChecks { .. }
                 | Job::TryChecks { .. }
-                | Job::TryAccess
                 | Job::Judge { .. }
                 | Job::Land(_)
                 | Job::LiveCheck => None,

@@ -25,8 +25,6 @@ pub enum Job {
     TryChecks {
         checks: CommitHash,
     },
-    /// Uses every access that the builder will need.
-    TryAccess,
     Build {
         base: Commits,
     },
@@ -140,7 +138,6 @@ impl Job {
             Self::Plan => (Some(Role::Planner), &[Pod::Work], true, 60),
             Self::WriteChecks { .. } => (Some(Role::Checker), &[Pod::Checks], true, 120),
             Self::Judge { .. } => (Some(Role::Checker), &[Pod::Checks], true, 30),
-            Self::TryAccess => (Some(Role::Builder), &[Pod::Work], true, 15),
             Self::Build { .. } => (Some(Role::Builder), &[Pod::Work], true, 240),
             Self::Review { .. } => (Some(Role::Reviewer), &[Pod::Work], true, 60),
             Self::TryChecks { .. } | Self::Check { .. } => {
@@ -179,7 +176,6 @@ impl Job {
             Self::Plan
             | Self::WriteChecks { .. }
             | Self::TryChecks { .. }
-            | Self::TryAccess
             | Self::Build { .. }
             | Self::Check { .. }
             | Self::Judge { .. }
@@ -203,7 +199,6 @@ impl Job {
         match self {
             Self::Plan
             | Self::TryChecks { .. }
-            | Self::TryAccess
             | Self::Judge { .. }
             | Self::Review { .. }
             | Self::LiveCheck => *output == Output::Nothing,

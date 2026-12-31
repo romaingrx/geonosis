@@ -126,7 +126,6 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         Job::TryChecks { .. } => Some(back(IssueState::Plan, Blame::Nobody)),
         Job::Plan
         | Job::WriteChecks { .. }
-        | Job::TryAccess
         | Job::Judge { .. }
         | Job::Combine {
             intent: Intent::Revert { .. } | Intent::Publish,
