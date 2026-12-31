@@ -40,24 +40,19 @@ shows the page. Run `setup.sh` again after you pull new code or write another ke
 
 ### Let core work on issues
 
-Until it has these settings, core only answers people. It needs the private key
-and the id of a GitHub App that is installed on the repos of your products, and
-a folder with a `product.toml` for each product, such as
-[this one](machine/tests/product.toml). Start with the key, which you paste as
-before, and the settings:
+Until you do this, core only answers people. It needs a GitHub App that is
+installed on the repos of your products, also on those with the hidden checks,
+and may write contents and pull requests.
 
-```bash
-sudo install --mode 600 /dev/stdin /etc/geonosis/github.pem
-sudo cp /opt/geonosis/infra/machine/core/loop.env /etc/geonosis/
-```
-
-Then:
-
-1. Write the id of the app in `/etc/geonosis/loop.env`.
-2. Put the settings of each product at `/etc/geonosis/products/<product>/product.toml`.
-3. Import the image of each product, because a pod never downloads one:
+1. Write the id of the app: `echo GEONOSIS_GITHUB_APP=<id> | sudo tee /etc/geonosis/loop.env`.
+   A line there also replaces one of the [defaults](machine/core/loop-defaults.env).
+2. Save the private key of the app, and paste it as before:
+   `sudo install --mode 600 /dev/stdin /etc/geonosis/github.pem`
+3. Write the settings of each product to `/etc/geonosis/products/<product>/product.toml`,
+   like [this one](machine/tests/product.toml). The owner is your GitHub login.
+4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
-4. Run `setup.sh` again. It says when a setting is missing.
+5. Run `setup.sh` again. It says when a setting is missing.
 
 ## Make the state bucket, once
 

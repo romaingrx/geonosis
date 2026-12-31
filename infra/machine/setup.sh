@@ -48,6 +48,8 @@ k3s kubectl wait --namespace runs --for=create --for=jsonpath='{.data.token}' --
 )
 chown geonosis /etc/geonosis/kubeconfig
 echo "GEONOSIS_PERSON=$person" >/etc/geonosis/core.env
+# Without the settings of a person, core only answers people and pods.
+[[ ! -e /etc/geonosis/loop.env ]] || cat infra/machine/core/loop-defaults.env >>/etc/geonosis/core.env
 if [[ -e $app_key ]]; then
   chown geonosis "$app_key"
   chmod 400 "$app_key"
@@ -70,6 +72,7 @@ answers() {
   curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$@"
 }
 answers --fail http://127.0.0.1:4000/api/issues || {
+  journalctl --sync
   journalctl --unit geonosis --identifier geonosis --lines 5 --output cat >&2
   fail 'core does not answer, see journalctl --unit geonosis'
 }
