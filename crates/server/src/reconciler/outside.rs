@@ -7,7 +7,7 @@ use kernel::{
     commits::CommitHash,
     ids::RunId,
     repos::{Combination, Commits, Repo},
-    runs::{Landing, Run},
+    runs::{Landing, Moment, Run},
     steps::{Launch, Seen},
 };
 use thiserror::Error;
@@ -59,8 +59,9 @@ pub trait CodeHost: Send + Sync {
     /// Does what is left of a run that was sent, which can move main, and tells how it stands.
     ///
     /// None only when nothing can come from this run any more, unless it is sent again. Core
-    /// may then give it up. Any other run comes to an end without being sent again.
-    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError>;
+    /// may then give it up. Any other run comes to an end without being sent again. Core does
+    /// not end a landing that is seen as running, so the code host does at its time limit.
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError>;
 
     /// Makes one commit in each repo of the combination, on top of the commit in `base`. A
     /// repo that the combination does not name keeps its commit of `base`. Does nothing when
@@ -104,8 +105,12 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         timeout(self.limit, self.code_host.main_commit(repo)).await?
     }
 
-    pub(super) async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
-        timeout(self.limit, self.code_host.carry_on(run)).await?
+    pub(super) async fn carry_on(
+        &self,
+        run: &Run,
+        now: Moment,
+    ) -> Result<Option<Seen>, OutsideError> {
+        timeout(self.limit, self.code_host.carry_on(run, now)).await?
     }
 
     pub(super) async fn launch(

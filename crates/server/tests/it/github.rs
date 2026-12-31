@@ -60,11 +60,14 @@ fn files(expected: Files<'_>) -> BTreeMap<String, Vec<u8>> {
     expected.iter().map(owned).collect()
 }
 
+const EARLY: Moment = Moment(0);
+/// The time limit of every run.
+const LATE: Moment = Moment(1);
+
 fn new_run() -> RunId {
     RunId::new(Uuid::new_v4().as_u128())
 }
 
-/// Its time is over, so nothing waits for a rule of main.
 const fn run(id: RunId, job: Job) -> Run {
     Run {
         id,
@@ -72,7 +75,7 @@ const fn run(id: RunId, job: Job) -> Run {
         job,
         place: Place::Core,
         status: Status::Asked,
-        expires_at: Moment(0),
+        expires_at: LATE,
     }
 }
 
@@ -134,7 +137,7 @@ impl GitHubTrial {
         send: impl AsyncFn() -> Result<(), OutsideError>,
     ) -> Outcome {
         for _ in 0..10_u8 {
-            match self.github.carry_on(run).await {
+            match self.github.carry_on(run, EARLY).await {
                 Ok(Some(Seen::Finished(outcome))) => return outcome,
                 Ok(Some(Seen::Running)) | Err(_) => {}
                 // An error means that core tries again.
@@ -414,7 +417,10 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     let head = landing.head.clone();
     let id = new_run();
     let landing_run = run(id, Job::Land(landing.clone()));
-    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), None);
+    assert_eq!(
+        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
+        None
+    );
     assert_eq!(work.main(), landing.base, "nobody sent it yet");
 
     let landed = Outcome::Passed(Output::Landed(head.clone()));
@@ -432,29 +438,25 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
 }
 
 #[tokio::test]
-async fn a_landing_waits_for_the_checks_of_its_pull_request() {
+async fn a_landing_waits_for_the_rules_of_main_until_its_time_limit() {
     let work = GitHubTrial::new().await;
     let landing = work.ready_to_land();
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
-    let landing_run = Run {
-        expires_at: Moment(u64::MAX),
-        ..run(id, Job::Land(landing.clone()))
-    };
-    let error = json!({"type": "UNPROCESSABLE", "message": "Required status check is expected"});
-    work.host.set(Trouble::Move(
-        json!({"data": {"updateRefs": null}, "errors": [error]}),
-    ));
-    for _ in 0..2_u8 {
-        let seen = work.github.carry_on(&landing_run).await.unwrap();
-        assert_eq!(seen, Some(Seen::Running));
-    }
+    let landing_run = run(id, Job::Land(landing.clone()));
+    let look = async |now| work.github.carry_on(&landing_run, now).await.unwrap();
+    work.host.set(Trouble::Blocked);
+    assert_eq!(look(EARLY).await, Some(Seen::Running));
+    let calls = work.host.calls();
+    assert_eq!(look(EARLY).await, Some(Seen::Running));
+    assert_eq!(work.host.calls(), calls + 3, "it only looks");
     assert_eq!(work.host.pulls().len(), 1);
+    let refused = Seen::Finished(Outcome::Broken(Cause::Refused));
+    assert_eq!(look(LATE).await, Some(refused));
 
     work.host.set(Trouble::None);
     let landed = Seen::Finished(Outcome::Passed(Output::Landed(landing.head)));
-    let seen = work.github.carry_on(&landing_run).await.unwrap();
-    assert_eq!(seen, Some(landed));
+    assert_eq!(look(EARLY).await, Some(landed));
 }
 
 #[tokio::test]
@@ -470,14 +472,17 @@ async fn two_servers_land_a_run_once() {
         head.clone(),
     ))));
     let (one, two) = join!(
-        work.github.carry_on(&landing_run),
-        other.carry_on(&landing_run)
+        work.github.carry_on(&landing_run, EARLY),
+        other.carry_on(&landing_run, EARLY)
     );
     // One can fail when both create the same branch, and then core looks again.
     for seen in [one, two].into_iter().flatten() {
         assert_eq!(seen, landed);
     }
-    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), landed);
+    assert_eq!(
+        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
+        landed
+    );
     assert_eq!(work.main(), head);
     assert_eq!(work.host.moves(), 1);
 }
@@ -526,7 +531,10 @@ async fn a_landing_that_nobody_sent_is_unknown_when_main_moved() {
         .commit(&repo(), &[&work.main()], "Other", &[("b", b"2\n")]);
     work.host.set_main(&repo(), &other);
     let landing_run = run(new_run(), Job::Land(landing));
-    assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), None);
+    assert_eq!(
+        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
+        None
+    );
 }
 
 /// Each round loses one more call, until the work ends before the lost one.
@@ -582,14 +590,15 @@ async fn an_answer_that_says_nothing_is_an_error() {
         failed(json!({"type": "RATE_LIMITED", "message": "Too many requests"})),
     ] {
         work.host.set(Trouble::Move(unclear));
-        let answer = work.github.carry_on(&landing_run).await;
+        let answer = work.github.carry_on(&landing_run, EARLY).await;
         assert!(answer.is_err(), "{answer:?}");
     }
     let refused = Some(Seen::Finished(Outcome::Broken(Cause::Refused)));
     for rule in ["UNPROCESSABLE", "BRANCH_PROTECTION_RULE_VIOLATION"] {
         let error = json!({"type": rule, "message": "Use a pull request"});
         work.host.set(Trouble::Move(failed(error)));
-        assert_eq!(work.github.carry_on(&landing_run).await.unwrap(), refused);
+        let seen = work.github.carry_on(&landing_run, LATE).await.unwrap();
+        assert_eq!(seen, refused);
     }
     assert_eq!(work.main(), landing.base);
 }
@@ -605,7 +614,7 @@ async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
         base,
     };
     for job in [combine, Job::Land(landing)] {
-        let answer = work.github.carry_on(&run(new_run(), job)).await;
+        let answer = work.github.carry_on(&run(new_run(), job), EARLY).await;
         assert_eq!(refusal(&answer.unwrap_err()), Refusal::NotFound);
     }
     let main = work.github.main_commit(&repo()).await;

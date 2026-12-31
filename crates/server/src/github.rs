@@ -18,7 +18,7 @@ use kernel::{
     commits::CommitHash,
     ids::RunId,
     repos::{Combination, Commits, Repo},
-    runs::{Job, Landing, Run},
+    runs::{Job, Landing, Moment, Run},
     steps::Seen,
 };
 use octocrab::Octocrab;
@@ -86,11 +86,11 @@ impl CodeHost for GitHub {
         Ok(self.repository(repo)?.main_commit().await?)
     }
 
-    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
         Ok(match &run.job {
             Job::Combine { base, .. } => combining::seen(self, run.id, base).await?,
             Job::Land(landing) => {
-                landing::carry_on(self.repository(&landing.repo)?, run, landing).await?
+                landing::carry_on(self.repository(&landing.repo)?, run, landing, now).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }

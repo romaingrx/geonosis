@@ -1,20 +1,19 @@
 //! Moves main.
 
-use std::time::UNIX_EPOCH;
-
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    runs::{Cause, Landing, Outcome, Output, Run},
+    runs::{Cause, Landing, Moment, Outcome, Output, Run},
     steps::Seen,
 };
 
 use super::{
-    api::{GitHubError, Moved, Repository},
+    api::{GitHubError, Moved, PullRequestState, Repository},
     marks::{Mark, run_branch},
 };
 
-/// Brings a landing with a mark to its end, and tells how it ended.
+/// Goes on with a landing that has a mark, and tells how it stands. While a rule of main
+/// refuses it, for example because a check still runs, it waits until its time limit.
 ///
 /// Main never goes back. So once it left the base without the head, this landing can not
 /// happen any more, not even through a request that is still on its way.
@@ -22,6 +21,7 @@ pub(super) async fn carry_on(
     repository: &Repository,
     run: &Run,
     landing: &Landing,
+    now: Moment,
 ) -> Result<Option<Seen>, GitHubError> {
     let main = repository.main_commit().await?;
     let is_sent = matches!(
@@ -32,11 +32,16 @@ pub(super) async fn carry_on(
         if !is_sent {
             return Ok(None);
         }
-        open_pull_request(repository, run.id, &landing.head).await?;
+        let can_wait = !run.is_expired(now);
+        match repository.pull_request_state(&run_branch(run.id)).await? {
+            // GitHub limits how often it is asked to change something.
+            Some(PullRequestState::Blocked) if can_wait => return Ok(Some(Seen::Running)),
+            Some(_) => {}
+            None => open_pull_request(repository, run.id, &landing.head).await?,
+        }
         match repository.move_main(&landing.base, &landing.head).await? {
             Moved::Done => return Ok(Some(landed(&landing.head))),
-            // A rule of main can wait for a check of the pull request that still runs.
-            Moved::Refused if !is_expired(run) => return Ok(Some(Seen::Running)),
+            Moved::Refused if can_wait => return Ok(Some(Seen::Running)),
             // Another server can have been faster.
             Moved::Refused => {}
         }
@@ -47,13 +52,6 @@ pub(super) async fn carry_on(
     } else {
         Ok(is_sent.then(refused))
     }
-}
-
-/// Core does not end a landing that this shows as running, so the time limit counts here.
-fn is_expired(run: &Run) -> bool {
-    UNIX_EPOCH
-        .elapsed()
-        .is_ok_and(|now| run.expires_at.0 <= now.as_secs())
 }
 
 const fn refused() -> Seen {
@@ -70,10 +68,6 @@ async fn open_pull_request(
     run: RunId,
     head: &CommitHash,
 ) -> Result<(), GitHubError> {
-    // Also one of an earlier run, because its checks count for this commit.
-    if repository.has_pull_request(head).await? {
-        return Ok(());
-    }
     let branch = run_branch(run);
     let commit = repository.commit(head).await?;
     repository.set_branch(&branch, head).await?;

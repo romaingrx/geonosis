@@ -66,6 +66,8 @@ pub(crate) enum Trouble {
     Overtaken(CommitHash),
     /// Every move of main fails like this.
     Move(Value),
+    /// A rule of main refuses it, for example because a check still runs.
+    Blocked,
     /// The app lost its access to every repo.
     Hidden,
 }
@@ -121,7 +123,7 @@ impl GitHost {
             .route("/app/installations/7/access_tokens", post(access_token))
             .route("/repos/{owner}/{name}", get(repository))
             .route("/repos/{owner}/{name}/{*call}", any(repo_call))
-            .route("/graphql", post(move_main))
+            .route("/graphql", post(graph))
             .layer(middleware::from_fn_with_state(Arc::clone(&shared), disturb))
             .with_state(Arc::clone(&shared));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -335,6 +337,7 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
         | Trouble::Before(_)
         | Trouble::After(_)
         | Trouble::Overtaken(_)
+        | Trouble::Blocked
         | Trouble::Move(_) => next.run(request).await,
     }
 }
@@ -420,10 +423,7 @@ async fn repo_call(
             git(&folder, &["update-ref", "-d", &format!("refs/{at}")], b"").unwrap();
             return Ok(StatusCode::NO_CONTENT.into_response());
         }
-        ("GET", "commits", rest) => match rest.strip_suffix("/pulls") {
-            Some(hash) => Ok(pulls_of(&shared, hash)),
-            None => commit_answer(&folder, rest),
-        },
+        ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
         ("GET", "trees", hash) => tree_answer(&folder, hash),
         ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
@@ -592,13 +592,6 @@ fn compare(folder: &Path, range: &str) -> Answer {
     Ok(Json(json!({"status": status})))
 }
 
-fn pulls_of(shared: &Shared, hash: &str) -> Json<Value> {
-    let site = lock(shared);
-    let found = site.pulls.iter().filter(|pull| pull["sha"] == hash);
-    let answer = |_| json!({"state": "open", "head": {"sha": hash}, "base": {"ref": "main"}});
-    Json(found.map(answer).collect())
-}
-
 fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {
     let head = string(body, "head");
     let found = one_ref(folder, &format!("refs/heads/{head}"));
@@ -612,15 +605,36 @@ fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {
     Ok(Json(pull))
 }
 
-async fn move_main(
+async fn graph(
     State(shared): State<Shared>,
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Answer {
     check_token(&headers)?;
+    if string(&body, "query").starts_with("query") {
+        return Ok(pull_state(&shared, &body["variables"]["branch"]));
+    }
+    move_main(&shared, &body)
+}
+
+fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {
+    let site = lock(shared);
+    let state = if matches!(site.trouble, Trouble::Blocked) {
+        "BLOCKED"
+    } else {
+        "CLEAN"
+    };
+    let of_branch = site.pulls.iter().filter(|pull| pull["head"] == *branch);
+    let nodes: Vec<_> = of_branch
+        .map(|_| json!({"mergeStateStatus": state}))
+        .collect();
+    Json(json!({"data": {"repository": {"pullRequests": {"nodes": nodes}}}}))
+}
+
+fn move_main(shared: &Shared, body: &Value) -> Answer {
     let input = &body["variables"]["input"];
     let update = &input["refUpdates"][0];
-    let mut site = lock(&shared);
+    let mut site = lock(shared);
     let folder = site.root.join(string(input, "repositoryId"));
     let (name, before, after) = (
         string(update, "name"),
@@ -635,6 +649,7 @@ async fn move_main(
     };
     match site.trouble.clone() {
         Trouble::Move(answer) => return Ok(Json(answer)),
+        Trouble::Blocked => return refused("UNPROCESSABLE"),
         Trouble::Overtaken(commit) => {
             git(&folder, &["update-ref", name, commit.as_str()], b"").unwrap();
         }

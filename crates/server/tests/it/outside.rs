@@ -14,7 +14,7 @@ use kernel::{
     commits::CommitHash,
     ids::{PersonId, RunId},
     repos::{Combination, Commits, Repo},
-    runs::{Cause, Job, Landing, Outcome, Output, Run, Status},
+    runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
 use server::{
@@ -285,7 +285,7 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn carry_on(&self, run: &Run) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Seen>, OutsideError> {
         self.pass(Call::CarryOn, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble

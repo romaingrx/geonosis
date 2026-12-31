@@ -37,7 +37,7 @@ pub(super) fn tend(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
         (Some(Seen::Running), _) if run.status == Status::Asked => Some(Step::MarkStarted(run.id)),
         // The code host can still land it, so only its answer ends the run.
         (Some(Seen::Running), job) if !job.facts().can_be_stopped => None,
-        (Some(Seen::Running) | None, _) if run.expires_at <= world.now => {
+        (Some(Seen::Running) | None, _) if run.is_expired(world.now) => {
             end(Outcome::Broken(Cause::TimedOut))
         }
         (Some(Seen::Running), _) => None,

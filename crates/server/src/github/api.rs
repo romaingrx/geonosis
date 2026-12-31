@@ -16,6 +16,16 @@ const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
 
+const FIND: &str = "query($repository: ID!, $branch: String!) {
+    repository: node(id: $repository) {
+        ... on Repository {
+            pullRequests(headRefName: $branch, states: OPEN, first: 1) {
+                nodes { mergeStateStatus }
+            }
+        }
+    }
+}";
+
 const MOVE: &str = "mutation($input: UpdateRefsInput!) {
     updateRefs(input: $input) { clientMutationId }
 }";
@@ -202,24 +212,42 @@ struct BlobAnswer {
     sha: String,
 }
 
-#[derive(Deserialize)]
-struct PullRequestAnswer {
-    state: String,
-    head: HashAnswer,
-    base: BaseAnswer,
+/// Whether the rules of main let GitHub merge a pull request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub(super) enum PullRequestState {
+    Blocked,
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Deserialize)]
-struct BaseAnswer {
-    #[serde(rename = "ref")]
-    branch: String,
+struct PullRequestsAnswer {
+    repository: RepositoryPullRequests,
 }
 
 #[derive(Deserialize)]
-struct MoveAnswer {
-    data: Option<MoveData>,
-    #[serde(default)]
-    errors: Vec<MoveError>,
+#[serde(rename_all = "camelCase")]
+struct RepositoryPullRequests {
+    pull_requests: PullRequestNodes,
+}
+
+#[derive(Deserialize)]
+struct PullRequestNodes {
+    nodes: Vec<PullRequestNode>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PullRequestNode {
+    merge_state_status: PullRequestState,
+}
+
+#[derive(Deserialize)]
+struct GraphAnswer<T> {
+    data: Option<T>,
+    #[serde(default = "Vec::new")]
+    errors: Vec<GraphError>,
 }
 
 #[derive(Deserialize)]
@@ -229,10 +257,14 @@ struct MoveData {
 }
 
 #[derive(Deserialize)]
-struct MoveError {
+struct GraphError {
     #[serde(rename = "type")]
     kind: Option<String>,
     message: String,
+}
+
+fn empty_answer() -> GitHubError {
+    GitHubError::Unclear("the answer is empty".to_owned())
 }
 
 impl Repository {
@@ -414,14 +446,19 @@ impl Repository {
         Ok(created.sha)
     }
 
-    /// Whether an open pull request would bring exactly this commit to main.
-    pub(super) async fn has_pull_request(&self, head: &CommitHash) -> Result<bool, GitHubError> {
-        let found: Vec<PullRequestAnswer> = self
-            .get(&format!("commits/{}/pulls", head.as_str()))
-            .await?;
-        Ok(found.iter().any(|pull| {
-            pull.state == "open" && pull.head.sha == *head && pull.base.branch == "main"
-        }))
+    /// None when no pull request of this branch is open.
+    pub(super) async fn pull_request_state(
+        &self,
+        branch: &str,
+    ) -> Result<Option<PullRequestState>, GitHubError> {
+        let variables = json!({"repository": self.id, "branch": branch});
+        let answer: GraphAnswer<PullRequestsAnswer> = self.graph(FIND, &variables).await?;
+        if let Some(error) = answer.errors.into_iter().next() {
+            return Err(GitHubError::Unclear(error.message));
+        }
+        let found = answer.data.ok_or_else(empty_answer)?;
+        let pulls = found.repository.pull_requests.nodes;
+        Ok(pulls.first().map(|pull| pull.merge_state_status))
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to
@@ -453,9 +490,8 @@ impl Repository {
             "force": false,
         });
         let input = json!({"repositoryId": self.id, "refUpdates": [update]});
-        let sent = json!({"query": MOVE, "variables": {"input": input}});
-        let answer: MoveAnswer = self.client.post("/graphql", Some(&sent)).await?;
-        if let Some(MoveError { kind, message }) = answer.errors.into_iter().next() {
+        let answer: GraphAnswer<MoveData> = self.graph(MOVE, &json!({"input": input})).await?;
+        if let Some(GraphError { kind, message }) = answer.errors.into_iter().next() {
             return match kind.as_deref() {
                 // It says nothing about the landing itself.
                 None | Some("RATE_LIMIT" | "RATE_LIMITED") => Err(GitHubError::Unclear(message)),
@@ -466,8 +502,17 @@ impl Repository {
         }
         match answer.data.and_then(|data| data.moved) {
             Some(_) => Ok(Moved::Done),
-            None => Err(GitHubError::Unclear("the answer is empty".to_owned())),
+            None => Err(empty_answer()),
         }
+    }
+
+    async fn graph<T: DeserializeOwned>(
+        &self,
+        query: &str,
+        variables: &Value,
+    ) -> Result<GraphAnswer<T>, GitHubError> {
+        let sent = json!({"query": query, "variables": variables});
+        Ok(self.client.post("/graphql", Some(&sent)).await?)
     }
 
     fn path(&self, path: &str) -> String {
