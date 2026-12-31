@@ -24,7 +24,7 @@ pub(crate) const ADA: PersonId = PersonId::new(1);
 pub(crate) const BOB: PersonId = PersonId::new(2);
 
 /// A result for the next job of this kind, instead of the usual one.
-type Surprise = (fn(&Job) -> bool, Outcome);
+pub(crate) type Surprise = (fn(&Job) -> bool, Outcome);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Factory {

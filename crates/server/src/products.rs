@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use kernel::{ids::PersonId, products::ProductName, repos::Repo, runs::Role};
 
 /// What core knows about a product. It comes from the settings of the product in git,
@@ -18,6 +20,22 @@ pub struct Product {
     /// Where the product runs after a merge. None when it runs nowhere, and then nothing
     /// needs a live check.
     pub live_address: Option<String>,
+}
+
+/// The settings of every product that core works on.
+#[derive(Clone, Debug, Default)]
+pub struct Products(Arc<[Product]>);
+
+impl Products {
+    pub(crate) fn find(&self, name: &ProductName) -> Option<&Product> {
+        self.0.iter().find(|product| product.name == *name)
+    }
+}
+
+impl FromIterator<Product> for Products {
+    fn from_iter<I: IntoIterator<Item = Product>>(products: I) -> Self {
+        Self(products.into_iter().collect())
+    }
 }
 
 /// What does the work of a role. See decision 0006.

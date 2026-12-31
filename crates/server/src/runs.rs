@@ -1,10 +1,13 @@
 //! The runs of every issue, and what they hand in.
 
 mod ask;
+mod assignment;
 mod columns;
 mod details;
 mod hand_in;
+mod prompt;
 mod results;
+mod routes;
 mod service;
 mod store;
 
@@ -19,15 +22,15 @@ use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
 use self::store::Extended;
-pub use self::{
-    ask::AskError,
-    hand_in::{HandInError, Runs},
-    results::{HandedIn, InvalidHandIn, InvalidResult},
-};
 pub(crate) use self::{
     details::{About, details},
+    routes::{Contract, routes},
     service::{ask, end, renew, start},
     store::{NewRun, found_map, landing_beside, lock, of_issue, plans_of_issue},
+};
+pub use self::{
+    hand_in::{HandInError, Runs},
+    results::{HandedIn, InvalidHandIn, InvalidResult},
 };
 pub use crate::wire::InvalidCommits;
 use crate::{

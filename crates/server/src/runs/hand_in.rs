@@ -2,6 +2,7 @@ use api::runs::RunResult;
 use kernel::{
     authorization::{Action, Denied, Resource},
     ids::RunId,
+    products::ProductName,
     runs::{Cause, Job, Moment, NotAccepted, Outcome, Output},
 };
 use sqlx::PgConnection;
@@ -14,7 +15,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    history::Recorded,
+    history::{Authorized, Change, Recorded},
     issues::{InvalidPlan, IssueFact, Plan},
     products::Product,
 };
@@ -46,6 +47,37 @@ impl From<Context> for Runs {
 }
 
 impl Runs {
+    /// The run that asks for itself, and its product.
+    pub(super) async fn own(&self) -> Result<(RunId, ProductName), HandInError> {
+        let run = self.0.caller().run().ok_or(HandInError::NotFound)?;
+        let product = store::product(self.0.pool(), run).await?;
+        Ok((run, product.ok_or(HandInError::NotFound)?))
+    }
+
+    /// Locks the run, for a caller who may hand in for it.
+    pub(super) async fn lock(
+        &self,
+        product: &ProductName,
+        run: RunId,
+    ) -> Result<(Change<Authorized>, Locked), HandInError> {
+        let mut change = self.0.begin().await?;
+        let locked = store::lock(change.connection(), product, run)
+            .await?
+            .ok_or(HandInError::NotFound)?;
+        let change = change
+            .authorize(Action::HandInRun, Resource::new(product, locked.issue))
+            .await
+            .map_err(|error| error.or_hidden(HandInError::NotFound))?;
+        Ok((change, locked))
+    }
+
+    /// Whether the run is still at work for this caller.
+    pub(super) fn check_open(&self, locked: &Locked, now: Moment) -> Result<(), NotAccepted> {
+        // Every run can break, so this asks only if the caller may hand in something.
+        let anything = Outcome::Broken(Cause::Unusable);
+        locked.run.hand_in(self.0.caller(), now, &anything)
+    }
+
     /// Saves a result with everything that it changes. The same result can come twice, when
     /// the first answer got lost.
     ///
@@ -60,19 +92,9 @@ impl Runs {
         handed_in: &HandedIn,
         now: Moment,
     ) -> Result<(), HandInError> {
-        let mut change = self.0.begin().await?;
-        let locked = store::lock(change.connection(), &product.name, run)
-            .await?
-            .ok_or(HandInError::NotFound)?;
-        let resource = Resource::new(&product.name, locked.issue);
-        let mut change = change
-            .authorize(Action::HandInRun, resource)
-            .await
-            .map_err(|error| error.or_hidden(HandInError::NotFound))?;
+        let (mut change, locked) = self.lock(&product.name, run).await?;
         let db = change.connection();
-        // Every run can break, so this asks only if the caller may hand in something.
-        let anything = Outcome::Broken(Cause::Unusable);
-        match locked.run.hand_in(self.0.caller(), now, &anything) {
+        match self.check_open(&locked, now) {
             Err(NotAccepted::Ended) if locked.holds(handed_in) => return Ok(()),
             allowed => allowed?,
         }

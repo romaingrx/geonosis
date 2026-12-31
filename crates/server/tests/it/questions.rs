@@ -18,7 +18,7 @@ use server::{
         RunQuestion, earlier,
     },
     issues::Issues,
-    runs::AskError,
+    runs::HandInError,
 };
 use sqlx::PgPool;
 
@@ -51,7 +51,7 @@ async fn planned_and_asked(work: &mut Work, question: &str) -> RunId {
 }
 
 /// Answers the oldest open question.
-async fn say(work: &Work, choice: &str) -> Result<(), DecisionError> {
+pub(crate) async fn say(work: &Work, choice: &str) -> Result<(), DecisionError> {
     let (id, answer) = work.open_decisions().await.remove(0);
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     let answer = NewAnswer {
@@ -223,8 +223,8 @@ async fn only_a_run_at_work_can_ask(pool: PgPool) {
     assert_eq!(work.number(QUESTIONS).await, 0);
 }
 
-const fn has_ended(result: &Result<(), AskError>) -> bool {
-    matches!(result, Err(AskError::NotAccepted(NotAccepted::Ended)))
+const fn has_ended(result: &Result<(), HandInError>) -> bool {
+    matches!(result, Err(HandInError::NotAccepted(NotAccepted::Ended)))
 }
 
 #[sqlx::test]

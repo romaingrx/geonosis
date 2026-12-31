@@ -31,7 +31,7 @@ use server::{
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
     products::{Agent, Agents, Product},
-    runs::{AskError, HandInError, HandedIn, Runs},
+    runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -293,7 +293,7 @@ impl Work {
         caller: Caller,
         run: RunId,
         question: &str,
-    ) -> Result<(), AskError> {
+    ) -> Result<(), HandInError> {
         let options = ["Both".to_owned(), "Only sums".to_owned()];
         let question = RunQuestion::parse(question, &options).unwrap();
         let runs: Runs = service(&self.pool, caller);

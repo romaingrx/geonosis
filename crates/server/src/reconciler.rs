@@ -9,7 +9,7 @@ mod outside;
 use std::{
     collections::BTreeMap,
     error::Error,
-    time::{Duration, SystemTimeError, UNIX_EPOCH},
+    time::{Duration, SystemTimeError},
 };
 
 use kernel::{
@@ -28,7 +28,7 @@ use self::{
     outside::Outside,
 };
 use crate::{
-    issues,
+    issues, moments,
     numbers::IssueNumber,
     products::Product,
     runs,
@@ -178,7 +178,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         pods: &BTreeMap<RunId, Seen>,
         main: &Commits,
     ) -> Result<bool, RoundError> {
-        let now = Moment(UNIX_EPOCH.elapsed()?.as_secs());
+        let now = moments::now()?;
         let sight = Sight {
             seen: self.carry_on_runs(id, pods, now).await?,
             main: main.clone(),

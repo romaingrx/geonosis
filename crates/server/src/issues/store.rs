@@ -36,13 +36,15 @@ pub(super) struct Row {
     pub(super) builder: BuilderColumn,
 }
 
-/// What a plan said about the change, for its page.
-pub(super) struct Planned {
+/// What a person or an agent reads about a planned change.
+pub(crate) struct Planned {
+    pub(crate) number: IssueNumber,
+    pub(crate) title: Title,
     pub(super) attempt: i32,
     pub(super) owner: KeyColumn,
     pub(super) goal: Option<KeyColumn>,
-    pub(super) covers: Json<Vec<Covered>>,
-    pub(super) map_change: Option<Json<Vec<MapDifference>>>,
+    pub(crate) covers: Json<Vec<Covered>>,
+    pub(crate) map_change: Option<Json<Vec<MapDifference>>>,
     pub(super) map_owners: Vec<KeyColumn>,
 }
 
@@ -75,10 +77,11 @@ pub(super) async fn find(
     .await
 }
 
-pub(super) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Planned> {
+pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Planned> {
     sqlx::query_as!(
         Planned,
-        r#"select attempt, owner_id as "owner: KeyColumn", goal_id as "goal: KeyColumn",
+        r#"select number as "number: IssueNumber", title as "title: TitleColumn", attempt,
+            owner_id as "owner: KeyColumn", goal_id as "goal: KeyColumn",
             covers as "covers: Json<Vec<Covered>>",
             map_change as "map_change: Json<Vec<MapDifference>>",
             map_owners as "map_owners: Vec<KeyColumn>"

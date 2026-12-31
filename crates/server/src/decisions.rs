@@ -23,7 +23,7 @@ pub(crate) use self::{
     details::details,
     needed::Needed,
     service::{answers, ask, ask_from_run, reassign},
-    store::{Words, is_paused, of_issue},
+    store::{Words, is_paused, merge_refusal, of_issue},
 };
 pub use self::{
     questions::{EmptyQuestion, RunQuestion},

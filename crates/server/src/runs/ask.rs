@@ -1,28 +1,14 @@
 use kernel::{
-    authorization::{Action, Denied, Resource},
     ids::RunId,
     products::ProductName,
     runs::{Moment, NotAccepted},
 };
-use thiserror::Error;
 
-use super::{Runs, store};
+use super::{HandInError, Runs};
 use crate::{
     decisions::{self, RunQuestion},
     issues,
 };
-
-#[derive(Debug, Error)]
-pub enum AskError {
-    #[error("this run does not exist")]
-    NotFound,
-    #[error(transparent)]
-    NotAllowed(#[from] Denied),
-    #[error(transparent)]
-    NotAccepted(#[from] NotAccepted),
-    #[error("the database failed: {0}")]
-    Database(#[from] sqlx::Error),
-}
 
 impl Runs {
     /// Asks the owner of the issue something. The run goes on, and once it has ended, the
@@ -38,15 +24,8 @@ impl Runs {
         run: RunId,
         question: &RunQuestion,
         now: Moment,
-    ) -> Result<(), AskError> {
-        let mut change = self.0.begin().await?;
-        let locked = store::lock(change.connection(), product, run)
-            .await?
-            .ok_or(AskError::NotFound)?;
-        let mut change = change
-            .authorize(Action::HandInRun, Resource::new(product, locked.issue))
-            .await
-            .map_err(|error| error.or_hidden(AskError::NotFound))?;
+    ) -> Result<(), HandInError> {
+        let (mut change, locked) = self.lock(product, run).await?;
         locked.run.ask(self.0.caller(), now)?;
         let issue = locked.issue.ok_or(NotAccepted::MayNotAsk)?;
         let db = change.connection();
