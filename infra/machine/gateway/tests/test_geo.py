@@ -60,7 +60,7 @@ class Pod:
             "IS_SANDBOX": "1",
             "GEONOSIS_ADDRESS": "http://127.0.0.1:9001",
             "GEONOSIS_TOKEN_FILE": str(self.core_token),
-            "GEONOSIS_GATEWAY": "http://gateway:4000",
+            "GEONOSIS_GATEWAY": "http://gateway:4002",
             "GEONOSIS_GATEWAY_TOKEN_FILE": str(self.gateway_token),
         }
         return subprocess.Popen(["geo", "work"], cwd=self.folder, env=environment)

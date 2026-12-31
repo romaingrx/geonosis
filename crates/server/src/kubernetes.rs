@@ -1,6 +1,8 @@
 //! The real pods of runs. What they and core may do in Kubernetes is in `infra/machine/k3s`.
 
+mod geo;
 mod identity;
+mod names;
 mod sandbox;
 mod state;
 
@@ -14,26 +16,26 @@ use kube::{
     api::{DeleteParams, ListParams, PostParams},
 };
 
-pub use self::sandbox::PodSize;
-use self::{identity::Identity, sandbox::sandbox, state::state};
+pub use self::{geo::Addresses, sandbox::PodSize};
+use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::state};
 use crate::{
     products::Product,
     reconciler::{OutsideError, PodState, Pods},
 };
 
-const NAMESPACE: &str = "runs";
-
 #[derive(Clone, Debug)]
 pub struct KubernetesPods {
     pods: Api<Pod>,
+    addresses: Addresses,
     size: PodSize,
 }
 
 impl KubernetesPods {
     #[must_use]
-    pub fn new(client: Client, size: PodSize) -> Self {
+    pub fn new(client: Client, addresses: Addresses, size: PodSize) -> Self {
         Self {
             pods: Api::namespaced(client, NAMESPACE),
+            addresses,
             size,
         }
     }
@@ -70,8 +72,8 @@ impl Pods for KubernetesPods {
                 pod: *pod,
                 pods_of_run: facts.pods.len(),
             };
-            let sandbox =
-                sandbox(&identity, &product.image, self.size, facts.time_limit).map_err(failed)?;
+            let sandbox = sandbox(&identity, &product.image, self.size, self.addresses, &facts)
+                .map_err(failed)?;
             match self.pods.create(&PostParams::default(), &sandbox).await {
                 Ok(_) => {}
                 Err(Error::Api(status)) if status.is_already_exists() => {}
