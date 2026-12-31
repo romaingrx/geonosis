@@ -32,6 +32,7 @@ mod reconciler;
 mod records;
 mod runs;
 mod saved_maps;
+mod settings;
 mod steps;
 mod tokens;
 mod work;

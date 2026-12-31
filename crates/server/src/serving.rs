@@ -1,6 +1,6 @@
 //! Listens until the program has to stop.
 
-use std::{io, sync::Arc};
+use std::{convert::Infallible, io, sync::Arc};
 
 use kernel::ids::PersonId;
 use sqlx::PgPool;
@@ -34,12 +34,18 @@ pub struct ForPods {
     pub products: Products,
 }
 
-/// Answers requests until the program gets a signal to stop. Open requests end first.
+/// Answers requests, and lets core work, until the program gets a signal to stop. Open requests
+/// end first. Core can stop at any moment.
 ///
 /// # Errors
 ///
 /// Returns an error when the program cannot wait for signals.
-pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::Result<()> {
+pub async fn serve(
+    listeners: Listeners,
+    pool: PgPool,
+    person: PersonId,
+    core: impl Future<Output = Infallible>,
+) -> io::Result<()> {
     let people = axum::serve(listeners.people, people_app(pool.clone(), person))
         .with_graceful_shutdown(stop_signal()?);
     let stop_pods = stop_signal()?;
@@ -57,6 +63,13 @@ pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::
             None => Ok(()),
         }
     };
+    let stop_core = stop_signal()?;
+    let core = async {
+        select! {
+            never = core => match never {},
+            () = stop_core => Ok(()),
+        }
+    };
     let stop = stop_signal()?;
     // By then every request that arrived before the signal has its answer. axum would wait
     // forever for a connection that never sends the rest of its request.
@@ -65,7 +78,7 @@ pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::
         sleep(REQUEST_LIMIT).await;
     };
     select! {
-        ended = async { try_join!(people.into_future(), pods) } => ended.map(|_| ()),
+        ended = async { try_join!(people.into_future(), pods, core) } => ended.map(|_| ()),
         () = last_answer => Ok(()),
     }
 }

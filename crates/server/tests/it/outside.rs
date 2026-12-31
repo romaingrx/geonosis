@@ -3,7 +3,8 @@
 use std::{
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
     future::pending,
-    io,
+    io, iter,
+    num::NonZeroU32,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -37,6 +38,7 @@ pub(crate) const PACE: Pace = Pace {
 pub(crate) struct Outside {
     world: Arc<Mutex<World>>,
     stopped: Arc<Notify>,
+    pub(crate) run_limit: NonZeroU32,
 }
 
 pub(crate) struct World {
@@ -111,6 +113,7 @@ impl Outside {
                 stops: BTreeSet::new(),
             })),
             stopped: Arc::default(),
+            run_limit: NonZeroU32::MAX,
         }
     }
 
@@ -121,7 +124,8 @@ impl Outside {
     pub(crate) fn core(&self, work: &Work, pace: Pace) -> Reconciler<Self, Self> {
         Reconciler::new(
             work.pool.clone(),
-            vec![work.product.clone()],
+            iter::once(work.product.clone()).collect(),
+            self.run_limit,
             self.clone(),
             self.clone(),
             pace,

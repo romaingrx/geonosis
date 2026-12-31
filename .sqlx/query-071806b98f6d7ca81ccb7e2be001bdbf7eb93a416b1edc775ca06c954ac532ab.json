@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"count!\" from run join issue on issue.id = run.issue_id\n        where run.place = 'pod' and run.status <> 'ended' and issue.product = any($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "071806b98f6d7ca81ccb7e2be001bdbf7eb93a416b1edc775ca06c954ac532ab"
+}
