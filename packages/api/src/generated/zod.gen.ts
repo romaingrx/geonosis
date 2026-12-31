@@ -49,15 +49,6 @@ export const zCause = z.enum([
     'unusable'
 ]);
 
-/**
- * The goal that a change serves.
- */
-export const zChangeGoal = z.object({
-    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    outcome: z.string(),
-    why: z.string()
-});
-
 export const zCheckKind = z.enum(['new', 'guard']);
 
 /**
@@ -300,6 +291,12 @@ export const zMapShape = z.object({
     systems: z.array(zMapSystem)
 });
 
+export const zNewAnswer = z.object({
+    option: z.string(),
+    reason: z.string().min(1),
+    version: z.string()
+});
+
 /**
  * How a run ended.
  */
@@ -501,7 +498,7 @@ export const zRun = z.object({
 export const zChangeDetails = z.object({
     covers: z.array(zCover),
     decisions: z.array(zDecision),
-    goal: zChangeGoal.nullable(),
+    goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
     runs: z.array(zRun)
@@ -720,6 +717,14 @@ export const zHandIn = z.object({
     result: zRunResult,
     summary: z.string()
 });
+
+export const zAnswerDecisionBody = zNewAnswer;
+
+export const zAnswerDecisionPath = z.object({
+    id: z.uuid()
+});
+
+export const zAnswerDecisionResponse = z.void();
 
 /**
  * It may call this model

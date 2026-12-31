@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use api::goals::GoalText;
-use kernel::characters::{is_blank, is_hidden};
+use kernel::characters::{is_blank, is_hidden_in_prose};
 use thiserror::Error;
 
 /// The words of a goal that is whole.
@@ -38,7 +38,7 @@ impl Words {
         let hidden = needed
             .clone()
             .chain([("the interface", &text.interface)])
-            .find(|(_, words)| words.contains(is_unseen));
+            .find(|(_, words)| words.contains(is_hidden_in_prose));
         if let Some((field, _)) = hidden {
             return Err(InvalidWords::Hidden(field));
         }
@@ -59,9 +59,4 @@ impl Words {
     pub(super) fn into_text(self) -> GoalText {
         self.0
     }
-}
-
-/// Unlike a title, these words can have several lines.
-const fn is_unseen(character: char) -> bool {
-    is_hidden(character) && !matches!(character, '\n' | '\t')
 }

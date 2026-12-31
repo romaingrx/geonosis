@@ -61,8 +61,8 @@ export function DetailBody({
 			data-slot="detail-body"
 			className="@container/detail flex w-full min-w-0 flex-1 flex-col"
 		>
-			<div className="flex min-w-0 flex-1 flex-col gap-6 detail-wide:grid detail-wide:grid-cols-[minmax(0,45rem)_20rem] detail-wide:grid-rows-[auto_1fr] detail-wide:justify-between detail-wide:gap-x-10 detail-narrow:pb-8">
-				<div className="flex min-w-0 flex-col gap-6 detail-wide:col-start-1 detail-wide:row-start-1">
+			<div className="flex min-w-0 flex-1 flex-col gap-6 detail-wide:grid detail-wide:grid-cols-[minmax(0,1fr)_20rem] detail-wide:grid-rows-[auto_1fr] detail-wide:gap-x-10 detail-narrow:pb-8">
+				<div className="flex min-w-0 flex-col gap-6 detail-wide:col-start-1 detail-wide:row-start-1 detail-wide:mx-auto detail-wide:w-full detail-wide:max-w-180">
 					{header}
 					{facts}
 				</div>
@@ -80,7 +80,7 @@ export function DetailBody({
 				</aside>
 				<div
 					data-slot="detail-body-content"
-					className="flex min-w-0 flex-col gap-6 detail-wide:col-start-1 detail-wide:row-start-2 detail-wide:pb-8"
+					className="flex min-w-0 flex-col gap-6 detail-wide:col-start-1 detail-wide:row-start-2 detail-wide:mx-auto detail-wide:w-full detail-wide:max-w-180 detail-wide:pb-8"
 				>
 					{children}
 				</div>

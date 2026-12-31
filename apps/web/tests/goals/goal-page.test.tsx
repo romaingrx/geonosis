@@ -52,7 +52,7 @@ describe("the page of a goal", () => {
 		expect(page).toHaveTextContent("Programs start faster");
 		expect(page).toHaveTextContent("poggle build --fold");
 		const criteria = within(
-			screen.getByRole("list", { name: "What must be true" }),
+			screen.getByRole("list", { name: "Criteria of the goal" }),
 		).getAllByRole("listitem");
 		expect(criteria.map(({ textContent }) => textContent)).toEqual([
 			"1It folds sumsRun fold_sums",
