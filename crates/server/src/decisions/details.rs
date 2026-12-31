@@ -6,10 +6,12 @@ use api::{
     runs::{RunResult, Verdict},
 };
 use kernel::{
+    approvals::Version,
     authorization::{Action, Resource},
     ids::{DecisionId, GoalId, RunId},
     issues::IssueState,
     products::ProductName,
+    runs::{Run, build_of},
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
@@ -17,7 +19,7 @@ use super::{
     needed::Needed,
     store::{self, AskedRow, SubjectColumn},
 };
-use crate::{authorization::person_may, context::Reader, keys::Key as _, runs::About};
+use crate::{authorization::person_may, context::Reader, keys::Key as _, runs::About, wire};
 
 /// What people were asked about this issue, its runs and its goal, from old to new. Nobody
 /// takes a question back, so one that waits for nobody any more is left out.
@@ -27,13 +29,14 @@ pub(crate) async fn details(
     about: &About<'_>,
     goal: Option<GoalId>,
     needed: &Needed,
+    runs: &[Run],
 ) -> sqlx::Result<Vec<Decision>> {
     let rows = store::asked(&mut *db, about.issue, goal).await?;
     let mut decisions = Vec::new();
     for row in rows {
         if row.answer.is_some() || needed.includes(&row) {
             let found = found(&mut *db, reader, about, &row).await?;
-            decisions.push(row.decision(about.state, found)?);
+            decisions.push(row.decision(about.state, found, runs)?);
         }
     }
     Ok(decisions)
@@ -61,11 +64,16 @@ async fn found(
 }
 
 impl AskedRow {
-    fn decision(self, state: IssueState, found: Option<FailedChecks>) -> sqlx::Result<Decision> {
+    fn decision(
+        self,
+        state: IssueState,
+        found: Option<FailedChecks>,
+        runs: &[Run],
+    ) -> sqlx::Result<Decision> {
         let shows_reason = self.subject.shows_reason(self.run, state);
         Ok(Decision {
             id: DecisionId::from(self.id).uuid(),
-            subject: self.subject(found)?,
+            subject: self.subject(found, runs)?,
             product: product_wire::ProductName(ProductName::from(self.product).as_str().to_owned()),
             version: self.version,
             question: self.question,
@@ -87,7 +95,7 @@ impl AskedRow {
         })
     }
 
-    fn subject(&self, found: Option<FailedChecks>) -> sqlx::Result<DecisionSubject> {
+    fn subject(&self, found: Option<FailedChecks>, runs: &[Run]) -> sqlx::Result<DecisionSubject> {
         let run = self.run.map(|run| RunId::from(run).uuid());
         Ok(match self.subject {
             SubjectColumn::Goal => DecisionSubject::Goal {
@@ -96,9 +104,13 @@ impl AskedRow {
             SubjectColumn::MapChange => DecisionSubject::MapChange {
                 issue: named(self.issue)?,
             },
-            SubjectColumn::Merge => DecisionSubject::Merge {
-                issue: named(self.issue)?,
-            },
+            SubjectColumn::Merge => {
+                let build = build_of(runs, &Version::new(self.version.clone()));
+                DecisionSubject::Merge {
+                    issue: named(self.issue)?,
+                    code: build.map_or_default(|change| wire::differences(&change)),
+                }
+            }
             SubjectColumn::Access => DecisionSubject::Access { run: named(run)? },
             SubjectColumn::Question => DecisionSubject::Question {
                 issue: self.issue,

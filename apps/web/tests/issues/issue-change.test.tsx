@@ -17,6 +17,7 @@ import { NO_CHANGE } from "./no-change";
 const { server, openApp } = setupApp();
 
 const AT = "2026-12-29T10:00:00Z";
+const BASE = "1111111111111111111111111111111111111111";
 const HEAD = "07d3d138e31274711e08c69b2a93ff632ed9cb4d";
 
 const PLANNED: MapDifference[] = [
@@ -27,7 +28,11 @@ const PLANNED: MapDifference[] = [
 const MERGE: Decision = {
 	id: "01a2c1ba-0000-7000-8000-000000000001",
 	product: "shop",
-	subject: { kind: "merge", issue: 7 },
+	subject: {
+		kind: "merge",
+		issue: 7,
+		code: [{ repo: "ada/shop", base: BASE, head: HEAD }],
+	},
 	version: HEAD,
 	question: "Do you want to merge this?",
 	options: ["yes", "no"],

@@ -2,10 +2,12 @@
 
 use api::{
     changes::ChangeDetails,
+    commits::{CommitHash as WireCommit, RepoDifference},
     decisions::{Decision, DecisionState, DecisionSubject},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
     maps::MapDifference,
+    repos::RepoName,
     runs::{Job as WireJob, RunStatus, RunSummary},
 };
 use axum::http::StatusCode;
@@ -290,6 +292,72 @@ async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPoo
 fn open_questions(details: &ChangeDetails) -> usize {
     let is_open = |one: &&Decision| matches!(one.state, DecisionState::Open { .. });
     details.decisions.iter().filter(is_open).count()
+}
+
+/// The code of each question about a merge, from old to new.
+fn merges(details: &ChangeDetails) -> Vec<&[RepoDifference]> {
+    let merges = details.decisions.iter().filter_map(|one| {
+        if let DecisionSubject::Merge { code, .. } = &one.subject {
+            Some(code.as_slice())
+        } else {
+            None
+        }
+    });
+    merges.collect()
+}
+
+fn difference(base: u8, head: u8) -> RepoDifference {
+    RepoDifference {
+        repo: RepoName(REPO.to_owned()),
+        base: WireCommit(commit(base).as_str().to_owned()),
+        head: WireCommit(commit(head).as_str().to_owned()),
+    }
+}
+
+/// Stands in for another build in two repos, of which one keeps its commit.
+async fn build_again(pool: &PgPool, base: u8, head: u8) {
+    let code = |number| json!({REPO: commit(number).as_str(), "ada/docs": commit(7).as_str()});
+    sqlx::raw_sql("alter table run disable trigger user")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("update run set input = $1, output = $2 where job = 'build'")
+        .bind(json!({"base": code(base)}))
+        .bind(json!({"head": code(head)}))
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn a_merge_names_the_code_that_its_answer_covers(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    work.until_asked().await;
+    let asked = change(&work).await;
+    assert_eq!(merges(&asked).len(), 1);
+    let [RepoDifference { repo, base, .. }] = merges(&asked)[0] else {
+        panic!("{:?}", asked.decisions);
+    };
+    let first = difference(1, 1);
+    assert_eq!((repo, base), (&first.repo, &first.base));
+
+    build_again(&pool, 1, 99).await;
+    work.until_asked().await;
+    assert_eq!(merges(&change(&work).await), [[difference(1, 99)]]);
+}
+
+#[sqlx::test]
+async fn an_approved_merge_keeps_its_code_when_the_issue_is_closed(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    work.until_asked().await;
+    let asked = change(&work).await;
+    work.say_yes().await;
+    until(&mut work, IssueState::Closed).await;
+    let closed = change(&work).await;
+    assert_eq!(merges(&closed), merges(&asked));
+    assert_eq!(merges(&closed)[0].len(), 1);
 }
 
 async fn edit_goal(pool: &PgPool, work: &Work) {

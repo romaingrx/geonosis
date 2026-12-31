@@ -83,13 +83,25 @@ impl Combination {
 
 impl Change {
     fn edits(&self, base: &Commits, edit: fn(Difference) -> Edit) -> BTreeMap<Repo, Edit> {
-        base.keys()
-            .filter_map(|repo| {
+        self.differences()
+            .into_iter()
+            .filter(|(repo, _)| base.contains_key(repo))
+            .map(|(repo, difference)| (repo, edit(difference)))
+            .collect()
+    }
+
+    /// Leaves out a repo that keeps its commit.
+    #[must_use]
+    pub fn differences(&self) -> BTreeMap<Repo, Difference> {
+        self.base
+            .iter()
+            .filter_map(|(repo, base)| {
+                let head = self.head.get(repo)?;
                 let difference = Difference {
-                    base: self.base.get(repo)?.clone(),
-                    head: self.head.get(repo)?.clone(),
+                    base: base.clone(),
+                    head: head.clone(),
                 };
-                (difference.base != difference.head).then(|| (repo.clone(), edit(difference)))
+                (base != head).then(|| (repo.clone(), difference))
             })
             .collect()
     }

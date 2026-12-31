@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     changes as changes_wire,
-    commits::{CommitHash as WireCommit, RepoCommit},
+    commits::{CommitHash as WireCommit, RepoCommit, RepoDifference},
     issues as wire,
     repos::RepoName,
     runs as runs_wire,
@@ -14,7 +14,7 @@ use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
     issues::IssueState,
-    repos::{Commits, InvalidRepo, Repo},
+    repos::{Change, Commits, Difference, InvalidRepo, Repo},
     runs::{Cause, Job, Outcome, Role},
 };
 use thiserror::Error;
@@ -119,9 +119,29 @@ pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
 
 pub(crate) fn repo_commit(repo: &Repo, commit: &CommitHash) -> RepoCommit {
     RepoCommit {
-        repo: RepoName(repo.as_str().to_owned()),
-        commit: WireCommit(commit.as_str().to_owned()),
+        repo: repo_name(repo),
+        commit: commit_hash(commit),
     }
+}
+
+pub(crate) fn differences(change: &Change) -> Vec<RepoDifference> {
+    let differences = change.differences();
+    let wire = differences
+        .iter()
+        .map(|(repo, Difference { base, head })| RepoDifference {
+            repo: repo_name(repo),
+            base: commit_hash(base),
+            head: commit_hash(head),
+        });
+    wire.collect()
+}
+
+fn repo_name(repo: &Repo) -> RepoName {
+    RepoName(repo.as_str().to_owned())
+}
+
+fn commit_hash(commit: &CommitHash) -> WireCommit {
+    WireCommit(commit.as_str().to_owned())
 }
 
 pub(crate) fn commits(code: &[RepoCommit]) -> Result<Commits, InvalidCommits> {

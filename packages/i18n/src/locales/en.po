@@ -18,6 +18,10 @@ msgstr ""
 msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
 msgstr "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
 
+#: ../../apps/web/src/features/issues/change/code-links.tsx
+msgid "(opens a new tab)"
+msgstr "(opens a new tab)"
+
 #. placeholder {0}: state.length
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
@@ -316,6 +320,11 @@ msgstr "Changed interface"
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Changed safeguard"
 msgstr "Changed safeguard"
+
+#. placeholder {0}: difference.repo
+#: ../../apps/web/src/features/issues/change/code-links.tsx
+msgid "Changes in {0}"
+msgstr "Changes in {0}"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Check"

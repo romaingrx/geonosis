@@ -2,12 +2,14 @@ import type {
 	Answerer,
 	Decision,
 	DecisionAnswer,
+	DecisionSubject,
 } from "@geonosis/logic/issues";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../../components/fact-list";
 import { useReasonText } from "../use-reason-text";
+import { CodeLinks } from "./code-links";
 import { useOptionLabel } from "./use-option-label";
 
 export function AnsweredDecisions({
@@ -16,25 +18,29 @@ export function AnsweredDecisions({
 	decisions: ReadonlyArray<Decision>;
 }) {
 	const { t } = useLingui();
-	const answered = decisions.flatMap(({ id, question, state }) =>
-		state.kind === "answered" ? [{ id, question, answer: state.answer }] : [],
+	const answered = decisions.flatMap(({ id, subject, question, state }) =>
+		state.kind === "answered"
+			? [{ id, subject, question, answer: state.answer }]
+			: [],
 	);
 	if (answered.length === 0) return null;
 	return (
 		<FactList label={t`Decisions`}>
-			{answered.toReversed().map(({ id, question, answer }) => (
-				<AnsweredDecision key={id} question={question} answer={answer} />
+			{answered.toReversed().map(({ id, ...decision }) => (
+				<AnsweredDecision key={id} {...decision} />
 			))}
 		</FactList>
 	);
 }
 
 interface AnsweredDecisionProps {
+	subject: DecisionSubject;
 	question: string;
 	answer: DecisionAnswer;
 }
 
 function AnsweredDecision({
+	subject,
 	question,
 	answer: { option, reason, by, at },
 }: AnsweredDecisionProps) {
@@ -48,7 +54,12 @@ function AnsweredDecision({
 					decorative
 				/>
 			}
-			detail={`${optionLabel(option)}: ${reasonText(reason)}`}
+			detail={
+				<>
+					{optionLabel(option)}: {reasonText(reason)}
+					<CodeLinks subject={subject} />
+				</>
+			}
 			meta={
 				<>
 					{answererName(by)}, <Time date={at} format="compact" />

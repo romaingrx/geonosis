@@ -174,7 +174,7 @@ async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     work.until_asked().await;
     let new = open(&work).await;
     assert_eq!(new.len(), 1);
-    assert_eq!(new[0].subject, read.subject);
+    assert!(matches!(new[0].subject, DecisionSubject::Merge { .. }));
     assert_ne!(new[0].version, read.version);
 }
 

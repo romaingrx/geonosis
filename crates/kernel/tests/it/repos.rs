@@ -35,6 +35,10 @@ fn a_repo_that_does_not_change_has_no_edit() {
         base: commit(2),
         head: commit(4),
     };
+    assert_eq!(
+        change.differences(),
+        [(repo("poggle"), difference.clone())].into()
+    );
     for (combination, edit) in [
         (
             Combination::Add(change.clone()),

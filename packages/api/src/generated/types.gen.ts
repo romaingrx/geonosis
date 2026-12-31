@@ -229,6 +229,10 @@ export type DecisionSubject = {
     issue: number;
     kind: 'map_change';
 } | {
+    /**
+     * The code that the answer covers. Leaves out a repo that stays the same.
+     */
+    code: Array<RepoDifference>;
     issue: number;
     kind: 'merge';
 } | {
@@ -722,6 +726,15 @@ export type ProductName = string;
  */
 export type RepoCommit = {
     commit: CommitHash;
+    repo: RepoName;
+};
+
+/**
+ * What one repo changes, from `base` to `head`.
+ */
+export type RepoDifference = {
+    base: CommitHash;
+    head: CommitHash;
     repo: RepoName;
 };
 
