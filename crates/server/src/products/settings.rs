@@ -151,7 +151,7 @@ impl Settings {
     /// Returns an error that names the file and its first mistake.
     pub fn read(folder: &Path) -> Result<Self, SettingsError> {
         let mut found = Vec::new();
-        for path in folders(folder).map_err(|error| wrong(folder, error))? {
+        for path in folders(folder)? {
             found.push(read_product(&path)?);
         }
         if found.is_empty() {
@@ -207,14 +207,19 @@ fn wrong(path: &Path, mistake: impl Into<Mistake>) -> SettingsError {
 }
 
 /// Leaves out what git and its host keep there, such as `.git`.
-fn folders(folder: &Path) -> io::Result<Vec<PathBuf>> {
+fn folders(folder: &Path) -> Result<Vec<PathBuf>, SettingsError> {
     let mut found = Vec::new();
-    for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
+    let unreadable = |error| wrong(folder, error);
+    for entry in fs::read_dir(folder).map_err(unreadable)? {
+        let path = entry.map_err(unreadable)?.path();
         let is_hidden = path
             .file_name()
             .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
-        if !is_hidden && fs::metadata(&path)?.is_dir() {
+        if is_hidden {
+            continue;
+        }
+        let metadata = fs::metadata(&path).map_err(|error| wrong(&path, error))?;
+        if metadata.is_dir() {
             found.push(path);
         }
     }

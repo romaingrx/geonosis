@@ -756,7 +756,6 @@ async fn core_has_no_other_rights() {
 
 #[sqlx::test]
 async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool) {
-    const STARTED: &str = "select count(*) from run where status = 'started'";
     let cluster = Cluster::connect().await;
     let mut work = Work::new(pool.clone()).await;
     work.until_asked().await;
@@ -778,8 +777,13 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
             .spawn()
             .unwrap()
     };
+    let started = async || -> BTreeSet<Uuid> {
+        let runs = sqlx::query_scalar("select id from run where status = 'started'");
+        let runs = runs.fetch_all(&pool).await.unwrap();
+        runs.into_iter().collect()
+    };
     let wait_for_runs = async |core: &mut Child, count| {
-        while work.number(STARTED).await < count {
+        while started().await.len() < count {
             assert_eq!(core.try_wait().unwrap(), None);
             sleep(Duration::from_millis(50)).await;
         }
@@ -788,6 +792,7 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
     let mut first = start();
     wait_for_runs(&mut first, 1).await;
     let id = first.id().unwrap().to_string();
+    let open = started().await;
     let sent = Command::new("kill").args(["-TERM", &id]).status().await;
     assert!(sent.unwrap().success());
     assert!(first.wait().await.unwrap().success());
@@ -796,10 +801,8 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
     let mut second = start();
     wait_for_runs(&mut second, 2).await;
     second.kill().await.unwrap();
-    let runs: Vec<Uuid> = sqlx::query_scalar("select id from run where status = 'started'")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+    let runs = started().await;
+    assert!(runs.is_superset(&open));
     let pods = cluster.pods.list().await.unwrap();
     for run in runs {
         let run = RunId::new(run.as_u128());

@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::{fs, os::unix::fs::symlink, path::PathBuf};
 
 use kernel::{products::ProductName, repos::Repo, runs::Role};
 use server::products::{Agent, Settings, SettingsError};
@@ -137,6 +137,16 @@ fn a_folder_that_holds_no_product_is_a_mistake() {
         let error = folder.read().unwrap_err().to_string();
         assert!(error.contains(mistake), "{error}");
     }
+}
+
+#[test]
+fn a_product_that_cannot_be_read_is_named() {
+    let folder = Folder::new(&[("poggle", PRODUCT)]);
+    let shop = folder.0.join("shop");
+    symlink("nowhere", &shop).unwrap();
+    let error = folder.read().unwrap_err().to_string();
+    let expected = format!("{}: cannot read it: ", shop.display());
+    assert!(error.starts_with(&expected), "{error}");
 }
 
 #[sqlx::test]
