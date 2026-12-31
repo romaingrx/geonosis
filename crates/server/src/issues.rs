@@ -32,7 +32,7 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::{forget_failures, in_progress, planned},
+    store::{Planned, forget_failures, in_progress, planned},
 };
 
 pub(crate) struct Issue {

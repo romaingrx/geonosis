@@ -385,6 +385,41 @@ async fn an_author_of_checks_without_a_commit_breaks_off() {
 }
 
 #[tokio::test]
+async fn a_verdict_comes_only_from_the_blockers() {
+    let finding = json!({"place": "a:1", "problem": "Wrong", "evidence": "Run it"});
+    let review = async |name: &str, answer: Value| {
+        let world = World::new(name).await;
+        world.assign(|assignment| {
+            assignment.job = Job::Review;
+            assignment.change = assignment.code.clone();
+        });
+        let reviewer = Script {
+            ending: Ending::Answered(answer.to_string()),
+            ..Script::new("true")
+        };
+        let ended = do_run(&world, &reviewer).await;
+        (ended, world.handed_in().pop())
+    };
+    let answer = |blockers: &[&Value]| json!({"summary": "Read it", "blockers": blockers, "minor": [finding]});
+
+    let (_, passed) = review("review_passes", answer(&[])).await;
+    let passed = passed.unwrap();
+    assert_eq!(passed.result, RunResult::Passed);
+    let minor = "Minor:\n\n- a:1: Wrong\n  How to see it: Run it\n\nRead it";
+    assert_eq!(passed.summary, minor);
+    let (_, failed) = review("review_fails", answer(&[&finding])).await;
+    let failed = failed.unwrap();
+    assert_eq!(failed.result, RunResult::Failed);
+    assert!(failed.summary.starts_with("Blockers:\n\n- a:1: Wrong\n"));
+
+    let mut contradiction = answer(&[&finding]);
+    contradiction["verdict"] = json!("passed");
+    let (ended, told) = review("review_contradicts", contradiction).await;
+    assert!(matches!(ended, Err(WorkError::Answer(_))), "{ended:?}");
+    assert_eq!(told.unwrap().result, RunResult::BrokeOff);
+}
+
+#[tokio::test]
 async fn a_new_token_counts_from_the_next_call() {
     let world = World::new("new_token").await;
     let token = world.path("token").display().to_string();
@@ -527,7 +562,7 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     };
     let result = async || do_run(&world, &Script::new("exit 1")).await;
 
-    world.assign(|assignment| assignment.job = Job::Review);
+    world.assign(|assignment| assignment.job = Job::LiveCheck);
     assert!(matches!(result().await, Err(WorkError::OtherJob)));
     world.assign(|assignment| {
         assignment.job = Job::Build;
@@ -535,7 +570,13 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     });
     assert!(matches!(result().await, Err(WorkError::Repos(2))));
     world.assign(|assignment| {
-        assignment.code.pop();
+        assignment.job = Job::Review;
+        assignment.change = assignment.code.pop().into_iter().collect();
+    });
+    assert!(matches!(result().await, Err(WorkError::Repos(1))));
+    world.assign(|assignment| {
+        assignment.job = Job::Build;
+        assignment.change = Vec::new();
         if let Work::Prompt { agent, .. } = &mut assignment.work {
             agent.harness = "other".to_owned();
         }
@@ -545,6 +586,6 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     let results = world.handed_in().into_iter().map(|one| one.result);
     assert_eq!(
         results.collect::<Vec<_>>(),
-        [const { RunResult::BrokeOff }; 3]
+        [const { RunResult::BrokeOff }; 4]
     );
 }

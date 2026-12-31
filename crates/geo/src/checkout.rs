@@ -76,12 +76,14 @@ impl GitError {
 }
 
 impl Checkout {
+    /// The agent starts at `start`. It can also read `to_read`, which contains that commit.
     pub(crate) async fn create(
         parent: &Path,
         address: &str,
         token: &TokenFile,
         run: Uuid,
         start: &RepoCommit,
+        to_read: &CommitHash,
     ) -> Result<Self, GitError> {
         let repo = &start.repo.0;
         let checkout = Self {
@@ -108,7 +110,13 @@ impl Checkout {
             .git(&["config", "user.email", "agent@geonosis.invalid"])
             .await?;
         checkout
-            .git_with_core(&["fetch", "--quiet", "--no-tags", &checkout.remote, base])
+            .git_with_core(&[
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                &checkout.remote,
+                &to_read.0,
+            ])
             .await?;
         checkout.git(&["reset", "--quiet", "--hard", base]).await?;
         Ok(checkout)

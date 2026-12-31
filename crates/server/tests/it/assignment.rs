@@ -104,7 +104,7 @@ impl Work {
         assignment
     }
 
-    async fn prompt(&self, run: RunId) -> String {
+    pub(crate) async fn prompt(&self, run: RunId) -> String {
         let (_, prompt) = agent_and_prompt(self.assignment(run).await.work);
         prompt
     }
@@ -155,6 +155,7 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
         code,
         checks,
         work: task,
+        change,
         expires_at,
     } = work.assignment(run).await;
     assert_eq!(named, Uuid::from_u128(run.get()));
@@ -164,7 +165,7 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
         commit: CommitHash(commit(1).as_str().to_owned()),
     };
     assert_eq!(code, [main]);
-    assert_eq!(checks, None);
+    assert_eq!((checks, change), (None, Vec::new()));
     let saved = "select extract(epoch from expires_at)::bigint from run where job = 'build'";
     assert_eq!(expires_at.unix_timestamp(), work.number(saved).await);
     let (agent, prompt) = agent_and_prompt(task);
@@ -443,6 +444,65 @@ async fn no_harness_reads_the_title_as_a_command(pool: PgPool) {
     let prompt = work.next_prompt().await;
     assert!(prompt.starts_with("Build the change"), "{prompt}");
     assert!(prompt.contains("\n/clear everything\n"), "{prompt}");
+}
+
+#[sqlx::test]
+async fn a_reviewer_reads_the_goal_and_both_commits(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let build = work.until_running(is_build).await;
+    let base = work.assignment(build).await.code;
+    work.hand_in(Caller::Run(build), build, built(90))
+        .await
+        .unwrap();
+    let review = work.until_running(is_review).await;
+    let assignment = work.assignment(review).await;
+    assert_eq!((&assignment.code, assignment.checks), (&base, None));
+    let head = CommitHash(commit(90).as_str().to_owned());
+    let change = RepoCommit {
+        repo: RepoName(REPO.to_owned()),
+        commit: head.clone(),
+    };
+    assert_eq!(assignment.change, [change]);
+    let (agent, prompt) = agent_and_prompt(assignment.work);
+    assert_eq!(agent.role, Role::Reviewer);
+    let (_, sections) = prompt.split_once("\n# The change\n").unwrap();
+    let [start] = base.as_slice() else {
+        panic!("{base:?}");
+    };
+    assert_eq!(
+        sections,
+        format!(
+            "
+Fold constants
+
+# The goal
+
+Constants are folded
+
+# Why
+
+Speed
+
+# What others can call or see
+
+poggle build
+
+# What has to be true
+
+- It folds
+  How to see it: Run it
+
+# The map
+
+The map of the product stays as it is.
+
+# The commits to compare
+
+- ada/poggle: from `{}` to `{}`
+",
+            start.commit.0, head.0
+        )
+    );
 }
 
 #[sqlx::test]
@@ -1004,16 +1064,11 @@ async fn no_other_agent_learns_what_the_author_of_the_checks_did(pool: PgPool) {
 
     let build = work.until_running(is_build).await;
     let to_build = work.assignment(build).await;
-    let review = work
-        .until_running(|job| matches!(job, Job::Review { .. }))
-        .await;
-    assert_eq!(
-        work.refused(review, ask()).await,
-        (StatusCode::FORBIDDEN, ErrorCode::NotAllowed)
-    );
+    let review = work.until_running(is_review).await;
+    let to_review = work.assignment(review).await;
     edit_criterion(&work).await;
     let plan = work.until_running(is_plan).await;
-    for given in [to_build, work.assignment(plan).await] {
+    for given in [to_build, to_review, work.assignment(plan).await] {
         let given = serde_json::to_string(&given).unwrap();
         for secret in ["secret-name", "poggle-checks", commit(77).as_str(), "Done"] {
             assert!(!given.contains(secret), "{secret} in {given}");

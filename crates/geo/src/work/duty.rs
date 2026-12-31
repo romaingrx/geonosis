@@ -13,14 +13,16 @@ use crate::checkout::Checkout;
 mod build;
 mod checks;
 mod plan;
+mod review;
 
-use self::{build::build, checks::Checks, plan::Plan};
+use self::{build::build, checks::Checks, plan::Plan, review::Review};
 
 #[derive(Clone, Copy)]
 pub(super) enum Duty {
     Plan,
     WriteChecks,
     Build,
+    Review,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -43,12 +45,10 @@ impl Duty {
             Job::Plan => Ok(Self::Plan),
             Job::WriteChecks => Ok(Self::WriteChecks),
             Job::Build => Ok(Self::Build),
-            Job::TryChecks
-            | Job::Check
-            | Job::Review
-            | Job::Combine
-            | Job::Land
-            | Job::LiveCheck => Err(WorkError::OtherJob),
+            Job::Review => Ok(Self::Review),
+            Job::TryChecks | Job::Check | Job::Combine | Job::Land | Job::LiveCheck => {
+                Err(WorkError::OtherJob)
+            }
         }
     }
 
@@ -56,6 +56,7 @@ impl Duty {
         match self {
             Self::Plan => schema::<Plan>().map(Some),
             Self::WriteChecks => schema::<Checks>().map(Some),
+            Self::Review => schema::<Review>().map(Some),
             Self::Build => Ok(None),
         }
     }
@@ -70,6 +71,7 @@ impl Duty {
             Self::Plan => Ok(read::<Plan>(answer)?.finish()),
             Self::WriteChecks => read::<Checks>(answer)?.finish(checkout).await,
             Self::Build => build(checkout, repo, answer).await,
+            Self::Review => Ok(read::<Review>(answer)?.finish()),
         }
     }
 }
