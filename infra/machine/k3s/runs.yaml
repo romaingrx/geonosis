@@ -26,6 +26,34 @@ items:
       name: run
       namespace: runs
     automountServiceAccountToken: false
+  # Nobody calls a pod, except for the product. Until these start, pods.nft leaves
+  # only core, the gateway and port 4003 open.
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: default-deny-ingress
+      namespace: runs
+    spec:
+      podSelector: {}
+      policyTypes: [Ingress]
+  # The product answers the hidden checks, and calls nobody.
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: product
+      namespace: runs
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: product
+      policyTypes: [Ingress, Egress]
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: checks
+          ports:
+            - port: 4003
   - apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
