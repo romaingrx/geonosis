@@ -104,6 +104,11 @@ pub enum NotAccepted {
 
 impl Run {
     #[must_use]
+    pub fn is_expired(&self, now: Moment) -> bool {
+        self.expires_at <= now
+    }
+
+    #[must_use]
     pub const fn is_open(&self) -> bool {
         matches!(self.status, Status::Asked | Status::Started)
     }
@@ -189,7 +194,7 @@ impl Run {
         };
         if !is_theirs {
             Err(NotAccepted::NotYours)
-        } else if !self.is_open() || self.expires_at <= now {
+        } else if !self.is_open() || self.is_expired(now) {
             Err(NotAccepted::Ended)
         } else {
             Ok(())

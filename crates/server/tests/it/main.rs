@@ -13,6 +13,8 @@ mod database;
 mod decisions;
 mod feed;
 mod gateway;
+mod git_host;
+mod github;
 mod goals;
 mod history;
 mod issues;
