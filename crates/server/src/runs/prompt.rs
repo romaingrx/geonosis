@@ -99,6 +99,9 @@ impl Brief {
     }
 }
 
+/// Keeps the prompt short enough for a model.
+const WORDS_LIMIT: usize = 10_000;
+
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.
 fn lines(text: &str) -> impl Iterator<Item = &str> {
     const BREAKS: [char; 6] = ['\r', '\u{B}', '\u{C}', '\u{85}', '\u{2028}', '\u{2029}'];
@@ -123,10 +126,18 @@ impl fmt::Display for Reason {
             Self::SameMap => ("It did not make the planned change of the map.", None),
         };
         f.write_str(what)?;
+        let Some(words) = words else {
+            return Ok(());
+        };
+        let end = words.char_indices().nth(WORDS_LIMIT);
+        let kept = end.and_then(|(end, _)| words.get(..end));
         // Quoted, so that a heading in these words is no heading of the prompt.
-        for (index, line) in words.into_iter().flat_map(lines).enumerate() {
+        for (index, line) in lines(kept.unwrap_or(words)).enumerate() {
             let start = if index == 0 { "\n\n" } else { "\n" };
             write!(f, "{start}{}", format!("> {line}").trim_end())?;
+        }
+        if kept.is_some() {
+            write!(f, "\n\nOnly the first {WORDS_LIMIT} characters are here.")?;
         }
         Ok(())
     }

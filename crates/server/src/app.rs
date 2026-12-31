@@ -8,7 +8,9 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    decisions, gateway, goals, http, issues,
+    decisions, gateway, goals,
+    http::{self, OpenRequests},
+    issues,
     products::Products,
     runs, saved_maps,
     state::{People, Pods},
@@ -53,6 +55,7 @@ pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>, products: Products) -> Ro
         pool,
         tokens,
         products,
+        open_requests: OpenRequests::default(),
     })
 }
 
