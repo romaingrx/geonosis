@@ -1,6 +1,7 @@
 //! What people want, and what they approve of it.
 
 mod revisions;
+mod routes;
 mod service;
 mod store;
 mod words;
@@ -18,13 +19,17 @@ use crate::{
     history::{Entry, FromTo, Subject},
     keys::Key as _,
     numbers::GoalNumber,
+    people::Login,
 };
 
-pub(crate) use self::store::{find, find_by_number, read};
 pub use self::{
     revisions::{EditNumber, InvalidRevision},
     service::{GoalError, Goals},
     words::{InvalidWords, Words},
+};
+pub(crate) use self::{
+    routes::{Contract, routes},
+    store::{find, find_by_number, read},
 };
 
 /// A saved goal.
@@ -35,6 +40,7 @@ pub struct Goal {
     pub product: ProductName,
     /// Who approves it.
     pub owner: PersonId,
+    pub owner_login: Login,
     /// Rises with each edit.
     pub edit: EditNumber,
     pub text: GoalText,

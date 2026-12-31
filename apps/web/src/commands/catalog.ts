@@ -4,6 +4,7 @@ import {
 	type CommandGroup,
 	defineCommands,
 	NAV_PREFIX,
+	NEW_PREFIX,
 } from "@geonosis/ui/commands";
 import { msg } from "@lingui/core/macro";
 
@@ -19,6 +20,10 @@ export const catalog = defineCommands({
 			goToMap: {
 				keys: [[NAV_PREFIX, "M"]],
 				group: COMMAND_GROUPS.Navigation,
+			},
+			newGoal: {
+				keys: [[NEW_PREFIX, "G"]],
+				group: COMMAND_GROUPS.Create,
 			},
 		},
 	},
@@ -54,6 +59,16 @@ export const catalog = defineCommands({
 				label: msg`Back to the list`,
 				group: COMMAND_GROUPS.Navigation,
 				hideFrom: ["palette"],
+			},
+		},
+	},
+	goalDetail: {
+		extends: "entityDetail",
+		commands: {
+			newIssue: {
+				keys: [[NEW_PREFIX, "I"]],
+				label: msg`New issue`,
+				group: COMMAND_GROUPS.Create,
 			},
 		},
 	},

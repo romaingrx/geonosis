@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            edit as \"edit: EditNumber\"\n        from goal where id = $1 for share",
+  "query": "select goal.id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            login as \"login: LoginColumn\", edit as \"edit: EditNumber\"\n        from goal join person on person.id = owner_id\n        where number = $1 and role_in($2, product) is not null",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "login: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "edit: EditNumber",
         "type_info": "Int4",
         "origin": {
@@ -61,6 +72,7 @@
     ],
     "parameters": {
       "Left": [
+        "Int4",
         "Uuid"
       ]
     },
@@ -69,8 +81,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "cdcf2a0a8d01166745849f2e1c266ad0a64d28c7e1b41fa33ceb1cbdc0bafeb4"
+  "hash": "9af99d48679b91ba8c72076d427f5975dfd7c7444e6668912bd3b398d2e46686"
 }
