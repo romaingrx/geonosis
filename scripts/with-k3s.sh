@@ -68,6 +68,7 @@ GEONOSIS_TEST_K3S="$name" GEONOSIS_TEST_KUBECONFIG="$files/kubeconfig" "$@" || {
   status=$?
   # A test that hangs is killed, and says nothing about its pods.
   docker exec "$name" kubectl describe nodes,pods --all-namespaces >&2 || true
+  docker exec "$name" kubectl logs --namespace runs --selector geonosis/run --prefix --max-log-requests 50 >&2 || true
   docker logs --tail 100 "$name" >&2 || true
   exit "$status"
 }
