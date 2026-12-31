@@ -23,7 +23,7 @@ clean() {
 trap clean EXIT
 
 build() {
-  docker build --quiet --file "$machine/tests/Dockerfile" "$@" "$machine" >/dev/null
+  docker build --quiet "$@" "$machine" >/dev/null
 }
 build --tag "$name"
 build --tag "$product" --target product
