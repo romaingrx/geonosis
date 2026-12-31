@@ -15,7 +15,8 @@ class GitHub(BaseHTTPRequestHandler):
         if self.path.endswith("/installation"):
             self.answer(200, {"id": 7})
         elif self.path.count("/") == 3:
-            self.answer(200, {"node_id": "R_test"})
+            address = "http://127.0.0.1:8099/test.git"
+            self.answer(200, {"node_id": "R_test", "clone_url": address})
         else:
             self.answer(404, {"message": "Not Found"})
 

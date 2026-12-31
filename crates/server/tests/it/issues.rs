@@ -8,7 +8,7 @@ use kernel::{actors::Caller, products::ProductName};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use server::goals::{Goals, Words};
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 
 use crate::{
     client::{ada, enroll, get, key, post},
@@ -133,7 +133,7 @@ async fn a_wrong_page_is_an_invalid_request(pool: PgPool) {
 #[sqlx::test]
 async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool) {
     let (_, issue): (_, Issue) = create(&pool, "Fold constants").await;
-    let saved: (String, String, String, uuid::Uuid) = sqlx::query_as(
+    let saved: (String, String, String, Uuid) = sqlx::query_as(
         "select type, subject, actor_kind::text, actor_id from event
             where product is not null",
     )
@@ -218,12 +218,41 @@ async fn a_wrong_path_or_method_gets_an_error_body(pool: PgPool) {
 
 #[sqlx::test]
 async fn an_invalid_title_creates_nothing(pool: PgPool) {
-    for title in ["  ", "a\0b", &"a".repeat(201)] {
+    for title in ["  ", "a\u{200B}b", &"a".repeat(201)] {
         let (status, error): (_, ErrorBody) = create(&pool, title).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error.code, ErrorCode::InvalidTitle);
     }
     assert_eq!(count(&pool).await, 0);
+}
+
+#[sqlx::test]
+async fn a_text_with_the_character_that_postgres_refuses_creates_nothing(pool: PgPool) {
+    for (saved, backslashes) in [(0, ""), (1, r"\"), (2, r"\\"), (3, r"\\\")] {
+        let random = Uuid::new_v4();
+        let place = usize::from(random.as_bytes()[0] % 37);
+        let around = |middle: &str| {
+            let mut text = random.to_string();
+            text.insert_str(place, middle);
+            text
+        };
+        let title = around(&format!("{backslashes}\0"));
+        let (status, error): (_, ErrorBody) = create(&pool, &title).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{title:?}");
+        assert_eq!(error.code, ErrorCode::InvalidRequest, "{title:?}");
+        assert_eq!(count(&pool).await, saved);
+
+        let mut text = goal_text();
+        text.criteria[0].check = title;
+        let goal = json!({"product": "poggle", "text": text});
+        let (_, nested): (_, ErrorBody) = post(&pool, "/api/goals", &goal).await;
+        assert_eq!(nested.message, error.message);
+
+        let about_it = around(&format!(r"{backslashes}\u0000"));
+        let (created, issue): (_, Issue) = create(&pool, &about_it).await;
+        assert_eq!(created, StatusCode::CREATED, "{about_it:?}");
+        assert_eq!(issue.title, about_it);
+    }
 }
 
 #[sqlx::test]

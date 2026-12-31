@@ -4,7 +4,10 @@ use std::{
     process::{ExitStatus, Stdio},
 };
 
-use api::commits::{CommitHash, RepoCommit};
+use api::{
+    commits::{CommitHash, RepoCommit},
+    runs,
+};
 use backon::Retryable as _;
 use thiserror::Error;
 use tokio::process::Command;
@@ -53,13 +56,17 @@ pub enum GitError {
 impl GitError {
     /// git has one exit code for everything, so only its message tells a refusal of core.
     fn can_go_away(&self) -> bool {
-        const REFUSALS: [&str; 5] = [
+        const REFUSALS: [&str; 8] = [
+            runs::REFUSED,
             "The requested URL returned error: 4",
             // For 401 and 404 it has sentences of its own.
             "terminal prompts disabled",
             "' not found",
+            // GitHub says these. Its other reasons can go away.
             "not our ref",
             "hook declined",
+            "push declined",
+            "refusing to allow",
         ];
         match self {
             Self::Start(_) | Self::Token(_) => false,
@@ -81,7 +88,7 @@ impl Checkout {
             folder: parent.join(repo),
             remote: format!("{address}/api/git/{repo}"),
             token: token.clone(),
-            branch: format!("runs/{run}"),
+            branch: runs::branch(run),
             base: start.commit.clone(),
         };
         let base = start.commit.0.as_str();

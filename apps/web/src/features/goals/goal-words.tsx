@@ -10,20 +10,18 @@ const PROSE = textVariants({ leading: "prose" });
 
 export function GoalWords({ text }: Pick<Goal, "text">) {
 	const { t } = useLingui();
-	const criteria = t`What must be true`;
+	const criteria = t`Criteria of the goal`;
 	return (
-		<>
-			<Section title={t`Why`}>
-				<ProseValue text={text.why} className={PROSE} />
-			</Section>
+		<div className="flex flex-col gap-6">
+			<ProseValue text={text.why} className={PROSE} />
 			{text.interface === "" ? (
 				<Section title={t`Interface`} empty />
 			) : (
-				<Section title={t`Interface`}>
+				<Section title={t`Interface`} size="group">
 					<ProseValue text={text.interface} className={PROSE} />
 				</Section>
 			)}
-			<Section title={criteria}>
+			<Section title={criteria} size="group">
 				<FactList label={criteria}>
 					{text.criteria.map(({ id, text: criterion, check }, index) => (
 						<FactRow
@@ -40,6 +38,6 @@ export function GoalWords({ text }: Pick<Goal, "text">) {
 					))}
 				</FactList>
 			</Section>
-		</>
+		</div>
 	);
 }

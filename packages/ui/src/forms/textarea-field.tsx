@@ -13,6 +13,7 @@ export interface TextareaFieldProps<
 > extends TextareaProps {
 	name: FieldPath<TValues>;
 	label: ReactNode;
+	hideLabel?: boolean;
 	description?: ReactNode;
 }
 
@@ -20,6 +21,7 @@ export interface TextareaFieldProps<
 export function TextareaField<TValues extends FieldValues = FieldValues>({
 	name,
 	label,
+	hideLabel,
 	description,
 	...textareaProps
 }: TextareaFieldProps<TValues>) {
@@ -27,6 +29,7 @@ export function TextareaField<TValues extends FieldValues = FieldValues>({
 		<LabeledField<TValues>
 			name={name}
 			label={label}
+			hideLabel={hideLabel}
 			description={description}
 			render={(field) => (
 				<Textarea

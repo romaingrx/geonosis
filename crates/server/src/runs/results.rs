@@ -34,8 +34,6 @@ pub enum InvalidHandIn {
     NoModel,
     #[error("a cost cannot be negative")]
     NegativeCost,
-    #[error("a summary and the name of a model cannot hold the character U+0000")]
-    Nul,
 }
 
 #[derive(Debug, Error)]
@@ -59,7 +57,7 @@ pub enum InvalidResult {
 impl HandedIn {
     /// # Errors
     ///
-    /// Returns an error when a detail is empty, below zero or cannot be saved.
+    /// Returns an error when a detail is empty or below zero.
     pub fn parse(handed_in: HandIn) -> Result<Self, InvalidHandIn> {
         if handed_in.summary.is_empty() {
             Err(InvalidHandIn::NoSummary)
@@ -67,12 +65,6 @@ impl HandedIn {
             Err(InvalidHandIn::NoModel)
         } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
             Err(InvalidHandIn::NegativeCost)
-        } else if [Some(&handed_in.summary), handed_in.model_answered.as_ref()]
-            .into_iter()
-            .flatten()
-            .any(|text| text.contains('\0'))
-        {
-            Err(InvalidHandIn::Nul)
         } else {
             Ok(Self(handed_in))
         }

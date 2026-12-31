@@ -1,4 +1,9 @@
-import { zGetIssuePath, zIssueState, zNewIssue } from "@geonosis/api/zod";
+import {
+	zGetIssuePath,
+	zIssueState,
+	zNewAnswer,
+	zNewIssue,
+} from "@geonosis/api/zod";
 import { z } from "zod";
 import { startsEmpty } from "../forms";
 import { numberInUrl } from "../lib/number-in-url";
@@ -9,4 +14,8 @@ export const issueStates = zIssueState.options;
 
 export const newIssueTitleSchema = z.object({
 	title: startsEmpty(zNewIssue.shape.title),
+});
+
+export const answerReasonSchema = z.object({
+	reason: startsEmpty(zNewAnswer.shape.reason),
 });

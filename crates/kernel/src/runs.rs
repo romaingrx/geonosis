@@ -10,6 +10,7 @@ use crate::{
     repos::{Change, Commits},
 };
 
+mod code;
 mod job;
 
 pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};

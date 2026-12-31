@@ -10,6 +10,86 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/decisions/{id}/answer": {
+      "post": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Answer a question. The answer covers only the version that it names.",
+        "operationId": "answer_decision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gateway/run": {
       "post": {
         "tags": [
@@ -1070,7 +1150,7 @@
           "goal": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ChangeGoal",
+                "$ref": "#/components/schemas/Goal",
                 "description": "None before it is planned, and for work that restores a promise."
               },
               {
@@ -1102,29 +1182,6 @@
               "$ref": "#/components/schemas/Run"
             },
             "description": "From old to new."
-          }
-        },
-        "additionalProperties": false
-      },
-      "ChangeGoal": {
-        "type": "object",
-        "description": "The goal that a change serves.",
-        "required": [
-          "number",
-          "outcome",
-          "why"
-        ],
-        "properties": {
-          "number": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
           }
         },
         "additionalProperties": false
@@ -2558,6 +2615,28 @@
           },
           "purpose": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewAnswer": {
+        "type": "object",
+        "required": [
+          "version",
+          "option",
+          "reason"
+        ],
+        "properties": {
+          "option": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "description": "The version that the person read. When it changed since, the answer is refused."
           }
         },
         "additionalProperties": false

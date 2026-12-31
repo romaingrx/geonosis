@@ -95,7 +95,7 @@ export type ChangeDetails = {
      * Also those about its goal and its runs, from old to new.
      */
     decisions: Array<Decision>;
-    goal: ChangeGoal | null;
+    goal: Goal | null;
     /**
      * Empty when the shape of the product should stay the same.
      */
@@ -105,15 +105,6 @@ export type ChangeDetails = {
      * From old to new.
      */
     runs: Array<Run>;
-};
-
-/**
- * The goal that a change serves.
- */
-export type ChangeGoal = {
-    number: number;
-    outcome: string;
-    why: string;
 };
 
 /**
@@ -593,6 +584,15 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type NewAnswer = {
+    option: string;
+    reason: string;
+    /**
+     * The version that the person read. When it changed since, the answer is refused.
+     */
+    version: string;
+};
+
 export type NewGoal = {
     product: ProductName;
     text: GoalText;
@@ -872,6 +872,37 @@ export type WrittenCheck = {
     name: string;
     proves: Array<Covered>;
 };
+
+export type AnswerDecisionData = {
+    body: NewAnswer;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/decisions/{id}/answer';
+};
+
+export type AnswerDecisionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AnswerDecisionError = AnswerDecisionErrors[keyof AnswerDecisionErrors];
+
+export type AnswerDecisionResponses = {
+    204: void;
+};
+
+export type AnswerDecisionResponse = AnswerDecisionResponses[keyof AnswerDecisionResponses];
 
 export type AllowModelCallData = {
     body?: never;

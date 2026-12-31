@@ -1,4 +1,5 @@
 export type {
+	Answer as DecisionAnswer,
 	Author,
 	Cause,
 	ChangeDetails,
@@ -11,17 +12,23 @@ export type {
 	IssuePlan,
 	IssueState,
 	Job,
+	NewAnswer,
 	NewIssue,
 	Outcome,
 	Run,
 	RunStatus,
 	Topic,
 } from "@geonosis/api/types";
-export { openIssueMutation } from "./mutations";
+export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
 } from "./queries";
-export { issueNumberSchema, issueStates, newIssueTitleSchema } from "./schema";
+export {
+	answerReasonSchema,
+	issueNumberSchema,
+	issueStates,
+	newIssueTitleSchema,
+} from "./schema";

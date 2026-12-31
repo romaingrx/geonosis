@@ -10,17 +10,22 @@
 use std::{
     collections::BTreeMap,
     fs,
+    future::pending,
     io::Write as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    str,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use axum::{
     Json, Router,
-    body::Bytes,
-    extract::{Path as UrlPath, Request, State},
-    http::{HeaderMap, Method, StatusCode, header::AUTHORIZATION},
+    body::{Body, Bytes, to_bytes},
+    extract::{DefaultBodyLimit, Path as UrlPath, Request, State},
+    http::{
+        HeaderMap, Method, StatusCode,
+        header::{AUTHORIZATION, CONTENT_TYPE},
+    },
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{any, get, post},
@@ -35,7 +40,7 @@ use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
 
-const TOKEN: &str = "token-of-the-installation";
+pub(crate) const TOKEN: &str = "token-of-the-installation";
 
 /// GitHub for one test. It stops with the test.
 pub(crate) struct GitHost {
@@ -48,11 +53,13 @@ type Shared = Arc<Mutex<Site>>;
 
 struct Site {
     root: PathBuf,
+    address: String,
     key: DecodingKey,
     calls: usize,
     trouble: Trouble,
     pulls: Vec<Value>,
     moves: usize,
+    git_calls: Vec<Vec<u8>>,
 }
 
 #[derive(Clone)]
@@ -70,6 +77,11 @@ pub(crate) enum Trouble {
     Blocked,
     /// The app lost its access to every repo.
     Hidden,
+    RateLimit,
+    Silent,
+    Git(StatusCode),
+    /// GitHub takes the start of a push, and then nothing more.
+    Stuck,
 }
 
 type Answer = Result<Json<Value>, (StatusCode, Json<Value>)>;
@@ -109,14 +121,18 @@ impl GitHost {
             fs::create_dir_all(&folder).unwrap();
             git(&folder, &["init", "--quiet", "--bare"], b"").unwrap();
         }
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
         let public = openssl(&["rsa", "-pubout"], key.as_bytes()).unwrap();
         let shared = Arc::new(Mutex::new(Site {
             root,
+            address: address.clone(),
             key: DecodingKey::from_rsa_pem(&public).unwrap(),
             calls: 0,
             trouble: Trouble::None,
             pulls: Vec::new(),
             moves: 0,
+            git_calls: Vec::new(),
         }));
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
@@ -125,9 +141,9 @@ impl GitHost {
             .route("/repos/{owner}/{name}/{*call}", any(repo_call))
             .route("/graphql", post(graph))
             .layer(middleware::from_fn_with_state(Arc::clone(&shared), disturb))
+            .route("/{owner}/{name}/{service}", post(git_call))
+            .layer(DefaultBodyLimit::disable())
             .with_state(Arc::clone(&shared));
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
@@ -144,6 +160,7 @@ impl GitHost {
         site.calls = 0;
         site.moves = 0;
         site.pulls.clear();
+        site.git_calls.clear();
         site.trouble = trouble;
     }
 
@@ -165,6 +182,10 @@ impl GitHost {
             .iter()
             .map(|pull| (text(&pull["title"]), text(&pull["sha"])))
             .collect()
+    }
+
+    pub(crate) fn git_calls(&self) -> Vec<Vec<u8>> {
+        lock(&self.shared).git_calls.clone()
     }
 
     pub(crate) fn git(&self, repo: &Repo, arguments: &[&str]) -> String {
@@ -333,11 +354,18 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
             failed()
         }
         Trouble::Hidden => missing().into_response(),
+        Trouble::RateLimit => {
+            let message = "API rate limit exceeded for installation ID 7.";
+            refuse(StatusCode::FORBIDDEN, message).into_response()
+        }
+        Trouble::Silent => pending().await,
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
         | Trouble::Overtaken(_)
         | Trouble::Blocked
+        | Trouble::Git(_)
+        | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
     }
 }
@@ -399,7 +427,67 @@ async fn repository(
 ) -> Answer {
     check_token(&headers)?;
     folder(&shared, &owner, &name)?;
-    Ok(Json(json!({"node_id": format!("{owner}/{name}")})))
+    let address = lock(&shared).address.clone();
+    Ok(Json(json!({
+        "node_id": format!("{owner}/{name}"),
+        "clone_url": format!("{address}/{owner}/{name}.git"),
+    })))
+}
+
+/// GitHub shows the token only as the password of this user.
+fn check_password(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+    let expected = Base64::encode_string(format!("x-access-token:{TOKEN}").as_bytes());
+    (authorization(headers) == format!("Basic {expected}"))
+        .then_some(())
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "Bad credentials"))
+}
+
+async fn git_call(
+    State(shared): State<Shared>,
+    UrlPath((owner, name, service)): UrlPath<(String, String, String)>,
+    headers: HeaderMap,
+    body: Body,
+) -> MaybeEmpty {
+    check_password(&headers)?;
+    let folder = folder(&shared, &owner, name.strip_suffix(".git").unwrap())?;
+    let trouble = lock(&shared).trouble.clone();
+    if matches!(trouble, Trouble::Stuck) {
+        pending::<()>().await;
+    }
+    let body = to_bytes(body, usize::MAX).await.unwrap();
+    if let Trouble::Git(status) = trouble {
+        return Err(refuse(status, "No"));
+    }
+    lock(&shared).git_calls.push(body.to_vec());
+    Ok(http_backend(&folder, &service, &headers, &body))
+}
+
+fn http_backend(folder: &Path, service: &str, headers: &HeaderMap, body: &[u8]) -> Response {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .map_or("", |value| value.to_str().unwrap())
+    };
+    let mut command = Command::new("git");
+    command
+        .arg("http-backend")
+        .env("GIT_PROJECT_ROOT", folder)
+        .env("GIT_HTTP_EXPORT_ALL", "1")
+        .env("REMOTE_USER", "geonosis")
+        .env("REQUEST_METHOD", "POST")
+        .env("PATH_INFO", format!("/{service}"))
+        .env("CONTENT_TYPE", header("content-type"))
+        .env("GIT_PROTOCOL", header("git-protocol"));
+    let output = output_of(command, body).unwrap();
+    let end = output.windows(4).position(|four| four == b"\r\n\r\n");
+    let (head, rest) = output.split_at(end.unwrap());
+    let kind = str::from_utf8(head)
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("Content-Type: "))
+        .unwrap()
+        .to_owned();
+    ([(CONTENT_TYPE, kind)], rest[4..].to_vec()).into_response()
 }
 
 async fn repo_call(
@@ -579,7 +667,8 @@ fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
 
 fn compare(folder: &Path, range: &str) -> Answer {
     let (base, head) = range.split_once("...").unwrap();
-    let head = format!("refs/heads/{head}");
+    let branch = format!("refs/heads/{head}");
+    let head = one_ref(folder, &branch).map_or(head, |_| &branch);
     let count = |between: String| git(folder, &["rev-list", "--count", &between], b"").map(line);
     let ahead = count(format!("{base}..{head}")).map_err(|_| missing())?;
     let behind = count(format!("{head}..{base}")).map_err(|_| missing())?;
@@ -653,7 +742,14 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         Trouble::Overtaken(commit) => {
             git(&folder, &["update-ref", name, commit.as_str()], b"").unwrap();
         }
-        Trouble::None | Trouble::Before(_) | Trouble::After(_) | Trouble::Hidden => {}
+        Trouble::None
+        | Trouble::Before(_)
+        | Trouble::After(_)
+        | Trouble::Hidden
+        | Trouble::RateLimit
+        | Trouble::Silent
+        | Trouble::Git(_)
+        | Trouble::Stuck => {}
     }
     let is_forward = ["merge-base", "--is-ancestor", before, after];
     if git(&folder, &is_forward, b"").is_err() || update["force"] != json!(false) {

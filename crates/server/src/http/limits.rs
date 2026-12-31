@@ -1,9 +1,18 @@
-use std::time::Duration;
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use api::errors::ErrorCode;
 use axum::{extract::Request, middleware::Next, response::Response};
+use kernel::ids::RunId;
 use thiserror::Error;
-use tokio::time::{error::Elapsed, timeout};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError},
+    task::JoinError,
+    time::{error::Elapsed, timeout},
+};
 
 use super::Failure;
 
@@ -22,4 +31,44 @@ pub(crate) async fn limit_time(request: Request, next: Next) -> Result<Response,
     timeout(REQUEST_LIMIT, next.run(request))
         .await
         .map_err(|late| Failure::new(ErrorCode::Internal, &LateRequest(late)))
+}
+
+#[derive(Debug, Error)]
+#[error("a request broke off")]
+struct BrokenRequest(#[source] JoinError);
+
+/// Goes on when the caller hangs up. The database does not stop a query then, so the request
+/// must count as open until its connection is free again.
+pub(crate) async fn finish(request: Request, next: Next) -> Result<Response, Failure> {
+    tokio::spawn(next.run(request))
+        .await
+        .map_err(|broken| Failure::new(ErrorCode::Internal, &BrokenRequest(broken)))
+}
+
+/// `geo` sends one after the other, and tries again when an answer gets lost.
+const REQUESTS_OF_A_RUN: usize = 3;
+
+#[derive(Debug, Error)]
+#[error("a run has too many open requests")]
+pub(crate) struct TooManyRequests(#[from] TryAcquireError);
+
+impl From<TooManyRequests> for Failure {
+    fn from(error: TooManyRequests) -> Self {
+        Self::new(ErrorCode::Internal, &error)
+    }
+}
+
+/// Keeps one run from taking every connection to the database.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct OpenRequests(Arc<Mutex<BTreeMap<RunId, Arc<Semaphore>>>>);
+
+impl OpenRequests {
+    pub(crate) fn admit(&self, run: RunId) -> Result<OwnedSemaphorePermit, TooManyRequests> {
+        let mut runs = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        runs.retain(|_, free| free.available_permits() < REQUESTS_OF_A_RUN);
+        let free = runs
+            .entry(run)
+            .or_insert_with(|| Arc::new(Semaphore::new(REQUESTS_OF_A_RUN)));
+        Ok(Arc::clone(free).try_acquire_owned()?)
+    }
 }

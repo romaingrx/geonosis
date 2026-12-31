@@ -2,10 +2,12 @@
 
 mod extractors;
 mod failures;
+mod hosts;
 mod limits;
 
 pub(crate) use self::{
     extractors::{Bearer, Json, Path, Query},
     failures::{Failure, UsualErrors, method_not_allowed, unknown_path},
-    limits::{REQUEST_LIMIT, limit_time},
+    hosts::refuse_foreign_names,
+    limits::{OpenRequests, REQUEST_LIMIT, TooManyRequests, finish, limit_time},
 };

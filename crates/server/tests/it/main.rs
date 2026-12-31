@@ -15,6 +15,7 @@ mod database;
 mod decisions;
 mod feed;
 mod gateway;
+mod git;
 mod git_host;
 mod github;
 mod goals;
