@@ -14,6 +14,7 @@ use crate::{
     http::{self, OpenRequests},
     issues,
     products::Products,
+    reconciler::ProductPods,
     runs, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
@@ -55,6 +56,7 @@ pub fn people_app(pool: PgPool, person: PersonId) -> Router {
 pub fn pods_app(
     pool: PgPool,
     tokens: Arc<dyn Tokens>,
+    product_pods: Arc<dyn ProductPods>,
     products: Products,
     github: GitHub,
 ) -> Router {
@@ -63,6 +65,7 @@ pub fn pods_app(
     nest(pod_subjects()).merge(git).with_state(Pods {
         pool,
         tokens,
+        product_addresses: product_pods,
         products,
         open_requests: OpenRequests::default(),
         github,

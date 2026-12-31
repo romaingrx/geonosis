@@ -55,6 +55,14 @@ pub(crate) struct Work {
     pub(crate) jobs: BTreeMap<RunId, Job>,
     pub(crate) last: Option<Job>,
     pub(crate) next_commit: u8,
+    /// The change and its checks, for a test that needs them as real commits.
+    pub(crate) real: Option<Real>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Real {
+    pub(crate) head: CommitHash,
+    pub(crate) checks: CommitHash,
 }
 
 pub(crate) fn repo() -> Repo {
@@ -108,10 +116,14 @@ pub(crate) fn handed_in(result: RunResult) -> HandIn {
 }
 
 pub(crate) fn built(number: u8) -> RunResult {
+    built_at(&commit(number))
+}
+
+fn built_at(commit: &CommitHash) -> RunResult {
     RunResult::Built {
         code: vec![RepoCommit {
             repo: RepoName(REPO.to_owned()),
-            commit: WireCommit(commit(number).as_str().to_owned()),
+            commit: WireCommit(commit.as_str().to_owned()),
         }],
     }
 }
@@ -188,6 +200,7 @@ impl Work {
             jobs: BTreeMap::new(),
             last: None,
             next_commit: 100,
+            real: None,
         };
         work.issue = work.another_issue().await;
         work
@@ -408,8 +421,18 @@ impl Work {
             self.main.insert(landing.repo.clone(), landing.head.clone());
             Output::Landed(landing.head.clone())
         } else {
-            Output::Built(Commits::from([(repo(), commit(self.new_commit()))]))
+            Output::Built(Commits::from([(repo(), self.head())]))
         }
+    }
+
+    fn head(&mut self) -> CommitHash {
+        let real = self.real.as_ref().map(|real| real.head.clone());
+        real.unwrap_or_else(|| commit(self.new_commit()))
+    }
+
+    fn checks(&mut self) -> CommitHash {
+        let real = self.real.as_ref().map(|real| real.checks.clone());
+        real.unwrap_or_else(|| commit(self.new_commit()))
     }
 
     pub(crate) const fn new_commit(&mut self) -> u8 {
@@ -422,7 +445,7 @@ impl Work {
         match job {
             Job::Plan => planned(),
             Job::WriteChecks { .. } => RunResult::ChecksWritten {
-                commit: WireCommit(commit(self.new_commit()).as_str().to_owned()),
+                commit: WireCommit(self.checks().as_str().to_owned()),
                 checks: vec![WrittenCheck {
                     name: name(),
                     proves: covers(),
@@ -440,7 +463,7 @@ impl Work {
                     fate: Fate::CaughtBy { check: name() },
                 }],
             },
-            Job::Build { .. } => built(self.new_commit()),
+            Job::Build { .. } => built_at(&self.head()),
             Job::Check { .. } => RunResult::Checked {
                 results: vec![CheckResult {
                     name: name(),

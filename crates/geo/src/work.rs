@@ -6,18 +6,20 @@ use std::{
 };
 
 use api::runs::{
-    ADDRESS, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, RunResult, TOKEN_FILE, Work,
+    ADDRESS, Agent, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, RunResult, TOKEN_FILE, Work,
 };
 use thiserror::Error;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
+mod check;
 mod duty;
 
-use self::duty::Duty;
+use self::{check::check, duty::Duty};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
     harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
 };
@@ -48,6 +50,14 @@ pub enum WorkError {
     #[error(transparent)]
     Git(#[from] GitError),
     #[error(transparent)]
+    Product(#[from] ProductError),
+    #[error("cannot get the hidden checks")]
+    Checks,
+    #[error("cannot start a hidden check")]
+    Bench(#[source] io::Error),
+    #[error("cannot compare the maps: {0}")]
+    NoMap(String),
+    #[error(transparent)]
     Harness(#[from] HarnessError),
     #[error("the shape of the answer is no JSON")]
     Schema(#[source] serde_json::Error),
@@ -57,7 +67,7 @@ pub enum WorkError {
     Unfinished(#[from] Unfinished),
     #[error("geo cannot do this job until now")]
     OtherJob,
-    #[error("geo cannot do this job with {0} repos")]
+    #[error("geo did not get what this job needs, but {0} repos to start from")]
     Repos(usize),
     #[error("geo does not know the harness `{0}`")]
     UnknownHarness(String),
@@ -101,9 +111,13 @@ pub async fn work(
     let left = SystemTime::from(assignment.expires_at)
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
-    let worked = timeout(left, hand_in(settings, harnesses, assignment, on_event))
-        .await
-        .or(Err(WorkError::Late))?;
+    let end = Instant::now().checked_add(left).ok_or(WorkError::Late)?;
+    let worked = timeout(
+        left,
+        hand_in(settings, harnesses, assignment, end, on_event),
+    )
+    .await
+    .or(Err(WorkError::Late))?;
     match worked {
         Ok(handed_in) => Ok(core.hand_in(&handed_in).await?),
         Err(error) => Err(match tell(&core, &error).await {
@@ -130,6 +144,22 @@ async fn hand_in(
     settings: &Settings,
     harnesses: &[&dyn Harness],
     assignment: Assignment,
+    end: Instant,
+    on_event: &mut OnEvent<'_>,
+) -> Result<HandIn, WorkError> {
+    match &assignment.work {
+        Work::Prompt { agent, prompt } => {
+            ask_agent(settings, harnesses, &assignment, (agent, prompt), on_event).await
+        }
+        Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
+    }
+}
+
+async fn ask_agent(
+    settings: &Settings,
+    harnesses: &[&dyn Harness],
+    assignment: &Assignment,
+    (agent, prompt): (&Agent, &str),
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let Assignment {
@@ -138,14 +168,11 @@ async fn hand_in(
         code,
         checks,
         change,
-        work: assigned,
+        work: _,
         expires_at: _,
     } = assignment;
-    let duty = Duty::of(job)?;
-    let Work::Prompt { agent, prompt } = assigned else {
-        return Err(WorkError::OtherJob);
-    };
-    let (start, to_read, beside) = match (duty, &checks, change.as_slice(), code.as_slice()) {
+    let duty = Duty::of(*job)?;
+    let (start, to_read, beside) = match (duty, checks, change.as_slice(), code.as_slice()) {
         (Duty::WriteChecks, Some(checks), [], product) => (checks, &checks.commit, product),
         (Duty::Plan | Duty::Build, None, [], [start]) => (start, &start.commit, &[][..]),
         (Duty::Review, None, [change], [start]) if change.repo == start.repo => {
@@ -154,7 +181,7 @@ async fn hand_in(
         _ => return Err(WorkError::Repos(code.len())),
     };
     let Some(harness) = harnesses.iter().find(|one| one.name() == agent.harness) else {
-        return Err(WorkError::UnknownHarness(agent.harness));
+        return Err(WorkError::UnknownHarness(agent.harness.clone()));
     };
 
     let fetch = |from, readable| {
@@ -162,7 +189,7 @@ async fn hand_in(
             &settings.folder,
             &settings.address,
             &settings.token,
-            run,
+            *run,
             from,
             readable,
         )
@@ -174,12 +201,12 @@ async fn hand_in(
     let finished = harness
         .work(
             &Task {
-                prompt,
+                prompt: prompt.to_owned(),
                 folder: checkout.folder().to_owned(),
                 schema: duty.schema().map_err(WorkError::Schema)?,
                 model: Model {
-                    name: agent.model,
-                    effort: agent.effort,
+                    name: agent.model.clone(),
+                    effort: agent.effort.clone(),
                     gateway: settings.gateway.clone(),
                 },
             },

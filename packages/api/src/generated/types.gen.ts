@@ -47,7 +47,7 @@ export type Answerer = {
  */
 export type Assignment = {
     /**
-     * The change to review, on top of `code`. Empty for every other job.
+     * The change to review or to check, on top of `code`. Empty for every other job.
      */
     change: Array<RepoCommit>;
     checks: RepoCommit | null;
@@ -885,13 +885,8 @@ export type Work = {
      * Where the product answers.
      */
     address: string;
-    /**
-     * What the change was built on, to compare the maps.
-     */
-    base: Array<RepoCommit>;
-    checks: RepoCommit;
     kind: 'check';
-    seed: number;
+    names: Array<string>;
 };
 
 export type WrittenCheck = {

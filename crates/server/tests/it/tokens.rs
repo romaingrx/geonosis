@@ -1,6 +1,6 @@
-//! The tokens of pods in memory, for the tests of what pods can ask.
+//! The tokens and the address of pods in memory, for the tests of what pods can ask.
 
-use std::{collections::BTreeMap, io, sync::Arc};
+use std::{collections::BTreeMap, io, net::SocketAddr, sync::Arc};
 
 use async_trait::async_trait;
 use axum::Router;
@@ -8,7 +8,7 @@ use kernel::ids::RunId;
 use server::{
     github::GitHub,
     products::Products,
-    reconciler::OutsideError,
+    reconciler::{OutsideError, ProductPods},
     tokens::{Audience, Tokens},
 };
 use sqlx::PgPool;
@@ -47,11 +47,23 @@ impl Tokens for Known {
     }
 }
 
+/// Where the product of every run answers.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ProductAt(pub(crate) Option<SocketAddr>);
+
+#[async_trait]
+impl ProductPods for ProductAt {
+    async fn address(&self, _run: RunId) -> Result<Option<SocketAddr>, OutsideError> {
+        Ok(self.0)
+    }
+}
+
 /// The side for pods, where nobody has a token.
 pub(crate) fn pods_app(pool: PgPool) -> Router {
     pods_app_with(pool, Known::default(), Products::default())
 }
 
 pub(crate) fn pods_app_with(pool: PgPool, known: Known, products: Products) -> Router {
-    server::pods_app(pool, Arc::new(known), products, GitHub::default())
+    let nowhere = Arc::new(ProductAt(None));
+    server::pods_app(pool, Arc::new(known), nowhere, products, GitHub::default())
 }

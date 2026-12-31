@@ -156,10 +156,15 @@ fn other_repo(path: &str) -> MapError {
     )])
 }
 
+fn no_text(name: &[u8]) -> MapError {
+    let name = String::from_utf8_lossy(name);
+    MapError::Untrue(vec![format!("the name of the file `{name}` is no text")])
+}
+
 fn names(list: &[u8]) -> Result<Vec<String>, MapError> {
     list.split(|byte| *byte == 0)
         .filter(|name| !name.is_empty())
-        .map(|name| String::from_utf8(name.to_vec()).map_err(|_error| MapError::GitAnswer))
+        .map(|name| String::from_utf8(name.to_vec()).map_err(|error| no_text(error.as_bytes())))
         .collect()
 }
 

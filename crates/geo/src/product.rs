@@ -1,10 +1,10 @@
 //! Runs the product in one pod, and lets the hidden checks in another pod use it like a program
 //! on their own machine.
 
-mod capture;
+pub(crate) mod capture;
 mod client;
 mod code;
-mod folder;
+pub(crate) mod folder;
 mod notes;
 mod program;
 mod server;

@@ -113,10 +113,11 @@ impl World {
 
     fn stand_in(&self, before: &str) -> String {
         format!(
-            "{before} {} call-product --product {} --notes {} --",
+            "{before} {} call-product --product {} --notes {} --folder {} --",
             env!("CARGO_BIN_EXE_geo"),
             self.address,
             self.folder.join("notes").display(),
+            self.folder.display(),
         )
     }
 

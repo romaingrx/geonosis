@@ -208,6 +208,25 @@ impl GitHost {
         parse(&commit_tree(&folder, &tree, &parents, message).unwrap())
     }
 
+    /// The same commit, but this file can be run.
+    pub(crate) fn executable(&self, repo: &Repo, commit: &CommitHash, path: &str) -> CommitHash {
+        let folder = lock(&self.shared).root.join(repo.as_str());
+        let commit = commit.as_str();
+        let blob = self.git(repo, &["rev-parse", &format!("{commit}:{path}")]);
+        let index = folder.join(format!("index-{}", Uuid::new_v4()));
+        let run = |arguments: &[&str]| line(git_with(&folder, &index, arguments, b"").unwrap());
+        run(&["read-tree", commit]);
+        run(&[
+            "update-index",
+            "--cacheinfo",
+            &format!("100755,{blob},{path}"),
+        ]);
+        let tree = run(&["write-tree"]);
+        drop(fs::remove_file(&index));
+        let parent = self.git(repo, &["rev-parse", &format!("{commit}^")]);
+        parse(&commit_tree(&folder, &tree, &[&parent], "Program").unwrap())
+    }
+
     pub(crate) fn set_main(&self, repo: &Repo, commit: &CommitHash) {
         self.git(repo, &["update-ref", "refs/heads/main", commit.as_str()]);
     }

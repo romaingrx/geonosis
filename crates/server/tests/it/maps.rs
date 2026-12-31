@@ -1,11 +1,13 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    ffi::OsStr,
     fs,
+    os::unix::ffi::OsStrExt as _,
     path::Path,
     process::Command,
 };
 
-use api::maps::MapDifference;
+use api::maps::{MapDifference, UNTRUE_MAP};
 use server::maps::{self, MapError, Tree};
 
 /// A shop where the crate `pay` uses the crate `price`, and the page `web` uses `button`.
@@ -639,6 +641,59 @@ fn a_change_with_a_hidden_link_has_no_answer() {
         answer.unwrap_err().to_string(),
         "the code links `pay` to `price`, which `uses` does not allow"
     );
+}
+
+/// The exit code of `geonosis map diff`, and what it printed.
+fn diff(folder: &Path, before: &str, after: &str) -> (Option<i32>, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_geonosis"))
+        .args(["map", "diff", before, after])
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    let printed = [output.stdout, output.stderr].concat();
+    (output.status.code(), String::from_utf8(printed).unwrap())
+}
+
+#[test]
+fn a_later_map_that_is_not_true_has_its_own_exit_code() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("maps-diff");
+    if folder.exists() {
+        fs::remove_dir_all(&folder).unwrap();
+    }
+    fs::create_dir(&folder).unwrap();
+    git(&folder, &["init", "--quiet"]);
+    for (tag, map) in [
+        ("none", None),
+        ("wrong", Some("unmapped = 1")),
+        ("right", Some("unmapped = []\nsafeguards = []\n[parts]")),
+    ] {
+        if let Some(map) = map {
+            fs::write(folder.join("architecture.toml"), map).unwrap();
+        }
+        git(&folder, &["add", "."]);
+        git(
+            &folder,
+            &["commit", "--quiet", "--allow-empty", "--message", tag],
+        );
+        git(&folder, &["tag", tag]);
+    }
+    fs::write(folder.join(OsStr::from_bytes(b"\xff")), "").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "--quiet", "--message", "no text"]);
+    git(&folder, &["tag", "no_text"]);
+    let untrue = i32::from(UNTRUE_MAP);
+    for (before, after, expected) in [
+        ("none", "right", 0),
+        ("right", "none", untrue),
+        ("right", "wrong", untrue),
+        ("right", "no_text", untrue),
+        // Neither says anything about the later map.
+        ("wrong", "right", 1),
+        ("right", "unknown", 1),
+    ] {
+        let (code, printed) = diff(&folder, before, after);
+        assert_eq!(code, Some(expected), "{before} to {after}: {printed}");
+    }
 }
 
 /// Runs git without the variables that would send it to the repo of these tests.

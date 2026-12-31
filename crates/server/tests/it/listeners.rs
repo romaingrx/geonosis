@@ -15,7 +15,7 @@ use tokio::{
 
 use crate::{
     client::{ada, json_post, send},
-    tokens::{Known, pods_app},
+    tokens::{Known, ProductAt, pods_app},
 };
 
 #[sqlx::test]
@@ -98,6 +98,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
         pods: Some(ForPods {
             listener: listen().await,
             tokens: Arc::new(Known::default()),
+            product_pods: Arc::new(ProductAt(None)),
             products: Products::default(),
             github: GitHub::default(),
         }),

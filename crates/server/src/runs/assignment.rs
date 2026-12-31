@@ -21,7 +21,8 @@ use crate::{
     keys::Key as _,
     moments::timestamp,
     products::Product,
-    wire::{code, run_job, run_role},
+    reconciler::{OutsideError, ProductPods},
+    wire::{code, repo_commit, run_job, run_role},
 };
 
 #[derive(Debug, Error)]
@@ -33,6 +34,10 @@ pub(crate) enum AssignmentError {
     NoWork,
     #[error("the goal changed, and nobody approved it yet")]
     Unapproved,
+    #[error("the pod of the product has no address yet")]
+    NoAddress,
+    #[error(transparent)]
+    Outside(#[from] OutsideError),
     #[error("the map cannot be written as JSON: {0}")]
     Map(#[from] serde_json::Error),
     #[error("the database failed: {0}")]
@@ -46,32 +51,37 @@ impl Runs {
         product: &Product,
         run: RunId,
         now: Moment,
+        product_pods: &dyn ProductPods,
     ) -> Result<Assignment, AssignmentError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
         self.check_open(&locked, now).map_err(HandInError::from)?;
-        let (Some(commits), Some(issue), Some(agent), Some(role)) = (
-            locked.run.start_commits(),
-            locked.issue,
-            locked.agent,
-            locked.run.job.facts().role,
-        ) else {
+        let (Some(start), Some(issue)) = (locked.run.start_commits(), locked.issue) else {
             return Err(AssignmentError::NoWork);
         };
-        let db = change.connection();
-        let checks_repo = product.checks_repo.as_str();
-        let (mut checks, start): (Vec<_>, _) = code(commits)
-            .into_iter()
-            .partition(|one| one.repo.0 == checks_repo);
-        Ok(Assignment {
-            run: run.uuid(),
-            job: run_job(&locked.run.job),
-            code: start,
-            checks: checks.pop(),
-            change: match locked.run.job.start() {
-                Start::BaseOf(reviewed) => code(&reviewed.head),
-                Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
-            },
-            work: Work::Prompt {
+        let checks_repo = &product.checks_repo;
+        let mut start = code(start);
+        start.retain(|one| one.repo.0 != checks_repo.as_str());
+        let checks = locked.run.may_read(checks_repo, checks_repo);
+        let checks = checks.map(|commit| repo_commit(checks_repo, commit));
+        let to_read = match locked.run.job.start() {
+            Start::BaseOf(built) => code(&built.head),
+            Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
+        };
+        let work = if let Job::Check { checks: tried, .. } = &locked.run.job {
+            let written = store::written(change.connection(), issue, tried).await?;
+            // Kubernetes can be slow, and nobody should wait for this run meanwhile.
+            drop(change);
+            let address = product_pods.address(run).await?;
+            let address = address.ok_or(AssignmentError::NoAddress)?;
+            Work::Check {
+                address: format!("http://{address}"),
+                names: written.checks.into_iter().map(|one| one.name).collect(),
+            }
+        } else {
+            let (Some(agent), Some(role)) = (locked.agent, locked.run.job.facts().role) else {
+                return Err(AssignmentError::NoWork);
+            };
+            Work::Prompt {
                 agent: Agent {
                     role: run_role(role),
                     harness: agent.harness,
@@ -79,8 +89,16 @@ impl Runs {
                     model: agent.model,
                     effort: agent.effort,
                 },
-                prompt: prompt(db, product, issue, &locked.run.job).await?,
-            },
+                prompt: prompt(change.connection(), product, issue, &locked.run.job).await?,
+            }
+        };
+        Ok(Assignment {
+            run: run.uuid(),
+            job: run_job(&locked.run.job),
+            code: start,
+            checks,
+            change: to_read,
+            work,
             expires_at: timestamp(locked.run.expires_at)?,
         })
     }

@@ -177,10 +177,10 @@ pub struct Assignment {
     pub job: Job,
     /// The code to start from. Each repo is in the folder `owner/name`, all of them side by side.
     pub code: Vec<RepoCommit>,
-    /// The hidden checks to start from, for the run that writes them. It pushes only there.
+    /// The hidden checks, for a run that writes or runs them.
     #[schema(required)]
     pub checks: Option<RepoCommit>,
-    /// The change to review, on top of `code`. Empty for every other job.
+    /// The change to review or to check, on top of `code`. Empty for every other job.
     pub change: Vec<RepoCommit>,
     pub work: Work,
     /// After this moment the run can hand in nothing.
@@ -197,10 +197,7 @@ pub enum Work {
     Check {
         /// Where the product answers.
         address: String,
-        checks: RepoCommit,
-        seed: i64,
-        /// What the change was built on, to compare the maps.
-        base: Vec<RepoCommit>,
+        names: Vec<String>,
     },
 }
 

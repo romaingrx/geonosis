@@ -23,7 +23,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::sleep;
 
-pub use self::outside::{CodeHost, OutsideError, PodState, Pods, PodsOfRun};
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods, PodsOfRun, ProductPods};
 use self::{
     leader::{Leader, LeaderError},
     outside::Outside,

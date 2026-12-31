@@ -17,6 +17,8 @@ use crate::{
 
 /// The pod stops the work itself, and has to send its answer after that.
 const ANSWER_MARGIN: Duration = Duration::from_mins(1);
+/// Short, so that a check does not give up before it is clear that nobody answers.
+const CONNECT_LIMIT: Duration = Duration::from_secs(10);
 
 /// The pod with the product, seen from the pod with the checks.
 #[derive(Clone, Debug)]
@@ -49,7 +51,10 @@ impl ProductPod {
     /// Returns an error when no request can be made at all.
     pub fn new(address: String) -> Result<Self, ProductError> {
         // The product could send a question on to another pod.
-        let http = Client::builder().redirect(Policy::none()).build()?;
+        let http = Client::builder()
+            .redirect(Policy::none())
+            .connect_timeout(CONNECT_LIMIT)
+            .build()?;
         Ok(Self { http, address })
     }
 

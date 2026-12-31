@@ -17,6 +17,7 @@ use crate::{
     github::GitHub,
     http::REQUEST_LIMIT,
     products::Products,
+    reconciler::ProductPods,
     tokens::Tokens,
 };
 
@@ -32,6 +33,7 @@ pub struct Listeners {
 pub struct ForPods {
     pub listener: TcpListener,
     pub tokens: Arc<dyn Tokens>,
+    pub product_pods: Arc<dyn ProductPods>,
     pub products: Products,
     pub github: GitHub,
 }
@@ -56,12 +58,16 @@ pub async fn serve(
             Some(ForPods {
                 listener,
                 tokens,
+                product_pods,
                 products,
                 github,
             }) => {
-                axum::serve(listener, pods_app(pool, tokens, products, github))
-                    .with_graceful_shutdown(stop_pods)
-                    .await
+                axum::serve(
+                    listener,
+                    pods_app(pool, tokens, product_pods, products, github),
+                )
+                .with_graceful_shutdown(stop_pods)
+                .await
             }
             None => Ok(()),
         }

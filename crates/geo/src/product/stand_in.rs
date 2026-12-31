@@ -34,6 +34,9 @@ pub struct StandIn {
     /// The file for the notes. It exists already, outside the folder of the check
     #[arg(long)]
     notes: PathBuf,
+    /// The product is called only from a folder in here, because it can leave any file there
+    #[arg(long)]
+    folder: PathBuf,
     /// For the product
     #[arg(last = true)]
     arguments: Vec<OsString>,
@@ -53,15 +56,20 @@ pub async fn call(stand_in: StandIn) -> ExitCode {
 
 async fn ask_and_note(stand_in: StandIn) -> Result<u8, Box<dyn Error>> {
     let asked = Asked::note(&stand_in.notes)?;
-    let answer = ask(stand_in.product, stand_in.arguments).await;
+    let answer = ask(stand_in).await;
     asked.ended(answer.as_ref().err().cloned())?;
     Ok(answer?)
 }
 
-async fn ask(product: String, arguments: Vec<OsString>) -> Result<u8, NoAnswer> {
-    let folder = env::current_dir().map_err(|error| refused(&error))?;
-    let question = question(arguments, &folder)?;
-    let answer = async { ProductPod::new(product)?.ask(&question).await }
+async fn ask(stand_in: StandIn) -> Result<u8, NoAnswer> {
+    let folder = env::current_dir().map_err(|error| unasked(&error))?;
+    let allowed = stand_in.folder.canonicalize();
+    let allowed = allowed.map_err(|error| unasked(&error))?;
+    if folder == allowed || !folder.starts_with(&allowed) {
+        return Err(unasked(&"it needs a new folder from `mktemp -d`"));
+    }
+    let question = question(stand_in.arguments, &folder)?;
+    let answer = async { ProductPod::new(stand_in.product)?.ask(&question).await }
         .await
         .map_err(|error| NoAnswer::Unreachable {
             reason: short(&error),
@@ -91,20 +99,26 @@ fn question(arguments: Vec<OsString>, folder: &Path) -> Result<Question, NoAnswe
         .into_iter()
         .map(OsString::into_string)
         .collect::<Result<_, _>>()
-        .map_err(|argument| refused(&format!("{} is no text", argument.display())))?;
+        .map_err(|argument| unasked(&format!("{} is no text", argument.display())))?;
     let mut input = Vec::new();
     io::stdin()
         .take(one_more(SIZE_LIMIT))
         .read_to_end(&mut input)
-        .map_err(|error| refused(&error))?;
+        .map_err(|error| unasked(&error))?;
     let files = folder::room_beside(&[&input])
         .and_then(|room| folder::read(folder, room))
-        .map_err(|error| refused(&error))?;
+        .map_err(|error| unasked(&error))?;
     Ok(Question {
         arguments,
         input,
         files,
     })
+}
+
+fn unasked(reason: &impl ToString) -> NoAnswer {
+    NoAnswer::Unasked {
+        reason: short(reason),
+    }
 }
 
 fn refused(reason: &impl ToString) -> NoAnswer {

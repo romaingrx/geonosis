@@ -26,20 +26,22 @@ use kube::{
 };
 use serde_json::{Value, json};
 use server::{
-    kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
+    kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     products::{Product, Program},
-    reconciler::{PodState, Pods as _},
+    reconciler::{PodState, Pods as _, ProductPods as _},
     tokens::{Audience, Tokens as _},
 };
 use sqlx::{ConnectOptions as _, PgPool};
 use tokio::{
     join,
+    net::TcpStream,
     process::{Child, Command},
     time::sleep,
 };
 use uuid::Uuid;
 
 use crate::{
+    check::geo,
     git_host::GitHost,
     github::KEY,
     program::with_core,
@@ -359,6 +361,39 @@ async fn a_run_without_one_of_its_pods_is_over_and_leaves_nothing() {
         cluster.becomes(&run, Some(PodState::Exited)).await;
         cluster.pods.remove(run.id).await.unwrap();
         cluster.becomes(&run, None).await;
+    }
+}
+
+#[tokio::test]
+async fn the_product_has_an_address_while_it_runs_and_the_real_geo_knows_its_command() {
+    let cluster = Cluster::connect().await;
+    let pods = KubernetesProductPods::new(cluster.core.clone());
+    let run = check();
+    assert_eq!(pods.address(run.id).await.unwrap(), None);
+    cluster.pods.start(&product("poggle"), &run).await.unwrap();
+    let name = name(&run, "product");
+    let ip = listening_address(&cluster.all(), &name).await;
+    let address = SocketAddr::new(ip, PRODUCT_PORT);
+    assert_eq!(pods.address(run.id).await.unwrap(), Some(address));
+
+    let spec = cluster.all().get(&name).await.unwrap().spec.unwrap();
+    let command = spec.containers.into_iter().next().unwrap().command.unwrap();
+    let mut geo = Command::new(geo())
+        .args(command.iter().skip(1))
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    while TcpStream::connect(("127.0.0.1", PRODUCT_PORT))
+        .await
+        .is_err()
+    {
+        assert_eq!(geo.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(200)).await;
+    }
+
+    cluster.pods.remove(run.id).await.unwrap();
+    while pods.address(run.id).await.unwrap().is_some() {
+        sleep(Duration::from_millis(200)).await;
     }
 }
 

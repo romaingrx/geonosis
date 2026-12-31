@@ -54,8 +54,8 @@ use crate::{
     client::json_post,
     git_host::{GitHost, TOKEN, Trouble},
     github::KEY,
-    tokens::{Known, OF_CORE, OF_THE_GATEWAY},
-    work::{REPO, Work, checks_repo, handed_in, repo},
+    tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
+    work::{REPO, Real, Work, checks_repo, handed_in, repo},
 };
 
 const NONE: &str = "0000000000000000000000000000000000000000";
@@ -147,6 +147,19 @@ impl Pod {
         (pod, head.unwrap())
     }
 
+    async fn of_a_check(pool: PgPool) -> Self {
+        Self::after(pool, async |host, work, base| {
+            let start = host.main(&checks_repo());
+            work.real = Some(Real {
+                head: host.commit(&repo(), &[base], "Change", &[("a", b"three\n")]),
+                checks: host.commit(&checks_repo(), &[&start], "New", &[("check", b"new\n")]),
+            });
+            work.until_running(|job| matches!(job, Job::Check { .. }))
+                .await
+        })
+        .await
+    }
+
     async fn after(
         pool: PgPool,
         reach: impl AsyncFnOnce(&GitHost, &mut Work, &CommitHash) -> RunId,
@@ -169,6 +182,7 @@ impl Pod {
         let app = server::pods_app(
             work.pool.clone(),
             Arc::new(Known::of(run)),
+            Arc::new(ProductAt(None)),
             Products::from_iter([work.product.clone()]),
             github.unwrap(),
         );
@@ -402,6 +416,34 @@ async fn no_other_commit_arrives(pool: PgPool) {
     let question = String::from_utf8(question).unwrap();
     assert!(question.contains(pod.base.as_str()), "{question}");
     assert!(!question.contains(pod.newer.as_str()), "{question}");
+}
+
+#[sqlx::test]
+async fn a_check_reads_its_change_and_its_checks_and_nothing_else(pool: PgPool) {
+    let pod = Pod::of_a_check(pool).await;
+    let start = pod.host.main(&checks_repo());
+    let later = [("check", &b"later\n"[..])];
+    let later = pod.host.commit(&checks_repo(), &[&start], "Later", &later);
+    let Real { head, checks } = pod.work.real.clone().unwrap();
+
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+    pod.fetch(&checks_repo(), &later).await.unwrap_err();
+    pod.fetch(&repo(), &head).await.unwrap();
+    pod.fetch(&checks_repo(), &checks).await.unwrap();
+    for commit in [&head, &pod.base, &checks] {
+        pod.git(&["cat-file", "-e", commit.as_str()]).await.unwrap();
+    }
+    for commit in [&pod.newer, &later] {
+        pod.git(&["cat-file", "-e", commit.as_str()])
+            .await
+            .unwrap_err();
+    }
+    for repo in [repo(), checks_repo()] {
+        let to = format!("{}:{}", head.as_str(), pod.branch());
+        let push = ["push", "--quiet", &pod.remote(&repo), &to];
+        let refused = pod.git(&push).await.unwrap_err();
+        assert!(refused.contains("error: 403"), "{refused}");
+    }
 }
 
 #[sqlx::test]
