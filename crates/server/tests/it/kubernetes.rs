@@ -6,9 +6,12 @@ use std::{
 };
 
 use api::checks::PRODUCT_PORT;
-use k8s_openapi::api::{
-    authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
-    core::v1::{Node, Pod, ServiceAccount},
+use k8s_openapi::{
+    api::{
+        authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
+        core::v1::{Node, Pod, ServiceAccount},
+    },
+    jiff::Timestamp,
 };
 use kernel::{
     ids::{PersonId, RunId},
@@ -371,7 +374,12 @@ async fn a_run_is_over_when_kubernetes_takes_its_product_away() {
     let run = check();
     cluster.pods.start(&product("poggle"), &run).await.unwrap();
     cluster.has_phase(&name(&run, "product"), "Running").await;
-    let taken = json!({"type": "DisruptionTarget", "status": "True"});
+    let taken = json!({
+        "type": "DisruptionTarget",
+        "status": "True",
+        // Kubernetes takes back a condition that is older than two minutes, or has no time.
+        "lastTransitionTime": Timestamp::now().to_string(),
+    });
     cluster
         .all()
         .patch_status(
