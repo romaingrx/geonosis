@@ -6,7 +6,7 @@ import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Protocol, override
+from typing import Any, Protocol, TypedDict, override
 from urllib.parse import urlsplit
 
 USAGE = {"input_tokens": 11, "cache_creation_input_tokens": 3, "cache_read_input_tokens": 5, "output_tokens": 7}
@@ -129,8 +129,16 @@ class Provider:
         exchange.event("content_block_stop", index=0)
 
 
+class ModelCall(TypedDict):
+    run: str
+    provider: str
+    model: str
+
+
 @dataclass
 class Core:
+    # The run of each token for the gateway, as core knows it from Kubernetes.
+    calls: dict[str, ModelCall] = field(default_factory=dict)
     ended: set[str] = field(default_factory=set)
     silent: bool = False
     refused: threading.Event = field(default_factory=threading.Event)
@@ -158,11 +166,12 @@ class Core:
             exchange.reply(404, {})
 
     def allow(self, exchange: Exchange) -> None:
-        if exchange.headers["geonosis-run"] in self.ended:
+        call = self.calls.get((exchange.headers["authorization"] or "").removeprefix("Bearer "))
+        if call is None or call["run"] in self.ended:
             self.refused.set()
-            exchange.reply(403, {})
+            exchange.reply(401 if call is None else 403, {})
         else:
-            exchange.reply(200, {})
+            exchange.send(200, {f"geonosis-{name}": str(value) for name, value in call.items()}, b"")
 
     def git(self, exchange: Exchange, path: str, body: bytes) -> None:
         environment = {

@@ -18,7 +18,8 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 };
 
 /**
- * Say whether a run may call a model now. The gateway asks before each call.
+ * Say which model a run may call now. The gateway asks before each call, with the token that
+ * the pod sent.
  */
 export const allowModelCall = <ThrowOnError extends boolean = false>(options: Options<AllowModelCallData, ThrowOnError>): RequestResult<AllowModelCallResponses, AllowModelCallErrors, ThrowOnError> => options.client.post<AllowModelCallResponses, AllowModelCallErrors, ThrowOnError>({ url: '/api/gateway/run', ...options });
 

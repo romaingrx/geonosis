@@ -5,6 +5,7 @@ mod identity;
 mod names;
 mod sandbox;
 mod state;
+mod tokens;
 
 use std::{collections::BTreeMap, error};
 
@@ -16,7 +17,7 @@ use kube::{
     api::{DeleteParams, ListParams, PostParams},
 };
 
-pub use self::{geo::Addresses, sandbox::PodSize};
+pub use self::{geo::Addresses, sandbox::PodSize, tokens::KubernetesTokens};
 use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::state};
 use crate::{
     products::Product,

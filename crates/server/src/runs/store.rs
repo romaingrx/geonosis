@@ -24,6 +24,7 @@ use crate::{
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::timestamp,
+    products::Agent,
 };
 
 const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -31,6 +32,8 @@ const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) struct NewRun<'a> {
     pub(crate) job: &'a Job,
     pub(crate) place: Place,
+    /// None without an agent, or when a person chooses it on their own machine.
+    pub(crate) agent: Option<&'a Agent>,
     pub(crate) expires_at: Moment,
 }
 
@@ -301,8 +304,10 @@ pub(super) async fn insert(
     let id = sqlx::query_scalar!(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
-             repo, base_commit, head_commit, proof_id, core_version, expires_at)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             repo, base_commit, head_commit, proof_id, core_version, expires_at,
+             harness, provider, model_asked, effort)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+            $18, $19)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -320,6 +325,10 @@ pub(super) async fn insert(
         job.proof.map(RunId::uuid),
         CORE_VERSION,
         timestamp(new.expires_at)?,
+        new.agent.map(|agent| agent.harness.as_str()),
+        new.agent.map(|agent| agent.provider.as_str()),
+        new.agent.map(|agent| agent.model.as_str()),
+        new.agent.and_then(|agent| agent.effort.as_deref()),
     )
     .fetch_optional(db)
     .await?;

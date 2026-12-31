@@ -2,7 +2,7 @@
 name = "gateway-tests"
 version = "0.0.0"
 requires-python = ">=3.14"
-dependencies = ["cryptography", "pyjwt", "pytest", "ty"]
+dependencies = ["pytest", "ty"]
 
 [tool.uv]
 # Like in pnpm-workspace.yaml.

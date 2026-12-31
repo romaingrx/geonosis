@@ -4,19 +4,28 @@ use std::{
     io::{self, Write as _},
     path::{Path, PathBuf},
     process::ExitCode,
+    sync::Arc,
 };
 
 use clap::{Parser, Subcommand};
 use kernel::products::ProductName;
+use kube::{
+    Client, Config,
+    config::{KubeConfigOptions, Kubeconfig, KubeconfigError},
+};
 use server::{
-    Listeners,
+    ForPods, Listeners,
     database::{self, OpenError},
+    kubernetes::KubernetesTokens,
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
     saved_maps::{self, SaveError},
 };
 use thiserror::Error;
 use tokio::net::TcpListener;
+
+const PODS_LISTEN: &str = "GEONOSIS_PODS_LISTEN";
+const KUBECONFIG: &str = "GEONOSIS_KUBECONFIG";
 
 #[derive(Parser)]
 #[command(about = "The Geonosis server")]
@@ -75,6 +84,10 @@ enum CommandError {
         #[source]
         cause: io::Error,
     },
+    #[error("GEONOSIS_KUBECONFIG is wrong: {0}")]
+    Kubeconfig(#[from] KubeconfigError),
+    #[error("cannot make calls to the cluster of GEONOSIS_KUBECONFIG: {0}")]
+    Cluster(#[source] kube::Error),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -116,7 +129,7 @@ async fn main() -> ExitCode {
 async fn serve() -> Result<(), CommandError> {
     let listeners = Listeners {
         people: listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?,
-        pods: listen("GEONOSIS_PODS_LISTEN", "127.0.0.1:4001").await?,
+        pods: for_pods().await?,
     };
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
@@ -127,6 +140,24 @@ async fn serve() -> Result<(), CommandError> {
     server::serve(listeners, pool, person)
         .await
         .map_err(CommandError::Serve)
+}
+
+/// None when neither setting is there. One without the other is a mistake.
+async fn for_pods() -> Result<Option<ForPods>, CommandError> {
+    if env::var_os(PODS_LISTEN).is_none() && env::var_os(KUBECONFIG).is_none() {
+        return Ok(None);
+    }
+    let listener = listen(PODS_LISTEN, "10.42.0.1:4001").await?;
+    let kubeconfig = Kubeconfig::read_from(setting(KUBECONFIG, "/etc/geonosis/kubeconfig")?)?;
+    let options = KubeConfigOptions::default();
+    let mut config = Config::from_custom_kubeconfig(kubeconfig, &options).await?;
+    // The tokens of the pods never leave the machine.
+    config.proxy_url = None;
+    let client = Client::try_from(config).map_err(CommandError::Cluster)?;
+    Ok(Some(ForPods {
+        listener,
+        tokens: Arc::new(KubernetesTokens::new(client)),
+    }))
 }
 
 async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener, CommandError> {

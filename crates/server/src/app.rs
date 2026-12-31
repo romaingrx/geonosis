@@ -1,11 +1,17 @@
 //! Puts the routes of every subject together, with their contract.
 
+use std::sync::Arc;
+
 use axum::{Router, middleware};
 use kernel::ids::PersonId;
 use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
-use crate::{gateway, http, issues, saved_maps, state::People};
+use crate::{
+    gateway, http, issues, saved_maps,
+    state::{People, Pods},
+    tokens::Tokens,
+};
 
 const PREFIX: &str = "/api";
 
@@ -22,7 +28,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
 }
 
 /// The same for the pods of runs, and for the gateway that serves them.
-fn pod_subjects() -> Vec<(Router<PgPool>, openapi::OpenApi)> {
+fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
     vec![(gateway::routes(), gateway::Contract::openapi())]
 }
 
@@ -33,8 +39,8 @@ pub fn people_app(pool: PgPool, person: PersonId) -> Router {
 
 /// The API for the pods of runs. What is made for people does not exist here, so a
 /// pod cannot approve anything.
-pub fn pods_app(pool: PgPool) -> Router {
-    nest(pod_subjects()).with_state(pool)
+pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>) -> Router {
+    nest(pod_subjects()).with_state(Pods { pool, tokens })
 }
 
 fn nest<S: Clone + Send + Sync + 'static>(
