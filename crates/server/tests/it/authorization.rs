@@ -263,8 +263,10 @@ async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
 async fn a_live_check_without_an_issue_can_hand_in(pool: PgPool) {
     let work = Work::new(pool.clone()).await;
     let run: Uuid = sqlx::query_scalar(
-        "insert into run (product, job, place, app_id, person_id, core_version, expires_at)
-        select 'poggle', 'live_check', 'pod', app.id, $1, '1', now() + interval '1 hour'
+        "insert into run
+            (product, job, place, app_id, person_id, core_version, image, expires_at)
+        select 'poggle', 'live_check', 'pod', app.id, $1, '1', 'sha256:1',
+            now() + interval '1 hour'
         from app limit 1 returning id",
     )
     .bind(key(work.ada))

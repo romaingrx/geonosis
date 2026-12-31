@@ -241,6 +241,10 @@ create table run (
             else job not in ('land', 'combine')
         end
     ),
+    constraint only_pods_have_an_image check (image is null or place = 'pod'),
+    constraint a_result_from_a_pod_has_its_image check (
+        report is null or place <> 'pod' or image is not null
+    ),
     constraint an_agent_is_whole check (
         num_nonnulls(harness, provider, model_asked) in (0, 3)
         and (effort is null or harness is not null)
