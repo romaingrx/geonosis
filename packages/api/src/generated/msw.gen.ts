@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -241,6 +241,60 @@ export function handleGetMap(response?: HandleGetMapResponse | HttpResponseResol
     }, options);
 }
 
+export type HandleGetAssignmentResponse = {
+    body: GetAssignmentResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/run` operation.
+ */
+export function handleGetAssignment(response?: HandleGetAssignmentResponse | HttpResponseResolver<never, never, GetAssignmentResponses[200] | GetAssignmentErrors[400] | GetAssignmentErrors[401] | GetAssignmentErrors[403] | GetAssignmentErrors[404] | GetAssignmentErrors[409] | GetAssignmentErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/run`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleHandInResponse = {
+    body: HandInResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/run/result` operation.
+ */
+export function handleHandIn(response?: HandleHandInResponse | HttpResponseResolver<never, HandInData['body'], null | HandInErrors[400] | HandInErrors[401] | HandInErrors[403] | HandInErrors[404] | HandInErrors[409] | HandInErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, HandInData['body']>(`${options?.baseUrl ?? '*'}/api/run/result`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `POST /api/gateway/run` operation.
@@ -274,6 +328,14 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/maps/{product}` operation.
      */
     getMap: typeof handleGetMap;
+    /**
+     * Handler for the `GET /api/run` operation.
+     */
+    getAssignment: typeof handleGetAssignment;
+    /**
+     * Handler for the `POST /api/run/result` operation.
+     */
+    handIn: typeof handleHandIn;
 };
 
 export type CreateMswHandlersResult = {
@@ -298,7 +360,9 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getIssueChange: wrap(handleGetIssueChange),
         getIssueHistory: wrap(handleGetIssueHistory),
         listMaps: wrap(handleListMaps),
-        getMap: wrap(handleGetMap)
+        getMap: wrap(handleGetMap),
+        getAssignment: wrap(handleGetAssignment),
+        handIn: wrap(handleHandIn)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -313,11 +377,13 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),
+            invoke(pick.handIn, overrides.handIn),
             invoke(pick.getIssue, overrides.getIssue),
             invoke(pick.getMap, overrides.getMap),
             invoke(pick.listIssues, overrides.listIssues),
             invoke(pick.createIssue, overrides.createIssue),
-            invoke(pick.listMaps, overrides.listMaps)
+            invoke(pick.listMaps, overrides.listMaps),
+            invoke(pick.getAssignment, overrides.getAssignment)
         ];
     };
     return { all, pick };

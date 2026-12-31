@@ -23,7 +23,7 @@ pub(crate) use self::{
     details::details,
     needed::Needed,
     service::{answers, ask, reassign},
-    store::{Words, is_paused, of_issue},
+    store::{Words, is_paused, merge_refusal, of_issue},
 };
 use crate::{
     history::{FromTo, Subject},

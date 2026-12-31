@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use axum::Router;
 use kernel::ids::RunId;
 use server::{
+    products::Products,
     reconciler::OutsideError,
     tokens::{Audience, Tokens},
 };
@@ -15,6 +16,23 @@ use sqlx::PgPool;
 pub(crate) struct Known {
     pub(crate) runs: BTreeMap<&'static str, (RunId, Audience)>,
     pub(crate) is_down: bool,
+}
+
+pub(crate) const OF_CORE: &str = "of-core";
+pub(crate) const OF_THE_GATEWAY: &str = "of-the-gateway";
+
+impl Known {
+    /// Both tokens of the pod of this run.
+    pub(crate) fn of(run: RunId) -> Self {
+        Self {
+            runs: [
+                (OF_CORE, (run, Audience::Core)),
+                (OF_THE_GATEWAY, (run, Audience::Gateway)),
+            ]
+            .into(),
+            is_down: false,
+        }
+    }
 }
 
 #[async_trait]
@@ -30,9 +48,9 @@ impl Tokens for Known {
 
 /// The side for pods, where nobody has a token.
 pub(crate) fn pods_app(pool: PgPool) -> Router {
-    pods_app_with(pool, Known::default())
+    pods_app_with(pool, Known::default(), Products::default())
 }
 
-pub(crate) fn pods_app_with(pool: PgPool, known: Known) -> Router {
-    server::pods_app(pool, Arc::new(known))
+pub(crate) fn pods_app_with(pool: PgPool, known: Known, products: Products) -> Router {
+    server::pods_app(pool, Arc::new(known), products)
 }

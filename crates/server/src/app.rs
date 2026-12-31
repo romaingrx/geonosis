@@ -8,7 +8,9 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    gateway, http, issues, saved_maps,
+    gateway, http, issues,
+    products::Products,
+    runs, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
 };
@@ -29,7 +31,10 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
 
 /// The same for the pods of runs, and for the gateway that serves them.
 fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
-    vec![(gateway::routes(), gateway::Contract::openapi())]
+    vec![
+        (runs::routes(), runs::Contract::openapi()),
+        (gateway::routes(), gateway::Contract::openapi()),
+    ]
 }
 
 /// The API for the web page and for `geo` on a person's own machine.
@@ -39,8 +44,12 @@ pub fn people_app(pool: PgPool, person: PersonId) -> Router {
 
 /// The API for the pods of runs. What is made for people does not exist here, so a
 /// pod cannot approve anything.
-pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>) -> Router {
-    nest(pod_subjects()).with_state(Pods { pool, tokens })
+pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>, products: Products) -> Router {
+    nest(pod_subjects()).with_state(Pods {
+        pool,
+        tokens,
+        products,
+    })
 }
 
 fn nest<S: Clone + Send + Sync + 'static>(

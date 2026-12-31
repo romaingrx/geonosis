@@ -25,6 +25,14 @@ pub struct Unapproved {
     pub owners: BTreeSet<PersonId>,
 }
 
+impl Issue {
+    /// Whether the goal, as it is written now, has every yes that it needs.
+    #[must_use]
+    pub fn has_approved_goal(&self) -> bool {
+        goal(self).is_none()
+    }
+}
+
 pub(super) fn goal(issue: &Issue) -> Option<Gap> {
     let goal = issue.goal.as_ref()?;
     missing(Approval::Goal, &goal.version, &goal.owners, &goal.answers)

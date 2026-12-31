@@ -203,7 +203,8 @@ async fn a_file_that_is_staged_and_not_committed_counts() {
 async fn an_agent_that_says_nothing_keeps_its_work() {
     let world = World::new("silent_agent").await;
     let agent = Script {
-        ending: Ending::Answered(String::new()),
+        // Core cannot save this character.
+        ending: Ending::Answered("\0".to_owned()),
         ..Script::new(COMMIT)
     };
     do_run(&world, &agent).await.unwrap();

@@ -168,11 +168,12 @@ fn hand_in(result: RunResult, summary: String, finished: Finished) -> HandIn {
     }
 }
 
-/// Core takes no empty summary, and the work must not be lost for that.
+/// Core takes no empty summary and no U+0000, and the work must not be lost for that.
 fn said(answer: &str) -> String {
+    let answer = answer.replace('\0', "");
     if answer.is_empty() {
         "The agent ended without a message.".to_owned()
     } else {
-        answer.to_owned()
+        answer
     }
 }

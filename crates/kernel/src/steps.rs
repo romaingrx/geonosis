@@ -10,11 +10,13 @@ use crate::{
 
 mod claim;
 mod decide;
+mod setback;
 mod tend;
 
 pub use self::{
     claim::{NotClaimed, can_be_dropped, claim},
     decide::{FAILURE_LIMIT, RETURN_LIMIT, next_step},
+    setback::Setback,
 };
 
 /// What core sees outside at this moment. When it cannot look, it takes no step.

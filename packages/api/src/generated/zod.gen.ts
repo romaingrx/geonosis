@@ -58,6 +58,8 @@ export const zChangeGoal = z.object({
     why: z.string()
 });
 
+export const zCheckKind = z.enum(['new', 'guard']);
+
 /**
  * The full hash of a git commit.
  */
@@ -165,6 +167,20 @@ export const zErrorBody = z.object({
     code: zErrorCode,
     message: z.string()
 });
+
+export const zFate = z.union([
+    z.object({
+        check: z.string(),
+        kind: z.enum(['caught_by'])
+    }),
+    z.object({
+        kind: z.enum(['accepted']),
+        reason: z.string()
+    }),
+    z.object({
+        kind: z.enum(['missed'])
+    })
+]);
 
 export const zIssueState = z.enum([
     'plan',
@@ -283,6 +299,14 @@ export const zPlace = z.union([
         kind: z.enum(['core'])
     })
 ]);
+
+/**
+ * A mistake that was put into the product on purpose.
+ */
+export const zPlantedMistake = z.object({
+    fate: zFate,
+    name: z.string()
+});
 
 /**
  * The permanent name of a product: small letters, digits and single hyphens.
@@ -558,6 +582,107 @@ export const zPageIssueEvent = z.object({
     next: z.string().nullable()
 });
 
+export const zVerdict = z.enum([
+    'passed',
+    'failed',
+    'broken'
+]);
+
+export const zCheckResult = z.object({
+    name: z.string(),
+    verdict: zVerdict
+});
+
+export const zTriedCheck = z.object({
+    name: z.string(),
+    on_main: zVerdict,
+    on_stub: zVerdict
+});
+
+export const zWork = z.union([
+    z.object({
+        agent: zAgent,
+        kind: z.enum(['prompt']),
+        prompt: z.string()
+    }),
+    z.object({
+        address: z.string(),
+        base: z.array(zRepoCommit),
+        checks: zRepoCommit,
+        kind: z.enum(['check']),
+        seed: z.int()
+    })
+]);
+
+/**
+ * What `geo` gets when it asks for the work of its run.
+ */
+export const zAssignment = z.object({
+    code: z.array(zRepoCommit),
+    expires_at: z.iso.datetime({ offset: true }),
+    job: zJob,
+    run: z.uuid(),
+    work: zWork
+});
+
+export const zWrittenCheck = z.object({
+    kind: zCheckKind,
+    name: z.string(),
+    proves: z.array(zCovered)
+});
+
+export const zRunResult = z.union([
+    z.object({
+        kind: z.enum(['passed'])
+    }),
+    z.object({
+        blocked_by: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
+        covers: z.array(zCovered),
+        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+        kind: z.enum(['planned']),
+        map_change: z.array(zMapDifference),
+        repos: z.array(zRepoName)
+    }),
+    z.object({
+        code: z.array(zRepoCommit),
+        kind: z.enum(['built'])
+    }),
+    z.object({
+        checks: z.array(zWrittenCheck),
+        commit: zCommitHash,
+        kind: z.enum(['checks_written'])
+    }),
+    z.object({
+        checks: z.array(zTriedCheck),
+        kind: z.enum(['tried']),
+        mistakes: z.array(zPlantedMistake)
+    }),
+    z.object({
+        kind: z.enum(['checked']),
+        map: z.array(zMapDifference),
+        results: z.array(zCheckResult)
+    }),
+    z.object({
+        kind: z.enum(['failed'])
+    }),
+    z.object({
+        kind: z.enum(['wrong_check'])
+    }),
+    z.object({
+        kind: z.enum(['refused'])
+    })
+]);
+
+/**
+ * What `geo` sends at the end of a run. Sending it again changes nothing.
+ */
+export const zHandIn = z.object({
+    cost_micro_usd: z.int().nullish(),
+    model_answered: z.string().nullish(),
+    result: zRunResult,
+    summary: z.string()
+});
+
 /**
  * It may call this model
  */
@@ -609,3 +734,12 @@ export const zGetMapPath = z.object({
 });
 
 export const zGetMapResponse = zProductMap;
+
+export const zGetAssignmentResponse = zAssignment;
+
+export const zHandInBody = zHandIn;
+
+/**
+ * It is saved
+ */
+export const zHandInResponse = z.void();

@@ -1,8 +1,14 @@
-//! The time of the kernel, as Postgres stores it.
+//! The time of the kernel, from the clock and as Postgres stores it.
+
+use std::time::{SystemTimeError, UNIX_EPOCH};
 
 use kernel::runs::Moment;
 use sqlx::error::BoxDynError;
 use time::OffsetDateTime;
+
+pub(crate) fn now() -> Result<Moment, SystemTimeError> {
+    Ok(Moment(UNIX_EPOCH.elapsed()?.as_secs()))
+}
 
 pub(crate) fn moment(time: OffsetDateTime) -> Result<Moment, BoxDynError> {
     Ok(Moment(u64::try_from(time.unix_timestamp())?))

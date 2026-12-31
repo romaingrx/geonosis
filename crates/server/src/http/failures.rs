@@ -1,4 +1,4 @@
-use std::error::Error;
+use std::{error::Error, time::SystemTimeError};
 
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
@@ -92,6 +92,12 @@ impl From<QueryRejection> for Failure {
 impl From<InvalidProductName> for Failure {
     fn from(error: InvalidProductName) -> Self {
         Self::new(ErrorCode::InvalidProduct, &error)
+    }
+}
+
+impl From<SystemTimeError> for Failure {
+    fn from(error: SystemTimeError) -> Self {
+        Self::new(ErrorCode::Internal, &error)
     }
 }
 

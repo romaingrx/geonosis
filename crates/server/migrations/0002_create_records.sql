@@ -241,6 +241,10 @@ create table run (
             else job not in ('land', 'combine')
         end
     ),
+    constraint an_agent_is_whole check (
+        num_nonnulls(harness, provider, model_asked) in (0, 3)
+        and (effort is null or harness is not null)
+    ),
     constraint started_with_a_time check (status <> 'started' or started_at is not null),
     constraint ended_with_an_outcome check (
         num_nonnulls(outcome, ended_at) = case status when 'ended' then 2 else 0 end

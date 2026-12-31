@@ -15,6 +15,7 @@ use tokio::{
 use crate::{
     app::{people_app, pods_app},
     http::REQUEST_LIMIT,
+    products::Products,
     tokens::Tokens,
 };
 
@@ -30,6 +31,7 @@ pub struct Listeners {
 pub struct ForPods {
     pub listener: TcpListener,
     pub tokens: Arc<dyn Tokens>,
+    pub products: Products,
 }
 
 /// Answers requests until the program gets a signal to stop. Open requests end first.
@@ -43,8 +45,12 @@ pub async fn serve(listeners: Listeners, pool: PgPool, person: PersonId) -> io::
     let stop_pods = stop_signal()?;
     let pods = async {
         match listeners.pods {
-            Some(ForPods { listener, tokens }) => {
-                axum::serve(listener, pods_app(pool, tokens))
+            Some(ForPods {
+                listener,
+                tokens,
+                products,
+            }) => {
+                axum::serve(listener, pods_app(pool, tokens, products))
                     .with_graceful_shutdown(stop_pods)
                     .await
             }
