@@ -5,7 +5,7 @@ use kernel::{
     products::ProductName,
     runs::{Moment, Outcome, Place},
 };
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
 use super::{
     RunFact,
@@ -54,6 +54,14 @@ pub(crate) async fn start(
 ) -> sqlx::Result<Entry> {
     changed(store::start(db, run).await?)?;
     Entry::new(product, run, &RunFact::Started)
+}
+
+/// Leaves no history, because nobody chose these images here.
+pub(crate) async fn save_images(
+    pool: &PgPool,
+    images: impl Iterator<Item = (RunId, String)>,
+) -> sqlx::Result<()> {
+    store::save_images(pool, images).await
 }
 
 pub(crate) async fn end(

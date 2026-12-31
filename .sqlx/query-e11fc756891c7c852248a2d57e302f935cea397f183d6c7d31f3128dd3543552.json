@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update run set image = seen.image\n        from unnest($1::uuid[], $2::text[]) as seen (id, image)\n        where run.id = seen.id and run.image is null and run.status <> 'ended'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e11fc756891c7c852248a2d57e302f935cea397f183d6c7d31f3128dd3543552"
+}

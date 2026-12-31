@@ -218,11 +218,14 @@ impl Work {
             }
             Step::Ask(_) => self.say_yes().await,
             Step::Wait => self.finish_outside().await,
-            Step::MarkStarted(_)
-            | Step::End(..)
-            | Step::GiveTo(_)
-            | Step::Advance(_)
-            | Step::Back { .. } => {}
+            Step::MarkStarted(run) => {
+                sqlx::query("update run set image = 'sha256:1' where id = $1 and place = 'pod'")
+                    .bind(Uuid::from_u128(run.get()))
+                    .execute(&self.pool)
+                    .await
+                    .unwrap();
+            }
+            Step::End(..) | Step::GiveTo(_) | Step::Advance(_) | Step::Back { .. } => {}
         }
     }
 
