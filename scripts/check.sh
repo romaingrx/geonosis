@@ -34,7 +34,7 @@ step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --document
 step env RUSTDOCFLAGS=--deny=warnings cargo doc --workspace --no-deps --bins --document-private-items --all-features --locked --quiet
 # nextest does not run the examples in doc comments.
 step cargo test --doc --workspace --all-features --locked --quiet
-step infra/machine/gateway/test.sh
+step scripts/with-geo.sh infra/machine/gateway/test.sh
 step pnpm run check
 step scripts/check-licenses.sh
 step pnpm audit

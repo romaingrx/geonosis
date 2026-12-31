@@ -11,7 +11,8 @@ pub struct Product {
     pub repos: Vec<Repo>,
     /// Private. It holds the hidden checks until an issue is closed.
     pub checks_repo: Repo,
-    /// The image of its pods. It is on the machine already, and runs as user 1000.
+    /// The image of its pods. It is on the machine already, and runs as user 1000. It holds
+    /// `geo`, which starts in the pods that hand in.
     pub image: String,
     /// Where the product runs after a merge. None when it runs nowhere, and then nothing
     /// needs a live check.

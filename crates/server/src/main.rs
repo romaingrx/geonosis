@@ -13,7 +13,6 @@ use server::{
     database::{self, OpenError},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
-    run_tokens::{InvalidKey, Signer},
     saved_maps::{self, SaveError},
 };
 use thiserror::Error;
@@ -32,8 +31,6 @@ enum Command {
     Serve,
     /// Print the `OpenAPI` document of the API
     Openapi,
-    /// Print the public key that the gateway checks the tokens of runs with
-    RunKeys,
     /// Keep the map of a product and its code the same
     #[command(subcommand)]
     Map(MapCommand),
@@ -84,10 +81,6 @@ enum CommandError {
     Openapi(#[from] serde_json::Error),
     #[error("cannot write JSON: {0}")]
     Json(#[source] serde_json::Error),
-    #[error("cannot read the file of GEONOSIS_RUN_KEY: {0}")]
-    RunKeyFile(io::Error),
-    #[error(transparent)]
-    RunKey(#[from] InvalidKey),
     #[error("cannot print: {0}")]
     Print(io::Error),
     #[error(transparent)]
@@ -110,7 +103,6 @@ async fn main() -> ExitCode {
         Command::Serve => serve().await,
         Command::Openapi => print_openapi(),
         Command::Map(command) => map(command).await,
-        Command::RunKeys => print_run_keys(),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -189,13 +181,6 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
 
 fn print_openapi() -> Result<(), CommandError> {
     writeln!(io::stdout(), "{}", server::openapi()?).map_err(CommandError::Print)
-}
-
-fn print_run_keys() -> Result<(), CommandError> {
-    let path = setting("GEONOSIS_RUN_KEY", "/etc/geonosis/runs.pem")?;
-    let pem = fs::read_to_string(path).map_err(CommandError::RunKeyFile)?;
-    let signer = Signer::from_pem(&pem)?;
-    writeln!(io::stdout(), "{}", signer.public_keys()).map_err(CommandError::Print)
 }
 
 fn setting(name: &'static str, example: &'static str) -> Result<String, CommandError> {

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stands in for geo in the tests. It shows what its pod gives it, then works until it is stopped.
+echo "geo $*"
+env | grep -E '^(GEONOSIS|HOME)' | sort
+for folder in "$PWD" "$HOME"; do
+  echo "$folder holds $(find "$folder" -mindepth 1 | wc -l) files"
+  touch "$folder/new" && echo "$folder is writable"
+done
+for file in "$GEONOSIS_TOKEN_FILE" "$GEONOSIS_GATEWAY_TOKEN_FILE"; do
+  echo "$file: $(cat "$file" 2>/dev/null)"
+  (echo >"$file") 2>/dev/null && echo "$file is writable"
+done
+# Another pod tries to reach this one.
+listen &
+until nc "$(hostname -i)" 4001 </dev/null; do sleep 0.1; done
+echo ready
+wait
