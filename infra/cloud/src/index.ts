@@ -1,7 +1,7 @@
 import { createAlert } from "./alert.ts";
 import { createBackup } from "./backup.ts";
 import { readSettings } from "./config.ts";
-import { createGithubRules } from "./github.ts";
+import { configureGithub } from "./github.ts";
 import { createMachine } from "./machine.ts";
 import { createNetwork } from "./network.ts";
 
@@ -14,7 +14,7 @@ const machine = createMachine(settings.machine, {
 });
 const backup = createBackup(settings.backup, machine.roleName);
 const alert = createAlert(settings.alert, machine.roleName);
-createGithubRules(settings.github);
+configureGithub(settings.github);
 
 export const instanceId = machine.instanceId;
 export const dataVolumeId = machine.dataVolumeId;
