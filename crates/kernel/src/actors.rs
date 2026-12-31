@@ -38,7 +38,6 @@ impl Caller {
         }
     }
 
-    /// The run that asks for itself.
     #[must_use]
     pub const fn run(self) -> Option<RunId> {
         match self {
