@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from runs import token
 from standins import Core, Provider
 
 REPO = "ada/poggle"
@@ -147,10 +146,11 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
 
 def test_goes_on_with_a_new_token(pod: Pod, provider: Provider, core: Core) -> None:
     provider.asks = [EMPTY_COMMIT]
-    core.ended.add("run-1")
+    call = core.calls.pop(pod.gateway_token.read_text())
     geo = pod.start()
     assert core.refused.wait(30)
-    pod.gateway_token.write_text(token(sub="run-2"))
+    core.calls["fake-new-token"] = call
+    pod.gateway_token.write_text("fake-new-token")
     end(geo)
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
 

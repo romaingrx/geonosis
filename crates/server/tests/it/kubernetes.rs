@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, env, net::SocketAddr, time::Duration};
 
 use k8s_openapi::api::{
-    authentication::v1::{TokenRequest, TokenRequestSpec, TokenReview, TokenReviewSpec},
+    authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
     core::v1::{Node, Pod, ServiceAccount},
 };
 use kernel::{
@@ -16,14 +16,15 @@ use kube::{
 };
 use serde_json::{Value, json};
 use server::{
-    kubernetes::{Addresses, KubernetesPods, PodSize},
+    kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
     products::Product,
     reconciler::{PodState, Pods as _},
+    tokens::{Audience, Tokens as _},
 };
 use tokio::{join, time::sleep};
 use uuid::Uuid;
 
-use crate::work::{commit, repo};
+use crate::work::{agents, commit, repo};
 
 const NAMESPACE: &str = "runs";
 const SIZE: PodSize = PodSize {
@@ -58,6 +59,7 @@ fn product(image: &str) -> Product {
         repos: vec![repo()],
         checks_repo: repo(),
         image: format!("geonosis.test/{image}"),
+        agents: agents(),
         live_address: None,
     }
 }
@@ -109,6 +111,32 @@ impl Cluster {
             core,
             admin,
         }
+    }
+
+    fn tokens(&self) -> KubernetesTokens {
+        KubernetesTokens::new(self.core.clone())
+    }
+
+    /// A token for core from this account, which names the pod.
+    async fn token(&self, account: &str, pod: Option<&Pod>) -> String {
+        let request = TokenRequest {
+            spec: Some(TokenRequestSpec {
+                audiences: Some(vec!["core".to_owned()]),
+                bound_object_ref: pod.map(|pod| BoundObjectReference {
+                    api_version: Some("v1".to_owned()),
+                    kind: Some("Pod".to_owned()),
+                    name: pod.metadata.name.clone(),
+                    uid: pod.metadata.uid.clone(),
+                }),
+                ..TokenRequestSpec::default()
+            }),
+            ..TokenRequest::default()
+        };
+        let accounts: Api<ServiceAccount> = Api::namespaced(self.admin.clone(), NAMESPACE);
+        let answer = accounts
+            .create_token_request(account, &PostParams::default(), &request)
+            .await;
+        answer.unwrap().status.unwrap().token.unwrap()
     }
 
     fn all(&self) -> Api<Pod> {
@@ -462,31 +490,6 @@ fn add(object: &mut Value, mut more: Value) {
     object.as_object_mut().unwrap().append(more);
 }
 
-/// The pod and the audiences that Kubernetes confirms for a token.
-async fn proven(cluster: &Cluster, token: &str) -> (String, Vec<String>) {
-    let review = TokenReview {
-        spec: TokenReviewSpec {
-            token: token.to_owned(),
-            audiences: Some(["core", "gateway"].map(str::to_owned).to_vec()),
-        },
-        ..TokenReview::default()
-    };
-    let reviews: Api<TokenReview> = Api::all(cluster.admin.clone());
-    let answer = reviews.create(&PostParams::default(), &review).await;
-    let status = answer.unwrap().status.unwrap();
-    assert_eq!(status.error, None);
-    let user = status.user.unwrap();
-    assert_eq!(
-        user.username.as_deref(),
-        Some("system:serviceaccount:runs:run")
-    );
-    let mut about = user.extra.unwrap();
-    let mut pod = about
-        .remove("authentication.kubernetes.io/pod-name")
-        .unwrap();
-    (pod.remove(0), status.audiences.unwrap())
-}
-
 #[tokio::test]
 async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
     let cluster = Cluster::connect().await;
@@ -514,14 +517,65 @@ async fn geo_starts_with_its_settings_and_tokens_in_an_empty_folder() {
         );
         assert_eq!(shown, expected);
 
-        let proof = |audience: &str| (name(&run, pod), vec![audience.to_owned()]);
-        assert_eq!(proven(&cluster, core).await, proof("core"));
+        let tokens = cluster.tokens();
+        let whose = async |held, audience| tokens.run(held, audience).await.unwrap();
+        assert_eq!(whose(core, Audience::Core).await, Some(run.id));
+        assert_eq!(whose(core, Audience::Gateway).await, None);
         if run.job.facts().role.is_some() {
-            assert_eq!(proven(&cluster, gateway).await, proof("gateway"));
+            assert_eq!(whose(gateway, Audience::Gateway).await, Some(run.id));
+            assert_eq!(whose(gateway, Audience::Core).await, None);
         } else {
             assert_eq!(gateway, "");
         }
     }
+}
+
+#[tokio::test]
+async fn only_a_pod_of_a_run_proves_who_it_is() {
+    let cluster = Cluster::connect().await;
+    let run = run(Job::Plan);
+    cluster.pods.start(&product("poggle"), &run).await.unwrap();
+    let pod = cluster.all().get(&name(&run, "work")).await.unwrap();
+    let mut stranger: Pod = serde_json::from_value(json!({
+        "metadata": {
+            "name": name(&run, "product"),
+            "annotations": {"geonosis/pods-of-run": "1"},
+        },
+        "spec": spec_of("product", &[]),
+    }))
+    .unwrap();
+    stranger.spec.as_mut().unwrap().service_account_name = Some("core".to_owned());
+    let stranger = cluster
+        .all()
+        .create(&PostParams::default(), &stranger)
+        .await;
+
+    let good = cluster.token("run", Some(&pod)).await;
+    let tokens = cluster.tokens();
+    let whose = async |token: &str| tokens.run(token, Audience::Core).await.unwrap();
+    assert_eq!(whose(&good).await, Some(run.id));
+    let (start, _) = good.rsplit_once('.').unwrap();
+    for wrong in [
+        cluster.token("run", None).await,
+        cluster.token("core", Some(&stranger.unwrap())).await,
+        format!("{start}.c2lnbmF0dXJl"),
+        "nonsense".to_owned(),
+    ] {
+        assert_eq!(whose(&wrong).await, None);
+    }
+
+    cluster.pods.remove(run.id).await.unwrap();
+    // Kubernetes remembers a good answer for some seconds.
+    while whose(&good).await.is_some() {
+        sleep(Duration::from_millis(200)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_cluster_that_does_not_answer_says_nothing_about_a_token() {
+    let nobody = Config::new("http://127.0.0.1:9".parse().unwrap());
+    let tokens = KubernetesTokens::new(Client::try_from(nobody).unwrap());
+    tokens.run("any", Audience::Core).await.unwrap_err();
 }
 
 /// Kubernetes replaces a token in the same way as this note, but only after minutes.

@@ -26,6 +26,8 @@ pub enum ErrorCode {
     DecisionNotFound,
     RunNotFound,
     MapNotFound,
+    /// The token does not say who asks, or not any more.
+    UnknownToken,
     /// The caller may not do this. Only a person on the web page can approve.
     NotAllowed,
     /// It changed after the caller read it.

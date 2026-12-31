@@ -30,7 +30,7 @@ use server::{
     decisions::{Choice, Decisions, NewAnswer},
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
-    products::Product,
+    products::{Agent, Agents, Product},
     runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
@@ -112,6 +112,21 @@ pub(crate) fn reason(text: &str) -> Reason {
     Reason::parse(text).unwrap()
 }
 
+pub(crate) fn agents() -> Agents {
+    let agent = |model: &str| Agent {
+        harness: "claude-code".to_owned(),
+        provider: "anthropic".to_owned(),
+        model: model.to_owned(),
+        effort: None,
+    };
+    Agents {
+        planner: agent("claude-planner"),
+        checker: agent("claude-checker"),
+        builder: agent("claude-builder"),
+        reviewer: agent("claude-reviewer"),
+    }
+}
+
 /// A service for this caller, without a request.
 pub(crate) fn service<T: From<Context>>(pool: &PgPool, caller: Caller) -> T {
     Context::new(pool.clone(), caller).into()
@@ -132,6 +147,7 @@ impl Work {
                 repos: vec![repo()],
                 checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
                 image: "poggle".to_owned(),
+                agents: agents(),
                 live_address: Some("http://localhost".to_owned()),
             },
             pool,
