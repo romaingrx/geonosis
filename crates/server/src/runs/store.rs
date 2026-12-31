@@ -20,7 +20,7 @@ use super::{
     results::{HandedIn, Written, plan},
 };
 use crate::{
-    columns::{CommitColumn, RepoColumn},
+    columns::{CommitColumn, ProductColumn, RepoColumn},
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::timestamp,
@@ -55,6 +55,7 @@ pub(crate) struct Locked {
     pub(crate) issue: Option<IssueId>,
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
+    pub(super) agent: Option<Agent>,
 }
 
 /// What is saved about a run for people.
@@ -86,6 +87,26 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     .await?
     .map(Run::try_from)
     .transpose()
+}
+
+pub(super) async fn product(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<ProductName>> {
+    let product = sqlx::query_scalar!(
+        r#"select product as "product: ProductColumn" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(product.map(ProductName::from))
+}
+
+/// What the run said about its work. None when nothing was handed in.
+pub(super) async fn summary(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar!("select summary from run where id = $1", run.uuid())
+        .fetch_one(db)
+        .await
 }
 
 /// From old to new.
@@ -192,7 +213,8 @@ pub(crate) async fn lock(
     .fetch_optional(&mut *db)
     .await?;
     let row = sqlx::query!(
-        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary
+        r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary,
+            harness, provider, model_asked, effort
         from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
         product.as_str(),
@@ -207,6 +229,15 @@ pub(crate) async fn lock(
         issue: row.issue.map(IssueId::from),
         report: row.report.map(|report| report.0),
         summary: row.summary,
+        agent: match (row.harness, row.provider, row.model_asked) {
+            (Some(harness), Some(provider), Some(model)) => Some(Agent {
+                harness,
+                provider,
+                model,
+                effort: row.effort,
+            }),
+            _ => None,
+        },
     }))
 }
 
