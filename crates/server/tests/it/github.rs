@@ -10,8 +10,7 @@ use std::{collections::BTreeMap, sync::LazyLock};
 
 use kernel::{
     commits::CommitHash,
-    ids::{PersonId, RunId},
-    products::ProductName,
+    ids::RunId,
     repos::{Change, Combination, Commits, Repo},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::Seen,
@@ -19,7 +18,6 @@ use kernel::{
 use serde_json::json;
 use server::{
     github::{GitHub, GitHubError, Refusal},
-    products::Product,
     reconciler::{CodeHost as _, OutsideError},
 };
 use tokio::join;
@@ -48,7 +46,6 @@ fn checks() -> Repo {
 struct GitHubTrial {
     host: GitHost,
     github: GitHub,
-    product: Product,
 }
 
 type Files<'a> = &'a [(&'a str, &'a [u8])];
@@ -91,24 +88,12 @@ impl GitHubTrial {
         let github = GitHub::connect(&host.address, 42, &KEY, repos.into())
             .await
             .unwrap();
-        let product = Product {
-            name: ProductName::parse("poggle").unwrap(),
-            owner: PersonId::new(1),
-            repos: vec![repo(), site()],
-            checks_repo: checks(),
-            live_address: None,
-            image: "poggle".to_owned(),
-        };
-        Self {
-            host,
-            github,
-            product,
-        }
+        Self { host, github }
     }
 
     /// Core at work: it sends the run until it can be seen.
     async fn combine(&self, id: RunId, combination: &Combination, base: &Commits) -> Outcome {
-        let edits = combination.edits(&self.product.repos, &self.product.checks_repo, base);
+        let edits = combination.edits(&[repo(), site()], &checks(), base);
         let job = Job::Combine {
             intent: Intent::Change,
             base: base.clone(),

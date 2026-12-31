@@ -1,10 +1,10 @@
-use std::{convert::Infallible, future};
+use std::{convert::Infallible, future, sync::Arc};
 
 use axum::{extract::FromRequestParts, http::request::Parts};
 use kernel::{actors::Caller, ids::PersonId};
 use sqlx::PgPool;
 
-use crate::context::Context;
+use crate::{context::Context, tokens::Tokens};
 
 /// What the listener for people keeps as long as it runs.
 #[derive(Clone, Debug)]
@@ -12,6 +12,13 @@ pub(crate) struct People {
     pub(crate) pool: PgPool,
     /// Until there is a sign-in, everyone who reaches this listener is this person.
     pub(crate) person: PersonId,
+}
+
+/// What the listener for the pods of runs keeps as long as it runs.
+#[derive(Clone, Debug)]
+pub(crate) struct Pods {
+    pub(crate) pool: PgPool,
+    pub(crate) tokens: Arc<dyn Tokens>,
 }
 
 /// A service for this request, as in `Depends(issues): Depends<Issues>`. A listener with

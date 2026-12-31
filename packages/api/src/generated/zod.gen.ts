@@ -148,6 +148,7 @@ export const zErrorCode = z.enum([
     'decision_not_found',
     'run_not_found',
     'map_not_found',
+    'unknown_token',
     'not_allowed',
     'outdated',
     'already_claimed',
@@ -557,12 +558,8 @@ export const zPageIssueEvent = z.object({
     next: z.string().nullable()
 });
 
-export const zAllowModelCallHeaders = z.object({
-    'geonosis-run': z.uuid()
-});
-
 /**
- * It may
+ * It may call this model
  */
 export const zAllowModelCallResponse = z.void();
 

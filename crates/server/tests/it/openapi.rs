@@ -6,6 +6,7 @@ use sqlx::PgPool;
 use crate::{
     client::{ada, send},
     contract::contract,
+    tokens::pods_app,
 };
 
 #[test]
@@ -71,7 +72,7 @@ async fn the_server_has_every_endpoint_of_the_contract(pool: PgPool) {
     for (path, method) in endpoints(&contract()) {
         let sides = [
             server::people_app(pool.clone(), ada(&pool).await),
-            server::pods_app(pool.clone()),
+            pods_app(pool.clone()),
         ];
         let mut is_served = false;
         for app in sides {

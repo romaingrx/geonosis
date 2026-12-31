@@ -228,6 +228,7 @@ export const ErrorCode = {
     DECISION_NOT_FOUND: 'decision_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
+    UNKNOWN_TOKEN: 'unknown_token',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
     ALREADY_CLAIMED: 'already_claimed',
@@ -655,12 +656,6 @@ export type Topic = typeof Topic[keyof typeof Topic];
 
 export type AllowModelCallData = {
     body?: never;
-    headers: {
-        /**
-         * The run in the token
-         */
-        'geonosis-run': string;
-    };
     path?: never;
     query?: never;
     url: '/api/gateway/run';
@@ -671,6 +666,7 @@ export type AllowModelCallErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    401: ErrorBody;
     403: ErrorBody;
     /**
      * The server failed.
@@ -682,7 +678,7 @@ export type AllowModelCallError = AllowModelCallErrors[keyof AllowModelCallError
 
 export type AllowModelCallResponses = {
     /**
-     * It may
+     * It may call this model
      */
     204: void;
 };

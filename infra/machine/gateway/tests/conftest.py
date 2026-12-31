@@ -4,8 +4,8 @@ from collections.abc import Callable, Iterator
 import pytest
 
 from client import call
-from runs import FIRST_KEY, PROVIDER_KEY, token, write_for_the_gateway
-from standins import Core, Provider, Server
+from keys import FIRST_KEY, write_for_the_gateway
+from standins import Core, ModelCall, Provider, Server
 
 type ChangeKey = Callable[[str, dict[str, str]], None]
 
@@ -45,8 +45,11 @@ def core(core_server: Server) -> Core:
 
 
 @pytest.fixture
-def run() -> str:
-    return token()
+def run(core: Core) -> str:
+    """The token of a run at work."""
+    token = "fake-token"
+    core.calls[token] = ModelCall(run="run-1", provider="anthropic", model="claude-asked")
+    return token
 
 
 @pytest.fixture
@@ -54,7 +57,7 @@ def change_key(provider: Provider, run: str) -> Iterator[ChangeKey]:
     """Change the key of the provider, and wait until a call goes out with the expected header."""
 
     def change(key: str, expected: dict[str, str]) -> None:
-        write_for_the_gateway(PROVIDER_KEY, key)
+        write_for_the_gateway(key)
         for _ in range(100):
             call(run)
             sent = provider.received[-1].headers
