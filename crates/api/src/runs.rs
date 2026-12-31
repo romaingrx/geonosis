@@ -76,7 +76,6 @@ pub enum Job {
     Plan,
     WriteChecks,
     TryChecks,
-    TryAccess,
     Build,
     Check,
     Judge,

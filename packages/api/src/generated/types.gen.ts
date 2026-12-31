@@ -484,7 +484,6 @@ export const Job = {
     PLAN: 'plan',
     WRITE_CHECKS: 'write_checks',
     TRY_CHECKS: 'try_checks',
-    TRY_ACCESS: 'try_access',
     BUILD: 'build',
     CHECK: 'check',
     JUDGE: 'judge',

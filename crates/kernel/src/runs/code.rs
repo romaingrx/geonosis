@@ -13,7 +13,6 @@ impl Run {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Check { .. }
             | Job::Judge { .. }
             | Job::Review { .. }
@@ -31,7 +30,6 @@ impl Run {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Check { .. }
             | Job::Judge { .. }
             | Job::Review { .. }

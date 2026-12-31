@@ -143,7 +143,6 @@ impl Run {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Check { .. }
             | Job::Judge { .. }
             | Job::Review { .. }
@@ -236,7 +235,6 @@ pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) 
         | Job::Plan
         | Job::WriteChecks { .. }
         | Job::TryChecks { .. }
-        | Job::TryAccess
         | Job::Build { .. }
         | Job::Check { .. }
         | Job::Judge { .. }

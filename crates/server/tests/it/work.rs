@@ -405,8 +405,7 @@ impl Work {
                 }],
                 map: Vec::new(),
             },
-            Job::TryAccess
-            | Job::Judge { .. }
+            Job::Judge { .. }
             | Job::Review { .. }
             | Job::Combine { .. }
             | Job::Land(_)

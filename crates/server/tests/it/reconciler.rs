@@ -77,6 +77,16 @@ async fn an_issue_goes_from_one_line_to_closed_by_itself(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_build_that_always_breaks_needs_a_person(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let outside = Outside::new(Trouble::BuildsBreak);
+    let is_asked = "select count(*) from decision where subject = 'question'";
+    work_until(&mut work, &outside, PACE, is_asked).await;
+    let lost = "select count(*) from run where job = 'build' and cause = 'lost'";
+    assert_eq!(work.number(lost).await, 3);
+}
+
+#[sqlx::test]
 async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     const BUILT: &str = "select count(*) from run where job = 'build' and outcome = 'passed'";
     let mut work = Work::new(pool).await;

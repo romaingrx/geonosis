@@ -44,7 +44,6 @@ pub(crate) const fn run_job(job: &Job) -> runs_wire::Job {
         Job::Plan => runs_wire::Job::Plan,
         Job::WriteChecks { .. } => runs_wire::Job::WriteChecks,
         Job::TryChecks { .. } => runs_wire::Job::TryChecks,
-        Job::TryAccess => runs_wire::Job::TryAccess,
         Job::Build { .. } => runs_wire::Job::Build,
         Job::Check { .. } => runs_wire::Job::Check,
         Job::Judge { .. } => runs_wire::Job::Judge,

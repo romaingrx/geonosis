@@ -74,7 +74,6 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
             | Job::Judge { .. }

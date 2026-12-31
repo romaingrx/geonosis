@@ -282,7 +282,6 @@ impl Factory {
         Outcome::Passed(match job {
             Job::Plan
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => Output::Nothing,

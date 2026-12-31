@@ -45,7 +45,7 @@ macro_rules! column {
     };
 }
 
-column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, TryAccess, Build, Check, Judge,
+column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check, Judge,
     Review, Combine, Land, LiveCheck);
 column!(PurposeColumn, "purpose", Purpose: Change, Revert, Publish);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
@@ -154,9 +154,7 @@ struct Found {
 impl<'a> JobColumns<'a> {
     pub(super) fn new(job: &'a Job) -> sqlx::Result<Self> {
         let input = match job {
-            Job::Plan | Job::TryAccess | Job::Land(_) | Job::LiveCheck => {
-                Ok(Value::Object(Map::new()))
-            }
+            Job::Plan | Job::Land(_) | Job::LiveCheck => Ok(Value::Object(Map::new())),
             Job::WriteChecks { covers, interface } => json(Wanted {
                 covers: wire::covers(covers),
                 interface: interface.as_ref().map(text),
@@ -191,7 +189,6 @@ impl<'a> JobColumns<'a> {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
             | Job::Judge { .. }
@@ -303,7 +300,6 @@ impl Row {
             JobColumn::TryChecks => Job::TryChecks {
                 checks: CommitHash::parse(&read::<Tried>(&self.input)?.checks)?,
             },
-            JobColumn::TryAccess => Job::TryAccess,
             JobColumn::Build => Job::Build {
                 base: commits(&read::<Based>(&self.input)?.base)?,
             },
@@ -373,7 +369,6 @@ fn outcome(
         OutcomeColumn::Passed => Outcome::Passed(match job {
             JobColumn::Plan
             | JobColumn::TryChecks
-            | JobColumn::TryAccess
             | JobColumn::Judge
             | JobColumn::Review
             | JobColumn::LiveCheck => Output::Nothing,

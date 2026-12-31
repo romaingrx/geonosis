@@ -73,6 +73,15 @@ fn an_issue_goes_from_plan_to_closed() {
 }
 
 #[test]
+fn nothing_else_runs_before_a_build() {
+    let factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Plan);
+    assert!(matches!(
+        factory.launched[..],
+        [Job::Plan, Job::WriteChecks { .. }, Job::TryChecks { .. }]
+    ));
+}
+
+#[test]
 fn nothing_starts_twice_when_core_stops_after_any_step() {
     let mut factory = Factory::new(&["poggle"]);
     for _ in 0..500_u16 {
@@ -456,7 +465,6 @@ fn on_hold_only_live_checks_and_reverts_start() {
             covers: BTreeSet::from([criterion("sums", 1)]),
         },
         Job::TryChecks { checks: commit(3) },
-        Job::TryAccess,
         Job::Build {
             base: change.base.clone(),
         },
