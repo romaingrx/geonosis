@@ -80,6 +80,126 @@
         }
       }
     },
+    "/api/goals": {
+      "post": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Save a new goal. The caller owns it, and is asked to approve it later.",
+        "operationId": "create_goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/goals/{number}": {
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Get one goal by its number, with its newest words.",
+        "operationId": "get_goal",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues": {
       "get": {
         "tags": [
@@ -179,6 +299,15 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1135,6 +1264,38 @@
         ],
         "description": "One thing that an issue makes true."
       },
+      "Criterion": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "text",
+          "check"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "description": "How to see that it is true.",
+            "minLength": 1
+          },
+          "id": {
+            "type": "string",
+            "description": "Permanent.",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rises only when the meaning changes. Then its proof does not count any more.\nA new criterion, or a new meaning, takes the edit that the caller read plus one, and\n1 in a new goal. So a revision never comes back.",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "Decision": {
         "type": "object",
         "description": "A question for one person, or something that an agent decided alone.",
@@ -1467,6 +1628,76 @@
           }
         ]
       },
+      "Goal": {
+        "type": "object",
+        "required": [
+          "number",
+          "product",
+          "owner",
+          "edit",
+          "text"
+        ],
+        "properties": {
+          "edit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Counts the edits, also the small ones. What a person approves is [`version`].",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Identifies the goal. It never changes.",
+            "minimum": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The login of the person who approves it."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "text": {
+            "$ref": "#/components/schemas/GoalText"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalText": {
+        "type": "object",
+        "required": [
+          "outcome",
+          "why",
+          "horizon",
+          "interface",
+          "criteria"
+        ],
+        "properties": {
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "minItems": 1
+          },
+          "horizon": {
+            "$ref": "#/components/schemas/Horizon"
+          },
+          "interface": {
+            "type": "string",
+            "description": "What others can call or see. The hidden checks are written from it alone."
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "HandIn": {
         "type": "object",
         "description": "What `geo` sends at the end of a run. Sending it again changes nothing.",
@@ -1497,6 +1728,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "Horizon": {
+        "type": "string",
+        "description": "The place on the roadmap.",
+        "enum": [
+          "now",
+          "next",
+          "later"
+        ]
       },
       "Issue": {
         "type": "object",
@@ -1960,7 +2200,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The number of its goal. None for work that restores a promise."
+            "description": "The number of its goal. It stays the same when the issue has one already. None for\nwork that restores a promise."
           },
           "map_change": {
             "type": "array",
@@ -2322,6 +2562,22 @@
         },
         "additionalProperties": false
       },
+      "NewGoal": {
+        "type": "object",
+        "required": [
+          "product",
+          "text"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "text": {
+            "$ref": "#/components/schemas/GoalText"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewIssue": {
         "type": "object",
         "required": [
@@ -2329,6 +2585,15 @@
           "title"
         ],
         "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal, which no plan can change. None leaves it to the plan.",
+            "minimum": 1
+          },
           "product": {
             "$ref": "#/components/schemas/ProductName"
           },
@@ -2709,7 +2974,7 @@
                   "null"
                 ],
                 "format": "int32",
-                "description": "The number of its goal. None for work that restores a promise."
+                "description": "The number of its goal. It stays the same when the issue has one already. None for\nwork that restores a promise."
               },
               "kind": {
                 "type": "string",

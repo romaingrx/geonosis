@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with created as (\n            insert into issue (product, title, state, owner_id) values ($1, $2, 'plan', $3)\n            returning id, number, product, title, state, owner_id\n        )\n        select created.id as \"id: KeyColumn\", number as \"number: IssueNumber\",\n            product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            null::integer as \"goal: GoalNumber\"\n        from created join person on person.id = owner_id",
+  "query": "with created as (\n            insert into issue (product, title, state, owner_id, goal_id)\n            values ($1, $2, 'plan', $3, $4)\n            returning id, number, product, title, state, owner_id, goal_id\n        )\n        select created.id as \"id: KeyColumn\", created.number as \"number: IssueNumber\",\n            created.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from created\n        join person on person.id = created.owner_id\n        left join goal on goal.id = goal_id",
   "describe": {
     "columns": [
       {
@@ -84,15 +84,21 @@
       },
       {
         "ordinal": 6,
-        "name": "goal: GoalNumber",
+        "name": "goal?: GoalNumber",
         "type_info": "Int4",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "number"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Text",
         "Text",
+        "Uuid",
         "Uuid"
       ]
     },
@@ -103,8 +109,8 @@
       false,
       false,
       false,
-      null
+      true
     ]
   },
-  "hash": "ee07a6e54eaf0c6b2919beb9b8d04066aa13132ee2fae77c8b45e104234dcd50"
+  "hash": "4fe2a7e6065f7e9cf816c60056b5919a4eb480393980a8eb6c0e1f004513f8d9"
 }

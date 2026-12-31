@@ -2,6 +2,7 @@ import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
 import { PropertyChip, PropertyChips } from "@geonosis/ui/components/property";
 import { MoneyValue, TruncatedText } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { Link } from "@tanstack/react-router";
 import { CommitValue } from "../../../components/commit-value";
 import { dollars } from "./dollars";
 
@@ -22,7 +23,13 @@ export function IssueProperties({ issue, change }: IssuePropertiesProps) {
 				<TruncatedText text={issue.owner} />
 			</PropertyChip>
 			{issue.goal === null ? null : (
-				<PropertyChip label={t`Goal`}>{`#${issue.goal}`}</PropertyChip>
+				<PropertyChip label={t`Goal`}>
+					<Link
+						to="/goals/$number"
+						params={{ number: issue.goal }}
+						className="underline"
+					>{`#${issue.goal}`}</Link>
+				</PropertyChip>
 			)}
 			{change ? <ChangeProperties change={change} /> : null}
 		</PropertyChips>

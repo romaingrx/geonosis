@@ -117,6 +117,7 @@ impl HandInError {
             | Self::InvalidResult(_)
             | Self::InvalidPlan(
                 InvalidPlan::UnknownGoal(_)
+                | InvalidPlan::OtherGoal
                 | InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)
                 | InvalidPlan::UnknownRepo(_)

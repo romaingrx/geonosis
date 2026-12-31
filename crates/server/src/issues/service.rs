@@ -16,8 +16,9 @@ use super::{
 };
 use crate::{
     context::Context,
+    goals,
     history::{Entry, changed},
-    numbers::IssueNumber,
+    numbers::{GoalNumber, IssueNumber},
     pages::Slice,
     products::Product,
 };
@@ -42,6 +43,8 @@ pub enum DropError {
 pub(crate) enum IssueError {
     #[error("issue {0} does not exist")]
     NotFound(IssueNumber),
+    #[error("goal {0} does not exist in this product")]
+    UnknownGoal(GoalNumber),
     #[error(transparent)]
     NotAllowed(#[from] Denied),
     #[error("the database failed: {0}")]
@@ -70,6 +73,7 @@ impl Issues {
         &self,
         product: &ProductName,
         title: &Title,
+        goal: Option<GoalNumber>,
     ) -> Result<Issue, IssueError> {
         let change = self.0.begin().await?;
         let mut change = change
@@ -77,7 +81,17 @@ impl Issues {
             .await
             .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
-        let issue = store::insert(change.connection(), product, title, owner).await?;
+        let db = change.connection();
+        let goal = match goal {
+            Some(number) => Some(
+                goals::find_by_number(db, product, number)
+                    .await?
+                    .ok_or(IssueError::UnknownGoal(number))?
+                    .id,
+            ),
+            None => None,
+        };
+        let issue = store::insert(db, product, title, owner, goal).await?;
         change.record(issue.created()?).save().await?;
         Ok(issue)
     }

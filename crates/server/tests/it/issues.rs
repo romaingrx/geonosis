@@ -4,11 +4,16 @@ use api::{
     pages::Page,
 };
 use axum::http::StatusCode;
+use kernel::{actors::Caller, products::ProductName};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use server::goals::{Goals, Words};
 use sqlx::PgPool;
 
-use crate::client::{ada, enroll, get, key, post};
+use crate::{
+    client::{ada, enroll, get, key, post},
+    work::{goal_text, service},
+};
 
 async fn create<T: DeserializeOwned>(pool: &PgPool, title: &str) -> (StatusCode, T) {
     let body = json!({"product": "poggle", "title": title});
@@ -57,6 +62,28 @@ async fn a_created_issue_can_be_read_again(pool: PgPool) {
         get(&pool, &format!("/api/issues/{}", created.number)).await;
     assert_eq!(found_status, StatusCode::OK);
     assert_eq!(found, created);
+}
+
+#[sqlx::test]
+async fn an_issue_opens_with_a_goal_of_its_product(pool: PgPool) {
+    let words = Words::parse(goal_text()).unwrap();
+    let goals: Goals = service(&pool, Caller::Web(ada(&pool).await));
+    let product = |name: &str| ProductName::parse(name).unwrap();
+    let ours = goals.create(&product("poggle"), &words).await.unwrap();
+    let theirs = goals.create(&product("shop"), &words).await.unwrap();
+    let body = |goal: i32| json!({"product": "poggle", "title": "Fold", "goal": goal});
+
+    for unknown in [theirs.number.get(), 99] {
+        let (status, error): (_, Value) = post(&pool, "/api/issues", &body(unknown)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let message = format!("goal {unknown} does not exist in this product");
+        assert_eq!(error, json!({"code": "goal_not_found", "message": message}));
+    }
+    assert_eq!(count(&pool).await, 0);
+
+    let goal = ours.number.get();
+    let (status, issue): (_, Issue) = post(&pool, "/api/issues", &body(goal)).await;
+    assert_eq!((status, issue.goal), (StatusCode::CREATED, Some(goal)));
 }
 
 #[sqlx::test]
