@@ -1,9 +1,10 @@
 //! Core at work by itself, on a real Postgres and with a fake outside.
 
-use std::{collections::BTreeSet, pin::pin, time::Duration};
+use std::{collections::BTreeSet, num::NonZeroU32, pin::pin, time::Duration};
 
 use kernel::{
     actors::Caller,
+    products::ProductName,
     repos::{Commits, Difference, Edit},
 };
 use server::{
@@ -249,6 +250,32 @@ async fn an_issue_that_cannot_start_does_not_hold_up_another_one(pool: PgPool) {
     };
     work_until(&mut work, &outside, pace, ONE_CLOSED).await;
     assert!(!outside.world().started.contains(&run));
+}
+
+#[sqlx::test]
+async fn no_more_runs_work_in_pods_than_the_limit_allows(pool: PgPool) {
+    const BOTH_CLOSED: &str = "select count(*) / 2 from issue where state = 'closed'";
+    const SIDE_BY_SIDE: &str = "select count(*) from run a join run b
+        on a.id <> b.id and a.created_at < b.ended_at and b.created_at < a.ended_at
+        where a.place = 'pod' and b.place = 'pod'";
+    let mut work = Work::new(pool).await;
+    work.another_issue().await;
+    let mut outside = Outside::new(Trouble::None);
+    outside.run_limit = NonZeroU32::MIN;
+    work_until(&mut work, &outside, PACE, BOTH_CLOSED).await;
+    assert_eq!(work.number(SIDE_BY_SIDE).await, 0);
+    assert_eq!(work.number(NOT_PASSED).await, 0);
+}
+
+#[sqlx::test]
+async fn an_open_run_of_a_product_without_settings_takes_no_room(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_running(|_| true).await;
+    work.product.name = ProductName::parse("shop").unwrap();
+    work.issue_of("shop").await;
+    let mut outside = Outside::new(Trouble::None);
+    outside.run_limit = NonZeroU32::MIN;
+    work_until(&mut work, &outside, PACE, "select count(*) - 1 from run").await;
 }
 
 #[sqlx::test]
