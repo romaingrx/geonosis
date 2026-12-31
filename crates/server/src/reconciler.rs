@@ -9,6 +9,7 @@ mod outside;
 use std::{
     collections::BTreeMap,
     error::Error,
+    num::NonZeroU32,
     time::{Duration, SystemTimeError},
 };
 
@@ -30,7 +31,7 @@ use self::{
 use crate::{
     issues, moments,
     numbers::IssueNumber,
-    products::Product,
+    products::{Product, Products},
     runs,
     steps::{self, Sight, StepError},
 };
@@ -38,7 +39,9 @@ use crate::{
 #[derive(Clone, Debug)]
 pub struct Reconciler<P, C> {
     pool: PgPool,
-    products: Vec<Product>,
+    products: Products,
+    /// How many runs may work in pods at the same time, of all products together.
+    run_limit: NonZeroU32,
     outside: Outside<P, C>,
     pace: Pace,
 }
@@ -79,7 +82,8 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     #[must_use]
     pub const fn new(
         pool: PgPool,
-        products: Vec<Product>,
+        products: Products,
+        run_limit: NonZeroU32,
         pods: P,
         code_host: C,
         pace: Pace,
@@ -87,6 +91,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         Self {
             pool,
             products,
+            run_limit,
             outside: Outside::new(pods, code_host, pace.call_limit),
             pace,
         }
@@ -127,7 +132,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             }
         };
         let mut is_saved = false;
-        for product in &self.products {
+        for product in self.products.iter() {
             let main = self.look_at_main(product).await;
             for (id, number) in
                 issues::in_progress(&self.pool, &product.name, pods.keys().copied()).await?
@@ -183,6 +188,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             seen: self.carry_on_runs(id, pods, now).await?,
             main: main.clone(),
             now,
+            has_room: runs::open_in_pods(&self.pool).await? < i64::from(self.run_limit.get()),
         };
         match steps::take(&self.pool, product, number, sight).await? {
             Step::Wait => Ok(false),

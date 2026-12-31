@@ -1,6 +1,6 @@
 //! Starts the real program, because only it has settings, signals and an exit code.
 
-use std::net::SocketAddr;
+use std::{fs, net::SocketAddr, path::Path};
 
 use sqlx::{ConnectOptions as _, PgPool};
 use tokio::{
@@ -10,7 +10,10 @@ use tokio::{
     time::{Duration, sleep},
 };
 
-use crate::limits::{run_lock, until_a_query_waits};
+use crate::{
+    limits::{run_lock, until_a_query_waits},
+    settings::{Folder, PRODUCT},
+};
 
 /// Of a cluster that nobody asks anything.
 const KUBECONFIG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/it/kubeconfig.yaml");
@@ -75,6 +78,66 @@ async fn a_broken_kubeconfig_stays_out_of_the_error() {
         "the file of GEONOSIS_KUBECONFIG is not a kubeconfig\n"
     );
     assert!(!output.status.success());
+}
+
+/// What the program says when it does not start.
+async fn error_of(command: &mut Command) -> String {
+    let output = command.output().await.unwrap();
+    assert!(!output.status.success());
+    assert_eq!(output.stdout, b"");
+    String::from_utf8(output.stderr).unwrap()
+}
+
+/// The program with every setting that core needs to work by itself.
+pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Command {
+    let mut command = program("127.0.0.1:0", "127.0.0.1:0", database);
+    command
+        .env("GEONOSIS_PRODUCTS", &products.0)
+        .env("GEONOSIS_CORE", "10.42.0.1:4001")
+        .env("GEONOSIS_GATEWAY", "10.42.0.1:4002")
+        .env("GEONOSIS_RUN_LIMIT", "2")
+        .env("GEONOSIS_GITHUB_APP", "42")
+        .env("GEONOSIS_GITHUB_KEY", key);
+    command
+}
+
+#[tokio::test]
+async fn core_needs_each_of_its_settings() {
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    for (missing, wrong) in [
+        ("GEONOSIS_PRODUCTS", None),
+        ("GEONOSIS_CORE", Some("core")),
+        ("GEONOSIS_GATEWAY", Some("gateway")),
+        ("GEONOSIS_RUN_LIMIT", Some("0")),
+        ("GEONOSIS_GITHUB_APP", Some("geonosis")),
+        ("GEONOSIS_GITHUB_KEY", None),
+        ("GEONOSIS_PODS_LISTEN", None),
+        ("GEONOSIS_KUBECONFIG", None),
+    ] {
+        let command = || with_core("postgres://127.0.0.1:1/a", &products, Path::new(KUBECONFIG));
+        let unset = error_of(command().env_remove(missing)).await;
+        assert!(unset.starts_with(&format!("set {missing}, ")), "{unset}");
+        if let Some(wrong) = wrong {
+            let error = error_of(command().env(missing, wrong)).await;
+            assert!(
+                error.starts_with(&format!("{missing} is wrong: ")),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[sqlx::test]
+async fn a_broken_key_stays_out_of_the_error(pool: PgPool) {
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let key = products.0.join("key.pem");
+    let words = "words of the key";
+    let text = format!("-----BEGIN RSA PRIVATE KEY-----\n{words}\n-----END RSA PRIVATE KEY-----\n");
+    fs::write(&key, text).unwrap();
+    let database = pool.connect_options().to_url_lossy();
+    let error = error_of(&mut with_core(database.as_str(), &products, &key)).await;
+    assert!(error.starts_with("cannot connect to GitHub: "), "{error}");
+    assert!(!error.contains(words), "{error}");
 }
 
 #[sqlx::test]

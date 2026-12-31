@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, env, net::SocketAddr, time::Duration};
+use std::{collections::BTreeSet, env, fs, net::SocketAddr, time::Duration};
 
 use k8s_openapi::api::{
     authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
@@ -7,6 +7,7 @@ use k8s_openapi::api::{
 use kernel::{
     ids::{PersonId, RunId},
     products::ProductName,
+    repos::Repo,
     runs::{Job, Moment, Place, Run, Status},
 };
 use kube::{
@@ -21,10 +22,17 @@ use server::{
     reconciler::{PodState, Pods as _},
     tokens::{Audience, Tokens as _},
 };
-use tokio::{join, time::sleep};
+use sqlx::{ConnectOptions as _, PgPool};
+use tokio::{join, process::Command, time::sleep};
 use uuid::Uuid;
 
-use crate::work::{agents, commit, repo};
+use crate::{
+    git_host::GitHost,
+    github::KEY,
+    program::with_core,
+    settings::{Folder, PRODUCT},
+    work::{Work, agents, commit, repo},
+};
 
 const NAMESPACE: &str = "runs";
 const SIZE: PodSize = PodSize {
@@ -80,6 +88,22 @@ fn check() -> Run {
     run(Job::TryChecks { checks: commit(1) })
 }
 
+async fn account_of_core(admin: &Client) -> AuthInfo {
+    let request = TokenRequest {
+        spec: Some(TokenRequestSpec::default()),
+        ..TokenRequest::default()
+    };
+    let accounts: Api<ServiceAccount> = Api::namespaced(admin.clone(), NAMESPACE);
+    let answer = accounts
+        .create_token_request("core", &PostParams::default(), &request)
+        .await
+        .unwrap();
+    AuthInfo {
+        token: answer.status.unwrap().token.map(Into::into),
+        ..AuthInfo::default()
+    }
+}
+
 impl Cluster {
     async fn connect() -> Self {
         let path = env::var("GEONOSIS_TEST_KUBECONFIG").unwrap();
@@ -92,25 +116,23 @@ impl Cluster {
         // The cluster is on this machine, also when a proxy leads to the internet.
         config.proxy_url = None;
         let admin = Client::try_from(config.clone()).unwrap();
-        let request = TokenRequest {
-            spec: Some(TokenRequestSpec::default()),
-            ..TokenRequest::default()
-        };
-        let accounts: Api<ServiceAccount> = Api::namespaced(admin.clone(), NAMESPACE);
-        let answer = accounts
-            .create_token_request("core", &PostParams::default(), &request)
-            .await
-            .unwrap();
-        config.auth_info = AuthInfo {
-            token: answer.status.unwrap().token.map(Into::into),
-            ..AuthInfo::default()
-        };
+        config.auth_info = account_of_core(&admin).await;
         let core = Client::try_from(config).unwrap();
         Self {
             pods: pods_of(core.clone()),
             core,
             admin,
         }
+    }
+
+    /// The file that the program gets on the machine.
+    async fn kubeconfig_of_core(&self) -> String {
+        let mut file =
+            Kubeconfig::read_from(env::var("GEONOSIS_TEST_KUBECONFIG").unwrap()).unwrap();
+        for user in &mut file.auth_infos {
+            user.auth_info = Some(account_of_core(&self.admin).await);
+        }
+        serde_json::to_string(&file).unwrap()
     }
 
     fn tokens(&self) -> KubernetesTokens {
@@ -726,4 +748,52 @@ async fn core_has_no_other_rights() {
     powerful.spec.as_mut().unwrap().host_network = Some(true);
     let created = runs.create(&PostParams::default(), &powerful).await;
     assert!(is_refused(created.unwrap_err()));
+}
+
+#[sqlx::test]
+async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool) {
+    const STARTED: &str = "select count(*) from run where status = 'started'";
+    let cluster = Cluster::connect().await;
+    let work = Work::new(pool.clone()).await;
+    let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"].map(|it| Repo::parse(it).unwrap());
+    let github = GitHost::new(&repos.each_ref(), &KEY).await;
+    for repo in &repos {
+        github.set_main(repo, &github.commit(repo, &[], "Start", &[("a", b"1")]));
+    }
+    let settings = Folder::new(&[("poggle", PRODUCT)]);
+    let (key, kubeconfig) = (settings.0.join("key.pem"), settings.0.join("kubeconfig"));
+    fs::write(&key, &*KEY).unwrap();
+    fs::write(&kubeconfig, cluster.kubeconfig_of_core().await).unwrap();
+    let database = pool.connect_options().to_url_lossy();
+    let start = || {
+        with_core(database.as_str(), &settings, &key)
+            .env("GEONOSIS_KUBECONFIG", &kubeconfig)
+            .env("GEONOSIS_GITHUB_API", &github.address)
+            .spawn()
+            .unwrap()
+    };
+
+    let mut first = start();
+    while work.number(STARTED).await == 0 {
+        assert_eq!(first.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(50)).await;
+    }
+    let run: Uuid = sqlx::query_scalar("select id from run")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let id = first.id().unwrap().to_string();
+    let sent = Command::new("kill").args(["-TERM", &id]).status().await;
+    assert!(sent.unwrap().success());
+    assert!(first.wait().await.unwrap().success());
+    assert_eq!(work.number(STARTED).await, 1, "the run goes on");
+
+    let pod = format!("run-{run}-work");
+    let deleted = cluster.all().delete(&pod, &DeleteParams::default()).await;
+    deleted.unwrap();
+    let mut second = start();
+    while work.number("select count(*) from run").await == 1 {
+        assert_eq!(second.try_wait().unwrap(), None);
+        sleep(Duration::from_millis(50)).await;
+    }
 }

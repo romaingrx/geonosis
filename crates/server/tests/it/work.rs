@@ -186,6 +186,7 @@ impl Work {
             now: self.now,
             main: self.main.clone(),
             seen: self.seen.clone(),
+            has_room: true,
         }
     }
 

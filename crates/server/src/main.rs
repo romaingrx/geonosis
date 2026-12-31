@@ -1,9 +1,13 @@
 use std::{
     env::{self, VarError},
+    error::Error,
     fs,
+    future::pending,
     io::{self, Write as _},
+    num::NonZeroU32,
     path::{Path, PathBuf},
     process::ExitCode,
+    str::FromStr,
     sync::Arc,
 };
 
@@ -16,17 +20,39 @@ use kube::{
 use server::{
     ForPods, Listeners,
     database::{self, OpenError},
-    kubernetes::KubernetesTokens,
+    github::{GitHub, GitHubError},
+    kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
-    products::Products,
+    products::{Products, Settings, SettingsError},
+    reconciler::{Pace, Reconciler},
     saved_maps::{self, SaveError},
 };
+use sqlx::PgPool;
 use thiserror::Error;
 use tokio::net::TcpListener;
 
 const PODS_LISTEN: &str = "GEONOSIS_PODS_LISTEN";
 const KUBECONFIG: &str = "GEONOSIS_KUBECONFIG";
+
+const PRODUCTS: &str = "GEONOSIS_PRODUCTS";
+/// Where the pods reach core and the gateway.
+const CORE: &str = "GEONOSIS_CORE";
+const GATEWAY: &str = "GEONOSIS_GATEWAY";
+const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
+const GITHUB_APP: &str = "GEONOSIS_GITHUB_APP";
+const GITHUB_KEY: &str = "GEONOSIS_GITHUB_KEY";
+/// Only for another GitHub than the public one.
+const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
+const PUBLIC_GITHUB: &str = "https://api.github.com";
+/// Core works only when each of these is there.
+const FOR_CORE: [&str; 6] = [PRODUCTS, CORE, GATEWAY, RUN_LIMIT, GITHUB_APP, GITHUB_KEY];
+
+const POD_SIZE: PodSize = PodSize {
+    cpus: 2,
+    memory_mb: 4096,
+    disk_mb: 10_240,
+};
 
 #[derive(Parser)]
 #[command(about = "The Geonosis server")]
@@ -70,6 +96,12 @@ enum CommandError {
         name: &'static str,
         example: &'static str,
     },
+    #[error("{name} is wrong: {cause}")]
+    WrongSetting {
+        name: &'static str,
+        #[source]
+        cause: Box<dyn Error + Send + Sync>,
+    },
     #[error("{0} is not UTF-8 text")]
     UnreadableSetting(&'static str),
     #[error(transparent)]
@@ -91,6 +123,10 @@ enum CommandError {
     UnreadableKubeconfig,
     #[error("cannot make calls to the cluster of GEONOSIS_KUBECONFIG: {0}")]
     Cluster(#[source] kube::Error),
+    #[error(transparent)]
+    Products(#[from] SettingsError),
+    #[error("cannot connect to GitHub: {0}")]
+    GitHub(#[from] GitHubError),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -140,24 +176,114 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let listeners = Listeners {
-        people: listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?,
-        pods: for_pods().await?,
-    };
+    let people = listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?;
+    let core = CoreSettings::read()?;
+    let cluster = cluster(core.is_some()).await?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
     let person = people::enroll(&pool, &login).await?;
     people::make_admin(&pool, person).await?;
-    server::serve(listeners, pool, person)
+    let (pods, core) = match (cluster, core) {
+        (Some(cluster), Some(core)) => {
+            let (products, core) = core.connect(&cluster, &pool).await?;
+            (Some(cluster.for_pods(products)), Some(core))
+        }
+        (cluster, _) => (
+            cluster.map(|cluster| cluster.for_pods(Products::default())),
+            None,
+        ),
+    };
+    let core = Box::pin(async {
+        match core {
+            Some(core) => core.run().await,
+            None => pending().await,
+        }
+    });
+    server::serve(Listeners { people, pods }, pool, person, core)
         .await
         .map_err(CommandError::Serve)
 }
 
+/// What core needs to work by itself, next to the cluster.
+struct CoreSettings {
+    products: Settings,
+    addresses: Addresses,
+    run_limit: NonZeroU32,
+    github_api: String,
+    github_app: u64,
+    github_key: String,
+}
+
+impl CoreSettings {
+    /// None when no setting of [`FOR_CORE`] is there. Only some of them are a mistake.
+    fn read() -> Result<Option<Self>, CommandError> {
+        if FOR_CORE.iter().all(|name| env::var_os(name).is_none()) {
+            return Ok(None);
+        }
+        let products = setting(PRODUCTS, "/etc/geonosis/products")?;
+        let addresses = Addresses {
+            core: parsed(CORE, "10.42.0.1:4001")?,
+            gateway: parsed(GATEWAY, "10.42.0.1:4002")?,
+        };
+        let run_limit = parsed(RUN_LIMIT, "2")?;
+        let github_app = parsed(GITHUB_APP, "123456")?;
+        let key = PathBuf::from(setting(GITHUB_KEY, "/etc/geonosis/github.pem")?);
+        Ok(Some(Self {
+            products: Settings::read(Path::new(&products))?,
+            addresses,
+            run_limit,
+            github_api: env::var(GITHUB_API).unwrap_or_else(|_| PUBLIC_GITHUB.to_owned()),
+            github_app,
+            github_key: fs::read_to_string(&key)
+                .map_err(|source| CommandError::File { path: key, source })?,
+        }))
+    }
+
+    async fn connect(
+        self,
+        cluster: &Cluster,
+        pool: &PgPool,
+    ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
+        let products = self.products.with_owners(pool).await?;
+        let repos = products
+            .iter()
+            .flat_map(|product| product.repos.iter().chain([&product.checks_repo]))
+            .cloned()
+            .collect();
+        let github = GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos);
+        let core = Reconciler::new(
+            pool.clone(),
+            products.clone(),
+            self.run_limit,
+            KubernetesPods::new(cluster.client.clone(), self.addresses, POD_SIZE),
+            github.await?,
+            Pace::default(),
+        );
+        Ok((products, core))
+    }
+}
+
+struct Cluster {
+    client: Client,
+    listener: TcpListener,
+}
+
+impl Cluster {
+    fn for_pods(self, products: Products) -> ForPods {
+        ForPods {
+            listener: self.listener,
+            tokens: Arc::new(KubernetesTokens::new(self.client)),
+            products,
+        }
+    }
+}
+
 /// None when neither setting is there. One without the other is a mistake.
-async fn for_pods() -> Result<Option<ForPods>, CommandError> {
-    if env::var_os(PODS_LISTEN).is_none() && env::var_os(KUBECONFIG).is_none() {
+async fn cluster(is_needed: bool) -> Result<Option<Cluster>, CommandError> {
+    let is_set = |name| env::var_os(name).is_some();
+    if !is_needed && !is_set(PODS_LISTEN) && !is_set(KUBECONFIG) {
         return Ok(None);
     }
     let listener = listen(PODS_LISTEN, "10.42.0.1:4001").await?;
@@ -167,12 +293,7 @@ async fn for_pods() -> Result<Option<ForPods>, CommandError> {
     // The tokens of the pods never leave the machine.
     config.proxy_url = None;
     let client = Client::try_from(config).map_err(CommandError::Cluster)?;
-    Ok(Some(ForPods {
-        listener,
-        tokens: Arc::new(KubernetesTokens::new(client)),
-        // Core cannot read the settings of a product from git yet.
-        products: Products::default(),
-    }))
+    Ok(Some(Cluster { client, listener }))
 }
 
 async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener, CommandError> {
@@ -227,6 +348,18 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
 
 fn print_openapi() -> Result<(), CommandError> {
     writeln!(io::stdout(), "{}", server::openapi()?).map_err(CommandError::Print)
+}
+
+fn parsed<T>(name: &'static str, example: &'static str) -> Result<T, CommandError>
+where
+    T: FromStr<Err: Into<Box<dyn Error + Send + Sync>>>,
+{
+    setting(name, example)?
+        .parse()
+        .map_err(|cause: T::Err| CommandError::WrongSetting {
+            name,
+            cause: cause.into(),
+        })
 }
 
 fn setting(name: &'static str, example: &'static str) -> Result<String, CommandError> {

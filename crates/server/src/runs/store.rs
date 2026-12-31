@@ -302,6 +302,14 @@ pub(super) async fn is_written(
     .await
 }
 
+pub(crate) async fn open_in_pods(db: impl PgExecutor<'_>) -> sqlx::Result<i64> {
+    sqlx::query_scalar!(
+        r#"select count(*) as "count!" from run where place = 'pod' and status <> 'ended'"#
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// The repos where another issue is landing.
 pub(crate) async fn landing_beside(
     db: impl PgExecutor<'_>,

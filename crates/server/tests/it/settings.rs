@@ -1,0 +1,133 @@
+use std::{fs, path::PathBuf};
+
+use kernel::{products::ProductName, repos::Repo, runs::Role};
+use server::products::{Settings, SettingsError};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::client::ada;
+
+pub(crate) const PRODUCT: &str = r#"
+owner = "Ada"
+repos = ["ada/poggle", "ada/site"]
+checks_repo = "ada/poggle-checks"
+image = "geonosis.test/poggle"
+
+[agents]
+planner = { harness = "claude-code", provider = "anthropic", model = "claude-planner" }
+checker = { harness = "claude-code", provider = "anthropic", model = "claude-checker" }
+builder = { harness = "claude-code", provider = "anthropic", model = "claude-builder", effort = "high" }
+reviewer = { harness = "claude-code", provider = "anthropic", model = "claude-reviewer" }
+"#;
+
+/// A folder with the settings of products, as a person writes them.
+pub(crate) struct Folder(pub(crate) PathBuf);
+
+impl Folder {
+    pub(crate) fn new(products: &[(&str, &str)]) -> Self {
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Uuid::new_v4().to_string());
+        fs::create_dir_all(root.join(".git")).unwrap();
+        for (name, text) in products {
+            fs::create_dir(root.join(name)).unwrap();
+            fs::write(root.join(name).join("product.toml"), text).unwrap();
+        }
+        Self(root)
+    }
+
+    fn read(&self) -> Result<Settings, SettingsError> {
+        Settings::read(&self.0)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        drop(fs::remove_dir_all(&self.0));
+    }
+}
+
+#[sqlx::test]
+async fn every_product_of_the_folder_is_read(pool: PgPool) {
+    let ada = ada(&pool).await;
+    let folder = Folder::new(&[("poggle", PRODUCT), ("shop", PRODUCT)]);
+    let products = folder.read().unwrap().with_owners(&pool).await.unwrap();
+    let [poggle, shop] = products.iter().collect::<Vec<_>>()[..] else {
+        panic!("{products:?}");
+    };
+    assert_eq!(poggle.name, ProductName::parse("poggle").unwrap());
+    assert_eq!(shop.name, ProductName::parse("shop").unwrap());
+    assert_eq!(poggle.owner, ada);
+    let repos = ["ada/poggle", "ada/site"].map(|repo| Repo::parse(repo).unwrap());
+    assert_eq!(poggle.repos, repos);
+    let builder = poggle.agents.of(Role::Builder);
+    assert_eq!(builder.model, "claude-builder");
+    assert_eq!(builder.effort.as_deref(), Some("high"));
+    assert_eq!(poggle.live_address, None);
+}
+
+#[test]
+fn a_mistake_is_named_with_its_file() {
+    let change = |from: &str, to: &str| {
+        assert!(PRODUCT.contains(from), "{from}");
+        PRODUCT.replacen(from, to, 1)
+    };
+    for (text, mistake) in [
+        (
+            change("image", "picture = \"x\"\nimage"),
+            "unknown field `picture`",
+        ),
+        (
+            change("image = \"geonosis.test/poggle\"", ""),
+            "missing field `image`",
+        ),
+        (change("geonosis.test/poggle", " "), "this text is empty"),
+        (change("\"Ada\"", "\"\""), "a login cannot be empty"),
+        (change("ada/site", "site"), "a repo is `owner/name`"),
+        (
+            change("[\"ada/poggle\", \"ada/site\"]", "[]"),
+            "`repos` is empty",
+        ),
+        (
+            change("ada/site", "ada/poggle-checks"),
+            "`checks_repo` is also one of",
+        ),
+        (
+            change("claude-code", "pi"),
+            "unknown variant `pi`, expected `claude-code`",
+        ),
+        (
+            change("anthropic", "acme"),
+            "unknown variant `acme`, expected `anthropic`",
+        ),
+    ] {
+        let folder = Folder::new(&[("poggle", &text)]);
+        let error = folder.read().unwrap_err().to_string();
+        let file = folder.0.join("poggle/product.toml");
+        assert!(error.starts_with(&file.display().to_string()), "{error}");
+        assert!(error.contains(mistake), "{error}");
+    }
+}
+
+#[test]
+fn a_folder_that_holds_no_product_is_a_mistake() {
+    let wrong_name = Folder::new(&[("Poggle", PRODUCT)]);
+    let no_file = Folder::new(&[]);
+    fs::create_dir(no_file.0.join("poggle")).unwrap();
+    for (folder, mistake) in [
+        (Folder::new(&[]), "it holds no product"),
+        (wrong_name, "its name is not the name of a product"),
+        (no_file, "cannot read it"),
+    ] {
+        let error = folder.read().unwrap_err().to_string();
+        assert!(error.contains(mistake), "{error}");
+    }
+}
+
+#[sqlx::test]
+async fn an_owner_that_core_does_not_know_is_a_mistake(pool: PgPool) {
+    let folder = Folder::new(&[("poggle", PRODUCT)]);
+    let settings = folder.read().unwrap();
+    let error = settings.with_owners(&pool).await.unwrap_err().to_string();
+    let file = folder.0.join("poggle/product.toml");
+    let expected = format!("{}: core does not know the owner `Ada`", file.display());
+    assert_eq!(error, expected);
+}
