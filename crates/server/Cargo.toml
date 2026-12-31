@@ -32,6 +32,7 @@ utoipa.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+base64ct.workspace = true
 tokio = { workspace = true, features = ["process", "test-util"] }
 tower.workspace = true
 uuid = { workspace = true, features = ["v4"] }
