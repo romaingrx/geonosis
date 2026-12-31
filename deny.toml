@@ -59,6 +59,11 @@ allow-build-scripts = [
   "zmij",
 ]
 
+# It sends a bare time as a list of numbers. Use `api::times::Timestamp`.
+[[bans.features]]
+crate = "time"
+deny = ["serde"]
+
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"

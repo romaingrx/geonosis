@@ -165,7 +165,7 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
     };
     assert_eq!(code, [main]);
     let saved = "select extract(epoch from expires_at)::bigint from run where job = 'build'";
-    assert_eq!(expires_at.unix_timestamp(), work.number(saved).await);
+    assert_eq!(expires_at.0.unix_timestamp(), work.number(saved).await);
     let (agent, prompt) = agent_and_prompt(task);
     assert_eq!(
         agent,

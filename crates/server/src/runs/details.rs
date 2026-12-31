@@ -1,6 +1,6 @@
 //! The runs of an issue, as people see them.
 
-use api::{products::ProductName as WireProduct, runs as wire};
+use api::{products::ProductName as WireProduct, runs as wire, times::Timestamp};
 use kernel::{
     ids::IssueId,
     issues::IssueState,
@@ -62,7 +62,7 @@ impl About<'_> {
             summary: words
                 .summary
                 .filter(|_| self.state.shows_words_of(&run.job)),
-            created_at: words.created_at,
+            created_at: Timestamp(words.created_at),
         }
     }
 }

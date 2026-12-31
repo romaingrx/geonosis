@@ -3,6 +3,7 @@
 use api::{
     decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject},
     products as product_wire,
+    times::Timestamp,
 };
 use kernel::{
     ids::{DecisionId, GoalId, IssueId, RunId},
@@ -51,7 +52,7 @@ impl TryFrom<AskedRow> for Decision {
                         reason,
                         // Postgres lets nobody else answer for a person.
                         by: Answerer::Person { login },
-                        at,
+                        at: Timestamp(at),
                     },
                 },
                 (None, None, None, None) => DecisionState::Open { asked: row.asked },

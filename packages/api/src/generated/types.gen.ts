@@ -17,7 +17,7 @@ export type Agent = {
 };
 
 export type Answer = {
-    at: string;
+    at: Timestamp;
     by: Answerer;
     /**
      * One of the options.
@@ -50,7 +50,7 @@ export type Assignment = {
     /**
      * After this moment the run can hand in nothing.
      */
-    expires_at: string;
+    expires_at: Timestamp;
     job: Job;
     run: string;
     work: Work;
@@ -349,11 +349,11 @@ export type IssueChange = {
     kind: 'run_started';
     run: string;
 } | {
-    from: string;
+    from: Timestamp;
     job: Job;
     kind: 'run_renewed';
     run: string;
-    to: string;
+    to: Timestamp;
 } | {
     cause: Cause | null;
     job: Job;
@@ -389,7 +389,7 @@ export type IssueChange = {
  * never changes.
  */
 export type IssueEvent = {
-    at: string;
+    at: Timestamp;
     by: Author;
     change: IssueChange;
     id: string;
@@ -524,7 +524,7 @@ export type MapShape = {
  */
 export type MapSummary = {
     product: ProductName;
-    saved_at: string;
+    saved_at: Timestamp;
 };
 
 export type MapSystem = {
@@ -615,7 +615,7 @@ export type ProductMap = {
      */
     commit: CommitHash;
     product: ProductName;
-    saved_at: string;
+    saved_at: Timestamp;
     shape: MapShape;
 };
 
@@ -655,7 +655,7 @@ export type Run = {
      * In millionths of a US dollar.
      */
     cost_micro_usd: number | null;
-    created_at: string;
+    created_at: Timestamp;
     id: string;
     issue: RunIssue | null;
     job: Job;
@@ -739,6 +739,11 @@ export const RunStatus = {
 } as const;
 
 export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
+
+/**
+ * An exact moment, with its offset from UTC.
+ */
+export type Timestamp = string;
 
 /**
  * The kind of a [`DecisionSubject`].

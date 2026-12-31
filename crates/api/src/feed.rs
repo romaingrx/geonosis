@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -7,6 +6,7 @@ use crate::{
     decisions::Topic,
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
+    times::Timestamp,
 };
 
 /// Something that happened to an issue, to one of its runs or to a question about it. It
@@ -15,8 +15,7 @@ use crate::{
 #[serde(deny_unknown_fields)]
 pub struct IssueEvent {
     pub id: Uuid,
-    #[serde(with = "rfc3339")]
-    pub at: OffsetDateTime,
+    pub at: Timestamp,
     pub by: Author,
     pub change: IssueChange,
 }
@@ -79,10 +78,8 @@ pub enum IssueChange {
     RunRenewed {
         run: Uuid,
         job: Job,
-        #[serde(with = "rfc3339")]
-        from: OffsetDateTime,
-        #[serde(with = "rfc3339")]
-        to: OffsetDateTime,
+        from: Timestamp,
+        to: Timestamp,
     },
     RunEnded {
         run: Uuid,

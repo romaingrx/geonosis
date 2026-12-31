@@ -20,13 +20,6 @@ export const zAnswerer = z.union([
     })
 ]);
 
-export const zAnswer = z.object({
-    at: z.iso.datetime({ offset: true }),
-    by: zAnswerer,
-    option: z.string(),
-    reason: z.string()
-});
-
 export const zAuthor = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -88,18 +81,6 @@ export const zCovered = z.union([
         id: z.string(),
         kind: z.enum(['promise']),
         text: z.string()
-    })
-]);
-
-export const zDecisionState = z.union([
-    z.object({
-        asked: z.string(),
-        kind: z.enum(['open'])
-    }),
-    z.object({
-        answer: zAnswer,
-        asked: z.string().nullable(),
-        kind: z.enum(['answered'])
     })
 ]);
 
@@ -313,19 +294,6 @@ export const zPlantedMistake = z.object({
  */
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
-/**
- * A question for one person, or something that an agent decided alone.
- */
-export const zDecision = z.object({
-    id: z.uuid(),
-    options: z.array(z.string()),
-    product: zProductName,
-    question: z.string(),
-    state: zDecisionState,
-    subject: zDecisionSubject,
-    version: z.string()
-});
-
 export const zIssue = z.object({
     goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -333,14 +301,6 @@ export const zIssue = z.object({
     product: zProductName,
     state: zIssueState,
     title: z.string()
-});
-
-/**
- * Says that a product has a map, without its shape.
- */
-export const zMapSummary = z.object({
-    product: zProductName,
-    saved_at: z.iso.datetime({ offset: true })
 });
 
 export const zNewIssue = z.object({
@@ -354,24 +314,6 @@ export const zNewIssue = z.object({
 export const zPageIssue = z.object({
     items: z.array(zIssue),
     next: z.string().nullable()
-});
-
-/**
- * One part of a list.
- */
-export const zPageMapSummary = z.object({
-    items: z.array(zMapSummary),
-    next: z.string().nullable()
-});
-
-/**
- * The newest map that was saved for a product.
- */
-export const zProductMap = z.object({
-    commit: zCommitHash,
-    product: zProductName,
-    saved_at: z.iso.datetime({ offset: true }),
-    shape: zMapShape
 });
 
 /**
@@ -441,12 +383,75 @@ export const zRunStatus = z.enum([
 ]);
 
 /**
+ * An exact moment, with its offset from UTC.
+ */
+export const zTimestamp = z.iso.datetime({ offset: true });
+
+export const zAnswer = z.object({
+    at: zTimestamp,
+    by: zAnswerer,
+    option: z.string(),
+    reason: z.string()
+});
+
+export const zDecisionState = z.union([
+    z.object({
+        asked: z.string(),
+        kind: z.enum(['open'])
+    }),
+    z.object({
+        answer: zAnswer,
+        asked: z.string().nullable(),
+        kind: z.enum(['answered'])
+    })
+]);
+
+/**
+ * A question for one person, or something that an agent decided alone.
+ */
+export const zDecision = z.object({
+    id: z.uuid(),
+    options: z.array(z.string()),
+    product: zProductName,
+    question: z.string(),
+    state: zDecisionState,
+    subject: zDecisionSubject,
+    version: z.string()
+});
+
+/**
+ * Says that a product has a map, without its shape.
+ */
+export const zMapSummary = z.object({
+    product: zProductName,
+    saved_at: zTimestamp
+});
+
+/**
+ * One part of a list.
+ */
+export const zPageMapSummary = z.object({
+    items: z.array(zMapSummary),
+    next: z.string().nullable()
+});
+
+/**
+ * The newest map that was saved for a product.
+ */
+export const zProductMap = z.object({
+    commit: zCommitHash,
+    product: zProductName,
+    saved_at: zTimestamp,
+    shape: zMapShape
+});
+
+/**
  * One attempt at one step, done by a pod, a person's own machine or core.
  */
 export const zRun = z.object({
     agent: zAgent.nullable(),
     cost_micro_usd: z.int().nullable(),
-    created_at: z.iso.datetime({ offset: true }),
+    created_at: zTimestamp,
     id: z.uuid(),
     issue: zRunIssue.nullable(),
     job: zJob,
@@ -526,11 +531,11 @@ export const zIssueChange = z.union([
         run: z.uuid()
     }),
     z.object({
-        from: z.iso.datetime({ offset: true }),
+        from: zTimestamp,
         job: zJob,
         kind: z.enum(['run_renewed']),
         run: z.uuid(),
-        to: z.iso.datetime({ offset: true })
+        to: zTimestamp
     }),
     z.object({
         cause: zCause.nullable(),
@@ -568,7 +573,7 @@ export const zIssueChange = z.union([
  * never changes.
  */
 export const zIssueEvent = z.object({
-    at: z.iso.datetime({ offset: true }),
+    at: zTimestamp,
     by: zAuthor,
     change: zIssueChange,
     id: z.uuid()
@@ -619,7 +624,7 @@ export const zWork = z.union([
  */
 export const zAssignment = z.object({
     code: z.array(zRepoCommit),
-    expires_at: z.iso.datetime({ offset: true }),
+    expires_at: zTimestamp,
     job: zJob,
     run: z.uuid(),
     work: zWork

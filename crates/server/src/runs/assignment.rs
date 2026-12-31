@@ -1,4 +1,7 @@
-use api::runs::{Agent, Assignment, Role, Work};
+use api::{
+    runs::{Agent, Assignment, Role, Work},
+    times::Timestamp,
+};
 use kernel::{
     ids::{IssueId, RunId},
     runs::{Job, Moment},
@@ -84,7 +87,7 @@ impl Runs {
                 },
                 prompt: brief.prompt()?,
             },
-            expires_at: timestamp(locked.run.expires_at)?,
+            expires_at: Timestamp(timestamp(locked.run.expires_at)?),
         })
     }
 }

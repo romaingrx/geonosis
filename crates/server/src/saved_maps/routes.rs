@@ -4,6 +4,7 @@ use api::{
     maps::{MapSummary, ProductMap},
     pages::{Page, PageQuery},
     products as product_wire,
+    times::Timestamp,
 };
 use axum::{Router, routing::get};
 use kernel::products::ProductName;
@@ -84,7 +85,7 @@ impl From<SavedMap> for ProductMap {
         Self {
             product: product_wire::ProductName(map.product.as_str().to_owned()),
             commit: WireCommit(map.commit.as_str().to_owned()),
-            saved_at: map.saved_at,
+            saved_at: Timestamp(map.saved_at),
             shape: map.shape.0,
         }
     }
@@ -94,7 +95,7 @@ impl From<ListedMap> for MapSummary {
     fn from(map: ListedMap) -> Self {
         Self {
             product: product_wire::ProductName(map.product.as_str().to_owned()),
-            saved_at: map.saved_at,
+            saved_at: Timestamp(map.saved_at),
         }
     }
 }
