@@ -1,6 +1,6 @@
 use kernel::{issues::Title, repos::Repo};
 
-use super::{Quoted, goal_sections, join};
+use super::{Quoted, goal_sections, join, named};
 use crate::{decisions::MapRefusal, goals::Goal};
 
 pub(in crate::runs) struct PlanBrief<'a> {
@@ -32,12 +32,7 @@ impl PlanBrief<'_> {
     }
 
     fn criteria(&self) -> String {
-        let criteria = self.goal.text.criteria.iter().map(|criterion| {
-            format!(
-                "- `{}`, revision {}: {}\n  How to see it: {}",
-                criterion.id, criterion.revision, criterion.text, criterion.check
-            )
-        });
+        let criteria = self.goal.text.criteria.iter().map(named);
         criteria.collect::<Vec<_>>().join("\n")
     }
 

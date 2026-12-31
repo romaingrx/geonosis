@@ -46,8 +46,9 @@ export type Answerer = {
  * What `geo` gets when it asks for the work of its run.
  */
 export type Assignment = {
+    checks: RepoCommit | null;
     /**
-     * The code to start from.
+     * The code to start from. Each repo is in the folder `owner/name`, all of them side by side.
      */
     code: Array<RepoCommit>;
     /**

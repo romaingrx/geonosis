@@ -41,7 +41,7 @@ pub struct Run {
     pub status: Status,
     /// Every run has a time limit. A person's own machine moves it with each `geo` command.
     pub expires_at: Moment,
-    /// See [`Start::Main`].
+    /// See [`Start`].
     pub main: Commits,
 }
 

@@ -44,6 +44,8 @@ pub enum InvalidResult {
     Commit(#[from] InvalidCommitHash),
     #[error("the check `{0}` is there twice")]
     Repeated(String),
+    #[error("the name of a check is a letter or digit, and then up to 63 of these, `-` and `_`")]
+    CheckName,
     #[error("a result names exactly the checks that were written")]
     OtherChecks,
     #[error("these checks were handed in before, so a new run needs a new commit")]
@@ -132,11 +134,12 @@ pub(super) fn outcome(
         }
         (Job::WriteChecks { .. }, RunResult::ChecksWritten { commit, checks }) => {
             by_name(checks, |check| (&check.name, ()))?;
+            check_simple(checks)?;
             Output::Checks(CommitHash::parse(&commit.0).map_err(InvalidResult::from)?)
         }
         (Job::TryChecks { .. }, RunResult::Tried { checks, mistakes }) => {
             let written = written.ok_or(NotAccepted::WrongResult)?;
-            return Ok(tried(checks, mistakes, written)?);
+            return Ok(trial(checks, mistakes, written)?.outcome(&written.covers));
         }
         (Job::Check { .. }, RunResult::Checked { results, map }) => {
             let written = written.ok_or(NotAccepted::WrongResult)?;
@@ -155,11 +158,12 @@ pub(super) fn outcome(
     Ok(Outcome::Passed(passed))
 }
 
-fn tried(
+/// What a trial of these checks found.
+pub(super) fn trial(
     checks: &[wire::TriedCheck],
     mistakes: &[wire::PlantedMistake],
     written: &Written,
-) -> Result<Outcome, InvalidResult> {
+) -> Result<Trial, InvalidResult> {
     let mut verdicts = by_name(checks, |check| {
         (&check.name, (check.on_main, check.on_stub))
     })?;
@@ -183,7 +187,7 @@ fn tried(
         });
     }
     if verdicts.is_empty() {
-        Ok(trial.outcome(&written.covers))
+        Ok(trial)
     } else {
         Err(InvalidResult::OtherChecks)
     }
@@ -205,6 +209,22 @@ const fn verdict(verdict: wire::Verdict) -> Verdict {
         wire::Verdict::Passed => Verdict::Passed,
         wire::Verdict::Failed => Verdict::Failed,
         wire::Verdict::Broken => Verdict::Broken,
+    }
+}
+
+/// A name is an argument of the program `check`, and stands in a prompt.
+fn check_simple(checks: &[WrittenCheck]) -> Result<(), InvalidResult> {
+    let is_simple = |name: &str| {
+        name.len() <= 64
+            && name.starts_with(|first: char| first.is_ascii_alphanumeric())
+            && name
+                .chars()
+                .all(|one| one.is_ascii_alphanumeric() || matches!(one, '-' | '_'))
+    };
+    if checks.iter().all(|check| is_simple(&check.name)) {
+        Ok(())
+    } else {
+        Err(InvalidResult::CheckName)
     }
 }
 

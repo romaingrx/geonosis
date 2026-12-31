@@ -2,7 +2,7 @@
 
 use std::{
     fs, io, iter,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{
         Arc,
@@ -53,7 +53,7 @@ use crate::{
     git_host::{GitHost, TOKEN, Trouble},
     github::KEY,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY},
-    work::{REPO, Work, handed_in, repo},
+    work::{REPO, Work, checks_repo, handed_in, repo},
 };
 
 const NONE: &str = "0000000000000000000000000000000000000000";
@@ -75,10 +75,6 @@ impl Drop for Pod {
     fn drop(&mut self) {
         drop(fs::remove_dir_all(&self.folder));
     }
-}
-
-fn checks() -> Repo {
-    Repo::parse("ada/poggle-checks").unwrap()
 }
 
 fn branch_of(run: RunId) -> String {
@@ -112,21 +108,21 @@ impl Pod {
     }
 
     async fn of(pool: PgPool, wanted: fn(&Job) -> bool) -> Self {
-        let host = GitHost::new(&[&repo(), &checks()], &KEY).await;
+        let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
         let base = host.commit(&repo(), &[], "Start", &[("a", b"one\n")]);
         let newer = host.commit(&repo(), &[&base], "Newer", &[("a", b"two\n")]);
-        let secret = host.commit(&checks(), &[], "Checks", &[("check", b"hidden\n")]);
+        let secret = host.commit(&checks_repo(), &[], "Checks", &[("check", b"hidden\n")]);
         host.set_main(&repo(), &newer);
-        host.set_main(&checks(), &secret);
+        host.set_main(&checks_repo(), &secret);
         for name in ["refs/geonosis/run/landing", "refs/heads/runs/another"] {
             host.git(&repo(), &["update-ref", name, newer.as_str()]);
         }
 
         let mut work = Work::new(pool).await;
-        work.main = Commits::from([(repo(), base.clone())]);
+        work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
         let run = work.until_running(wanted).await;
 
-        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks()].into()).await;
+        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into()).await;
         let app = server::pods_app(
             work.pool.clone(),
             Arc::new(Known::of(run)),
@@ -281,6 +277,10 @@ impl Pod {
                 commit: WireCommit(commit.as_str().to_owned()),
             }],
         };
+        self.hand_in_result(result).await
+    }
+
+    async fn hand_in_result(&self, result: RunResult) -> (StatusCode, String) {
         let body = serde_json::to_value(handed_in(result)).unwrap();
         let mut request = json_post("/api/run/result", &body);
         request
@@ -345,8 +345,8 @@ async fn no_other_commit_arrives(pool: PgPool) {
         let fetched = pod.git(&["fetch", "--quiet", &remote, name]).await;
         fetched.unwrap_err();
     }
-    let secret = pod.host.main(&checks());
-    let refused = pod.fetch(&checks(), &secret).await.unwrap_err();
+    let secret = pod.host.main(&checks_repo());
+    let refused = pod.fetch(&checks_repo(), &secret).await.unwrap_err();
     assert!(refused.contains("error: 403"), "{refused}");
     for commit in [&pod.newer, &secret] {
         pod.git(&["cat-file", "-e", commit.as_str()])
@@ -371,7 +371,7 @@ async fn no_other_commit_arrives(pool: PgPool) {
 async fn a_planner_only_reads_the_commit_that_was_main(pool: PgPool) {
     let pod = Pod::of(pool, |job| *job == Job::Plan).await;
     pod.fetch(&repo(), &pod.newer).await.unwrap_err();
-    pod.fetch(&checks(), &pod.host.main(&checks()))
+    pod.fetch(&checks_repo(), &pod.host.main(&checks_repo()))
         .await
         .unwrap_err();
     let before = pod.refs();
@@ -422,7 +422,7 @@ async fn a_pod_learns_no_other_ref_and_no_token(pool: PgPool) {
     let answers = answers.concat();
     assert!(answers.contains(&pod.branch()), "{answers}");
     assert!(answers.contains(built.as_str()), "{answers}");
-    let secret = pod.host.main(&checks());
+    let secret = pod.host.main(&checks_repo());
     for hidden in [
         "refs/geonosis",
         "runs/another",
@@ -795,6 +795,18 @@ async fn a_build_can_come_twice_without_its_branch(pool: PgPool) {
     assert_eq!(pod.hand_in(&commit).await, TAKEN);
 }
 
+async fn commit_file(folder: &Path, name: &str) {
+    fs::write(folder.join(name), "It folds").unwrap();
+    for arguments in [
+        &["add", "."][..],
+        &["commit", "--quiet", "--message", "Fold"],
+    ] {
+        let mut git = Command::new("git");
+        let ended = git.args(arguments).current_dir(folder).status().await;
+        assert!(ended.unwrap().success());
+    }
+}
+
 struct Agent;
 
 #[async_trait]
@@ -808,15 +820,7 @@ impl Harness for Agent {
         task: &Task,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
-        fs::write(task.folder.join("built"), "It folds").unwrap();
-        for arguments in [
-            &["add", "."][..],
-            &["commit", "--quiet", "--message", "Fold"],
-        ] {
-            let mut git = Command::new("git");
-            let ended = git.args(arguments).current_dir(&task.folder).status().await;
-            assert!(ended.unwrap().success());
-        }
+        commit_file(&task.folder, "built").await;
         Ok(Finished {
             ending: Ending::Answered("Folded them".to_owned()),
             model: None,
@@ -838,6 +842,128 @@ async fn geo_does_a_whole_build(pool: PgPool) {
         pod.host.git(&repo(), &["rev-parse", &start]),
         pod.base.as_str()
     );
+}
+
+struct Author;
+
+#[async_trait]
+impl Harness for Author {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        assert!(task.prompt.contains("\n- `../../ada/poggle`\n"));
+        let product = task.folder.join("../../ada/poggle/a");
+        assert_eq!(fs::read(product).unwrap(), b"one\n");
+        assert_eq!(fs::read(task.folder.join("check")).unwrap(), b"hidden\n");
+        commit_file(&task.folder, "stub.patch").await;
+        let answer = json!({
+            "summary": "Tests what it folds",
+            "checks": [{
+                "name": "folds-twice",
+                "proves": [{"id": "folds", "revision": 1}],
+                "kind": "new",
+            }],
+        });
+        Ok(Finished {
+            ending: Ending::Answered(answer.to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+const fn writes_checks(job: &Job) -> bool {
+    matches!(job, Job::WriteChecks { .. })
+}
+
+#[sqlx::test]
+async fn geo_writes_the_hidden_checks(pool: PgPool) {
+    let mut pod = Pod::of(pool, writes_checks).await;
+    let before = pod.refs();
+    pod.let_geo_work(&Author).await.unwrap();
+
+    let written = pod.host.git(&checks_repo(), &["rev-parse", &pod.branch()]);
+    let start = pod
+        .host
+        .git(&checks_repo(), &["rev-parse", &format!("{written}^")]);
+    assert_eq!(start, pod.host.main(&checks_repo()).as_str());
+    assert_eq!(pod.refs(), before);
+    let saved = "select count(*) from run where job = 'write_checks'
+        and report -> 'checks' = '[{\"name\": \"folds-twice\", \"kind\": \"new\",
+            \"proves\": [{\"kind\": \"criterion\", \"id\": \"folds\", \"revision\": 1}]}]'";
+    assert_eq!(pod.work.number(saved).await, 1);
+    let next = pod
+        .work
+        .run_until(|step| matches!(step, Step::Start(Job::TryChecks { .. })))
+        .await;
+    let checks = CommitHash::parse(&written).unwrap();
+    assert_eq!(next, Step::Start(Job::TryChecks { checks }));
+}
+
+#[sqlx::test]
+async fn an_author_of_checks_pushes_only_to_their_repo(pool: PgPool) {
+    let pod = Pod::of(pool, writes_checks).await;
+    let start = pod.host.main(&checks_repo());
+    pod.fetch(&checks_repo(), &start).await.unwrap();
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+
+    let before = pod.refs();
+    let commit = pod.build(10).await;
+    let refused = pod.push_own(&commit).await.unwrap_err();
+    assert!(refused.contains("error: 403"), "{refused}");
+    assert_eq!(pod.refs(), before);
+
+    let remote = pod.remote(&checks_repo());
+    let to = |branch: &str| format!("{}:{branch}", start.as_str());
+    pod.git(&["push", "--quiet", &remote, &to("refs/heads/main")])
+        .await
+        .unwrap_err();
+    pod.git(&["push", "--quiet", &remote, &to(&pod.branch())])
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn a_reviewer_does_not_read_the_checks(pool: PgPool) {
+    let pod = Pod::of(pool, |job| matches!(job, Job::Review { .. })).await;
+    let checks = pod.host.main(&checks_repo());
+    pod.fetch(&checks_repo(), &checks).await.unwrap_err();
+}
+
+#[sqlx::test]
+async fn checks_that_are_not_on_github_are_refused(pool: PgPool) {
+    let pod = Pod::of(pool, writes_checks).await;
+    let start = pod.host.main(&checks_repo());
+    let files = [("check", &b"new\n"[..])];
+    let on_top = pod.host.commit(&checks_repo(), &[&start], "On top", &files);
+    let alone = pod.host.commit(&checks_repo(), &[], "Alone", &files);
+    let written = |commit: &CommitHash| RunResult::ChecksWritten {
+        commit: WireCommit(commit.as_str().to_owned()),
+        checks: Vec::new(),
+    };
+    let push = |commit: &CommitHash| {
+        let branch = ["update-ref", &pod.branch(), commit.as_str()];
+        pod.host.git(&checks_repo(), &branch);
+    };
+
+    let (status, answer) = pod.hand_in_result(written(&on_top)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer.contains("not the newest one"), "{answer}");
+    push(&alone);
+    let (status_alone, other_history) = pod.hand_in_result(written(&alone)).await;
+    assert_eq!(status_alone, StatusCode::BAD_REQUEST);
+    assert!(
+        other_history.contains("does not contain"),
+        "{other_history}"
+    );
+    push(&on_top);
+    assert_eq!(pod.hand_in_result(written(&on_top)).await, TAKEN);
 }
 
 struct Planner;

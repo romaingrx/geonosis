@@ -114,7 +114,10 @@ impl Code {
     }
 
     fn writable(&self) -> Result<String, GitCallError> {
-        if self.run.may_write(&self.repo) {
+        if self
+            .run
+            .may_write(&self.repo, &self.own.product.checks_repo)
+        {
             Ok(runs::branch(self.run.id.uuid()))
         } else {
             Err(GitCallError::NotAllowed)

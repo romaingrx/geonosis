@@ -37,9 +37,11 @@ pub(super) enum About {
     Pause,
 }
 
+pub(super) const CHECKS_ARE_WRONG: &str = "the checks are wrong";
+
 const FAULTS: [(&str, Fault); 2] = [
     ("the change is wrong", Fault::Change),
-    ("the checks are wrong", Fault::Checks),
+    (CHECKS_ARE_WRONG, Fault::Checks),
 ];
 
 pub(super) fn fault(choice: &Choice) -> sqlx::Result<Fault> {

@@ -12,7 +12,10 @@ use kernel::{
 use sqlx::{PgConnection, PgExecutor, types::Json};
 use time::OffsetDateTime;
 
-use super::{Choice, questions::NewQuestion};
+use super::{
+    Choice,
+    questions::{CHECKS_ARE_WRONG, NewQuestion},
+};
 use crate::{
     columns::ProductColumn,
     keys::{Key as _, KeyColumn},
@@ -226,6 +229,21 @@ pub(crate) async fn map_refusals(
         where issue_id = $1 and subject = 'map_change' and answer <> 'yes'
         order by answered_at, id"#,
         issue.uuid(),
+    );
+    refusals.fetch_all(db).await
+}
+
+/// Only the author of the hidden checks may read them. From old to new.
+pub(crate) async fn checks_refusals(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Vec<String>> {
+    let refusals = sqlx::query_scalar!(
+        r#"select reason as "reason!" from decision
+        where issue_id = $1 and subject = 'failed_check' and answer = $2
+        order by answered_at, id"#,
+        issue.uuid(),
+        CHECKS_ARE_WRONG,
     );
     refusals.fetch_all(db).await
 }

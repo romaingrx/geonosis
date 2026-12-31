@@ -112,7 +112,7 @@ impl Runs {
 
     /// Core does not believe a pod. It asks GitHub without a lock, so that a slow answer holds up
     /// nobody.
-    pub(super) async fn check_build(
+    pub(super) async fn check_code(
         &self,
         github: &GitHub,
         product: &Product,
@@ -126,9 +126,15 @@ impl Runs {
         }
         let outcome = judge(change.connection(), &locked, handed_in.result()).await?;
         drop(change);
-        if let Outcome::Passed(Output::Built(head)) = &outcome {
-            timeout(GITHUB_LIMIT, check_pushed(github, &locked.run, head)).await??;
-        }
+        let Outcome::Passed(output) = outcome else {
+            return Ok(());
+        };
+        let head = match output {
+            Output::Built(head) => head,
+            Output::Checks(commit) => [(product.checks_repo.clone(), commit)].into(),
+            Output::Nothing | Output::Map(_) | Output::Landed(_) => return Ok(()),
+        };
+        timeout(GITHUB_LIMIT, check_pushed(github, &locked.run, &head)).await??;
         Ok(())
     }
 

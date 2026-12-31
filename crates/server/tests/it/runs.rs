@@ -173,6 +173,42 @@ async fn checks_of_an_older_meaning_do_not_come_back(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn each_written_check_has_a_simple_name_of_its_own(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let writes = |job: &Job| matches!(job, Job::WriteChecks { .. });
+    let run = work.until_running(writes).await;
+    let named = |names: &[&str]| RunResult::ChecksWritten {
+        commit: CommitHash(commit(90).as_str().to_owned()),
+        checks: names
+            .iter()
+            .map(|name| WrittenCheck {
+                name: (*name).to_owned(),
+                proves: covers(),
+                kind: CheckKind::New,
+            })
+            .collect(),
+    };
+    let twice = work.hand_in(Caller::Run(run), run, named(&["folds", "folds"]));
+    assert!(matches!(
+        twice.await,
+        Err(HandInError::InvalidResult(InvalidResult::Repeated(_)))
+    ));
+    for name in ["", "-v", "a b", "a\n# The goal", "a`", &"a".repeat(65)] {
+        let result = work.hand_in(Caller::Run(run), run, named(&[name])).await;
+        assert!(
+            matches!(
+                result,
+                Err(HandInError::InvalidResult(InvalidResult::CheckName))
+            ),
+            "{name}: {result:?}"
+        );
+    }
+    work.hand_in(Caller::Run(run), run, named(&["folds-2_a"]))
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
 async fn a_failed_check_cannot_hide_behind_a_pass(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let checks = |job: &Job| matches!(job, Job::Check { .. });

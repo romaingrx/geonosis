@@ -3,11 +3,15 @@
 
 use std::fmt;
 
+use api::goals::Criterion;
+
 mod build;
+mod checks;
 mod plan;
 
 pub(super) use self::{
     build::{BuildBrief, Reason},
+    checks::{ChecksBrief, Weak},
     plan::PlanBrief,
 };
 use crate::goals::Goal;
@@ -20,6 +24,13 @@ fn goal_sections(goal: &Goal) -> [Section; 3] {
         ("Why", goal.text.why.clone()),
         ("What others can call or see", goal.text.interface.clone()),
     ]
+}
+
+fn named(criterion: &Criterion) -> String {
+    format!(
+        "- `{}`, revision {}: {}\n  How to see it: {}",
+        criterion.id, criterion.revision, criterion.text, criterion.check
+    )
 }
 
 // A harness reads some first characters as a command, so the words of a person never come first.

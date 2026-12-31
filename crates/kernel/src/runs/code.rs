@@ -9,6 +9,8 @@ use crate::{
 pub enum Start<'a> {
     /// Main at the time of asking, which core saves with the run.
     Main,
+    /// The same, with main of the repo of the hidden checks.
+    MainAndChecks,
     At(&'a Commits),
     /// No pod asks for the code of this job.
     Nothing,
@@ -20,8 +22,8 @@ impl Job {
         match self {
             Self::Plan => Start::Main,
             Self::Build { base } => Start::At(base),
-            Self::WriteChecks { .. }
-            | Self::TryChecks { .. }
+            Self::WriteChecks { .. } => Start::MainAndChecks,
+            Self::TryChecks { .. }
             | Self::Check { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
@@ -35,7 +37,7 @@ impl Run {
     #[must_use]
     pub const fn start_commits(&self) -> Option<&Commits> {
         match self.job.start() {
-            Start::Main => Some(&self.main),
+            Start::Main | Start::MainAndChecks => Some(&self.main),
             Start::At(commits) => Some(commits),
             Start::Nothing => None,
         }
@@ -49,11 +51,11 @@ impl Run {
 
     /// Whether its pod may push to this repo, and then only to the branch of this run.
     #[must_use]
-    pub fn may_write(&self, repo: &Repo) -> bool {
+    pub fn may_write(&self, repo: &Repo, checks_repo: &Repo) -> bool {
         match &self.job {
             Job::Build { base } => base.contains_key(repo),
+            Job::WriteChecks { .. } => repo == checks_repo,
             Job::Plan
-            | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
             | Job::Check { .. }
             | Job::Review { .. }

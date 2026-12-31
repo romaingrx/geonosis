@@ -362,6 +362,29 @@ async fn a_reason_that_core_refuses_stays_in_the_log() {
 }
 
 #[tokio::test]
+async fn an_author_of_checks_without_a_commit_breaks_off() {
+    let world = World::new("no_checks").await;
+    world.assign(|assignment| {
+        assignment.job = Job::WriteChecks;
+        assignment.checks = assignment.code.pop();
+    });
+    let answer = json!({
+        "summary": "Tests it",
+        "checks": [{"name": "folds", "proves": [], "kind": "guard"}],
+    });
+    let author = Script {
+        ending: Ending::Answered(answer.to_string()),
+        ..Script::new("true")
+    };
+    let result = do_run(&world, &author).await;
+    assert!(
+        matches!(result, Err(WorkError::Unfinished(_))),
+        "{result:?}"
+    );
+    assert_eq!(told(&world), "the agent made no commit");
+}
+
+#[tokio::test]
 async fn a_new_token_counts_from_the_next_call() {
     let world = World::new("new_token").await;
     let token = world.path("token").display().to_string();

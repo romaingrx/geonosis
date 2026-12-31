@@ -69,18 +69,25 @@ pub async fn take(
     let step = next_step(&saved.issue, &world);
     // The time of a run begins when it is saved, so it is not saved before it can work.
     if let Step::Start(job) = &step
-        && (job.place() == Place::Pod && !sight.has_room
-            || job.start() == Start::Main && !knows_main(product, &world.main))
+        && job.place() == Place::Pod
+        && !sight.has_room
     {
         return Ok(Step::Wait);
     }
     Ok(save(change, product, &saved, step, &world).await?)
 }
 
-/// False while the code host does not answer for one of the repos.
-fn knows_main(product: &Product, main: &Main) -> bool {
-    let mut repos = product.repos.iter();
-    repos.all(|repo| main.commits.contains_key(repo))
+/// None while the code host does not answer for one of the repos.
+fn main_of(product: &Product, start: Start<'_>, main: &Commits) -> Option<Commits> {
+    let checks = match start {
+        Start::Main => None,
+        Start::MainAndChecks => Some(&product.checks_repo),
+        Start::At(_) | Start::Nothing => return Some(Commits::new()),
+    };
+    let repos = product.repos.iter().chain(checks);
+    repos
+        .map(|repo| Some((repo.clone(), main.get(repo)?.clone())))
+        .collect()
 }
 
 /// Returns [`Step::Wait`] when the step turns out to have nothing to save.
@@ -95,16 +102,16 @@ async fn save(
     let recorded = match &step {
         Step::Wait | Step::Launch(_) | Step::Remove(_) => return Ok(step),
         Step::Start(job) => {
+            let Some(main) = main_of(product, job.start(), &world.main.commits) else {
+                return Ok(Step::Wait);
+            };
             let facts = job.facts();
             let new = NewRun {
                 job,
                 place: job.place(),
                 agent: facts.role.map(|role| product.agents.of(role)),
                 expires_at: world.now.plus(facts.time_limit),
-                main: match job.start() {
-                    Start::Main => world.main.commits.clone(),
-                    Start::At(_) | Start::Nothing => Commits::new(),
-                },
+                main,
             };
             // Another issue began to land in this repo a moment ago.
             let Some((_, asked)) = runs::ask(db, saved, &new).await? else {

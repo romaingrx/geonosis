@@ -15,7 +15,7 @@ mod duty;
 
 use self::duty::Duty;
 use crate::{
-    checkout::{Checkout, GitError},
+    checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
     harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
     reason::reason,
@@ -53,9 +53,11 @@ pub enum WorkError {
     Schema(#[source] serde_json::Error),
     #[error("the agent gave no answer in the wanted shape")]
     Answer(#[source] serde_json::Error),
+    #[error(transparent)]
+    Unfinished(#[from] Unfinished),
     #[error("geo cannot do this job until now")]
     OtherJob,
-    #[error("geo can only work on one repo until now, and this run has {0}")]
+    #[error("geo cannot do this job with {0} repos")]
     Repos(usize),
     #[error("geo does not know the harness `{0}`")]
     UnknownHarness(String),
@@ -134,21 +136,28 @@ async fn hand_in(
     let Work::Prompt { agent, prompt } = assignment.work else {
         return Err(WorkError::OtherJob);
     };
-    let [start] = assignment.code.as_slice() else {
-        return Err(WorkError::Repos(assignment.code.len()));
+    let (start, beside) = match (duty, &assignment.checks, assignment.code.as_slice()) {
+        (Duty::WriteChecks, Some(checks), product) => (checks, product),
+        (Duty::Plan | Duty::Build, None, [start]) => (start, &[][..]),
+        _ => return Err(WorkError::Repos(assignment.code.len())),
     };
     let Some(harness) = harnesses.iter().find(|one| one.name() == agent.harness) else {
         return Err(WorkError::UnknownHarness(agent.harness));
     };
 
-    let checkout = Checkout::create(
-        &settings.folder,
-        &settings.address,
-        &settings.token,
-        assignment.run,
-        start,
-    )
-    .await?;
+    let fetch = |code| {
+        Checkout::create(
+            &settings.folder,
+            &settings.address,
+            &settings.token,
+            assignment.run,
+            code,
+        )
+    };
+    let checkout = fetch(start).await?;
+    for repo in beside {
+        fetch(repo).await?;
+    }
     let finished = harness
         .work(
             &Task {

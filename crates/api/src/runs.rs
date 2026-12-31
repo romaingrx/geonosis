@@ -175,8 +175,11 @@ pub enum Role {
 pub struct Assignment {
     pub run: Uuid,
     pub job: Job,
-    /// The code to start from.
+    /// The code to start from. Each repo is in the folder `owner/name`, all of them side by side.
     pub code: Vec<RepoCommit>,
+    /// The hidden checks to start from, for the run that writes them. It pushes only there.
+    #[schema(required)]
+    pub checks: Option<RepoCommit>,
     pub work: Work,
     /// After this moment the run can hand in nothing.
     #[serde(with = "rfc3339")]
