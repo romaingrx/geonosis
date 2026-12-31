@@ -17,10 +17,11 @@ ignores the filled copy, because this repo is public.
 
 [setup.sh](machine/setup.sh) makes a fresh Ubuntu 26.04 run core, the gateway,
 Postgres and k3s with gVisor. On a Mac with Apple silicon, make a virtual machine
-for it with [Lima](https://lima-vm.io), then open a shell in it:
+for it with [Lima](https://lima-vm.io), then open a shell in it. The first
+command gives you Lima through [Nix](https://nixos.org), or install it yourself:
 
 ```bash
-brew install lima
+nix develop ./infra/machine
 limactl start --name geonosis infra/machine/lima.yaml
 limactl shell --workdir / geonosis
 ```
