@@ -97,7 +97,7 @@ pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Comman
         .env("GEONOSIS_GATEWAY", "10.42.0.1:4002")
         .env("GEONOSIS_RUN_LIMIT", "2")
         .env("GEONOSIS_GITHUB_APP", "42")
-        .env("GEONOSIS_GITHUB_KEY", key);
+        .env("GEONOSIS_GITHUB_KEY_FILE", key);
     command
 }
 
@@ -110,7 +110,7 @@ async fn core_needs_each_of_its_settings() {
         ("GEONOSIS_GATEWAY", Some("gateway")),
         ("GEONOSIS_RUN_LIMIT", Some("0")),
         ("GEONOSIS_GITHUB_APP", Some("geonosis")),
-        ("GEONOSIS_GITHUB_KEY", None),
+        ("GEONOSIS_GITHUB_KEY_FILE", None),
         ("GEONOSIS_PODS_LISTEN", None),
         ("GEONOSIS_KUBECONFIG", None),
     ] {
@@ -128,16 +128,24 @@ async fn core_needs_each_of_its_settings() {
 }
 
 #[sqlx::test]
-async fn a_broken_key_stays_out_of_the_error(pool: PgPool) {
+async fn the_key_stays_out_of_the_error(pool: PgPool) {
     let products = Folder::new(&[("poggle", PRODUCT)]);
     let key = products.0.join("key.pem");
     let words = "words of the key";
     let text = format!("-----BEGIN RSA PRIVATE KEY-----\n{words}\n-----END RSA PRIVATE KEY-----\n");
-    fs::write(&key, text).unwrap();
+    fs::write(&key, &text).unwrap();
     let database = pool.connect_options().to_url_lossy();
     let error = error_of(&mut with_core(database.as_str(), &products, &key)).await;
     assert!(error.starts_with("cannot connect to GitHub: "), "{error}");
     assert!(!error.contains(words), "{error}");
+
+    let not_a_path = Path::new(&text);
+    let unread = error_of(&mut with_core(database.as_str(), &products, not_a_path)).await;
+    assert!(
+        unread.starts_with("cannot read the file of GEONOSIS_GITHUB_KEY_FILE: "),
+        "{unread}"
+    );
+    assert!(!unread.contains(words), "{unread}");
 }
 
 #[sqlx::test]

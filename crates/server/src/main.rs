@@ -41,12 +41,20 @@ const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
 const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
 const GITHUB_APP: &str = "GEONOSIS_GITHUB_APP";
-const GITHUB_KEY: &str = "GEONOSIS_GITHUB_KEY";
+const GITHUB_KEY_FILE: &str = "GEONOSIS_GITHUB_KEY_FILE";
 /// Only for another GitHub than the public one.
 const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
 const PUBLIC_GITHUB: &str = "https://api.github.com";
-/// Core works only when each of these is there.
-const FOR_CORE: [&str; 6] = [PRODUCTS, CORE, GATEWAY, RUN_LIMIT, GITHUB_APP, GITHUB_KEY];
+/// With one of these, core works by itself and needs the others too.
+const FOR_CORE: [&str; 7] = [
+    PRODUCTS,
+    CORE,
+    GATEWAY,
+    RUN_LIMIT,
+    GITHUB_APP,
+    GITHUB_KEY_FILE,
+    GITHUB_API,
+];
 
 const POD_SIZE: PodSize = PodSize {
     cpus: 2,
@@ -125,6 +133,9 @@ enum CommandError {
     Cluster(#[source] kube::Error),
     #[error(transparent)]
     Products(#[from] SettingsError),
+    // Without the path, because somebody may have set the key itself.
+    #[error("cannot read the file of GEONOSIS_GITHUB_KEY_FILE: {0}")]
+    GitHubKey(#[source] io::Error),
     #[error("cannot connect to GitHub: {0}")]
     GitHub(#[from] GitHubError),
     #[error("cannot serve: {0}")]
@@ -177,23 +188,20 @@ async fn main() -> ExitCode {
 
 async fn serve() -> Result<(), CommandError> {
     let people = listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?;
-    let core = CoreSettings::read()?;
-    let cluster = cluster(core.is_some()).await?;
+    let work = Work::read().await?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
     let person = people::enroll(&pool, &login).await?;
     people::make_admin(&pool, person).await?;
-    let (pods, core) = match (cluster, core) {
-        (Some(cluster), Some(core)) => {
+    let (pods, core) = match work {
+        Work::People => (None, None),
+        Work::Pods(cluster) => (Some(cluster.for_pods(Products::default())), None),
+        Work::Core(cluster, core) => {
             let (products, core) = core.connect(&cluster, &pool).await?;
             (Some(cluster.for_pods(products)), Some(core))
         }
-        (cluster, _) => (
-            cluster.map(|cluster| cluster.for_pods(Products::default())),
-            None,
-        ),
     };
     let core = Box::pin(async {
         match core {
@@ -204,6 +212,28 @@ async fn serve() -> Result<(), CommandError> {
     server::serve(Listeners { people, pods }, pool, person, core)
         .await
         .map_err(CommandError::Serve)
+}
+
+/// What the program does, as its settings say.
+enum Work {
+    People,
+    /// It also answers pods.
+    Pods(Cluster),
+    /// It also works on issues by itself.
+    Core(Cluster, CoreSettings),
+}
+
+impl Work {
+    async fn read() -> Result<Self, CommandError> {
+        let is_set = |name: &&str| env::var_os(name).is_some();
+        if FOR_CORE.iter().any(is_set) {
+            Ok(Self::Core(Cluster::connect().await?, CoreSettings::read()?))
+        } else if [PODS_LISTEN, KUBECONFIG].iter().any(is_set) {
+            Ok(Self::Pods(Cluster::connect().await?))
+        } else {
+            Ok(Self::People)
+        }
+    }
 }
 
 /// What core needs to work by itself, next to the cluster.
@@ -217,11 +247,7 @@ struct CoreSettings {
 }
 
 impl CoreSettings {
-    /// None when no setting of [`FOR_CORE`] is there. Only some of them are a mistake.
-    fn read() -> Result<Option<Self>, CommandError> {
-        if FOR_CORE.iter().all(|name| env::var_os(name).is_none()) {
-            return Ok(None);
-        }
+    fn read() -> Result<Self, CommandError> {
         let products = setting(PRODUCTS, "/etc/geonosis/products")?;
         let addresses = Addresses {
             core: parsed(CORE, "10.42.0.1:4001")?,
@@ -229,16 +255,22 @@ impl CoreSettings {
         };
         let run_limit = parsed(RUN_LIMIT, "2")?;
         let github_app = parsed(GITHUB_APP, "123456")?;
-        let key = PathBuf::from(setting(GITHUB_KEY, "/etc/geonosis/github.pem")?);
-        Ok(Some(Self {
+        let github_key = setting(GITHUB_KEY_FILE, "/etc/geonosis/github.pem")?;
+        let api = match env::var(GITHUB_API) {
+            Err(VarError::NotPresent) => PUBLIC_GITHUB.to_owned(),
+            Err(VarError::NotUnicode(_)) => {
+                return Err(CommandError::UnreadableSetting(GITHUB_API));
+            }
+            Ok(address) => address,
+        };
+        Ok(Self {
             products: Settings::read(Path::new(&products))?,
             addresses,
             run_limit,
-            github_api: env::var(GITHUB_API).unwrap_or_else(|_| PUBLIC_GITHUB.to_owned()),
+            github_api: api,
             github_app,
-            github_key: fs::read_to_string(&key)
-                .map_err(|source| CommandError::File { path: key, source })?,
-        }))
+            github_key: fs::read_to_string(github_key).map_err(CommandError::GitHubKey)?,
+        })
     }
 
     async fn connect(
@@ -271,6 +303,17 @@ struct Cluster {
 }
 
 impl Cluster {
+    async fn connect() -> Result<Self, CommandError> {
+        let listener = listen(PODS_LISTEN, "10.42.0.1:4001").await?;
+        let kubeconfig = Kubeconfig::read_from(setting(KUBECONFIG, "/etc/geonosis/kubeconfig")?)?;
+        let options = KubeConfigOptions::default();
+        let mut config = Config::from_custom_kubeconfig(kubeconfig, &options).await?;
+        // The tokens of the pods never leave the machine.
+        config.proxy_url = None;
+        let client = Client::try_from(config).map_err(CommandError::Cluster)?;
+        Ok(Self { client, listener })
+    }
+
     fn for_pods(self, products: Products) -> ForPods {
         ForPods {
             listener: self.listener,
@@ -278,22 +321,6 @@ impl Cluster {
             products,
         }
     }
-}
-
-/// None when neither setting is there. One without the other is a mistake.
-async fn cluster(is_needed: bool) -> Result<Option<Cluster>, CommandError> {
-    let is_set = |name| env::var_os(name).is_some();
-    if !is_needed && !is_set(PODS_LISTEN) && !is_set(KUBECONFIG) {
-        return Ok(None);
-    }
-    let listener = listen(PODS_LISTEN, "10.42.0.1:4001").await?;
-    let kubeconfig = Kubeconfig::read_from(setting(KUBECONFIG, "/etc/geonosis/kubeconfig")?)?;
-    let options = KubeConfigOptions::default();
-    let mut config = Config::from_custom_kubeconfig(kubeconfig, &options).await?;
-    // The tokens of the pods never leave the machine.
-    config.proxy_url = None;
-    let client = Client::try_from(config).map_err(CommandError::Cluster)?;
-    Ok(Some(Cluster { client, listener }))
 }
 
 async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener, CommandError> {

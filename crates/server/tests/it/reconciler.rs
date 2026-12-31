@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, num::NonZeroU32, pin::pin, time::Duration};
 
 use kernel::{
     actors::Caller,
+    products::ProductName,
     repos::{Commits, Difference, Edit},
 };
 use server::{
@@ -264,6 +265,17 @@ async fn no_more_runs_work_in_pods_than_the_limit_allows(pool: PgPool) {
     work_until(&mut work, &outside, PACE, BOTH_CLOSED).await;
     assert_eq!(work.number(SIDE_BY_SIDE).await, 0);
     assert_eq!(work.number(NOT_PASSED).await, 0);
+}
+
+#[sqlx::test]
+async fn an_open_run_of_a_product_without_settings_takes_no_room(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_running(|_| true).await;
+    work.product.name = ProductName::parse("shop").unwrap();
+    work.issue_of("shop").await;
+    let mut outside = Outside::new(Trouble::None);
+    outside.run_limit = NonZeroU32::MIN;
+    work_until(&mut work, &outside, PACE, "select count(*) - 1 from run").await;
 }
 
 #[sqlx::test]

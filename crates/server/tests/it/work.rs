@@ -166,7 +166,11 @@ impl Work {
     }
 
     pub(crate) async fn another_issue(&self) -> IssueNumber {
-        let body = json!({"product": "poggle", "title": "Fold constants"});
+        self.issue_of("poggle").await
+    }
+
+    pub(crate) async fn issue_of(&self, product: &str) -> IssueNumber {
+        let body = json!({"product": product, "title": "Fold constants"});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
     }

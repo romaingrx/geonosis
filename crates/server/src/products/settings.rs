@@ -39,8 +39,8 @@ enum Mistake {
     Toml(#[from] de::Error),
     #[error("`repos` is empty")]
     NoRepo,
-    #[error("`checks_repo` is also one of the `repos`, so builders could read the hidden checks")]
-    OpenChecks,
+    #[error("`{}` holds hidden checks, so it cannot be one of the `repos` of a product", .0.as_str())]
+    OpenChecks(Repo),
     #[error("core does not know the owner `{0}`")]
     UnknownOwner(String),
     #[error("cannot look for the owner: {0}")]
@@ -157,6 +157,19 @@ impl Settings {
         if found.is_empty() {
             return Err(wrong(folder, Mistake::Empty));
         }
+        for product in &found {
+            for repo in &product.file.repos {
+                // GitHub does not tell capital letters from small ones.
+                let is_same = |other: &Written| {
+                    let checks = other.file.checks_repo.0.as_str();
+                    checks.eq_ignore_ascii_case(repo.0.as_str())
+                };
+                if found.iter().any(is_same) {
+                    let mistake = Mistake::OpenChecks(repo.0.clone());
+                    return Err(wrong(&product.path, mistake));
+                }
+            }
+        }
         Ok(Self(found))
     }
 
@@ -201,7 +214,7 @@ fn folders(folder: &Path) -> io::Result<Vec<PathBuf>> {
         let is_hidden = path
             .file_name()
             .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
-        if path.is_dir() && !is_hidden {
+        if !is_hidden && fs::metadata(&path)?.is_dir() {
             found.push(path);
         }
     }
@@ -219,9 +232,6 @@ fn read_product(folder: &Path) -> Result<Written, SettingsError> {
     let file: File = toml::from_str(&text).map_err(|error| wrong(&path, error))?;
     if file.repos.is_empty() {
         return Err(wrong(&path, Mistake::NoRepo));
-    }
-    if file.repos.iter().any(|repo| repo.0 == file.checks_repo.0) {
-        return Err(wrong(&path, Mistake::OpenChecks));
     }
     Ok(Written { path, name, file })
 }

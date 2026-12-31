@@ -23,7 +23,11 @@ use server::{
     tokens::{Audience, Tokens as _},
 };
 use sqlx::{ConnectOptions as _, PgPool};
-use tokio::{join, process::Command, time::sleep};
+use tokio::{
+    join,
+    process::{Child, Command},
+    time::sleep,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -754,13 +758,15 @@ async fn core_has_no_other_rights() {
 async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool) {
     const STARTED: &str = "select count(*) from run where status = 'started'";
     let cluster = Cluster::connect().await;
-    let work = Work::new(pool.clone()).await;
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    work.say_yes().await;
     let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"].map(|it| Repo::parse(it).unwrap());
     let github = GitHost::new(&repos.each_ref(), &KEY).await;
     for repo in &repos {
         github.set_main(repo, &github.commit(repo, &[], "Start", &[("a", b"1")]));
     }
-    let settings = Folder::new(&[("poggle", PRODUCT)]);
+    let settings = Folder::new(&[("poggle", PRODUCT), ("shop", PRODUCT)]);
     let (key, kubeconfig) = (settings.0.join("key.pem"), settings.0.join("kubeconfig"));
     fs::write(&key, &*KEY).unwrap();
     fs::write(&kubeconfig, cluster.kubeconfig_of_core().await).unwrap();
@@ -772,28 +778,32 @@ async fn the_program_works_on_its_products_and_goes_on_after_a_stop(pool: PgPool
             .spawn()
             .unwrap()
     };
+    let wait_for_runs = async |core: &mut Child, count| {
+        while work.number(STARTED).await < count {
+            assert_eq!(core.try_wait().unwrap(), None);
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
 
     let mut first = start();
-    while work.number(STARTED).await == 0 {
-        assert_eq!(first.try_wait().unwrap(), None);
-        sleep(Duration::from_millis(50)).await;
-    }
-    let run: Uuid = sqlx::query_scalar("select id from run")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    wait_for_runs(&mut first, 1).await;
     let id = first.id().unwrap().to_string();
     let sent = Command::new("kill").args(["-TERM", &id]).status().await;
     assert!(sent.unwrap().success());
     assert!(first.wait().await.unwrap().success());
-    assert_eq!(work.number(STARTED).await, 1, "the run goes on");
 
-    let pod = format!("run-{run}-work");
-    let deleted = cluster.all().delete(&pod, &DeleteParams::default()).await;
-    deleted.unwrap();
+    work.issue_of("shop").await;
     let mut second = start();
-    while work.number("select count(*) from run").await == 1 {
-        assert_eq!(second.try_wait().unwrap(), None);
-        sleep(Duration::from_millis(50)).await;
+    wait_for_runs(&mut second, 2).await;
+    second.kill().await.unwrap();
+    let runs: Vec<Uuid> = sqlx::query_scalar("select id from run where status = 'started'")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let pods = cluster.pods.list().await.unwrap();
+    for run in runs {
+        let run = RunId::new(run.as_u128());
+        assert_eq!(pods.get(&run), Some(&PodState::Running));
+        cluster.pods.remove(run).await.unwrap();
     }
 }

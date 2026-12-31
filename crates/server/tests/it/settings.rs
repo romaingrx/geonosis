@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf};
 
 use kernel::{products::ProductName, repos::Repo, runs::Role};
-use server::products::{Settings, SettingsError};
+use server::products::{Agent, Settings, SettingsError};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -59,8 +59,13 @@ async fn every_product_of_the_folder_is_read(pool: PgPool) {
     let repos = ["ada/poggle", "ada/site"].map(|repo| Repo::parse(repo).unwrap());
     assert_eq!(poggle.repos, repos);
     let builder = poggle.agents.of(Role::Builder);
-    assert_eq!(builder.model, "claude-builder");
-    assert_eq!(builder.effort.as_deref(), Some("high"));
+    let expected = Agent {
+        harness: "claude-code".to_owned(),
+        provider: "anthropic".to_owned(),
+        model: "claude-builder".to_owned(),
+        effort: Some("high".to_owned()),
+    };
+    assert_eq!(*builder, expected);
     assert_eq!(poggle.live_address, None);
 }
 
@@ -87,8 +92,8 @@ fn a_mistake_is_named_with_its_file() {
             "`repos` is empty",
         ),
         (
-            change("ada/site", "ada/poggle-checks"),
-            "`checks_repo` is also one of",
+            change("ada/site", "Ada/Poggle-Checks"),
+            "`Ada/Poggle-Checks` holds hidden checks",
         ),
         (
             change("claude-code", "pi"),
@@ -105,6 +110,18 @@ fn a_mistake_is_named_with_its_file() {
         assert!(error.starts_with(&file.display().to_string()), "{error}");
         assert!(error.contains(mistake), "{error}");
     }
+}
+
+#[test]
+fn no_product_builds_in_the_hidden_checks_of_another() {
+    let shop = PRODUCT.replace("ada/site", "ada/poggle-checks").replace(
+        "checks_repo = \"ada/poggle-checks\"",
+        "checks_repo = \"ada/shop-checks\"",
+    );
+    let folder = Folder::new(&[("poggle", PRODUCT), ("shop", &shop)]);
+    let error = folder.read().unwrap_err().to_string();
+    let file = folder.0.join("shop/product.toml");
+    assert!(error.starts_with(&file.display().to_string()), "{error}");
 }
 
 #[test]

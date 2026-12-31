@@ -40,7 +40,7 @@ use crate::{
 pub struct Reconciler<P, C> {
     pool: PgPool,
     products: Products,
-    /// How many runs may work in pods at the same time, of all products together.
+    /// How many runs may work in pods at the same time, of all these products together.
     run_limit: NonZeroU32,
     outside: Outside<P, C>,
     pace: Pace,
@@ -188,7 +188,8 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             seen: self.carry_on_runs(id, pods, now).await?,
             main: main.clone(),
             now,
-            has_room: runs::open_in_pods(&self.pool).await? < i64::from(self.run_limit.get()),
+            has_room: runs::open_in_pods(&self.pool, &self.products).await?
+                < i64::from(self.run_limit.get()),
         };
         match steps::take(&self.pool, product, number, sight).await? {
             Step::Wait => Ok(false),
