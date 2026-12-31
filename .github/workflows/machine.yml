@@ -3,7 +3,12 @@ name: Machine
 # Sets up a fresh machine with the processor of a Mac, and looks at what runs there.
 on:
   pull_request:
-    paths: [.github/workflows/machine.yml, crates/server/src/main.rs, infra/machine/**]
+    paths:
+      - .github/workflows/machine.yml
+      - Cargo.lock
+      - crates/server/src/main.rs
+      - infra/machine/**
+      - rust-toolchain.toml
   workflow_dispatch:
 
 concurrency:

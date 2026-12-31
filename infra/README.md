@@ -36,7 +36,7 @@ sudo /opt/geonosis/infra/machine/setup.sh <your GitHub login>
 ```
 
 The API for people then answers on port 4000, also on the Mac. `just web` there
-shows the page. To update, pull the code on the machine and run `setup.sh` again.
+shows the page. Run `setup.sh` again after you pull new code or write another key.
 
 ## Make the state bucket, once
 
