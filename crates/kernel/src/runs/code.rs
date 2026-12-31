@@ -1,6 +1,6 @@
 use crate::{
     commits::CommitHash,
-    repos::{Commits, Repo},
+    repos::{Change, Commits, Repo},
     runs::{Job, Run},
 };
 
@@ -12,6 +12,8 @@ pub enum Start<'a> {
     /// The same, with main of the repo of the hidden checks.
     MainAndChecks,
     At(&'a Commits),
+    /// Its pod can also read the head, but does not start there: words in it could steer an agent.
+    BaseOf(&'a Change),
     /// No pod asks for the code of this job.
     Nothing,
 }
@@ -23,9 +25,9 @@ impl Job {
             Self::Plan => Start::Main,
             Self::Build { base } => Start::At(base),
             Self::WriteChecks { .. } => Start::MainAndChecks,
+            Self::Review { change } => Start::BaseOf(change),
             Self::TryChecks { .. }
             | Self::Check { .. }
-            | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
             | Self::LiveCheck => Start::Nothing,
@@ -39,6 +41,7 @@ impl Run {
         match self.job.start() {
             Start::Main | Start::MainAndChecks => Some(&self.main),
             Start::At(commits) => Some(commits),
+            Start::BaseOf(change) => Some(&change.base),
             Start::Nothing => None,
         }
     }
@@ -46,7 +49,11 @@ impl Run {
     /// The one commit of this repo that its pod may fetch, with everything under it.
     #[must_use]
     pub fn may_read(&self, repo: &Repo) -> Option<&CommitHash> {
-        self.start_commits()?.get(repo)
+        match self.job.start() {
+            Start::Main | Start::MainAndChecks | Start::At(_) => self.start_commits()?.get(repo),
+            Start::BaseOf(change) => change.head.get(repo),
+            Start::Nothing => None,
+        }
     }
 
     /// Whether its pod may push to this repo, and then only to the branch of this run.

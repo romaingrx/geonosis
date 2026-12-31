@@ -679,6 +679,7 @@ export const zWork = z.union([
  * What `geo` gets when it asks for the work of its run.
  */
 export const zAssignment = z.object({
+    change: z.array(zRepoCommit),
     checks: zRepoCommit.nullable(),
     code: z.array(zRepoCommit),
     expires_at: z.iso.datetime({ offset: true }),

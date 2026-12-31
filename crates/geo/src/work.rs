@@ -132,31 +132,44 @@ async fn hand_in(
     assignment: Assignment,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
-    let duty = Duty::of(assignment.job)?;
-    let Work::Prompt { agent, prompt } = assignment.work else {
+    let Assignment {
+        run,
+        job,
+        code,
+        checks,
+        change,
+        work: assigned,
+        expires_at: _,
+    } = assignment;
+    let duty = Duty::of(job)?;
+    let Work::Prompt { agent, prompt } = assigned else {
         return Err(WorkError::OtherJob);
     };
-    let (start, beside) = match (duty, &assignment.checks, assignment.code.as_slice()) {
-        (Duty::WriteChecks, Some(checks), product) => (checks, product),
-        (Duty::Plan | Duty::Build, None, [start]) => (start, &[][..]),
-        _ => return Err(WorkError::Repos(assignment.code.len())),
+    let (start, to_read, beside) = match (duty, &checks, change.as_slice(), code.as_slice()) {
+        (Duty::WriteChecks, Some(checks), [], product) => (checks, &checks.commit, product),
+        (Duty::Plan | Duty::Build, None, [], [start]) => (start, &start.commit, &[][..]),
+        (Duty::Review, None, [change], [start]) if change.repo == start.repo => {
+            (start, &change.commit, &[][..])
+        }
+        _ => return Err(WorkError::Repos(code.len())),
     };
     let Some(harness) = harnesses.iter().find(|one| one.name() == agent.harness) else {
         return Err(WorkError::UnknownHarness(agent.harness));
     };
 
-    let fetch = |code| {
+    let fetch = |from, readable| {
         Checkout::create(
             &settings.folder,
             &settings.address,
             &settings.token,
-            assignment.run,
-            code,
+            run,
+            from,
+            readable,
         )
     };
-    let checkout = fetch(start).await?;
+    let checkout = fetch(start, to_read).await?;
     for repo in beside {
-        fetch(repo).await?;
+        fetch(repo, &repo.commit).await?;
     }
     let finished = harness
         .work(

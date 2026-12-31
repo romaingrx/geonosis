@@ -1,17 +1,10 @@
 use std::fmt;
 
-use api::{changes::Covered, maps::MapDifference};
-use kernel::issues::Title;
-
-use super::{Quoted, goal_sections, join};
-use crate::goals::Goal;
+use super::{Quoted, Wanted, join};
 
 /// Everything that a builder gets to know. What the hidden checks found has no place here.
 pub(in crate::runs) struct BuildBrief {
-    pub(in crate::runs) title: Title,
-    pub(in crate::runs) goal: Option<Goal>,
-    pub(in crate::runs) covers: Vec<Covered>,
-    pub(in crate::runs) map_change: Vec<MapDifference>,
+    pub(in crate::runs) wanted: Wanted,
     pub(in crate::runs) setback: Option<Reason>,
 }
 
@@ -37,17 +30,7 @@ Build the change below in the repo in this folder, and follow the instructions o
 
 impl BuildBrief {
     pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
-        let mut sections = vec![("The change", self.title.as_str().to_owned())];
-        if let Some(goal) = &self.goal {
-            sections.extend(goal_sections(goal));
-        }
-        let covered: Vec<_> = self
-            .covers
-            .iter()
-            .filter_map(|one| self.line(one))
-            .collect();
-        sections.push(("What has to be true", covered.join("\n")));
-        sections.push(("The map", self.map()?));
+        let mut sections = self.wanted.sections()?;
         if let Some(reason) = &self.setback {
             sections.push((
                 "Why the last attempt was not good enough",
@@ -55,35 +38,6 @@ impl BuildBrief {
             ));
         }
         Ok(join(RULES, sections))
-    }
-
-    /// None for a criterion that the goal does not have any more.
-    fn line(&self, covered: &Covered) -> Option<String> {
-        match covered {
-            Covered::Criterion { id, .. } => {
-                let criterion = self.goal.as_ref()?.criterion(id)?;
-                Some(format!(
-                    "- {}\n  How to see it: {}",
-                    criterion.text, criterion.check
-                ))
-            }
-            Covered::Promise { text, .. } => Some(format!("- {text}")),
-        }
-    }
-
-    fn map(&self) -> serde_json::Result<String> {
-        if self.map_change.is_empty() {
-            return Ok("The map of the product stays as it is.".to_owned());
-        }
-        let differences: Vec<_> = self
-            .map_change
-            .iter()
-            .map(|difference| Ok(format!("- `{}`", serde_json::to_string(difference)?)))
-            .collect::<serde_json::Result<_>>()?;
-        Ok(format!(
-            "Change the map of the product exactly like this:\n\n{}",
-            differences.join("\n")
-        ))
     }
 }
 

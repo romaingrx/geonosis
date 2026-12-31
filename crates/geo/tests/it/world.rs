@@ -154,6 +154,7 @@ fn build_from(base: &str) -> Assignment {
             commit: CommitHash(base.to_owned()),
         }],
         checks: None,
+        change: Vec::new(),
         work: Work::Prompt {
             agent: Agent {
                 role: Role::Builder,

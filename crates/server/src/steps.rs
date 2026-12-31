@@ -82,7 +82,7 @@ fn main_of(product: &Product, start: Start<'_>, main: &Commits) -> Option<Commit
     let checks = match start {
         Start::Main => None,
         Start::MainAndChecks => Some(&product.checks_repo),
-        Start::At(_) | Start::Nothing => return Some(Commits::new()),
+        Start::At(_) | Start::BaseOf(_) | Start::Nothing => return Some(Commits::new()),
     };
     let repos = product.repos.iter().chain(checks);
     repos

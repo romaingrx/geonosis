@@ -5,7 +5,7 @@ use api::{
 use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
-    runs::{Job, Moment},
+    runs::{Job, Moment, Start},
     steps::Setback,
 };
 use sqlx::PgConnection;
@@ -13,7 +13,7 @@ use thiserror::Error;
 
 use super::{
     HandInError, Runs,
-    prompt::{BuildBrief, ChecksBrief, PlanBrief, Reason, Weak},
+    prompt::{BuildBrief, ChecksBrief, PlanBrief, Reason, ReviewBrief, Wanted, Weak},
     results, store,
 };
 use crate::{
@@ -49,7 +49,7 @@ impl Runs {
     ) -> Result<Assignment, AssignmentError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
         self.check_open(&locked, now).map_err(HandInError::from)?;
-        let (Some(start), Some(issue), Some(agent), Some(role)) = (
+        let (Some(commits), Some(issue), Some(agent), Some(role)) = (
             locked.run.start_commits(),
             locked.issue,
             locked.agent,
@@ -59,14 +59,18 @@ impl Runs {
         };
         let db = change.connection();
         let checks_repo = product.checks_repo.as_str();
-        let (mut checks, code): (Vec<_>, _) = code(start)
+        let (mut checks, start): (Vec<_>, _) = code(commits)
             .into_iter()
             .partition(|one| one.repo.0 == checks_repo);
         Ok(Assignment {
             run: run.uuid(),
             job: run_job(&locked.run.job),
-            code,
+            code: start,
             checks: checks.pop(),
+            change: match locked.run.job.start() {
+                Start::BaseOf(reviewed) => code(&reviewed.head),
+                Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
+            },
             work: Work::Prompt {
                 agent: Agent {
                     role: run_role(role),
@@ -112,11 +116,21 @@ async fn prompt(
                 None => None,
             };
             let brief = BuildBrief {
-                title: planned.title,
-                goal: saved.goal,
-                covers: planned.covers.0,
-                map_change: planned.map_change.map_or_default(|map| map.0),
+                wanted: Wanted {
+                    planned,
+                    goal: saved.goal,
+                },
                 setback,
+            };
+            Ok(brief.prompt()?)
+        }
+        Job::Review { change } => {
+            let brief = ReviewBrief {
+                wanted: Wanted {
+                    planned,
+                    goal: saved.goal,
+                },
+                change,
             };
             Ok(brief.prompt()?)
         }
@@ -133,7 +147,6 @@ async fn prompt(
         }
         Job::TryChecks { .. }
         | Job::Check { .. }
-        | Job::Review { .. }
         | Job::Combine { .. }
         | Job::Land(_)
         | Job::LiveCheck => Err(AssignmentError::NoWork),

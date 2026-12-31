@@ -180,6 +180,8 @@ pub struct Assignment {
     /// The hidden checks to start from, for the run that writes them. It pushes only there.
     #[schema(required)]
     pub checks: Option<RepoCommit>,
+    /// The change to review, on top of `code`. Empty for every other job.
+    pub change: Vec<RepoCommit>,
     pub work: Work,
     /// After this moment the run can hand in nothing.
     #[serde(with = "rfc3339")]

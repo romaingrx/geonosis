@@ -1038,10 +1038,18 @@
           "job",
           "code",
           "checks",
+          "change",
           "work",
           "expires_at"
         ],
         "properties": {
+          "change": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepoCommit"
+            },
+            "description": "The change to review, on top of `code`. Empty for every other job."
+          },
           "checks": {
             "oneOf": [
               {

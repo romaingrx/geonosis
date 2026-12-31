@@ -8,11 +8,15 @@ use api::goals::Criterion;
 mod build;
 mod checks;
 mod plan;
+mod review;
+mod wanted;
 
 pub(super) use self::{
     build::{BuildBrief, Reason},
     checks::{ChecksBrief, Weak},
     plan::PlanBrief,
+    review::ReviewBrief,
+    wanted::Wanted,
 };
 use crate::goals::Goal;
 

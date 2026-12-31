@@ -89,6 +89,7 @@ def pod(tmp_path: Path, core: Core, provider: Provider, run: str) -> Pod:
         "run": RUN,
         "job": "build",
         "code": [{"repo": REPO, "commit": base}],
+        "change": [],
         "work": {
             "kind": "prompt",
             "agent": {

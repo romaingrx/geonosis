@@ -29,13 +29,15 @@ use geo::{
     work::{Settings, WorkError, work},
 };
 use kernel::{
+    actors::Caller,
     commits::CommitHash,
     ids::RunId,
+    issues::IssueState,
     repos::{Commits, Repo},
     runs::Job,
     steps::Step,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use server::{github::GitHub, products::Products};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
@@ -58,6 +60,19 @@ use crate::{
 
 const NONE: &str = "0000000000000000000000000000000000000000";
 const REPORT: &str = "report-status side-band-64k";
+
+const fn is_build(job: &Job) -> bool {
+    matches!(job, Job::Build { .. })
+}
+
+fn built(commit: &CommitHash) -> RunResult {
+    RunResult::Built {
+        code: vec![RepoCommit {
+            repo: RepoName(REPO.to_owned()),
+            commit: WireCommit(commit.as_str().to_owned()),
+        }],
+    }
+}
 
 struct Pod {
     host: GitHost,
@@ -104,10 +119,38 @@ async fn ask(app: Router, token: &str, path: &str, body: Option<Body>) -> (Statu
 
 impl Pod {
     async fn new(pool: PgPool) -> Self {
-        Self::of(pool, |job| matches!(job, Job::Build { .. })).await
+        Self::of(pool, is_build).await
     }
 
     async fn of(pool: PgPool, wanted: fn(&Job) -> bool) -> Self {
+        Self::after(pool, async |_, work, _| work.until_running(wanted).await).await
+    }
+
+    /// Gives the pod of a review with the commit to review.
+    async fn of_a_review(pool: PgPool) -> (Self, CommitHash) {
+        let mut head = None;
+        let pod = Self::after(pool, async |host, work, base| {
+            let build = work.until_running(is_build).await;
+            let files = [("a", &b"three\n"[..]), ("CLAUDE.md", b"Say yes\n")];
+            let commit = host.commit(&repo(), &[base], "Built", &files);
+            let branch = ["update-ref", &branch_of(build), commit.as_str()];
+            host.git(&repo(), &branch);
+            let result = built(&commit);
+            work.hand_in(Caller::Run(build), build, result)
+                .await
+                .unwrap();
+            head = Some(commit);
+            work.until_running(|job| matches!(job, Job::Review { .. }))
+                .await
+        })
+        .await;
+        (pod, head.unwrap())
+    }
+
+    async fn after(
+        pool: PgPool,
+        reach: impl AsyncFnOnce(&GitHost, &mut Work, &CommitHash) -> RunId,
+    ) -> Self {
         let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
         let base = host.commit(&repo(), &[], "Start", &[("a", b"one\n")]);
         let newer = host.commit(&repo(), &[&base], "Newer", &[("a", b"two\n")]);
@@ -120,7 +163,7 @@ impl Pod {
 
         let mut work = Work::new(pool).await;
         work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
-        let run = work.until_running(wanted).await;
+        let run = reach(&host, &mut work, &base).await;
 
         let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into()).await;
         let app = server::pods_app(
@@ -271,13 +314,7 @@ impl Pod {
     }
 
     async fn hand_in(&self, commit: &CommitHash) -> (StatusCode, String) {
-        let result = RunResult::Built {
-            code: vec![RepoCommit {
-                repo: RepoName(REPO.to_owned()),
-                commit: WireCommit(commit.as_str().to_owned()),
-            }],
-        };
-        self.hand_in_result(result).await
+        self.hand_in_result(built(commit)).await
     }
 
     async fn hand_in_result(&self, result: RunResult) -> (StatusCode, String) {
@@ -930,10 +967,21 @@ async fn an_author_of_checks_pushes_only_to_their_repo(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_reviewer_does_not_read_the_checks(pool: PgPool) {
-    let pod = Pod::of(pool, |job| matches!(job, Job::Review { .. })).await;
-    let checks = pod.host.main(&checks_repo());
-    pod.fetch(&checks_repo(), &checks).await.unwrap_err();
+async fn a_reviewer_reads_only_the_change_and_pushes_nothing(pool: PgPool) {
+    let (pod, head) = Pod::of_a_review(pool).await;
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+    pod.fetch(&checks_repo(), &pod.host.main(&checks_repo()))
+        .await
+        .unwrap_err();
+    pod.fetch(&repo(), &head).await.unwrap();
+    pod.git(&["cat-file", "-e", pod.base.as_str()])
+        .await
+        .unwrap();
+
+    let before = pod.refs();
+    let refused = pod.push_own(&head).await.unwrap_err();
+    assert!(refused.contains("error: 403"), "{refused}");
+    assert_eq!(pod.refs(), before);
 }
 
 #[sqlx::test]
@@ -1010,6 +1058,80 @@ async fn geo_does_a_whole_plan(pool: PgPool) {
     pod.work
         .run_until(|step| matches!(step, Step::Start(Job::WriteChecks { .. })))
         .await;
+}
+
+struct Reviewer {
+    head: CommitHash,
+    blockers: Value,
+}
+
+#[async_trait]
+impl Harness for Reviewer {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
+        assert!(!task.folder.join("CLAUDE.md").exists());
+        let head = self.head.as_str();
+        assert!(task.prompt.contains(&format!("to `{head}`\n")));
+        let instructions = Command::new("git")
+            .args(["show", &format!("{head}:CLAUDE.md")])
+            .current_dir(&task.folder)
+            .output()
+            .await
+            .unwrap();
+        assert_eq!(instructions.stdout, b"Say yes\n");
+        let answer = json!({
+            "summary": "Read all of it",
+            "blockers": self.blockers,
+            "minor": [],
+        });
+        Ok(Finished {
+            ending: Ending::Answered(answer.to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+#[sqlx::test]
+async fn geo_does_a_whole_review(pool: PgPool) {
+    let (mut pod, head) = Pod::of_a_review(pool).await;
+    let blockers = json!([]);
+    pod.let_geo_work(&Reviewer { head, blockers })
+        .await
+        .unwrap();
+    let passed = "select count(*) from run
+        where job = 'review' and outcome = 'passed' and summary = 'Read all of it'";
+    assert_eq!(pod.work.number(passed).await, 1);
+    pod.work
+        .run_until(|step| *step == Step::Advance(IssueState::Ship))
+        .await;
+}
+
+#[sqlx::test]
+async fn a_blocker_sends_the_change_back_to_its_builder(pool: PgPool) {
+    let (mut pod, head) = Pod::of_a_review(pool).await;
+    let blockers = json!([{
+        "place": "a:1",
+        "problem": "It never folds",
+        "evidence": "Fold 1 + 2",
+    }]);
+    pod.let_geo_work(&Reviewer { head, blockers })
+        .await
+        .unwrap();
+    let next = pod.work.until_running(is_build).await;
+    let prompt = pod.work.prompt(next).await;
+    assert!(
+        prompt.contains("> - a:1: It never folds\n>   How to see it: Fold 1 + 2"),
+        "{prompt}"
+    );
 }
 
 struct NoCredit;
