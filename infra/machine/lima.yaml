@@ -4,7 +4,7 @@ base: template:_images/ubuntu-26.04
 cpus: 4
 memory: 16GiB
 disk: 100GiB
-# Agents work in here, so it sees no folder and no local service of the Mac.
+# Agents work in here, so it sees no folder of the Mac, and no service that listens only on the Mac itself.
 mounts: []
 networkOpts:
   hostLoopback: false

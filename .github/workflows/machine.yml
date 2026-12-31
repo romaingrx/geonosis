@@ -38,6 +38,7 @@ jobs:
           if output=$(sudo infra/machine/setup.sh dev 2>&1); then exit 1; fi
           grep --fixed-strings /etc/geonosis/gateway/anthropic <<<"$output"
           [[ ! -e /etc/geonosis ]]
+          if command -v psql k3s; then exit 1; fi
 
       - name: Set up the machine
         run: |

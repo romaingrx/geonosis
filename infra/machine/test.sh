@@ -43,7 +43,7 @@ spec:
         - sh
         - -c
         - |
-          dmesg | grep -i gvisor
+          cat /proc/version
           for address in 10.42.0.1:4001 10.42.0.1:4002 10.42.0.1:4000 10.42.0.1:5432 10.42.0.1:6443 10.43.0.1:443 1.1.1.1:443; do
             nc -w 3 "${address%:*}" "${address#*:}" </dev/null >/dev/null 2>&1 && echo "reached $address"
           done

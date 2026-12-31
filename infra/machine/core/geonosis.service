@@ -1,7 +1,6 @@
 [Unit]
 Description=Core of Geonosis
-Wants=network-online.target
-After=network-online.target postgresql.service k3s.service
+After=postgresql.service k3s.service
 
 [Service]
 User=geonosis

@@ -38,11 +38,14 @@ select 'create database geonosis owner geonosis' where not exists (select from p
 SQL
 systemctl restart postgresql
 
-k3s kubectl wait --namespace runs --for=create --timeout=2m secret/core
-k3s kubectl wait --namespace runs --for=jsonpath='{.data.token}' --timeout=2m secret/core
-k3s kubectl wait --for=condition=Ready --timeout=2m node --all
-k3s kubectl get --namespace runs secret/core --output go-template-file=infra/machine/core/kubeconfig.tmpl |
-  install --owner geonosis --mode 400 /dev/stdin /etc/geonosis/kubeconfig
+k3s kubectl wait --for=create --for=condition=Ready --timeout=2m node --all
+k3s kubectl wait --namespace runs --for=create --for=jsonpath='{.data.token}' --timeout=2m secret/core
+(
+  umask 077
+  k3s kubectl get --namespace runs secret/core \
+    --output go-template-file=infra/machine/core/kubeconfig.tmpl >/etc/geonosis/kubeconfig
+)
+chown geonosis /etc/geonosis/kubeconfig
 echo "GEONOSIS_PERSON=$person" >/etc/geonosis/core.env
 install --mode 644 infra/machine/core/geonosis.service /etc/systemd/system/
 systemctl daemon-reload
@@ -55,7 +58,7 @@ chown "$gateway_user" "$key"
 chmod 400 "$key"
 docker rm --force geonosis-gateway >/dev/null 2>&1 || true
 docker run --detach --name geonosis-gateway --network host --restart unless-stopped --cap-drop ALL \
-  --volume /etc/geonosis/gateway:/keys:ro --env CORE_ADDRESS=127.0.0.1:4001 \
+  --log-driver journald --volume /etc/geonosis/gateway:/keys:ro --env CORE_ADDRESS=127.0.0.1:4001 \
   --env ANTHROPIC_URL=https://api.anthropic.com geonosis-gateway >/dev/null
 
 answers() {
