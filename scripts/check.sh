@@ -42,10 +42,11 @@ tests() {
 }
 
 web() {
+  # CI calls this directly, so a new check of the web goes into package.json.
   step pnpm run check
 }
 
-# CI runs each part in its own job.
+# CI runs these parts side by side.
 [[ $# -gt 0 ]] || set -- code tests web
 for part; do
   case $part in
