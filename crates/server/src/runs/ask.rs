@@ -11,9 +11,8 @@ use crate::{
 };
 
 impl Runs {
-    /// Asks the owner of the issue something. The run goes on, and once it has ended, the
-    /// answer starts its job again. The same question can come twice, when the first answer
-    /// of core got lost.
+    /// The run goes on, and once it has ended, the answer starts its job again. The same
+    /// question can come twice, when the first answer of core got lost.
     ///
     /// # Errors
     ///

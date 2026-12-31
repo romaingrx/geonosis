@@ -41,7 +41,6 @@ fn assert_needed(state: IssueState, wanted: impl Fn(&Job) -> bool) {
 fn plan_names_what_is_missing() {
     let blocked = gaps_after(IssueState::Plan, |factory| {
         factory.issue.blocked_by.insert(IssueId::new(7));
-        // It can be too early to plan more than that.
         factory.issue.covers.clear();
     });
     assert_eq!(blocked, [Gap::Blocked(BTreeSet::from([IssueId::new(7)]))]);

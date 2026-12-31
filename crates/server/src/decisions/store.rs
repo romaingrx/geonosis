@@ -183,8 +183,7 @@ pub(crate) async fn of_issue(
         .collect())
 }
 
-/// What the prompt of this run has to tell about the runs before it, from old to new. Also of
-/// earlier attempts, so that nobody is asked the same thing twice.
+/// Counts earlier attempts too, so that nobody is asked the same thing twice.
 ///
 /// # Errors
 ///

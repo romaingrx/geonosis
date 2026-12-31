@@ -35,7 +35,6 @@ pub(crate) struct Factory {
     /// Everything that was started outside.
     pub(crate) launched: Vec<Job>,
     pub(crate) asked: Vec<Question>,
-    /// The runs that wait for an answer to their question.
     pub(crate) unanswered: BTreeSet<RunId>,
     pub(crate) next_commit: u8,
 }
@@ -206,7 +205,6 @@ impl Factory {
             .collect()
     }
 
-    /// A run asks the owner something, and goes on.
     pub(crate) fn save_question(&mut self, run: RunId) {
         self.unanswered.insert(run);
         self.issue.undecided = true;

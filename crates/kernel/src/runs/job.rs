@@ -28,7 +28,6 @@ pub enum Job {
     /// Uses every access that the builder will need.
     TryAccess,
     Build {
-        /// Where main was when the work began.
         base: Commits,
         /// Where the builder starts: the base, or what a build that asked a person left.
         start: Commits,

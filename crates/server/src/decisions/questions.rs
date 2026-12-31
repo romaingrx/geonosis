@@ -40,7 +40,6 @@ pub(super) enum Asker {
     Core(Option<RunId>),
 }
 
-/// What a run asks the owner of its issue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunQuestion {
     text: String,

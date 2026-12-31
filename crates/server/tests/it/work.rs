@@ -287,7 +287,6 @@ impl Work {
         runs.hand_in(&self.product, run, &handed_in, self.now).await
     }
 
-    /// Offers two answers.
     pub(crate) async fn ask(
         &self,
         caller: Caller,

@@ -50,8 +50,8 @@ pub struct Issue {
     pub paused: bool,
     /// A question about this issue waits for a person.
     pub undecided: bool,
-    /// Runs whose job starts again, because a person answered a question about them. A build
-    /// in here that passed had asked it itself, since core asks only about runs that did not.
+    /// Runs whose job starts again after an answer. A build in here that passed had asked it
+    /// itself, since core asks only about runs that did not.
     pub retried: BTreeSet<RunId>,
     /// From old to new.
     pub runs: Vec<Run>,

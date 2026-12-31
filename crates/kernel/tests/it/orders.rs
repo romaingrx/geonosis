@@ -82,7 +82,6 @@ enum Event {
     /// A worker, a pod or the code host is done. A worker can say so again and again.
     Finish(RunId),
     Resume,
-    /// The owner answers the questions of the runs.
     Answer,
     /// Somebody gives the owner their access back.
     OwnerReturns,
@@ -92,7 +91,6 @@ enum Event {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Trouble {
     Fail(RunId, Outcome),
-    /// The builder asks a person something, and goes on.
     Ask(RunId),
     /// The pod is gone, or core stopped while it combined commits.
     Lose(RunId),
@@ -108,7 +106,6 @@ impl Model for Orders {
     type State = State;
     type Action = Event;
 
-    /// The plan is done, and nobody builds yet.
     fn init_states(&self) -> Vec<State> {
         let mut factory = Factory::new(self.repos);
         factory.issue.builder = self.builder;
@@ -341,7 +338,6 @@ impl State {
         Some(self)
     }
 
-    /// None when the kernel refuses the question.
     fn ask(mut self, id: RunId) -> Option<Self> {
         let run = self.factory.issue.run(id)?;
         let caller = match run.place {
@@ -511,7 +507,6 @@ impl State {
         }
     }
 
-    /// The commits of a build that asked, once its question was answered.
     fn unfinished<'run>(&self, run: &'run Run) -> Option<(&'run Commits, &'run Commits)> {
         if let Job::Build { base, .. } = &run.job
             && let Status::Ended(Outcome::Passed(Output::Built(head))) = &run.status
@@ -761,7 +756,6 @@ fn a_merge_repeated_after_a_restart_is_found() {
 
 #[test]
 fn work_before_the_answer_is_found() {
-    // An open question holds nothing.
     let next_step = |issue: &Issue, world: &World| {
         let mut issue = issue.clone();
         issue.undecided = false;

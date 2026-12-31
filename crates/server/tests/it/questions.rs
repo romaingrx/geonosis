@@ -26,7 +26,6 @@ use crate::work::{Work, built, commit, reason, repo, service};
 
 const OPERATORS: &str = "Which operators?";
 const QUESTIONS: &str = "select count(*) from decision where from_run";
-/// Those that wait for the owner of their issue.
 const FOR_THE_OWNER: &str = "select count(*) from decision join issue on issue.id = issue_id
     where from_run and asked_id = owner_id and answer is null";
 const AT_WORK: &str = "select count(*) from run where status = 'started'";
@@ -40,7 +39,6 @@ const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
 }
 
-/// A plan asks this and then hands in what it has.
 async fn planned_and_asked(work: &mut Work, question: &str) -> RunId {
     let run = work.until_running(is_plan).await;
     work.ask(Caller::Run(run), run, question).await.unwrap();
@@ -267,7 +265,6 @@ async fn a_build_goes_on_from_its_commits_after_another_issue_landed(pool: PgPoo
         .await;
 }
 
-/// Closes the issue without an answer to the question of the other one.
 async fn until_closed_beside(work: &mut Work, waiting: DecisionId) {
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     loop {
