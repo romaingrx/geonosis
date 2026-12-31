@@ -24,7 +24,7 @@ use self::store::Extended;
 pub(crate) use self::{
     details::{About, details},
     routes::{Contract, routes},
-    service::{ask, end, renew, start},
+    service::{ask, end, renew, save_images, start},
     store::{NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue},
 };
 pub use self::{

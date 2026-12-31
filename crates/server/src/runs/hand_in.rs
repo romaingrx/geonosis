@@ -3,7 +3,7 @@ use kernel::{
     authorization::{Action, Denied, Resource},
     ids::RunId,
     products::ProductName,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output},
+    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -36,6 +36,8 @@ pub enum HandInError {
     InvalidResult(#[from] InvalidResult),
     #[error(transparent)]
     InvalidPlan(#[from] InvalidPlan),
+    #[error("a pod handed in before core saw its image, so it has to try again")]
+    UnknownImage,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -97,6 +99,9 @@ impl Runs {
         match self.check_open(&locked, now) {
             Err(NotAccepted::Ended) if locked.holds(handed_in) => return Ok(()),
             allowed => allowed?,
+        }
+        if locked.run.place == Place::Pod && locked.image.is_none() {
+            return Err(HandInError::UnknownImage);
         }
 
         let outcome = judge(db, &locked, handed_in.result()).await?;
