@@ -22,7 +22,6 @@ interface OpenDecisionProps {
 	onOpenChange: ((isOpen: boolean) => void) | undefined;
 	/** Keeps this question open when another one arrives. */
 	onFocus: () => void;
-	/** The form of the answer. */
 	children: ReactNode;
 }
 

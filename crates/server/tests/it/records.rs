@@ -205,7 +205,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 51] = [
+const REFUSED: [(&str, &str); 53] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -230,6 +230,14 @@ const REFUSED: [(&str, &str); 51] = [
     ),
     ("run_person_id_fkey", "update run set person_id = app_id"),
     ("run_app_id_fkey", "update run set app_id = person_id"),
+    (
+        "only_pods_have_an_image",
+        "update run set job = 'build', place = 'local', image = 'sha256:1'",
+    ),
+    (
+        "a_result_from_a_pod_has_its_image",
+        "update run set report = '{}'",
+    ),
     ("an_agent_is_whole", "update run set harness = 'claude-code'"),
     (
         "an_agent_is_whole",
@@ -445,7 +453,8 @@ async fn nobody_can_change_what_happened(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     check_run(&pool, id).await;
     sqlx::raw_sql(
-        "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}';
+        "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}',
+            image = 'sha256:1';
         insert into decision (product, subject, version, question, asked_id, options, answer,
             reason, answered_by, answered_by_kind, answered_at)
         select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
@@ -468,7 +477,7 @@ async fn a_failed_run_keeps_what_it_found(pool: PgPool) {
     check_run(&pool, id).await;
     sqlx::query(
         "update run set status = 'ended', outcome = 'failed', ended_at = now(),
-            summary = 'It drops errors', report = '{}'",
+            summary = 'It drops errors', report = '{}', image = 'sha256:1'",
     )
     .execute(&pool)
     .await

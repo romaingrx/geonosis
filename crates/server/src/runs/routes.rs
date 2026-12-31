@@ -126,7 +126,10 @@ impl HandInError {
                 | InvalidPlan::UnknownIssue(_)
                 | InvalidPlan::Circular,
             ) => ErrorCode::InvalidRequest,
-            Self::InvalidPlan(InvalidPlan::Database(_)) | Self::Database(_) => ErrorCode::Internal,
+            // `geo` tries again only when core failed.
+            Self::UnknownImage
+            | Self::InvalidPlan(InvalidPlan::Database(_))
+            | Self::Database(_) => ErrorCode::Internal,
         }
     }
 }

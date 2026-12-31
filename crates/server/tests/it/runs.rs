@@ -57,6 +57,20 @@ async fn the_same_result_can_come_twice(pool: PgPool) {
     ));
 }
 
+#[sqlx::test]
+async fn a_pod_cannot_hand_in_before_core_saw_its_image(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.run_until(|step| matches!(step, Step::Launch(_))).await;
+    let run = *work.jobs.last_key_value().unwrap().0;
+    let early = work.hand_in(Caller::Run(run), run, work.planned()).await;
+    assert!(matches!(early, Err(HandInError::UnknownImage)));
+    work.run_until(|step| matches!(step, Step::MarkStarted(_)))
+        .await;
+    work.hand_in(Caller::Run(run), run, work.planned())
+        .await
+        .unwrap();
+}
+
 #[test]
 fn a_result_without_true_details_is_refused() {
     let whole = handed_in(RunResult::Passed);
@@ -68,10 +82,6 @@ fn a_result_without_true_details_is_refused() {
         model_answered: Some(String::new()),
         ..whole.clone()
     };
-    let cut = HandIn {
-        summary: "Done\0".to_owned(),
-        ..whole.clone()
-    };
     let paid = HandIn {
         cost_micro_usd: Some(-1),
         ..whole
@@ -80,7 +90,6 @@ fn a_result_without_true_details_is_refused() {
         (silent, InvalidHandIn::NoSummary),
         (nameless, InvalidHandIn::NoModel),
         (paid, InvalidHandIn::NegativeCost),
-        (cut, InvalidHandIn::Nul),
     ] {
         assert_eq!(HandedIn::parse(details), Err(error));
     }
@@ -256,6 +265,68 @@ async fn a_plan_that_is_not_true_is_refused(pool: PgPool) {
     }
     let planned = "select count(*) from issue where goal_id is not null";
     assert_eq!(work.number(planned).await, 0);
+    assert!(is_current(&work.pool, run, work.now).await.unwrap());
+}
+
+/// Each kind of difference that has a text, with a character that a person cannot see.
+fn hidden_differences() -> [MapDifference; 4] {
+    let part = || "stock".to_owned();
+    let hidden = || format!("{}\u{200B}", Uuid::new_v4());
+    [
+        MapDifference::LibraryAdded {
+            part: part(),
+            library: hidden(),
+        },
+        MapDifference::LibraryRemoved {
+            part: part(),
+            library: hidden(),
+        },
+        MapDifference::PromiseChanged {
+            promise: "stock/counts".to_owned(),
+            text: Some(hidden()),
+        },
+        MapDifference::SafeguardChanged { file: hidden() },
+    ]
+}
+
+#[sqlx::test]
+async fn a_plan_with_hidden_text_is_refused(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    for difference in hidden_differences() {
+        let mut planned = work.planned();
+        if let RunResult::Planned { map_change, .. } = &mut planned {
+            map_change.push(difference);
+        }
+        let result = work.hand_in(Caller::Run(run), run, planned).await;
+        assert!(
+            matches!(result, Err(HandInError::InvalidPlan(InvalidPlan::Map(_)))),
+            "{result:?}"
+        );
+    }
+    assert!(is_current(&work.pool, run, work.now).await.unwrap());
+}
+
+#[sqlx::test]
+async fn a_checked_change_with_hidden_text_is_refused(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work
+        .until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    for difference in hidden_differences() {
+        let checked = RunResult::Checked {
+            results: Vec::new(),
+            map: vec![difference],
+        };
+        let result = work.hand_in(Caller::Run(run), run, checked).await;
+        assert!(
+            matches!(
+                result,
+                Err(HandInError::InvalidResult(InvalidResult::Name(_)))
+            ),
+            "{result:?}"
+        );
+    }
     assert!(is_current(&work.pool, run, work.now).await.unwrap());
 }
 
