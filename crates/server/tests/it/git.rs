@@ -11,12 +11,23 @@ use std::{
     time::Duration,
 };
 
+use api::{
+    commits::{CommitHash as WireCommit, RepoCommit},
+    repos::RepoName,
+    runs::RunResult,
+};
+use async_trait::async_trait;
 use axum::{
     Router,
     body::{Body, Bytes, to_bytes},
     http::{Request, StatusCode, header::AUTHORIZATION},
 };
 use futures_util::{StreamExt as _, future, stream};
+use geo::{
+    harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Task},
+    token::TokenFile,
+    work::{Settings, work},
+};
 use kernel::{
     commits::CommitHash,
     ids::RunId,
@@ -27,15 +38,21 @@ use kernel::{
 use server::{github::GitHub, products::Products};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
-    io::AsyncWriteExt as _, net::TcpListener, process::Command, sync::oneshot, time::sleep,
+    io::AsyncWriteExt as _,
+    join,
+    net::TcpListener,
+    process::Command,
+    sync::oneshot,
+    time::{Instant, advance, pause, resume, sleep},
 };
 use tower::ServiceExt as _;
 
 use crate::{
+    client::json_post,
     git_host::{GitHost, TOKEN, Trouble},
     github::KEY,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY},
-    work::{Work, repo},
+    work::{REPO, Work, handed_in, repo},
 };
 
 const NONE: &str = "0000000000000000000000000000000000000000";
@@ -227,6 +244,39 @@ impl Pod {
         input.write_all(wanted.as_bytes()).await.unwrap();
         drop(input);
         child.wait_with_output().await.unwrap().stdout
+    }
+
+    fn push_on_github(&self, parents: &[&CommitHash]) -> CommitHash {
+        let commit = self
+            .host
+            .commit(&repo(), parents, "Built", &[("a", b"three\n")]);
+        let branch = ["update-ref", &self.branch(), commit.as_str()];
+        self.host.git(&repo(), &branch);
+        commit
+    }
+
+    async fn hand_in(&self, commit: &CommitHash) -> (StatusCode, String) {
+        let result = RunResult::Built {
+            code: vec![RepoCommit {
+                repo: RepoName(REPO.to_owned()),
+                commit: WireCommit(commit.as_str().to_owned()),
+            }],
+        };
+        let body = serde_json::to_value(handed_in(result)).unwrap();
+        let mut request = json_post("/api/run/result", &body);
+        request
+            .headers_mut()
+            .insert(AUTHORIZATION, format!("Bearer {OF_CORE}").parse().unwrap());
+        let Ok(response) = self.app.clone().oneshot(request).await;
+        let status = response.status();
+        let answer = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(answer.into()).unwrap())
+    }
+
+    async fn open_builds(&self) -> i64 {
+        self.work
+            .number("select count(*) from run where job = 'build' and status = 'started'")
+            .await
     }
 
     async fn ask(&self, token: &str, path: &str, body: Option<Body>) -> (StatusCode, String) {
@@ -646,4 +696,124 @@ async fn a_push_that_is_too_large_gets_the_reason(pool: PgPool) {
         "git sends everything first"
     );
     assert_eq!(pod.refs(), before);
+}
+
+const TAKEN: (StatusCode, String) = (StatusCode::NO_CONTENT, String::new());
+
+#[sqlx::test]
+async fn a_build_that_is_not_on_github_is_refused(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let assert_refused = async |commit: &CommitHash, reason: &str| {
+        let (status, answer) = pod.hand_in(commit).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let message = format!("the commit of ada/poggle {reason}");
+        assert!(answer.contains(&message), "{answer}");
+        assert_eq!(pod.open_builds().await, 1);
+    };
+    let not_pushed = CommitHash::parse(&"9".repeat(40)).unwrap();
+    let not_newest = "is not the newest one on the branch of this run";
+    assert_refused(&not_pushed, not_newest).await;
+
+    let alone = pod.push_on_github(&[]);
+    let other_history = "does not contain the one that this run started from";
+    assert_refused(&alone, other_history).await;
+
+    let older = pod.push_on_github(&[&pod.base]);
+    let newest = pod.push_on_github(&[&older]);
+    assert_refused(&older, not_newest).await;
+
+    assert_eq!(pod.hand_in(&newest).await, TAKEN);
+    assert_eq!(pod.open_builds().await, 0);
+}
+
+#[sqlx::test]
+async fn a_build_waits_until_github_answers(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let commit = pod.push_on_github(&[&pod.base]);
+    pod.host.set(Trouble::RateLimit);
+    let (busy, _) = pod.hand_in(&commit).await;
+    assert_eq!(busy, StatusCode::INTERNAL_SERVER_ERROR);
+
+    pod.host.set(Trouble::Silent);
+    let time_passes = async {
+        while pod.host.calls() == 0 {
+            sleep(Duration::from_millis(10)).await;
+        }
+        pause();
+        advance(Duration::from_secs(9)).await;
+        resume();
+    };
+    let asked = Instant::now();
+    let ((silent, _), ()) = join!(pod.hand_in(&commit), time_passes);
+    assert_eq!(silent, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(asked.elapsed() < Duration::from_secs(10), "a late request");
+    assert_eq!(pod.open_builds().await, 1);
+
+    pod.host.set(Trouble::None);
+    assert_eq!(pod.hand_in(&commit).await, TAKEN);
+}
+
+#[sqlx::test]
+async fn a_build_can_come_twice_without_its_branch(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let commit = pod.push_on_github(&[&pod.base]);
+    assert_eq!(pod.hand_in(&commit).await, TAKEN);
+    pod.host.git(&repo(), &["update-ref", "-d", &pod.branch()]);
+    assert_eq!(pod.hand_in(&commit).await, TAKEN);
+}
+
+struct Agent;
+
+#[async_trait]
+impl Harness for Agent {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        fs::write(task.folder.join("built"), "It folds").unwrap();
+        for arguments in [
+            &["add", "."][..],
+            &["commit", "--quiet", "--message", "Fold"],
+        ] {
+            let mut git = Command::new("git");
+            let ended = git.args(arguments).current_dir(&task.folder).status().await;
+            assert!(ended.unwrap().success());
+        }
+        Ok(Finished {
+            ending: Ending::Answered("Folded them".to_owned()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+#[sqlx::test]
+async fn geo_does_a_whole_build(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let token = pod.folder.join(".git/token");
+    fs::write(&token, OF_CORE).unwrap();
+    let settings = Settings {
+        address: pod.address.strip_suffix("/api/git").unwrap().to_owned(),
+        token: TokenFile::new(token.clone()),
+        gateway: Gateway {
+            url: "http://gateway".to_owned(),
+            token: TokenFile::new(token),
+        },
+        folder: pod.folder.clone(),
+    };
+    work(&settings, &[&Agent], &mut |_| {}).await.unwrap();
+
+    assert_eq!(pod.open_builds().await, 0);
+    let built = format!("{}:built", pod.pushed());
+    assert_eq!(pod.host.git(&repo(), &["show", &built]), "It folds");
+    let start = format!("{}^", pod.pushed());
+    assert_eq!(
+        pod.host.git(&repo(), &["rev-parse", &start]),
+        pod.base.as_str()
+    );
 }

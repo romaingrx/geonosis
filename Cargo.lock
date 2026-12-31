@@ -2489,6 +2489,7 @@ dependencies = [
  "base64ct",
  "clap",
  "futures-util",
+ "geo",
  "k8s-openapi",
  "kernel",
  "kube",

@@ -36,6 +36,7 @@ flowchart TD
   part-infra -.-> part-aws
   part-infra -.-> part-github
   part-server --> part-api
+  part-server --> part-geo
   part-server --> part-kernel
   part-server -.-> part-github
   part-server -.-> part-kubernetes
