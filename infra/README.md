@@ -7,7 +7,7 @@ They create nothing until a person runs `pulumi up`. The folder
 | Folder | Holds |
 | --- | --- |
 | [bootstrap](bootstrap) | The bucket for the state of the other program, and the key that encrypts its secrets. Made once. |
-| [cloud](cloud) | The machine and its data disk, the network, the backups, the alert and the rules of the `main` branch |
+| [cloud](cloud) | The machine and its data disk, the network, the backups, the alert, and the settings of the GitHub repository with the rules of `main` |
 
 You need the [Pulumi CLI](https://www.pulumi.com/docs/install/) and a sign-in to
 the AWS account. Each program lists its settings in `Pulumi.example.yaml`. Git
@@ -94,10 +94,11 @@ there. Then preview, and create only what a person approved.
   someone accepts it. The first alert is probably lost: the alarm starts at
   once, because there is no ping yet, and it does not send twice. So test the
   email when the server runs: stop the ping until it arrives, after about 12 minutes.
-- **GitHub.** Pulumi takes over the ruleset that exists. A preview compares
-  it with GitHub each time. If it shows a change that you did not make in the
-  code, someone changed it on GitHub. `pulumi up` would undo that, so correct
-  the code first.
+- **GitHub.** Pulumi takes over the repository and the ruleset that exist. The
+  first preview adds `hawk` to the required checks. A preview always compares
+  with GitHub. If a later one shows a change that you did not make in the code,
+  someone changed it on GitHub. `pulumi up` would undo that, so correct the code
+  first.
 
 Nothing can call the machine. Open a shell through AWS, with its
 [plugin for sessions](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html):
@@ -108,8 +109,9 @@ aws ssm start-session --target <instanceId>
 
 ## What cannot be deleted
 
-Pulumi refuses to delete the state, its key, the data disk and the backups. To
-delete one on purpose, run `pulumi state unprotect`, and then delete it in AWS.
+Pulumi refuses to delete the state, its key, the data disk, the backups and the
+GitHub repository. To delete one on purpose, run `pulumi state unprotect`, and
+then delete it in AWS or on GitHub.
 
 **Nobody can delete a backup before its retention ends**, not even AWS support.
 A long retention is a cost that you cannot take back. The machine can only add

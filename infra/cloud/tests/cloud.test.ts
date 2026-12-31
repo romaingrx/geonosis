@@ -52,8 +52,10 @@ describe("the cloud program", () => {
 		});
 	});
 
-	it("rents this and nothing else", () => {
+	it("manages this and nothing else", () => {
 		expect(typeNames(resources).toSorted()).toEqual([
+			"ActionsRepositoryPermissions",
+			"BranchDefault",
 			"Bucket",
 			"BucketLifecycleConfiguration",
 			"BucketObjectLockConfiguration",
@@ -64,7 +66,9 @@ describe("the cloud program", () => {
 			"InstanceProfile",
 			"InternetGateway",
 			"MetricAlarm",
+			"Repository",
 			"RepositoryRuleset",
+			"RepositoryVulnerabilityAlerts",
 			"Role",
 			"RolePolicy",
 			"RolePolicy",
@@ -78,10 +82,11 @@ describe("the cloud program", () => {
 			"Volume",
 			"VolumeAttachment",
 			"Vpc",
+			"WorkflowRepositoryPermissions",
 		]);
 	});
 
-	it("keeps the data and the backups when someone deletes the stack", () => {
+	it("keeps the data, the backups and the repository when someone deletes the stack", () => {
 		const kept = dataKeepers(resources);
 		expect(typeNames(kept).toSorted()).toEqual([
 			"Bucket",
@@ -89,6 +94,7 @@ describe("the cloud program", () => {
 			"BucketPolicy",
 			"BucketPublicAccessBlock",
 			"BucketVersioning",
+			"Repository",
 			"Volume",
 		]);
 		for (const { options } of kept)
@@ -218,11 +224,93 @@ describe("the cloud program", () => {
 		});
 	});
 
-	it("takes over the ruleset that exists, and cannot delete it", () => {
-		expect(only(resources, "RepositoryRuleset")).toMatchObject({
-			options: { importId: "example:7", protect: true },
-			inputs: { repository: "example", enforcement: "active" },
+	it.each([
+		["Repository", "example"],
+		["BranchDefault", "example"],
+		["RepositoryVulnerabilityAlerts", "example"],
+		["ActionsRepositoryPermissions", "example"],
+		["WorkflowRepositoryPermissions", "example"],
+		["RepositoryRuleset", "example:7"],
+	])(
+		"takes over the %s that exists, and cannot delete it",
+		(type, importId) => {
+			expect(only(resources, type).options).toMatchObject({
+				importId,
+				protect: true,
+				retainOnDelete: true,
+			});
+		},
+	);
+
+	it("lets a change reach main only through a squash with green checks", () => {
+		expect(only(resources, "BranchDefault").inputs["branch"]).toBe("main");
+		expect(only(resources, "RepositoryRuleset").inputs).toEqual({
+			name: "main",
+			repository: "example",
+			target: "branch",
+			enforcement: "active",
+			conditions: { refName: { includes: ["~DEFAULT_BRANCH"], excludes: [] } },
+			rules: {
+				deletion: true,
+				nonFastForward: true,
+				requiredLinearHistory: true,
+				pullRequest: {
+					allowedMergeMethods: ["squash"],
+					dismissStaleReviewsOnPush: true,
+					requireCodeOwnerReview: false,
+					requireLastPushApproval: false,
+					requiredApprovingReviewCount: 0,
+					requiredReviewThreadResolution: true,
+				},
+				requiredStatusChecks: {
+					strictRequiredStatusChecksPolicy: true,
+					doNotEnforceOnCreate: false,
+					requiredChecks: ["check", "hawk", "title"].map((context) => ({
+						context,
+						integrationId: 15_368,
+					})),
+				},
+			},
 		});
+	});
+
+	it("keeps the repository public, squashes, and looks for secrets", () => {
+		expect(only(resources, "Repository").inputs).toEqual({
+			name: "example",
+			description:
+				"Project management where agents do the work and plain code decides when it may land",
+			visibility: "public",
+			hasIssues: true,
+			hasProjects: true,
+			hasWiki: false,
+			hasDiscussions: false,
+			allowSquashMerge: true,
+			allowMergeCommit: false,
+			allowRebaseMerge: false,
+			allowAutoMerge: false,
+			squashMergeCommitTitle: "PR_TITLE",
+			squashMergeCommitMessage: "BLANK",
+			deleteBranchOnMerge: true,
+			securityAndAnalysis: {
+				secretScanning: { status: "enabled" },
+				secretScanningPushProtection: { status: "enabled" },
+			},
+		});
+		expect(
+			only(resources, "RepositoryVulnerabilityAlerts").inputs["enabled"],
+		).toBe(true);
+	});
+
+	it("gives workflows no right to write by default, and only pinned actions", () => {
+		expect(
+			only(resources, "WorkflowRepositoryPermissions").inputs,
+		).toMatchObject({
+			defaultWorkflowPermissions: "read",
+			canApprovePullRequestReviews: false,
+		});
+		expect(
+			only(resources, "ActionsRepositoryPermissions").inputs,
+		).toMatchObject({ enabled: true, shaPinningRequired: true });
 	});
 });
 

@@ -122,6 +122,7 @@ const dataKeeperTypes = new Set([
 	"BucketPublicAccessBlock",
 	"BucketVersioning",
 	"Key",
+	"Repository",
 	"Volume",
 ]);
 
