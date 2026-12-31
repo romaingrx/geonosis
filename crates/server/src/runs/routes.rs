@@ -41,7 +41,7 @@ pub(crate) fn routes() -> Router<Pods> {
 #[derive(Clone)]
 pub(crate) struct Own {
     run: RunId,
-    product: Product,
+    pub(crate) product: Product,
     runs: Runs,
     open_requests: OpenRequests,
 }
@@ -139,7 +139,7 @@ async fn hand_in(
     let Own {
         run, product, runs, ..
     } = &own;
-    runs.check_build(&pods.github, product, *run, &handed_in, moments::now()?)
+    runs.check_code(&pods.github, product, *run, &handed_in, moments::now()?)
         .await?;
     runs.hand_in(product, *run, &handed_in, moments::now()?)
         .await?;

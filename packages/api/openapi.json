@@ -1037,16 +1037,28 @@
           "run",
           "job",
           "code",
+          "checks",
           "work",
           "expires_at"
         ],
         "properties": {
+          "checks": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepoCommit",
+                "description": "The hidden checks to start from, for the run that writes them. It pushes only there."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RepoCommit"
             },
-            "description": "The code to start from."
+            "description": "The code to start from. Each repo is in the folder `owner/name`, all of them side by side."
           },
           "expires_at": {
             "type": "string",

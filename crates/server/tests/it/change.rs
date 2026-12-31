@@ -45,10 +45,11 @@ async fn until(work: &mut Work, state: IssueState) {
     work.run_until(|step| *step == Step::Advance(state)).await;
 }
 
-/// The summary of each run of this job.
-fn summaries(details: &ChangeDetails, job: WireJob) -> Vec<RunSummary> {
+/// The summary and the model of each run.
+fn words(details: &ChangeDetails, job: WireJob) -> Vec<(RunSummary, Option<&str>)> {
     let runs = details.runs.iter().filter(|run| run.job == job);
-    runs.map(|run| run.summary.clone().unwrap()).collect()
+    runs.map(|run| (run.summary.clone().unwrap(), run.model_answered.as_deref()))
+        .collect()
 }
 
 fn done() -> RunSummary {
@@ -230,17 +231,18 @@ async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
 /// The words of these runs can tell a builder about the hidden checks.
 #[sqlx::test]
 async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
+    let model = Some("some-model");
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
     let details = change(&work).await;
-    assert_eq!(summaries(&details, WireJob::Build), [done()]);
+    assert_eq!(words(&details, WireJob::Build), [(done(), model)]);
     for secret in [WireJob::WriteChecks, WireJob::TryChecks, WireJob::Check] {
-        assert_eq!(summaries(&details, secret), [RunSummary::Hidden]);
+        assert_eq!(words(&details, secret), [(RunSummary::Hidden, None)]);
     }
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(summaries(&closed, WireJob::WriteChecks), [done()]);
+    assert_eq!(words(&closed, WireJob::WriteChecks), [(done(), model)]);
 }
 
 #[sqlx::test]
@@ -267,7 +269,10 @@ async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPoo
     let mut work = Work::new(pool).await;
     work.until_broken_off(|job| *job == Job::Plan).await;
     let plan = change(&work).await;
-    assert_eq!(summaries(&plan, WireJob::Plan), [done(), done(), done()]);
+    assert_eq!(
+        words(&plan, WireJob::Plan),
+        vec![(done(), Some("some-model")); 3]
+    );
     let DecisionSubject::Question { run, .. } = plan.decisions.last().unwrap().subject else {
         panic!("{:?}", plan.decisions);
     };
@@ -277,8 +282,8 @@ async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPoo
     work.until_broken_off(|job| matches!(job, Job::WriteChecks { .. }))
         .await;
     let checks = change(&work).await;
-    let hidden = [const { RunSummary::Hidden }; 3];
-    assert_eq!(summaries(&checks, WireJob::WriteChecks), hidden);
+    let hidden = vec![(RunSummary::Hidden, None); 3];
+    assert_eq!(words(&checks, WireJob::WriteChecks), hidden);
     assert_eq!(open_questions(&checks), 1);
 }
 

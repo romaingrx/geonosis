@@ -155,7 +155,7 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
     /// Leaves out a repo that does not answer. Only the issues that need it wait then.
     async fn look_at_main(&self, product: &Product) -> Commits {
         let mut main = Commits::new();
-        for repo in &product.repos {
+        for repo in product.repos.iter().chain([&product.checks_repo]) {
             match self.outside.main_commit(repo).await {
                 Ok(commit) => {
                     main.insert(repo.clone(), commit);

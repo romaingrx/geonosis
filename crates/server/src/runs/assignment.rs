@@ -1,9 +1,10 @@
 use api::{
     maps::version,
-    runs::{Agent, Assignment, Work},
+    runs::{Agent, Assignment, RunResult, Work},
 };
 use kernel::{
     ids::{IssueId, RunId},
+    proofs::weaknesses,
     runs::{Job, Moment},
     steps::Setback,
 };
@@ -12,8 +13,8 @@ use thiserror::Error;
 
 use super::{
     HandInError, Runs,
-    prompt::{BuildBrief, PlanBrief, Reason},
-    store,
+    prompt::{BuildBrief, ChecksBrief, PlanBrief, Reason, Weak},
+    results, store,
 };
 use crate::{
     decisions, issues,
@@ -57,10 +58,15 @@ impl Runs {
             return Err(AssignmentError::NoWork);
         };
         let db = change.connection();
+        let checks_repo = product.checks_repo.as_str();
+        let (mut checks, code): (Vec<_>, _) = code(start)
+            .into_iter()
+            .partition(|one| one.repo.0 == checks_repo);
         Ok(Assignment {
             run: run.uuid(),
             job: run_job(&locked.run.job),
-            code: code(start),
+            code,
+            checks: checks.pop(),
             work: Work::Prompt {
                 agent: Agent {
                     role: run_role(role),
@@ -114,14 +120,39 @@ async fn prompt(
             };
             Ok(brief.prompt()?)
         }
-        Job::WriteChecks { .. }
-        | Job::TryChecks { .. }
+        Job::WriteChecks { .. } => {
+            let brief = ChecksBrief {
+                title: planned.title,
+                goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
+                covers: &planned.covers.0,
+                repos: &product.repos,
+                weak: weak(db, issue).await?,
+                refusals: decisions::checks_refusals(db, issue).await?,
+            };
+            Ok(brief.prompt())
+        }
+        Job::TryChecks { .. }
         | Job::Check { .. }
         | Job::Review { .. }
         | Job::Combine { .. }
         | Job::Land(_)
         | Job::LiveCheck => Err(AssignmentError::NoWork),
     }
+}
+
+/// None when the last trial was good, or handed in no list.
+async fn weak(db: &mut PgConnection, issue: IssueId) -> Result<Option<Weak>, AssignmentError> {
+    let Some((commit, RunResult::Tried { checks, mistakes })) =
+        store::weak_checks(&mut *db, issue).await?
+    else {
+        return Ok(None);
+    };
+    let written = store::written(db, issue, &commit).await?;
+    let trial = results::trial(&checks, &mistakes, &written).map_err(HandInError::from)?;
+    Ok(Some(Weak {
+        weaknesses: weaknesses(&written.covers, &trial),
+        checks: trial.checks,
+    }))
 }
 
 /// Adds what the reviewer, the builder before or a person said.

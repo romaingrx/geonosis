@@ -30,7 +30,7 @@ pub(crate) struct Checkout {
 }
 
 #[derive(Debug, Error)]
-pub(crate) enum Unfinished {
+pub enum Unfinished {
     #[error("the agent made no commit")]
     NoCommit,
     #[error("the agent left files that are not committed:\n{0}")]
@@ -118,8 +118,7 @@ impl Checkout {
         &self.folder
     }
 
-    /// A command of the agent can still be running, so only this commit counts from here on.
-    pub(crate) async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
+    async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
         let status = ["status", "--porcelain"];
         let changed = self.git(&status).await?;
         // git also calls a file changed that has the bytes of its commit, but does not follow
@@ -154,11 +153,18 @@ impl Checkout {
         }
     }
 
-    pub(crate) async fn push(&self, commit: &CommitHash) -> Result<(), GitError> {
+    /// Pushes what the agent committed. A command of it can still be running, so only this commit
+    /// counts from here on.
+    pub(crate) async fn push(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
+        let commit = match self.finished().await? {
+            Ok(commit) => commit,
+            unfinished => return Ok(unfinished),
+        };
         let to = format!("{}:refs/heads/{}", commit.0, self.branch);
         // The checks of core decide about the commit, not a hook of the repo.
         self.git_with_core(&["push", "--quiet", "--no-verify", &self.remote, &to])
-            .await
+            .await?;
+        Ok(Ok(commit))
     }
 
     async fn git(&self, arguments: &[&str]) -> Result<String, GitError> {

@@ -61,6 +61,10 @@ pub(crate) fn repo() -> Repo {
     Repo::parse(REPO).unwrap()
 }
 
+pub(crate) fn checks_repo() -> Repo {
+    Repo::parse("ada/poggle-checks").unwrap()
+}
+
 pub(crate) fn commit(number: u8) -> CommitHash {
     CommitHash::parse(&format!("{number:040x}")).unwrap()
 }
@@ -165,7 +169,7 @@ impl Work {
                 name: product,
                 owner: ada,
                 repos: vec![repo()],
-                checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
+                checks_repo: checks_repo(),
                 image: "poggle".to_owned(),
                 program: Program {
                     build: "make".to_owned(),
@@ -179,7 +183,7 @@ impl Work {
             goal: goal.number,
             issue: IssueNumber::new(0),
             now: Moment(now),
-            main: Commits::from([(repo(), commit(1))]),
+            main: Commits::from([(repo(), commit(1)), (checks_repo(), commit(2))]),
             seen: BTreeMap::new(),
             jobs: BTreeMap::new(),
             last: None,

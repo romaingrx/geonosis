@@ -27,7 +27,7 @@ use server::{
 use sqlx::PgPool;
 use tokio::{sync::Notify, time::sleep};
 
-use crate::work::{Work, commit, reason, repo, service};
+use crate::work::{Work, checks_repo, commit, reason, repo, service};
 
 pub(crate) const PACE: Pace = Pace {
     rest: Duration::from_millis(5),
@@ -106,7 +106,7 @@ impl Outside {
     pub(crate) fn new(trouble: Trouble) -> Self {
         Self {
             world: Arc::new(Mutex::new(World {
-                main: Commits::from([(repo(), commit(1))]),
+                main: Commits::from([(repo(), commit(1)), (checks_repo(), commit(2))]),
                 pods: BTreeMap::new(),
                 code: BTreeMap::new(),
                 started: Vec::new(),

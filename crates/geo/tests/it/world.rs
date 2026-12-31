@@ -153,6 +153,7 @@ fn build_from(base: &str) -> Assignment {
             repo: RepoName(REPO.to_owned()),
             commit: CommitHash(base.to_owned()),
         }],
+        checks: None,
         work: Work::Prompt {
             agent: Agent {
                 role: Role::Builder,

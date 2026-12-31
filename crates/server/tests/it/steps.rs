@@ -6,6 +6,7 @@ use api::goals::GoalText;
 use kernel::{
     actors::Caller,
     issues::IssueState,
+    repos::Commits,
     runs::{Cause, Job, Moment, Outcome},
     steps::{Seen, Step},
 };
@@ -22,7 +23,7 @@ use tokio::task::JoinSet;
 use crate::{
     client::{key, lose_access, member},
     history::facts,
-    work::{Work, criterion, failed_checks, goal_text, reason, service},
+    work::{Work, commit, criterion, failed_checks, goal_text, reason, repo, service},
 };
 
 const CLOSED: Step = Step::Advance(IssueState::Closed);
@@ -299,7 +300,7 @@ async fn a_run_ends_at_the_time_limit_of_its_job(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let started = work.now;
     let build = Job::Build {
-        base: work.main.clone(),
+        base: Commits::from([(repo(), commit(1))]),
     };
     let run = work.until_running(|job| *job == build).await;
     let limit = started.plus(build.facts().time_limit);

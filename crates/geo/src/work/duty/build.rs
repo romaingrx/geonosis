@@ -7,9 +7,8 @@ pub(super) async fn build(
     repo: &RepoName,
     answer: &str,
 ) -> Result<(RunResult, String), WorkError> {
-    Ok(match checkout.finished().await? {
+    Ok(match checkout.push().await? {
         Ok(commit) => {
-            checkout.push(&commit).await?;
             let built = RepoCommit {
                 repo: repo.clone(),
                 commit,

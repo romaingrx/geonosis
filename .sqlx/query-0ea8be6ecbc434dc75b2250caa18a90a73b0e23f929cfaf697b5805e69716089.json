@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select input ->> 'checks' as \"checks!\", outcome = 'failed' as \"is_weak!\",\n            report as \"report: Json<RunResult>\"\n        from run where issue_id = $1 and job = 'try_checks' and status = 'ended'\n        order by ended_at desc, id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "checks!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_weak!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "report: Json<RunResult>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "report"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "0ea8be6ecbc434dc75b2250caa18a90a73b0e23f929cfaf697b5805e69716089"
+}
