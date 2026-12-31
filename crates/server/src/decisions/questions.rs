@@ -27,11 +27,17 @@ pub(super) enum About {
     Merge(IssueId),
     Question {
         issue: IssueId,
-        run: Option<RunId>,
-        from_run: bool,
+        asker: Asker,
     },
     /// The whole product.
     Pause,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Asker {
+    Run(RunId),
+    /// About a run that got nowhere, or about the whole issue.
+    Core(Option<RunId>),
 }
 
 /// What a run asks the owner of its issue.
@@ -91,13 +97,22 @@ impl About {
 
     pub(super) const fn run(self) -> Option<RunId> {
         match self {
-            Self::Question { run, .. } => run,
+            Self::Question { asker, .. } => match asker {
+                Asker::Run(run) => Some(run),
+                Asker::Core(run) => run,
+            },
             Self::Goal(_) | Self::MapChange(_) | Self::Merge(_) | Self::Pause => None,
         }
     }
 
     pub(super) const fn is_from_run(self) -> bool {
-        matches!(self, Self::Question { from_run: true, .. })
+        matches!(
+            self,
+            Self::Question {
+                asker: Asker::Run(_),
+                ..
+            }
+        )
     }
 }
 
@@ -129,8 +144,7 @@ impl<'a> NewQuestion<'a> {
             product,
             about: About::Question {
                 issue,
-                run: Some(run),
-                from_run: true,
+                asker: Asker::Run(run),
             },
             version: Version::new(run.uuid().to_string()),
             text: &asked.text,
@@ -186,8 +200,7 @@ impl<'a> NewQuestion<'a> {
             product: &saved.product,
             about: About::Question {
                 issue: saved.id,
-                run,
-                from_run: false,
+                asker: Asker::Core(run),
             },
             version: Version::new(version),
             text,

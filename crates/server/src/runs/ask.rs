@@ -7,7 +7,10 @@ use kernel::{
 use thiserror::Error;
 
 use super::{Runs, store};
-use crate::{decisions::RunQuestion, issues};
+use crate::{
+    decisions::{self, RunQuestion},
+    issues,
+};
 
 #[derive(Debug, Error)]
 pub enum AskError {
@@ -51,7 +54,8 @@ impl Runs {
         let owner = issues::open_owner(&mut *db, issue)
             .await?
             .ok_or(NotAccepted::Ended)?;
-        if let Some(asked) = question.ask(db, product, issue, run, owner).await? {
+        let asked = decisions::ask_from_run(db, product, issue, run, owner, question).await?;
+        if let Some(asked) = asked {
             change.in_run(run).record(asked).save().await?;
         }
         Ok(())

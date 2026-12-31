@@ -92,6 +92,25 @@ async fn a_run_asks_and_goes_on(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn an_answer_can_take_back_what_blocked_the_issue(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let first = work.issue;
+    let blocker = work.another_issue().await;
+    work.issue = first;
+    let run = work.until_running(is_plan).await;
+    let question = "Does it wait for the other issue?";
+    work.ask(Caller::Run(run), run, question).await.unwrap();
+    let mut planned = work.planned();
+    if let RunResult::Planned { blocked_by, .. } = &mut planned {
+        blocked_by.push(blocker.get());
+    }
+    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+    say(&work, "No").await.unwrap();
+    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
+    assert_eq!(next, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
 async fn the_owner_picks_an_option_or_answers_in_own_words(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     for choice in ["Only sums", "Sums first, and products next week"] {

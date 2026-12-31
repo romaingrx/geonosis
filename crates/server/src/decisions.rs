@@ -22,7 +22,7 @@ use uuid::Uuid;
 pub(crate) use self::{
     details::details,
     needed::Needed,
-    service::{answers, ask, reassign},
+    service::{answers, ask, ask_from_run, reassign},
     store::{Words, is_paused, of_issue},
 };
 pub use self::{

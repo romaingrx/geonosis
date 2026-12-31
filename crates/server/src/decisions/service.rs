@@ -180,17 +180,17 @@ async fn ask_person(
     Entry::new(new.product, decision, &asked).map(Some)
 }
 
-impl RunQuestion {
-    pub(crate) async fn ask(
-        &self,
-        db: &mut PgConnection,
-        product: &ProductName,
-        issue: IssueId,
-        run: RunId,
-        owner: PersonId,
-    ) -> sqlx::Result<Option<Entry>> {
-        ask_person(db, &NewQuestion::from_run(product, issue, run, self), owner).await
-    }
+/// None when the run asked the same before.
+pub(crate) async fn ask_from_run(
+    db: &mut PgConnection,
+    product: &ProductName,
+    issue: IssueId,
+    run: RunId,
+    owner: PersonId,
+    question: &RunQuestion,
+) -> sqlx::Result<Option<Entry>> {
+    let new = NewQuestion::from_run(product, issue, run, question);
+    ask_person(db, &new, owner).await
 }
 
 /// Gives the question that the owner of the issue did not answer to the next owner. An
