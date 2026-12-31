@@ -10,6 +10,7 @@ fail() {
 
 person=${1:-}
 key=/etc/geonosis/gateway/anthropic
+app_key=/etc/geonosis/github.pem
 [[ -n $person ]] || fail 'give your GitHub login'
 [[ $EUID == 0 ]] || fail 'run this with sudo'
 [[ -s $key ]] || fail "write the key of Anthropic to $key"
@@ -47,6 +48,10 @@ k3s kubectl wait --namespace runs --for=create --for=jsonpath='{.data.token}' --
 )
 chown geonosis /etc/geonosis/kubeconfig
 echo "GEONOSIS_PERSON=$person" >/etc/geonosis/core.env
+if [[ -e $app_key ]]; then
+  chown geonosis "$app_key"
+  chmod 400 "$app_key"
+fi
 install --mode 644 infra/machine/core/geonosis.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet geonosis
@@ -64,6 +69,9 @@ docker run --detach --name geonosis-gateway --network host --restart unless-stop
 answers() {
   curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$@"
 }
-answers --fail http://127.0.0.1:4000/api/issues || fail 'core does not answer, see journalctl --unit geonosis'
+answers --fail http://127.0.0.1:4000/api/issues || {
+  journalctl --unit geonosis --identifier geonosis --lines 5 --output cat >&2
+  fail 'core does not answer, see journalctl --unit geonosis'
+}
 answers http://127.0.0.1:4002 || fail 'the gateway does not answer, see docker logs geonosis-gateway'
 echo 'setup ok'
