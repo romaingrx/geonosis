@@ -14,7 +14,7 @@ wrote the code, and the verifier is not one of the finders. Severity, evidence a
 | Change | Review |
 | --- | --- |
 | Text, renames | The check script only |
-| Comments only | One finder, with question 7 of REVIEW.md |
+| Comments only | One finder and one verifier, only for question 7 of REVIEW.md |
 | Normal feature or fix, `AGENTS.md`, `REVIEW.md`, `docs/workflow.md`, skills | One finder and one verifier |
 | States, claims, merges, access, secrets, migrations | One finder each for correctness, security and design, then one verifier |
 
