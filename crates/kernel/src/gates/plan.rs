@@ -13,11 +13,10 @@ pub(super) fn gaps(issue: &Issue) -> Vec<Gap> {
     if let Err(gap) = done(issue, &Job::Plan) {
         return goal.into_iter().chain([gap]).collect();
     }
-    let mut gaps = Vec::new();
     if !issue.blocked_by.is_empty() {
-        gaps.push(Gap::Blocked(issue.blocked_by.clone()));
+        return [Gap::Blocked(issue.blocked_by.clone())].into();
     }
-    gaps.extend(goal);
+    let mut gaps: Vec<_> = goal.into_iter().collect();
     if issue.covers.is_empty() || issue.repos.is_empty() {
         gaps.push(Gap::NothingPlanned);
         return gaps;
