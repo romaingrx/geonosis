@@ -10,6 +10,7 @@
 		"./events": "./src/events/index.ts",
 		"./forms": "./src/forms/index.ts",
 		"./issues": "./src/issues/index.ts",
+		"./maps": "./src/maps/index.ts",
 		"./mutations": "./src/mutations/index.ts",
 		"./testing": "./src/testing/index.ts"
 	},

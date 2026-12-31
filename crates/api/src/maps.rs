@@ -1,7 +1,70 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
+use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
+
+use crate::{commits::CommitHash, products::ProductName};
+
+/// The newest map that was saved for a product.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProductMap {
+    pub product: ProductName,
+    /// The commit that it was read from.
+    pub commit: CommitHash,
+    #[serde(with = "rfc3339")]
+    pub saved_at: OffsetDateTime,
+    pub shape: MapShape,
+}
+
+/// Says that a product has a map, without its shape.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapSummary {
+    pub product: ProductName,
+    #[serde(with = "rfc3339")]
+    pub saved_at: OffsetDateTime,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapShape {
+    pub parts: Vec<MapPart>,
+    /// What runs outside the code of the product.
+    pub systems: Vec<MapSystem>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapPart {
+    pub id: String,
+    pub purpose: String,
+    /// A login on the code host.
+    pub owner: String,
+    /// Links to a part that the code shows.
+    pub uses: Vec<String>,
+    /// Links to a part or a system that a person declared, because no code shows them.
+    pub calls: Vec<String>,
+    pub promises: Vec<MapPromise>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapSystem {
+    pub id: String,
+    pub purpose: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MapPromise {
+    pub id: String,
+    pub text: String,
+    /// The test that guards it. Without one, the promise is unguarded.
+    #[schema(required)]
+    pub check: Option<String>,
+}
 
 /// One difference between two maps of a product. A person approves the whole list.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize, ToSchema)]

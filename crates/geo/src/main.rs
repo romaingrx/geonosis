@@ -40,12 +40,16 @@ async fn main() -> ExitCode {
     }
 }
 
+#[expect(clippy::print_stdout, reason = "it is the log of the pod")]
 async fn run(command: Command) -> Result<(), Box<dyn Error>> {
     match command {
         Command::Show => issues::show(io::stdin().lock(), io::stdout().lock())?,
         Command::Work => {
             let claude_code = ClaudeCode::new("claude".into());
-            work::work(&Settings::of_pod()?, &[&claude_code]).await?;
+            work::work(&Settings::of_pod()?, &[&claude_code], &mut |event| {
+                println!("{event}");
+            })
+            .await?;
         }
     }
     Ok(())

@@ -1,4 +1,4 @@
-//! The map of a product: its parts, how they are linked and what they promise.
+//! The map that people write for a product: its parts, how they are linked and what they promise.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -11,13 +11,22 @@ use serde::{Deserialize, de::DeserializeOwned};
 use thiserror::Error;
 use toml::de;
 
-pub use self::{check::check, difference::differences, drawing::page, tree::Tree};
+pub(crate) use self::names::check_names;
+pub use self::{
+    check::{check, true_map},
+    difference::differences,
+    drawing::page,
+    names::InvalidName,
+    tree::Tree,
+};
 
 mod check;
 mod difference;
 mod drawing;
+mod names;
 mod packages;
 mod tree;
+mod wire;
 
 /// The map, which people write.
 pub const MAP: &str = "architecture.toml";

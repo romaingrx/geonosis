@@ -8,7 +8,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	plugins: frontendPlugins(),
 	test: {
-		include: ["tests/**/*.test.tsx"],
+		include: ["tests/**/*.test.{ts,tsx}"],
 		environment: "jsdom",
 		setupFiles: ["tests/setup.ts"],
 		maxWorkers,

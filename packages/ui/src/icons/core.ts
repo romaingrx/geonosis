@@ -41,6 +41,7 @@ export {
 	SlidersHorizontal as PreferencesIcon,
 	Strikethrough as StrikethroughIcon,
 	TriangleAlert as WarningIcon,
+	Workflow as MapIcon,
 	X as CloseIcon,
 	BetweenHorizontalEnd as AddRowIcon,
 	BetweenVerticalEnd as AddColumnIcon,

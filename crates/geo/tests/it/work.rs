@@ -8,7 +8,7 @@ use api::{
 use async_trait::async_trait;
 use geo::{
     core::CoreError,
-    harness::{Ending, Finished, Harness, HarnessError, Task},
+    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
     token::TokenFile,
     work::{WorkError, work},
 };
@@ -37,7 +37,11 @@ impl Harness for Script {
         "script"
     }
 
-    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
         shell(&task.folder, &self.script);
         Ok(Finished {
             ending: self.ending.clone(),
@@ -55,16 +59,22 @@ impl Harness for Stuck {
         "script"
     }
 
-    async fn work(&self, _task: &Task) -> Result<Finished, HarnessError> {
+    async fn work(
+        &self,
+        _task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
         forever().await;
-        Err(HarnessError::Unsupported("anything"))
+        Err(HarnessError::Broken("late".to_owned()))
     }
 }
 
+async fn do_run(world: &World, agent: &dyn Harness) -> Result<(), WorkError> {
+    work(&world.settings, &[agent], &mut |_| {}).await
+}
+
 async fn run(world: &World, script: &str) -> HandIn {
-    work(&world.settings, &[&Script::new(script)])
-        .await
-        .unwrap();
+    do_run(world, &Script::new(script)).await.unwrap();
     let [handed_in] = world.handed_in().try_into().unwrap();
     handed_in
 }
@@ -196,7 +206,7 @@ async fn an_agent_that_says_nothing_keeps_its_work() {
         ending: Ending::Answered(String::new()),
         ..Script::new(COMMIT)
     };
-    work(&world.settings, &[&agent]).await.unwrap();
+    do_run(&world, &agent).await.unwrap();
     let [handed_in] = world.handed_in().try_into().unwrap();
     assert!(matches!(handed_in.result, RunResult::Built { .. }));
     assert_eq!(handed_in.summary, "The agent ended without a message.");
@@ -209,7 +219,7 @@ async fn a_refusal_of_the_model_is_handed_in_with_its_cost() {
         ending: Ending::Refused,
         ..Script::new(COMMIT)
     };
-    work(&world.settings, &[&agent]).await.unwrap();
+    do_run(&world, &agent).await.unwrap();
     let [handed_in] = world.handed_in().try_into().unwrap();
     assert_eq!(handed_in.result, RunResult::Refused);
     assert_eq!(handed_in.cost_micro_usd, Some(12));
@@ -236,7 +246,7 @@ async fn an_outage_of_core_only_takes_time() {
 async fn an_outage_of_the_git_server_only_takes_time() {
     let world = World::new("git_outage").await;
     let agent = Outage(&world, Script::new(COMMIT));
-    work(&world.settings, &[&agent]).await.unwrap();
+    do_run(&world, &agent).await.unwrap();
     assert!(matches!(
         world.handed_in().as_slice(),
         [HandIn {
@@ -254,8 +264,12 @@ impl Harness for Outage<'_> {
         "script"
     }
 
-    async fn work(&self, task: &Task) -> Result<Finished, HarnessError> {
-        let finished = self.1.work(task).await;
+    async fn work(
+        &self,
+        task: &Task,
+        on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        let finished = self.1.work(task, on_event).await;
         self.0.go_silent_for(2);
         finished
     }
@@ -265,7 +279,7 @@ impl Harness for Outage<'_> {
 async fn a_refusal_of_core_ends_the_work_at_once() {
     let mut world = World::new("refused_by_core").await;
     world.settings.token = TokenFile::new(world.path("gateway-token"));
-    let result = work(&world.settings, &[&Script::new(COMMIT)]).await;
+    let result = do_run(&world, &Script::new(COMMIT)).await;
     let Err(WorkError::Core(CoreError::Refused { message, .. })) = result else {
         panic!("{result:?}");
     };
@@ -283,7 +297,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
         chmod +x $hook",
         world.path("core/ada/poggle/hooks/pre-receive").display()
     );
-    let pushed = work(&world.settings, &[&Script::new(&script)]).await;
+    let pushed = do_run(&world, &Script::new(&script)).await;
     assert!(matches!(pushed, Err(WorkError::Git(_))), "{pushed:?}");
     let is_push = |call: &String| call.ends_with("git-receive-pack");
     assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
@@ -294,7 +308,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
             code.repo = RepoName("ada/unknown".to_owned());
         }
     });
-    let fetched = work(&other.settings, &[&Script::new(COMMIT)]).await;
+    let fetched = do_run(&other, &Script::new(COMMIT)).await;
     assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
     assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
 }
@@ -305,7 +319,7 @@ async fn an_agent_without_an_end_hands_in_nothing() {
     world.assign(|assignment| {
         assignment.expires_at = in_seconds(2);
     });
-    let result = work(&world.settings, &[&Stuck]).await;
+    let result = do_run(&world, &Stuck).await;
     assert!(matches!(result, Err(WorkError::Late)), "{result:?}");
     assert_eq!(world.handed_in(), Vec::new());
 }
@@ -317,7 +331,7 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
         repo: RepoName(name.to_owned()),
         commit: CommitHash(world.base.clone()),
     };
-    let result = async || work(&world.settings, &[&Script::new("exit 1")]).await;
+    let result = async || do_run(&world, &Script::new("exit 1")).await;
 
     world.assign(|assignment| assignment.job = Job::Plan);
     assert!(matches!(result().await, Err(WorkError::OtherJob)));

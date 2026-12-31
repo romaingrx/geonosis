@@ -6,22 +6,17 @@ use k8s_openapi::{api::core::v1::Pod, apimachinery::pkg::apis::meta::v1::ObjectM
 use kernel::{ids::RunId, runs};
 use kube::ResourceExt as _;
 use thiserror::Error;
-use uuid::Uuid;
 
+use super::names::{
+    COMPONENT, GEONOSIS, MANAGED_BY, NAME, PODS_OF_RUN, RUN, component, pod_name, read_pod_name,
+};
 use crate::keys::Key as _;
 
-const RUN: &str = "run";
-const POD: &str = "pod";
-const PODS_OF_RUN: &str = "pods-of-run";
-
 #[derive(Debug, Error)]
-#[error("the pod {pod} has no valid label {label}")]
-pub(super) struct UnknownPod {
-    pod: String,
-    label: &'static str,
-}
+#[error("core did not make the pod {0}")]
+pub(super) struct UnknownPod(String);
 
-/// Which pod of which run this is. Kubernetes keeps it in the labels.
+/// Which pod of which run this is. Its tokens hold its name, and no label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Identity {
     pub(super) run: RunId,
@@ -35,45 +30,34 @@ impl Identity {
         format!("{RUN}={}", run.uuid())
     }
 
-    pub(super) fn read(pod: &Pod) -> Result<Self, UnknownPod> {
-        let unknown = |label| UnknownPod {
-            pod: pod.name_any(),
-            label,
-        };
-        let text = |label| pod.labels().get(label).map(String::as_str);
-        let run = text(RUN).and_then(|run| Uuid::parse_str(run).ok());
-        let pods_of_run = text(PODS_OF_RUN).and_then(|number| number.parse().ok());
+    pub(super) fn read(saved: &Pod) -> Result<Self, UnknownPod> {
+        let name = saved.name_any();
+        let unknown = || UnknownPod(name.clone());
+        let (run, pod) = read_pod_name(&name).ok_or_else(unknown)?;
+        let pods_of_run = saved.annotations().get(PODS_OF_RUN);
         Ok(Self {
-            run: RunId::from_uuid(run.ok_or_else(|| unknown(RUN))?),
-            pod: match text(POD) {
-                Some("work") => runs::Pod::Work,
-                Some("product") => runs::Pod::Product,
-                Some("checks") => runs::Pod::Checks,
-                _ => return Err(unknown(POD)),
-            },
-            pods_of_run: pods_of_run.ok_or_else(|| unknown(PODS_OF_RUN))?,
+            run,
+            pod,
+            pods_of_run: pods_of_run
+                .and_then(|number| number.parse().ok())
+                .ok_or_else(unknown)?,
         })
     }
 
-    pub(super) const fn pod_name(&self) -> &'static str {
-        match self.pod {
-            runs::Pod::Work => "work",
-            runs::Pod::Product => "product",
-            runs::Pod::Checks => "checks",
-        }
-    }
-
     pub(super) fn metadata(&self) -> ObjectMeta {
-        let run = self.run.uuid().to_string();
-        let pod = self.pod_name();
         ObjectMeta {
             // Kubernetes refuses a second pod with the same name.
-            name: Some(format!("run-{run}-{pod}")),
+            name: Some(pod_name(self.run, self.pod)),
             labels: Some(BTreeMap::from([
-                (RUN.to_owned(), run),
-                (POD.to_owned(), pod.to_owned()),
-                (PODS_OF_RUN.to_owned(), self.pods_of_run.to_string()),
+                (NAME.to_owned(), GEONOSIS.to_owned()),
+                (COMPONENT.to_owned(), component(self.pod).to_owned()),
+                (MANAGED_BY.to_owned(), GEONOSIS.to_owned()),
+                (RUN.to_owned(), self.run.uuid().to_string()),
             ])),
+            annotations: Some(BTreeMap::from([(
+                PODS_OF_RUN.to_owned(),
+                self.pods_of_run.to_string(),
+            )])),
             ..ObjectMeta::default()
         }
     }
