@@ -28,6 +28,7 @@ pub(super) enum About {
     Question {
         issue: IssueId,
         run: Option<RunId>,
+        from_run: bool,
     },
     /// The whole product.
     Pause,
@@ -35,7 +36,7 @@ pub(super) enum About {
 
 /// What a run asks the owner of its issue.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct RunQuestion {
+pub struct RunQuestion {
     text: String,
     /// The owner can also answer in own words.
     options: Vec<Choice>,
@@ -46,7 +47,10 @@ pub(crate) struct RunQuestion {
 pub struct EmptyQuestion;
 
 impl RunQuestion {
-    pub(crate) fn parse(text: &str, options: &[String]) -> Result<Self, EmptyQuestion> {
+    /// # Errors
+    ///
+    /// Returns an error when the text or an option is blank.
+    pub fn parse(text: &str, options: &[String]) -> Result<Self, EmptyQuestion> {
         if text.trim().is_empty() {
             return Err(EmptyQuestion);
         }
@@ -91,6 +95,10 @@ impl About {
             Self::Goal(_) | Self::MapChange(_) | Self::Merge(_) | Self::Pause => None,
         }
     }
+
+    pub(super) const fn is_from_run(self) -> bool {
+        matches!(self, Self::Question { from_run: true, .. })
+    }
 }
 
 impl<'a> NewQuestion<'a> {
@@ -122,6 +130,7 @@ impl<'a> NewQuestion<'a> {
             about: About::Question {
                 issue,
                 run: Some(run),
+                from_run: true,
             },
             version: Version::new(run.uuid().to_string()),
             text: &asked.text,
@@ -165,7 +174,6 @@ impl<'a> NewQuestion<'a> {
             | Gap::Unapproved(_)
             | Gap::Outdated
             | Gap::Missing(_)
-            | Gap::Unanswered(_)
             | Gap::UnknownMain(_)
             | Gap::Busy(_) => (
                 None,
@@ -179,6 +187,7 @@ impl<'a> NewQuestion<'a> {
             about: About::Question {
                 issue: saved.id,
                 run,
+                from_run: false,
             },
             version: Version::new(version),
             text,

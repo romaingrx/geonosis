@@ -266,7 +266,6 @@ export const zOutcome = z.enum([
     'passed',
     'failed',
     'wrong_check',
-    'needs_answer',
     'broken',
     'stopped'
 ]);
@@ -412,7 +411,6 @@ export const zRunStatus = z.enum([
     'passed',
     'failed',
     'wrong_check',
-    'needs_answer',
     'broken',
     'stopped'
 ]);

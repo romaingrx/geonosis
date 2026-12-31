@@ -22,12 +22,11 @@ use uuid::Uuid;
 pub(crate) use self::{
     details::details,
     needed::Needed,
-    questions::RunQuestion,
     service::{answers, ask, reassign},
     store::{Words, is_paused, of_issue},
 };
 pub use self::{
-    questions::EmptyQuestion,
+    questions::{EmptyQuestion, RunQuestion},
     service::{DecisionError, Decisions},
     store::{Earlier, earlier},
 };

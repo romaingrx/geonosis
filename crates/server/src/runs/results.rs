@@ -18,24 +18,18 @@ use thiserror::Error;
 
 use super::HandInError;
 use crate::{
-    decisions::{EmptyQuestion, RunQuestion},
     maps::{InvalidName, check_names},
     wire::{InvalidCommits, commits, covered},
 };
 
 /// What a run hands in, with details that can be true.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HandedIn {
-    whole: HandIn,
-    question: Option<RunQuestion>,
-}
+pub struct HandedIn(HandIn);
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum InvalidHandIn {
     #[error("a result needs a summary")]
     NoSummary,
-    #[error(transparent)]
-    EmptyQuestion(#[from] EmptyQuestion),
     #[error("the name of a model cannot be empty")]
     NoModel,
     #[error("a cost cannot be negative")]
@@ -72,39 +66,24 @@ impl HandedIn {
         } else if handed_in.cost_micro_usd.is_some_and(|cost| cost < 0) {
             Err(InvalidHandIn::NegativeCost)
         } else {
-            let question = if let RunResult::NeedsAnswer {
-                question, options, ..
-            } = &handed_in.result
-            {
-                Some(RunQuestion::parse(question, options)?)
-            } else {
-                None
-            };
-            Ok(Self {
-                whole: handed_in,
-                question,
-            })
+            Ok(Self(handed_in))
         }
     }
 
     pub(super) const fn result(&self) -> &RunResult {
-        &self.whole.result
-    }
-
-    pub(super) const fn question(&self) -> Option<&RunQuestion> {
-        self.question.as_ref()
+        &self.0.result
     }
 
     pub(super) fn summary(&self) -> &str {
-        &self.whole.summary
+        &self.0.summary
     }
 
     pub(super) fn model(&self) -> Option<&str> {
-        self.whole.model_answered.as_deref()
+        self.0.model_answered.as_deref()
     }
 
     pub(super) const fn cost_micro_usd(&self) -> Option<i64> {
-        self.whole.cost_micro_usd
+        self.0.cost_micro_usd
     }
 }
 
@@ -146,10 +125,6 @@ pub(super) fn outcome(
     let passed = match (job, result) {
         (_, RunResult::Failed) => return Ok(Outcome::Failed),
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),
-        (_, RunResult::NeedsAnswer { code, .. }) => {
-            let head = commits(code).map_err(InvalidResult::from)?;
-            return Ok(Outcome::NeedsAnswer(head));
-        }
         (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
         (Job::Plan, RunResult::Planned { .. })
         | (

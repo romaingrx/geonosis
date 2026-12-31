@@ -15,13 +15,13 @@ use super::{
 use crate::{
     context::Context,
     history::Recorded,
-    issues::{self, InvalidPlan, IssueFact, Plan},
+    issues::{InvalidPlan, IssueFact, Plan},
     products::Product,
 };
 
 /// What a caller can do with runs.
 #[derive(Clone, Debug)]
-pub struct Runs(Context);
+pub struct Runs(pub(super) Context);
 
 #[derive(Debug, Error)]
 pub enum HandInError {
@@ -85,21 +85,10 @@ impl Runs {
             }
             _ => None,
         };
-        let asked = match (handed_in.question(), locked.issue) {
-            (Some(question), Some(issue)) => {
-                // Nobody can answer for an issue that was closed while the run was at work.
-                let owner = issues::open_owner(&mut *db, issue)
-                    .await?
-                    .ok_or(NotAccepted::Ended)?;
-                question.ask(db, &product.name, issue, run, owner).await?
-            }
-            _ => None,
-        };
         let ended = end(db, &product.name, run, &outcome, Some(handed_in)).await?;
         let recorded = change.in_run(run).record(ended);
         planned
             .into_iter()
-            .chain(asked)
             .fold(recorded, Recorded::and)
             .save()
             .await?;

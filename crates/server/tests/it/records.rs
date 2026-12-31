@@ -203,7 +203,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 51] = [
+const REFUSED: [(&str, &str); 49] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -243,7 +243,7 @@ const REFUSED: [(&str, &str); 51] = [
     ),
     ("broken_with_a_cause", "update run set cause = 'lost'"),
     (
-        "a_run_leaves_its_output",
+        "a_pass_leaves_its_output",
         "update run set status = 'ended', outcome = 'failed', ended_at = now(), output = '{}'",
     ),
     (
@@ -264,7 +264,7 @@ const REFUSED: [(&str, &str); 51] = [
         "update run set job = 'combine', place = 'core', purpose = 'revert', proof_id = id",
     ),
     (
-        "a_run_leaves_its_output",
+        "a_pass_leaves_its_output",
         "update run set status = 'ended', outcome = 'passed', ended_at = now()",
     ),
     (
@@ -274,21 +274,6 @@ const REFUSED: [(&str, &str); 51] = [
     (
         "the_outcome_fits_the_job",
         "update run set status = 'ended', outcome = 'wrong_check', ended_at = now(), job = 'review'",
-    ),
-    (
-        "the_outcome_fits_the_job",
-        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
-            job = 'review', report = '{}', summary = 'a', output = '{}'",
-    ),
-    (
-        "a_question_has_its_words",
-        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
-            job = 'plan', output = '{}'",
-    ),
-    (
-        "a_run_leaves_its_output",
-        "update run set status = 'ended', outcome = 'needs_answer', ended_at = now(),
-            job = 'build', report = '{}', summary = 'a'",
     ),
     (
         "only_a_build_leaves_the_pods",
@@ -400,6 +385,10 @@ const REFUSED: [(&str, &str); 51] = [
     (
         "app_id_kind_fkey",
         "insert into app (id) select id from person",
+    ),
+    (
+        "a_run_asks_about_its_issue",
+        "update decision set from_run = true",
     ),
 ];
 

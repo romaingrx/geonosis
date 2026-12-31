@@ -190,24 +190,10 @@ impl Job {
         }
     }
 
-    pub(super) fn can_end_with(&self, outcome: &Outcome) -> bool {
-        match outcome {
-            Outcome::Broken(_) => true,
-            // Only core stops work that is not wanted any more, and it asks nobody.
-            Outcome::Stopped => false,
-            // A judge says who was wrong, and the code host lands a change or refuses it.
-            Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
-            Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
-            Outcome::NeedsAnswer(head) => self.can_ask_after(head),
-            Outcome::Passed(output) => self.can_leave(output),
-        }
-    }
-
     /// The question of a run that sees the hidden checks could give one away.
-    fn can_ask_after(&self, head: &Commits) -> bool {
+    pub(super) const fn can_ask(&self) -> bool {
         match self {
-            Self::Plan => head.is_empty(),
-            Self::Build { base, .. } => have_the_same_repos(base, head),
+            Self::Plan | Self::Build { .. } => true,
             Self::WriteChecks { .. }
             | Self::TryChecks { .. }
             | Self::TryAccess
@@ -217,6 +203,18 @@ impl Job {
             | Self::Combine { .. }
             | Self::Land(_)
             | Self::LiveCheck => false,
+        }
+    }
+
+    pub(super) fn can_end_with(&self, outcome: &Outcome) -> bool {
+        match outcome {
+            Outcome::Broken(_) => true,
+            // Only core stops work that is not wanted any more, and it asks nobody.
+            Outcome::Stopped => false,
+            // A judge says who was wrong, and the code host lands a change or refuses it.
+            Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
+            Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
+            Outcome::Passed(output) => self.can_leave(output),
         }
     }
 
@@ -230,14 +228,10 @@ impl Job {
             | Self::LiveCheck => *output == Output::Nothing,
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
             Self::Build { base, .. } | Self::Combine { base, .. } => {
-                matches!(output, Output::Built(head) if have_the_same_repos(base, head))
+                matches!(output, Output::Built(head) if head.keys().eq(base.keys()))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),
         }
     }
-}
-
-fn have_the_same_repos(base: &Commits, head: &Commits) -> bool {
-    head.keys().eq(base.keys())
 }

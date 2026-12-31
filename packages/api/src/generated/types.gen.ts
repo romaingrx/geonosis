@@ -497,7 +497,6 @@ export const Outcome = {
     PASSED: 'passed',
     FAILED: 'failed',
     WRONG_CHECK: 'wrong_check',
-    NEEDS_ANSWER: 'needs_answer',
     BROKEN: 'broken',
     STOPPED: 'stopped'
 } as const;
@@ -630,7 +629,6 @@ export const RunStatus = {
     PASSED: 'passed',
     FAILED: 'failed',
     WRONG_CHECK: 'wrong_check',
-    NEEDS_ANSWER: 'needs_answer',
     BROKEN: 'broken',
     STOPPED: 'stopped'
 } as const;

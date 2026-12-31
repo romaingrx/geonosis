@@ -151,7 +151,10 @@ impl Issue {
 
     /// What the newest build that asked a person left for the next one.
     pub(crate) fn unfinished_build(&self) -> Option<Change> {
-        self.attempt_runs().rev().find_map(Run::unfinished)
+        self.attempt_runs()
+            .rev()
+            .filter(|run| self.retried.contains(&run.id))
+            .find_map(Run::change)
     }
 
     /// What a run has to combine for this intent. A repo where that landed already is left

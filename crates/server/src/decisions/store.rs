@@ -63,8 +63,8 @@ pub(crate) struct Words {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Earlier {
     pub question: String,
-    /// What the run that asked had done until then.
-    pub summary: String,
+    /// What the run that asked had done when it ended. None when it broke.
+    pub summary: Option<String>,
     pub answer: Choice,
     pub reason: String,
 }
@@ -192,14 +192,14 @@ pub(crate) async fn of_issue(
 pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
     sqlx::query_as!(
         Earlier,
-        r#"select question, asker.summary as "summary!", answer as "answer!: ChoiceColumn",
+        r#"select question, asker.summary, answer as "answer!: ChoiceColumn",
             reason as "reason!"
         from run
         join run asker on asker.issue_id = run.issue_id and asker.job = run.job
-            and asker.id < run.id and asker.outcome = 'needs_answer'
-        join decision on decision.run_id = asker.id and answer is not null
+            and asker.id < run.id
+        join decision on decision.run_id = asker.id and from_run and answer is not null
         where run.id = $1
-        order by asker.id"#,
+        order by decision.id"#,
         run.uuid(),
     )
     .fetch_all(db)
@@ -234,8 +234,9 @@ pub(super) async fn insert(
 ) -> sqlx::Result<Option<DecisionId>> {
     let id = sqlx::query_scalar!(
         "insert into decision
-            (product, subject, goal_id, issue_id, run_id, version, question, options, asked_id)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            (product, subject, goal_id, issue_id, run_id, from_run, version, question, options,
+            asked_id)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         on conflict do nothing
         returning id",
         new.product.as_str(),
@@ -243,6 +244,7 @@ pub(super) async fn insert(
         new.about.goal().map(GoalId::uuid),
         new.about.issue().map(IssueId::uuid),
         new.about.run().map(RunId::uuid),
+        new.about.is_from_run(),
         new.version.as_str(),
         new.text,
         Json(&new.choices) as Json<&Vec<Choice>>,
@@ -276,10 +278,7 @@ pub(super) async fn lock(
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
             issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
-            options as "options: Json<Vec<Choice>>", answer is null as "is_open!",
-            exists(
-                select from run where id = decision.run_id and outcome = 'needs_answer'
-            ) as "is_from_run!"
+            options as "options: Json<Vec<Choice>>", answer is null as "is_open!", from_run
         from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
@@ -293,7 +292,7 @@ pub(super) async fn lock(
         version: Version::new(row.version),
         choices: row.options.0,
         is_open: row.is_open,
-        is_from_run: row.is_from_run,
+        is_from_run: row.from_run,
     }))
 }
 

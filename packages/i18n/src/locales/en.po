@@ -827,10 +827,6 @@ msgstr "More"
 msgid "Move"
 msgstr "Move"
 
-#: ../../apps/web/src/features/issues/run-labels.ts
-msgid "Needs an answer"
-msgstr "Needs an answer"
-
 #: ../../apps/web/src/features/maps/map-box.tsx
 msgid "New"
 msgstr "New"

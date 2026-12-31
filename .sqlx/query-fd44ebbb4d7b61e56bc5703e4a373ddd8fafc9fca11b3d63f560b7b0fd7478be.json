@@ -14,7 +14,6 @@
                 "passed",
                 "failed",
                 "wrong_check",
-                "needs_answer",
                 "broken",
                 "stopped"
               ]

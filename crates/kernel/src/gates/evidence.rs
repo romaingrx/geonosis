@@ -26,7 +26,8 @@ pub(super) fn newest(
         .attempt_runs()
         .rev()
         .filter(|run| wanted(&run.job))
-        .take_while(|run| !issue.retried.contains(&run.id))
+        // An answer can come while the run that asked is still at work.
+        .take_while(|run| run.is_open() || !issue.retried.contains(&run.id))
         .peekable();
     let Some(run) = runs.peek().copied() else {
         return Err(Gap::Missing(job()?));
@@ -35,7 +36,6 @@ pub(super) fn newest(
         Status::Asked | Status::Started => Err(Gap::Open(run.id)),
         Status::Ended(Outcome::Passed(_)) => Ok(run),
         Status::Ended(Outcome::Failed | Outcome::WrongCheck) => Err(Gap::Failed(run.id)),
-        Status::Ended(Outcome::NeedsAnswer(_)) => Err(Gap::Unanswered(run.id)),
         Status::Ended(Outcome::Stopped) => Err(Gap::Missing(job()?)),
         Status::Ended(Outcome::Broken(_)) => {
             let broken = runs

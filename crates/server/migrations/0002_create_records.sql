@@ -163,7 +163,7 @@ create type job as enum (
 create type purpose as enum ('change', 'revert', 'publish');
 create type place as enum ('pod', 'local', 'core');
 create type run_status as enum ('asked', 'started', 'ended');
-create type outcome as enum ('passed', 'failed', 'wrong_check', 'needs_answer', 'broken', 'stopped');
+create type outcome as enum ('passed', 'failed', 'wrong_check', 'broken', 'stopped');
 create type cause as enum ('lost', 'timed_out', 'refused', 'unusable');
 
 -- One attempt at one step. Claims, merges and reverts are runs too.
@@ -186,7 +186,7 @@ create table run (
     status run_status not null default 'asked',
     outcome outcome,
     cause cause,
-    -- What the gates read: `Output` of a pass in the kernel, or the commits of a question.
+    -- What a pass leaves for the gates: `Output` in the kernel, in the same way.
     output jsonb check (jsonb_typeof(output) = 'object'),
     -- What it did and why it failed. See `Job::facts` in the kernel for who reads it.
     summary text check (summary <> ''),
@@ -251,20 +251,14 @@ create table run (
         case outcome
             when 'failed' then job not in ('judge', 'land')
             when 'wrong_check' then job in ('check', 'judge')
-            when 'needs_answer' then job in ('plan', 'build')
             else true
         end
     ),
-    constraint a_run_leaves_its_output check (
-        (output is not null) = case outcome
-            when 'passed' then job in ('write_checks', 'build', 'check', 'combine')
-            when 'needs_answer' then true
-            else false
-        end
-    ),
-    -- The next run of the job reads both.
-    constraint a_question_has_its_words check (
-        outcome is distinct from 'needs_answer' or num_nonnulls(report, summary) = 2
+    constraint a_pass_leaves_its_output check (
+        (output is not null) = (
+            outcome is not distinct from 'passed'
+            and job in ('write_checks', 'build', 'check', 'combine')
+        )
     ),
     constraint nothing_proves_itself check (proof_id <> id),
     constraint a_landing_is_whole check (
@@ -298,6 +292,8 @@ create table decision (
     issue_id uuid,
     -- The run that a question is about. An answer lets its job try again.
     run_id uuid,
+    -- The run asked it. Otherwise core did, when it could not go on alone.
+    from_run boolean not null default false,
     subject decision_subject not null,
     -- Names exactly what the answer covers, such as a commit. A later version needs a new answer.
     version text not null check (version <> ''),
@@ -344,12 +340,17 @@ create table decision (
     constraint an_approval_is_yes_or_no check (
         subject = 'question' or answer is null or answer in ('yes', 'no')
     ),
+    constraint a_run_asks_about_its_issue check (
+        not from_run or (subject = 'question' and num_nonnulls(issue_id, run_id) = 2)
+    ),
     constraint nobody_waits_unasked check (asked_id is not null or answer is not null)
 );
 
 create unique index one_open_question_for_each_person
     on decision (asked_id, product, subject, version, issue_id, goal_id, run_id) nulls not distinct
-    where answer is null;
+    where answer is null and not from_run;
+-- A run can ask again when it did not hear that its question was saved.
+create unique index a_run_asks_the_same_once on decision (run_id, md5(question)) where from_run;
 
 create trigger an_answer_is_final before update or delete on decision
     for each row when (old.answer is not null) execute function refuse_change();

@@ -38,7 +38,6 @@ pub fn claim(issue: &Issue, main: &Main) -> Result<Job, NotClaimed> {
             | Gap::Unapproved(_)
             | Gap::Outdated
             | Gap::Failed(_)
-            | Gap::Unanswered(_)
             | Gap::Stuck(_)
             | Gap::MapUnchanged(_)
             | Gap::UnknownMain(_)

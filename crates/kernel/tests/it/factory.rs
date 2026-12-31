@@ -35,6 +35,8 @@ pub(crate) struct Factory {
     /// Everything that was started outside.
     pub(crate) launched: Vec<Job>,
     pub(crate) asked: Vec<Question>,
+    /// The runs that wait for an answer to their question.
+    pub(crate) unanswered: BTreeSet<RunId>,
     pub(crate) next_commit: u8,
 }
 
@@ -67,17 +69,6 @@ pub(crate) const fn yes(owner: PersonId, version: Version) -> Answered {
 
 pub(crate) const fn lost(successor: Option<PersonId>) -> OwnerAccess {
     OwnerAccess::Lost { successor }
-}
-
-pub(crate) const fn needs_answer(run: &Run) -> bool {
-    matches!(run.status, Status::Ended(Outcome::NeedsAnswer(_)))
-}
-
-/// The owner answers the open question of a run.
-pub(crate) fn answer(issue: &mut Issue) {
-    let asked = issue.runs.iter().filter(|run| needs_answer(run));
-    issue.retried.extend(asked.map(|run| run.id));
-    issue.undecided = false;
 }
 
 impl Factory {
@@ -130,6 +121,7 @@ impl Factory {
             surprises: Vec::new(),
             launched: Vec::new(),
             asked: Vec::new(),
+            unanswered: BTreeSet::new(),
             next_commit: 100,
         }
     }
@@ -168,11 +160,7 @@ impl Factory {
                 self.world.seen.insert(id, Seen::Running);
             }
             Step::MarkStarted(id) => self.set(id, Status::Started),
-            Step::End(id, outcome) => {
-                // Its question is saved with it.
-                self.issue.undecided |= matches!(outcome, Outcome::NeedsAnswer(_));
-                self.set(id, Status::Ended(outcome));
-            }
+            Step::End(id, outcome) => self.set(id, Status::Ended(outcome)),
             Step::Remove(id) => {
                 self.world.seen.remove(&id);
             }
@@ -216,6 +204,17 @@ impl Factory {
                 }
             })
             .collect()
+    }
+
+    /// A run asks the owner something, and goes on.
+    pub(crate) fn save_question(&mut self, run: RunId) {
+        self.unanswered.insert(run);
+        self.issue.undecided = true;
+    }
+
+    pub(crate) fn answer(&mut self) {
+        self.issue.retried.append(&mut self.unanswered);
+        self.issue.undecided = false;
     }
 
     fn ask(&mut self, question: Question) {

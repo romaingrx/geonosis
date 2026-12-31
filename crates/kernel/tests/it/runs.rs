@@ -127,45 +127,44 @@ fn only_a_build_is_handed_in_from_a_local_machine() {
 }
 
 #[test]
-fn only_a_plan_and_a_build_can_end_with_a_question() {
+fn only_a_plan_and_a_build_can_ask() {
     let poggle = |number| Commits::from([(repo("poggle"), commit(number))]);
     let change = Change {
         base: poggle(1),
         head: poggle(2),
     };
-    let another = Commits::from([(repo("another"), commit(2))]);
-    for (job, allowed) in [
-        (Job::Plan, Some(Commits::new())),
-        (build(Status::Started).job, Some(poggle(2))),
+    for (job, can_ask) in [
+        (Job::Plan, true),
+        (build(Status::Started).job, true),
         (
             Job::WriteChecks {
                 covers: [].into(),
                 interface: None,
             },
-            None,
+            false,
         ),
-        (Job::TryChecks { checks: commit(1) }, None),
-        (Job::TryAccess, None),
+        (Job::TryChecks { checks: commit(1) }, false),
+        (Job::TryAccess, false),
         (
             Job::Check {
                 change: change.clone(),
                 checks: commit(1),
             },
-            None,
+            false,
         ),
         (
             Job::Judge {
                 check: RunId::new(2),
             },
-            None,
+            false,
         ),
-        (Job::Review { change }, None),
+        (Job::Review { change }, false),
         (
             Job::Combine {
                 intent: Intent::Change,
                 base: poggle(1),
             },
-            None,
+            false,
         ),
         (
             Job::Land(Landing {
@@ -175,22 +174,21 @@ fn only_a_plan_and_a_build_can_end_with_a_question() {
                 head: commit(2),
                 proof: RunId::new(2),
             }),
-            None,
+            false,
         ),
-        (Job::LiveCheck, None),
+        (Job::LiveCheck, false),
     ] {
         let run = Run {
             job,
+            place: Place::Pod,
             ..build(Status::Started)
         };
-        for commits in [Commits::new(), poggle(2), another.clone()] {
-            let expected = if allowed.as_ref() == Some(&commits) {
-                Ok(())
-            } else {
-                Err(NotAccepted::WrongResult)
-            };
-            let asked = run.accept(&Outcome::NeedsAnswer(commits.clone()));
-            assert_eq!(asked, expected, "{:?} with {commits:?}", run.job);
-        }
+        let expected = if can_ask {
+            Ok(())
+        } else {
+            Err(NotAccepted::MayNotAsk)
+        };
+        let asked = run.ask(Caller::Run(run.id), Moment(0));
+        assert_eq!(asked, expected, "{:?}", run.job);
     }
 }

@@ -50,8 +50,7 @@ column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, TryAccess, Build, C
 column!(PurposeColumn, "purpose", Purpose: Change, Revert, Publish);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
-column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, NeedsAnswer, Broken,
-    Stopped);
+column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, Stopped);
 column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable);
 
 /// The columns that say what a run does.
@@ -250,7 +249,7 @@ impl<'a> EndColumns<'a> {
                     commit: commit.as_str().to_owned(),
                 })?);
             }
-            Outcome::Passed(Output::Built(head)) | Outcome::NeedsAnswer(head) => {
+            Outcome::Passed(Output::Built(head)) => {
                 end.output = Some(json(Built { head: hashes(head) })?);
             }
             Outcome::Passed(Output::Map(map)) => {
@@ -379,9 +378,6 @@ fn outcome(
     Ok(match present(outcome)? {
         OutcomeColumn::Failed => Outcome::Failed,
         OutcomeColumn::WrongCheck => Outcome::WrongCheck,
-        OutcomeColumn::NeedsAnswer => {
-            Outcome::NeedsAnswer(commits(&read::<Built>(&present(output)?)?.head)?)
-        }
         OutcomeColumn::Stopped => Outcome::Stopped,
         OutcomeColumn::Broken => Outcome::Broken(match present(cause)? {
             CauseColumn::Lost => Cause::Lost,

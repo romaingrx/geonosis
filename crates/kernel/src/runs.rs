@@ -61,9 +61,6 @@ pub enum Outcome {
     Failed,
     /// The change is not at fault, the hidden checks are.
     WrongCheck,
-    /// It asked a person something, and its question was saved with it. After the answer, its
-    /// job goes on from these commits. A plan has none.
-    NeedsAnswer(Commits),
     /// Nothing was learned about the change.
     Broken(Cause),
     /// The work is not wanted any more.
@@ -99,6 +96,8 @@ pub enum NotAccepted {
     Ended,
     #[error("this is not a result of this kind of run")]
     WrongResult,
+    #[error("this kind of run cannot ask a person")]
+    MayNotAsk,
     #[error("this run belongs to somebody else")]
     NotYours,
 }
@@ -149,20 +148,6 @@ impl Run {
         }
     }
 
-    /// The commits of a build that asked a person something.
-    pub(crate) fn unfinished(&self) -> Option<Change> {
-        if let Job::Build { base, .. } = &self.job
-            && let Status::Ended(Outcome::NeedsAnswer(head)) = &self.status
-        {
-            Some(Change {
-                base: base.clone(),
-                head: head.clone(),
-            })
-        } else {
-            None
-        }
-    }
-
     /// Whether this caller may hand in this result now. A worker that lost its claim
     /// has an ended run, so it can write nothing.
     ///
@@ -176,6 +161,25 @@ impl Run {
         now: Moment,
         outcome: &Outcome,
     ) -> Result<(), NotAccepted> {
+        self.check_worker(caller, now)?;
+        self.accept(outcome)
+    }
+
+    /// Whether this caller may ask a person something now. The run goes on after it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over or belongs to somebody else, or may not ask.
+    pub fn ask(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
+        self.check_worker(caller, now)?;
+        if self.job.can_ask() {
+            Ok(())
+        } else {
+            Err(NotAccepted::MayNotAsk)
+        }
+    }
+
+    fn check_worker(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
         let is_theirs = match (self.place, caller) {
             (Place::Pod, Caller::Run(run)) => run == self.id,
             (Place::Local(owner), Caller::Geo(person)) => {
@@ -185,10 +189,10 @@ impl Run {
         };
         if !is_theirs {
             Err(NotAccepted::NotYours)
-        } else if self.expires_at <= now {
+        } else if !self.is_open() || self.expires_at <= now {
             Err(NotAccepted::Ended)
         } else {
-            self.accept(outcome)
+            Ok(())
         }
     }
 

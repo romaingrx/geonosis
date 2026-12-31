@@ -27,11 +27,11 @@ use kernel::{
 use serde_json::json;
 use server::{
     context::Context,
-    decisions::{Choice, Decisions, NewAnswer},
+    decisions::{Choice, Decisions, NewAnswer, RunQuestion},
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
     products::Product,
-    runs::{HandInError, HandedIn, Runs},
+    runs::{AskError, HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -54,8 +54,6 @@ pub(crate) struct Work {
     pub(crate) jobs: BTreeMap<RunId, Job>,
     pub(crate) last: Option<Job>,
     pub(crate) next_commit: u8,
-    /// The next build asks this first.
-    pub(crate) question: Option<RunResult>,
 }
 
 pub(crate) fn repo() -> Repo {
@@ -94,25 +92,12 @@ pub(crate) fn handed_in(result: RunResult) -> HandIn {
     }
 }
 
-fn code(number: u8) -> RepoCommit {
-    RepoCommit {
-        repo: RepoName(REPO.to_owned()),
-        commit: WireCommit(commit(number).as_str().to_owned()),
-    }
-}
-
 pub(crate) fn built(number: u8) -> RunResult {
     RunResult::Built {
-        code: vec![code(number)],
-    }
-}
-
-/// Offers two answers. A plan has no commits.
-pub(crate) fn question(text: &str, commits: Option<u8>) -> RunResult {
-    RunResult::NeedsAnswer {
-        question: text.to_owned(),
-        options: vec!["Both".to_owned(), "Only sums".to_owned()],
-        code: commits.map(code).into_iter().collect(),
+        code: vec![RepoCommit {
+            repo: RepoName(REPO.to_owned()),
+            commit: WireCommit(commit(number).as_str().to_owned()),
+        }],
     }
 }
 
@@ -159,7 +144,6 @@ impl Work {
             jobs: BTreeMap::new(),
             last: None,
             next_commit: 100,
-            question: None,
         };
         work.issue = work.another_issue().await;
         work
@@ -287,6 +271,20 @@ impl Work {
         runs.hand_in(&self.product, run, &handed_in, self.now).await
     }
 
+    /// Offers two answers.
+    pub(crate) async fn ask(
+        &self,
+        caller: Caller,
+        run: RunId,
+        question: &str,
+    ) -> Result<(), AskError> {
+        let options = ["Both".to_owned(), "Only sums".to_owned()];
+        let question = RunQuestion::parse(question, &options).unwrap();
+        let runs: Runs = service(&self.pool, caller);
+        let product = &self.product.name;
+        runs.ask(product, run, &question, self.now).await
+    }
+
     /// The open questions, each with an answer that chooses its first option.
     pub(crate) async fn open_decisions(&self) -> Vec<(DecisionId, NewAnswer)> {
         let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
@@ -384,10 +382,7 @@ impl Work {
                     fate: Fate::CaughtBy { check: name() },
                 }],
             },
-            Job::Build { .. } => match self.question.take() {
-                Some(question) => question,
-                None => built(self.new_commit()),
-            },
+            Job::Build { .. } => built(self.new_commit()),
             Job::Check { .. } => RunResult::Checked {
                 results: vec![CheckResult {
                     name: name(),

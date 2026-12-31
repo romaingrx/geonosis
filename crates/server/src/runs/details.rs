@@ -74,7 +74,6 @@ const fn status(status: &Status) -> wire::RunStatus {
         Status::Ended(Outcome::Passed(_)) => wire::RunStatus::Passed,
         Status::Ended(Outcome::Failed) => wire::RunStatus::Failed,
         Status::Ended(Outcome::WrongCheck) => wire::RunStatus::WrongCheck,
-        Status::Ended(Outcome::NeedsAnswer(_)) => wire::RunStatus::NeedsAnswer,
         Status::Ended(Outcome::Broken(_)) => wire::RunStatus::Broken,
         Status::Ended(Outcome::Stopped) => wire::RunStatus::Stopped,
     }
