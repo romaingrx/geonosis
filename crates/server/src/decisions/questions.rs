@@ -4,6 +4,7 @@ use kernel::{
     approvals::Version,
     gates::{Approval, Gap, Unapproved},
     ids::{GoalId, IssueId, RunId},
+    issues::Fault,
     products::ProductName,
     steps::Question,
 };
@@ -28,8 +29,24 @@ pub(super) enum About {
         issue: IssueId,
         run: Option<RunId>,
     },
+    FailedCheck {
+        issue: IssueId,
+        run: RunId,
+    },
     /// The whole product.
     Pause,
+}
+
+const FAULTS: [(&str, Fault); 2] = [
+    ("the change is wrong", Fault::Change),
+    ("the checks are wrong", Fault::Checks),
+];
+
+pub(super) fn fault(choice: &Choice) -> sqlx::Result<Fault> {
+    FAULTS
+        .into_iter()
+        .find_map(|(option, fault)| (option == choice.as_str()).then_some(fault))
+        .ok_or_else(|| sqlx::Error::Decode("an answer blames nobody that core knows".into()))
 }
 
 impl About {
@@ -39,6 +56,7 @@ impl About {
             Self::MapChange(_) => SubjectColumn::MapChange,
             Self::Merge(_) => SubjectColumn::Merge,
             Self::Help { .. } => SubjectColumn::Question,
+            Self::FailedCheck { .. } => SubjectColumn::FailedCheck,
             Self::Pause => SubjectColumn::Pause,
         }
     }
@@ -46,13 +64,20 @@ impl About {
     pub(super) const fn goal(self) -> Option<GoalId> {
         match self {
             Self::Goal(goal) => Some(goal),
-            Self::MapChange(_) | Self::Merge(_) | Self::Help { .. } | Self::Pause => None,
+            Self::MapChange(_)
+            | Self::Merge(_)
+            | Self::Help { .. }
+            | Self::FailedCheck { .. }
+            | Self::Pause => None,
         }
     }
 
     pub(super) const fn issue(self) -> Option<IssueId> {
         match self {
-            Self::MapChange(issue) | Self::Merge(issue) | Self::Help { issue, .. } => Some(issue),
+            Self::MapChange(issue)
+            | Self::Merge(issue)
+            | Self::Help { issue, .. }
+            | Self::FailedCheck { issue, .. } => Some(issue),
             Self::Goal(_) | Self::Pause => None,
         }
     }
@@ -60,6 +85,7 @@ impl About {
     pub(super) const fn run(self) -> Option<RunId> {
         match self {
             Self::Help { run, .. } => run,
+            Self::FailedCheck { run, .. } => Some(run),
             Self::Goal(_) | Self::MapChange(_) | Self::Merge(_) | Self::Pause => None,
         }
     }
@@ -70,6 +96,7 @@ impl<'a> NewQuestion<'a> {
         match question {
             Question::Approve(unapproved) => Self::approval(saved, unapproved),
             Question::Help(gap) => Ok(Self::help(saved, gap)),
+            Question::WhoWasWrong(run) => Ok(Self::who_was_wrong(saved, *run)),
         }
     }
 
@@ -103,6 +130,19 @@ impl<'a> NewQuestion<'a> {
             text,
             choices: vec![Choice::yes(), Choice::no()],
         })
+    }
+
+    fn who_was_wrong(saved: &'a Saved, run: RunId) -> Self {
+        Self {
+            product: &saved.product,
+            about: About::FailedCheck {
+                issue: saved.id,
+                run,
+            },
+            version: Version::new(run.uuid().to_string()),
+            text: "A hidden check failed. Who was wrong?",
+            choices: FAULTS.map(|(option, _)| Choice::new(option)).to_vec(),
+        }
     }
 
     fn help(saved: &'a Saved, gap: &Gap) -> Self {

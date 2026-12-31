@@ -12,7 +12,7 @@ use kernel::{
     ids::{AppId, RunId},
     issues::IssueState,
     runs::{Job, NotAccepted, Outcome},
-    steps::Step,
+    steps::{Question, Step},
 };
 use serde_json::json;
 use server::{
@@ -196,11 +196,10 @@ async fn a_failed_check_cannot_hide_behind_a_pass(pool: PgPool) {
         .await
         .unwrap();
     assert!(matches!(work.step().await, Step::Remove(_)));
-    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
-    assert!(
-        matches!(next, Step::Start(Job::Review { .. } | Job::Judge { .. })),
-        "{next:?}"
-    );
+    let next = work
+        .run_until(|step| matches!(step, Step::Ask(_) | Step::Back { .. }))
+        .await;
+    assert_eq!(next, Step::Ask(Question::WhoWasWrong(run)));
 }
 
 #[sqlx::test]

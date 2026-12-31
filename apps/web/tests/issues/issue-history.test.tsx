@@ -178,6 +178,18 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		"ada answered violet: Which color?",
 		event({ ...answered, topic: "question", option: "violet" }, ADA),
 	],
+	[
+		"The reason stays hidden until the issue is closed.",
+		event(
+			{
+				...answered,
+				topic: "failed_check",
+				option: "the change is wrong",
+				reason: null,
+			},
+			ADA,
+		),
+	],
 ];
 
 describe("the history of an issue", () => {

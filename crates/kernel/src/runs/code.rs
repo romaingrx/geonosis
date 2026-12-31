@@ -23,7 +23,6 @@ impl Job {
             Self::WriteChecks { .. }
             | Self::TryChecks { .. }
             | Self::Check { .. }
-            | Self::Judge { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
@@ -57,7 +56,6 @@ impl Run {
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::Combine { .. }
             | Job::Land(_)

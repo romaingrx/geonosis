@@ -4,9 +4,9 @@ use kernel::{
     approvals::{Answer, Answered},
     gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, IssueState, OwnerAccess},
+    issues::{Builder, Fault, IssueState, OwnerAccess},
     repos::{Change, Combination, Commits},
-    runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
+    runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::{Blame, NotClaimed, Question, Seen, Setback, Step, can_be_dropped, claim},
 };
 
@@ -18,6 +18,10 @@ const fn is_back(step: &Step) -> bool {
 
 const fn is_help(step: &Step) -> bool {
     matches!(step, Step::Ask(Question::Help(_)))
+}
+
+const fn is_who_was_wrong(step: &Step) -> bool {
+    matches!(step, Step::Ask(Question::WhoWasWrong(_)))
 }
 
 const fn is_check(job: &Job) -> bool {
@@ -341,10 +345,8 @@ fn a_part_that_landed_comes_out_when_the_rest_fails() {
 #[test]
 fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
     let mut factory = Factory::new(&["poggle"]);
-    factory.surprises = vec![
-        (is_check, Outcome::Failed),
-        (|job| matches!(job, Job::Judge { .. }), Outcome::WrongCheck),
-    ];
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.fault = Fault::Checks;
     let back = factory.run_until(is_back);
     assert_eq!(
         back,
@@ -358,15 +360,107 @@ fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
 }
 
 #[test]
-fn a_check_that_finds_itself_wrong_goes_back_to_plan_without_a_judge() {
+fn a_check_that_finds_itself_wrong_goes_back_to_plan_without_a_question() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises.push((is_check, Outcome::WrongCheck));
-    let is_judge = |step: &Step| matches!(step, Step::Start(Job::Judge { .. }));
     assert_eq!(
-        factory.run_until(|step| is_back(step) || is_judge(step)),
+        factory.run_until(|step| is_back(step) || is_who_was_wrong(step)),
         Step::Back {
             to: IssueState::Plan,
             blame: Blame::Nobody
+        }
+    );
+}
+
+#[test]
+fn after_a_failed_check_nothing_goes_on_until_the_owner_answers() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_review, Outcome::Failed), (is_check, Outcome::Failed)];
+    let question = factory.run_until(|step| is_who_was_wrong(step) || is_back(step));
+    assert!(is_who_was_wrong(&question), "{question:?}");
+
+    factory.issue.undecided = true;
+    factory.world.seen.clear();
+    assert_eq!(factory.next(), Step::Wait);
+
+    factory.issue.undecided = false;
+    factory.move_main(repo("poggle"));
+    factory.carry_out(question);
+    let back = factory.run_until(is_back);
+    factory.carry_out(back);
+    assert_eq!(factory.issue.failures, 1);
+
+    factory.surprises.push((is_check, Outcome::Failed));
+    let step = factory.run_until(|step| is_who_was_wrong(step) || is_back(step));
+    assert!(is_who_was_wrong(&step), "an old answer decided: {step:?}");
+}
+
+/// Main moved while a check ran, so a newer one let the change land. Then the old one fails.
+fn fail_an_older_check(factory: &mut Factory) -> RunId {
+    let runs = &mut factory.issue.runs;
+    let older = RunId::new(900);
+    let newer = runs.iter().find(|run| is_check(&run.job)).cloned();
+    runs.splice(
+        ..0,
+        newer.map(|run| Run {
+            id: older,
+            status: Status::Ended(Outcome::Failed),
+            ..run
+        }),
+    );
+    older
+}
+
+#[test]
+fn a_landing_that_nobody_sent_stops_when_an_older_check_fails() {
+    let mut factory = with_saved_landing();
+    let landing = factory.issue.runs.last().unwrap().id;
+    let older = fail_an_older_check(&mut factory);
+    assert_eq!(factory.next(), Step::End(landing, Outcome::Stopped));
+    factory.run_until(|step| *step == Step::Ask(Question::WhoWasWrong(older)));
+}
+
+#[test]
+fn a_question_waits_for_a_landing_that_was_sent() {
+    let mut factory = with_sent_landing();
+    fail_an_older_check(&mut factory);
+    factory.run_until(|step| *step == Step::Wait);
+    closed(&mut factory);
+    assert!(
+        !factory
+            .asked
+            .iter()
+            .any(|one| matches!(one, Question::WhoWasWrong(_)))
+    );
+}
+
+#[test]
+fn a_pod_that_nobody_started_stops_when_the_check_fails() {
+    let mut factory = Factory::new(&["poggle"]);
+    let start = factory.run_until(|step| matches!(step, Step::Start(job) if is_review(job)));
+    factory.carry_out(start);
+    let review = factory.issue.runs.last().unwrap().id;
+    let runs = &mut factory.issue.runs;
+    let check = runs.iter_mut().find(|run| is_check(&run.job)).unwrap();
+    check.status = Status::Ended(Outcome::Failed);
+    factory.world.seen.clear();
+    assert_eq!(factory.next(), Step::End(review, Outcome::Stopped));
+}
+
+#[test]
+fn an_answer_counts_after_main_moved_again() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.carry_out(Step::Advance(IssueState::Ship));
+    factory.move_main(repo("poggle"));
+    factory.surprises.push((is_check, Outcome::Failed));
+    let question = factory.run_until(is_who_was_wrong);
+    factory.move_main(repo("poggle"));
+    factory.carry_out(question);
+    assert_eq!(
+        factory.next(),
+        Step::Back {
+            to: IssueState::Build,
+            blame: Blame::Build
         }
     );
 }
@@ -475,9 +569,6 @@ fn on_hold_only_live_checks_and_reverts_start() {
         Job::Check {
             change: change.clone(),
             checks: commit(3),
-        },
-        Job::Judge {
-            check: RunId::new(9),
         },
         Job::Review { change },
         combine(Intent::Change),
@@ -900,14 +991,10 @@ fn a_build_without_the_planned_map_change_is_told_so() {
 
 #[test]
 fn a_wrong_check_is_no_setback_for_the_builder() {
-    let is_judge = |job: &Job| matches!(job, Job::Judge { .. });
-    assert_eq!(
-        setback_after(vec![
-            (is_check, Outcome::Failed),
-            (is_judge, Outcome::WrongCheck),
-        ]),
-        None
-    );
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.fault = Fault::Checks;
+    assert_eq!(builds_again(&mut factory), None);
 }
 
 #[test]

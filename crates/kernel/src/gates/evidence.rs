@@ -11,7 +11,7 @@ pub const BROKEN_LIMIT: usize = 3;
 pub(crate) type Evidence<T> = Result<T, Gap>;
 
 /// The run that did exactly this job.
-pub(crate) fn done<'issue>(issue: &'issue Issue, job: &Job) -> Evidence<&'issue Run> {
+pub(super) fn done<'issue>(issue: &'issue Issue, job: &Job) -> Evidence<&'issue Run> {
     newest(issue, |other| other == job, || Ok(job.clone()))
 }
 

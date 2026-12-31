@@ -141,7 +141,7 @@ pub(crate) async fn answers(
     issue: IssueId,
     goal: Option<GoalId>,
 ) -> sqlx::Result<Answers> {
-    store::answers(db, issue, goal).await.map(Answers::new)
+    Answers::new(store::answers(db, issue, goal).await?)
 }
 
 /// Asks each person once, so core can take the same step again.
@@ -153,7 +153,7 @@ pub(crate) async fn ask(
     let new = NewQuestion::new(about, question)?;
     let people = match question {
         Question::Approve(unapproved) => unapproved.owners.clone(),
-        Question::Help(_) => [about.issue.owner].into(),
+        Question::Help(_) | Question::WhoWasWrong(_) => [about.issue.owner].into(),
     };
     let mut entries = Vec::new();
     for person in people {

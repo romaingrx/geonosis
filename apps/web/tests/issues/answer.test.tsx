@@ -340,3 +340,49 @@ describe("a question on the page of an issue", () => {
 		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 });
+
+describe("a failed hidden check", () => {
+	const FAILED: Decision = {
+		...MERGE,
+		subject: {
+			kind: "failed_check",
+			issue: 7,
+			run: "01a2c1ba-0000-7000-8000-000000000009",
+			found: { names: ["folds constants"], summary: "It kept 1 + 1" },
+		},
+		question: "A hidden check failed. Who was wrong?",
+		options: ["the change is wrong", "the checks are wrong"],
+	};
+
+	it("shows what failed and sends who was wrong", async () => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await openQuestion(FAILED);
+		const failed = screen.getByRole("list", { name: "Failed checks" });
+		expect(failed).toHaveTextContent("folds constants");
+		expect(screen.getByText("It kept 1 + 1")).toBeVisible();
+		await userEvent.type(reason(), "It asks too much");
+		await userEvent.click(option("The checks are wrong"));
+		await waitFor(() =>
+			expect(sent).toEqual([
+				expect.objectContaining({ option: "the checks are wrong" }),
+			]),
+		);
+	});
+
+	it("says that the reason stays hidden", async () => {
+		const { state } = answered(FAILED, "");
+		if (state.kind !== "answered") throw new Error("it is not answered");
+		const answer = { ...state.answer, option: "the change is wrong" };
+		show({
+			decisions: [
+				{ ...FAILED, state: { ...state, answer: { ...answer, reason: null } } },
+			],
+		});
+		openApp("/issues/7");
+		expect(
+			await screen.findByText(
+				"The change is wrong: The reason stays hidden until the issue is closed.",
+			),
+		).toBeVisible();
+	});
+});

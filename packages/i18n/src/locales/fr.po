@@ -591,6 +591,10 @@ msgstr "Quitter le champ"
 msgid "Failed"
 msgstr "Échoué"
 
+#: ../../apps/web/src/features/issues/change/failed-check.tsx
+msgid "Failed checks"
+msgstr "Vérifications échouées"
+
 #: ../ui/src/data-table/filters/active-filters.tsx
 #: ../ui/src/data-table/filters/data-table-filter.tsx
 #: ../ui/src/data-table/filters/field-picker.tsx
@@ -751,10 +755,6 @@ msgstr "son pod a disparu"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "its result cannot be used"
 msgstr "résultat inutilisable"
-
-#: ../../apps/web/src/features/issues/run-labels.ts
-msgid "Judge"
-msgstr "Arbitrer"
 
 #: ../ui/src/lib/date.ts
 msgid "just now"
@@ -1473,9 +1473,17 @@ msgstr "Tableau"
 msgid "the access"
 msgstr "l’accès"
 
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
+msgid "The change is wrong"
+msgstr "Le changement est en tort"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the change of the map"
 msgstr "le changement de la carte"
+
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
+msgid "The checks are wrong"
+msgstr "Les vérifications sont en tort"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "The code does exactly what was planned."
@@ -1496,6 +1504,10 @@ msgstr "la fusion"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the pause"
 msgstr "la pause"
+
+#: ../../apps/web/src/features/issues/use-reason-text.ts
+msgid "The reason stays hidden until the issue is closed."
+msgstr "La raison reste cachée jusqu’à la clôture de l’issue."
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "The record search failed. Type again to retry."

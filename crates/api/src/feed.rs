@@ -111,6 +111,8 @@ pub enum IssueChange {
         question: String,
         /// One of the options.
         option: String,
-        reason: String,
+        /// None while it could tell a builder about the hidden checks.
+        #[schema(required)]
+        reason: Option<String>,
     },
 }

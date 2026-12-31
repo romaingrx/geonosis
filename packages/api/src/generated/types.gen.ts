@@ -23,7 +23,10 @@ export type Answer = {
      * One of the options.
      */
     option: string;
-    reason: string;
+    /**
+     * None while it could tell a builder about the hidden checks.
+     */
+    reason: string | null;
 };
 
 export type Answerer = {
@@ -185,7 +188,7 @@ export type Criterion = {
 export type Decision = {
     id: string;
     /**
-     * `yes` and `no` for everything but a question.
+     * `yes` and `no` for each approval.
      */
     options: Array<string>;
     product: ProductName;
@@ -233,6 +236,11 @@ export type DecisionSubject = {
      */
     run: string | null;
 } | {
+    found: FailedChecks | null;
+    issue: number;
+    kind: 'failed_check';
+    run: string;
+} | {
     kind: 'pause';
 } | {
     kind: 'trust';
@@ -277,6 +285,20 @@ export const ErrorCode = {
  * What went wrong. A code never changes its meaning.
  */
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
+
+/**
+ * What a person reads before they say who was wrong.
+ */
+export type FailedChecks = {
+    /**
+     * Empty when the checks could not start, such as when the change does not build.
+     */
+    names: Array<string>;
+    /**
+     * What the run said.
+     */
+    summary: string | null;
+};
 
 export type Fate = {
     check: string;
@@ -430,7 +452,10 @@ export type IssueChange = {
      */
     option: string;
     question: string;
-    reason: string;
+    /**
+     * None while it could tell a builder about the hidden checks.
+     */
+    reason: string | null;
     topic: Topic;
 };
 
@@ -480,7 +505,6 @@ export const Job = {
     TRY_CHECKS: 'try_checks',
     BUILD: 'build',
     CHECK: 'check',
-    JUDGE: 'judge',
     REVIEW: 'review',
     COMBINE: 'combine',
     LAND: 'land',
@@ -808,6 +832,7 @@ export const Topic = {
     MERGE: 'merge',
     ACCESS: 'access',
     QUESTION: 'question',
+    FAILED_CHECK: 'failed_check',
     PAUSE: 'pause',
     TRUST: 'trust'
 } as const;

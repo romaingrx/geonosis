@@ -22,7 +22,7 @@ use tokio::task::JoinSet;
 use crate::{
     client::{key, lose_access, member},
     history::facts,
-    work::{Work, criterion, goal_text, reason, service},
+    work::{Work, criterion, failed_checks, goal_text, reason, service},
 };
 
 const CLOSED: Step = Step::Advance(IssueState::Closed);
@@ -240,6 +240,28 @@ async fn the_next_owner_gets_the_open_question(pool: PgPool) {
     assert_eq!(asked, [key(work.ada)]);
     work.say_yes().await;
     assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn the_next_owner_says_who_was_wrong(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    work.give_to(bob).await;
+    let run = work
+        .until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    work.hand_in(Caller::Run(run), run, failed_checks())
+        .await
+        .unwrap();
+    work.until_asked().await;
+    lose_access(&pool, bob).await;
+    work.run_until(|step| matches!(step, Step::GiveTo(_))).await;
+    let asked: Vec<Uuid> =
+        sqlx::query_scalar("select asked_id from decision where subject = 'failed_check'")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(asked, [key(work.ada)]);
 }
 
 #[sqlx::test]

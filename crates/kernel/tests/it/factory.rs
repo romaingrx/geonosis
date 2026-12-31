@@ -14,7 +14,7 @@ use kernel::{
     criteria::Covered,
     gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, Goal, Issue, IssueState, MapApproval, OwnerAccess},
+    issues::{Builder, Fault, Goal, Issue, IssueState, MapApproval, OwnerAccess},
     repos::{Commits, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
@@ -32,6 +32,8 @@ pub(crate) struct Factory {
     pub(crate) world: World,
     /// Each is used once.
     pub(crate) surprises: Vec<Surprise>,
+    /// What the owner says when a hidden check fails.
+    pub(crate) fault: Fault,
     /// Everything that was started outside.
     pub(crate) launched: Vec<Job>,
     pub(crate) asked: Vec<Question>,
@@ -106,6 +108,7 @@ impl Factory {
                 paused: false,
                 undecided: false,
                 retried: BTreeSet::new(),
+                faults: BTreeMap::new(),
                 runs: Vec::new(),
             },
             world: World {
@@ -117,6 +120,7 @@ impl Factory {
                 seen: BTreeMap::new(),
             },
             surprises: Vec::new(),
+            fault: Fault::Change,
             launched: Vec::new(),
             asked: Vec::new(),
             next_commit: 100,
@@ -217,6 +221,8 @@ impl Factory {
                 Approval::Goal => &mut self.issue.goal.as_mut().expect("it has a goal").answers,
             };
             answers.extend(owners.iter().map(|owner| yes(*owner, version.clone())));
+        } else if let Question::WhoWasWrong(check) = question {
+            self.issue.faults.insert(check, self.fault);
         } else {
             panic!("nobody can help here: {question:#?}");
         }
@@ -281,11 +287,9 @@ impl Factory {
             return self.surprises.remove(index).1;
         }
         Outcome::Passed(match job {
-            Job::Plan
-            | Job::TryChecks { .. }
-            | Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::LiveCheck => Output::Nothing,
+            Job::Plan | Job::TryChecks { .. } | Job::Review { .. } | Job::LiveCheck => {
+                Output::Nothing
+            }
             Job::WriteChecks { .. } => Output::Checks(self.new_commit()),
             Job::Build { base } | Job::Combine { base, .. } => Output::Built(
                 base.keys()

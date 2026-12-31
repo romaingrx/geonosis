@@ -10,8 +10,8 @@ use api::{
     maps::MapDifference,
     repos::RepoName,
     runs::{
-        Agent, Assignment, CheckKind, CheckResult, HandIn, Job as WireJob, Role, RunResult,
-        Verdict, Work as Task, WrittenCheck,
+        Agent, Assignment, CheckKind, HandIn, Job as WireJob, Role, RunResult, Work as Task,
+        WrittenCheck,
     },
 };
 use axum::{
@@ -26,7 +26,6 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use server::{
-    decisions::{Choice, Decisions},
     goals::{EditNumber, Goals, Words},
     products::Products,
     tokens::Audience,
@@ -40,7 +39,8 @@ use crate::{
     limits::until_a_query_waits,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
-        REPO, Work, built, commit, criterion, goal_text, handed_in, planned, reason, repo, service,
+        REPO, Work, built, commit, criterion, failed_checks, goal_text, handed_in, planned, repo,
+        service,
     },
 };
 
@@ -133,16 +133,6 @@ fn agent_and_prompt(task: Task) -> (Agent, String) {
     match task {
         Task::Prompt { agent, prompt } => (agent, prompt),
         Task::Check { .. } => panic!("a build got the hidden checks"),
-    }
-}
-
-fn failed_checks() -> RunResult {
-    RunResult::Checked {
-        results: vec![CheckResult {
-            name: "folds".to_owned(),
-            verdict: Verdict::Failed,
-        }],
-        map: Vec::new(),
     }
 }
 
@@ -587,12 +577,7 @@ async fn refuse_merge(work: &mut Work, why: &str) {
 /// Says no to the next question.
 async fn refuse(work: &mut Work, why: &str) {
     work.until_asked().await;
-    let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
-    for (id, mut answer) in work.open_decisions().await {
-        answer.choice = Choice::new("no");
-        answer.reason = reason(why);
-        decisions.answer(id, &answer).await.unwrap();
-    }
+    work.answer("no", why).await;
 }
 
 #[sqlx::test]
@@ -631,10 +616,8 @@ async fn no_word_about_the_hidden_checks_reaches_the_next_build(pool: PgPool) {
     let check = work.until_running(is_check).await;
     work.give(check, &saying(failed_checks(), "SECRET of the check"))
         .await;
-    let judge = work
-        .until_running(|job| matches!(job, Job::Judge { .. }))
-        .await;
-    work.give(judge, &saying(RunResult::Passed, "SECRET of the judge"))
+    work.until_asked().await;
+    work.answer("the change is wrong", "SECRET of the owner")
         .await;
     let run = work.until_running(is_build).await;
     let whole = serde_json::to_string(&work.assignment(run).await).unwrap();

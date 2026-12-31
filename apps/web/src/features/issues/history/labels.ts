@@ -11,12 +11,14 @@ export const CAUSES: Labels<Cause> = {
 	unusable: msg`its result cannot be used`,
 };
 
-/** What a person says yes or no to. A question has its own words. */
-export const APPROVALS: Labels<Exclude<Topic, "question">> = {
+/** What a person says yes or no to. Null for a question with options of its own. */
+export const APPROVALS: Readonly<Record<Topic, MessageDescriptor | null>> = {
 	goal: msg`the goal`,
 	map_change: msg`the change of the map`,
 	merge: msg`the merge`,
 	access: msg`the access`,
+	question: null,
+	failed_check: null,
 	pause: msg`the pause`,
 	trust: msg`merges without a person`,
 };

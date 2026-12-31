@@ -30,7 +30,6 @@
                 "try_checks",
                 "build",
                 "check",
-                "judge",
                 "review",
                 "combine",
                 "land",

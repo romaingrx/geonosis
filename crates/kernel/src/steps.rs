@@ -98,4 +98,6 @@ pub enum Question {
     Approve(Unapproved),
     /// Something that the factory cannot solve alone.
     Help(Gap),
+    /// The hidden checks failed in this run.
+    WhoWasWrong(RunId),
 }

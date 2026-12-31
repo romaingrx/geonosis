@@ -14,11 +14,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use sqlx::error::BoxDynError;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::{
     columns::{CommitColumn, RepoColumn, json},
-    keys::{Key as _, KeyColumn},
+    keys::KeyColumn,
     moments::moment,
     wire,
 };
@@ -45,7 +44,7 @@ macro_rules! column {
     };
 }
 
-column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check, Judge,
+column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check,
     Review, Combine, Land, LiveCheck);
 column!(PurposeColumn, "purpose", Purpose: Change, Revert);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
@@ -130,12 +129,6 @@ struct Checked {
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Judged {
-    check: Uuid,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Written {
     commit: String,
 }
@@ -169,9 +162,6 @@ impl<'a> JobColumns<'a> {
                 head: hashes(&change.head),
                 checks: checks.as_str().to_owned(),
             }),
-            Job::Judge { check } => json(Judged {
-                check: check.uuid(),
-            }),
             Job::Review { change } => json(Reviewed {
                 base: hashes(&change.base),
                 head: hashes(&change.head),
@@ -192,7 +182,6 @@ impl<'a> JobColumns<'a> {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => (None, None),
         };
@@ -312,9 +301,6 @@ impl Row {
                     checks: CommitHash::parse(&checked.checks)?,
                 }
             }
-            JobColumn::Judge => Job::Judge {
-                check: RunId::from_uuid(read::<Judged>(&self.input)?.check),
-            },
             JobColumn::Review => {
                 let reviewed: Reviewed = read(&self.input)?;
                 Job::Review {
@@ -367,11 +353,9 @@ fn outcome(
             CauseColumn::Unusable => Cause::Unusable,
         }),
         OutcomeColumn::Passed => Outcome::Passed(match job {
-            JobColumn::Plan
-            | JobColumn::TryChecks
-            | JobColumn::Judge
-            | JobColumn::Review
-            | JobColumn::LiveCheck => Output::Nothing,
+            JobColumn::Plan | JobColumn::TryChecks | JobColumn::Review | JobColumn::LiveCheck => {
+                Output::Nothing
+            }
             JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
                 &read::<Written>(&present(output)?)?.commit,
             )?),

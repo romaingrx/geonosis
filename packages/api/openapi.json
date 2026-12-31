@@ -947,7 +947,11 @@
             "description": "One of the options."
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "None while it could tell a builder about the hidden checks."
           }
         },
         "additionalProperties": false
@@ -1375,7 +1379,7 @@
             "items": {
               "type": "string"
             },
-            "description": "`yes` and `no` for everything but a question."
+            "description": "`yes` and `no` for each approval."
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
@@ -1557,6 +1561,43 @@
           },
           {
             "type": "object",
+            "description": "Who was wrong when a hidden check failed.",
+            "required": [
+              "issue",
+              "run",
+              "found",
+              "kind"
+            ],
+            "properties": {
+              "found": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FailedChecks",
+                    "description": "None after the answer, and for somebody who cannot answer."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "issue": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "failed_check"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Stops or continues all new work and merges of a product.",
             "required": [
               "kind"
@@ -1629,6 +1670,31 @@
           "run_ended",
           "internal"
         ]
+      },
+      "FailedChecks": {
+        "type": "object",
+        "description": "What a person reads before they say who was wrong.",
+        "required": [
+          "names",
+          "summary"
+        ],
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty when the checks could not start, such as when the change does not build."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the run said."
+          }
+        },
+        "additionalProperties": false
       },
       "Fate": {
         "oneOf": [
@@ -2189,7 +2255,11 @@
                 "type": "string"
               },
               "reason": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "None while it could tell a builder about the hidden checks."
               },
               "topic": {
                 "$ref": "#/components/schemas/Topic"
@@ -2285,7 +2355,6 @@
           "try_checks",
           "build",
           "check",
-          "judge",
           "review",
           "combine",
           "land",
@@ -3233,6 +3302,7 @@
           "merge",
           "access",
           "question",
+          "failed_check",
           "pause",
           "trust"
         ]

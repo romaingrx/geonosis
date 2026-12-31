@@ -1,4 +1,7 @@
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    vec::Vec,
+};
 
 use crate::{
     approvals::{Answered, Owners, Version},
@@ -6,7 +9,10 @@ use crate::{
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
-    runs::{Intent, Job, Output, Place, Purpose, Run, built, of_attempt, reverted_because},
+    runs::{
+        Intent, Job, Outcome, Output, Place, Purpose, Run, Status, built, of_attempt,
+        reverted_because,
+    },
 };
 
 mod title;
@@ -52,8 +58,16 @@ pub struct Issue {
     pub undecided: bool,
     /// Runs that a person has looked at and wants to try again.
     pub retried: BTreeSet<RunId>,
+    /// Who was wrong when hidden checks failed, as the owner decided for each run.
+    pub faults: BTreeMap<RunId, Fault>,
     /// From old to new.
     pub runs: Vec<Run>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fault {
+    Change,
+    Checks,
 }
 
 /// Whether the owner still sees the product. Core accepts nothing that is done for an owner
@@ -113,7 +127,13 @@ impl IssueState {
     /// it could tell a builder about the hidden checks.
     #[must_use]
     pub fn shows_words_of(self, job: &Job) -> bool {
-        self == Self::Closed || !job.facts().is_secret
+        self.shows_hidden_checks() || !job.facts().is_secret
+    }
+
+    /// Whether everybody may read about the hidden checks.
+    #[must_use]
+    pub fn shows_hidden_checks(self) -> bool {
+        self == Self::Closed
     }
 }
 
@@ -198,6 +218,18 @@ impl Issue {
         self.repos.iter().any(|repo| {
             self.is_landed(Purpose::Change, repo) && !self.is_landed(Purpose::Revert, repo)
         })
+    }
+
+    /// The newest failed check of this attempt that still needs an answer or has one. Its gap
+    /// is gone when main moves before the answer, and the answer still counts.
+    pub(crate) fn failed_check(&self) -> Option<RunId> {
+        let mut runs = self.attempt_runs().rev();
+        let check = runs.find(|run| {
+            matches!(run.job, Job::Check { .. })
+                && run.status == Status::Ended(Outcome::Failed)
+                && !self.retried.contains(&run.id)
+        })?;
+        (!self.has_landed()).then_some(check.id)
     }
 
     pub(crate) fn is_landed(&self, purpose: Purpose, repo: &Repo) -> bool {

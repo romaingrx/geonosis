@@ -2,6 +2,7 @@ import type { Client } from "@geonosis/api/client";
 import type { Decision } from "@geonosis/logic/issues";
 import { useState } from "react";
 import { AnswerForm } from "./answer-form";
+import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
 import { useDrafts } from "./use-drafts";
@@ -52,6 +53,10 @@ export function OpenDecisions({
 							}
 							onFocus={() => setChosen(decision.id)}
 						>
+							{decision.subject.kind === "failed_check" &&
+							decision.subject.found !== null ? (
+								<FailedCheck found={decision.subject.found} />
+							) : null}
 							<AnswerForm
 								client={client}
 								issue={issue}

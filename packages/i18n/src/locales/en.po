@@ -591,6 +591,10 @@ msgstr "Exit input"
 msgid "Failed"
 msgstr "Failed"
 
+#: ../../apps/web/src/features/issues/change/failed-check.tsx
+msgid "Failed checks"
+msgstr "Failed checks"
+
 #: ../ui/src/data-table/filters/active-filters.tsx
 #: ../ui/src/data-table/filters/data-table-filter.tsx
 #: ../ui/src/data-table/filters/field-picker.tsx
@@ -751,10 +755,6 @@ msgstr "its pod is gone"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "its result cannot be used"
 msgstr "its result cannot be used"
-
-#: ../../apps/web/src/features/issues/run-labels.ts
-msgid "Judge"
-msgstr "Judge"
 
 #: ../ui/src/lib/date.ts
 msgid "just now"
@@ -1473,9 +1473,17 @@ msgstr "Table"
 msgid "the access"
 msgstr "the access"
 
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
+msgid "The change is wrong"
+msgstr "The change is wrong"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the change of the map"
 msgstr "the change of the map"
+
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
+msgid "The checks are wrong"
+msgstr "The checks are wrong"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "The code does exactly what was planned."
@@ -1496,6 +1504,10 @@ msgstr "the merge"
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the pause"
 msgstr "the pause"
+
+#: ../../apps/web/src/features/issues/use-reason-text.ts
+msgid "The reason stays hidden until the issue is closed."
+msgstr "The reason stays hidden until the issue is closed."
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "The record search failed. Type again to retry."

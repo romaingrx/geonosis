@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "update decision set asked_id = $3\n        where issue_id = $1 and asked_id = $2 and subject = 'question' and answer is null\n        returning id as \"id: KeyColumn\"",
+  "query": "update decision set asked_id = $3\n        where issue_id = $1 and asked_id = $2 and answer is null\n            and subject in ('question', 'failed_check')\n        returning id as \"id: KeyColumn\"",
   "describe": {
     "columns": [
       {
@@ -26,5 +26,5 @@
       false
     ]
   },
-  "hash": "712dff8a4eaa3925844e5f3d262603b75419d35556ff65fcf6a0e01552290088"
+  "hash": "668878a65b8588f2a76ec38302a23dc594aeba7a465ae12d299cc761b1103a1e"
 }
