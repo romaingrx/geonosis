@@ -57,6 +57,20 @@ async fn the_same_result_can_come_twice(pool: PgPool) {
     ));
 }
 
+#[sqlx::test]
+async fn a_pod_cannot_hand_in_before_core_saw_its_image(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.run_until(|step| matches!(step, Step::Launch(_))).await;
+    let run = *work.jobs.last_key_value().unwrap().0;
+    let early = work.hand_in(Caller::Run(run), run, work.planned()).await;
+    assert!(matches!(early, Err(HandInError::UnknownImage)));
+    work.run_until(|step| matches!(step, Step::MarkStarted(_)))
+        .await;
+    work.hand_in(Caller::Run(run), run, work.planned())
+        .await
+        .unwrap();
+}
+
 #[test]
 fn a_result_without_true_details_is_refused() {
     let whole = handed_in(RunResult::Passed);

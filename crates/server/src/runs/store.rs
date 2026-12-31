@@ -27,7 +27,7 @@ use crate::{
     products::{Agent, Products},
 };
 
-const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
 
 pub(crate) struct NewRun<'a> {
     pub(crate) job: &'a Job,
@@ -56,6 +56,7 @@ pub(crate) struct Locked {
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
     pub(super) agent: Option<Agent>,
+    pub(super) image: Option<String>,
 }
 
 /// What is saved about a run for people.
@@ -214,7 +215,7 @@ pub(crate) async fn lock(
     .await?;
     let row = sqlx::query!(
         r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary,
-            harness, provider, model_asked, effort
+            harness, provider, model_asked, effort, image
         from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
         product.as_str(),
@@ -238,6 +239,7 @@ pub(crate) async fn lock(
             }),
             _ => None,
         },
+        image: row.image,
     }))
 }
 
@@ -382,6 +384,23 @@ pub(super) async fn insert(
     .fetch_optional(db)
     .await?;
     Ok(id.map(RunId::from_uuid))
+}
+
+pub(super) async fn save_images(
+    db: impl PgExecutor<'_>,
+    images: impl Iterator<Item = (RunId, String)>,
+) -> sqlx::Result<()> {
+    let (runs, images): (Vec<_>, Vec<_>) = images.map(|(run, image)| (run.uuid(), image)).unzip();
+    sqlx::query!(
+        r#"update run set image = seen.image
+        from unnest($1::uuid[], $2::text[]) as seen (id, image)
+        where run.id = seen.id and run.image is null and run.status <> 'ended'"#,
+        &runs,
+        &images,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 /// Whether the run was only asked for until now.

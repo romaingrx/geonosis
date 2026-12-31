@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue_id as \"issue: KeyColumn\", report as \"report: Json<RunResult>\", summary,\n            harness, provider, model_asked, effort\n        from run where id = $1 and product = $2 for no key update",
+  "query": "select issue_id as \"issue: KeyColumn\", report as \"report: Json<RunResult>\", summary,\n            harness, provider, model_asked, effort, image\n        from run where id = $1 and product = $2 for no key update",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "effort"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "image",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "image"
+          }
+        }
       }
     ],
     "parameters": {
@@ -94,8 +105,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "880619fc1bf40ac9660642bb14db5a7b58f79fedb186220d96ada2ba831fa11a"
+  "hash": "f4816377e98b1c6c7ffbbe14405965874a8285773c92ac23c3e1573eb7221e08"
 }

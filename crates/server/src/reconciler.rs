@@ -23,7 +23,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::sleep;
 
-pub use self::outside::{CodeHost, OutsideError, PodState, Pods};
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods, PodsOfRun};
 use self::{
     leader::{Leader, LeaderError},
     outside::Outside,
@@ -124,13 +124,18 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
 
     /// Whether something was saved, so that more can follow at once.
     async fn round(&self, leader: &mut Leader) -> Result<bool, RoundError> {
-        let pods = match self.look_at_pods().await {
+        let pods = match self.outside.pods().await {
             Ok(pods) => pods,
             Err(error) => {
                 report("the pods", &error);
                 return Ok(false);
             }
         };
+        let images = pods
+            .iter()
+            .filter_map(|(run, pods)| Some((*run, pods.image.clone()?)));
+        runs::save_images(&self.pool, images).await?;
+        let pods = seen(&pods);
         let mut is_saved = false;
         for product in self.products.iter() {
             let main = self.look_at_main(product).await;
@@ -145,19 +150,6 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
             }
         }
         Ok(is_saved)
-    }
-
-    async fn look_at_pods(&self) -> Result<BTreeMap<RunId, Seen>, OutsideError> {
-        let pods = self.outside.pods().await?;
-        // A run in a pod ends well only through what it hands in, and it does that first.
-        let seen = |pod| match pod {
-            PodState::Running => Seen::Running,
-            PodState::Exited => Seen::Finished(Outcome::Broken(Cause::Lost)),
-        };
-        Ok(pods
-            .into_iter()
-            .map(|(run, pod)| (run, seen(pod)))
-            .collect())
     }
 
     /// Leaves out a repo that does not answer. Only the issues that need it wait then.
@@ -233,6 +225,17 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         }
         Ok(seen)
     }
+}
+
+fn seen(pods: &BTreeMap<RunId, PodsOfRun>) -> BTreeMap<RunId, Seen> {
+    // A run in a pod ends well only through what it hands in, and it does that first.
+    let seen = |state| match state {
+        PodState::Running => Seen::Running,
+        PodState::Exited => Seen::Finished(Outcome::Broken(Cause::Lost)),
+    };
+    pods.iter()
+        .map(|(run, pods)| (*run, seen(pods.state)))
+        .collect()
 }
 
 #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]

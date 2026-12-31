@@ -21,7 +21,8 @@ use kernel::{
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, Reconciler},
+    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, PodsOfRun, Reconciler},
+    runs::HandInError,
 };
 use sqlx::PgPool;
 use tokio::{sync::Notify, time::sleep};
@@ -32,6 +33,8 @@ pub(crate) const PACE: Pace = Pace {
     rest: Duration::from_millis(5),
     call_limit: Duration::from_secs(5),
 };
+
+const IMAGE: &str = "sha256:1";
 
 /// Every copy shows the same world.
 #[derive(Clone)]
@@ -177,7 +180,11 @@ impl Outside {
             for (run, job) in running {
                 let result = work.result(&job);
                 // Core may have stopped the run in the meantime.
-                drop(work.hand_in(Caller::Run(run), run, result).await);
+                let result = work.hand_in(Caller::Run(run), run, result).await;
+                // As `geo` does.
+                if matches!(result, Err(HandInError::UnknownImage)) {
+                    continue;
+                }
                 if let Some((_, pod)) = self.world().pods.get_mut(&run) {
                     *pod = PodState::Exited;
                 }
@@ -224,7 +231,7 @@ impl World {
 
 #[async_trait]
 impl Pods for Outside {
-    async fn list(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+    async fn list(&self) -> Result<BTreeMap<RunId, PodsOfRun>, OutsideError> {
         self.pass(Call::List, None, When::Before).await;
         let pods = {
             let mut world = self.world();
@@ -235,7 +242,16 @@ impl Pods for Outside {
             world
                 .pods
                 .iter()
-                .map(|(run, (_, pod))| (*run, *pod))
+                .map(|(run, (_, state))| {
+                    let image = Some(IMAGE.to_owned());
+                    (
+                        *run,
+                        PodsOfRun {
+                            state: *state,
+                            image,
+                        },
+                    )
+                })
                 .collect()
         };
         self.pass(Call::List, None, When::After).await;
