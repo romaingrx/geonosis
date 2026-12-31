@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs the gateway against a stand-in model server and core, on a network without a way out.
+# The program at GEO and Claude Code work through it too, see scripts/with-geo.sh.
 set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
+geo=${GEO:?}
 name=geonosis-gateway-$$
 keys=$(mktemp -d)
 clean() {
@@ -49,7 +51,7 @@ done
 
 docker run --detach --name "$name" --network "$name" --network-alias gateway "${settings[@]}" "$name" >/dev/null
 docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g)" \
-  --volume "$keys:/keys" "$name-tests" pytest --quiet || {
+  --volume "$keys:/keys" --volume "$geo:/usr/local/bin/geo:ro" "$name-tests" pytest --quiet || {
   docker logs "$name" >&2
   exit 1
 }

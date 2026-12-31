@@ -23,6 +23,11 @@ Use a relative source import only for a deliberately private module.
 Read [test infrastructure](references/testing.md) when adding setup or fixture behavior.
 Read [hook and query tests](references/react-hooks.md) for async cache transitions.
 
+In `apps/web`, `setupApp` of `tests/app.tsx` opens the app of `main.tsx` on a server that the test controls.
+Build an API record with a `make*` factory and an error with `errorResponse`, both from `@geonosis/logic/testing`.
+Prepare the state that a test needs in a fixture (`it.extend`) or a hook, not in its body.
+Render a component that loads its own code with `renderSuspending` from `@geonosis/ui/testing`.
+
 ## Boundary choice
 
 Mock the SDK when the assertion is the request function and its submitted arguments.
