@@ -52,6 +52,7 @@ pub(crate) fn routes() -> Router<People> {
     responses(
         (status = CREATED, body = wire::Issue),
         (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
         UsualErrors,
     ),
 )]
@@ -61,7 +62,8 @@ async fn create_issue(
 ) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
     let product = ProductName::parse(&new.product.0)?;
     let title = Title::parse(&new.title)?;
-    let issue = issues.create(&product, &title).await?;
+    let goal = new.goal.map(GoalNumber::new);
+    let issue = issues.create(&product, &title, goal).await?;
     Ok((StatusCode::CREATED, Json(issue.into())))
 }
 
@@ -147,6 +149,7 @@ impl From<IssueError> for Failure {
     fn from(error: IssueError) -> Self {
         let code = match error {
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
+            IssueError::UnknownGoal(_) => ErrorCode::GoalNotFound,
             IssueError::NotAllowed(_) => ErrorCode::NotAllowed,
             IssueError::Database(_) => ErrorCode::Internal,
         };

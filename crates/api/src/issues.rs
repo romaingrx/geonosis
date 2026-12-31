@@ -38,13 +38,17 @@ pub struct NewIssue {
     /// One line of text. Spaces around it are dropped.
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,
+    /// The number of its goal, which no plan can change. None leaves it to the plan.
+    #[schema(minimum = 1)]
+    pub goal: Option<i32>,
 }
 
 /// The details that a planner gave an issue.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IssuePlan {
-    /// The number of its goal. None for work that restores a promise.
+    /// The number of its goal. It stays the same when the issue has one already. None for
+    /// work that restores a promise.
     #[schema(required)]
     pub goal: Option<i32>,
     pub covers: Vec<Covered>,

@@ -11,15 +11,17 @@ export type {
 	IssuePlan,
 	IssueState,
 	Job,
+	NewIssue,
 	Outcome,
 	Run,
 	RunStatus,
 	Topic,
 } from "@geonosis/api/types";
+export { openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
 } from "./queries";
-export { issueNumberSchema, issueStates } from "./schema";
+export { issueNumberSchema, issueStates, newIssueTitleSchema } from "./schema";

@@ -23,6 +23,8 @@ use crate::{
 pub enum InvalidPlan {
     #[error("goal {0} does not exist in this product")]
     UnknownGoal(GoalNumber),
+    #[error("a plan keeps the goal that its issue has")]
+    OtherGoal,
     #[error("the goal does not have the criterion `{0}` in this meaning")]
     UnknownCriterion(String),
     #[error("the promise `{0}` is not in the map")]
@@ -52,11 +54,16 @@ impl Plan {
         issue: IssueId,
         fact: &IssueFact,
     ) -> Result<Entry, InvalidPlan> {
+        let chosen = store::lock_goal(&mut *db, issue).await?;
         let goal = self.find_goal(db, product).await?;
+        let planned = goal.as_ref().map(|goal| goal.id);
+        if chosen.is_some() && chosen != planned {
+            return Err(InvalidPlan::OtherGoal);
+        }
         self.check_covers(goal.as_ref())?;
         maps::check_names(&self.0.map_change)?;
         let columns = PlanColumns {
-            goal: goal.map(|goal| goal.id),
+            goal: planned,
             covers: &self.0.covers,
             repos: self.find_repos(product)?,
             map_change: Some(&*self.0.map_change).filter(|change| !change.is_empty()),
