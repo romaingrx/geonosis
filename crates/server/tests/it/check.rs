@@ -4,6 +4,7 @@ use std::{
     env, fs,
     net::SocketAddr,
     path::{Path, PathBuf},
+    process::Output,
     sync::Arc,
     time::Duration,
 };
@@ -13,8 +14,9 @@ use api::{
     maps::MapDifference,
     runs::{ADDRESS, GATEWAY, GATEWAY_TOKEN_FILE, RunResult, TOKEN_FILE},
 };
+use axum::Router;
 use geo::product;
-use kernel::{commits::CommitHash, repos::Commits, runs::Job};
+use kernel::{commits::CommitHash, ids::RunId, repos::Commits, runs::Job};
 use server::{github::GitHub, products::Products};
 use sqlx::{PgPool, types::Json};
 use tokio::{net::TcpListener, process::Command};
@@ -40,11 +42,14 @@ uses = []
 const MANIFEST: &str = "[package]\nname = \"fold\"";
 const RIGHT: &str = "#!/bin/sh\necho 5";
 /// `folds` is the check that the run before has written.
-const CHECK: &str = r#"#!/bin/sh
-[ "$1" = folds ] || exit 2
+pub(crate) const CHECK: &str = r#"#!/bin/sh
 folded=$(cd "$(mktemp -d)" && "$PRODUCT_COMMAND" 2+3)
 echo "SECRET: 2+3 is $folded"
-[ "$folded" = 5 ]"#;
+case $1 in
+  folds) [ "$folded" = 5 ] ;;
+  answers) [ -n "$folded" ] ;;
+  *) exit 2 ;;
+esac"#;
 
 /// Every build of the workspace puts it beside the program of core.
 pub(crate) fn geo() -> PathBuf {
@@ -53,14 +58,28 @@ pub(crate) fn geo() -> PathBuf {
     geo
 }
 
-struct Checked {
-    outcome: String,
-    report: RunResult,
-    summary: String,
+pub(crate) struct Ended {
+    pub(crate) outcome: String,
+    pub(crate) report: RunResult,
+    pub(crate) summary: String,
+}
+
+pub(crate) async fn ended(work: &Work, run: RunId) -> Ended {
+    let (outcome, Json(report), summary) =
+        sqlx::query_as("select outcome::text, report, summary from run where id = $1")
+            .bind(Uuid::from_u128(run.get()))
+            .fetch_one(&work.pool)
+            .await
+            .unwrap();
+    Ended {
+        outcome,
+        report,
+        summary,
+    }
 }
 
 /// Lets core and `geo` check a change to the map, the manifest and the program.
-async fn check(pool: PgPool, changed: [&str; 3]) -> Checked {
+async fn check(pool: PgPool, changed: [&str; 3]) -> Ended {
     let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
     let commit = |parents: &[&CommitHash], [map, manifest, program]: [&str; 3]| {
         let files = [
@@ -83,25 +102,44 @@ async fn check(pool: PgPool, changed: [&str; 3]) -> Checked {
     let run = work
         .until_running(|job| matches!(job, Job::Check { .. }))
         .await;
+    let output = geo_works(&work, &host, run, None).await;
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        [output.stdout, output.stderr].concat(),
+        b"",
+        "the log is empty"
+    );
+    ended(&work, run).await
+}
 
+/// Does this run with the real `geo`, against the real product or one that answers with this app.
+pub(crate) async fn geo_works(
+    work: &Work,
+    host: &GitHost,
+    run: RunId,
+    fake: Option<Router>,
+) -> Output {
     let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Uuid::new_v4().to_string());
-    let (pod, product) = (folder.join("pod"), folder.join("product"));
+    let (pod, built, token) = (
+        folder.join("pod"),
+        folder.join("product"),
+        folder.join("token"),
+    );
     fs::create_dir_all(&pod).unwrap();
-    fs::create_dir(&product).unwrap();
-    let token = folder.join("token");
+    fs::create_dir(&built).unwrap();
     fs::write(&token, OF_CORE).unwrap();
-
+    let product = match fake {
+        Some(app) => listen(app).await,
+        None => product(built).await,
+    };
     let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into()).await;
-    let app = server::pods_app(
+    let core = listen(server::pods_app(
         work.pool.clone(),
         Arc::new(Known::of(run)),
-        Arc::new(ProductAt(Some(serve_product(product.clone()).await))),
+        Arc::new(ProductAt(Some(product))),
         Products::from_iter([work.product.clone()]),
         github.unwrap(),
-    );
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let core = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    ));
 
     let geo = geo();
     let path = env::var("PATH").unwrap();
@@ -112,39 +150,30 @@ async fn check(pool: PgPool, changed: [&str; 3]) -> Checked {
             "PATH",
             format!("{}:{path}", geo.parent().unwrap().display()),
         )
-        .env(ADDRESS, core)
+        .env(ADDRESS, format!("http://{}", core.await))
         .env(TOKEN_FILE, &token)
         .env(GATEWAY, "http://gateway")
         .env(GATEWAY_TOKEN_FILE, &token)
         .output()
         .await
         .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    assert_eq!(
-        [output.stdout, output.stderr].concat(),
-        b"",
-        "the log is empty"
-    );
     fs::remove_dir_all(&folder).unwrap();
-
-    let (outcome, Json(report), summary) =
-        sqlx::query_as("select outcome::text, report, summary from run where id = $1")
-            .bind(Uuid::from_u128(run.get()))
-            .fetch_one(&work.pool)
-            .await
-            .unwrap();
-    Checked {
-        outcome,
-        report,
-        summary,
-    }
+    output
 }
 
-async fn serve_product(folder: PathBuf) -> SocketAddr {
+async fn listen(app: Router) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    address
+}
+
+/// A pod that builds what it gets, unless the program says that it is broken.
+async fn product(folder: PathBuf) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let settings = product::Settings {
-        build: "chmod +x fold/program".to_owned(),
+        build: "! grep broken fold/program && chmod +x fold/program".to_owned(),
         program: FilePath::try_from("fold/program".to_owned()).unwrap(),
         folder,
         build_limit: Duration::from_secs(10),

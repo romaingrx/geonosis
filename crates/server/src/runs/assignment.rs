@@ -67,7 +67,7 @@ impl Runs {
             Start::BaseOf(built) => code(&built.head),
             Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
         };
-        let work = if let Job::Check { checks: tried, .. } = &locked.run.job {
+        let work = if let Some(tried) = locked.run.job.checks() {
             let written = store::written(change.connection(), issue, tried).await?;
             // Kubernetes can be slow, and nobody should wait for this run meanwhile.
             drop(change);
@@ -171,16 +171,19 @@ async fn prompt(
     }
 }
 
-/// None when the last trial was good, or handed in no list.
+/// None when the last trial was good.
 async fn weak(db: &mut PgConnection, issue: IssueId) -> Result<Option<Weak>, AssignmentError> {
-    let Some((commit, RunResult::Tried { checks, mistakes })) =
-        store::weak_checks(&mut *db, issue).await?
-    else {
+    let Some(last) = store::weak_checks(&mut *db, issue).await? else {
         return Ok(None);
     };
-    let written = store::written(db, issue, &commit).await?;
+    let RunResult::Tried { checks, mistakes } = last.report else {
+        return Ok(Some(Weak::Untried {
+            reason: last.summary,
+        }));
+    };
+    let written = store::written(db, issue, &last.checks).await?;
     let trial = results::trial(&checks, &mistakes, &written).map_err(HandInError::from)?;
-    Ok(Some(Weak {
+    Ok(Some(Weak::Tried {
         weaknesses: weaknesses(&written.covers, &trial),
         checks: trial.checks,
     }))

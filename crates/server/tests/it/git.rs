@@ -147,15 +147,14 @@ impl Pod {
         (pod, head.unwrap())
     }
 
-    async fn of_a_check(pool: PgPool) -> Self {
+    async fn of_checks(pool: PgPool, wanted: fn(&Job) -> bool) -> Self {
         Self::after(pool, async |host, work, base| {
             let start = host.main(&checks_repo());
             work.real = Some(Real {
                 head: host.commit(&repo(), &[base], "Change", &[("a", b"three\n")]),
                 checks: host.commit(&checks_repo(), &[&start], "New", &[("check", b"new\n")]),
             });
-            work.until_running(|job| matches!(job, Job::Check { .. }))
-                .await
+            work.until_running(wanted).await
         })
         .await
     }
@@ -420,7 +419,7 @@ async fn no_other_commit_arrives(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_check_reads_its_change_and_its_checks_and_nothing_else(pool: PgPool) {
-    let pod = Pod::of_a_check(pool).await;
+    let pod = Pod::of_checks(pool, |job| matches!(job, Job::Check { .. })).await;
     let start = pod.host.main(&checks_repo());
     let later = [("check", &b"later\n"[..])];
     let later = pod.host.commit(&checks_repo(), &[&start], "Later", &later);
@@ -444,6 +443,19 @@ async fn a_check_reads_its_change_and_its_checks_and_nothing_else(pool: PgPool) 
         let refused = pod.git(&push).await.unwrap_err();
         assert!(refused.contains("error: 403"), "{refused}");
     }
+}
+
+#[sqlx::test]
+async fn a_trial_reads_the_commit_that_was_main_and_its_checks(pool: PgPool) {
+    let pod = Pod::of_checks(pool, |job| matches!(job, Job::TryChecks { .. })).await;
+    let Real { checks, .. } = pod.work.real.clone().unwrap();
+    let start = pod.host.main(&checks_repo());
+    let later = [("check", &b"later\n"[..])];
+    let later = pod.host.commit(&checks_repo(), &[&start], "Later", &later);
+    pod.fetch(&repo(), &pod.newer).await.unwrap_err();
+    pod.fetch(&checks_repo(), &later).await.unwrap_err();
+    pod.fetch(&repo(), &pod.base).await.unwrap();
+    pod.fetch(&checks_repo(), &checks).await.unwrap();
 }
 
 #[sqlx::test]
