@@ -627,9 +627,7 @@ async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
         );
     }
     let unknown = connect(42, &KEY, site()).await.unwrap_err();
-    assert!(
-        matches!(unknown, GitHubError::Refused { refusal, .. } if refusal == Refusal::NotFound)
-    );
+    assert!(matches!(unknown, GitHubError::NotInstalled(repo) if repo == site()));
     let no_key = connect(42, "not a key", repo()).await.unwrap_err();
     assert!(matches!(no_key, GitHubError::Failed(_)));
 }

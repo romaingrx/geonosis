@@ -42,6 +42,8 @@ pub enum GitHubError {
     TooManyFiles,
     #[error("a copy of a file was stopped: {0}")]
     Copy(#[from] JoinError),
+    #[error("the app is not installed on {}, or this repo does not exist", .0.as_str())]
+    NotInstalled(Repo),
     #[error("core is not connected to {}", .0.as_str())]
     NotConnected(Repo),
 }
@@ -279,8 +281,13 @@ impl Repository {
             node_id: String,
         }
         let path = format!("/repos/{}", repo.as_str());
-        let installation: InstallationAnswer =
-            app.get(format!("{path}/installation"), None::<&()>).await?;
+        let installation: InstallationAnswer = app
+            .get(format!("{path}/installation"), None::<&()>)
+            .await
+            .map_err(|error| match GitHubError::from(error) {
+                error if error.is(Refusal::NotFound) => GitHubError::NotInstalled(repo.clone()),
+                error => error,
+            })?;
         let client = app.installation(installation.id.into())?;
         let RepositoryAnswer { node_id } = client.get(path, None::<&()>).await?;
         Ok(Self {
