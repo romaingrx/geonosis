@@ -6,7 +6,7 @@ import {
 } from "@geonosis/api/msw";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
-import { errorResponse, makeIssue } from "@geonosis/logic/testing";
+import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -66,7 +66,15 @@ const RUN: Run = {
 };
 
 const CHANGE: ChangeDetails = {
-	goal: { number: 1, outcome: "People see the date", why: "They cancel" },
+	goal: makeGoal({
+		number: 1,
+		product: "shop",
+		text: {
+			...makeGoal().text,
+			outcome: "People see the date",
+			why: "They cancel",
+		},
+	}),
 	covers: [
 		{ id: "date", text: "It shows a date", check: "Open it", is_proven: true },
 		{ id: "late", text: "It shows a delay", check: null, is_proven: false },
@@ -110,9 +118,14 @@ describe("the change on the page of an issue", () => {
 			"It shows a dateOpen itProven",
 			"It shows a delayNot proven",
 		]);
-		const [open, answered] = rows("Decisions");
-		expect(open).toHaveTextContent("Do you want to merge this?Waits for ada");
-		expect(answered).toHaveTextContent("Yes: Good");
+		expect(
+			screen.getByRole("heading", {
+				name: "Do you want to merge this? Waits for ada",
+			}),
+		).toBeVisible();
+		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
+			expect.stringContaining("Yes: Good"),
+		]);
 		expect(screen.getByText("1 of 2")).toBeVisible();
 		expect(screen.getByText("$0.41")).toBeVisible();
 		await expectNoAxeViolations(container);
@@ -144,6 +157,18 @@ describe("the change on the page of an issue", () => {
 				"delivery: date-fnsNot in the planNew library",
 				"checkout uses deliveryPlanned, but not in the codeNew link",
 			],
+		);
+	});
+
+	it("names the promise that changes", async () => {
+		const promise = {
+			kind: "promise_changed",
+			promise: "starts-fast",
+			text: "It starts in a second",
+		} as const;
+		await openChange({ planned_map: [promise], proof: null });
+		expect(rows("What will move on the map")[0]).toHaveTextContent(
+			"starts-fast: It starts in a second",
 		);
 	});
 
@@ -185,7 +210,7 @@ describe("the change on the page of an issue", () => {
 
 	it("says that nothing is planned yet", async () => {
 		await openChange(NO_CHANGE);
-		expect(screen.getAllByText("None")).toHaveLength(3);
+		expect(screen.getAllByText("None")).toHaveLength(2);
 	});
 
 	it("keeps the rest of the page when the change fails", async () => {

@@ -2,12 +2,43 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
     responseFallback?: 'error' | 'passthrough';
 };
+
+export type HandleAnswerDecisionResponse = {
+    body: AnswerDecisionResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/decisions/{id}/answer` operation.
+ */
+export function handleAnswerDecision(response?: HandleAnswerDecisionResponse | HttpResponseResolver<{
+    id: string;
+}, AnswerDecisionData['body'], null | AnswerDecisionErrors[400] | AnswerDecisionErrors[403] | AnswerDecisionErrors[404] | AnswerDecisionErrors[409] | AnswerDecisionErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, AnswerDecisionData['body']>(`${options?.baseUrl ?? '*'}/api/decisions/:id/answer`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
 
 export type HandleAllowModelCallResponse = {
     body: AllowModelCallResponses[204];
@@ -355,6 +386,10 @@ export function handleHandIn(response?: HandleHandInResponse | HttpResponseResol
 
 export type MswHandlerFactories = {
     /**
+     * Handler for the `POST /api/decisions/{id}/answer` operation.
+     */
+    answerDecision: typeof handleAnswerDecision;
+    /**
      * Handler for the `POST /api/gateway/run` operation.
      */
     allowModelCall: typeof handleAllowModelCall;
@@ -419,6 +454,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return (response, options) => handler(response, { ...config, ...options });
     }
     const pick: CreateMswHandlersResult['pick'] = {
+        answerDecision: wrap(handleAnswerDecision),
         allowModelCall: wrap(handleAllowModelCall),
         createGoal: wrap(handleCreateGoal),
         getGoal: wrap(handleGetGoal),
@@ -442,6 +478,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.answerDecision, overrides.answerDecision),
             invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),

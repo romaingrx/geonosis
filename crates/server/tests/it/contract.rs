@@ -40,11 +40,12 @@ fn answer(contract: &Value, method: &Method, path: &str, status: StatusCode) -> 
         .as_object()?
         .iter()
         .find(|(template, _)| is_same(template))?;
-    item.get(method.as_str().to_lowercase())?
+    let answer = item
+        .get(method.as_str().to_lowercase())?
         .get("responses")?
-        .get(status.as_str())?
-        .pointer("/content/application~1json/schema")
-        .cloned()
+        .get(status.as_str())?;
+    let schema = answer.pointer("/content/application~1json/schema");
+    Some(schema.cloned().unwrap_or_else(|| json!({"type": "null"})))
 }
 
 /// The part of JSON Schema that the contract uses for answers.

@@ -1,0 +1,10 @@
+owner = "dev"
+repos = ["dev/poggle"]
+checks_repo = "dev/poggle-checks"
+image = "geonosis.test/product"
+
+[agents]
+planner = { harness = "claude-code", provider = "anthropic", model = "test" }
+checker = { harness = "claude-code", provider = "anthropic", model = "test" }
+builder = { harness = "claude-code", provider = "anthropic", model = "test" }
+reviewer = { harness = "claude-code", provider = "anthropic", model = "test" }

@@ -82,7 +82,7 @@ async fn a_body_that_never_arrives_is_refused(pool: PgPool) {
     let app = server::people_app(pool.clone(), ada(&pool).await);
     let serving = tokio::spawn(axum::serve(listener, app).into_future());
 
-    let head = "POST /api/issues HTTP/1.1\r\nhost: geonosis\r\ncontent-length: 9\r\n\
+    let head = "POST /api/issues HTTP/1.1\r\nhost: localhost\r\ncontent-length: 9\r\n\
         content-type: application/json\r\nexpect: 100-continue\r\n\r\n";
     stream.write_all(head.as_bytes()).await.unwrap();
     // The server sends this when it starts to wait for the body.

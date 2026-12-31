@@ -2,7 +2,6 @@ import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import { SegmentedControl } from "@geonosis/ui/components/segmented-control";
-import { Text } from "@geonosis/ui/components/text";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -37,6 +36,13 @@ export function MapChange({ client, product, planned, proof }: MapChangeProps) {
 	return (
 		<Section
 			title={title}
+			description={
+				proof === null
+					? t`This is the plan. No code is proven yet.`
+					: rows.every(({ match }) => match === "same")
+						? t`The code does exactly what was planned.`
+						: t`The code does not do exactly what was planned.`
+			}
 			action={
 				isDrawn ? <ViewSwitch value={view} onChange={setView} /> : undefined
 			}
@@ -58,13 +64,6 @@ export function MapChange({ client, product, planned, proof }: MapChangeProps) {
 					/>
 				))}
 			</FactList>
-			<Text as="p" size="caption" tone="muted">
-				{proof === null
-					? t`This is the plan. No code is proven yet.`
-					: rows.every(({ match }) => match === "same")
-						? t`The code does exactly what was planned.`
-						: t`The code does not do exactly what was planned.`}
-			</Text>
 		</Section>
 	);
 }

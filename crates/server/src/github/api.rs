@@ -1,7 +1,8 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
 use kernel::{commits::CommitHash, repos::Repo};
-use octocrab::{FromResponse, Octocrab, map_github_error};
+use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
+use reqwest::{Client, redirect::Policy};
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{DeserializeOwned, Error as _},
@@ -9,6 +10,8 @@ use serde::{
 use serde_json::{Value, json};
 use thiserror::Error;
 use tokio::task::{JoinError, JoinSet};
+
+use super::SILENCE;
 
 /// GitHub refuses many calls at once.
 const COPIES_AT_ONCE: usize = 8;
@@ -36,6 +39,8 @@ pub enum GitHubError {
     Refused { refusal: Refusal, message: String },
     #[error("a call to GitHub failed: {0}")]
     Failed(#[source] Box<octocrab::Error>),
+    #[error("a git call to GitHub failed: {0}")]
+    Git(#[from] reqwest::Error),
     #[error("GitHub could not say if main moved: {0}")]
     Unclear(String),
     #[error("a commit has more files than GitHub shows")]
@@ -69,6 +74,18 @@ impl GitHubError {
     fn is(&self, wanted: Refusal) -> bool {
         matches!(self, Self::Refused { refusal, .. } if *refusal == wanted)
     }
+
+    pub(crate) fn is_lasting(&self) -> bool {
+        let Self::Refused { refusal, message } = self else {
+            return false;
+        };
+        match refusal {
+            Refusal::NotFound | Refusal::Conflict | Refusal::Invalid | Refusal::Other(413) => true,
+            // GitHub also answers this when core asked too often.
+            Refusal::Other(403) => !message.contains("rate limit"),
+            Refusal::Other(_) => false,
+        }
+    }
 }
 
 /// Why GitHub did not do it, by the status of its answer.
@@ -83,7 +100,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    const fn of(status: u16) -> Self {
+    pub(super) const fn of(status: u16) -> Self {
         match status {
             404 => Self::NotFound,
             409 => Self::Conflict,
@@ -106,6 +123,9 @@ impl Refusal {
 #[derive(Clone, Debug)]
 pub(super) struct Repository {
     client: Octocrab,
+    /// Unlike the other client, it can wait long for GitHub to take a push.
+    pub(super) git: Client,
+    pub(super) clone_url: String,
     repo: Repo,
     /// How GraphQL calls it.
     id: String,
@@ -283,17 +303,28 @@ impl Repository {
         #[derive(Deserialize)]
         struct RepositoryAnswer {
             node_id: String,
+            clone_url: String,
         }
         let path = format!("/repos/{}", repo.as_str());
         let installation: InstallationAnswer =
             app.get(format!("{path}/installation"), None::<&()>).await?;
         let client = app.installation(installation.id.into())?;
-        let RepositoryAnswer { node_id } = client.get(path, None::<&()>).await?;
+        let RepositoryAnswer { node_id, clone_url } = client.get(path, None::<&()>).await?;
         Ok(Self {
             client,
+            git: Client::builder()
+                .connect_timeout(SILENCE)
+                // Another address must not get the token.
+                .redirect(Policy::none())
+                .build()?,
+            clone_url,
             repo: repo.clone(),
             id: node_id,
         })
+    }
+
+    pub(super) async fn token(&self) -> Result<SecretString, GitHubError> {
+        Ok(self.client.installation_token().await?)
     }
 
     pub(super) async fn main_commit(&self) -> Result<CommitHash, GitHubError> {
@@ -303,7 +334,16 @@ impl Repository {
 
     /// Whether this commit is on main, or under it.
     pub(super) async fn main_contains(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
-        let path = format!("compare/{}...main?per_page=1", commit.as_str());
+        self.contains("main", commit).await
+    }
+
+    /// Whether this commit is the head, or under it. The head is a branch or a commit.
+    pub(super) async fn contains(
+        &self,
+        head: &str,
+        commit: &CommitHash,
+    ) -> Result<bool, GitHubError> {
+        let path = format!("compare/{}...{head}?per_page=1", commit.as_str());
         match self.get::<CompareAnswer>(&path).await {
             Ok(found) => Ok(match found.status {
                 Position::Ahead | Position::Identical => true,

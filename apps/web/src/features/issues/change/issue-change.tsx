@@ -1,11 +1,13 @@
 import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
-import { Text } from "@geonosis/ui/components/text";
+import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { useLingui } from "@lingui/react/macro";
+import { ProseValue } from "@geonosis/ui/value";
+import { GoalWords } from "../../goals/goal-words";
+import { AnsweredDecisions } from "./answered-decisions";
 import { CoverList } from "./cover-list";
-import { DecisionList } from "./decision-list";
 import { MapChange } from "./map-change";
+import { OpenDecisions } from "./open-decisions";
 import { RunList } from "./run-list";
 
 interface IssueChangeProps {
@@ -14,32 +16,41 @@ interface IssueChangeProps {
 	change: ChangeDetails;
 }
 
-/** The sections of the change, in the order in which a person decides on it. */
 export function IssueChange({ client, issue, change }: IssueChangeProps) {
+	const { goal, decisions } = change;
+	const isGoalAsked = decisions.some(
+		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
+	);
 	return (
 		<>
-			{change.goal ? <GoalWords goal={change.goal} /> : null}
-			<DecisionList decisions={change.decisions} />
+			<OpenDecisions
+				client={client}
+				issue={issue.number}
+				decisions={decisions}
+			/>
+			<div className="flex flex-col gap-5 empty:hidden">
+				{goal ? (
+					<Section title={goal.text.outcome} className="gap-1.5">
+						{isGoalAsked ? (
+							<GoalWords text={goal.text} />
+						) : (
+							<ProseValue
+								text={goal.text.why}
+								className={textVariants({ tone: "muted", leading: "prose" })}
+							/>
+						)}
+					</Section>
+				) : null}
+				<AnsweredDecisions decisions={decisions} />
+			</div>
+			<CoverList covers={change.covers} />
 			<MapChange
 				client={client}
 				product={issue.product}
 				planned={change.planned_map}
 				proof={change.proof}
 			/>
-			<CoverList covers={change.covers} />
 			<RunList runs={change.runs} />
 		</>
-	);
-}
-
-function GoalWords({ goal }: { goal: NonNullable<ChangeDetails["goal"]> }) {
-	const { t } = useLingui();
-	return (
-		<Section title={t`Goal`} className="gap-1">
-			<Text as="p">{goal.outcome}</Text>
-			<Text as="p" tone="muted">
-				{goal.why}
-			</Text>
-		</Section>
 	);
 }

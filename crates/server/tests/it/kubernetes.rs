@@ -1,8 +1,17 @@
-use std::{collections::BTreeSet, env, fs, net::SocketAddr, time::Duration};
+use std::{
+    collections::BTreeSet,
+    env, fs,
+    net::{IpAddr, SocketAddr},
+    time::Duration,
+};
 
-use k8s_openapi::api::{
-    authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
-    core::v1::{Node, Pod, ServiceAccount},
+use api::checks::PRODUCT_PORT;
+use k8s_openapi::{
+    api::{
+        authentication::v1::{BoundObjectReference, TokenRequest, TokenRequestSpec},
+        core::v1::{Node, Pod, ServiceAccount},
+    },
+    jiff::Timestamp,
 };
 use kernel::{
     ids::{PersonId, RunId},
@@ -90,6 +99,14 @@ fn run(job: Job) -> Run {
 /// It has two pods, one for the product and one for the checks.
 fn check() -> Run {
     run(Job::TryChecks { checks: commit(1) })
+}
+
+fn run_with(pod: &str) -> Run {
+    if pod == "work" {
+        run(Job::Plan)
+    } else {
+        check()
+    }
 }
 
 async fn account_of_core(admin: &Client) -> AuthInfo {
@@ -201,14 +218,10 @@ impl Cluster {
     }
 
     /// Starts this command in a pod like the ones that core makes, except for the change.
-    async fn copy(
-        &self,
-        (run, pod): (&Run, &str),
-        command: &str,
-        change: impl FnOnce(&mut Pod),
-    ) -> String {
-        self.pods.start(&product("poggle"), run).await.unwrap();
-        let mut copy = self.all().get(&name(run, pod)).await.unwrap();
+    async fn copy(&self, pod: &str, command: &str, change: impl FnOnce(&mut Pod)) -> String {
+        let run = run_with(pod);
+        self.pods.start(&product("poggle"), &run).await.unwrap();
+        let mut copy = self.all().get(&name(&run, pod)).await.unwrap();
         self.pods.remove(run.id).await.unwrap();
 
         copy.metadata.name = Some(name(&check(), pod));
@@ -224,15 +237,15 @@ impl Cluster {
         created.unwrap().name_any()
     }
 
-    /// The same for the pod of a product, until the command ends.
-    async fn ended(&self, command: &str, change: impl FnOnce(&mut Pod)) -> Pod {
-        let name = self.copy((&check(), "product"), command, change).await;
+    /// The same, until the command ends.
+    async fn ended(&self, pod: &str, command: &str, change: impl FnOnce(&mut Pod)) -> Pod {
+        let name = self.copy(pod, command, change).await;
         self.has_phase(&name, "Succeeded").await;
         self.all().get(&name).await.unwrap()
     }
 
-    async fn prints(&self, command: &str, change: impl FnOnce(&mut Pod)) -> String {
-        let pod = self.ended(command, change).await;
+    async fn prints(&self, pod: &str, command: &str, change: impl FnOnce(&mut Pod)) -> String {
+        let pod = self.ended(pod, command, change).await;
         self.log(&pod.name_any()).await
     }
 
@@ -240,49 +253,56 @@ impl Cluster {
         self.all().logs(pod, &LogParams::default()).await.unwrap()
     }
 
-    /// Runs this command on the network of the machine, without the firewall.
-    async fn machine_prints(&self, command: &str) -> String {
-        let pod: Pod = serde_json::from_value(json!({
-            "metadata": {"generateName": "machine-"},
-            "spec": {
-                "hostNetwork": true,
-                "restartPolicy": "Never",
-                "containers": [{
-                    "name": "machine",
-                    "image": "geonosis.test/poggle",
-                    "imagePullPolicy": "Never",
-                    "command": ["sh", "-c", command],
-                }],
-            },
-        }))
-        .unwrap();
+    /// Outside the namespace of the runs, where no policy holds.
+    async fn start_elsewhere(&self, command: &str, more: Value) -> (Api<Pod>, String) {
+        let mut spec = json!({
+            "restartPolicy": "Never",
+            "containers": [{
+                "name": "elsewhere",
+                "image": "geonosis.test/poggle",
+                "imagePullPolicy": "Never",
+                "command": ["sh", "-c", command],
+            }],
+        });
+        add(&mut spec, more);
+        let pod = json!({"metadata": {"generateName": "elsewhere-"}, "spec": spec});
         let pods: Api<Pod> = Api::namespaced(self.admin.clone(), "default");
+        let pod: Pod = serde_json::from_value(pod).unwrap();
         let created = pods.create(&PostParams::default(), &pod).await.unwrap();
-        let name = created.name_any();
+        (pods, created.name_any())
+    }
+
+    async fn elsewhere_prints(&self, command: &str, more: Value) -> String {
+        let (pods, name) = self.start_elsewhere(command, more).await;
         has_phase(&pods, &name, "Succeeded").await;
         pods.logs(&name, &LogParams::default()).await.unwrap()
     }
 
-    /// The address of a pod that proved to itself that it answers there.
-    async fn listening_pod(&self) -> String {
-        let run = run(Job::Plan);
-        self.pods.start(&product("poggle"), &run).await.unwrap();
-        self.geo_shows(&run, "work").await;
-        let pod = self.all().get(&name(&run, "work")).await.unwrap();
-        format!("{}:4001", pod.status.unwrap().pod_ip.unwrap())
+    async fn listening_pod(&self, pod: &str) -> IpAddr {
+        let name = self.copy(pod, "geo", |_| ()).await;
+        listening_address(&self.all(), &name).await
     }
 
     async fn geo_shows(&self, run: &Run, pod: &str) -> String {
-        let name = name(run, pod);
-        self.has_phase(&name, "Running").await;
-        loop {
-            let log = self.log(&name).await;
-            if let Some(shown) = log.strip_suffix("ready\n") {
-                return shown.to_owned();
-            }
-            sleep(Duration::from_millis(200)).await;
-        }
+        printed_until_ready(&self.all(), &name(run, pod)).await
     }
+}
+
+async fn printed_until_ready(pods: &Api<Pod>, pod: &str) -> String {
+    has_phase(pods, pod, "Running").await;
+    loop {
+        let log = pods.logs(pod, &LogParams::default()).await.unwrap();
+        if let Some(shown) = log.strip_suffix("ready\n") {
+            return shown.to_owned();
+        }
+        sleep(Duration::from_millis(200)).await;
+    }
+}
+
+async fn listening_address(pods: &Api<Pod>, pod: &str) -> IpAddr {
+    printed_until_ready(pods, pod).await;
+    let status = pods.get(pod).await.unwrap().status.unwrap();
+    status.pod_ip.unwrap().parse().unwrap()
 }
 
 async fn has_phase(pods: &Api<Pod>, pod: &str, phase: &str) {
@@ -354,7 +374,12 @@ async fn a_run_is_over_when_kubernetes_takes_its_product_away() {
     let run = check();
     cluster.pods.start(&product("poggle"), &run).await.unwrap();
     cluster.has_phase(&name(&run, "product"), "Running").await;
-    let taken = json!({"type": "DisruptionTarget", "status": "True"});
+    let taken = json!({
+        "type": "DisruptionTarget",
+        "status": "True",
+        // Kubernetes takes back a condition that is older than two minutes, or has no time.
+        "lastTransitionTime": Timestamp::now().to_string(),
+    });
     cluster
         .all()
         .patch_status(
@@ -612,7 +637,7 @@ async fn a_pod_sees_what_kubernetes_changes_beside_its_tokens() {
     let command =
         "cd /run/geonosis; grep old note; until grep new note 2>/dev/null; do sleep 0.2; done";
     let pod = cluster
-        .copy((&run(Job::Plan), "work"), command, |pod| {
+        .copy("work", command, |pod| {
             pod.annotations_mut()
                 .insert("note".to_owned(), "old".to_owned());
             let source = json!({"downwardAPI": {"items": [{
@@ -644,13 +669,15 @@ async fn a_pod_sees_what_kubernetes_changes_beside_its_tokens() {
 async fn the_product_gets_no_token_and_no_setting() {
     let cluster = Cluster::connect().await;
     let command = "ls -d /run/geonosis /work 2>/dev/null; env | grep GEONOSIS; true";
-    assert_eq!(cluster.prints(command, |_| ()).await, "");
+    assert_eq!(cluster.prints("product", command, |_| ()).await, "");
 }
 
 #[tokio::test]
 async fn a_pod_has_its_own_kernel_and_no_rights() {
     let cluster = Cluster::connect().await;
-    let printed = cluster.prints("cat /proc/version; id -u", |_| ()).await;
+    let printed = cluster
+        .prints("product", "cat /proc/version; id -u", |_| ())
+        .await;
     assert!(printed.contains("gvisor"), "{printed}");
     assert!(printed.ends_with("\n1000\n"), "{printed}");
 }
@@ -663,9 +690,12 @@ fn without_gvisor(pod: &mut Pod) {
 async fn a_pod_cannot_write_on_the_disk_of_the_machine() {
     let cluster = Cluster::connect().await;
     let command = "echo out >/dev/termination-log";
-    assert_eq!(message(&cluster.ended(command, |_| ()).await), None);
+    assert_eq!(
+        message(&cluster.ended("product", command, |_| ()).await),
+        None
+    );
 
-    let pod = cluster.ended(command, without_gvisor).await;
+    let pod = cluster.ended("product", command, without_gvisor).await;
     assert_eq!(message(&pod), Some("out\n"));
 }
 
@@ -686,7 +716,7 @@ fn probe(addresses: &BTreeSet<String>) -> String {
 }
 
 fn answered(printed: &str) -> BTreeSet<String> {
-    printed.lines().map(str::to_owned).collect()
+    printed.split_whitespace().map(str::to_owned).collect()
 }
 
 #[tokio::test]
@@ -707,25 +737,91 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
         format!("{machine}:4000"),
         format!("{machine}:6443"),
         format!("{machine}:10250"),
+        format!("{machine}:{PRODUCT_PORT}"),
         "10.43.0.1:443".to_owned(),
         "169.254.169.254:4001".to_owned(),
         "169.254.169.254:4002".to_owned(),
+        format!("169.254.169.254:{PRODUCT_PORT}"),
     ]);
     let mut everything = &open | &closed;
 
     // The network of the pods exists only after the first pod.
-    let other = cluster.listening_pod().await;
-    let from_machine = cluster.machine_prints(&probe(&everything)).await;
+    let other = cluster.listening_pod("work").await;
+    let on_machine = json!({"hostNetwork": true});
+    let from_machine = cluster
+        .elsewhere_prints(&probe(&everything), on_machine)
+        .await;
     assert_eq!(answered(&from_machine), everything);
 
-    everything.insert(other);
+    everything.insert(format!("{other}:4001"));
     let command = probe(&everything);
     let (with_gvisor, without) = join!(
-        cluster.prints(&command, |_| ()),
-        cluster.prints(&command, without_gvisor),
+        cluster.prints("work", &command, |_| ()),
+        cluster.prints("work", &command, without_gvisor),
     );
     assert_eq!(answered(&with_gvisor), open);
     assert_eq!(answered(&without), open);
+}
+
+/// A policy starts a moment after its pod.
+fn probe_until(addresses: &BTreeSet<String>, open: &BTreeSet<String>) -> String {
+    let probe = probe(addresses);
+    let open: Vec<&str> = open.iter().map(String::as_str).collect();
+    format!(
+        "for try in $(seq 15); do found=$({{ {probe}; }} | sort | xargs)
+        [ \"$found\" = \"{}\" ] && break; sleep 1; done; echo $found",
+        open.join(" "),
+    )
+}
+
+#[tokio::test]
+async fn only_the_checks_reach_the_product() {
+    let cluster = Cluster::connect().await;
+    let (work, product, checks) = join!(
+        cluster.listening_pod("work"),
+        cluster.listening_pod("product"),
+        cluster.listening_pod("checks"),
+    );
+    let on = |address: IpAddr, ports: [u16; 2]| ports.map(|port| format!("{address}:{port}"));
+    let machine = on(addresses().core.ip(), [4001, 4002]);
+    let pods = [work, product, checks].map(|pod| on(pod, [4001, PRODUCT_PORT]));
+    let everything = pods.into_iter().flatten().chain(machine.clone()).collect();
+
+    let for_work = BTreeSet::from(machine);
+    let mut for_checks = for_work.clone();
+    for_checks.insert(format!("{product}:{PRODUCT_PORT}"));
+    let sees = async |pod: &str, open: &BTreeSet<String>| {
+        let command = probe_until(&everything, open);
+        answered(&cluster.prints(pod, &command, |_| ()).await)
+    };
+    let nothing = BTreeSet::new();
+    let (from_work, from_product, from_checks) = join!(
+        sees("work", &for_work),
+        sees("product", &nothing),
+        sees("checks", &for_checks),
+    );
+    assert_eq!(from_work, for_work);
+    assert_eq!(from_product, nothing);
+    assert_eq!(from_checks, for_checks);
+}
+
+#[tokio::test]
+async fn one_port_is_open_between_pods_before_a_policy_starts() {
+    let cluster = Cluster::connect().await;
+    let in_gvisor = || json!({"runtimeClassName": "gvisor"});
+    let (pods, name) = cluster.start_elsewhere("geo", in_gvisor()).await;
+    let other = listening_address(&pods, &name).await;
+
+    let at = |port: u16| format!("{other}:{port}");
+    let everything = [4000, 4001, 4002, PRODUCT_PORT].map(at).into();
+    let from_product_port = format!(
+        "for port in 4001 {PRODUCT_PORT}; do
+        nc -p {PRODUCT_PORT} -w 3 {other} $port </dev/null && echo as-product:$port; done"
+    );
+    let command = format!("{}; {from_product_port}; true", probe(&everything));
+    let printed = cluster.elsewhere_prints(&command, in_gvisor()).await;
+    let expected = [at(PRODUCT_PORT), format!("as-product:{PRODUCT_PORT}")];
+    assert_eq!(answered(&printed), expected.into());
 }
 
 #[tokio::test]

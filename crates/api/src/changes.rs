@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{commits::RepoCommit, decisions::Decision, maps::MapDifference, runs::Run};
+use crate::{
+    commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference, runs::Run,
+};
 
 /// Everything about the change of one issue that a person needs to decide on it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -9,7 +11,7 @@ use crate::{commits::RepoCommit, decisions::Decision, maps::MapDifference, runs:
 pub struct ChangeDetails {
     /// None before it is planned, and for work that restores a promise.
     #[schema(required)]
-    pub goal: Option<ChangeGoal>,
+    pub goal: Option<Goal>,
     /// What the issue has to make true.
     pub covers: Vec<Cover>,
     /// Empty when the shape of the product should stay the same.
@@ -21,16 +23,6 @@ pub struct ChangeDetails {
     pub decisions: Vec<Decision>,
     /// From old to new.
     pub runs: Vec<Run>,
-}
-
-/// The goal that a change serves.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ChangeGoal {
-    #[schema(minimum = 1)]
-    pub number: i32,
-    pub outcome: String,
-    pub why: String,
 }
 
 /// A criterion or a promise, in the words that it has now.

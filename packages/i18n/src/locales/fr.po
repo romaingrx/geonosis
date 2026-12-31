@@ -14,6 +14,10 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
+msgstr "« {question} » a reçu une réponse ou a changé pendant que vous écriviez. Cette page montre ce qui est enregistré maintenant. Vous avez écrit :"
+
 #. placeholder {0}: state.length
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
@@ -440,6 +444,10 @@ msgstr "Créer"
 msgid "Create new view…"
 msgstr "Créer une nouvelle vue…"
 
+#: ../../apps/web/src/features/goals/goal-words.tsx
+msgid "Criteria of the goal"
+msgstr "Critères de l’objectif"
+
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Criterion {position}"
 msgstr "Critère {position}"
@@ -470,7 +478,7 @@ msgctxt "date field pattern"
 msgid "dd"
 msgstr "jj"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/answered-decisions.tsx
 msgid "Decisions"
 msgstr "Décisions"
 
@@ -519,6 +527,10 @@ msgstr "Séparateur"
 msgid "Download"
 msgstr "Télécharger"
 
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Draft"
+msgstr "Brouillon"
+
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Drag or click to expand"
 msgstr "Glissez ou cliquez pour afficher"
@@ -562,6 +574,10 @@ msgstr "Saisissez une valeur valide."
 #: src/zod.ts
 msgid "Enter a whole number."
 msgstr "Saisissez un nombre entier."
+
+#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+msgid "Evidence"
+msgstr "Preuves"
 
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
@@ -624,7 +640,6 @@ msgstr "Général"
 msgid "Go to"
 msgstr "Aller à"
 
-#: ../../apps/web/src/features/issues/change/issue-change.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Goal"
@@ -911,7 +926,7 @@ msgstr "Ligne suivante"
 msgid "Next week"
 msgstr "Semaine suivante"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx
@@ -1174,6 +1189,10 @@ msgstr "Prouvé"
 msgid "Q{quarter} {year}"
 msgstr "T{quarter} {year}"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Reason"
+msgstr "Raison"
+
 #: ../ui/src/components/record-stepper/record-stepper.tsx
 msgid "Record {position} of {total}"
 msgstr "Fiche {position} sur {total}"
@@ -1290,6 +1309,18 @@ msgstr "Vues enregistrées"
 msgid "Saving…"
 msgstr "Enregistrement…"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say no"
+msgstr "Dire non"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say no to this goal?"
+msgstr "Dire non à cet objectif ?"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say why"
+msgstr "Dites pourquoi"
+
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Search"
@@ -1368,9 +1399,17 @@ msgstr "Tout afficher"
 msgid "Show all in {label}"
 msgstr "Tout afficher dans {label}"
 
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Show earlier history"
+msgstr "Afficher l’historique antérieur"
+
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "Show fewer fields"
 msgstr "Afficher moins de champs"
+
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Show only the newest"
+msgstr "Afficher seulement le plus récent"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Show the map"
@@ -1483,9 +1522,9 @@ msgstr "Ce champ est obligatoire."
 msgid "This is the plan. No code is proven yet."
 msgstr "C’est le plan. Aucun code n’est encore prouvé."
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
-msgid "This page cannot send an answer yet."
-msgstr "Cette page ne peut pas encore envoyer de réponse."
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This issue then stops. A new goal needs a new issue."
+msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1572,15 +1611,13 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
 
-#. placeholder {0}: state.asked
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
-msgid "Waits for {0}"
-msgstr "Attend {0}"
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Waits for {asked}"
+msgstr "Attend {asked}"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
@@ -1598,7 +1635,6 @@ msgstr "Ce qu’elle a dit"
 msgid "What moved on the map"
 msgstr "Ce qui a changé sur la carte"
 
-#: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "What must be true"
@@ -1612,7 +1648,6 @@ msgstr "Ce que les autres appelleront ou verront, comme une commande ou une rout
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"
 
-#: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Why"
 msgstr "Pourquoi"
@@ -1629,7 +1664,7 @@ msgstr "Écrire les vérifications"
 msgid "Wrong check"
 msgstr "Vérification erronée"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx

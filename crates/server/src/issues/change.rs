@@ -2,7 +2,7 @@
 
 use std::slice;
 
-use api::changes::{ChangeDetails, ChangeGoal, ChangeProof, Cover, Covered};
+use api::changes::{ChangeDetails, ChangeProof, Cover, Covered};
 use kernel::{
     gates::wanted,
     ids::PersonId,
@@ -60,7 +60,7 @@ impl Issues {
                 code: wire::code(&proof.change.head),
                 map,
             }),
-            goal: loaded.goal.as_ref().map(change_goal),
+            goal: loaded.goal.map(Into::into),
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
@@ -129,14 +129,6 @@ impl Loaded {
             .iter()
             .filter_map(|covered| cover(covered, goal, is_proven(covered)))
             .collect()
-    }
-}
-
-fn change_goal(goal: &Goal) -> ChangeGoal {
-    ChangeGoal {
-        number: goal.number.get(),
-        outcome: goal.text.outcome.clone(),
-        why: goal.text.why.clone(),
     }
 }
 

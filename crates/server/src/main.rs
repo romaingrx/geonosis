@@ -197,10 +197,13 @@ async fn serve() -> Result<(), CommandError> {
     people::make_admin(&pool, person).await?;
     let (pods, core) = match work {
         Work::People => (None, None),
-        Work::Pods(cluster) => (Some(cluster.for_pods(Products::default())), None),
+        Work::Pods(cluster) => (
+            Some(cluster.for_pods(Products::default(), GitHub::default())),
+            None,
+        ),
         Work::Core(cluster, core) => {
-            let (products, core) = core.connect(&cluster, &pool).await?;
-            (Some(cluster.for_pods(products)), Some(core))
+            let (products, github, core) = core.connect(&cluster, &pool).await?;
+            (Some(cluster.for_pods(products, github)), Some(core))
         }
     };
     let core = Box::pin(async {
@@ -277,23 +280,24 @@ impl CoreSettings {
         self,
         cluster: &Cluster,
         pool: &PgPool,
-    ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
+    ) -> Result<(Products, GitHub, Reconciler<KubernetesPods, GitHub>), CommandError> {
         let products = self.products.with_owners(pool).await?;
         let repos = products
             .iter()
             .flat_map(|product| product.repos.iter().chain([&product.checks_repo]))
             .cloned()
             .collect();
-        let github = GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos);
+        let github =
+            GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos).await?;
         let core = Reconciler::new(
             pool.clone(),
             products.clone(),
             self.run_limit,
             KubernetesPods::new(cluster.client.clone(), self.addresses, POD_SIZE),
-            github.await?,
+            github.clone(),
             Pace::default(),
         );
-        Ok((products, core))
+        Ok((products, github, core))
     }
 }
 
@@ -314,11 +318,12 @@ impl Cluster {
         Ok(Self { client, listener })
     }
 
-    fn for_pods(self, products: Products) -> ForPods {
+    fn for_pods(self, products: Products, github: GitHub) -> ForPods {
         ForPods {
             listener: self.listener,
             tokens: Arc::new(KubernetesTokens::new(self.client)),
             products,
+            github,
         }
     }
 }

@@ -21,6 +21,12 @@ pub const fn is_hidden(character: char) -> bool {
         || (is_ignorable(character) && !needed)
 }
 
+/// Like [`is_hidden`], for a text that can have several lines.
+#[must_use]
+pub const fn is_hidden_in_prose(character: char) -> bool {
+    is_hidden(character) && !matches!(character, '\n' | '\t')
+}
+
 /// The Unicode property `Default_Ignorable_Code_Point`.
 const fn is_ignorable(character: char) -> bool {
     matches!(

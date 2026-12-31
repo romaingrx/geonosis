@@ -78,8 +78,16 @@ async fn a_change_has_these_names(pool: PgPool) {
         details["goal"],
         json!({
             "number": work.goal.get(),
-            "outcome": "Constants are folded",
-            "why": "Speed",
+            "product": "poggle",
+            "owner": "ada",
+            "edit": 1,
+            "text": {
+                "outcome": "Constants are folded",
+                "why": "Speed",
+                "horizon": "now",
+                "interface": "poggle build",
+                "criteria": [{"id": "folds", "revision": 1, "text": "It folds", "check": "Run it"}],
+            },
         })
     );
     assert_eq!(

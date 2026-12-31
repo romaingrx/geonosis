@@ -384,6 +384,11 @@ fn a_map_with_a_wrong_field_is_refused() {
     for (old, new, reason) in [
         ("parts.pay", "parts.Pay", "`Pay` is not an id"),
         ("Takes money", " ", "write one line of text here"),
+        (
+            "Takes money",
+            "Takes\u{202E}money",
+            "without hidden characters",
+        ),
         ("owner", "boss", "unknown field `boss`"),
     ] {
         let error = Shop::new().map(old, new).check().unwrap_err().to_string();

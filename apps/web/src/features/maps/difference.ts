@@ -70,7 +70,7 @@ export function describeDifference(
 					}
 				: {
 						sign: "changed",
-						text: difference.text,
+						text: `${difference.promise}: ${difference.text}`,
 						label: msg`New or changed promise`,
 					};
 		case "safeguard_changed":
