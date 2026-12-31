@@ -27,6 +27,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				client={client}
 				issue={issue.number}
 				decisions={decisions}
+				runs={change.runs}
 			/>
 			<div className="flex flex-col gap-5 empty:hidden">
 				{goal ? (

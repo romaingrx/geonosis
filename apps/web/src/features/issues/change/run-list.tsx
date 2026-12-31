@@ -14,6 +14,7 @@ import { useLingui } from "@lingui/react/macro";
 import { JobName } from "../job-name";
 import { OUTCOMES } from "../run-labels";
 import { dollars } from "./dollars";
+import { RunWords } from "./run-words";
 
 const STATUSES: Readonly<
 	Record<RunStatus, { label: MessageDescriptor; stage: StatusStage }>
@@ -66,7 +67,7 @@ function RunItem({ run }: { run: Run }) {
 		<ActivityDisclosure bullet={bullet} time={run.created_at} summary={line}>
 			{run.summary === null ? null : (
 				<ActivityDetailText label={t`What it said`}>
-					{run.summary}
+					<RunWords summary={run.summary} />
 				</ActivityDetailText>
 			)}
 			{run.model_answered === null ? null : (

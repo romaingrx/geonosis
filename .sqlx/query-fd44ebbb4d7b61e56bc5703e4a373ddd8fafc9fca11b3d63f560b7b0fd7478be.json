@@ -28,7 +28,8 @@
                 "lost",
                 "timed_out",
                 "refused",
-                "unusable"
+                "unusable",
+                "broke_off"
               ]
             }
           }

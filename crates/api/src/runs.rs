@@ -52,10 +52,9 @@ pub struct Run {
     /// In millionths of a US dollar.
     #[schema(required)]
     pub cost_micro_usd: Option<i64>,
-    /// What it did and why it failed. None until it ends, and until the issue is closed
-    /// when it could tell something about the hidden checks.
+    /// None when it said nothing.
     #[schema(required)]
-    pub summary: Option<String>,
+    pub summary: Option<RunSummary>,
     #[serde(with = "rfc3339")]
     pub created_at: OffsetDateTime,
 }
@@ -95,6 +94,17 @@ pub enum Place {
     Core,
 }
 
+/// What a run did and why it failed.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RunSummary {
+    Shown {
+        text: String,
+    },
+    /// Until the issue is closed, because it could tell something about the hidden checks.
+    Hidden,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RunStatus {
@@ -103,7 +113,7 @@ pub enum RunStatus {
     Passed,
     Failed,
     WrongCheck,
-    /// The pod was lost, too late or refused. It says nothing about the change.
+    /// It says nothing about the change.
     Broken,
     Stopped,
 }
@@ -132,6 +142,8 @@ pub enum Cause {
     Refused,
     /// It handed in something that core cannot use.
     Unusable,
+    /// The work could not be finished.
+    BrokeOff,
 }
 
 /// What does the work. Every name comes from a profile, so a new provider, model or
@@ -237,6 +249,8 @@ pub enum RunResult {
     WrongCheck,
     /// The model refused to do it.
     Refused,
+    /// The work could not be finished. The summary says why.
+    BrokeOff,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

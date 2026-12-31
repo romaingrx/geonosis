@@ -209,6 +209,10 @@ msgstr "+{hidden} autres"
 msgid "+{overflow} more"
 msgstr "+{overflow} autres"
 
+#: ../../apps/web/src/features/issues/change/asked-run.tsx
+msgid "<0/> said"
+msgstr "<0/> a dit"
+
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "="
 msgstr "="
@@ -673,6 +677,10 @@ msgstr "Titre 3"
 msgid "Help"
 msgstr "Aide"
 
+#: ../../apps/web/src/features/issues/change/run-words.tsx
+msgid "Hidden until this issue is closed."
+msgstr "Masqué jusqu’à la fermeture de cette issue."
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Hide all"
 msgstr "Tout masquer"
@@ -723,6 +731,10 @@ msgstr "est l’un de"
 #: ../../apps/web/src/routes/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it broke off"
+msgstr "elle s’est interrompue"
 
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "It has no saved map, or you cannot see this product."

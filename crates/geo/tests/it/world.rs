@@ -73,9 +73,9 @@ impl World {
         let base = shell(&remote, "git rev-parse main~1");
 
         let token = folder.join("token");
-        fs::write(&token, "first-token\n").unwrap();
+        fs::write(&token, "eyJ.first-token\n").unwrap();
         let gateway_token = folder.join("gateway-token");
-        fs::write(&gateway_token, "gateway-token\n").unwrap();
+        fs::write(&gateway_token, "eyJ.gateway_token\n").unwrap();
 
         let core = Arc::new(Core {
             repos: folder.join("core"),

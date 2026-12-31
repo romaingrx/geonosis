@@ -46,7 +46,8 @@ export const zCause = z.enum([
     'lost',
     'timed_out',
     'refused',
-    'unusable'
+    'unusable',
+    'broke_off'
 ]);
 
 export const zCheckKind = z.enum(['new', 'guard']);
@@ -487,6 +488,19 @@ export const zRunStatus = z.enum([
 ]);
 
 /**
+ * What a run did and why it failed.
+ */
+export const zRunSummary = z.union([
+    z.object({
+        kind: z.enum(['shown']),
+        text: z.string()
+    }),
+    z.object({
+        kind: z.enum(['hidden'])
+    })
+]);
+
+/**
  * One attempt at one step, done by a pod, a person's own machine or core.
  */
 export const zRun = z.object({
@@ -500,7 +514,7 @@ export const zRun = z.object({
     place: zPlace,
     product: zProductName,
     status: zRunStatus,
-    summary: z.string().nullable()
+    summary: zRunSummary.nullable()
 });
 
 /**
@@ -716,6 +730,9 @@ export const zRunResult = z.union([
     }),
     z.object({
         kind: z.enum(['refused'])
+    }),
+    z.object({
+        kind: z.enum(['broke_off'])
     })
 ]);
 

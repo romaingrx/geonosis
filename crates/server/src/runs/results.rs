@@ -124,6 +124,7 @@ pub(super) fn outcome(
         (_, RunResult::Failed) => return Ok(Outcome::Failed),
         (_, RunResult::WrongCheck) => return Ok(Outcome::WrongCheck),
         (_, RunResult::Refused) => return Ok(Outcome::Broken(Cause::Refused)),
+        (_, RunResult::BrokeOff) => return Ok(Outcome::Broken(Cause::BrokeOff)),
         (Job::Plan, RunResult::Planned { .. })
         | (Job::Review { .. } | Job::LiveCheck, RunResult::Passed) => Output::Nothing,
         (Job::Build { .. }, RunResult::Built { code }) => {

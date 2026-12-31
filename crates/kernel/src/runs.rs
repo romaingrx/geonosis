@@ -94,6 +94,8 @@ pub enum Cause {
     Refused,
     /// It handed in something that this kind of run cannot find.
     Unusable,
+    /// The work could not be finished.
+    BrokeOff,
 }
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]

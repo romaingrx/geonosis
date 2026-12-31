@@ -8,6 +8,7 @@ import {
 	type ChangeDetails,
 	type Decision,
 	issueChangeQueryOptions,
+	type Run,
 } from "@geonosis/logic/issues";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -36,6 +37,20 @@ const GOAL: Decision = {
 	subject: { kind: "goal", goal: 3 },
 	version: "the goal",
 	question: "Do you want this goal?",
+};
+
+const RUN: Run = {
+	id: "01a2c1ba-0000-7000-8000-000000000003",
+	product: "poggle",
+	issue: { number: 7, attempt: 1 },
+	job: "write_checks",
+	place: { kind: "pod" },
+	status: "broken",
+	agent: null,
+	model_answered: null,
+	cost_micro_usd: null,
+	summary: null,
+	created_at: "2026-12-31T10:00:00Z",
 };
 
 const answered = (decision: Decision, reason: string): Decision => ({
@@ -130,6 +145,29 @@ describe("an answer on the page of an issue", () => {
 			"Stop",
 		]);
 	});
+
+	it.each([
+		[{ kind: "shown", text: "No credit is left" }, "No credit is left"],
+		[{ kind: "hidden" }, "Hidden until this issue is closed."],
+	] as const)(
+		"about a run comes with what it said: %o",
+		async (summary, words) => {
+			show({
+				decisions: [
+					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
+				],
+				runs: [
+					{ ...RUN, id: GOAL.id, summary: { kind: "shown", text: "Earlier" } },
+					{ ...RUN, summary },
+				],
+			});
+			const { container } = openApp("/issues/7");
+			expect(await screen.findByText(words)).toBeVisible();
+			expect(screen.queryByText("Earlier")).toBeNull();
+			expect(screen.getByText("said")).toHaveTextContent("Write checks said");
+			await expectNoAxeViolations(container);
+		},
+	);
 
 	it("needs a reason", async () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));

@@ -50,7 +50,7 @@ column!(PurposeColumn, "purpose", Purpose: Change, Revert);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
 column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, Stopped);
-column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable);
+column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable, BrokeOff);
 
 /// The columns that say what a run does.
 pub(super) struct JobColumns<'a> {
@@ -351,6 +351,7 @@ fn outcome(
             CauseColumn::TimedOut => Cause::TimedOut,
             CauseColumn::Refused => Cause::Refused,
             CauseColumn::Unusable => Cause::Unusable,
+            CauseColumn::BrokeOff => Cause::BrokeOff,
         }),
         OutcomeColumn::Passed => Outcome::Passed(match job {
             JobColumn::Plan | JobColumn::TryChecks | JobColumn::Review | JobColumn::LiveCheck => {

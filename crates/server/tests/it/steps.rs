@@ -141,6 +141,20 @@ async fn a_lost_pod_means_a_new_run(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_job_that_breaks_off_starts_again_until_its_owner_is_asked(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_broken_off(|job| matches!(job, Job::Build { .. }))
+        .await;
+    let broken = "select count(*) from run where job = 'build' and cause = 'broke_off'";
+    assert_eq!(work.number(broken).await, 3);
+    let went_back = "select count(*) from event where type = 'issue.went_back'";
+    assert_eq!(work.number(went_back).await, 0);
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    work.say_yes().await;
+    work.run_until(|step| *step == CLOSED).await;
+}
+
+#[sqlx::test]
 async fn a_paused_product_starts_nothing_until_it_goes_on(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.approve_goal().await;

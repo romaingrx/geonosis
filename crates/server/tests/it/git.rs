@@ -26,7 +26,7 @@ use futures_util::{StreamExt as _, future, stream};
 use geo::{
     harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Task},
     token::TokenFile,
-    work::{Settings, work},
+    work::{Settings, WorkError, work},
 };
 use kernel::{
     commits::CommitHash,
@@ -156,7 +156,7 @@ impl Pod {
     }
 
     /// Lets the real `geo` do this run.
-    async fn let_geo_work(&self, harness: &dyn Harness) {
+    async fn let_geo_work(&self, harness: &dyn Harness) -> Result<(), WorkError> {
         let token = self.folder.join(".git/token");
         fs::write(&token, OF_CORE).unwrap();
         let settings = Settings {
@@ -168,7 +168,7 @@ impl Pod {
             },
             folder: self.folder.clone(),
         };
-        work(&settings, &[harness], &mut |_| {}).await.unwrap();
+        work(&settings, &[harness], &mut |_| {}).await
     }
 
     fn remote(&self, repo: &Repo) -> String {
@@ -828,7 +828,7 @@ impl Harness for Agent {
 #[sqlx::test]
 async fn geo_does_a_whole_build(pool: PgPool) {
     let pod = Pod::new(pool).await;
-    pod.let_geo_work(&Agent).await;
+    pod.let_geo_work(&Agent).await.unwrap();
 
     assert_eq!(pod.open_builds().await, 0);
     let built = format!("{}:built", pod.pushed());
@@ -875,7 +875,7 @@ impl Harness for Planner {
 #[sqlx::test]
 async fn geo_does_a_whole_plan(pool: PgPool) {
     let mut pod = Pod::of(pool, |job| *job == Job::Plan).await;
-    pod.let_geo_work(&Planner).await;
+    pod.let_geo_work(&Planner).await.unwrap();
     let planned = "select count(*) from issue where repos = '{ada/poggle}'
         and covers = '[{\"kind\": \"criterion\", \"id\": \"folds\", \"revision\": 1}]'
         and map_change = '[{\"kind\": \"part_added\", \"part\": \"folder\"}]'
@@ -884,4 +884,31 @@ async fn geo_does_a_whole_plan(pool: PgPool) {
     pod.work
         .run_until(|step| matches!(step, Step::Start(Job::WriteChecks { .. })))
         .await;
+}
+
+struct NoCredit;
+
+#[async_trait]
+impl Harness for NoCredit {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        _task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        Err(HarnessError::Broken("no credit is left".to_owned()))
+    }
+}
+
+#[sqlx::test]
+async fn geo_tells_core_why_a_run_broke_off(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let ended = pod.let_geo_work(&NoCredit).await;
+    assert!(matches!(ended, Err(WorkError::Harness(_))), "{ended:?}");
+    let told = "select count(*) from run where job = 'build' and outcome = 'broken'
+        and cause = 'broke_off' and summary like '%no credit is left%'";
+    assert_eq!(pod.work.number(told).await, 1);
 }

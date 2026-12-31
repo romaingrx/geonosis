@@ -80,6 +80,7 @@ const fn run_cause(cause: Cause) -> runs_wire::Cause {
         Cause::TimedOut => runs_wire::Cause::TimedOut,
         Cause::Refused => runs_wire::Cause::Refused,
         Cause::Unusable => runs_wire::Cause::Unusable,
+        Cause::BrokeOff => runs_wire::Cause::BrokeOff,
     }
 }
 

@@ -79,6 +79,28 @@ impl Harness for Stuck {
     }
 }
 
+/// Runs its script, and then stops for this reason.
+struct BreaksOff {
+    script: String,
+    reason: String,
+}
+
+#[async_trait]
+impl Harness for BreaksOff {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        shell(&task.folder, &self.script);
+        Err(HarnessError::Broken(self.reason.clone()))
+    }
+}
+
 async fn do_run(world: &World, agent: &dyn Harness) -> Result<(), WorkError> {
     work(&world.settings, &[agent], &mut |_| {}).await
 }
@@ -87,6 +109,13 @@ async fn run(world: &World, script: &str) -> HandIn {
     do_run(world, &Script::new(script)).await.unwrap();
     let [handed_in] = world.handed_in().try_into().unwrap();
     handed_in
+}
+
+/// The reason that core got.
+fn told(world: &World) -> String {
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    assert_eq!(handed_in.result, RunResult::BrokeOff);
+    handed_in.summary
 }
 
 fn assert_nothing_left(world: &World) {
@@ -281,17 +310,54 @@ async fn a_planner_hands_in_its_answer_and_no_commit() {
 }
 
 #[tokio::test]
-async fn an_answer_in_another_shape_is_never_handed_in() {
-    let world = world_to_plan("another_shape").await;
+async fn an_answer_in_another_shape_breaks_the_run_off() {
     let mut with_a_goal = plan();
     with_a_goal["goal"] = json!(1);
     let mut without_repos = plan();
     without_repos.as_object_mut().unwrap().remove("repos");
-    for answer in [json!("Folded them"), with_a_goal, without_repos] {
+    for (answer, cause) in [
+        (json!("Folded them"), "invalid type"),
+        (with_a_goal, "unknown field `goal`"),
+        (without_repos, "missing field `repos`"),
+    ] {
+        let world = world_to_plan("another_shape").await;
         let result = do_run(&world, &planner(&answer)).await;
         assert!(matches!(result, Err(WorkError::Answer(_))), "{result:?}");
-        fs::remove_dir_all(world.path("pod/ada")).unwrap();
+        let reason = told(&world);
+        assert!(reason.starts_with("the agent gave no answer in the wanted shape\n"));
+        assert!(reason.contains(&format!("because: {cause}")), "{reason}");
     }
+}
+
+#[tokio::test]
+async fn a_harness_that_breaks_off_says_why_without_a_token() {
+    let world = World::new("harness_broke_off").await;
+    let agent = BreaksOff {
+        script: "true".to_owned(),
+        reason: "no credit for eyJ.first-\0token, an older eyJ.token-7 and eyJ.gateway_token"
+            .to_owned(),
+    };
+    let result = do_run(&world, &agent).await;
+    assert!(matches!(result, Err(WorkError::Harness(_))), "{result:?}");
+    let reason = "the harness broke off: no credit for [token], an older [token] and [token]";
+    assert_eq!(told(&world), reason);
+}
+
+#[tokio::test]
+async fn a_reason_that_core_refuses_stays_in_the_log() {
+    let mut world = World::new("refused_reason").await;
+    let copy = world.path("copy");
+    fs::copy(world.path("token"), &copy).unwrap();
+    world.settings.token = TokenFile::new(copy);
+    let agent = BreaksOff {
+        script: format!("echo second-token > {}", world.path("token").display()),
+        reason: "no credit".to_owned(),
+    };
+    let Err(WorkError::Untold { reason, source }) = do_run(&world, &agent).await else {
+        panic!("core took the reason");
+    };
+    assert_eq!(reason, "the harness broke off: no credit");
+    assert!(matches!(source, CoreError::Refused { .. }), "{source:?}");
     assert_eq!(world.handed_in(), Vec::new());
 }
 
@@ -362,7 +428,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let script = format!(
         "{COMMIT}
         hook={}
-        printf '#!/bin/sh\\nexit 1\\n' > $hook
+        printf '#!/bin/sh\\necho no room for eyJ.first-token >&2\\nexit 1\\n' > $hook
         chmod +x $hook",
         world.path("core/ada/poggle/hooks/pre-receive").display()
     );
@@ -370,16 +436,18 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     assert!(matches!(pushed, Err(WorkError::Git(_))), "{pushed:?}");
     let is_push = |call: &String| call.ends_with("git-receive-pack");
     assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
+    let reason = told(&world);
+    assert!(reason.contains("no room for [token]"), "{reason}");
 
-    let told = World::new("told_push").await;
-    told.refuse_push(&format!("{REFUSED}GitHub answered 403"));
-    let result = do_run(&told, &Script::new(COMMIT)).await;
+    let refusing = World::new("told_push").await;
+    refusing.refuse_push(&format!("{REFUSED}GitHub answered 403"));
+    let result = do_run(&refusing, &Script::new(COMMIT)).await;
     let Err(WorkError::Git(error)) = result else {
         panic!("{result:?}");
     };
     assert!(error.to_string().contains("GitHub answered 403"), "{error}");
     let is_question = |call: &String| call == "GET /api/git/ada/poggle/info/refs";
-    let asked = told.calls().into_iter().filter(is_question).count();
+    let asked = refusing.calls().into_iter().filter(is_question).count();
     assert_eq!(asked, 2, "one fetch and one push");
 
     let other = World::new("refused_fetch").await;
@@ -390,7 +458,8 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     });
     let fetched = do_run(&other, &Script::new(COMMIT)).await;
     assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
-    assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
+    let calls = other.calls().len();
+    assert_eq!(calls, 3, "the assignment, one fetch and the reason");
 }
 
 #[tokio::test]
@@ -450,5 +519,9 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     });
     let other = result().await;
     assert!(matches!(other, Err(WorkError::UnknownHarness(name)) if name == "other"));
-    assert_eq!(world.handed_in(), Vec::new());
+    let results = world.handed_in().into_iter().map(|one| one.result);
+    assert_eq!(
+        results.collect::<Vec<_>>(),
+        [const { RunResult::BrokeOff }; 3]
+    );
 }

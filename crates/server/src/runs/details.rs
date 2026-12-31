@@ -59,9 +59,13 @@ impl About<'_> {
             agent: None,
             model_answered: words.model_answered,
             cost_micro_usd: words.cost_micro_usd,
-            summary: words
-                .summary
-                .filter(|_| self.state.shows_words_of(&run.job)),
+            summary: words.summary.map(|text| {
+                if self.state.shows_words_of(&run.job) {
+                    wire::RunSummary::Shown { text }
+                } else {
+                    wire::RunSummary::Hidden
+                }
+            }),
             created_at: words.created_at,
         }
     }

@@ -2,11 +2,11 @@
 
 use api::{
     changes::ChangeDetails,
-    decisions::{Decision, DecisionState},
+    decisions::{Decision, DecisionState, DecisionSubject},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
     maps::MapDifference,
-    runs::{Job as WireJob, RunStatus},
+    runs::{Job as WireJob, RunStatus, RunSummary},
 };
 use axum::http::StatusCode;
 use kernel::{
@@ -46,9 +46,15 @@ async fn until(work: &mut Work, state: IssueState) {
 }
 
 /// The summary of each run of this job.
-fn summaries(details: &ChangeDetails, job: WireJob) -> Vec<Option<&str>> {
+fn summaries(details: &ChangeDetails, job: WireJob) -> Vec<RunSummary> {
     let runs = details.runs.iter().filter(|run| run.job == job);
-    runs.map(|run| run.summary.as_deref()).collect()
+    runs.map(|run| run.summary.clone().unwrap()).collect()
+}
+
+fn done() -> RunSummary {
+    RunSummary::Shown {
+        text: "Done".to_owned(),
+    }
 }
 
 #[sqlx::test]
@@ -129,7 +135,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "agent": null,
             "model_answered": "some-model",
             "cost_micro_usd": 12,
-            "summary": "Done",
+            "summary": {"kind": "shown", "text": "Done"},
             "created_at": run["created_at"],
         })
     );
@@ -227,14 +233,14 @@ async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
     let details = change(&work).await;
-    assert_eq!(summaries(&details, WireJob::Build), [Some("Done")]);
+    assert_eq!(summaries(&details, WireJob::Build), [done()]);
     for secret in [WireJob::WriteChecks, WireJob::TryChecks, WireJob::Check] {
-        assert_eq!(summaries(&details, secret), [None]);
+        assert_eq!(summaries(&details, secret), [RunSummary::Hidden]);
     }
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(summaries(&closed, WireJob::WriteChecks), [Some("Done")]);
+    assert_eq!(summaries(&closed, WireJob::WriteChecks), [done()]);
 }
 
 #[sqlx::test]
@@ -254,6 +260,26 @@ async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
             "run": details.runs.last().unwrap().id,
         })
     );
+}
+
+#[sqlx::test]
+async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_broken_off(|job| *job == Job::Plan).await;
+    let plan = change(&work).await;
+    assert_eq!(summaries(&plan, WireJob::Plan), [done(), done(), done()]);
+    let DecisionSubject::Question { run, .. } = plan.decisions.last().unwrap().subject else {
+        panic!("{:?}", plan.decisions);
+    };
+    assert_eq!(run, plan.runs.last().map(|last| last.id));
+
+    work.say_yes().await;
+    work.until_broken_off(|job| matches!(job, Job::WriteChecks { .. }))
+        .await;
+    let checks = change(&work).await;
+    let hidden = [const { RunSummary::Hidden }; 3];
+    assert_eq!(summaries(&checks, WireJob::WriteChecks), hidden);
+    assert_eq!(open_questions(&checks), 1);
 }
 
 fn open_questions(details: &ChangeDetails) -> usize {

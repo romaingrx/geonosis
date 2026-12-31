@@ -396,6 +396,16 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
 }
 
 #[sqlx::test]
+async fn the_reason_of_a_run_that_broke_off_is_in_no_prompt(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let first = work.until_running(is_build).await;
+    let prompt = work.prompt(first).await;
+    work.give(first, &saying(RunResult::BrokeOff, "No credit is left"))
+        .await;
+    assert_eq!(work.next_prompt().await, prompt);
+}
+
+#[sqlx::test]
 async fn a_build_sees_only_the_criteria_that_it_covers(pool: PgPool) {
     let mut work = planned_with_a_link(pool).await;
     let prompt = work.next_prompt().await;

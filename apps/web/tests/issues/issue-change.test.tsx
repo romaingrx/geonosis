@@ -61,7 +61,7 @@ const RUN: Run = {
 	agent: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
-	summary: "Added the part delivery.",
+	summary: { kind: "shown", text: "Added the part delivery." },
 	created_at: AT,
 };
 

@@ -40,6 +40,18 @@ impl TokenFile {
     }
 }
 
+/// Each token of Kubernetes starts like this. The files hold only the newest ones.
+const START: &str = "eyJ";
+
+pub(crate) fn without_tokens(text: &str) -> String {
+    let is_token = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
+    let mut parts: Vec<_> = text.split(START).collect();
+    for part in parts.iter_mut().skip(1) {
+        *part = part.trim_start_matches(is_token);
+    }
+    parts.join("[token]")
+}
+
 impl Token {
     pub(crate) fn as_str(&self) -> &str {
         &self.0
