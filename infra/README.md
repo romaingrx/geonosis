@@ -1,7 +1,8 @@
 # Infrastructure
 
 Two programs in [Pulumi](https://www.pulumi.com/docs/) say what Geonosis rents.
-They create nothing until a person runs `pulumi up`.
+They create nothing until a person runs `pulumi up`. The folder
+[machine](machine) holds what runs on that machine, or on a virtual one.
 
 | Folder | Holds |
 | --- | --- |
@@ -11,6 +12,31 @@ They create nothing until a person runs `pulumi up`.
 You need the [Pulumi CLI](https://www.pulumi.com/docs/install/) and a sign-in to
 the AWS account. Each program lists its settings in `Pulumi.example.yaml`. Git
 ignores the filled copy, because this repo is public.
+
+## Set up a machine
+
+[setup.sh](machine/setup.sh) makes a fresh Ubuntu 26.04 run core, the gateway,
+Postgres and k3s with gVisor. On a Mac with Apple silicon, make a virtual machine
+for it with [Lima](https://lima-vm.io), then open a shell in it:
+
+```bash
+brew install lima
+limactl start --name geonosis infra/machine/lima.yaml
+limactl shell --workdir / geonosis
+```
+
+It takes 16 GB of memory while it runs. Give it another size with `--memory`.
+On the machine, get the code and save an API key of Anthropic. The second
+command waits for the key: paste it, press Enter, then Ctrl-D.
+
+```bash
+sudo git clone https://github.com/romaingrx/geonosis /opt/geonosis
+sudo install -D --mode 600 /dev/stdin /etc/geonosis/gateway/anthropic
+sudo /opt/geonosis/infra/machine/setup.sh <your GitHub login>
+```
+
+The API for people then answers on port 4000, also on the Mac. `just web` there
+shows the page. Run `setup.sh` again after you pull new code or write another key.
 
 ## Make the state bucket, once
 

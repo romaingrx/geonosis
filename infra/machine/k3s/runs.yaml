@@ -19,6 +19,15 @@ items:
     metadata:
       name: core
       namespace: runs
+  # The sign-in of core. Kubernetes fills in a token that does not end.
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: core
+      namespace: runs
+      annotations:
+        kubernetes.io/service-account.name: core
+    type: kubernetes.io/service-account-token
   # For the pods of runs. It gets no role.
   - apiVersion: v1
     kind: ServiceAccount
