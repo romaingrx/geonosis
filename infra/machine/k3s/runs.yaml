@@ -26,8 +26,7 @@ items:
       name: run
       namespace: runs
     automountServiceAccountToken: false
-  # Nobody calls a pod, except for the product. Until these start, pods.nft leaves
-  # only core, the gateway and port 4003 open.
+  # Until the policies start, a pod reaches what pods.nft leaves open.
   - apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:

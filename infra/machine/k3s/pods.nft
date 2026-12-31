@@ -2,7 +2,7 @@
 # and the gateway, and one port of another pod, the product. The policies in runs.yaml say
 # which pods may use that one. Load this before k3s starts: a policy starts a moment after
 # its pod.
-define product = 4003
+define product_port = 4003
 
 table inet pods
 delete table inet pods
@@ -12,9 +12,9 @@ table inet pods {
     type filter hook prerouting priority raw; policy accept;
     iifname != "cni0" accept
     fib daddr type local tcp dport { 4001, 4002 } accept
-    fib daddr oifname "cni0" tcp dport $product accept
+    fib daddr oifname "cni0" tcp dport $product_port accept
     # Answers only. A pod could also open a connection from this port.
-    fib daddr oifname "cni0" tcp sport $product tcp flags & (syn | ack) != syn accept
+    fib daddr oifname "cni0" tcp sport $product_port tcp flags & (syn | ack) != syn accept
     drop
   }
 }
@@ -28,8 +28,8 @@ table bridge pods {
     meta ibrname != "cni0" accept
     # Without it, no pod finds another one.
     ether type arp accept
-    tcp dport $product accept
-    tcp sport $product tcp flags & (syn | ack) != syn accept
+    tcp dport $product_port accept
+    tcp sport $product_port tcp flags & (syn | ack) != syn accept
     drop
   }
 }

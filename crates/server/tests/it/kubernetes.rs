@@ -249,20 +249,17 @@ impl Cluster {
         pods.logs(&name, &LogParams::default()).await.unwrap()
     }
 
-    /// The address of a pod that proved to itself that it answers there.
     async fn listening_pod(&self, pod: &str) -> IpAddr {
         let name = self.copy(pod, "geo", |_| ()).await;
-        is_ready(&self.all(), &name).await;
-        address(&self.all(), &name).await
+        listening_address(&self.all(), &name).await
     }
 
     async fn geo_shows(&self, run: &Run, pod: &str) -> String {
-        is_ready(&self.all(), &name(run, pod)).await
+        printed_until_ready(&self.all(), &name(run, pod)).await
     }
 }
 
-/// What the pod printed until it was ready.
-async fn is_ready(pods: &Api<Pod>, pod: &str) -> String {
+async fn printed_until_ready(pods: &Api<Pod>, pod: &str) -> String {
     has_phase(pods, pod, "Running").await;
     loop {
         let log = pods.logs(pod, &LogParams::default()).await.unwrap();
@@ -273,7 +270,9 @@ async fn is_ready(pods: &Api<Pod>, pod: &str) -> String {
     }
 }
 
-async fn address(pods: &Api<Pod>, pod: &str) -> IpAddr {
+/// The address of a pod that proved to itself that it answers there.
+async fn listening_address(pods: &Api<Pod>, pod: &str) -> IpAddr {
+    printed_until_ready(pods, pod).await;
     let status = pods.get(pod).await.unwrap().status.unwrap();
     status.pod_ip.unwrap().parse().unwrap()
 }
@@ -732,7 +731,7 @@ async fn a_pod_reaches_only_core_and_the_gateway() {
 }
 
 /// Tries again until exactly these answer, because a policy starts a moment after its pod.
-fn settle(addresses: &BTreeSet<String>, open: &BTreeSet<String>) -> String {
+fn probe_until(addresses: &BTreeSet<String>, open: &BTreeSet<String>) -> String {
     let probe = probe(addresses);
     let open: Vec<&str> = open.iter().map(String::as_str).collect();
     format!(
@@ -759,7 +758,7 @@ async fn only_the_checks_reach_the_product() {
     let mut for_checks = for_work.clone();
     for_checks.insert(format!("{product}:{PRODUCT_PORT}"));
     let sees = async |pod: &str, open: &BTreeSet<String>| {
-        let command = settle(&everything, open);
+        let command = probe_until(&everything, open);
         answered(&cluster.prints(pod, &command, |_| ()).await)
     };
     let nothing = BTreeSet::new();
@@ -778,16 +777,18 @@ async fn one_port_is_open_between_pods_before_a_policy_starts() {
     let cluster = Cluster::connect().await;
     let in_gvisor = || json!({"runtimeClassName": "gvisor"});
     let (pods, name) = cluster.start_elsewhere("geo", in_gvisor()).await;
-    is_ready(&pods, &name).await;
-    let other = address(&pods, &name).await;
+    let other = listening_address(&pods, &name).await;
 
     let at = |port: u16| format!("{other}:{port}");
     let everything = [4000, 4001, 4002, PRODUCT_PORT].map(at).into();
-    let from_product_port =
-        format!("nc -p {PRODUCT_PORT} -w 3 {other} 4001 </dev/null && echo reached");
+    let from_product_port = format!(
+        "for port in 4001 {PRODUCT_PORT}; do
+        nc -p {PRODUCT_PORT} -w 3 {other} $port </dev/null && echo as-product:$port; done"
+    );
     let command = format!("{}; {from_product_port}; true", probe(&everything));
     let printed = cluster.elsewhere_prints(&command, in_gvisor()).await;
-    assert_eq!(answered(&printed), BTreeSet::from([at(PRODUCT_PORT)]));
+    let expected = [at(PRODUCT_PORT), format!("as-product:{PRODUCT_PORT}")];
+    assert_eq!(answered(&printed), expected.into());
 }
 
 #[tokio::test]
