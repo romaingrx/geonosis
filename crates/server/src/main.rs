@@ -85,7 +85,9 @@ enum CommandError {
         cause: io::Error,
     },
     #[error("GEONOSIS_KUBECONFIG is wrong: {0}")]
-    Kubeconfig(#[from] KubeconfigError),
+    Kubeconfig(#[source] KubeconfigError),
+    #[error("the file of GEONOSIS_KUBECONFIG is not a kubeconfig")]
+    UnreadableKubeconfig,
     #[error("cannot make calls to the cluster of GEONOSIS_KUBECONFIG: {0}")]
     Cluster(#[source] kube::Error),
     #[error("cannot serve: {0}")]
@@ -104,6 +106,16 @@ enum CommandError {
     File { path: PathBuf, source: io::Error },
     #[error("{PAGE} is old, run `geonosis map write`")]
     OldDrawing,
+}
+
+impl From<KubeconfigError> for CommandError {
+    fn from(error: KubeconfigError) -> Self {
+        // Its message quotes the file, which holds a token.
+        if matches!(error, KubeconfigError::Parse(_)) {
+            return Self::UnreadableKubeconfig;
+        }
+        Self::Kubeconfig(error)
+    }
 }
 
 #[tokio::main]

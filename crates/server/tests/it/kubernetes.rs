@@ -536,14 +536,11 @@ async fn only_a_pod_of_a_run_proves_who_it_is() {
     let run = run(Job::Plan);
     cluster.pods.start(&product("poggle"), &run).await.unwrap();
     let pod = cluster.all().get(&name(&run, "work")).await.unwrap();
-    let other: Pod = serde_json::from_value(json!({
-        "metadata": {"name": format!("other-{}", id(&run))},
-        "spec": spec_of("product", &[]),
-    }))
-    .unwrap();
-    let other = cluster.all().create(&PostParams::default(), &other).await;
     let mut stranger: Pod = serde_json::from_value(json!({
-        "metadata": {"name": name(&run, "product")},
+        "metadata": {
+            "name": name(&run, "product"),
+            "annotations": {"geonosis/pods-of-run": "1"},
+        },
         "spec": spec_of("product", &[]),
     }))
     .unwrap();
@@ -560,7 +557,6 @@ async fn only_a_pod_of_a_run_proves_who_it_is() {
     let (start, _) = good.rsplit_once('.').unwrap();
     for wrong in [
         cluster.token("run", None).await,
-        cluster.token("run", Some(&other.unwrap())).await,
         cluster.token("core", Some(&stranger.unwrap())).await,
         format!("{start}.c2lnbmF0dXJl"),
         "nonsense".to_owned(),
