@@ -1,10 +1,21 @@
 use std::{convert::Infallible, future, sync::Arc};
 
+use api::errors::ErrorCode;
 use axum::{extract::FromRequestParts, http::request::Parts};
-use kernel::{actors::Caller, ids::PersonId};
+use kernel::{
+    actors::Caller,
+    ids::{PersonId, RunId},
+};
 use sqlx::PgPool;
+use thiserror::Error;
 
-use crate::{context::Context, tokens::Tokens};
+use crate::{
+    context::Context,
+    http::{Bearer, Failure},
+    products::Products,
+    reconciler::OutsideError,
+    tokens::{Audience, Tokens},
+};
 
 /// What the listener for people keeps as long as it runs.
 #[derive(Clone, Debug)]
@@ -19,6 +30,38 @@ pub(crate) struct People {
 pub(crate) struct Pods {
     pub(crate) pool: PgPool,
     pub(crate) tokens: Arc<dyn Tokens>,
+    pub(crate) products: Products,
+}
+
+#[derive(Debug, Error)]
+enum Unproven {
+    #[error("this token belongs to no pod of a run")]
+    UnknownToken,
+    #[error(transparent)]
+    Outside(#[from] OutsideError),
+}
+
+impl Pods {
+    /// The run whose pod sent this request, proven by its token for this audience.
+    pub(crate) async fn run(
+        &self,
+        parts: &mut Parts,
+        audience: Audience,
+    ) -> Result<RunId, Failure> {
+        let Bearer(token) = Bearer::from_request_parts(parts, self).await?;
+        let run = self.tokens.run(&token, audience).await;
+        Ok(run.map_err(Unproven::from)?.ok_or(Unproven::UnknownToken)?)
+    }
+}
+
+impl From<Unproven> for Failure {
+    fn from(error: Unproven) -> Self {
+        let code = match error {
+            Unproven::UnknownToken => ErrorCode::UnknownToken,
+            Unproven::Outside(_) => ErrorCode::Internal,
+        };
+        Self::new(code, &error)
+    }
 }
 
 /// A service for this request, as in `Depends(issues): Depends<Issues>`. A listener with
@@ -47,5 +90,14 @@ impl FromRequestParts<People> for Context {
         state: &People,
     ) -> impl Future<Output = Result<Self, Infallible>> {
         future::ready(Ok(Self::new(state.pool.clone(), Caller::Web(state.person))))
+    }
+}
+
+impl FromRequestParts<Pods> for Context {
+    type Rejection = Failure;
+
+    async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
+        let run = state.run(parts, Audience::Core).await?;
+        Ok(Self::new(state.pool.clone(), Caller::Run(run)))
     }
 }

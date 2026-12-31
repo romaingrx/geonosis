@@ -525,6 +525,162 @@
           }
         }
       }
+    },
+    "/api/run": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the work of the run that asks. Asking again is fine.",
+        "operationId": "get_assignment",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run/result": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Hand in the result of the run that asks, which ends it. The same result can come twice.",
+        "operationId": "hand_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is saved"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -660,6 +816,42 @@
             }
           }
         ]
+      },
+      "Assignment": {
+        "type": "object",
+        "description": "What `geo` gets when it asks for the work of its run.",
+        "required": [
+          "run",
+          "job",
+          "code",
+          "work",
+          "expires_at"
+        ],
+        "properties": {
+          "code": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepoCommit"
+            },
+            "description": "The code to start from."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After this moment the run can hand in nothing."
+          },
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work"
+          }
+        },
+        "additionalProperties": false
       },
       "Author": {
         "oneOf": [
@@ -828,6 +1020,29 @@
               "$ref": "#/components/schemas/MapDifference"
             },
             "description": "What the code really changes on the map."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckKind": {
+        "type": "string",
+        "enum": [
+          "new",
+          "guard"
+        ]
+      },
+      "CheckResult": {
+        "type": "object",
+        "required": [
+          "name",
+          "verdict"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
           }
         },
         "additionalProperties": false
@@ -1196,6 +1411,92 @@
           "run_ended",
           "internal"
         ]
+      },
+      "Fate": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "check",
+              "kind"
+            ],
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "caught_by"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Why no check has to catch it.",
+            "required": [
+              "reason",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "accepted"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "missed"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "HandIn": {
+        "type": "object",
+        "description": "What `geo` sends at the end of a run. Sending it again changes nothing.",
+        "required": [
+          "result",
+          "summary"
+        ],
+        "properties": {
+          "cost_micro_usd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "model_answered": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "$ref": "#/components/schemas/RunResult"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What it did and why it failed, for the person and for the next run."
+          }
+        },
+        "additionalProperties": false
       },
       "Issue": {
         "type": "object",
@@ -2174,6 +2475,23 @@
           }
         ]
       },
+      "PlantedMistake": {
+        "type": "object",
+        "description": "A mistake that was put into the product on purpose.",
+        "required": [
+          "name",
+          "fate"
+        ],
+        "properties": {
+          "fate": {
+            "$ref": "#/components/schemas/Fate"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "ProductMap": {
         "type": "object",
         "description": "The newest map that was saved for a product.",
@@ -2344,6 +2662,230 @@
         },
         "additionalProperties": false
       },
+      "RunResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "passed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The details of the issue.",
+            "required": [
+              "covers",
+              "repos",
+              "map_change",
+              "blocked_by",
+              "kind"
+            ],
+            "properties": {
+              "blocked_by": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "description": "The numbers of the issues that have to be closed first."
+              },
+              "covers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Covered"
+                }
+              },
+              "goal": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "The number of its goal. None for work that restores a promise."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "planned"
+                ]
+              },
+              "map_change": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MapDifference"
+                },
+                "description": "Empty when the shape of the product stays the same."
+              },
+              "repos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepoName"
+                },
+                "description": "The repos to change, in the order in which they land."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The commits that were pushed to core.",
+            "required": [
+              "code",
+              "kind"
+            ],
+            "properties": {
+              "code": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepoCommit"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "built"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Core knows the repo of the hidden checks, so a pod cannot name another one.",
+            "required": [
+              "commit",
+              "checks",
+              "kind"
+            ],
+            "properties": {
+              "checks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/WrittenCheck"
+                }
+              },
+              "commit": {
+                "$ref": "#/components/schemas/CommitHash"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "checks_written"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What the hidden checks did before anything was built.",
+            "required": [
+              "checks",
+              "mistakes",
+              "kind"
+            ],
+            "properties": {
+              "checks": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TriedCheck"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tried"
+                ]
+              },
+              "mistakes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlantedMistake"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What each hidden check said about the change. Core decides if it passed.",
+            "required": [
+              "results",
+              "map",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "checked"
+                ]
+              },
+              "map": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MapDifference"
+                },
+                "description": "The difference between the map in the code and the one of its base."
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "failed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The change is not at fault, the hidden checks are.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "wrong_check"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The model refused to do it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "refused"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "RunStatus": {
         "type": "string",
         "enum": [
@@ -2368,6 +2910,123 @@
           "pause",
           "trust"
         ]
+      },
+      "TriedCheck": {
+        "type": "object",
+        "required": [
+          "name",
+          "on_main",
+          "on_stub"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "on_main": {
+            "$ref": "#/components/schemas/Verdict",
+            "description": "On main, where the feature is missing."
+          },
+          "on_stub": {
+            "$ref": "#/components/schemas/Verdict",
+            "description": "On a feature that is there but does nothing useful."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Verdict": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed",
+          "broken"
+        ]
+      },
+      "Work": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Lets an agent work on the prompt.",
+            "required": [
+              "agent",
+              "prompt",
+              "kind"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/Agent"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "prompt"
+                ]
+              },
+              "prompt": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Runs the hidden checks against the product. See `checks`.",
+            "required": [
+              "address",
+              "checks",
+              "seed",
+              "base",
+              "kind"
+            ],
+            "properties": {
+              "address": {
+                "type": "string",
+                "description": "Where the product answers."
+              },
+              "base": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RepoCommit"
+                },
+                "description": "What the change was built on, to compare the maps."
+              },
+              "checks": {
+                "$ref": "#/components/schemas/RepoCommit"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "check"
+                ]
+              },
+              "seed": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ]
+      },
+      "WrittenCheck": {
+        "type": "object",
+        "required": [
+          "name",
+          "proves",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CheckKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "proves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Covered"
+            }
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

@@ -171,6 +171,20 @@ pub(crate) async fn of_issue(
         .collect())
 }
 
+/// Why somebody last said no to a merge of this issue.
+pub(crate) async fn merge_refusal(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<String>> {
+    let reason = sqlx::query_scalar!(
+        r#"select reason as "reason!" from decision
+        where issue_id = $1 and subject = 'merge' and answer <> 'yes'
+        order by answered_at desc, id desc limit 1"#,
+        issue.uuid(),
+    );
+    reason.fetch_optional(db).await
+}
+
 /// The newest answer counts.
 pub(crate) async fn is_paused(
     db: impl PgExecutor<'_>,

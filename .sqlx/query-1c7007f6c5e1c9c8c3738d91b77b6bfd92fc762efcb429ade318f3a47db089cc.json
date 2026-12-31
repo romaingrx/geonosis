@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select harness as \"harness!\", provider as \"provider!\", model_asked as \"model!\", effort\n        from run\n        where id = $1 and status <> 'ended' and expires_at > now()\n            and role_in(person_id, product) is not null and harness is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "harness!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "harness"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "provider!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "model!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "model_asked"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "effort",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "effort"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "1c7007f6c5e1c9c8c3738d91b77b6bfd92fc762efcb429ade318f3a47db089cc"
+}

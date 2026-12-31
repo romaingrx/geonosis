@@ -7,10 +7,10 @@ use kernel::{
     issues::{Builder, IssueState, OwnerAccess},
     repos::{Change, Combination, Commits},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
-    steps::{Blame, NotClaimed, Question, Seen, Step, can_be_dropped, claim},
+    steps::{Blame, NotClaimed, Question, Seen, Setback, Step, can_be_dropped, claim},
 };
 
-use crate::factory::{ADA, BOB, Factory, commit, criterion, lost, repo, version, yes};
+use crate::factory::{ADA, BOB, Factory, Surprise, commit, criterion, lost, repo, version, yes};
 
 const fn is_back(step: &Step) -> bool {
     matches!(step, Step::Back { .. })
@@ -817,4 +817,116 @@ fn a_combination_leaves_out_what_landed_already() {
     assert_eq!(factory.issue.combination(revert), Some(both));
     factory.run_until(lands(Purpose::Revert, "api"));
     assert_eq!(factory.issue.combination(revert), Some(api));
+}
+
+/// Goes on until the next attempt builds.
+fn builds_again(factory: &mut Factory) -> Option<Setback> {
+    let back = factory.run_until(is_back);
+    factory.carry_out(back);
+    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
+    factory.issue.setback()
+}
+
+fn setback_after(surprises: Vec<Surprise>) -> Option<Setback> {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = surprises;
+    builds_again(&mut factory)
+}
+
+fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> Option<RunId> {
+    let mut runs = factory.issue.runs.iter().rev();
+    runs.find(|run| is_meant(&run.job)).map(|run| run.id)
+}
+
+const fn is_build(job: &Job) -> bool {
+    matches!(job, Job::Build { .. })
+}
+
+const fn is_review(job: &Job) -> bool {
+    matches!(job, Job::Review { .. })
+}
+
+#[test]
+fn a_first_build_has_no_setback() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
+    assert_eq!(factory.issue.setback(), None);
+}
+
+#[test]
+fn a_setback_names_the_run_that_says_why() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_build, Outcome::Failed), (is_review, Outcome::Failed)];
+    let first = builds_again(&mut factory);
+    assert_eq!(first, last(&factory, is_build).map(Setback::Build));
+    let second = builds_again(&mut factory);
+    assert_eq!(second, last(&factory, is_review).map(Setback::Review));
+}
+
+#[test]
+fn a_setback_names_no_run_of_the_hidden_checks() {
+    assert_eq!(
+        setback_after(vec![(is_check, Outcome::Failed)]),
+        Some(Setback::HiddenChecks)
+    );
+    assert_eq!(
+        setback_after(vec![(|job| *job == Job::LiveCheck, Outcome::Failed)]),
+        Some(Setback::LiveCheck)
+    );
+}
+
+#[test]
+fn a_build_without_the_planned_map_change_is_told_so() {
+    assert_eq!(
+        setback_after(vec![(is_check, Outcome::Passed(Output::Map(None)))]),
+        Some(Setback::SameMap)
+    );
+}
+
+#[test]
+fn a_wrong_check_is_no_setback_for_the_builder() {
+    let is_judge = |job: &Job| matches!(job, Job::Judge { .. });
+    assert_eq!(
+        setback_after(vec![
+            (is_check, Outcome::Failed),
+            (is_judge, Outcome::WrongCheck),
+        ]),
+        None
+    );
+}
+
+#[test]
+fn a_conflict_is_a_setback() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.move_main(repo("poggle"));
+    factory
+        .surprises
+        .push((|job| matches!(job, Job::Combine { .. }), Outcome::Failed));
+    assert_eq!(builds_again(&mut factory), Some(Setback::Conflict));
+}
+
+#[test]
+fn a_no_is_a_setback_only_for_the_change_that_it_refused() {
+    let mut factory = Factory::new(&["poggle"]);
+    let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
+    factory.carry_out(question);
+    factory
+        .issue
+        .merge_answers
+        .iter_mut()
+        .for_each(|answered| answered.answer = Answer::No);
+    assert_eq!(builds_again(&mut factory), Some(Setback::Refused));
+
+    factory.surprises.push((is_check, Outcome::WrongCheck));
+    assert_eq!(builds_again(&mut factory), None);
+}
+
+#[test]
+fn a_run_that_a_person_let_try_again_is_no_setback() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_review, Outcome::Failed), (is_check, Outcome::Failed)];
+    factory.run_until(is_back);
+    let review = last(&factory, is_review);
+    factory.issue.retried.extend(review);
+    assert_eq!(builds_again(&mut factory), Some(Setback::HiddenChecks));
 }

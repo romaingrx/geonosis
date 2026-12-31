@@ -20,7 +20,7 @@ use super::{
     results::{HandedIn, Written, plan},
 };
 use crate::{
-    columns::{CommitColumn, RepoColumn},
+    columns::{CommitColumn, ProductColumn, RepoColumn},
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::timestamp,
@@ -86,6 +86,44 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     .await?
     .map(Run::try_from)
     .transpose()
+}
+
+/// None unless this run has an agent, has not ended, is in time, and its person still sees
+/// the product.
+pub(crate) async fn agent_at_work(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<Agent>> {
+    sqlx::query_as!(
+        Agent,
+        r#"select harness as "harness!", provider as "provider!", model_asked as "model!", effort
+        from run
+        where id = $1 and status <> 'ended' and expires_at > now()
+            and role_in(person_id, product) is not null and harness is not null"#,
+        run.uuid(),
+    )
+    .fetch_optional(db)
+    .await
+}
+
+pub(super) async fn product(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<ProductName>> {
+    let product = sqlx::query_scalar!(
+        r#"select product as "product: ProductColumn" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(product.map(ProductName::from))
+}
+
+/// What the run said about its work. None when nothing was handed in.
+pub(super) async fn summary(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar!("select summary from run where id = $1", run.uuid())
+        .fetch_one(db)
+        .await
 }
 
 /// From old to new.

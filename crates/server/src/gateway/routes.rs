@@ -1,18 +1,18 @@
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     Router,
-    extract::State,
-    http::{HeaderName, HeaderValue, StatusCode, header::InvalidHeaderValue},
+    extract::{FromRequestParts, State},
+    http::{HeaderName, HeaderValue, StatusCode, header::InvalidHeaderValue, request::Parts},
     routing::post,
 };
+use kernel::ids::RunId;
 use thiserror::Error;
 use utoipa::OpenApi;
 
-use super::store;
 use crate::{
-    http::{Bearer, Failure, UsualErrors},
+    http::{Failure, UsualErrors},
     keys::Key as _,
-    reconciler::OutsideError,
+    runs,
     state::Pods,
     tokens::Audience,
 };
@@ -31,14 +31,21 @@ pub(crate) fn routes() -> Router<Pods> {
     Router::new().route("/gateway/run", post(allow_model_call))
 }
 
+/// The run that wants to call a model.
+struct Asking(RunId);
+
+impl FromRequestParts<Pods> for Asking {
+    type Rejection = Failure;
+
+    async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
+        state.run(parts, Audience::Gateway).await.map(Self)
+    }
+}
+
 #[derive(Debug, Error)]
 enum Refused {
-    #[error("this token belongs to no pod of a run")]
-    UnknownToken,
     #[error("this run cannot call a model now")]
     NotAtWork,
-    #[error(transparent)]
-    Outside(#[from] OutsideError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
     #[error("a header cannot hold the name of this model or provider")]
@@ -64,23 +71,17 @@ enum Refused {
 )]
 async fn allow_model_call(
     State(pods): State<Pods>,
-    Bearer(token): Bearer,
+    Asking(run): Asking,
 ) -> Result<(StatusCode, [(HeaderName, HeaderValue); 3]), Failure> {
-    let run = pods
-        .tokens
-        .run(&token, Audience::Gateway)
-        .await
-        .map_err(Refused::from)?
-        .ok_or(Refused::UnknownToken)?;
-    let model = store::model(&pods.pool, run)
+    let agent = runs::agent_at_work(&pods.pool, run)
         .await
         .map_err(Refused::from)?
         .ok_or(Refused::NotAtWork)?;
     let value = |text: &str| HeaderValue::from_str(text).map_err(Refused::from);
     let headers = [
         (RUN, value(&run.uuid().to_string())?),
-        (PROVIDER, value(&model.provider)?),
-        (MODEL, value(&model.name)?),
+        (PROVIDER, value(&agent.provider)?),
+        (MODEL, value(&agent.model)?),
     ];
     Ok((StatusCode::NO_CONTENT, headers))
 }
@@ -88,9 +89,8 @@ async fn allow_model_call(
 impl From<Refused> for Failure {
     fn from(error: Refused) -> Self {
         let code = match error {
-            Refused::UnknownToken => ErrorCode::UnknownToken,
             Refused::NotAtWork => ErrorCode::NotAllowed,
-            Refused::Outside(_) | Refused::Database(_) | Refused::Name(_) => ErrorCode::Internal,
+            Refused::Database(_) | Refused::Name(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }
