@@ -98,7 +98,7 @@ jobs:
 
   # The rules of main ask for a check with this name.
   check:
-    needs: [rust, web]
+    needs: [rust, web, hawk]
     # GitHub counts a skipped check as a success, so this one always runs.
     if: always()
     runs-on: ubuntu-26.04-arm
