@@ -10,6 +10,7 @@ use geo::{
     },
     token::TokenFile,
 };
+use serde_json::json;
 use tokio::{
     select,
     time::{sleep, timeout},
@@ -24,6 +25,8 @@ const TEXT: &str = r#"{"type":"user","message":{"role":"user","content":"Use the
 const UNKNOWN: &str = r#"{"type":"new_kind","message":7}"#;
 const DONE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","total_cost_usd":0.00036799999999999995,"result":"All done"}"#;
 const REFUSED: &str = r#"{"type":"result","subtype":"success","is_error":true,"stop_reason":"refusal","total_cost_usd":0.5,"result":"API Error: flagged"}"#;
+const IN_SHAPE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"tool_use","total_cost_usd":0,"result":"{\"summary\":\"s\"}","structured_output":{"summary":"s"}}"#;
+const NEVER_IN_SHAPE: &str = r#"{"type":"result","subtype":"error_max_structured_output_retries","is_error":true,"stop_reason":"tool_use","total_cost_usd":0,"errors":["Failed to provide valid structured output after 5 attempts"]}"#;
 const NOT_SIGNED_IN: &str = r#"{"type":"result","subtype":"success","is_error":true,"stop_reason":"stop_sequence","total_cost_usd":0,"result":"API Error: 401 no"}"#;
 
 struct Pod {
@@ -45,6 +48,7 @@ impl Pod {
         let task = Task {
             prompt: "Fold constants".to_owned(),
             folder: folder.clone(),
+            schema: None,
             model: Model {
                 name: "claude-asked".to_owned(),
                 effort: Some("high".to_owned()),
@@ -125,6 +129,27 @@ async fn a_refusal_is_no_error_and_has_a_cost() {
         .unwrap();
     assert_eq!(finished.ending, Ending::Refused);
     assert_eq!(finished.cost_micro_usd, Some(500_000));
+}
+
+#[tokio::test]
+async fn an_answer_in_the_wanted_shape_is_json() {
+    let mut pod = Pod::new("in_shape");
+    pod.task.schema = Some(json!({"type": "object"}));
+    let finished = pod.work(&[MESSAGE, IN_SHAPE]).await.unwrap();
+    let answer = Ending::Answered(r#"{"summary":"s"}"#.to_owned());
+    assert_eq!(finished.ending, answer);
+    let schema = r#"--json-schema {"type":"object"}"#;
+    assert!(pod.read("arguments").contains(schema));
+
+    let never = pod.work(&[MESSAGE, NEVER_IN_SHAPE]).await;
+    let reason = never.unwrap_err().to_string();
+    assert!(reason.contains("after 5 attempts"), "{reason}");
+    let words = pod.work(&[MESSAGE, DONE]).await;
+    let missing = words.unwrap_err().to_string();
+    assert!(
+        missing.contains("no answer in the wanted shape"),
+        "{missing}"
+    );
 }
 
 #[tokio::test]

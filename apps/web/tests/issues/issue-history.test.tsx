@@ -25,7 +25,6 @@ const RUN = "01a2c1ba-0000-7000-8000-000000000001";
 const DECISION = "01a2c1ba-0000-7000-8000-000000000002";
 
 const PLAN: IssuePlan = {
-	goal: 1,
 	covers: [{ kind: "criterion", id: "folds", revision: 1 }],
 	repos: ["ada/poggle"],
 	map_change: [],
@@ -123,7 +122,7 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 			{
 				kind: "planned",
 				from: null,
-				to: { ...PLAN, goal: null, covers: [], repos: [] },
+				to: { ...PLAN, covers: [], repos: [] },
 			},
 			FACTORY,
 		),
@@ -239,7 +238,6 @@ describe("the history of an issue", () => {
 		await userEvent.click(
 			screen.getByRole("button", { name: /made the plan/ }),
 		);
-		expect(made).toHaveTextContent("Goal#1");
 		expect(made).toHaveTextContent("Reposada/poggle");
 		await expectNoAxeViolations(container);
 	});

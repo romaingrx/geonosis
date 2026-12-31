@@ -1,0 +1,113 @@
+use std::fmt;
+
+use api::{changes::Covered, maps::MapDifference};
+use kernel::issues::Title;
+
+use super::{Quoted, goal_sections, join};
+use crate::goals::Goal;
+
+/// Everything that a builder gets to know. What the hidden checks found has no place here.
+pub(in crate::runs) struct BuildBrief {
+    pub(in crate::runs) title: Title,
+    pub(in crate::runs) goal: Option<Goal>,
+    pub(in crate::runs) covers: Vec<Covered>,
+    pub(in crate::runs) map_change: Vec<MapDifference>,
+    pub(in crate::runs) setback: Option<Reason>,
+}
+
+/// Why the last attempt came back, with the words of who said it.
+pub(in crate::runs) enum Reason {
+    Build(Option<String>),
+    Review(Option<String>),
+    Refused(String),
+    HiddenChecks,
+    LiveCheck,
+    Conflict,
+    SameMap,
+}
+
+const RULES: &str = "\
+Build the change below in the repo in this folder, and follow the instructions of the repo.
+
+- Commit everything on the current branch. What is not committed is lost.
+- Nobody can answer a question. Decide yourself, and say what you decided.
+- Checks that you do not see test the change afterwards. They know only what is written below.
+- End with a short message that says what you did.
+";
+
+impl BuildBrief {
+    pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
+        let mut sections = vec![("The change", self.title.as_str().to_owned())];
+        if let Some(goal) = &self.goal {
+            sections.extend(goal_sections(goal));
+        }
+        let covered: Vec<_> = self
+            .covers
+            .iter()
+            .filter_map(|one| self.line(one))
+            .collect();
+        sections.push(("What has to be true", covered.join("\n")));
+        sections.push(("The map", self.map()?));
+        if let Some(reason) = &self.setback {
+            sections.push((
+                "Why the last attempt was not good enough",
+                reason.to_string(),
+            ));
+        }
+        Ok(join(RULES, sections))
+    }
+
+    /// None for a criterion that the goal does not have any more.
+    fn line(&self, covered: &Covered) -> Option<String> {
+        match covered {
+            Covered::Criterion { id, .. } => {
+                let criterion = self.goal.as_ref()?.criterion(id)?;
+                Some(format!(
+                    "- {}\n  How to see it: {}",
+                    criterion.text, criterion.check
+                ))
+            }
+            Covered::Promise { text, .. } => Some(format!("- {text}")),
+        }
+    }
+
+    fn map(&self) -> serde_json::Result<String> {
+        if self.map_change.is_empty() {
+            return Ok("The map of the product stays as it is.".to_owned());
+        }
+        let differences: Vec<_> = self
+            .map_change
+            .iter()
+            .map(|difference| Ok(format!("- `{}`", serde_json::to_string(difference)?)))
+            .collect::<serde_json::Result<_>>()?;
+        Ok(format!(
+            "Change the map of the product exactly like this:\n\n{}",
+            differences.join("\n")
+        ))
+    }
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (what, words) = match self {
+            Self::Build(words) => ("The build itself failed.", words.as_deref()),
+            Self::Review(words) => ("A reviewer refused it.", words.as_deref()),
+            Self::Refused(words) => ("A person refused to merge it.", Some(words.as_str())),
+            Self::HiddenChecks => (
+                "It failed the checks that you do not see. Nobody can tell you more about them.",
+                None,
+            ),
+            Self::LiveCheck => (
+                "It was merged, did not work in the running product, and was taken out again.",
+                None,
+            ),
+            Self::Conflict => ("It could not be combined with the main branch.", None),
+            Self::SameMap => ("It did not make the planned change of the map.", None),
+        };
+        f.write_str(what)?;
+        match words {
+            Some(words) => write!(f, "\n\n{}", Quoted(words)),
+            None => Ok(()),
+        }
+    }
+}

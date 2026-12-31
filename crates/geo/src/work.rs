@@ -5,19 +5,19 @@ use std::{
     time::SystemTime,
 };
 
-use api::{
-    commits::RepoCommit,
-    runs::{
-        ADDRESS, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, Job, RunResult, TOKEN_FILE, Work,
-    },
+use api::runs::{
+    ADDRESS, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, RunResult, TOKEN_FILE, Work,
 };
 use thiserror::Error;
 use tokio::time::timeout;
 
+mod duty;
+
+use self::duty::Duty;
 use crate::{
     checkout::{Checkout, GitError},
     core::{Core, CoreError},
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
     token::TokenFile,
 };
 
@@ -48,7 +48,11 @@ pub enum WorkError {
     Git(#[from] GitError),
     #[error(transparent)]
     Harness(#[from] HarnessError),
-    #[error("geo can only do a build until now")]
+    #[error("the shape of the answer is no JSON")]
+    Schema(#[source] serde_json::Error),
+    #[error("the agent gave no answer in the wanted shape")]
+    Answer(#[source] serde_json::Error),
+    #[error("geo cannot do this job until now")]
     OtherJob,
     #[error("geo can only work on one repo until now, and this run has {0}")]
     Repos(usize),
@@ -94,20 +98,21 @@ pub async fn work(
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
     timeout(left, async {
-        let handed_in = build(settings, harnesses, assignment, on_event).await?;
+        let handed_in = hand_in(settings, harnesses, assignment, on_event).await?;
         Ok(core.hand_in(&handed_in).await?)
     })
     .await
     .or(Err(WorkError::Late))?
 }
 
-async fn build(
+async fn hand_in(
     settings: &Settings,
     harnesses: &[&dyn Harness],
     assignment: Assignment,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
-    let (Job::Build, Work::Prompt { agent, prompt }) = (assignment.job, assignment.work) else {
+    let duty = Duty::of(assignment.job)?;
+    let Work::Prompt { agent, prompt } = assignment.work else {
         return Err(WorkError::OtherJob);
     };
     let [start] = assignment.code.as_slice() else {
@@ -130,6 +135,7 @@ async fn build(
             &Task {
                 prompt,
                 folder: checkout.folder().to_owned(),
+                schema: duty.schema().map_err(WorkError::Schema)?,
                 model: Model {
                     name: agent.model,
                     effort: agent.effort,
@@ -139,33 +145,16 @@ async fn build(
             on_event,
         )
         .await?;
-    let (result, summary) = match finished.ending {
+    let (result, summary) = match &finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
-        Ending::Answered(ref answer) => match checkout.finished().await? {
-            Ok(commit) => {
-                checkout.push(&commit).await?;
-                let built = RepoCommit {
-                    repo: start.repo.clone(),
-                    commit,
-                };
-                (RunResult::Built { code: vec![built] }, said(answer))
-            }
-            Err(unfinished) => (
-                RunResult::Failed,
-                format!("{unfinished}\n\n{}", said(answer)),
-            ),
-        },
+        Ending::Answered(answer) => duty.finish(&checkout, &start.repo, answer).await?,
     };
-    Ok(hand_in(result, summary, finished))
-}
-
-fn hand_in(result: RunResult, summary: String, finished: Finished) -> HandIn {
-    HandIn {
+    Ok(HandIn {
         result,
-        summary,
+        summary: said(&summary),
         model_answered: finished.model,
         cost_micro_usd: finished.cost_micro_usd,
-    }
+    })
 }
 
 /// Core takes no empty summary and no U+0000, and the work must not be lost for that.

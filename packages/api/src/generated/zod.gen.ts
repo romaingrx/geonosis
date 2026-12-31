@@ -419,7 +419,6 @@ export const zRepoName = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/);
 export const zIssuePlan = z.object({
     blocked_by: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
     covers: z.array(zCovered),
-    goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     map_change: z.array(zMapDifference),
     repos: z.array(zRepoName)
 });
@@ -672,7 +671,6 @@ export const zRunResult = z.union([
     z.object({
         blocked_by: z.array(z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })),
         covers: z.array(zCovered),
-        goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
         kind: z.enum(['planned']),
         map_change: z.array(zMapDifference),
         repos: z.array(zRepoName)

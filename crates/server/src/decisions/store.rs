@@ -187,6 +187,27 @@ pub(crate) async fn merge_refusal(
     reason.fetch_one(db).await
 }
 
+pub(crate) struct MapRefusal {
+    /// See [`api::maps::version`].
+    pub(crate) version: String,
+    pub(crate) reason: String,
+}
+
+/// From old to new.
+pub(crate) async fn map_refusals(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Vec<MapRefusal>> {
+    let refusals = sqlx::query_as!(
+        MapRefusal,
+        r#"select version, reason as "reason!" from decision
+        where issue_id = $1 and subject = 'map_change' and answer <> 'yes'
+        order by answered_at, id"#,
+        issue.uuid(),
+    );
+    refusals.fetch_all(db).await
+}
+
 /// The newest answer counts.
 pub(crate) async fn is_paused(
     db: impl PgExecutor<'_>,

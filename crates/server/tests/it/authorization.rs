@@ -30,7 +30,7 @@ use tokio::time::{Duration, timeout};
 use crate::{
     client::{ada, enroll, get, get_as, json_post, key, lose_access, member, send},
     limits::until_a_query_waits,
-    work::{Work, built, goal_text, reason, service},
+    work::{Work, built, goal_text, planned, reason, service},
 };
 
 #[sqlx::test]
@@ -236,7 +236,7 @@ async fn a_run_cannot_touch_another_issue(pool: PgPool) {
     let first = work.until_running(|job| *job == Job::Plan).await;
     work.issue = work.another_issue().await;
     let second = work.until_running(|job| *job == Job::Plan).await;
-    let result = work.hand_in(Caller::Run(first), second, work.planned());
+    let result = work.hand_in(Caller::Run(first), second, planned());
     let result = result.await;
     assert!(
         matches!(result, Err(HandInError::NotAllowed(Denied::Refused))),
@@ -251,10 +251,10 @@ async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
     work.give_to(bob).await;
     let run = work.until_running(|job| *job == Job::Plan).await;
     lose_access(&pool, bob).await;
-    let result = work.hand_in(Caller::Run(run), run, work.planned()).await;
+    let result = work.hand_in(Caller::Run(run), run, planned()).await;
     assert!(matches!(result, Err(HandInError::NotFound)), "{result:?}");
     people::make_admin(&pool, bob).await.unwrap();
-    work.hand_in(Caller::Run(run), run, work.planned())
+    work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();
 }

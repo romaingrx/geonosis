@@ -5,7 +5,7 @@ use kernel::{
     commits::CommitHash,
     ids::{AppId, IssueId, PersonId, RunId},
     products::ProductName,
-    repos::Repo,
+    repos::{Commits, Repo},
     runs::{Job, Moment, Outcome, Place, Run},
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::{
     columns::{
         CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
-        Row, StatusColumn,
+        Row, StatusColumn, main_column,
     },
     results::{HandedIn, Written, plan},
 };
@@ -35,6 +35,7 @@ pub(crate) struct NewRun<'a> {
     /// None without an agent, or when a person chooses it on their own machine.
     pub(crate) agent: Option<&'a Agent>,
     pub(crate) expires_at: Moment,
+    pub(crate) main: Commits,
 }
 
 /// The app that does the work, and the person for whom it does it.
@@ -74,6 +75,7 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -115,6 +117,7 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -356,9 +359,9 @@ pub(super) async fn insert(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
-             harness, provider, model_asked, effort)
+             harness, provider, model_asked, effort, main_commits)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19)
+            $18, $19, $20)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -380,6 +383,7 @@ pub(super) async fn insert(
         new.agent.map(|agent| agent.provider.as_str()),
         new.agent.map(|agent| agent.model.as_str()),
         new.agent.and_then(|agent| agent.effort.as_deref()),
+        main_column(&new.main)?,
     )
     .fetch_optional(db)
     .await?;

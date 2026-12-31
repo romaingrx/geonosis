@@ -1,5 +1,7 @@
 //! Core on a real Postgres: what it saves, and what happens when it stops halfway.
 
+use std::mem;
+
 use api::goals::GoalText;
 use kernel::{
     actors::Caller,
@@ -104,8 +106,19 @@ async fn a_launch_comes_out_again_until_it_is_seen(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_plan_waits_until_main_is_known(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let main = mem::take(&mut work.main);
+    while work.step().await != Step::Wait {}
+    assert_eq!(work.number("select count(*) from run").await, 0);
+    work.main = main;
+    assert_eq!(work.step().await, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
 async fn two_cores_at_once_start_a_job_once(pool: PgPool) {
-    let work = Work::new(pool).await;
+    let mut work = Work::new(pool).await;
+    work.approve_goal().await;
     let mut cores = JoinSet::new();
     for _ in 0..8_u8 {
         let (db, product, sight) = (work.pool.clone(), work.product.clone(), work.sight());
@@ -130,6 +143,7 @@ async fn a_lost_pod_means_a_new_run(pool: PgPool) {
 #[sqlx::test]
 async fn a_paused_product_starts_nothing_until_it_goes_on(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
+    work.approve_goal().await;
     let decisions: Decisions = service(&pool, Caller::Web(work.ada));
     let (name, look) = (work.product.name.clone(), reason("Look"));
     decisions.pause(&name, &look).await.unwrap();

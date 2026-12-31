@@ -16,7 +16,7 @@ use k8s_openapi::{
 use kernel::{
     ids::{PersonId, RunId},
     products::ProductName,
-    repos::Repo,
+    repos::{Commits, Repo},
     runs::{Job, Moment, Place, Run, Status},
 };
 use kube::{
@@ -97,6 +97,7 @@ fn run(job: Job) -> Run {
         place: Place::Pod,
         status: Status::Asked,
         expires_at: Moment(2_000_000_000),
+        main: Commits::new(),
     }
 }
 

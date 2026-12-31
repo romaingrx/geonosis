@@ -1151,7 +1151,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Goal",
-                "description": "None before it is planned, and for work that restores a promise."
+                "description": "None for work that restores a promise."
               },
               {
                 "type": "null"
@@ -1812,7 +1812,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The number of its goal. None before it is planned, and for work that restores a\npromise.",
+            "description": "The number of its goal. None for work that restores a promise.",
             "minimum": 1
           },
           "number": {
@@ -2230,7 +2230,6 @@
         "type": "object",
         "description": "The details that a planner gave an issue.",
         "required": [
-          "goal",
           "covers",
           "repos",
           "map_change",
@@ -2250,14 +2249,6 @@
             "items": {
               "$ref": "#/components/schemas/Covered"
             }
-          },
-          "goal": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "The number of its goal. It stays the same when the issue has one already. None for\nwork that restores a promise."
           },
           "map_change": {
             "type": "array",
@@ -2669,7 +2660,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The number of its goal, which no plan can change. None leaves it to the plan.",
+            "description": "The number of its goal, which stays the same. None for work that restores a promise.",
             "minimum": 1
           },
           "product": {
@@ -3045,14 +3036,6 @@
                 "items": {
                   "$ref": "#/components/schemas/Covered"
                 }
-              },
-              "goal": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int32",
-                "description": "The number of its goal. It stays the same when the issue has one already. None for\nwork that restores a promise."
               },
               "kind": {
                 "type": "string",

@@ -345,8 +345,7 @@ export type Horizon = typeof Horizon[keyof typeof Horizon];
 
 export type Issue = {
     /**
-     * The number of its goal. None before it is planned, and for work that restores a
-     * promise.
+     * The number of its goal. None for work that restores a promise.
      */
     goal: number | null;
     /**
@@ -455,11 +454,6 @@ export type IssuePlan = {
      */
     blocked_by: Array<number>;
     covers: Array<Covered>;
-    /**
-     * The number of its goal. It stays the same when the issue has one already. None for
-     * work that restores a promise.
-     */
-    goal: number | null;
     /**
      * Empty when the shape of the product stays the same.
      */
@@ -599,7 +593,7 @@ export type NewGoal = {
 
 export type NewIssue = {
     /**
-     * The number of its goal, which no plan can change. None leaves it to the plan.
+     * The number of its goal, which stays the same. None for work that restores a promise.
      */
     goal?: number | null;
     product: ProductName;
@@ -758,11 +752,6 @@ export type RunResult = {
      */
     blocked_by: Array<number>;
     covers: Array<Covered>;
-    /**
-     * The number of its goal. It stays the same when the issue has one already. None for
-     * work that restores a promise.
-     */
-    goal?: number | null;
     kind: 'planned';
     /**
      * Empty when the shape of the product stays the same.

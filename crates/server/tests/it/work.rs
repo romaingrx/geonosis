@@ -102,6 +102,15 @@ pub(crate) fn built(number: u8) -> RunResult {
     }
 }
 
+pub(crate) fn planned() -> RunResult {
+    RunResult::Planned {
+        covers: covers(),
+        repos: vec![RepoName(REPO.to_owned())],
+        map_change: Vec::new(),
+        blocked_by: Vec::new(),
+    }
+}
+
 pub(crate) fn covers() -> Vec<Covered> {
     vec![Covered::Criterion {
         id: "folds".to_owned(),
@@ -171,11 +180,16 @@ impl Work {
     }
 
     pub(crate) async fn another_issue(&self) -> IssueNumber {
-        self.issue_of("poggle").await
+        self.create_issue("poggle", Some(self.goal)).await
     }
 
     pub(crate) async fn issue_of(&self, product: &str) -> IssueNumber {
-        let body = json!({"product": product, "title": "Fold constants"});
+        self.create_issue(product, None).await
+    }
+
+    async fn create_issue(&self, product: &str, goal: Option<GoalNumber>) -> IssueNumber {
+        let goal = goal.map(GoalNumber::get);
+        let body = json!({"product": product, "title": "Fold constants", "goal": goal});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
     }
@@ -257,6 +271,11 @@ impl Work {
         }
     }
 
+    /// Lets the owner approve the goal, before anything starts.
+    pub(crate) async fn approve_goal(&mut self) {
+        self.run_until(|step| matches!(step, Step::Ask(_))).await;
+    }
+
     /// Loses the plan so often that core asks its owner for help.
     pub(crate) async fn until_help_is_asked(&mut self) {
         for _ in 0..3_u8 {
@@ -331,16 +350,6 @@ impl Work {
         sqlx::query_scalar(sql).fetch_one(&self.pool).await.unwrap()
     }
 
-    pub(crate) fn planned(&self) -> RunResult {
-        RunResult::Planned {
-            goal: Some(self.goal.get()),
-            covers: covers(),
-            repos: vec![RepoName(REPO.to_owned())],
-            map_change: Vec::new(),
-            blocked_by: Vec::new(),
-        }
-    }
-
     async fn finish_outside(&mut self) {
         let running: BTreeSet<RunId> = self
             .seen
@@ -377,7 +386,7 @@ impl Work {
     pub(crate) fn result(&mut self, job: &Job) -> RunResult {
         let name = || "folds".to_owned();
         match job {
-            Job::Plan => self.planned(),
+            Job::Plan => planned(),
             Job::WriteChecks { .. } => RunResult::ChecksWritten {
                 commit: WireCommit(commit(self.new_commit()).as_str().to_owned()),
                 checks: vec![WrittenCheck {

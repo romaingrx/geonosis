@@ -9,7 +9,7 @@ use crate::{
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeDetails {
-    /// None before it is planned, and for work that restores a promise.
+    /// None for work that restores a promise.
     #[schema(required)]
     pub goal: Option<Goal>,
     /// What the issue has to make true.

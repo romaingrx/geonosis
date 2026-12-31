@@ -76,6 +76,7 @@ pub(super) struct Row {
     pub(super) attempt: Option<i32>,
     pub(super) job: JobColumn,
     pub(super) input: Value,
+    pub(super) main_commits: Value,
     pub(super) place: PlaceColumn,
     pub(super) person_id: KeyColumn,
     pub(super) status: StatusColumn,
@@ -283,6 +284,7 @@ impl Row {
                 )?),
             },
             expires_at: moment(self.expires_at)?,
+            main: commits(&read(&self.main_commits)?)?,
             id: self.id.into(),
         })
     }
@@ -404,6 +406,10 @@ fn hashes(commits: &Commits) -> Hashes {
         .iter()
         .map(|(repo, commit)| (repo.as_str().to_owned(), commit.as_str().to_owned()))
         .collect()
+}
+
+pub(super) fn main_column(main: &Commits) -> sqlx::Result<Value> {
+    json(hashes(main))
 }
 
 fn commits(hashes: &Hashes) -> Read<Commits> {

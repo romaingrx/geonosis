@@ -130,6 +130,7 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
 #[sqlx::test]
 async fn nothing_counts_as_lost_while_the_pods_do_not_answer(pool: PgPool) {
     let mut work = Work::new(pool).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::None);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     outside.world().trouble = Trouble::PodsAreDown;
@@ -239,6 +240,7 @@ async fn core_goes_on_when_it_loses_its_lock(pool: PgPool) {
 async fn an_issue_that_cannot_start_does_not_hold_up_another_one(pool: PgPool) {
     const ONE_CLOSED: &str = "select count(*) from issue where state = 'closed'";
     let mut work = Work::new(pool).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::None);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     let run = {
@@ -303,7 +305,8 @@ async fn core_rests_when_it_waits_for_others(pool: PgPool) {
 
 #[sqlx::test]
 async fn the_pod_of_a_dropped_issue_goes_away_at_last(pool: PgPool) {
-    let work = Work::new(pool.clone()).await;
+    let mut work = Work::new(pool.clone()).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::RemoveFails);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     let issues: Issues = service(&pool, Caller::Web(work.ada));

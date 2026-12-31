@@ -30,7 +30,7 @@ use tokio::task;
 
 use crate::{
     client::{enroll, get, get_as, key, lose_access, member},
-    work::{REPO, Work, criterion, goal_text, reason, service},
+    work::{REPO, Work, criterion, goal_text, planned, reason, service},
 };
 
 fn path(work: &Work) -> String {
@@ -219,7 +219,7 @@ async fn a_new_plan_shows_the_one_before(pool: PgPool) {
         .await
         .unwrap();
     let second = work.until_running(|job| *job == Job::Plan).await;
-    let mut result = serde_json::to_value(work.planned()).unwrap();
+    let mut result = serde_json::to_value(planned()).unwrap();
     result["covers"][0]["revision"] = json!(2);
     let result = serde_json::from_value(result).unwrap();
     work.hand_in(Caller::Run(second), second, result)
@@ -234,7 +234,6 @@ async fn a_new_plan_shows_the_one_before(pool: PgPool) {
     let events = history(&work).await;
     let plan = |revision: u32| {
         json!({
-            "goal": work.goal.get(),
             "covers": [{"kind": "criterion", "id": "folds", "revision": revision}],
             "repos": [REPO],
             "map_change": [],

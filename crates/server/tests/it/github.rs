@@ -73,6 +73,7 @@ const fn run(id: RunId, job: Job) -> Run {
         place: Place::Core,
         status: Status::Asked,
         expires_at: LATE,
+        main: Commits::new(),
     }
 }
 
