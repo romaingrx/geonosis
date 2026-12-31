@@ -14,6 +14,10 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
+msgstr "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
+
 #. placeholder {0}: state.length
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
@@ -439,6 +443,10 @@ msgstr "Create"
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Create new view…"
 msgstr "Create new view…"
+
+#: ../../apps/web/src/features/goals/goal-words.tsx
+msgid "Criteria of the goal"
+msgstr "Criteria of the goal"
 
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Criterion {position}"
@@ -911,7 +919,7 @@ msgstr "Next row"
 msgid "Next week"
 msgstr "Next week"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx
@@ -1174,6 +1182,10 @@ msgstr "Proven"
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
 
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Reason"
+msgstr "Reason"
+
 #: ../ui/src/components/record-stepper/record-stepper.tsx
 msgid "Record {position} of {total}"
 msgstr "Record {position} of {total}"
@@ -1289,6 +1301,14 @@ msgstr "Saved views"
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Saving…"
 msgstr "Saving…"
+
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Say no"
+msgstr "Say no"
+
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Say no to this goal?"
+msgstr "Say no to this goal?"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
@@ -1483,9 +1503,9 @@ msgstr "This field is required."
 msgid "This is the plan. No code is proven yet."
 msgstr "This is the plan. No code is proven yet."
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
-msgid "This page cannot send an answer yet."
-msgstr "This page cannot send an answer yet."
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "This issue then stops. A new goal needs a new issue."
+msgstr "This issue then stops. A new goal needs a new issue."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1577,10 +1597,9 @@ msgstr "Views"
 msgid "Waits for"
 msgstr "Waits for"
 
-#. placeholder {0}: state.asked
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
-msgid "Waits for {0}"
-msgstr "Waits for {0}"
+#: ../../apps/web/src/features/issues/change/open-decision.tsx
+msgid "Waits for {asked}"
+msgstr "Waits for {asked}"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
@@ -1598,7 +1617,6 @@ msgstr "What it said"
 msgid "What moved on the map"
 msgstr "What moved on the map"
 
-#: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "What must be true"
@@ -1629,7 +1647,7 @@ msgstr "Write checks"
 msgid "Wrong check"
 msgstr "Wrong check"
 
-#: ../../apps/web/src/features/issues/change/decision-list.tsx
+#: ../../apps/web/src/features/issues/change/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx

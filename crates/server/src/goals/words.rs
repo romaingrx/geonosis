@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use api::goals::{Criterion, GoalText};
-use kernel::characters::{is_blank, is_hidden};
+use kernel::characters::{is_blank, is_hidden_in_prose};
 use thiserror::Error;
 
 /// The words of a goal that is whole.
@@ -44,7 +44,7 @@ impl Words {
         if [&text.outcome, &text.why, &text.interface]
             .into_iter()
             .chain(criteria)
-            .any(|words| words.contains(is_unseen))
+            .any(|words| words.contains(is_hidden_in_prose))
         {
             return Err(InvalidWords::HiddenCharacter);
         }
@@ -62,9 +62,4 @@ impl Words {
     pub(super) fn into_text(self) -> GoalText {
         self.0
     }
-}
-
-/// Unlike a title, these words can have several lines.
-const fn is_unseen(character: char) -> bool {
-    is_hidden(character) && !matches!(character, '\n' | '\t')
 }

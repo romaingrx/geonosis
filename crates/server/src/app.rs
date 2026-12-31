@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    gateway, goals, http, issues,
+    decisions, gateway, goals, http, issues,
     products::Products,
     runs, saved_maps,
     state::{People, Pods},
@@ -24,6 +24,7 @@ struct Contract;
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
+        (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
@@ -40,7 +41,9 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
 
 /// The API for the web page and for `geo` on a person's own machine.
 pub fn people_app(pool: PgPool, person: PersonId) -> Router {
-    nest(subjects()).with_state(People { pool, person })
+    nest(subjects())
+        .with_state(People { pool, person })
+        .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 
 /// The API for the pods of runs. What is made for people does not exist here, so a

@@ -210,7 +210,7 @@ async fn a_signal_to_stop_lets_an_open_request_end_first(pool: PgPool) {
         let (mut child, people, pods) = start(&pool).await;
         let blocked = run_lock(&pool, "lock table issue").await;
         let mut stream = TcpStream::connect(people).await.unwrap();
-        let request = "GET /api/issues HTTP/1.1\r\nhost: geonosis\r\n\r\n";
+        let request = "GET /api/issues HTTP/1.1\r\nhost: localhost\r\n\r\n";
         stream.write_all(request.as_bytes()).await.unwrap();
         until_a_query_waits(&pool).await;
 

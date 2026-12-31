@@ -1,83 +1,75 @@
-import type { Answerer, Decision } from "@geonosis/logic/issues";
-import { StatusDot, StatusGlyph } from "@geonosis/ui/components/status";
-import { Text } from "@geonosis/ui/components/text";
-import { Time } from "@geonosis/ui/components/timezone";
+import type { Client } from "@geonosis/api/client";
+import { answerDecisionMutation, type Decision } from "@geonosis/logic/issues";
 import { Section } from "@geonosis/ui/patterns/section";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { FactList, FactRow } from "../../../components/fact-list";
+import { useLingui } from "@lingui/react/macro";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { FactList } from "../../../components/fact-list";
+import { AnsweredDecision } from "./answered-decision";
+import { OpenDecision } from "./open-decision";
+import { UnsentDraft } from "./unsent-draft";
+import { useDrafts } from "./use-drafts";
+
+interface DecisionListProps {
+	client: Client;
+	/** The number of the issue that the decisions are about. */
+	issue: number;
+	decisions: ReadonlyArray<Decision>;
+}
 
 /** What people were asked. A question that still waits comes first. */
-export function DecisionList({
-	decisions,
-}: {
-	decisions: ReadonlyArray<Decision>;
-}) {
+export function DecisionList({ client, issue, decisions }: DecisionListProps) {
 	const { t } = useLingui();
+	const { drafts, write, discard } = useDrafts();
+	const { mutate, variables, error, isPending, isSuccess } = useMutation(
+		answerDecisionMutation(client, useQueryClient(), issue),
+	);
+	const isLast = (id: string) => variables?.decision === id;
 	const title = t`Decisions`;
-	if (decisions.length === 0) return <Section title={title} empty />;
-	const open = decisions.filter(({ state }) => state.kind === "open");
-	const answered = decisions.filter(({ state }) => state.kind === "answered");
+	const open = decisions.flatMap((decision) =>
+		decision.state.kind === "open"
+			? [{ decision, asked: decision.state.asked }]
+			: [],
+	);
+	const answered = decisions.flatMap(({ id, question, state }) =>
+		state.kind === "answered" ? [{ id, question, answer: state.answer }] : [],
+	);
+	const isOpen = (id: string) =>
+		open.some(({ decision }) => decision.id === id);
+	const unsent = drafts.filter(
+		({ id }) => !isOpen(id) && !(isPending && isLast(id)),
+	);
+	if (decisions.length === 0 && unsent.length === 0) {
+		return <Section title={title} empty />;
+	}
 	return (
 		<Section title={title}>
 			<FactList label={title}>
-				{[...open, ...answered.toReversed()].map((decision) => (
-					<DecisionRow key={decision.id} decision={decision} />
+				{open.map(({ decision, asked }, index) => (
+					<OpenDecision
+						key={decision.id}
+						decision={decision}
+						asked={asked}
+						isMain={index === 0}
+						isPending={isPending || (isSuccess && isLast(decision.id))}
+						error={isLast(decision.id) ? error : null}
+						onWrite={(reason) => write(decision, reason)}
+						onAnswer={(answer) =>
+							mutate(
+								{ decision: decision.id, answer },
+								{ onSuccess: () => discard(decision.id) },
+							)
+						}
+					/>
+				))}
+				{answered.toReversed().map(({ id, question, answer }) => (
+					<AnsweredDecision key={id} question={question} answer={answer} />
 				))}
 			</FactList>
-			{open.length > 0 ? (
-				<Text as="p" size="caption" tone="muted">
-					<Trans>This page cannot send an answer yet.</Trans>
-				</Text>
-			) : null}
+			<output className="flex flex-col gap-3 empty:hidden">
+				{unsent.map((draft) => (
+					<UnsentDraft key={draft.id} draft={draft} />
+				))}
+			</output>
 		</Section>
 	);
-}
-
-function DecisionRow({
-	decision: { question, state },
-}: {
-	decision: Decision;
-}) {
-	const { t } = useLingui();
-	if (state.kind === "open") {
-		return (
-			<FactRow
-				mark={<StatusDot tone="accent" decorative />}
-				meta={<Trans>Waits for {state.asked}</Trans>}
-			>
-				<strong>{question}</strong>
-			</FactRow>
-		);
-	}
-	const { option, reason, by, at } = state.answer;
-	const options: Record<string, string> = { yes: t`Yes`, no: t`No` };
-	return (
-		<FactRow
-			mark={
-				<StatusGlyph
-					stage={option === "no" ? "cancelled" : "done"}
-					decorative
-				/>
-			}
-			detail={`${options[option] ?? option}: ${reason}`}
-			meta={
-				<>
-					{answererName(by)}, <Time date={at} format="compact" />
-				</>
-			}
-		>
-			{question}
-		</FactRow>
-	);
-}
-
-function answererName(by: Answerer): string {
-	switch (by.kind) {
-		case "person":
-		case "geo":
-			return by.login;
-		case "run":
-		case "core":
-			return "Geonosis";
-	}
 }

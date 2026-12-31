@@ -1,5 +1,6 @@
 //! Requests to the API, as the web page sends them. Each answer must match the contract.
 
+use api::errors::{ErrorBody, ErrorCode};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -54,11 +55,15 @@ pub(crate) async fn send<T: DeserializeOwned>(
     request: Request<Body>,
 ) -> (StatusCode, T) {
     let method = request.method().clone();
-    let path = request.uri().to_string();
+    let path = request.uri().path().to_owned();
     let Ok(response) = app.oneshot(request).await;
     let status = response.status();
     let bytes = to_bytes(response.into_body(), 65_536).await.unwrap();
-    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    let body: Value = if bytes.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&bytes).unwrap()
+    };
     contract::assert_matches(&method, &path, status, &body);
     (status, serde_json::from_value(body).unwrap())
 }
@@ -74,6 +79,17 @@ pub(crate) async fn get_as<T: DeserializeOwned>(
 ) -> (StatusCode, T) {
     let app = server::people_app(pool.clone(), person);
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
+}
+
+/// Sends an answer, and gives the error when it was refused.
+pub(crate) async fn answer(
+    pool: &PgPool,
+    decision: Uuid,
+    body: &Value,
+) -> (StatusCode, Option<ErrorCode>) {
+    let path = format!("/api/decisions/{decision}/answer");
+    let (status, error): (_, Option<ErrorBody>) = post(pool, &path, body).await;
+    (status, error.map(|error| error.code))
 }
 
 pub(crate) async fn post<T: DeserializeOwned>(

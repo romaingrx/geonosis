@@ -10,7 +10,7 @@ const PROSE = textVariants({ leading: "prose" });
 
 export function GoalWords({ text }: Pick<Goal, "text">) {
 	const { t } = useLingui();
-	const criteria = t`What must be true`;
+	const criteria = t`Criteria of the goal`;
 	return (
 		<>
 			<Section title={t`Why`}>
