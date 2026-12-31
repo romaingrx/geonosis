@@ -7,17 +7,15 @@ use kernel::{
     ids::{AppId, RunId},
     runs::Job,
 };
-use server::tokens::Audience;
+use server::products::Products;
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
 use crate::{
     client::{ada, key, send},
-    tokens::{Known, pods_app_with},
+    tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::Work,
 };
-
-const TOKEN: &str = "of-the-gateway";
 
 fn question(token: &str) -> Request<Body> {
     Request::post("/api/gateway/run")
@@ -27,29 +25,21 @@ fn question(token: &str) -> Request<Body> {
 }
 
 fn known(run: Uuid) -> Known {
-    let run = RunId::new(run.as_u128());
-    Known {
-        runs: [
-            (TOKEN, (run, Audience::Gateway)),
-            ("of-core", (run, Audience::Core)),
-        ]
-        .into(),
-        is_down: false,
-    }
+    Known::of(RunId::new(run.as_u128()))
 }
 
 /// The run, the provider and the model that core tells the gateway.
 async fn allowed(pool: &PgPool, run: Uuid) -> [String; 3] {
-    let app = pods_app_with(pool.clone(), known(run));
-    let Ok(response) = app.oneshot(question(TOKEN)).await;
+    let app = pods_app_with(pool.clone(), known(run), Products::default());
+    let Ok(response) = app.oneshot(question(OF_THE_GATEWAY)).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     ["geonosis-run", "geonosis-provider", "geonosis-model"]
         .map(|name| response.headers()[name].to_str().unwrap().to_owned())
 }
 
 async fn assert_refused(pool: &PgPool, run: Uuid) {
-    let app = pods_app_with(pool.clone(), known(run));
-    let (status, error): (_, ErrorBody) = send(app, question(TOKEN)).await;
+    let app = pods_app_with(pool.clone(), known(run), Products::default());
+    let (status, error): (_, ErrorBody) = send(app, question(OF_THE_GATEWAY)).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(error.code, ErrorCode::NotAllowed);
 }
@@ -64,9 +54,9 @@ async fn insert(pool: &PgPool, status: &str, minutes: i32) -> Uuid {
     sqlx::query_scalar(
         "insert into run
             (product, job, place, app_id, person_id, core_version, status, started_at, expires_at,
-             provider, model_asked)
+             harness, provider, model_asked)
         values ('poggle', 'live_check', 'pod', $3, $4, '1', $1::run_status, now(),
-            now() + make_interval(mins => $2), 'anthropic', 'claude-asked')
+            now() + make_interval(mins => $2), 'claude-code', 'anthropic', 'claude-asked')
         returning id",
     )
     .bind(status)
@@ -138,12 +128,12 @@ async fn only_a_token_for_the_gateway_says_who_asks(pool: PgPool) {
     let run = insert(&pool, "started", 5).await;
     let nobody = Request::post("/api/gateway/run").body(Body::empty());
     for request in [
-        question("of-core"),
+        question(OF_CORE),
         question("of-nobody"),
         question(""),
         nobody.unwrap(),
     ] {
-        let app = pods_app_with(pool.clone(), known(run));
+        let app = pods_app_with(pool.clone(), known(run), Products::default());
         let (status, error): (_, ErrorBody) = send(app, request).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         assert_eq!(error.code, ErrorCode::UnknownToken);
@@ -157,7 +147,8 @@ async fn a_cluster_that_is_down_does_not_make_a_token_wrong(pool: PgPool) {
         is_down: true,
         ..known(run)
     };
-    let (status, error): (_, ErrorBody) = send(pods_app_with(pool, known), question(TOKEN)).await;
+    let app = pods_app_with(pool, known, Products::default());
+    let (status, error): (_, ErrorBody) = send(app, question(OF_THE_GATEWAY)).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(error.code, ErrorCode::Internal);
 }
@@ -166,7 +157,7 @@ async fn a_cluster_that_is_down_does_not_make_a_token_wrong(pool: PgPool) {
 async fn it_does_not_exist_for_people(pool: PgPool) {
     let person = ada(&pool).await;
     let app = server::people_app(pool, person);
-    let (status, error): (_, ErrorBody) = send(app, question(TOKEN)).await;
+    let (status, error): (_, ErrorBody) = send(app, question(OF_THE_GATEWAY)).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(error.code, ErrorCode::UnknownPath);
 }

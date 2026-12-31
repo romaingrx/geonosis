@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select reason as \"reason!\" from decision\n        where issue_id = $1 and subject = 'merge' and version = $2 and answer <> 'yes'\n        order by answered_at desc, id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reason!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "238534034bb53abb96349fa0924fd0d2fa6c7c02837f4f7caf3f9f45f5b96d5a"
+}

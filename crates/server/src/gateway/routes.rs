@@ -12,7 +12,6 @@ use super::store;
 use crate::{
     http::{Bearer, Failure, UsualErrors},
     keys::Key as _,
-    reconciler::OutsideError,
     state::Pods,
     tokens::Audience,
 };
@@ -33,12 +32,8 @@ pub(crate) fn routes() -> Router<Pods> {
 
 #[derive(Debug, Error)]
 enum Refused {
-    #[error("this token belongs to no pod of a run")]
-    UnknownToken,
     #[error("this run cannot call a model now")]
     NotAtWork,
-    #[error(transparent)]
-    Outside(#[from] OutsideError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
     #[error("a header cannot hold the name of this model or provider")]
@@ -66,12 +61,7 @@ async fn allow_model_call(
     State(pods): State<Pods>,
     Bearer(token): Bearer,
 ) -> Result<(StatusCode, [(HeaderName, HeaderValue); 3]), Failure> {
-    let run = pods
-        .tokens
-        .run(&token, Audience::Gateway)
-        .await
-        .map_err(Refused::from)?
-        .ok_or(Refused::UnknownToken)?;
+    let run = pods.run(&token, Audience::Gateway).await?;
     let model = store::model(&pods.pool, run)
         .await
         .map_err(Refused::from)?
@@ -88,9 +78,8 @@ async fn allow_model_call(
 impl From<Refused> for Failure {
     fn from(error: Refused) -> Self {
         let code = match error {
-            Refused::UnknownToken => ErrorCode::UnknownToken,
             Refused::NotAtWork => ErrorCode::NotAllowed,
-            Refused::Outside(_) | Refused::Database(_) | Refused::Name(_) => ErrorCode::Internal,
+            Refused::Database(_) | Refused::Name(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }

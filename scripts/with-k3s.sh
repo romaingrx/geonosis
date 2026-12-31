@@ -27,12 +27,14 @@ build() {
 }
 build --tag "$name"
 build --tag "$product" --target product
-docker run --detach --name "$name" --privileged --tmpfs /run --publish 127.0.0.1::6443 "$name" server >/dev/null
-docker exec "$name" nft --file /etc/pods.nft
+docker run --detach --name "$name" --privileged --tmpfs /run --publish 127.0.0.1::6443 --entrypoint sh "$name" \
+  -c 'nft --file /etc/pods.nft && exec k3s server' >/dev/null
 
+# k3s cannot set up its cgroups while a `docker exec` runs, so the log has to say first that it did.
 # The binding is the last object of runs.yaml, and no pod starts without the account.
 is_ready() {
-  docker exec "$name" kubectl get --namespace runs rolebinding/core serviceaccount/run \
+  docker logs "$name" 2>&1 | grep --fixed-strings 'k3s is up and running' \
+    && docker exec "$name" kubectl get --namespace runs rolebinding/core serviceaccount/run \
     && docker exec "$name" kubectl wait --for=condition=Ready node --all --timeout=1s
 }
 for _ in {1..120}; do

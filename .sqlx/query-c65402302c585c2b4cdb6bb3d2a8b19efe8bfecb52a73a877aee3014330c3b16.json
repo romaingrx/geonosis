@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select product as \"product: ProductColumn\" from run where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "product"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c65402302c585c2b4cdb6bb3d2a8b19efe8bfecb52a73a877aee3014330c3b16"
+}
