@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{future::pending, sync::Arc};
 
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
@@ -60,7 +60,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
         .local_addr()
         .unwrap();
     let person = ada(&pool).await;
-    let serving = tokio::spawn(server::serve(listeners, pool, person));
+    let serving = tokio::spawn(server::serve(listeners, pool, person, pending()));
     for (address, status) in [(people, "HTTP/1.1 200"), (pods, "HTTP/1.1 404")] {
         let mut stream = TcpStream::connect(address).await.unwrap();
         let request = "GET /api/issues HTTP/1.1\r\nhost: geonosis\r\nconnection: close\r\n\r\n";

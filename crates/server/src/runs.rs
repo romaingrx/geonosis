@@ -24,7 +24,7 @@ pub(crate) use self::{
     details::{About, details},
     routes::{Contract, routes},
     service::{ask, end, renew, start},
-    store::{NewRun, found_map, landing_beside, lock, of_issue, plans_of_issue},
+    store::{NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue},
 };
 pub use self::{
     hand_in::{HandInError, Runs},

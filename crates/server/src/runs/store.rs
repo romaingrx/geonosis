@@ -24,7 +24,7 @@ use crate::{
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::date_time,
-    products::Agent,
+    products::{Agent, Products},
 };
 
 const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -297,6 +297,24 @@ pub(super) async fn is_written(
         ) as "exists!""#,
         run.uuid(),
         commit.as_str(),
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// Only of these products, because nobody ends the runs of another one.
+pub(crate) async fn open_in_pods(
+    db: impl PgExecutor<'_>,
+    products: &Products,
+) -> sqlx::Result<i64> {
+    let names: Vec<_> = products
+        .iter()
+        .map(|product| product.name.as_str().to_owned())
+        .collect();
+    sqlx::query_scalar!(
+        r#"select count(*) as "count!" from run join issue on issue.id = run.issue_id
+        where run.place = 'pod' and run.status <> 'ended' and issue.product = any($1)"#,
+        &names,
     )
     .fetch_one(db)
     .await
