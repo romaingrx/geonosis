@@ -34,7 +34,7 @@ Build the change below in the repo in this folder, and follow the instructions o
 
 - Commit everything on the current branch. What is not committed is lost.
 - Nobody can answer a question. Decide yourself, and say what you decided.
-- Checks that you do not see test the change afterwards. They know only the goal below.
+- Checks that you do not see test the change afterwards. They know only what is written below.
 - End with a short message that says what you did.
 ";
 
@@ -99,6 +99,12 @@ impl Brief {
     }
 }
 
+/// Splits also where only some readers see a new line, which [`str::lines`] does not.
+fn lines(text: &str) -> impl Iterator<Item = &str> {
+    const BREAKS: [char; 6] = ['\r', '\u{B}', '\u{C}', '\u{85}', '\u{2028}', '\u{2029}'];
+    text.lines().flat_map(|line| line.split(BREAKS))
+}
+
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (what, words) = match self {
@@ -118,7 +124,7 @@ impl fmt::Display for Reason {
         };
         f.write_str(what)?;
         // Quoted, so that a heading in these words is no heading of the prompt.
-        for (index, line) in words.into_iter().flat_map(str::lines).enumerate() {
+        for (index, line) in words.into_iter().flat_map(lines).enumerate() {
             let start = if index == 0 { "\n\n" } else { "\n" };
             write!(f, "{start}{}", format!("> {line}").trim_end())?;
         }

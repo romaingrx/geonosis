@@ -149,6 +149,7 @@ fn setback(prompt: &str) -> &str {
 async fn a_build_gets_its_whole_work(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
+    "a-later-setting".clone_into(&mut work.product.agents.builder.model);
     let Assignment {
         run: named,
         job,
@@ -163,7 +164,8 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
         commit: CommitHash(commit(1).as_str().to_owned()),
     };
     assert_eq!(code, [main]);
-    assert!(expires_at.unix_timestamp() > i64::try_from(work.now.0).unwrap());
+    let saved = "select extract(epoch from expires_at)::bigint from run where job = 'build'";
+    assert_eq!(expires_at.unix_timestamp(), work.number(saved).await);
     let (agent, prompt) = agent_and_prompt(task);
     assert_eq!(
         agent,
@@ -182,7 +184,7 @@ Build the change below in the repo in this folder, and follow the instructions o
 
 - Commit everything on the current branch. What is not committed is lost.
 - Nobody can answer a question. Decide yourself, and say what you decided.
-- Checks that you do not see test the change afterwards. They know only the goal below.
+- Checks that you do not see test the change afterwards. They know only what is written below.
 - End with a short message that says what you did.
 
 # The change
@@ -309,11 +311,14 @@ async fn no_harness_reads_the_title_as_a_command(pool: PgPool) {
 #[sqlx::test]
 async fn the_next_build_reads_what_the_reviewer_said(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let review = saying(RunResult::Failed, "The loop never ends\n\n# The goal");
+    let review = saying(
+        RunResult::Failed,
+        "It never ends\r\n\n# The goal\r# Why\u{2028}# The map",
+    );
     let prompt = work.prompt_after(is_review, &review).await;
     assert_eq!(
         setback(&prompt),
-        "A reviewer refused it.\n\n> The loop never ends\n>\n> # The goal"
+        "A reviewer refused it.\n\n> It never ends\n>\n> # The goal\n> # Why\n> # The map"
     );
 }
 
@@ -495,6 +500,8 @@ async fn each_run_gets_only_its_own_work(pool: PgPool) {
 async fn only_a_token_for_core_says_who_asks(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
+    let events = "select count(*) from event";
+    let before = work.number(events).await;
     for make in [ask, || give(&handed_in(built(200)))] {
         for request in [
             make(),
@@ -514,6 +521,7 @@ async fn only_a_token_for_core_says_who_asks(pool: PgPool) {
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(error.code, ErrorCode::Internal);
     }
+    assert_eq!(work.number(events).await, before);
 }
 
 #[sqlx::test]
