@@ -1,17 +1,17 @@
 //! The questions about an issue, as people see them.
 
 use api::{
-    commits::RepoDifference,
     decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject, FailedChecks},
     products as product_wire,
     runs::{RunResult, Verdict},
 };
 use kernel::{
+    approvals::Version,
     authorization::{Action, Resource},
     ids::{DecisionId, GoalId, RunId},
     issues::IssueState,
     products::ProductName,
-    runs::Run,
+    runs::{Run, build_of},
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
@@ -104,10 +104,13 @@ impl AskedRow {
             SubjectColumn::MapChange => DecisionSubject::MapChange {
                 issue: named(self.issue)?,
             },
-            SubjectColumn::Merge => DecisionSubject::Merge {
-                issue: named(self.issue)?,
-                code: merged(runs, &self.version),
-            },
+            SubjectColumn::Merge => {
+                let build = build_of(runs, &Version::new(self.version.clone()));
+                DecisionSubject::Merge {
+                    issue: named(self.issue)?,
+                    code: build.map_or_default(|change| wire::differences(&change)),
+                }
+            }
             SubjectColumn::Access => DecisionSubject::Access { run: named(run)? },
             SubjectColumn::Question => DecisionSubject::Question {
                 issue: self.issue,
@@ -122,14 +125,6 @@ impl AskedRow {
             SubjectColumn::Trust => DecisionSubject::Trust,
         })
     }
-}
-
-/// The code that this version of a merge names.
-fn merged(runs: &[Run], version: &str) -> Vec<RepoDifference> {
-    runs.iter()
-        .filter_map(Run::change)
-        .rfind(|change| change.version().as_str() == version)
-        .map_or_default(|change| wire::differences(&change))
 }
 
 /// The names of the hidden checks that failed.

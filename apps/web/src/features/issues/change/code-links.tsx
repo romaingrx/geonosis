@@ -8,7 +8,7 @@ import { Trans } from "@lingui/react/macro";
 export function CodeLinks({ subject }: { subject: DecisionSubject }) {
 	if (subject.kind !== "merge" || subject.code.length === 0) return null;
 	return (
-		<div className="flex flex-col items-start gap-2">
+		<div className="flex flex-col items-start gap-2 pointer-coarse:gap-6">
 			{subject.code.map((difference) => (
 				<a
 					key={difference.repo}

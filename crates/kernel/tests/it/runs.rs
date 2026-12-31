@@ -2,8 +2,11 @@ use kernel::{
     actors::Caller,
     ids::RunId,
     issues::IssueState,
-    repos::Commits,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Pod, Role, Run, Status},
+    repos::{Change, Commits},
+    runs::{
+        Cause, Intent, Job, Moment, NotAccepted, Outcome, Output, Place, Pod, Role, Run, Status,
+        build_of,
+    },
 };
 
 use crate::factory::{ADA, BOB, commit, repo};
@@ -24,6 +27,31 @@ fn build(status: Status) -> Run {
 
 fn built(name: &str) -> Outcome {
     Outcome::Passed(Output::Built(Commits::from([(repo(name), commit(2))])))
+}
+
+/// The first repo has landed, and the second one keeps its commit.
+#[test]
+fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
+    let change = Change {
+        base: [(repo("api"), commit(1)), (repo("web"), commit(2))].into(),
+        head: [(repo("api"), commit(3)), (repo("web"), commit(2))].into(),
+    };
+    let run = |job| Run {
+        job,
+        ..build(Status::Ended(Outcome::Passed(Output::Built(
+            change.head.clone(),
+        ))))
+    };
+    let runs = [
+        run(Job::Build {
+            base: change.base.clone(),
+        }),
+        run(Job::Combine {
+            intent: Intent::Change,
+            base: change.head.clone(),
+        }),
+    ];
+    assert_eq!(build_of(&runs, &change.version()), Some(change));
 }
 
 #[test]

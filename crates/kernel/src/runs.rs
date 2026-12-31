@@ -138,8 +138,7 @@ impl Run {
     }
 
     /// The commits that it built or combined.
-    #[must_use]
-    pub fn change(&self) -> Option<Change> {
+    pub(crate) fn change(&self) -> Option<Change> {
         let Output::Built(head) = self.output()? else {
             return None;
         };
@@ -209,8 +208,23 @@ pub(crate) fn of_attempt(runs: &[Run], attempt: u32) -> impl DoubleEndedIterator
 
 /// The commits of the newest build, if it passed, before they are combined with main.
 pub(crate) fn built(runs: &[Run], attempt: u32) -> Option<Change> {
-    let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
-    of_attempt(runs, attempt).rfind(is_build)?.change()
+    of_attempt(runs, attempt)
+        .rfind(|run| is_build(run))?
+        .change()
+}
+
+/// The build that a question about a merge names. A combination can have the same version,
+/// on another base.
+#[must_use]
+pub fn build_of(runs: &[Run], version: &Version) -> Option<Change> {
+    runs.iter()
+        .filter(|run| is_build(run))
+        .filter_map(Run::change)
+        .rfind(|change| change.version() == *version)
+}
+
+const fn is_build(run: &Run) -> bool {
+    matches!(run.job, Job::Build { .. })
 }
 
 /// The merge that put the first part of the change on main.
