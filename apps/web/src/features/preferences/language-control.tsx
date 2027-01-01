@@ -21,7 +21,7 @@ export function LanguageControl() {
 	const { t } = useLingui();
 	const locale = usePreferences((state) => state.locale);
 	const setLocale = usePreferences((state) => state.setLocale);
-	const { mutate, isError } = useMutation({
+	const { mutate, isError, isPending, variables } = useMutation({
 		mutationFn: async (next: Locale | null) => {
 			await activateLocale(resolveInitialLocale(next));
 			setLocale(next);
@@ -36,7 +36,7 @@ export function LanguageControl() {
 			<SegmentedControl
 				aria-label={t`Language`}
 				size="md"
-				value={locale ?? AUTO}
+				value={(isPending ? variables : locale) ?? AUTO}
 				options={[{ value: AUTO, label: t`Auto` }, ...LANGUAGES]}
 				onChange={(next) => mutate(next === AUTO ? null : next)}
 			/>
