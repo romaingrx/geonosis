@@ -31,17 +31,10 @@ export function FileHeader({ file, source }: FileHeaderProps) {
 			{change.kind === "renamed" ? <OldName path={change.from} /> : null}
 			<span className="flex-1" />
 			{patch === null ? (
-				<span
-					className={cn(
-						textVariants({ size: "caption", tone: "muted" }),
-						"shrink-0",
-					)}
-				>
-					{added + removed > 0 ? t`Too large to show` : t`No lines to show`}{" "}
-					{source}
-				</span>
-			) : null}
-			<LineCounts files={[file]} />
+				<MissingNote isLarge={added + removed > 0} source={source} />
+			) : (
+				<LineCounts files={[file]} />
+			)}
 		</div>
 	);
 }
@@ -56,6 +49,24 @@ function OldName({ path }: Pick<DiffFile, "path">) {
 			)}
 		>
 			{t`was ${old}`}
+		</span>
+	);
+}
+
+/** A phone has no room for the link, which the page then shows elsewhere. */
+function MissingNote({
+	isLarge,
+	source,
+}: Pick<FileHeaderProps, "source"> & { isLarge: boolean }) {
+	return (
+		<span
+			className={cn(
+				textVariants({ size: "caption", tone: "muted" }),
+				"shrink-0",
+			)}
+		>
+			{isLarge ? t`Too large to show` : t`No lines to show`}{" "}
+			<span className="max-md:hidden">{source}</span>
 		</span>
 	);
 }

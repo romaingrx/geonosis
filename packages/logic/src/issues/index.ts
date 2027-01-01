@@ -33,7 +33,7 @@ export type {
 	Topic,
 } from "@geonosis/api/types";
 export { answererName } from "./answerer-name";
-export { codeOf, gitHubUrl, isSameCode, openMerge } from "./merge-code";
+export { codeOf, gitHubUrl, staleCode } from "./merge-code";
 export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,

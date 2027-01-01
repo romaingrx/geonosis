@@ -88,11 +88,13 @@ describe("DiffBrowser", () => {
 		const { container } = show();
 		await screen.findByText(/^No lines to show/);
 		expect(drawn(container)[0]?.textContent).toContain("const day = 2;");
-		expect(headersOf(container)).toEqual([
-			"src/date.ts+1−1",
-			"src/<odd> name.tswas src/old.ts+1",
-			"logo.pngNo lines to show All of it",
-		]);
+		await waitFor(() =>
+			expect(headersOf(container)).toEqual([
+				"src/date.ts+1−1",
+				"src/<odd> name.tswas src/old.ts+1",
+				"logo.pngNo lines to show All of it",
+			]),
+		);
 	});
 
 	it("says that a file or a change is too large", async () => {
@@ -102,9 +104,11 @@ describe("DiffBrowser", () => {
 			false,
 		);
 		await screen.findByText(/^Too large to show/);
-		expect(headersOf(container)).toEqual([
-			"src/date.tsToo large to show All of it+9,000−1",
-		]);
+		await waitFor(() =>
+			expect(headersOf(container)).toEqual([
+				"src/date.tsToo large to show All of it",
+			]),
+		);
 		expect(screen.getByRole("status")).toHaveTextContent(
 			"Some files are missing. All of it",
 		);
@@ -115,7 +119,7 @@ describe("DiffBrowser", () => {
 		Element.prototype.scrollTo = scrollTo;
 		show();
 		await screen.findByText(/^No lines to show/);
-		const button = screen.getByRole("button", { name: /^logo\.png/ });
+		const button = screen.getByRole("button", { name: /^New ?logo\.png/ });
 		await userEvent.click(button);
 		expect(button).toHaveAttribute("aria-current", "true");
 		await waitFor(() => expect(scrollTo).toHaveBeenCalled());
@@ -149,11 +153,13 @@ describe("DiffBrowser", () => {
 			{ ...TEXT, path: "a/e.ts" },
 		]);
 		await waitFor(() => expect(drawn(container)).toHaveLength(3));
-		expect(headersOf(container)).toEqual([
-			"a/b.ts+1−1",
-			"a/e.ts+1−1",
-			"a/c/d.ts+1−1",
-		]);
+		await waitFor(() =>
+			expect(headersOf(container)).toEqual([
+				"a/b.ts+1−1",
+				"a/e.ts+1−1",
+				"a/c/d.ts+1−1",
+			]),
+		);
 		expect(
 			screen.getAllByRole("button").map((button) => button.textContent),
 		).toEqual(["b.ts+1−1", "e.ts+1−1", "d.ts+1−1"]);
@@ -210,7 +216,7 @@ describe("DiffBrowser", () => {
 	it("scrolls with the keyboard", async () => {
 		show();
 		const code = await screen.findByRole("region", { name: "Differences" });
-		screen.getByRole("button", { name: /^logo\.png/ }).focus();
+		screen.getByRole("button", { name: /^New ?logo\.png/ }).focus();
 		await userEvent.tab();
 		expect(code).toHaveFocus();
 	});

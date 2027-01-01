@@ -3,9 +3,8 @@ import {
 	type Decision,
 	type DecisionSubject,
 	gitHubUrl,
-	isSameCode,
-	openMerge,
 	type PartDifference,
+	staleCode,
 } from "@geonosis/logic/issues";
 import { describe, expect, it } from "vitest";
 
@@ -52,26 +51,24 @@ describe("codeOf", () => {
 	});
 });
 
-describe("openMerge", () => {
-	it("is the merge without an answer", () => {
-		const waiting = ask("2", MERGE);
-		expect(
-			openMerge([ask("0", GOAL), ask("1", MERGE, ANSWERED), waiting]),
-		).toBe(waiting);
+describe("staleCode", () => {
+	const CODE = [SHOP, DOCS];
+	const merge = (
+		id: string,
+		code: PartDifference[],
+		state?: Decision["state"],
+	) => ask(id, { kind: "merge", issue: 7, code }, state);
+
+	it("is null while the question waits", () => {
+		const decisions = [merge("1", CODE), merge("2", [SHOP])];
+		expect(staleCode(decisions, "1", CODE)).toBeNull();
 	});
 
-	it("is undefined when no merge waits", () => {
-		expect(
-			openMerge([ask("0", GOAL), ask("1", MERGE, ANSWERED)]),
-		).toBeUndefined();
-	});
-});
-
-describe("isSameCode", () => {
-	it("compares the commits, not the titles", () => {
-		expect(isSameCode([SHOP, DOCS], [{ ...SHOP, title: "Date" }, DOCS])).toBe(
-			true,
-		);
+	it("is null after the answer, until other code waits", () => {
+		const answered = merge("1", CODE, ANSWERED);
+		const titled = merge("2", [{ ...SHOP, title: "Date" }, DOCS]);
+		expect(staleCode([ask("0", GOAL), answered], "1", CODE)).toBeNull();
+		expect(staleCode([answered, titled], "1", CODE)).toBeNull();
 	});
 
 	it.each([
@@ -80,8 +77,23 @@ describe("isSameCode", () => {
 		["another order", [DOCS, SHOP]],
 		["a part less", [SHOP]],
 		["a part more", [SHOP, DOCS, SHOP]],
-	])("sees %s", (_, other) => {
-		expect(isSameCode([SHOP, DOCS], other)).toBe(false);
+	])("sees %s", (_, code) => {
+		const waiting = merge("2", code);
+		expect(staleCode([merge("1", CODE, ANSWERED), waiting], "1", CODE)).toEqual(
+			{ reason: "changed", waiting },
+		);
+	});
+
+	it("is settled when the question is gone", () => {
+		const waiting = merge("2", CODE);
+		expect(staleCode([waiting], "1", CODE)).toEqual({
+			reason: "settled",
+			waiting,
+		});
+		expect(staleCode([], "1", CODE)).toEqual({
+			reason: "settled",
+			waiting: undefined,
+		});
 	});
 });
 

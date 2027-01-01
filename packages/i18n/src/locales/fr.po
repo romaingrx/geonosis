@@ -1032,6 +1032,7 @@ msgid "Move"
 msgstr "Parcourir"
 
 #: ../../apps/web/src/features/maps/map-box.tsx
+#: ../ui/src/components/diff/file-name.tsx
 msgid "New"
 msgstr "Nouveau"
 
@@ -1414,6 +1415,7 @@ msgid "Remove the link"
 msgstr "Retirer le lien"
 
 #: ../../apps/web/src/features/maps/map-box.tsx
+#: ../ui/src/components/diff/file-name.tsx
 msgid "Removed"
 msgstr "Supprimé"
 
@@ -1432,6 +1434,10 @@ msgstr "Partie ou système supprimé"
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Removed promise"
 msgstr "Promesse supprimée"
+
+#: ../ui/src/components/diff/file-name.tsx
+msgid "Renamed"
+msgstr "Renommé"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"

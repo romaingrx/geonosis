@@ -1,5 +1,11 @@
+import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
-import { FileIcon } from "../../icons";
+import {
+	FileAddedIcon,
+	FileIcon,
+	FileRemovedIcon,
+	FileRenamedIcon,
+} from "../../icons";
 import { cn } from "../../lib/utils";
 import type { DiffFileChange } from "./types";
 
@@ -9,11 +15,11 @@ interface FileNameProps {
 	className: string;
 }
 
-/** The icon of a file and its name, which a removed file has struck out. */
+/** The name of a file, after an icon that says what happened to it. */
 export function FileName({ change, children, className }: FileNameProps) {
 	return (
 		<>
-			<FileIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+			<ChangeIcon kind={change.kind} />
 			<span
 				className={cn(
 					"min-w-0",
@@ -25,4 +31,23 @@ export function FileName({ change, children, className }: FileNameProps) {
 			</span>
 		</>
 	);
+}
+
+const ICON = "size-4 shrink-0 text-icon-muted";
+
+function ChangeIcon({ kind }: Pick<DiffFileChange, "kind">) {
+	switch (kind) {
+		case "added":
+			return <FileAddedIcon role="img" aria-label={t`New`} className={ICON} />;
+		case "modified":
+			return <FileIcon aria-hidden className={ICON} />;
+		case "removed":
+			return (
+				<FileRemovedIcon role="img" aria-label={t`Removed`} className={ICON} />
+			);
+		case "renamed":
+			return (
+				<FileRenamedIcon role="img" aria-label={t`Renamed`} className={ICON} />
+			);
+	}
 }
