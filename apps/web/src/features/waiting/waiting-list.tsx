@@ -4,12 +4,12 @@ import { StatusDot } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
 import {
 	DataList,
-	type DataListGroup,
 	type EntityFieldSpec,
 	useRecordTable,
 } from "@geonosis/ui/data-table";
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
 import { EntityListLayout } from "@geonosis/ui/patterns/entity-list-layout";
+import { TruncatedText } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
@@ -68,10 +68,20 @@ export function WaitingList({
 				place: "detail",
 				render: ({ goal, issue }) => (
 					<>
-						{goal === null ? `#${issue.number} ` : `${t`Goal ${goal}`} · `}
+						{goal !== null && `${t`Goal ${goal}`} · `}
+						{`#${issue.number} `}
 						<InlineMarkdown source={issue.title} />
 					</>
 				),
+			},
+		},
+		{
+			id: "product",
+			label: t`Product`,
+			list: {
+				place: "meta",
+				width: 28,
+				render: ({ issue }) => <TruncatedText text={issue.product} />,
 			},
 		},
 		{
@@ -95,26 +105,11 @@ export function WaitingList({
 		<EntityListLayout title={t`Waiting for you`}>
 			<DataList
 				table={table}
-				groups={byProduct}
+				label={t`Waiting for you`}
 				highlight={cursor}
 				rowLink={(row, props) => <Link {...answerLink(row)} {...props} />}
 				empty={<EmptyState title={t`Nothing waits for you`} />}
 			/>
 		</EntityListLayout>
 	);
-}
-
-function byProduct(
-	rows: ReadonlyArray<OpenDecision>,
-): DataListGroup<OpenDecision>[] {
-	const products = new Set(rows.map(({ issue }) => issue.product));
-	return [...products].map((product) => {
-		const members = rows.filter(({ issue }) => issue.product === product);
-		return {
-			id: product,
-			title: product,
-			rows: members,
-			count: members.length,
-		};
-	});
 }

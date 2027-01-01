@@ -1,6 +1,6 @@
 import { openDecisionsQueryOptions } from "@geonosis/logic/issues";
 import { TaskListIcon } from "@geonosis/ui/icons";
-import { ListGroupsSkeleton } from "@geonosis/ui/patterns/loading";
+import { PropertyListSkeleton } from "@geonosis/ui/patterns/loading";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -46,7 +46,7 @@ function WaitingPending() {
 	return (
 		<Page title={title} width="full">
 			<output className="sr-only">{title}</output>
-			<ListGroupsSkeleton />
+			<PropertyListSkeleton />
 		</Page>
 	);
 }

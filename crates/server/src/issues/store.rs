@@ -118,8 +118,12 @@ pub(super) async fn list(
     .await
 }
 
-/// The issues that could still need an answer of the reader, from old to new.
-pub(super) async fn asking(db: impl PgExecutor<'_>, reader: Reader) -> sqlx::Result<Vec<Issue>> {
+/// Those of these issues that are open and that the reader may read, from old to new.
+pub(super) async fn open_of(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+    reader: Reader,
+) -> sqlx::Result<Vec<Issue>> {
     sqlx::query_as!(
         Issue,
         r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
@@ -131,16 +135,10 @@ pub(super) async fn asking(db: impl PgExecutor<'_>, reader: Reader) -> sqlx::Res
         left join goal on goal.id = goal_id
         where state <> 'closed'
             and role_in($1, issue.product) is not null
-            and exists (
-                select from decision
-                left join run on run.id = run_id
-                where asked_id = $1 and answer is null and (
-                    issue.id in (decision.issue_id, run.issue_id)
-                    or (subject = 'goal' and decision.goal_id = issue.goal_id)
-                )
-            )
+            and issue.id = any($2)
         order by issue.number"#,
         reader.person().uuid(),
+        &issues.iter().map(|issue| issue.uuid()).collect::<Vec<_>>(),
     )
     .fetch_all(db)
     .await

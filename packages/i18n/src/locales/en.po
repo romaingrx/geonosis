@@ -1237,6 +1237,7 @@ msgstr "Previous week"
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Product"
 msgstr "Product"
 

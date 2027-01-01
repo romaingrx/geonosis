@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use api::decisions::OpenDecisions;
 
 use super::{Issues, change::Loaded, service::IssueError, store};
+use crate::decisions;
 
 impl Issues {
     /// From old to new. Several issues of a goal ask the same question about it, so the
@@ -14,7 +15,8 @@ impl Issues {
         let mut db = self.0.snapshot().await?;
         // The ids sort by time.
         let mut items = BTreeMap::new();
-        for issue in store::asking(&mut *db, reader).await? {
+        let asking = decisions::asking(&mut *db, reader.person()).await?;
+        for issue in store::open_of(&mut *db, &asking, reader).await? {
             let loaded = Loaded::read(&mut db, issue).await?;
             for decision in loaded.open_decisions(&mut db, reader).await? {
                 items.entry(decision.id).or_insert(decision);

@@ -188,6 +188,25 @@ pub(super) async fn asked(
     .await
 }
 
+/// The issues that [`asked`] has an open question of this person for.
+pub(crate) async fn asking(
+    db: impl PgExecutor<'_>,
+    person: PersonId,
+) -> sqlx::Result<Vec<IssueId>> {
+    let ids = sqlx::query_scalar!(
+        r#"select distinct issue.id as "id: KeyColumn"
+        from decision
+        left join run on run.id = run_id
+        join issue on issue.id in (decision.issue_id, run.issue_id)
+            or (subject = 'goal' and issue.goal_id = decision.goal_id)
+        where asked_id = $1 and answer is null"#,
+        person.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(ids.into_iter().map(IssueId::from).collect())
+}
+
 /// Everything that was asked about this issue or one of its runs. A question about its goal
 /// belongs to the goal.
 pub(crate) async fn of_issue(
