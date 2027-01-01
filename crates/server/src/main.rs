@@ -380,11 +380,12 @@ async fn create_app(command: CreateApp) -> Result<(), CommandError> {
         settings,
         key,
     } = command;
-    let files = AppFiles::open(settings, key)?;
     let page = |cause| CommandError::Page { port, cause };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await;
     let listener = listener.map_err(page)?;
     let free = listener.local_addr().map_err(page)?.port();
+    // Only after the port is ours, because another start may wait with the same files.
+    let files = AppFiles::open(settings, key)?;
     let registration = Registration::new(&github_api()?, name, free)?;
     print(&format!("Open {}", registration.page()))?;
     let install = register(listener, registration, files).await?;

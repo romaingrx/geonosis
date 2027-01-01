@@ -45,10 +45,10 @@ impl Settings {
         self.0.join("github.pem")
     }
 
-    fn command(&self, api: &str) -> Command {
+    fn command(&self, api: &str, port: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_geonosis"));
         command
-            .args(["create-app", "geonosis-ada", "--port", "0"])
+            .args(["create-app", "geonosis-ada", "--port", port])
             .arg("--settings")
             .arg(self.settings())
             .arg("--key")
@@ -77,7 +77,7 @@ struct Started {
 
 impl Started {
     async fn new(settings: &Settings, api: &str) -> Self {
-        let mut program = settings.command(api).spawn().unwrap();
+        let mut program = settings.command(api, "0").spawn().unwrap();
         let mut output = BufReader::new(program.stdout.take().unwrap());
         let mut line = String::new();
         output.read_line(&mut line).await.unwrap();
@@ -219,6 +219,22 @@ async fn a_browser_that_asks_twice_makes_one_app() {
 }
 
 #[tokio::test]
+async fn a_second_start_leaves_the_key_of_the_first() {
+    let (host, settings) = (host().await, Settings::new());
+    let started = Started::new(&settings, &host.address).await;
+    let port = started.page.rsplit(['/', ':']).nth(1).unwrap();
+    let second = settings.command(&host.address, port).output().await;
+    let error = String::from_utf8(second.unwrap().stderr).unwrap();
+    let expected = format!("cannot show the page on port {port}: ");
+    assert!(error.starts_with(&expected), "{error}");
+
+    let (_, state) = started.manifest().await;
+    started.come_back(CODE, &state).await;
+    assert!(started.end().await.0);
+    assert_eq!(fs::read_to_string(settings.key()).unwrap(), *KEY);
+}
+
+#[tokio::test]
 async fn an_app_that_is_set_already_stays() {
     for (file, text) in [
         ("loop.env", "GEONOSIS_GITHUB_APP=1\n"),
@@ -227,7 +243,7 @@ async fn an_app_that_is_set_already_stays() {
         let settings = Settings::new();
         let path = settings.0.join(file);
         fs::write(&path, text).unwrap();
-        let output = settings.command("http://127.0.0.1:1").output().await;
+        let output = settings.command("http://127.0.0.1:1", "0").output().await;
         let output = output.unwrap();
         assert!(!output.status.success());
         assert_eq!(output.stdout, b"");
