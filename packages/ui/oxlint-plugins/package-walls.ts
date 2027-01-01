@@ -2,13 +2,11 @@ import { posix } from "node:path";
 import { definePlugin, defineRule } from "@oxlint/plugins";
 import { moduleSources } from "./module-sources.ts";
 
-const PACKAGE =
-	/^(?<root>.*\/(?:apps|packages)\/(?<name>[^/]+))\/(?<src>src\/)?/;
+const PACKAGE = /^(?<root>.*\/(?:apps|packages)\/[^/]+)\//;
+const LIBRARY_SOURCE = /\/packages\/(?<name>[^/]+)\/src\//;
+const PLUGIN_FILE = "packages/ui/oxlint-plugins/package-walls.ts";
 
-/**
- * What the source of each package may import. `packages/ui` has its own wall in
- * tiers.ts.
- */
+/** What the source of each package may import. */
 const ALLOWED: ReadonlyMap<string, readonly string[]> = new Map([
 	["contracts", []],
 	["i18n", ["@lingui/core", "zod"]],
@@ -27,11 +25,21 @@ const ALLOWED: ReadonlyMap<string, readonly string[]> = new Map([
 	],
 ]);
 
+/** `ui` has its own wall in tiers.ts, and `vitest-config` is no product code. */
+const WITHOUT_LIST: ReadonlySet<string> = new Set(["ui", "vitest-config"]);
+
 function packageName(specifier: string): string {
 	return specifier
 		.split("/")
 		.slice(0, specifier.startsWith("@") ? 2 : 1)
 		.join("/");
+}
+
+function refusal(own: string, name: string): string {
+	return name === `@geonosis/${own}`
+		? "Inside a package, import through a relative path."
+		: `\`packages/${own}\` must not import \`${name}\`. Code that needs it ` +
+				`belongs in a package above. The lists are in ${PLUGIN_FILE}.`;
 }
 
 const allowedImports = defineRule({
@@ -43,19 +51,25 @@ const allowedImports = defineRule({
 	},
 	create(context) {
 		const filename = context.filename.replaceAll("\\", "/");
-		const { name: own = "", src } = PACKAGE.exec(filename)?.groups ?? {};
+		const { name: own } = LIBRARY_SOURCE.exec(filename)?.groups ?? {};
+		if (own === undefined || WITHOUT_LIST.has(own)) return {};
 		const allowed = ALLOWED.get(own);
-		if (allowed === undefined || src === undefined) return {};
+		if (allowed === undefined) {
+			return {
+				Program(node) {
+					context.report({
+						node,
+						message:
+							`\`packages/${own}\` has no list of what it may import. ` +
+							`Add one to ALLOWED in ${PLUGIN_FILE}.`,
+					});
+				},
+			};
+		}
 		return moduleSources((source, specifier) => {
 			const name = packageName(specifier);
 			if (specifier.startsWith(".") || allowed.includes(name)) return;
-			context.report({
-				node: source,
-				message:
-					`\`packages/${own}\` must not import \`${name}\`. Code that needs ` +
-					"it belongs in a package above. The lists are in " +
-					"packages/ui/oxlint-plugins/package-walls.ts.",
-			});
+			context.report({ node: source, message: refusal(own, name) });
 		});
 	},
 });

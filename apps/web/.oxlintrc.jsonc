@@ -19,18 +19,6 @@
 						"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
 					},
 					{
-						"name": "@geonosis/ui/dialog",
-						"message": "Use Credenza from @geonosis/ui/components/credenza.",
-					},
-					{
-						"name": "@geonosis/ui/dropdown-menu",
-						"message": "Use the parts of @geonosis/ui/components/action-menu.",
-					},
-					{
-						"name": "@geonosis/ui/sheet",
-						"message": "Use AppSheet from @geonosis/ui/components/app-sheet.",
-					},
-					{
 						"name": "@geonosis/ui/heading",
 						"message": "Use the headings of @geonosis/ui/components/heading.",
 					},
@@ -38,6 +26,24 @@
 						"name": "msw",
 						"importNames": ["http"],
 						"message": "Register the answer with the generated functions of @geonosis/api/msw. A URL written by hand does not change with the API.",
+					},
+					{
+						"name": "msw/http",
+						"importNames": ["http"],
+						"message": "Register the answer with the generated functions of @geonosis/api/msw. A URL written by hand does not change with the API.",
+					},
+				],
+				"patterns": [
+					{
+						"group": [
+							"@geonosis/ui/alert-dialog",
+							"@geonosis/ui/context-menu",
+							"@geonosis/ui/dialog",
+							"@geonosis/ui/drawer",
+							"@geonosis/ui/dropdown-menu",
+							"@geonosis/ui/sheet",
+						],
+						"message": "Use action-menu, app-sheet, bottom-sheet, confirm-dialog or credenza of @geonosis/ui/components.",
 					},
 				],
 			},

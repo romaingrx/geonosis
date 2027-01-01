@@ -141,30 +141,26 @@ describe("the oxlint config", () => {
 			code: 'export { drawMap } from "../../maps/drawing";\n',
 			error: "only through its `embeds.ts`",
 		},
-		{
-			mistake: "a raw dialog in a page",
+		...[
+			"alert-dialog",
+			"context-menu",
+			"dialog",
+			"drawer",
+			"dropdown-menu",
+			"heading",
+			"sheet",
+		].map((name) => ({
+			mistake: `the raw ${name} in a page`,
 			parent: "apps/web/src/components",
-			code: 'export { Dialog } from "@geonosis/ui/dialog";\n',
-			error: "'@geonosis/ui/dialog' import is restricted",
-		},
-		{
-			mistake: "a raw menu in a page",
-			parent: "apps/web/src/components",
-			code: 'export { DropdownMenu } from "@geonosis/ui/dropdown-menu";\n',
-			error: "'@geonosis/ui/dropdown-menu' import is restricted",
-		},
-		{
-			mistake: "a raw sheet in a page",
-			parent: "apps/web/src/components",
-			code: 'export { Sheet } from "@geonosis/ui/sheet";\n',
-			error: "'@geonosis/ui/sheet' import is restricted",
-		},
-		{
-			mistake: "a URL written by hand in a test",
+			code: `export * from "@geonosis/ui/${name}";\n`,
+			error: `'@geonosis/ui/${name}' import is restricted`,
+		})),
+		...["msw", "msw/http"].map((name) => ({
+			mistake: `a URL written by hand with ${name} in a test`,
 			parent: "apps/web/tests",
-			code: 'export { http } from "msw";\n',
-			error: "'http' import from 'msw' is restricted",
-		},
+			code: `export { http } from "${name}";\n`,
+			error: `'http' import from '${name}' is restricted`,
+		})),
 	])("refuses $mistake", ({ parent, code, error }) => {
 		expect(lint(code, parent).output).toContain(error);
 	});

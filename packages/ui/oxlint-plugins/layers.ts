@@ -7,6 +7,8 @@ import { moduleSources } from "./module-sources.ts";
 
 const SRC = /^(.*\/apps\/web\/src)\//;
 const EXTENSION = /\.[cm]?[jt]sx?$/;
+/** Such as `./icon.svg?url`. */
+const VITE_QUERY = /\?.*$/;
 const PLUGIN_FILE = "packages/ui/oxlint-plugins/layers.ts";
 
 /** Level of each top-level entry of `src/`. */
@@ -42,11 +44,11 @@ function fromSrc(filename: string): string | null {
 	return posix.relative(src, normalized).replace(EXTENSION, "");
 }
 
-/** The path from `src/` that a specifier names, or null outside `src/`. */
-function target(fromPath: string, specifier: string): string | null {
+/** The path from `src/` that an import names, or null outside `src/`. */
+function target(filename: string, specifier: string): string | null {
 	if (!specifier.startsWith(".")) return null;
-	const path = posix.join(posix.dirname(fromPath), specifier);
-	return path.startsWith("..") ? null : path.replace(EXTENSION, "");
+	const folder = posix.dirname(filename.replaceAll("\\", "/"));
+	return fromSrc(posix.join(folder, specifier.replace(VITE_QUERY, "")));
 }
 
 function topOf(path: string): string {
@@ -78,7 +80,7 @@ const levels = defineRule({
 			};
 		}
 		return moduleSources((source, specifier) => {
-			const toPath = target(fromPath, specifier);
+			const toPath = target(context.filename, specifier);
 			if (toPath === null) return;
 			const to = topOf(toPath);
 			const toLevel = LEVELS.get(to);
@@ -155,7 +157,7 @@ const featureOrder = defineRule({
 			};
 		}
 		return moduleSources((source, specifier) => {
-			const toPath = target(fromPath, specifier);
+			const toPath = target(context.filename, specifier);
 			const message = toPath === null ? null : featureViolation(own, toPath);
 			if (message !== null) context.report({ node: source, message });
 		});

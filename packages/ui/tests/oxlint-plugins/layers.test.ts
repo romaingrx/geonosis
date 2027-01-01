@@ -39,6 +39,11 @@ tester.run("levels", ruleOf("levels"), {
 			code: 'import "./styles.css";',
 		},
 		{
+			name: "the address of a style sheet",
+			filename: `${SRC}/main.tsx`,
+			code: 'import url from "./styles.css?url";',
+		},
+		{
 			name: "a package",
 			filename: component,
 			code: 'import { Button } from "@geonosis/ui/button";',
@@ -84,6 +89,12 @@ tester.run("levels", ruleOf("levels"), {
 			name: "an import type",
 			filename: component,
 			code: 'type Box = import("../features/maps/drawing").Box;',
+			errors: upward,
+		},
+		{
+			name: "a path that leaves src and comes back",
+			filename: component,
+			code: 'export * from "../../src/features/maps/drawing";',
 			errors: upward,
 		},
 		{

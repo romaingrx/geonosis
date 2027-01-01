@@ -158,6 +158,18 @@ tester.run("allowed-imports", ruleOf("allowed-imports"), {
 			errors: refused("@geonosis/logic"),
 		},
 		{
+			name: "its own name",
+			filename,
+			code: 'import { x } from "@geonosis/logic/errors";',
+			errors: [{ message: /through a relative path/ }],
+		},
+		{
+			name: "a new package",
+			filename: "/repo/packages/billing/src/index.ts",
+			code: "export const x = 1;",
+			errors: [{ message: /`packages\/billing` has no list/ }],
+		},
+		{
 			name: "an import type",
 			filename,
 			code: 'type Node = import("react").ReactNode;',
