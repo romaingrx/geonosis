@@ -63,6 +63,16 @@ describe("the end of a session", () => {
 		await wayToGitHub();
 		expect(navigate).toHaveBeenCalledOnce();
 	});
+
+	it("keeps the page to return to when a save fails after it opened", async () => {
+		const { queryClient } = openApp("/desk");
+		await screen.findByText("Sign out ada");
+		server.use(nobody);
+		await read(queryClient);
+		const href = await wayToGitHub();
+		await save(queryClient);
+		expect(await wayToGitHub()).toBe(href);
+	});
 });
 
 describe("sign-out", () => {

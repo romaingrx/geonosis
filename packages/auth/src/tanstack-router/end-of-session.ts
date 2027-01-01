@@ -14,6 +14,7 @@ export function openSignInAtEndOfSession(
 ): void {
 	let openedAt = Number.POSITIVE_INFINITY;
 	const open = () => {
+		if (router.latestLocation.pathname === AUTH_PATHS.signIn) return;
 		openedAt = Date.now();
 		// Not through a guard, because a redirect leaves a form without asking.
 		void router.navigate({
