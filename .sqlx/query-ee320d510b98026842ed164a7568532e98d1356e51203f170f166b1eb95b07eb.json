@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select harness from run where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "harness",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "harness"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ee320d510b98026842ed164a7568532e98d1356e51203f170f166b1eb95b07eb"
+}

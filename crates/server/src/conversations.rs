@@ -1,5 +1,9 @@
 //! The conversations of agents, one file for each run. Nothing here deletes one.
 
+mod atif;
+mod claude_code;
+mod harness;
+
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufRead as _, BufReader, ErrorKind, Read, Seek as _, SeekFrom, Write as _},
@@ -7,12 +11,17 @@ use std::{
     process::Command,
 };
 
-use api::runs::{ConversationPiece, RunConversation};
+use api::runs::{ConversationPiece, KeptPiece, RunConversation};
 use kernel::ids::RunId;
 use thiserror::Error;
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
+use self::atif::Translations;
+pub(crate) use self::{
+    atif::{Cursor, Records},
+    harness::Harness,
+};
 use crate::{keys::Key as _, pages::Slice};
 
 /// What [`ConversationPiece::End`] is in a file. In a text, its quotes look different.
@@ -22,6 +31,7 @@ const END: &[u8] = b"{\"kind\":\"end\"}\n";
 pub struct Conversations {
     folder: PathBuf,
     limits: Limits,
+    translations: Translations,
 }
 
 /// In bytes.
@@ -72,7 +82,7 @@ pub(crate) enum ReadError {
 /// Some pieces, and where the next one starts.
 #[derive(Debug)]
 pub(crate) struct Pieces {
-    pub(crate) items: Vec<ConversationPiece>,
+    pub(crate) items: Vec<KeptPiece>,
     pub(crate) next: u64,
 }
 
@@ -91,7 +101,11 @@ impl Conversations {
         let probe = folder.join(format!("probe-{}", Uuid::new_v4()));
         File::create(&probe)?;
         fs::remove_file(probe)?;
-        Ok(Self { folder, limits })
+        Ok(Self {
+            folder,
+            limits,
+            translations: Translations::default(),
+        })
     }
 
     /// Returns where the next part starts. The same part can come twice, and core can have
@@ -213,15 +227,25 @@ fn starts_line(file: &mut File, position: u64) -> io::Result<bool> {
     Ok(end == b"\n")
 }
 
-/// A last line without its end is still being written, or core stopped in the middle of it.
 fn read(path: &Path, start: u64, count: u16) -> Result<Pieces, ReadError> {
+    let (lines, next) = lines(path, start, count)?;
+    let piece = |line: &Vec<u8>| serde_json::from_slice(line).unwrap_or(KeptPiece::Broken);
+    Ok(Pieces {
+        items: lines.iter().map(piece).collect(),
+        next,
+    })
+}
+
+/// Returns where the next one starts too. A last line without its end is still being written, or
+/// core stopped in the middle of it.
+fn lines(path: &Path, start: u64, count: u16) -> Result<(Vec<Vec<u8>>, u64), ReadError> {
     let mut file = open(path)?.ok_or(ReadError::Missing)?;
     if !starts_line(&mut file, start)? {
         return Err(ReadError::Cursor);
     }
     let mut file = BufReader::new(file);
     let mut next = start;
-    let mut items = Vec::new();
+    let mut lines = Vec::new();
     for _ in 0..count {
         let mut line = Vec::new();
         let bytes = file.read_until(b'\n', &mut line)?;
@@ -229,9 +253,9 @@ fn read(path: &Path, start: u64, count: u16) -> Result<Pieces, ReadError> {
             break;
         }
         next = next.saturating_add(bytes.try_into().map_err(io::Error::other)?);
-        items.push(serde_json::from_slice(&line).map_err(io::Error::from)?);
+        lines.push(line);
     }
-    Ok(Pieces { items, next })
+    Ok((lines, next))
 }
 
 fn extent(path: &Path) -> io::Result<Option<Extent>> {

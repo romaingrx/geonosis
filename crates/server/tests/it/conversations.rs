@@ -34,6 +34,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
 
 use crate::{
+    atif,
     client::{enroll, get, get_as, json_post, send},
     tokens::{Known, OF_CORE, ProductAt},
     work::Work,
@@ -55,11 +56,11 @@ pub(crate) fn conversations() -> Conversations {
     })
 }
 
-fn limited(limits: Limits) -> Conversations {
+pub(crate) fn limited(limits: Limits) -> Conversations {
     Conversations::open(folder(), limits).unwrap()
 }
 
-fn text(file: &str, text: &str) -> ConversationPiece {
+pub(crate) fn text(file: &str, text: &str) -> ConversationPiece {
     ConversationPiece::Text {
         file: FilePath::try_from(file.to_owned()).unwrap(),
         text: text.to_owned(),
@@ -70,19 +71,19 @@ const fn is_plan(job: &Job) -> bool {
     matches!(job, Job::Plan)
 }
 
-const fn is_build(job: &Job) -> bool {
+pub(crate) const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
 }
 
-const fn is_hidden(job: &Job) -> bool {
+pub(crate) const fn is_hidden(job: &Job) -> bool {
     matches!(job, Job::WriteChecks { .. })
 }
 
-fn file_of(run: RunId) -> PathBuf {
+pub(crate) fn file_of(run: RunId) -> PathBuf {
     folder().join(format!("{}.jsonl", Uuid::from_u128(run.get())))
 }
 
-fn path_of(run: RunId) -> String {
+pub(crate) fn path_of(run: RunId) -> String {
     format!("/api/runs/{}/conversation", Uuid::from_u128(run.get()))
 }
 
@@ -116,7 +117,7 @@ impl Work {
     }
 
     /// Returns where the next part starts.
-    async fn say(&self, run: RunId, position: u64, pieces: &[ConversationPiece]) -> u64 {
+    pub(crate) async fn say(&self, run: RunId, position: u64, pieces: &[ConversationPiece]) -> u64 {
         let pieces = pieces.to_vec();
         let part = json!(ConversationPart { position, pieces });
         let request = with_token(json_post("/api/run/conversation", &part));
@@ -135,7 +136,9 @@ impl Work {
             if page.items.is_empty() {
                 return pieces;
             }
-            pieces.extend(page.items);
+            // None of them is broken.
+            let items: Vec<_> = serde_json::from_value(json!(page.items)).unwrap();
+            pieces.extend(items);
             query = format!("limit=7&cursor={}", page.next);
         }
     }
@@ -161,7 +164,7 @@ impl Work {
         matches!(self.kept(run).await, RunConversation::Incomplete { .. })
     }
 
-    async fn until_closed(&mut self) {
+    pub(crate) async fn until_closed(&mut self) {
         self.run_until(|step| *step == Step::Advance(IssueState::Closed))
             .await;
     }
@@ -452,6 +455,8 @@ async fn a_pod_cannot_read_its_own_conversation(pool: PgPool) {
 async fn no_pod_reads(work: &Work, pod: RunId, run: RunId) {
     for (path, status) in [
         (path_of(run), StatusCode::NOT_FOUND),
+        (atif::path_of(run), StatusCode::NOT_FOUND),
+        ("/api/run/atif".to_owned(), StatusCode::NOT_FOUND),
         (
             "/api/run/conversation".to_owned(),
             StatusCode::METHOD_NOT_ALLOWED,

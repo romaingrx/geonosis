@@ -30,6 +30,122 @@ export const zAnswerer = z.union([
     })
 ]);
 
+export const zAtifAgent = z.object({
+    name: z.string(),
+    version: z.string().nullish()
+});
+
+/**
+ * The harness made the context shorter.
+ */
+export const zAtifCompaction = z.object({
+    summary: z.string().nullish(),
+    tokens_after: z.int().nullish(),
+    tokens_before: z.int().nullish(),
+    trigger: z.string().nullish()
+});
+
+export const zAtifDocument = z.enum(['events']);
+
+export const zAtifExtension = z.object({
+    data: z.record(z.string(), z.unknown()),
+    namespace: z.string()
+});
+
+export const zAtifFileWrite = z.enum(['edit']);
+
+/**
+ * What a tool does, whatever its harness calls it.
+ */
+export const zAtifCanonical = z.union([
+    z.object({
+        shell_command: z.object({
+            command: z.string()
+        })
+    }),
+    z.object({
+        file_read: z.object({
+            path: z.string()
+        })
+    }),
+    z.object({
+        file_write: z.object({
+            operation: zAtifFileWrite.nullish(),
+            path: z.string()
+        })
+    }),
+    z.object({
+        skill_activate: z.object({
+            skill_name: z.string()
+        })
+    })
+]);
+
+export const zAtifMedia = z.object({
+    media_type: z.string(),
+    uri: z.string()
+});
+
+export const zAtifMetrics = z.object({
+    cache_read_tokens: z.int(),
+    cache_write_tokens: z.int(),
+    input_tokens: z.int(),
+    output_tokens: z.int()
+});
+
+export const zAtifModel = z.object({
+    name: z.string()
+});
+
+/**
+ * The provider can hide the text, and then only signs it.
+ */
+export const zAtifReasoning = z.object({
+    signature: z.string().nullish(),
+    text: z.string().nullish()
+});
+
+export const zAtifContent = z.union([
+    z.object({
+        text: z.string()
+    }),
+    z.object({
+        reasoning: zAtifReasoning
+    }),
+    z.object({
+        data: z.record(z.string(), z.unknown())
+    }),
+    z.object({
+        source: zAtifMedia
+    }),
+    z.object({
+        action_id: z.string()
+    })
+]);
+
+export const zAtifSource = z.enum([
+    'user',
+    'agent',
+    'system'
+]);
+
+/**
+ * What is known by now about an agent.
+ */
+export const zAtifTrajectory = z.object({
+    agent: zAtifAgent.nullish(),
+    parent_action_id: z.string().nullish(),
+    parent_trajectory_id: z.string().nullish()
+});
+
+export const zAtifVersion = z.enum(['ATIF-v2.0']);
+
+export const zAtifMeta = z.object({
+    document_type: zAtifDocument,
+    extensions: z.record(z.string(), z.unknown()),
+    schema_version: zAtifVersion
+});
+
 export const zAuthor = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -74,11 +190,6 @@ export const zConversationPiece = z.union([
         kind: z.enum(['end'])
     })
 ]);
-
-export const zConversationPage = z.object({
-    items: z.array(zConversationPiece),
-    next: z.string()
-});
 
 /**
  * What `geo` sends while an agent works. Sending it again changes nothing.
@@ -218,6 +329,28 @@ export const zJob = z.enum([
 
 export const zKept = z.object({
     next: z.int()
+});
+
+/**
+ * A [`ConversationPiece`], as people read it.
+ */
+export const zKeptPiece = z.union([
+    z.object({
+        file: z.string(),
+        kind: z.enum(['text']),
+        text: z.string()
+    }),
+    z.object({
+        kind: z.enum(['end'])
+    }),
+    z.object({
+        kind: z.enum(['broken'])
+    })
+]);
+
+export const zConversationPage = z.object({
+    items: z.array(zKeptPiece),
+    next: z.string()
 });
 
 /**
@@ -628,6 +761,74 @@ export const zAnswer = z.object({
     by: zAnswerer,
     option: z.string(),
     reason: zAnswerReason.nullable()
+});
+
+/**
+ * A tool, what the agent asked of it, or what came back.
+ */
+export const zAtifAction = z.object({
+    action_id: z.string(),
+    arguments: z.record(z.string(), z.unknown()).nullish(),
+    canonical: zAtifCanonical.nullish(),
+    end_time: zTimestamp.nullish(),
+    errored: z.boolean().nullish(),
+    name: z.string().nullish(),
+    output: z.array(zAtifContent).optional(),
+    start_time: zTimestamp.nullish()
+});
+
+export const zAtifStep = z.object({
+    actions: z.array(zAtifAction).optional(),
+    compaction: zAtifCompaction.nullish(),
+    content: z.array(zAtifContent).optional(),
+    metrics: zAtifMetrics.nullish(),
+    model: zAtifModel.nullish(),
+    source: zAtifSource,
+    stop_reason: z.string().nullish()
+});
+
+export const zAtifChange = z.union([
+    z.object({
+        trajectory: zAtifTrajectory
+    }),
+    z.object({
+        step: zAtifStep
+    }),
+    z.object({
+        action: zAtifAction
+    })
+]);
+
+export const zAtifEvent = zAtifChange.and(z.object({
+    event_id: z.string(),
+    response_id: z.string().nullish(),
+    timestamp: zTimestamp
+}));
+
+/**
+ * One line of a file.
+ */
+export const zAtifRecord = z.union([
+    z.object({
+        meta: zAtifMeta,
+        type: z.enum(['meta'])
+    }),
+    z.object({
+        event: zAtifEvent,
+        trajectory_id: z.string(),
+        type: z.enum(['event'])
+    }),
+    z.object({
+        extension: zAtifExtension,
+        trajectory_id: z.string().nullish(),
+        type: z.enum(['extension'])
+    })
+]);
+
+export const zAtifPage = z.object({
+    is_current: z.boolean(),
+    items: z.array(zAtifRecord),
+    next: z.string()
 });
 
 /**
@@ -1070,6 +1271,17 @@ export const zHandInResponse = z.union([
     z.unknown(),
     z.void()
 ]);
+
+export const zGetRunAtifPath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunAtifQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetRunAtifResponse = zAtifPage;
 
 export const zGetRunConversationPath = z.object({
     id: z.uuid()

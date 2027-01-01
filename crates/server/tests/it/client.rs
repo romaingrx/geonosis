@@ -68,7 +68,7 @@ pub(crate) async fn send<T: DeserializeOwned>(
     let path = request.uri().path().to_owned();
     let Ok(response) = app.oneshot(request).await;
     let status = response.status();
-    let bytes = to_bytes(response.into_body(), 65_536).await.unwrap();
+    let bytes = to_bytes(response.into_body(), 1 << 24).await.unwrap();
     let body: Value = if bytes.is_empty() {
         Value::Null
     } else {

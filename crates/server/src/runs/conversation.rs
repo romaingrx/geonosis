@@ -2,15 +2,21 @@
 
 mod routes;
 
-use api::runs::{ConversationPage, RunConversation};
+use std::{fmt::Display, io};
+
+use api::{
+    atif::AtifPage,
+    runs::{ConversationPage, RunConversation},
+};
 use kernel::{authorization::Denied, ids::RunId};
 use thiserror::Error;
 
 pub(crate) use self::routes::{PeopleContract, people_routes};
 use super::{Runs, store};
 use crate::{
-    conversations::{self, Conversations, Extent, Pieces},
+    conversations::{self, Conversations, Cursor, Extent, Harness, Pieces, Records},
     issues,
+    keys::Key as _,
     pages::Slice,
 };
 
@@ -22,10 +28,20 @@ pub(crate) enum ConversationError {
     NotAllowed(#[from] Denied),
     #[error("this conversation is hidden until the issue is closed")]
     Hidden,
+    #[error("core cannot translate what the harness of this run writes")]
+    UnknownHarness,
     #[error(transparent)]
     Unread(#[from] conversations::ReadError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+}
+
+#[derive(Debug, Error)]
+pub(super) enum TranslationError {
+    #[error(transparent)]
+    Run(#[from] ConversationError),
+    #[error("cannot translate a conversation: {0}")]
+    Failed(#[from] io::Error),
 }
 
 impl Runs {
@@ -35,6 +51,39 @@ impl Runs {
         conversations: &Conversations,
         slice: &Slice<u64>,
     ) -> Result<Pieces, ConversationError> {
+        self.may_read(run).await?;
+        Ok(conversations.read(run, slice).await?)
+    }
+
+    pub(super) async fn atif(
+        &self,
+        run: RunId,
+        conversations: &Conversations,
+        slice: &Slice<Cursor>,
+    ) -> Result<Records, ConversationError> {
+        self.may_read(run).await?;
+        let harness = self.harness(run).await?;
+        Ok(conversations.read_atif(run, harness, slice).await?)
+    }
+
+    /// The raw lines are saved already, so a failure loses nothing.
+    pub(super) async fn translate(
+        &self,
+        run: RunId,
+        conversations: &Conversations,
+    ) -> Result<(), TranslationError> {
+        let harness = self.harness(run).await?;
+        Ok(conversations.translate(run, harness).await?)
+    }
+
+    async fn harness(&self, run: RunId) -> Result<Harness, ConversationError> {
+        let mut db = self.0.snapshot().await?;
+        let name = store::harness(&mut *db, run).await?;
+        name.and_then(|name| Harness::find(&name))
+            .ok_or(ConversationError::UnknownHarness)
+    }
+
+    async fn may_read(&self, run: RunId) -> Result<(), ConversationError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
         let found = store::find(&mut *db, run).await?;
@@ -44,8 +93,13 @@ impl Runs {
         if !state.shows_words_of(&found.job) {
             return Err(ConversationError::Hidden);
         }
-        Ok(conversations.read(run, slice).await?)
+        Ok(())
     }
+}
+
+#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+pub(super) fn log_behind(run: RunId, error: &impl Display) {
+    eprintln!("run {}: {error}", run.uuid());
 }
 
 /// What a person sees of it next to the run.
@@ -67,6 +121,16 @@ impl From<Pieces> for ConversationPage {
         Self {
             items: pieces.items,
             next: pieces.next.to_string(),
+        }
+    }
+}
+
+impl From<Records> for AtifPage {
+    fn from(records: Records) -> Self {
+        Self {
+            items: records.items,
+            next: records.next.to_string(),
+            is_current: records.behind.is_none(),
         }
     }
 }

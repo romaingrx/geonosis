@@ -166,6 +166,11 @@ pub(super) async fn words(
         .collect())
 }
 
+pub(super) async fn harness(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<String>> {
+    let name = sqlx::query_scalar!("select harness from run where id = $1", run.uuid());
+    Ok(name.fetch_optional(db).await?.flatten())
+}
+
 /// What a run of the hidden checks found in the code of the change.
 pub(crate) async fn found_map(
     db: impl PgExecutor<'_>,

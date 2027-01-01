@@ -16,7 +16,10 @@ use thiserror::Error;
 use toml::de;
 
 use super::{Agent, Agents, Product, Products, Program};
-use crate::people::{self, EnrollError, InvalidLogin, Login, System};
+use crate::{
+    conversations::Harness,
+    people::{self, EnrollError, InvalidLogin, Login, System},
+};
 
 const FILE: &str = "product.toml";
 
@@ -96,13 +99,6 @@ struct AgentTable {
     provider: Provider,
     model: Text,
     effort: Option<Text>,
-}
-
-/// Those that `geo` can start.
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum Harness {
-    #[serde(rename = "claude-code")]
-    ClaudeCode,
 }
 
 /// Those that the gateway has a key for.
@@ -291,14 +287,11 @@ impl From<AgentsTable> for Agents {
 
 impl From<AgentTable> for Agent {
     fn from(table: AgentTable) -> Self {
-        let harness = match table.harness {
-            Harness::ClaudeCode => "claude-code",
-        };
         let provider = match table.provider {
             Provider::Anthropic => "anthropic",
         };
         Self {
-            harness: harness.to_owned(),
+            harness: table.harness.name().to_owned(),
             provider: provider.to_owned(),
             model: table.model.0,
             effort: table.effort.map(|effort| effort.0),
