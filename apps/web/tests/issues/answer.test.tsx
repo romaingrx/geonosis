@@ -391,6 +391,12 @@ describe("a question on the page of an issue", () => {
 			runs: [
 				{ ...plan, id: MERGE.id, summary: { kind: "shown", text: "Earlier" } },
 				{ ...plan, summary: { kind: "shown", text: "It adds a command" } },
+				{
+					...plan,
+					id: GOAL.id,
+					status: "failed",
+					summary: { kind: "shown", text: "Too late" },
+				},
 			],
 		});
 		openApp("/issues/7");
@@ -401,6 +407,7 @@ describe("a question on the page of an issue", () => {
 		).toBeVisible();
 		expect(screen.getByText("It adds a command")).toBeVisible();
 		expect(screen.queryByText("Earlier")).toBeNull();
+		expect(screen.queryByText("Too late")).toBeNull();
 		expect(
 			screen
 				.getByRole("heading", { name: /Can this issue change the map/ })
@@ -498,6 +505,39 @@ describe("a question on the page of an issue", () => {
 				expect.objectContaining({ version: "the second commit" }),
 			]),
 		);
+	});
+
+	it("asks again before a yes when somebody answered the version before", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		await openQuestion(MERGE);
+		show({
+			decisions: [
+				answered(MERGE, "It works"),
+				{ ...MERGE, id: GOAL.id, version: "the second commit" },
+			],
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await screen.findByText("Yes: It works");
+		await user.click(option("Yes"));
+		expect(await screen.findByRole("alertdialog")).toBeVisible();
+	});
+
+	it("needs one tap when another person no longer has to answer it", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		const other = { ...MERGE, id: GOAL.id };
+		show({ decisions: [MERGE, other] });
+		openApp("/issues/7");
+		await screen.findByRole("form", { name: MERGE.question });
+		show({ decisions: [other] });
+		await vi.advanceTimersByTimeAsync(5000);
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: /Waits for/ })).toBeNull(),
+		);
+		await user.click(option("Yes"));
+		await waitFor(() => expect(sent).toHaveLength(1));
 	});
 
 	it("that comes back still has what was typed", async () => {
