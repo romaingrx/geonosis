@@ -15,6 +15,7 @@ import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
+import { UnsentDrafts } from "../issues/change/unsent-drafts";
 import { CodeSkeleton } from "./code-skeleton";
 import { CodeTitle } from "./code-title";
 import { LayoutControl } from "./layout-control";
@@ -79,11 +80,18 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 				)}
 			</header>
 			{decisions ? (
-				<NewerCode
-					decisions={decisions}
-					shown={decision}
-					code={parts.map(({ difference }) => difference)}
-				/>
+				<>
+					<NewerCode
+						decisions={decisions}
+						shown={decision}
+						code={parts.map(({ difference }) => difference)}
+					/>
+					<UnsentDrafts
+						issue={issue.number}
+						decisions={decisions}
+						className="border-b px-4 py-3 md:px-6"
+					/>
+				</>
 			) : null}
 			{failed?.error ? (
 				<QueryError

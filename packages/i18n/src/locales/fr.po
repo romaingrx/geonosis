@@ -14,9 +14,9 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
-#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
-msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Cette page montre ce qui est enregistré maintenant."
+#: ../../apps/web/src/features/issues/change/unsent-drafts.tsx
+msgid "“{question}” was answered or changed meanwhile. Your answer was not saved."
+msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Votre réponse n’a pas été enregistrée."
 
 #: ../../apps/web/src/features/code/github-link.tsx
 msgid "(opens a new tab)"
@@ -598,7 +598,7 @@ msgstr "Abandonner"
 msgid "Discard changes?"
 msgstr "Abandonner les modifications ?"
 
-#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+#: ../../apps/web/src/features/issues/change/unsent-drafts.tsx
 msgid "Dismiss"
 msgstr "Fermer"
 
@@ -1926,7 +1926,7 @@ msgstr "Vérification erronée"
 msgid "Yes"
 msgstr "Oui"
 
-#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+#: ../../apps/web/src/features/issues/change/unsent-drafts.tsx
 msgid "You wrote:"
 msgstr "Vous avez écrit :"
 

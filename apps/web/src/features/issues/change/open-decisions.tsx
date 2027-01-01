@@ -8,7 +8,7 @@ import { AskedRun } from "./asked-run";
 import { useDrafts } from "./drafts";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
-import { UnsentDraft } from "./unsent-draft";
+import { UnsentDrafts } from "./unsent-drafts";
 import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
@@ -27,7 +27,7 @@ export function OpenDecisions({
 	runs,
 	mapChange,
 }: OpenDecisionsProps) {
-	const { drafts, draftOf, keep, drop } = useDrafts(issue);
+	const { draftOf, keep, drop } = useDrafts(issue);
 	const isReplacement = useReplaced(decisions);
 	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
@@ -38,13 +38,11 @@ export function OpenDecisions({
 	);
 	const isOpen = (id: string) =>
 		open.some(({ decision }) => decision.id === id);
-	const unsent = drafts.filter(({ id }) => !isOpen(id));
-	if (open.length === 0 && unsent.length === 0) return null;
 	const canFold = open.length > 1;
 	const isKept = chosen === null || (chosen !== undefined && isOpen(chosen));
 	const unfolded = isKept ? chosen : open[0]?.decision.id;
 	return (
-		<div className="flex flex-col gap-4">
+		<>
 			{open.length === 0 ? null : (
 				<div className="flex flex-col rounded-lg border bg-card p-1">
 					{open.map(({ decision, asked }) => (
@@ -89,15 +87,7 @@ export function OpenDecisions({
 					))}
 				</div>
 			)}
-			<output className="flex flex-col gap-3 empty:hidden">
-				{unsent.map((draft) => (
-					<UnsentDraft
-						key={draft.id}
-						draft={draft}
-						onDrop={() => drop(draft.id)}
-					/>
-				))}
-			</output>
-		</div>
+			<UnsentDrafts issue={issue} decisions={decisions} />
+		</>
 	);
 }

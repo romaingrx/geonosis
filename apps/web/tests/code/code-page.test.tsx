@@ -13,10 +13,11 @@ import {
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { giveElementsSize } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { createBrowserHistory } from "@tanstack/react-router";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
@@ -39,6 +40,15 @@ const give = (...parts: PartCode[]) =>
 	server.use(handleGetIssueCode({ body: { parts } }));
 const openAnswer = async () =>
 	userEvent.click(await screen.findByRole("button", { name: "Answer" }));
+const typeReason = async () => {
+	await userEvent.click(screen.getByRole("button", { name: "No" }));
+	await userEvent.type(
+		await screen.findByRole("textbox", { name: "Reason" }),
+		"Wrong day",
+	);
+};
+const isCloseStopped = () =>
+	!window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 const findFiles = () => screen.findByRole("list", { name: "Changed files" });
 
 beforeEach(() => {
@@ -116,8 +126,11 @@ describe("the page with the code of a merge", () => {
 			),
 		);
 		openApp(pageOf(QUESTION));
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"This change is too large to show here. Some files are missing. Open on GitHub",
+		const notice = await screen.findByText(
+			/^This change is too large to show here/,
+		);
+		expect(notice.closest("output")).toHaveTextContent(
+			"Some files are missing. Open on GitHub",
 		);
 		const binary = await screen.findByText(/^No lines to show/);
 		expect(binary.parentElement).toHaveTextContent("Open on GitHub");
@@ -209,11 +222,7 @@ describe("an answer on the page with the code", () => {
 		);
 		openApp(pageOf(QUESTION));
 		await openAnswer();
-		await userEvent.click(screen.getByRole("button", { name: "No" }));
-		await userEvent.type(
-			await screen.findByRole("textbox", { name: "Reason" }),
-			"Wrong day",
-		);
+		await typeReason();
 		expect(sent).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("link", { name: "#7" }));
 		await screen.findByRole("heading", { name: "Show the date" });
@@ -222,9 +231,24 @@ describe("an answer on the page with the code", () => {
 		);
 	});
 
+	it("asks before a closed tab loses a reason", async () => {
+		window.history.replaceState(null, "", pageOf(QUESTION));
+		const history = createBrowserHistory();
+		onTestFinished(() => {
+			history.destroy();
+			window.history.replaceState(null, "", "/");
+		});
+		openApp(pageOf(QUESTION), { history });
+		await openAnswer();
+		expect(isCloseStopped()).toBe(false);
+		await typeReason();
+		expect(isCloseStopped()).toBe(true);
+	});
+
 	it("takes none for code that changed, and links to the new one", async () => {
 		const { router, queryClient } = openApp(pageOf(QUESTION));
 		await openAnswer();
+		await typeReason();
 		const next = merge(2, [{ ...SHOP, head: C }]);
 		show(next);
 		await queryClient.invalidateQueries(
@@ -239,6 +263,7 @@ describe("an answer on the page with the code", () => {
 		expect(
 			screen.getByRole("link", { name: "Open the question that waits now" }),
 		).toHaveAttribute("href", pageOf(next));
+		expect(screen.getByText("Wrong day")).toBeVisible();
 	});
 
 	it("still says that it failed after a person closed it", async () => {

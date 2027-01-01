@@ -157,6 +157,23 @@ describe("DiffBrowser", () => {
 		).toBeVisible();
 	});
 
+	it.each([
+		["a \u200F<\u200F\u200E b", "a ⟨U+200F⟩<⟨U+200F⟩⟨U+200E⟩ b"],
+		["// safe\u2028evil()", "// safe⟨U+2028⟩evil()"],
+		["// safe\revil()", "// safe⟨U+000D⟩evil()"],
+		['"\u{E0101}\u{E0150}"', '"⟨U+E0101⟩⟨U+E0150⟩"'],
+		["is\u200DAdmin", "is⟨U+200D⟩Admin"],
+		["❤\uFE0F\u200D🔥 1\uFE0F\u20E3", "❤\uFE0F\u200D🔥 1\uFE0F\u20E3"],
+		["ends\r", "ends"],
+	])("draws %j as %j", async (line, shown) => {
+		const { container } = show("unified", [
+			{ ...TEXT, patch: `@@ -1 +1 @@\n-old\n+${line}\n` },
+		]);
+		await waitFor(() =>
+			expect(drawn(container)[0]?.textContent).toContain(shown),
+		);
+	});
+
 	it("scrolls with the keyboard", async () => {
 		show();
 		const code = await screen.findByRole("region", { name: "Differences" });
