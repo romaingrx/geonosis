@@ -1,4 +1,5 @@
 import type { Decision } from "@geonosis/logic/issues";
+import { useBlocker } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useState } from "react";
 
 export interface Draft extends Pick<Decision, "id" | "question"> {
@@ -14,9 +15,14 @@ const DraftsContext = createContext<
 >(null);
 
 /** Unsent answers, which outlive a question that changes and the way to
- *  another page. */
+ *  another page. Only closing the app loses them, so it asks first. */
 export function DraftsProvider({ children }: { children: ReactNode }) {
 	const drafts = useState<Drafts>([]);
+	const [all] = drafts;
+	useBlocker({
+		shouldBlockFn: () => false,
+		enableBeforeUnload: () => all.length > 0,
+	});
 	return <DraftsContext value={drafts}>{children}</DraftsContext>;
 }
 
@@ -35,7 +41,7 @@ export function useDrafts(issue: number) {
 				...without(saved, id),
 				{ id, question, issue, reason },
 			]),
-		drop: ({ id }: Decision) => setAll((saved) => without(saved, id)),
+		drop: (id: string) => setAll((saved) => without(saved, id)),
 	};
 }
 

@@ -34,14 +34,11 @@ export function PartDiff({
 				layout={layout}
 				renderMissing={({ added, removed }) => (
 					<span className={textVariants({ size: "caption", tone: "muted" })}>
-						{/* A phone has no place for it beside the name of the file. */}
-						<span className="max-md:sr-only">
-							{added + removed > 0 ? (
-								<Trans>Too large to show here.</Trans>
-							) : (
-								<Trans>No lines to show: not text, empty or only moved.</Trans>
-							)}
-						</span>{" "}
+						{added + removed > 0 ? (
+							<Trans>Too large to show</Trans>
+						) : (
+							<Trans>No lines to show</Trans>
+						)}{" "}
 						{link}
 					</span>
 				)}

@@ -13,6 +13,7 @@ import { Skeleton } from "../../ui/skeleton";
 import { CollapsibleChevron } from "../collapsible-chevron";
 import type { DiffViewHandle } from "./diff-view";
 import { FileList } from "./file-list";
+import { foldersOf } from "./folders";
 import { LineCounts } from "./line-counts";
 import type { DiffFile, DiffLayout } from "./types";
 
@@ -40,12 +41,16 @@ export function DiffBrowser({
 	children,
 }: DiffBrowserProps) {
 	const isMobile = useIsMobile();
+	const folders = foldersOf(files);
+	const inOrder = folders.flatMap((folder) =>
+		folder.files.map(({ file }) => file),
+	);
 	const view = useRef<DiffViewHandle>(null);
-	const [current, setCurrent] = useState(files[0]?.path);
+	const [current, setCurrent] = useState(inOrder[0]?.path);
 	const [isListOpen, setIsListOpen] = useState(false);
 	const list = (
 		<FileList
-			files={files}
+			folders={folders}
 			current={current}
 			onOpen={(path) => {
 				setIsListOpen(false);
@@ -91,7 +96,7 @@ export function DiffBrowser({
 				<Suspense fallback={<Skeleton className="m-4 h-40" />}>
 					<DiffView
 						ref={view}
-						files={files}
+						files={inOrder}
 						layout={isMobile ? "unified" : layout}
 						renderMissing={renderMissing}
 						onScrolled={setCurrent}

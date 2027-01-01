@@ -12,14 +12,22 @@ import { useOptionLabel } from "../issues/change/use-option-label";
 interface MergeAnswerProps {
 	client: Client;
 	issue: number;
+	decisions: ReadonlyArray<Decision>;
 	/** The question that names the code on this page. */
-	decision: Decision;
+	shown: Decision["id"];
 }
 
 /** Lets a person answer where they read the code, or says what was answered. */
-export function MergeAnswer({ client, issue, decision }: MergeAnswerProps) {
+export function MergeAnswer({
+	client,
+	issue,
+	decisions,
+	shown,
+}: MergeAnswerProps) {
 	const { draftOf, keep, drop } = useDrafts(issue);
 	const optionLabel = useOptionLabel();
+	const decision = decisions.find(({ id }) => id === shown);
+	if (decision === undefined) return null;
 	if (decision.state.kind === "answered") {
 		const { by, option } = decision.state.answer;
 		const name = answererName(by);
@@ -34,10 +42,17 @@ export function MergeAnswer({ client, issue, decision }: MergeAnswerProps) {
 	}
 	return (
 		<Popover>
-			<PopoverTrigger render={<Button />}>
+			<PopoverTrigger
+				render={(props, { open }) => (
+					// The yes inside is then the main button.
+					<Button {...props} variant={open ? "outline" : "default"} />
+				)}
+			>
 				<Trans>Answer</Trans>
 			</PopoverTrigger>
+			{/* An answer that fails after it closed still says so. */}
 			<PopoverContent
+				keepMounted
 				align="end"
 				className="flex w-96 max-w-[90vw] flex-col gap-3"
 			>
@@ -52,7 +67,7 @@ export function MergeAnswer({ client, issue, decision }: MergeAnswerProps) {
 					// This question names the code on the page, so there is no other one in mind.
 					isReplacement={false}
 					onKeep={(reason) => keep(decision, reason)}
-					onDrop={() => drop(decision)}
+					onDrop={() => drop(decision.id)}
 				/>
 			</PopoverContent>
 		</Popover>

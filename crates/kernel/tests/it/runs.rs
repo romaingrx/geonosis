@@ -58,10 +58,7 @@ fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
             },
         ),
     ];
-    assert_eq!(
-        build_of(&runs, &change.version()),
-        Some((RunId::new(1), change))
-    );
+    assert_eq!(build_of(&runs, &change.version()), Some((&runs[0], change)));
 }
 
 #[test]
@@ -105,7 +102,7 @@ fn a_part_on_main_counts_as_it_landed_and_the_others_as_they_were_built() {
         head: commit(head),
     };
     assert_eq!(
-        as_landed(&runs, RunId::new(2), &change),
+        as_landed(&runs, &runs[1], &change),
         [difference("api", 5, 6), difference("web", 2, 4)]
     );
 }

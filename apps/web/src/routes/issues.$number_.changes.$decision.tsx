@@ -1,29 +1,31 @@
 import {
 	codeSearchSchema,
+	decisionIdSchema,
 	issueChangeQueryOptions,
 	issueCodeQueryOptions,
 	issueNumberSchema,
 	issueQueryOptions,
 } from "@geonosis/logic/issues";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
-import { Skeleton } from "@geonosis/ui/skeleton";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { numberParams } from "../components/number-params";
 import { orNotFound } from "../components/or-not-found";
 import { Page } from "../components/page";
 import { CodePage } from "../features/code/code-page";
+import { CodeSkeleton } from "../features/code/code-skeleton";
 
 const NUMBER = numberParams(issueNumberSchema);
 
 export const Route = createFileRoute("/issues/$number_/changes/$decision")({
 	staticData: { destination: null, section: "/issues" },
 	params: {
-		parse: ({ number, decision }) => ({
-			...NUMBER.parse({ number }),
-			decision,
-		}),
+		parse: ({ number, decision }) => {
+			const parsed = decisionIdSchema.safeParse(decision);
+			if (!parsed.success) throw notFound();
+			return { ...NUMBER.parse({ number }), decision: parsed.data };
+		},
 		stringify: ({ number, decision }) => ({
 			...NUMBER.stringify({ number }),
 			decision,
@@ -79,7 +81,7 @@ function CodePending() {
 	return (
 		<Page title={title} width="fill">
 			<output className="sr-only">{title}</output>
-			<Skeleton className="m-4 h-40" />
+			<CodeSkeleton />
 		</Page>
 	);
 }

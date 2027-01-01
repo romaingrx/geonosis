@@ -56,11 +56,24 @@ impl GitHub {
 impl FileAnswer {
     /// GitHub can cut the patch of a large file.
     fn has_every_line(&self, patch: &str) -> bool {
-        let count = |sign| patch.lines().filter(|line| line.starts_with(sign)).count();
-        [('+', self.additions), ('-', self.deletions)]
-            .into_iter()
-            .all(|(sign, expected)| u32::try_from(count(sign)) == Ok(expected))
+        let count = |signs: &[char]| patch.lines().filter(|line| line.starts_with(signs)).count();
+        let hunks = patch.lines().filter(|line| line.starts_with("@@ "));
+        let (before, after): (Vec<usize>, Vec<usize>) = hunks.filter_map(hunk_sizes).unzip();
+        u32::try_from(count(&['+'])) == Ok(self.additions)
+            && u32::try_from(count(&['-'])) == Ok(self.deletions)
+            && count(&['-', ' ']) == before.iter().sum::<usize>()
+            && count(&['+', ' ']) == after.iter().sum::<usize>()
     }
+}
+
+/// The lines before and after a hunk, from `@@ -7,3 +7,4 @@`. One line has no number.
+fn hunk_sizes(header: &str) -> Option<(usize, usize)> {
+    let mut ranges = header.split(' ').skip(1);
+    let mut size = || match ranges.next()?.split_once(',') {
+        Some((_, lines)) => lines.parse().ok(),
+        None => Some(1),
+    };
+    Some((size()?, size()?))
 }
 
 impl From<FileAnswer> for ChangedFile {

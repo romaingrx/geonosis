@@ -69,6 +69,7 @@ export function DiffView({
 	return (
 		<CodeView
 			ref={view}
+			containerRef={takeKeys}
 			items={items}
 			style={DIFF_STYLE}
 			className="h-full overflow-auto"
@@ -95,4 +96,12 @@ export function DiffView({
 			}}
 		/>
 	);
+}
+
+/** The keys that scroll only reach an element that takes the focus. */
+function takeKeys(scroller: HTMLDivElement | null) {
+	if (scroller === null) return;
+	scroller.tabIndex = 0;
+	scroller.role = "region";
+	scroller.ariaLabel = t`Differences`;
 }

@@ -139,6 +139,23 @@ describe("the page with the code of a merge", () => {
 		expect(await findFiles()).toBeVisible();
 	});
 
+	it("says when the questions did not load", async () => {
+		server.use(handleGetIssueChange(() => errorResponse("internal")));
+		openApp(pageOf(QUESTION));
+		expect(await findFiles()).toBeVisible();
+		await screen.findByRole("alert");
+		show(QUESTION);
+		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByRole("button", { name: "Answer" })).toBeVisible();
+	});
+
+	it("says that a wrong address has no page", async () => {
+		openApp("/issues/7/changes/nonsense");
+		expect(
+			await screen.findByRole("heading", { name: "Page not found" }),
+		).toBeVisible();
+	});
+
 	it("says that an unknown issue does not exist", async () => {
 		server.use(
 			handleGetIssue(() => errorResponse("issue_not_found")),
@@ -199,7 +216,10 @@ describe("an answer on the page with the code", () => {
 		);
 		expect(sent).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("link", { name: "#7" }));
-		expect(await screen.findByDisplayValue("Wrong day")).toBeVisible();
+		await screen.findByRole("heading", { name: "Show the date" });
+		expect(await screen.findByRole("textbox", { name: "Reason" })).toHaveValue(
+			"Wrong day",
+		);
 	});
 
 	it("takes none for code that changed, and links to the new one", async () => {
@@ -217,7 +237,38 @@ describe("an answer on the page with the code", () => {
 			screen.queryByRole("button", { name: "Yes" }),
 		).not.toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: "Read the new version to answer" }),
+			screen.getByRole("link", { name: "Open the question that waits now" }),
+		).toHaveAttribute("href", pageOf(next));
+	});
+
+	it("still says that it failed after a person closed it", async () => {
+		server.use(
+			handleAnswerDecision(async () => {
+				await waitFor(() => {
+					expect(
+						screen.queryByRole("button", { name: "Yes" }),
+					).not.toBeInTheDocument();
+				});
+				return errorResponse("internal");
+			}),
+		);
+		openApp(pageOf(QUESTION));
+		await openAnswer();
+		await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+		await userEvent.keyboard("{Escape}");
+		await openAnswer();
+		expect(await screen.findByRole("alert")).toBeVisible();
+	});
+
+	it("belongs to the question that waits, when another person is asked", async () => {
+		const next = merge(2, [FIRST, DOCS]);
+		show(next);
+		openApp(pageOf(QUESTION));
+		expect(
+			await screen.findByText("This question needs no answer any more."),
+		).toBeVisible();
+		expect(
+			screen.getByRole("link", { name: "Open the question that waits now" }),
 		).toHaveAttribute("href", pageOf(next));
 	});
 

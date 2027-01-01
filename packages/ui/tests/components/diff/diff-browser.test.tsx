@@ -13,14 +13,16 @@ import { setupViewport } from "../../../src/testing/viewport";
 
 const viewport = setupViewport();
 
+const TEXT: DiffFile = {
+	path: "src/date.ts",
+	change: { kind: "modified" },
+	added: 1,
+	removed: 1,
+	patch: "@@ -1 +1 @@\n-const day = 1;\n+const day = 2;",
+};
+
 const FILES: ReadonlyArray<DiffFile> = [
-	{
-		path: "src/date.ts",
-		change: { kind: "modified" },
-		added: 1,
-		removed: 1,
-		patch: "@@ -1 +1 @@\n-const day = 1;\n+const day = 2;",
-	},
+	TEXT,
 	{
 		path: "src/<odd> name.ts",
 		change: { kind: "renamed", from: "src/old.ts" },
@@ -37,11 +39,11 @@ const FILES: ReadonlyArray<DiffFile> = [
 	},
 ];
 
-const show = (layout: DiffLayout = "unified") =>
+const show = (layout: DiffLayout = "unified", files = FILES) =>
 	render(
 		<ThemeProvider>
 			<DiffBrowser
-				files={FILES}
+				files={files}
 				layout={layout}
 				renderMissing={({ path }) => `Nothing to show for ${path}`}
 			>
@@ -73,7 +75,7 @@ describe("DiffBrowser", () => {
 				.getAllByRole("button")
 				.map((button) => button.textContent),
 		).toEqual(["date.ts+1−1", "<odd> name.ts+1", "logo.png"]);
-		expect(within(list).getByText("src")).toBeVisible();
+		expect(within(list).getByText("src/")).toBeVisible();
 		expect(screen.getByText("3 files")).toBeVisible();
 		await expectNoAxeViolations(container);
 	});
@@ -118,5 +120,48 @@ describe("DiffBrowser", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("list")).not.toBeInTheDocument(),
 		);
+	});
+
+	it("shows the files in the order of the list", async () => {
+		const { container } = show("unified", [
+			{ ...TEXT, path: "a/b.ts" },
+			{ ...TEXT, path: "a/c/d.ts" },
+			{ ...TEXT, path: "a/e.ts" },
+		]);
+		await waitFor(() => expect(drawn(container)).toHaveLength(3));
+		expect(
+			drawn(container).map(
+				(root) => /a\/[\w/]+\.ts/.exec(root.textContent)?.[0],
+			),
+		).toEqual(["a/b.ts", "a/e.ts", "a/c/d.ts"]);
+		expect(
+			screen.getAllByRole("button").map((button) => button.textContent),
+		).toEqual(["b.ts+1−1", "e.ts+1−1", "d.ts+1−1"]);
+	});
+
+	it("shows the characters that hide what the code does", async () => {
+		const { container } = show("unified", [
+			{
+				...TEXT,
+				path: "a\u202E.ts",
+				patch: "@@ -1 +1 @@\n-a\n+b \u202E// safe\u2066\u200B 👩\u200D💻",
+			},
+		]);
+		await waitFor(() =>
+			expect(drawn(container)[0]?.textContent).toContain(
+				"b ⟨U+202E⟩// safe⟨U+2066⟩⟨U+200B⟩ 👩\u200D💻",
+			),
+		);
+		expect(
+			screen.getByRole("button", { name: /^a⟨U\+202E⟩\.ts/ }),
+		).toBeVisible();
+	});
+
+	it("scrolls with the keyboard", async () => {
+		show();
+		const code = await screen.findByRole("region", { name: "Differences" });
+		screen.getByRole("button", { name: /^logo\.png/ }).focus();
+		await userEvent.tab();
+		expect(code).toHaveFocus();
 	});
 });

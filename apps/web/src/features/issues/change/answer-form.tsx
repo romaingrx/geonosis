@@ -84,7 +84,7 @@ export function AnswerForm({
 		return form.handleSubmit(({ reason }) => send(option, reason))();
 	};
 	return (
-		<Form {...form}>
+		<Form {...form} navigationGuard={false}>
 			<form
 				noValidate
 				aria-label={inlineMarkdownText(question)}

@@ -229,8 +229,10 @@ describe("an answer on the page of an issue", () => {
 		await userEvent.click(option("No"));
 		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(screen.getByRole("status")).toHaveTextContent(
-			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
+			/was answered or changed meanwhile.*You wrote:.*Not like this/,
 		);
+		await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 
 	it("keeps the reason when it does not arrive", async () => {

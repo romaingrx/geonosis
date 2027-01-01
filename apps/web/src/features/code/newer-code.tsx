@@ -1,41 +1,51 @@
-import type { Decision } from "@geonosis/logic/issues";
+import type { Decision, PartDifference } from "@geonosis/logic/issues";
 import { Alert, AlertDescription, AlertTitle } from "@geonosis/ui/alert";
 import { Trans } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
+import { codeOf } from "../issues/change/code-of";
 
 interface NewerCodeProps {
 	decisions: ReadonlyArray<Decision>;
-	/** The question of this page. Undefined when it waits for nobody any more. */
-	shown: Decision | undefined;
+	/** The question of this page. It is gone when it needs no answer any more. */
+	shown: Decision["id"];
+	/** The code of this page. */
+	code: ReadonlyArray<PartDifference>;
 }
 
-/** Says that the code of this page is not what a merge waits for now. */
-export function NewerCode({ decisions, shown }: NewerCodeProps) {
-	const newer = decisions.find(
-		({ subject, state, version }) =>
-			subject.kind === "merge" &&
-			state.kind === "open" &&
-			version !== shown?.version,
+/** Says when a merge does not wait for an answer on this page. */
+export function NewerCode({ decisions, shown, code }: NewerCodeProps) {
+	const question = decisions.find(({ id }) => id === shown);
+	if (question?.state.kind === "open") return null;
+	const waiting = decisions.find(
+		({ subject, state }) => subject.kind === "merge" && state.kind === "open",
 	);
-	if (newer === undefined && shown !== undefined) return null;
+	const isNewer =
+		waiting !== undefined &&
+		commitsOf(codeOf(waiting.subject)) !== commitsOf(code);
+	if (question !== undefined && !isNewer) return null;
 	return (
 		<Alert size="compact" className="rounded-none border-x-0 border-t-0">
 			<AlertTitle>
-				<Trans>This code changed meanwhile.</Trans>
-			</AlertTitle>
-			<AlertDescription>
-				{newer === undefined ? (
-					<Trans>Nobody has to answer for this version any more.</Trans>
+				{isNewer ? (
+					<Trans>This code changed meanwhile.</Trans>
 				) : (
+					<Trans>This question needs no answer any more.</Trans>
+				)}
+			</AlertTitle>
+			{waiting === undefined ? null : (
+				<AlertDescription>
 					<Link
 						from="/issues/$number/changes/$decision"
-						params={{ decision: newer.id }}
+						params={{ decision: waiting.id }}
 						className="underline"
 					>
-						<Trans>Read the new version to answer</Trans>
+						<Trans>Open the question that waits now</Trans>
 					</Link>
-				)}
-			</AlertDescription>
+				</AlertDescription>
+			)}
 		</Alert>
 	);
 }
+
+const commitsOf = (code: ReadonlyArray<PartDifference>) =>
+	code.map(({ repo, base, head }) => `${repo} ${base} ${head}`).join("\n");

@@ -150,13 +150,17 @@ async fn a_person_reads_each_changed_file(pool: PgPool) {
 async fn a_file_without_all_of_its_lines_shows_none(pool: PgPool) {
     let cut = "x\n".repeat(1500);
     let left_out = "x\n".repeat(2500);
+    let end = "c\n".repeat(4);
+    let cut_at_its_end = ["x\n".repeat(998), end.clone()].concat();
+    let before: Files<'_> = &[("cut at its end", end.as_bytes())];
     let after: Files<'_> = &[
         ("binary", b"\0\x01"),
         ("cut", cut.as_bytes()),
+        ("cut at its end", cut_at_its_end.as_bytes()),
         ("left out", left_out.as_bytes()),
         ("whole", b"x\n"),
     ];
-    let part = Reading::new(pool, &[], after).await.part().await;
+    let part = Reading::new(pool, before, after).await.part().await;
     let shown: Vec<_> = part
         .files
         .iter()
@@ -165,6 +169,7 @@ async fn a_file_without_all_of_its_lines_shows_none(pool: PgPool) {
     let expected = [
         ("binary", 0, false),
         ("cut", 1500, false),
+        ("cut at its end", 998, false),
         ("left out", 2500, false),
         ("whole", 1, true),
     ];

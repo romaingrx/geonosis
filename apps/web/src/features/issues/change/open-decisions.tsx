@@ -82,7 +82,7 @@ export function OpenDecisions({
 									draft={draftOf(decision.id)}
 									isReplacement={isReplacement(decision)}
 									onKeep={(reason) => keep(decision, reason)}
-									onDrop={() => drop(decision)}
+									onDrop={() => drop(decision.id)}
 								/>
 							</div>
 						</OpenDecision>
@@ -91,7 +91,11 @@ export function OpenDecisions({
 			)}
 			<output className="flex flex-col gap-3 empty:hidden">
 				{unsent.map((draft) => (
-					<UnsentDraft key={draft.id} draft={draft} />
+					<UnsentDraft
+						key={draft.id}
+						draft={draft}
+						onDrop={() => drop(draft.id)}
+					/>
 				))}
 			</output>
 		</div>

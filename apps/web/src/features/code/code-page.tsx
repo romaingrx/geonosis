@@ -12,10 +12,10 @@ import {
 } from "@geonosis/ui/commands";
 import { useIsMobile } from "@geonosis/ui/hooks/use-mobile";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
-import { Skeleton } from "@geonosis/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
+import { CodeSkeleton } from "./code-skeleton";
 import { CodeTitle } from "./code-title";
 import { LayoutControl } from "./layout-control";
 import { MergeAnswer } from "./merge-answer";
@@ -53,18 +53,20 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 				}),
 		}),
 	]);
+	const failed = [code, change].find((query) => query.isLoadingError);
 	const parts = code.data?.parts ?? [];
 	const shown = parts[part - 1] ?? parts[0];
-	const question = change.data?.decisions.find(({ id }) => id === decision);
-	const answer =
-		question && code.data ? (
-			<MergeAnswer
-				key={decision}
-				client={client}
-				issue={issue.number}
-				decision={question}
-			/>
-		) : null;
+	const decisions = code.data && change.data?.decisions;
+	const answer = decisions ? (
+		<MergeAnswer
+			key={decision}
+			client={client}
+			issue={issue.number}
+			decisions={decisions}
+			shown={decision}
+		/>
+	) : null;
+	if (code.isPending) return <CodeSkeleton />;
 	return (
 		<>
 			<header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3 md:px-6">
@@ -76,24 +78,27 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 					</>
 				)}
 			</header>
-			{change.data ? (
-				<NewerCode decisions={change.data.decisions} shown={question} />
+			{decisions ? (
+				<NewerCode
+					decisions={decisions}
+					shown={decision}
+					code={parts.map(({ difference }) => difference)}
+				/>
+			) : null}
+			{failed?.error ? (
+				<QueryError
+					className="m-4 w-auto"
+					error={toDisplayableError(failed.error)}
+					onRetry={() => void failed.refetch()}
+				/>
 			) : null}
 			{shown ? (
 				<PartDiff key={shown.difference.head} part={shown}>
 					<PartSteps parts={parts} current={shown} />
 				</PartDiff>
-			) : code.error ? (
-				<QueryError
-					className="m-4 w-auto"
-					error={toDisplayableError(code.error)}
-					onRetry={() => void code.refetch()}
-				/>
-			) : (
-				<Skeleton className="m-4 h-40" />
-			)}
-			{isMobile && answer ? (
-				<div className="border-t px-4 py-3">{answer}</div>
+			) : null}
+			{isMobile ? (
+				<div className="border-t px-4 py-3 empty:hidden">{answer}</div>
 			) : null}
 		</>
 	);

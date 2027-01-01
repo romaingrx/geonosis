@@ -1,3 +1,4 @@
+import { Button } from "@geonosis/ui/button";
 import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
@@ -5,7 +6,12 @@ import { ProseValue } from "@geonosis/ui/value";
 import { Trans } from "@lingui/react/macro";
 import type { Draft } from "./drafts";
 
-export function UnsentDraft({ draft }: { draft: Draft }) {
+interface UnsentDraftProps {
+	draft: Draft;
+	onDrop: () => void;
+}
+
+export function UnsentDraft({ draft, onDrop }: UnsentDraftProps) {
 	const question = <InlineMarkdown source={draft.question} />;
 	return (
 		<div className="flex flex-col gap-1">
@@ -22,6 +28,14 @@ export function UnsentDraft({ draft }: { draft: Draft }) {
 					className={textVariants({ tone: "muted", leading: "prose" })}
 				/>
 			)}
+			<Button
+				variant="outline"
+				size="sm"
+				className="mt-1 w-fit"
+				onClick={onDrop}
+			>
+				<Trans>Dismiss</Trans>
+			</Button>
 		</div>
 	);
 }

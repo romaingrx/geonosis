@@ -40,6 +40,7 @@ export {
 export {
 	answerReasonSchema,
 	codeSearchSchema,
+	decisionIdSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

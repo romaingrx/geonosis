@@ -46,6 +46,9 @@ use crate::reconciler::{CodeHost, OutsideError, Progress};
 /// Where people see it.
 const WEB: &str = "https://github.com";
 
+/// So that GitHub does not refuse a build with many parts.
+pub(crate) const CALLS_AT_ONCE: usize = 16;
+
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
 

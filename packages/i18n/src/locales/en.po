@@ -578,6 +578,10 @@ msgstr "Descending"
 msgid "Difference"
 msgstr "Difference"
 
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "Differences"
+msgstr "Differences"
+
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard"
 msgstr "Discard"
@@ -585,6 +589,10 @@ msgstr "Discard"
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard changes?"
 msgstr "Discard changes?"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
 
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Displays the mobile sidebar."
@@ -1039,8 +1047,8 @@ msgid "No line break at the end of the file"
 msgstr "No line break at the end of the file"
 
 #: ../../apps/web/src/features/code/part-diff.tsx
-msgid "No lines to show: not text, empty or only moved."
-msgstr "No lines to show: not text, empty or only moved."
+msgid "No lines to show"
+msgstr "No lines to show"
 
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
@@ -1109,10 +1117,6 @@ msgstr "no upper bound"
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "No views match."
 msgstr "No views match."
-
-#: ../../apps/web/src/features/code/newer-code.tsx
-msgid "Nobody has to answer for this version any more."
-msgstr "Nobody has to answer for this version any more."
 
 #: ../../apps/web/src/features/issues/history/lines/planned.tsx
 #: ../ui/src/patterns/section/section-header.tsx
@@ -1192,6 +1196,10 @@ msgstr "Open menu"
 #: ../../apps/web/src/features/code/github-link.tsx
 msgid "Open on GitHub"
 msgstr "Open on GitHub"
+
+#: ../../apps/web/src/features/code/newer-code.tsx
+msgid "Open the question that waits now"
+msgstr "Open the question that waits now"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Open the row"
@@ -1310,10 +1318,6 @@ msgstr "Proven"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
-
-#: ../../apps/web/src/features/code/newer-code.tsx
-msgid "Read the new version to answer"
-msgstr "Read the new version to answer"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1726,6 +1730,10 @@ msgstr "This issue then stops. A new goal needs a new issue."
 msgid "This question changed while this page was open."
 msgstr "This question changed while this page was open."
 
+#: ../../apps/web/src/features/code/newer-code.tsx
+msgid "This question needs no answer any more."
+msgstr "This question needs no answer any more."
+
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Time"
@@ -1752,8 +1760,8 @@ msgid "Toggle sidebar"
 msgstr "Toggle sidebar"
 
 #: ../../apps/web/src/features/code/part-diff.tsx
-msgid "Too large to show here."
-msgstr "Too large to show here."
+msgid "Too large to show"
+msgstr "Too large to show"
 
 #: ../ui/src/patterns/empty-state/empty-state.tsx
 msgid "Try a different search or clear your filters."
