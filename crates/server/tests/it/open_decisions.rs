@@ -1,5 +1,7 @@
 //! The questions that wait for a person, in all issues.
 
+use std::collections::BTreeSet;
+
 use api::{
     changes::ChangeDetails,
     decisions::{DecisionState, OpenDecision, OpenDecisions, Topic},
@@ -67,8 +69,8 @@ async fn the_questions_of_all_issues_are_in_one_list(pool: PgPool) {
         topics(&list),
         [(Topic::Question, first), (Topic::Goal, second)]
     );
-    let goals: Vec<_> = list.iter().map(|one| one.goal).collect();
-    assert_eq!(goals, [None, Some(work.goal.get())]);
+    let asked_for: Vec<_> = list.iter().map(|one| one.goal).collect();
+    assert_eq!(asked_for, [None, Some(work.goal.get())]);
     let [Timestamp(old), Timestamp(new)] = [&list[0].asked_at, &list[1].asked_at];
     assert!(old < new);
 }
@@ -77,18 +79,18 @@ async fn the_questions_of_all_issues_are_in_one_list(pool: PgPool) {
 #[sqlx::test]
 async fn the_list_says_what_the_page_says(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
-    let mut asked = 0;
+    let mut asked = BTreeSet::new();
     loop {
         let step = work.take().await.unwrap();
         let list: Vec<_> = waiting(&pool).await.iter().map(|one| one.id).collect();
         assert_eq!(list, on_the_page(&work).await, "after {step:?}");
-        asked += list.len();
+        asked.extend(list);
         work.follow(&step).await;
         if step == Step::Advance(IssueState::Closed) {
             break;
         }
     }
-    assert!(asked > 1);
+    assert!(asked.len() > 1);
     assert_eq!(waiting(&pool).await, []);
 }
 
