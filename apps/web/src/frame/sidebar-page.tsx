@@ -16,7 +16,7 @@ import { useDestination } from "../commands/use-destinations";
 /** The link to a page, which stays marked on the pages under it. */
 export function SidebarPage({ to }: { to: NonNullable<LinkProps["to"]> }) {
 	const { i18n } = useLingui();
-	const { title, icon: Icon, command } = useDestination(to);
+	const { title, icon: Icon, command, badge: Badge } = useDestination(to);
 	const isSection = useMatches({
 		select: (matches) => matches.at(-1)?.staticData.section === to,
 	});
@@ -28,6 +28,7 @@ export function SidebarPage({ to }: { to: NonNullable<LinkProps["to"]> }) {
 				render={<Link to={to} />}
 				tooltip={label}
 				isActive={isHere || isSection}
+				badge={Badge && <Badge />}
 				shortcut={
 					<CommandShortcut commandId={commandId(catalog.global, command)} />
 				}

@@ -230,6 +230,10 @@ msgstr "a person refused the merge"
 msgid "a reviewer refused the change"
 msgstr "a reviewer refused the change"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "About"
+msgstr "About"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -281,6 +285,10 @@ msgstr "another version of this goal"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
 msgstr "Ascending"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Asked"
+msgstr "Asked"
 
 #: ../../apps/web/src/features/preferences/language-control.tsx
 msgid "Auto"
@@ -687,6 +695,10 @@ msgstr "Goal"
 msgid "Goal {0}"
 msgstr "Goal {0}"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Goal {goal}"
+msgstr "Goal {goal}"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Group by"
@@ -873,6 +885,7 @@ msgstr "Load more"
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 #: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/routes/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"
@@ -1100,6 +1113,10 @@ msgstr "Nothing matches “{query}”. Try a different search."
 msgid "Nothing runs"
 msgstr "Nothing runs"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Nothing waits for you"
+msgstr "Nothing waits for you"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
@@ -1247,6 +1264,10 @@ msgstr "Proven"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Question"
+msgstr "Question"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1521,6 +1542,10 @@ msgstr "Sort by"
 msgid "Stage"
 msgstr "Stage"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "State"
+msgstr "State"
+
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
 msgstr "Step {step} of {total}"
@@ -1731,6 +1756,11 @@ msgstr "View settings"
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "Views"
 msgstr "Views"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+#: ../../apps/web/src/routes/waiting.tsx
+msgid "Waiting for you"
+msgstr "Waiting for you"
 
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Waiting, {since}"

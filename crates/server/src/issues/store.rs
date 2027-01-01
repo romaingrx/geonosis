@@ -118,6 +118,34 @@ pub(super) async fn list(
     .await
 }
 
+/// The issues that could still need an answer of the reader, from old to new.
+pub(super) async fn asking(db: impl PgExecutor<'_>, reader: Reader) -> sqlx::Result<Vec<Issue>> {
+    sqlx::query_as!(
+        Issue,
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where state <> 'closed'
+            and role_in($1, issue.product) is not null
+            and exists (
+                select from decision
+                left join run on run.id = run_id
+                where asked_id = $1 and answer is null and (
+                    issue.id in (decision.issue_id, run.issue_id)
+                    or (subject = 'goal' and decision.goal_id = issue.goal_id)
+                )
+            )
+        order by issue.number"#,
+        reader.person().uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
     product: &ProductName,

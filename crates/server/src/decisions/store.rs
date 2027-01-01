@@ -120,6 +120,7 @@ pub(super) struct AskedRow {
     pub(super) options: Json<Vec<Choice>>,
     pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
+    pub(super) asked_at: OffsetDateTime,
     pub(super) answer: Option<Choice>,
     pub(super) reason: Option<String>,
     pub(super) answered_by: Option<String>,
@@ -168,6 +169,7 @@ pub(super) async fn asked(
             issue.number as "issue?", run_id as "run: KeyColumn",
             run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
             options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
+            uuid_extract_timestamp(decision.id) as "asked_at!",
             answer as "answer: Choice", reason, answerer.login as "answered_by?", answered_at
         from decision
         join person asked on asked.id = asked_id
