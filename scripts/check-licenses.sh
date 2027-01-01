@@ -13,7 +13,8 @@ refused=$(pnpm --recursive licenses list --json | jq --raw-output '
   | ["spdx-exceptions: CC-BY-3.0"] as $accepted
   | to_entries[]
   | .key as $license
-  | select($allowed | index($license) | not)
+  # SPDX names have no case.
+  | select($allowed | map(ascii_downcase) | index($license | ascii_downcase) | not)
   | .value[]
   | select(.name as $name | $reviewed | index($name) | not)
   | "\(.name): \($license)"
