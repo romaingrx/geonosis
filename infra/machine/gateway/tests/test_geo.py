@@ -161,7 +161,10 @@ def test_asks_a_person_and_goes_on(pod: Pod, provider: Provider, core: Core) -> 
     assert core.asked == [question]
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
     [answer] = [
-        block for block in provider.received[-1].body["messages"][2]["content"] if block["type"] == "tool_result"
+        block
+        for message in provider.received[-1].body["messages"]
+        for block in message["content"]
+        if isinstance(block, dict) and block.get("tool_use_id") == "toolu_2"
     ]
     assert "no answer comes in this run" in json.dumps(answer)
 
