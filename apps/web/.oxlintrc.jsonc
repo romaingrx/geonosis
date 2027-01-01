@@ -19,6 +19,11 @@
 						"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
 					},
 					{
+						"name": "@geonosis/api/client",
+						"importNames": ["Client"],
+						"message": "Take the client from useApiClient, not from a prop.",
+					},
+					{
 						"name": "@geonosis/ui/heading",
 						"message": "Use the headings of @geonosis/ui/components/heading.",
 					},

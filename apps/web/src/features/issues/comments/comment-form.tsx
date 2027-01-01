@@ -13,6 +13,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveErrorText } from "../../../components/save-error-text";
+import { useApiClient } from "../../../use-api-client";
 import type { CommentDraft, Comments } from "./use-comments";
 
 interface CommentFormProps {
@@ -22,10 +23,11 @@ interface CommentFormProps {
 }
 
 export function CommentForm({
-	comments: { client, issue, write },
+	comments: { issue, write },
 	draft,
 	onClose,
 }: CommentFormProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const { about, name } = draft;
 	const form = useZodForm(commentTextSchema, { text: draft.text });
