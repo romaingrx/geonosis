@@ -29,19 +29,21 @@ async fn a_person_and_their_rights_are_in_the_history_once(pool: PgPool) {
 async fn only_the_newest_person_of_the_settings_is_an_admin(pool: PgPool) {
     let before = ada(&pool).await;
     let now = enroll(&pool, "bob").await;
-    people::make_only_admin(&pool, now).await.unwrap();
+    // The server does this at each start.
+    for _ in 0..2 {
+        people::make_only_admin(&pool, now).await.unwrap();
+    }
     let admins: Vec<String> = sqlx::query_scalar("select login from person where is_admin")
         .fetch_all(&pool)
         .await
         .unwrap();
     assert_eq!(admins, ["bob"]);
     let history = facts(&pool, &format!("person/{}", key(before))).await;
+    let change = json!({"is_admin": {"from": true, "to": false}});
+    let demoted = history.iter().filter(|(kind, _)| kind == "person.demoted");
     assert_eq!(
-        history.last(),
-        Some(&(
-            "person.demoted".to_owned(),
-            json!({"is_admin": {"from": true, "to": false}})
-        ))
+        demoted.collect::<Vec<_>>(),
+        [&("person.demoted".to_owned(), change)]
     );
 }
 

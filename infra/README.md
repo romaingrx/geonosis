@@ -79,7 +79,7 @@ before Geonosis had a sign-in, needs two more steps on its page on GitHub:
 
 Then run `setup.sh` again, and open the page at `http://127.0.0.1:5173`. A private
 app of a person lets in only that person. With the app of an organization, everyone for
-whom core ever started can sign in, and stays an admin.
+whom core ever started can sign in, but only the person of the last start is an admin.
 
 A browser sends the sign-in to every port of `127.0.0.1`, so open other local pages
 at `localhost`.
