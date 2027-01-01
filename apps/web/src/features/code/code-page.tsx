@@ -10,21 +10,14 @@ import {
 	useRegisterCommands,
 	commandSpec,
 } from "@geonosis/ui/commands";
-import { DIFF_LAYOUTS } from "@geonosis/ui/components/diff";
-import { SurfaceTitle } from "@geonosis/ui/components/heading";
-import { InlineMarkdown } from "@geonosis/ui/components/markdown";
-import { SegmentedControl } from "@geonosis/ui/components/segmented-control";
 import { useIsMobile } from "@geonosis/ui/hooks/use-mobile";
-import { useStoredChoice } from "@geonosis/ui/hooks/use-stored-choice";
-import { MetaRow } from "@geonosis/ui/patterns/meta-row";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { Skeleton } from "@geonosis/ui/skeleton";
-import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
-import { CommitValue } from "../../components/commit-value";
-import { GitHubLink } from "./github-link";
+import { CodeTitle } from "./code-title";
+import { LayoutControl } from "./layout-control";
 import { MergeAnswer } from "./merge-answer";
 import { NewerCode } from "./newer-code";
 import { PartDiff } from "./part-diff";
@@ -46,10 +39,8 @@ interface CodePageProps {
 
 /** Reads what a merge changes, and answers it there. */
 export function CodePage({ client, issue, decision, part }: CodePageProps) {
-	const { t } = useLingui();
 	const isMobile = useIsMobile();
 	const navigate = useNavigate();
-	const [layout, setLayout] = useStoredChoice("diff-layout", DIFF_LAYOUTS);
 	const code = useQuery(issueCodeQueryOptions(client, issue.number, decision));
 	const change = useQuery(issueChangeQueryOptions(client, issue.number));
 	useActivateScope(SCOPE);
@@ -65,46 +56,31 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 	const parts = code.data?.parts ?? [];
 	const shown = parts[part - 1] ?? parts[0];
 	const question = change.data?.decisions.find(({ id }) => id === decision);
+	const answer =
+		question && code.data ? (
+			<MergeAnswer
+				key={decision}
+				client={client}
+				issue={issue.number}
+				decision={question}
+			/>
+		) : null;
 	return (
 		<>
-			<header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 pb-3">
-				<div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
-					<SurfaceTitle size="page">
-						<InlineMarkdown source={shown?.difference.title ?? issue.title} />
-					</SurfaceTitle>
-					{shown ? (
-						<MetaRow>
-							{shown.difference.repo}
-							<CommitValue commit={shown.difference.head} />
-							<GitHubLink difference={shown.difference} />
-						</MetaRow>
-					) : null}
-				</div>
+			<header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b px-4 py-3 md:px-6">
+				<CodeTitle issue={issue.title} part={shown?.difference} />
 				{isMobile ? null : (
-					<SegmentedControl
-						aria-label={t`Layout`}
-						value={layout}
-						options={[
-							{ value: "unified", label: t`One column` },
-							{ value: "split", label: t`Two columns` },
-						]}
-						onChange={setLayout}
-					/>
+					<>
+						<LayoutControl />
+						{answer}
+					</>
 				)}
-				{question && code.data ? (
-					<MergeAnswer
-						key={decision}
-						client={client}
-						issue={issue.number}
-						decision={question}
-					/>
-				) : null}
 			</header>
 			{change.data ? (
 				<NewerCode decisions={change.data.decisions} shown={question} />
 			) : null}
 			{shown ? (
-				<PartDiff key={shown.difference.head} part={shown} layout={layout}>
+				<PartDiff key={shown.difference.head} part={shown}>
 					<PartSteps parts={parts} current={shown} />
 				</PartDiff>
 			) : code.error ? (
@@ -116,6 +92,9 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 			) : (
 				<Skeleton className="m-4 h-40" />
 			)}
+			{isMobile && answer ? (
+				<div className="border-t px-4 py-3">{answer}</div>
+			) : null}
 		</>
 	);
 }

@@ -21,6 +21,14 @@ export const catalog = defineCommands({
 				keys: [[NAV_PREFIX, "M"]],
 				group: COMMAND_GROUPS.Navigation,
 			},
+			goToSettings: {
+				keys: [[NAV_PREFIX, "S"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
+			goToPreferences: {
+				keys: [[NAV_PREFIX, "P"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
 			newGoal: {
 				keys: [[NEW_PREFIX, "G"]],
 				group: COMMAND_GROUPS.Create,

@@ -39,6 +39,7 @@ export {
 	Plus as CreateIcon,
 	Quote as QuoteIcon,
 	Search as SearchIcon,
+	Settings as SettingsIcon,
 	SlidersHorizontal as PreferencesIcon,
 	Strikethrough as StrikethroughIcon,
 	TriangleAlert as WarningIcon,

@@ -5,6 +5,7 @@ import { DestinationCommands } from "../commands/destination-commands";
 import { ListHighlights } from "../commands/list-highlights";
 import { NotFound } from "../components/not-found";
 import { DraftsProvider } from "../features/issues/change/drafts";
+import { AppFrame } from "../frame/app-frame";
 import type { RouterContext } from "../router-context";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -19,7 +20,9 @@ function Root() {
 			<DestinationCommands />
 			<ListHighlights>
 				<DraftsProvider>
-					<Outlet />
+					<AppFrame>
+						<Outlet />
+					</AppFrame>
 				</DraftsProvider>
 			</ListHighlights>
 		</AppCommands>

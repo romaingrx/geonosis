@@ -10,7 +10,7 @@ import { Page } from "../components/page";
 import { GoalPage } from "../features/goals/goal-page";
 
 export const Route = createFileRoute("/goals/$number")({
-	staticData: { destination: null },
+	staticData: { destination: null, section: "/issues" },
 	params: numberParams(goalNumberSchema),
 	loader: async ({ context: { client, queryClient }, params }) => {
 		await orNotFound(
@@ -31,7 +31,6 @@ function GoalRoute() {
 	const { data: goal } = useSuspenseQuery(goalQueryOptions(client, number));
 	return (
 		<Page
-			root="/issues"
 			title={inlineMarkdownText(goal.text.outcome)}
 			place={t`Goal ${goal.number}`}
 			width="full"
@@ -45,7 +44,7 @@ function GoalPending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page root="/issues" title={title} width="full">
+		<Page title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<DetailPageSkeleton />
 		</Page>

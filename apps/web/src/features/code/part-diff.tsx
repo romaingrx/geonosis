@@ -1,13 +1,13 @@
 import type { PartCode } from "@geonosis/logic/issues";
-import { DiffBrowser, type DiffLayout } from "@geonosis/ui/components/diff";
+import { DiffBrowser } from "@geonosis/ui/components/diff";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
+import { usePreferences } from "../preferences/store";
 import { GitHubLink } from "./github-link";
 
 interface PartDiffProps {
 	part: PartCode;
-	layout: DiffLayout;
 	/** Shown over the list of the files. */
 	children: ReactNode;
 }
@@ -15,9 +15,9 @@ interface PartDiffProps {
 /** The code of one part, with a link to GitHub for all that is missing here. */
 export function PartDiff({
 	part: { difference, files, is_whole: isWhole },
-	layout,
 	children,
 }: PartDiffProps) {
+	const layout = usePreferences((state) => state.diffLayout);
 	const link = <GitHubLink difference={difference} />;
 	return (
 		<>

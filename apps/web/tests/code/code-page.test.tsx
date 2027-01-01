@@ -17,8 +17,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
+import { reloadStore } from "../reload-store";
 import { A, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
 
 const { server, openApp } = setupApp();
@@ -94,6 +96,7 @@ describe("the page with the code of a merge", () => {
 			await screen.findByRole("button", { name: "Two columns" }),
 		);
 		first.unmount();
+		await reloadStore(usePreferences);
 		openApp(pageOf(QUESTION));
 		expect(
 			await screen.findByRole("button", { name: "Two columns" }),

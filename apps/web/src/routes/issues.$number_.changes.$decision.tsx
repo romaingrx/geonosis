@@ -18,7 +18,7 @@ import { CodePage } from "../features/code/code-page";
 const NUMBER = numberParams(issueNumberSchema);
 
 export const Route = createFileRoute("/issues/$number_/changes/$decision")({
-	staticData: { destination: null },
+	staticData: { destination: null, section: "/issues" },
 	params: {
 		parse: ({ number, decision }) => ({
 			...NUMBER.parse({ number }),
@@ -59,7 +59,6 @@ function CodeRoute() {
 	const title = inlineMarkdownText(issue.title);
 	return (
 		<Page
-			root="/issues"
 			title={t`Code of ${title}`}
 			parent={
 				<Link to="/issues/$number" params={{ number }}>
@@ -78,7 +77,7 @@ function CodePending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page root="/issues" title={title} width="fill">
+		<Page title={title} width="fill">
 			<output className="sr-only">{title}</output>
 			<Skeleton className="m-4 h-40" />
 		</Page>
