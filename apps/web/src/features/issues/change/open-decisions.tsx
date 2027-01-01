@@ -9,6 +9,7 @@ import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
 import { useDrafts } from "./use-drafts";
+import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
 	client: Client;
@@ -26,7 +27,8 @@ export function OpenDecisions({
 	runs,
 	mapChange,
 }: OpenDecisionsProps) {
-	const { drafts, write } = useDrafts();
+	const { drafts, keep, drop } = useDrafts();
+	const isReplacement = useReplaced(decisions);
 	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
 	const open = decisions.flatMap((decision) =>
@@ -79,7 +81,9 @@ export function OpenDecisions({
 								issue={issue}
 								decision={decision}
 								draft={draftOf(decision.id)}
-								onDraft={(reason) => write(decision, reason)}
+								isReplacement={isReplacement(decision)}
+								onKeep={(reason) => keep(decision, reason)}
+								onDrop={() => drop(decision)}
 							/>
 						</OpenDecision>
 					))}

@@ -15,8 +15,8 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
-msgstr "« {question} » a reçu une réponse ou a changé pendant que vous écriviez. Cette page montre ce qui est enregistré maintenant. Vous avez écrit :"
+msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
+msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Cette page montre ce qui est enregistré maintenant."
 
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "(opens a new tab)"
@@ -245,6 +245,10 @@ msgstr "Ajouter une colonne à droite"
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Add a criterion"
 msgstr "Ajouter un critère"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Ajouter une raison"
 
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
@@ -1364,6 +1368,14 @@ msgstr "Dire non à cet objectif ?"
 msgid "Say why"
 msgstr "Dites pourquoi"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes"
+msgstr "Dire oui"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes to the new version?"
+msgstr "Dire oui à la nouvelle version ?"
+
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Search"
@@ -1601,6 +1613,10 @@ msgstr "C’est le plan. Aucun code n’est encore prouvé."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This question changed while this page was open."
+msgstr "Cette question a changé pendant que cette page était ouverte."
+
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Heure"
@@ -1749,6 +1765,10 @@ msgstr "Vérification erronée"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Oui"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "You wrote:"
+msgstr "Vous avez écrit :"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."

@@ -49,7 +49,7 @@ async fn answer_decision(
     let answer = NewAnswer {
         version: Version::new(new.version),
         choice: Choice::new(&new.option),
-        reason: Reason::parse(&new.reason)?,
+        reason: new.reason.as_deref().map(Reason::parse).transpose()?,
     };
     decisions.answer(DecisionId::from_uuid(id), &answer).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -67,7 +67,9 @@ impl From<DecisionError> for Failure {
             DecisionError::NotFound => ErrorCode::DecisionNotFound,
             DecisionError::NotAllowed(_) => ErrorCode::NotAllowed,
             DecisionError::Outdated => ErrorCode::Outdated,
-            DecisionError::UnknownOption(_) => ErrorCode::InvalidRequest,
+            DecisionError::UnknownOption(_) | DecisionError::NeedsReason => {
+                ErrorCode::InvalidRequest
+            }
             DecisionError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)

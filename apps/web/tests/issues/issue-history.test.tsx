@@ -77,7 +77,7 @@ const answered = {
 	kind: "answered",
 	decision: DECISION,
 	question: "Which color?",
-	reason: "Because",
+	reason: { kind: "shown", text: "Because" },
 } as const;
 
 const LINES: ReadonlyArray<[string, IssueEvent]> = [
@@ -192,7 +192,7 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 				...answered,
 				topic: "failed_check",
 				option: "the change is wrong",
-				reason: null,
+				reason: { kind: "hidden" },
 			},
 			ADA,
 		),
@@ -206,7 +206,7 @@ describe("the history of an issue", () => {
 				...answered,
 				topic: "merge",
 				option: "yes",
-				reason: "It is **fast**",
+				reason: { kind: "shown", text: "It is **fast**" },
 			},
 			ADA,
 		),
@@ -221,6 +221,21 @@ describe("the history of an issue", () => {
 		server.use(answer(line));
 		await openHistory();
 		expect(await findLine()).toHaveTextContent(sentence);
+	});
+
+	it("leaves out the reason that a yes does not have", async () => {
+		server.use(
+			answer(
+				event(
+					{ ...answered, topic: "merge", option: "yes", reason: null },
+					ADA,
+				),
+			),
+		);
+		await openHistory();
+		const line = await findLine();
+		expect(line).toHaveTextContent("ada approved the merge");
+		expect(line).not.toHaveTextContent(/stays hidden|Because/);
 	});
 
 	it("shows the end of a run before and after it moved", async () => {

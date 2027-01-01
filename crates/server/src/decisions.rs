@@ -43,7 +43,8 @@ pub struct Choice(String);
 pub struct NewAnswer {
     pub version: Version,
     pub choice: Choice,
-    pub reason: Reason,
+    /// Only a yes to an approval needs none.
+    pub reason: Option<Reason>,
 }
 
 impl Choice {
