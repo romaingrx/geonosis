@@ -53,7 +53,7 @@ export function OtherComments({
 				<output className="flex flex-col gap-3 empty:hidden">
 					{unsent.map((draft) => {
 						const { about, name, text } = draft;
-						return text === null || isCurrent(draft) ? null : (
+						return !text || isCurrent(draft) ? null : (
 							<div key={partKey(about)} className="flex flex-col gap-1">
 								<Text as="p">
 									<Trans>
