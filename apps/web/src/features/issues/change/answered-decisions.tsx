@@ -57,7 +57,12 @@ function AnsweredDecision({
 			}
 			detail={
 				<>
-					{optionLabel(option)}: <InlineMarkdown source={reasonText(reason)} />
+					{optionLabel(option)}
+					{reason === null ? null : (
+						<>
+							: <InlineMarkdown source={reasonText(reason)} />
+						</>
+					)}
 					<CodeLinks subject={subject} />
 				</>
 			}

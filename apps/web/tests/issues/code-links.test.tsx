@@ -93,11 +93,11 @@ describe("the links to the code of a merge", () => {
 		await expectNoAxeViolations(container);
 	});
 
-	it("comes before the reason with the keyboard", async () => {
+	it("comes before the answers with the keyboard", async () => {
 		await openQuestion(merge(1, [SHOP]));
 		screen.getByRole("link", { name: /ada\/shop/ }).focus();
 		await userEvent.tab();
-		expect(screen.getByRole("textbox", { name: "Reason" })).toHaveFocus();
+		expect(screen.getByRole("button", { name: "Yes" })).toHaveFocus();
 	});
 
 	it("shows only the newest code beside a new question", async () => {
@@ -122,7 +122,7 @@ describe("the links to the code of a merge", () => {
 				asked: "ada",
 				answer: {
 					option: "yes",
-					reason: "Good",
+					reason: { kind: "shown", text: "Good" },
 					by: { kind: "person", login: "ada" },
 					at: "2026-12-31T10:00:00Z",
 				},

@@ -17,5 +17,5 @@ export const newIssueTitleSchema = z.object({
 });
 
 export const answerReasonSchema = z.object({
-	reason: startsEmpty(zNewAnswer.shape.reason),
+	reason: startsEmpty(zNewAnswer.shape.reason.unwrap()),
 });

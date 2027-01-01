@@ -949,14 +949,55 @@
             "description": "One of the options."
           },
           "reason": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "None while it could tell a builder about the hidden checks."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerReason",
+                "description": "None when a person said yes and gave no reason."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
+      },
+      "AnswerReason": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "shown"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Until the issue is closed, because it could tell a builder about the hidden checks.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "hidden"
+                ]
+              }
+            }
+          }
+        ]
       },
       "Answerer": {
         "oneOf": [
@@ -2327,11 +2368,15 @@
                 "type": "string"
               },
               "reason": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "None while it could tell a builder about the hidden checks."
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AnswerReason",
+                    "description": "None when a person said yes and gave no reason."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "topic": {
                 "$ref": "#/components/schemas/Topic"
@@ -2740,7 +2785,11 @@
             "type": "string"
           },
           "reason": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only a yes to an approval needs none.",
             "minLength": 1
           },
           "version": {

@@ -246,6 +246,10 @@ msgstr "Add a column to the right"
 msgid "Add a criterion"
 msgstr "Add a criterion"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Add a reason"
+
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
 msgstr "Add a row below"

@@ -246,6 +246,10 @@ msgstr "Ajouter une colonne à droite"
 msgid "Add a criterion"
 msgstr "Ajouter un critère"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Ajouter une raison"
+
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
 msgstr "Ajouter une ligne en dessous"

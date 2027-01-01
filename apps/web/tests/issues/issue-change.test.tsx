@@ -51,7 +51,7 @@ const GOAL: Decision = {
 		asked: "ada",
 		answer: {
 			option: "yes",
-			reason: "Good",
+			reason: { kind: "shown", text: "Good" },
 			by: { kind: "person", login: "ada" },
 			at: AT,
 		},
