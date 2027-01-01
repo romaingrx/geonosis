@@ -29,3 +29,11 @@ export function useDestinations(): Array<
 		},
 	);
 }
+
+export function useDestination(path: NavigateOptions["to"]): Destination {
+	const destination = useDestinations().find(({ to }) => to === path);
+	if (destination === undefined) {
+		throw new Error(`The page "${String(path)}" declares no destination.`);
+	}
+	return destination;
+}
