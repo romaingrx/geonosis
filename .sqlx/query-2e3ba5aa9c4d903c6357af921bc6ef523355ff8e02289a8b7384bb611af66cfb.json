@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\",\n            run.report as \"report: Json<RunResult>\", run.summary as \"summary?\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            uuid_extract_timestamp(decision.id) as \"asked_at!\",\n            answer as \"answer: Choice\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        left join run on run.id = run_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
+  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\",\n            run.report as \"report: Json<RunResult>\", run.summary as \"summary?\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            uuid_extract_timestamp(decision.id) as \"asked_at!\",\n            answer as \"answer: ChoiceColumn\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        left join run on run.id = run_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
   "describe": {
     "columns": [
       {
@@ -170,7 +170,7 @@
       },
       {
         "ordinal": 14,
-        "name": "answer: Choice",
+        "name": "answer: ChoiceColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -240,5 +240,5 @@
       true
     ]
   },
-  "hash": "7b688853c791c7e2fe5a08eb5a14ef8de7cdfa9160efcf4656743f31f6b56e46"
+  "hash": "2e3ba5aa9c4d903c6357af921bc6ef523355ff8e02289a8b7384bb611af66cfb"
 }
