@@ -85,9 +85,9 @@ async fn a_github_in_trouble_signs_nobody_in() {
     let rude = StandIn::new(Mood::Refuses).await;
     let refused = enter(&rude, &rude.sign_in()).await.unwrap_err();
     assert!(
-        refused
-            .to_string()
-            .ends_with(r"Your account\nwas suspended"),
+        refused.to_string().ends_with(
+            r"502 Bad Gateway when asked who signs in: <html>\nThis page is taking too long"
+        ),
         "{refused}"
     );
 }

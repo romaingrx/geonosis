@@ -103,8 +103,8 @@ pub enum SignInError {
     Code(String),
     #[error("GitHub did not say who signs in: {0}")]
     User(#[from] reqwest::Error),
-    #[error("GitHub answered {status} when asked who signs in: {}", .message.escape_debug())]
-    UserRefused { status: StatusCode, message: String },
+    #[error("GitHub answered {status} when asked who signs in: {}", .body.escape_debug())]
+    UserRefused { status: StatusCode, body: String },
 }
 
 impl Question {
@@ -237,11 +237,6 @@ impl GitHubSignIn {
             id: u64,
         }
 
-        #[derive(Deserialize)]
-        struct Refusal {
-            message: String,
-        }
-
         let Http(client) = &self.http;
         let answer = client
             .get(self.own_user.clone())
@@ -250,8 +245,8 @@ impl GitHubSignIn {
             .await?;
         let status = answer.status();
         if !status.is_success() {
-            let Refusal { message } = answer.json().await?;
-            return Err(SignInError::UserRefused { status, message });
+            let body = answer.text().await?;
+            return Err(SignInError::UserRefused { status, body });
         }
         let User { id } = answer.json().await?;
         Ok(UserId(id))

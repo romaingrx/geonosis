@@ -114,12 +114,12 @@ async fn token(
     Json(json!({"access_token": "token-of-7", "token_type": "bearer", "scope": ""}))
 }
 
-async fn user(headers: HeaderMap, mood: Mood) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+async fn user(headers: HeaderMap, mood: Mood) -> Result<Json<Value>, (StatusCode, &'static str)> {
     match mood {
         Mood::Silent => pending().await,
         Mood::Refuses => Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"message": "Your account\nwas suspended"})),
+            StatusCode::BAD_GATEWAY,
+            "<html>\nThis page is taking too long",
         )),
         Mood::Answers => {
             assert_eq!(headers[AUTHORIZATION], "Bearer token-of-7");
