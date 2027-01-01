@@ -4,11 +4,12 @@ import {
 	handleGetIssueHistory,
 	handleGetMap,
 } from "@geonosis/api/msw";
+import { heldResponse } from "@geonosis/api/testing";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
@@ -152,6 +153,28 @@ describe("the change on the page of an issue", () => {
 			})),
 		});
 		expect(await findFact("Now")).toHaveTextContent(words);
+	});
+
+	it("names a question before the run that goes on", async () => {
+		await openChange({
+			decisions: [MERGE],
+			runs: [{ ...RUN, status: "started" }],
+		});
+		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
+	});
+
+	it("keeps the place of each fact while the change loads", async () => {
+		const answer = heldResponse();
+		server.use(handleGetIssueChange(() => answer.promise));
+		openApp("/issues/7");
+		expect(await findFact("Stage")).toHaveTextContent("Ship");
+		const labels = ["Now", "Proven", "Known cost"];
+		const facts = await Promise.all(labels.map(findFact));
+		expect(facts.map((fact) => fact.textContent)).toEqual(labels);
+		answer.resolve(Response.json(CHANGE));
+		await waitFor(async () =>
+			expect(await findFact("Proven")).toHaveTextContent("1 of 2"),
+		);
 	});
 
 	it("shows the Markdown of what people and agents wrote", async () => {

@@ -41,6 +41,12 @@ describe("the page of an issue", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("counts no step for a closed issue", async () => {
+		server.use(handleGetIssue({ body: makeIssue({ state: "closed" }) }));
+		openApp("/issues/7");
+		expect(await findFact("Stage")).toHaveTextContent(/^StageClosed$/);
+	});
+
 	it("says that it loads until the server answers", async () => {
 		const answer = heldResponse();
 		server.use(handleGetIssue(() => answer.promise));

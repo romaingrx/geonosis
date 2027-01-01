@@ -73,7 +73,7 @@ export function KeyFact({
 					as="dd"
 					size="caption"
 					tone={tone ? undefined : "muted"}
-					className={cn("truncate", tone && toneTextClass(tone))}
+					className={cn("wrap-break-word", tone && toneTextClass(tone))}
 				>
 					{tone ? (
 						<StatusDot tone={tone} decorative className="me-1.5" />

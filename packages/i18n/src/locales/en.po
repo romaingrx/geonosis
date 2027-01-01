@@ -1081,7 +1081,6 @@ msgid "Nothing runs"
 msgstr "Nothing runs"
 
 #: ../../apps/web/src/features/goals/horizons.ts
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Now"
