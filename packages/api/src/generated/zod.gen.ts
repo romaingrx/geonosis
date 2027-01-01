@@ -20,13 +20,6 @@ export const zAnswerer = z.union([
     })
 ]);
 
-export const zAnswer = z.object({
-    at: z.iso.datetime({ offset: true }),
-    by: zAnswerer,
-    option: z.string(),
-    reason: z.string().nullable()
-});
-
 export const zAuthor = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -89,18 +82,6 @@ export const zCriterion = z.object({
     revision: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     text: z.string().min(1)
 });
-
-export const zDecisionState = z.union([
-    z.object({
-        asked: z.string(),
-        kind: z.enum(['open'])
-    }),
-    z.object({
-        answer: zAnswer,
-        asked: z.string().nullable(),
-        kind: z.enum(['answered'])
-    })
-]);
 
 /**
  * What went wrong. A code never changes its meaning.
@@ -321,14 +302,6 @@ export const zIssue = z.object({
     title: z.string()
 });
 
-/**
- * Says that a product has a map, without its shape.
- */
-export const zMapSummary = z.object({
-    product: zProductName,
-    saved_at: z.iso.datetime({ offset: true })
-});
-
 export const zNewGoal = z.object({
     product: zProductName,
     text: zGoalText
@@ -346,24 +319,6 @@ export const zNewIssue = z.object({
 export const zPageIssue = z.object({
     items: z.array(zIssue),
     next: z.string().nullable()
-});
-
-/**
- * One part of a list.
- */
-export const zPageMapSummary = z.object({
-    items: z.array(zMapSummary),
-    next: z.string().nullable()
-});
-
-/**
- * The newest map that was saved for a product.
- */
-export const zProductMap = z.object({
-    commit: zCommitHash,
-    product: zProductName,
-    saved_at: z.iso.datetime({ offset: true }),
-    shape: zMapShape
 });
 
 /**
@@ -441,19 +396,6 @@ export const zDecisionSubject = z.union([
 ]);
 
 /**
- * A question for one person, or something that an agent decided alone.
- */
-export const zDecision = z.object({
-    id: z.uuid(),
-    options: z.array(z.string()),
-    product: zProductName,
-    question: z.string(),
-    state: zDecisionState,
-    subject: zDecisionSubject,
-    version: z.string()
-});
-
-/**
  * One commit in one repo.
  */
 export const zRepoCommit = z.object({
@@ -517,35 +459,6 @@ export const zRunSummary = z.union([
 ]);
 
 /**
- * One attempt at one step, done by a pod, a person's own machine or core.
- */
-export const zRun = z.object({
-    agent: zAgent.nullable(),
-    cost_micro_usd: z.int().nullable(),
-    created_at: z.iso.datetime({ offset: true }),
-    id: z.uuid(),
-    issue: zRunIssue.nullable(),
-    job: zJob,
-    model_answered: z.string().nullable(),
-    place: zPlace,
-    product: zProductName,
-    status: zRunStatus,
-    summary: zRunSummary.nullable()
-});
-
-/**
- * Everything about the change of one issue that a person needs to decide on it.
- */
-export const zChangeDetails = z.object({
-    covers: z.array(zCover),
-    decisions: z.array(zDecision),
-    goal: zGoal.nullable(),
-    planned_map: z.array(zMapDifference),
-    proof: zChangeProof.nullable(),
-    runs: z.array(zRun)
-});
-
-/**
  * What speaks against a build.
  */
 export const zSetback = z.union([
@@ -578,6 +491,98 @@ export const zSetback = z.union([
         version: z.string()
     })
 ]);
+
+/**
+ * An exact moment, with its offset from UTC.
+ */
+export const zTimestamp = z.iso.datetime({ offset: true });
+
+export const zAnswer = z.object({
+    at: zTimestamp,
+    by: zAnswerer,
+    option: z.string(),
+    reason: z.string().nullable()
+});
+
+export const zDecisionState = z.union([
+    z.object({
+        asked: z.string(),
+        kind: z.enum(['open'])
+    }),
+    z.object({
+        answer: zAnswer,
+        asked: z.string().nullable(),
+        kind: z.enum(['answered'])
+    })
+]);
+
+/**
+ * A question for one person, or something that an agent decided alone.
+ */
+export const zDecision = z.object({
+    id: z.uuid(),
+    options: z.array(z.string()),
+    product: zProductName,
+    question: z.string(),
+    state: zDecisionState,
+    subject: zDecisionSubject,
+    version: z.string()
+});
+
+/**
+ * Says that a product has a map, without its shape.
+ */
+export const zMapSummary = z.object({
+    product: zProductName,
+    saved_at: zTimestamp
+});
+
+/**
+ * One part of a list.
+ */
+export const zPageMapSummary = z.object({
+    items: z.array(zMapSummary),
+    next: z.string().nullable()
+});
+
+/**
+ * The newest map that was saved for a product.
+ */
+export const zProductMap = z.object({
+    commit: zCommitHash,
+    product: zProductName,
+    saved_at: zTimestamp,
+    shape: zMapShape
+});
+
+/**
+ * One attempt at one step, done by a pod, a person's own machine or core.
+ */
+export const zRun = z.object({
+    agent: zAgent.nullable(),
+    cost_micro_usd: z.int().nullable(),
+    created_at: zTimestamp,
+    id: z.uuid(),
+    issue: zRunIssue.nullable(),
+    job: zJob,
+    model_answered: z.string().nullable(),
+    place: zPlace,
+    product: zProductName,
+    status: zRunStatus,
+    summary: zRunSummary.nullable()
+});
+
+/**
+ * Everything about the change of one issue that a person needs to decide on it.
+ */
+export const zChangeDetails = z.object({
+    covers: z.array(zCover),
+    decisions: z.array(zDecision),
+    goal: zGoal.nullable(),
+    planned_map: z.array(zMapDifference),
+    proof: zChangeProof.nullable(),
+    runs: z.array(zRun)
+});
 
 /**
  * The kind of a [`DecisionSubject`].
@@ -641,11 +646,11 @@ export const zIssueChange = z.union([
         run: z.uuid()
     }),
     z.object({
-        from: z.iso.datetime({ offset: true }),
+        from: zTimestamp,
         job: zJob,
         kind: z.enum(['run_renewed']),
         run: z.uuid(),
-        to: z.iso.datetime({ offset: true })
+        to: zTimestamp
     }),
     z.object({
         cause: zCause.nullable(),
@@ -683,7 +688,7 @@ export const zIssueChange = z.union([
  * never changes.
  */
 export const zIssueEvent = z.object({
-    at: z.iso.datetime({ offset: true }),
+    at: zTimestamp,
     by: zAuthor,
     change: zIssueChange,
     id: z.uuid()
@@ -734,7 +739,7 @@ export const zAssignment = z.object({
     change: z.array(zRepoCommit),
     checks: zRepoCommit.nullable(),
     code: z.array(zRepoCommit),
-    expires_at: z.iso.datetime({ offset: true }),
+    expires_at: zTimestamp,
     job: zJob,
     run: z.uuid(),
     work: zWork

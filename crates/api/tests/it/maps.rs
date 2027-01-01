@@ -32,7 +32,7 @@ fn a_plan_cannot_name_a_change_of_an_interface() {
             "blocked_by": [],
         }))
     };
-    assert!(plan("part_added").is_ok());
+    plan("part_added").unwrap();
     let error = plan("interface_changed").unwrap_err().to_string();
     assert!(
         error.contains("unknown variant `interface_changed`"),

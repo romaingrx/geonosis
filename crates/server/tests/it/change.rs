@@ -233,7 +233,10 @@ async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
 fn subjects(details: &ChangeDetails) -> Vec<Value> {
     let decisions = details.decisions.iter();
     decisions
-        .map(|decision| serde_json::to_value(&decision.subject).unwrap()["kind"].clone())
+        .map(|decision| {
+            let subject = serde_json::to_value(&decision.subject).unwrap();
+            subject.get("kind").unwrap().clone()
+        })
         .collect()
 }
 

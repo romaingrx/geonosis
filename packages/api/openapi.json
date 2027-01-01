@@ -939,8 +939,7 @@
         ],
         "properties": {
           "at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "by": {
             "$ref": "#/components/schemas/Answerer"
@@ -1072,8 +1071,7 @@
             "description": "The code to start from. Each repo is in the folder `owner/name`, all of them side by side."
           },
           "expires_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "#/components/schemas/Timestamp",
             "description": "After this moment the run can hand in nothing."
           },
           "job": {
@@ -2178,8 +2176,7 @@
             ],
             "properties": {
               "from": {
-                "type": "string",
-                "format": "date-time"
+                "$ref": "#/components/schemas/Timestamp"
               },
               "job": {
                 "$ref": "#/components/schemas/Job"
@@ -2195,8 +2192,7 @@
                 "format": "uuid"
               },
               "to": {
-                "type": "string",
-                "format": "date-time"
+                "$ref": "#/components/schemas/Timestamp"
               }
             }
           },
@@ -2356,8 +2352,7 @@
         ],
         "properties": {
           "at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "by": {
             "$ref": "#/components/schemas/Author"
@@ -2712,8 +2707,7 @@
             "$ref": "#/components/schemas/ProductName"
           },
           "saved_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           }
         },
         "additionalProperties": false
@@ -2998,8 +2992,7 @@
             "$ref": "#/components/schemas/ProductName"
           },
           "saved_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "shape": {
             "$ref": "#/components/schemas/MapShape"
@@ -3082,8 +3075,7 @@
             "description": "In millionths of a US dollar."
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time"
+            "$ref": "#/components/schemas/Timestamp"
           },
           "id": {
             "type": "string",
@@ -3575,6 +3567,11 @@
           }
         ],
         "description": "What speaks against a build."
+      },
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "An exact moment, with its offset from UTC."
       },
       "Topic": {
         "type": "string",

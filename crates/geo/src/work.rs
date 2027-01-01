@@ -113,7 +113,7 @@ pub async fn work(
 ) -> Result<(), WorkError> {
     let core = Core::new(&settings.address, &settings.token)?;
     let assignment = core.assignment().await?;
-    let left = SystemTime::from(assignment.expires_at)
+    let left = SystemTime::from(assignment.expires_at.0)
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
     let end = Instant::now().checked_add(left).ok_or(WorkError::Late)?;
