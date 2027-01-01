@@ -11,6 +11,7 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     repos::RepoName,
     runs::{Agent, Assignment, HandIn, Job, Role, Work},
+    times::Timestamp,
 };
 use axum::{
     Json, Router,
@@ -148,8 +149,8 @@ impl World {
     }
 }
 
-pub(crate) fn in_seconds(seconds: i64) -> OffsetDateTime {
-    OffsetDateTime::now_utc().saturating_add(time::Duration::seconds(seconds))
+pub(crate) fn in_seconds(seconds: i64) -> Timestamp {
+    Timestamp(OffsetDateTime::now_utc().saturating_add(time::Duration::seconds(seconds)))
 }
 
 fn build_from(base: &str) -> Assignment {

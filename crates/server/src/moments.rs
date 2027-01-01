@@ -14,7 +14,7 @@ pub(crate) fn moment(time: OffsetDateTime) -> Result<Moment, BoxDynError> {
     Ok(Moment(u64::try_from(time.unix_timestamp())?))
 }
 
-pub(crate) fn timestamp(moment: Moment) -> sqlx::Result<OffsetDateTime> {
+pub(crate) fn date_time(moment: Moment) -> sqlx::Result<OffsetDateTime> {
     i64::try_from(moment.0)
         .map_err(BoxDynError::from)
         .and_then(|seconds| Ok(OffsetDateTime::from_unix_timestamp(seconds)?))

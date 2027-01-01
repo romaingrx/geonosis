@@ -1,6 +1,7 @@
 use api::{
     maps::version,
     runs::{Agent, Assignment, RunResult, Work},
+    times::Timestamp,
 };
 use kernel::{
     ids::{IssueId, RunId},
@@ -19,7 +20,7 @@ use super::{
 use crate::{
     decisions, issues,
     keys::Key as _,
-    moments::timestamp,
+    moments::date_time,
     products::Product,
     reconciler::{OutsideError, ProductPods},
     wire::{code, repo_commit, run_job, run_role},
@@ -99,7 +100,7 @@ impl Runs {
             checks,
             change: to_read,
             work,
-            expires_at: timestamp(locked.run.expires_at)?,
+            expires_at: Timestamp(date_time(locked.run.expires_at)?),
         })
     }
 }

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use api::times::Timestamp;
 use kernel::{commits::CommitHash, repos::Repo, runs::Moment};
 use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
 use reqwest::{Client, redirect::Policy};
@@ -11,7 +12,6 @@ use serde::{
 };
 use serde_json::{Value, json};
 use thiserror::Error;
-use time::{OffsetDateTime, serde::rfc3339};
 
 use super::{
     SILENCE,
@@ -345,8 +345,7 @@ struct CheckRunNodes {
 struct CheckRun {
     name: String,
     /// None while it runs.
-    #[serde(with = "rfc3339::option")]
-    completed_at: Option<OffsetDateTime>,
+    completed_at: Option<Timestamp>,
     /// None while it runs.
     conclusion: Option<Conclusion>,
     is_required: bool,
@@ -371,7 +370,7 @@ impl CheckRun {
 
     fn is_from(&self, since: Moment) -> bool {
         self.completed_at
-            .is_none_or(|completed| moment(completed).is_ok_and(|completed| completed >= since))
+            .is_none_or(|completed| moment(completed.0).is_ok_and(|completed| completed >= since))
     }
 }
 

@@ -11,3 +11,4 @@ pub mod pages;
 pub mod products;
 pub mod repos;
 pub mod runs;
+pub mod times;

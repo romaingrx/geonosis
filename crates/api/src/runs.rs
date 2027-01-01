@@ -5,7 +5,6 @@
 //! core pushes to the code host.
 
 use serde::{Deserialize, Serialize};
-use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -15,6 +14,7 @@ use crate::{
     maps::MapDifference,
     products::ProductName,
     repos::RepoName,
+    times::Timestamp,
 };
 
 pub const ADDRESS: &str = "GEONOSIS_ADDRESS";
@@ -55,8 +55,7 @@ pub struct Run {
     /// None when it said nothing.
     #[schema(required)]
     pub summary: Option<RunSummary>,
-    #[serde(with = "rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub created_at: Timestamp,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -184,8 +183,7 @@ pub struct Assignment {
     pub change: Vec<RepoCommit>,
     pub work: Work,
     /// After this moment the run can hand in nothing.
-    #[serde(with = "rfc3339")]
-    pub expires_at: OffsetDateTime,
+    pub expires_at: Timestamp,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
