@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import {
 	answererName,
 	type Decision,
@@ -9,19 +8,20 @@ import { Text } from "@geonosis/ui/components/text";
 import { Popover, PopoverContent, PopoverTrigger } from "@geonosis/ui/popover";
 import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
+import { useApiClient } from "../../../use-api-client";
 import { AnswerForm } from "../answers/answer-form";
 import { useDrafts } from "../answers/drafts";
 import { useOptionLabel } from "../answers/use-option-label";
 
 interface MergeAnswerProps {
-	client: Client;
 	issue: number;
 	/** The question that names the code on this page. */
 	shown: Decision["id"];
 }
 
 /** Lets a person answer where they read the code, or says what was answered. */
-export function MergeAnswer({ client, issue, shown }: MergeAnswerProps) {
+export function MergeAnswer({ issue, shown }: MergeAnswerProps) {
+	const client = useApiClient();
 	const { data } = useQuery(issueChangeQueryOptions(client, issue));
 	const { draftOf, keep, drop } = useDrafts(issue);
 	const optionLabel = useOptionLabel();
@@ -59,7 +59,6 @@ export function MergeAnswer({ client, issue, shown }: MergeAnswerProps) {
 					{decision.question}
 				</Text>
 				<AnswerForm
-					client={client}
 					issue={issue}
 					decision={decision}
 					draft={draftOf(decision.id)}

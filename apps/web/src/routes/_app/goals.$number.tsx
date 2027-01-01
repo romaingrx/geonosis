@@ -8,6 +8,7 @@ import { numberParams } from "../../components/number-params";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { GoalPage } from "../../features/goals/goal-page";
+import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/goals/$number")({
 	staticData: { destination: null, section: "/issues" },
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_app/goals/$number")({
 });
 
 function GoalRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { number } = Route.useParams();
 	const { t } = useLingui();
 	const { data: goal } = useSuspenseQuery(goalQueryOptions(client, number));
@@ -35,7 +36,7 @@ function GoalRoute() {
 			place={t`Goal ${goal.number}`}
 			width="full"
 		>
-			<GoalPage client={client} goal={goal} />
+			<GoalPage goal={goal} />
 		</Page>
 	);
 }

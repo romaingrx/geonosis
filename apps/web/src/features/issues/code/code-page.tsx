@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
 	type Decision,
@@ -10,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../../commands/catalog";
 import { useDetailCommands } from "../../../commands/use-detail-commands";
+import { useApiClient } from "../../../use-api-client";
 import { CodeContent } from "./code-content";
 import { CodeHeader } from "./code-header";
 import { CodeSkeleton } from "./code-skeleton";
@@ -20,7 +20,6 @@ const SCOPE = catalog.scope("issues.code", {
 });
 
 interface CodePageProps {
-	client: Client;
 	issue: Issue;
 	/** The question about the merge of this code. */
 	decision: Decision["id"];
@@ -29,7 +28,8 @@ interface CodePageProps {
 }
 
 /** Reads what a merge changes, and answers it there. */
-export function CodePage({ client, issue, decision, part }: CodePageProps) {
+export function CodePage({ issue, decision, part }: CodePageProps) {
+	const client = useApiClient();
 	const navigate = useNavigate();
 	const { data, error, refetch } = useQuery(
 		issueCodeQueryOptions(client, issue.number, decision),
@@ -44,7 +44,6 @@ export function CodePage({ client, issue, decision, part }: CodePageProps) {
 	if (data) {
 		return (
 			<CodeContent
-				client={client}
 				issue={issue}
 				decision={decision}
 				parts={data.parts}

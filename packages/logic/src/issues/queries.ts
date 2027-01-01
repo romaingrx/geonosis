@@ -7,14 +7,6 @@ import {
 	listIssues,
 	listOpenDecisions,
 } from "@geonosis/api/sdk";
-import type {
-	ChangeDetails,
-	ChangedCode,
-	Issue,
-	OpenDecisions,
-	PageIssue,
-	PageIssueEvent,
-} from "@geonosis/api/types";
 import {
 	zGetIssueChangeResponse,
 	zGetIssueCodeResponse,
@@ -23,13 +15,8 @@ import {
 	zListIssuesResponse,
 	zListOpenDecisionsResponse,
 } from "@geonosis/api/zod";
-import {
-	type InfiniteData,
-	infiniteQueryOptions,
-	type QueryState,
-	queryOptions,
-} from "@tanstack/react-query";
-import { unwrapSdk } from "../clients";
+import type { QueryState } from "@tanstack/react-query";
+import { sdkPagesQuery, sdkQuery } from "../clients";
 import type { RequestError } from "../errors";
 import { issueKeys } from "./keys";
 
@@ -47,36 +34,20 @@ function refreshPages({ state }: { state: QueryState<unknown, RequestError> }) {
 }
 
 export function issueQueryOptions(client: Client, number: number) {
-	return queryOptions<
-		Issue,
-		RequestError,
-		Issue,
-		ReturnType<typeof issueKeys.detail>
-	>({
+	return sdkQuery({
 		queryKey: issueKeys.detail(number),
-		queryFn: ({ signal }) =>
-			unwrapSdk(
-				getIssue({ client, path: { number }, signal }),
-				zGetIssueResponse,
-			),
+		schema: zGetIssueResponse,
+		send: (signal) => getIssue({ client, path: { number }, signal }),
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
 
 /** What a person needs to decide on the change of the issue. */
 export function issueChangeQueryOptions(client: Client, number: number) {
-	return queryOptions<
-		ChangeDetails,
-		RequestError,
-		ChangeDetails,
-		ReturnType<typeof issueKeys.change>
-	>({
+	return sdkQuery({
 		queryKey: issueKeys.change(number),
-		queryFn: ({ signal }) =>
-			unwrapSdk(
-				getIssueChange({ client, path: { number }, signal }),
-				zGetIssueChangeResponse,
-			),
+		schema: zGetIssueChangeResponse,
+		send: (signal) => getIssueChange({ client, path: { number }, signal }),
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
@@ -90,91 +61,41 @@ export function issueCodeQueryOptions(
 	number: number,
 	decision: string,
 ) {
-	return queryOptions<
-		ChangedCode,
-		RequestError,
-		ChangedCode,
-		ReturnType<typeof issueKeys.code>
-	>({
+	return sdkQuery({
 		queryKey: issueKeys.code(number, decision),
-		queryFn: ({ signal }) =>
-			unwrapSdk(
-				getIssueCode({
-					client,
-					path: { number },
-					query: { decision },
-					signal,
-				}),
-				zGetIssueCodeResponse,
-			),
+		schema: zGetIssueCodeResponse,
+		send: (signal) =>
+			getIssueCode({ client, path: { number }, query: { decision }, signal }),
 		staleTime: CODE_STALE_TIME_MS,
 	});
 }
 
 /** The questions of all issues that wait for the person, from old to new. */
 export function openDecisionsQueryOptions(client: Client) {
-	return queryOptions<
-		OpenDecisions,
-		RequestError,
-		OpenDecisions,
-		ReturnType<typeof issueKeys.openDecisions>
-	>({
+	return sdkQuery({
 		queryKey: issueKeys.openDecisions(),
-		queryFn: ({ signal }) =>
-			unwrapSdk(
-				listOpenDecisions({ client, signal }),
-				zListOpenDecisionsResponse,
-			),
+		schema: zListOpenDecisionsResponse,
+		send: (signal) => listOpenDecisions({ client, signal }),
 		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
 
-type IssuePages = InfiniteData<PageIssue, string | undefined>;
-
 export function issueListQueryOptions(client: Client) {
-	return infiniteQueryOptions<
-		PageIssue,
-		RequestError,
-		IssuePages,
-		ReturnType<typeof issueKeys.list>,
-		string | undefined
-	>({
+	return sdkPagesQuery({
 		queryKey: issueKeys.list(),
-		queryFn: ({ pageParam: cursor, signal }) =>
-			unwrapSdk(
-				listIssues({ client, query: { cursor }, signal }),
-				zListIssuesResponse,
-			),
-		initialPageParam: undefined,
-		getNextPageParam: (page) => page.next,
+		schema: zListIssuesResponse,
+		send: (cursor, signal) => listIssues({ client, query: { cursor }, signal }),
 		refetchInterval: refreshPages,
 	});
 }
 
-type HistoryPages = InfiniteData<PageIssueEvent, string | undefined>;
-
 /** What happened to the issue, from new to old. */
 export function issueHistoryQueryOptions(client: Client, number: number) {
-	return infiniteQueryOptions<
-		PageIssueEvent,
-		RequestError,
-		HistoryPages,
-		ReturnType<typeof issueKeys.history>,
-		string | undefined
-	>({
+	return sdkPagesQuery({
 		queryKey: issueKeys.history(number),
-		queryFn: ({ pageParam: cursor, signal }) =>
-			unwrapSdk(
-				getIssueHistory({
-					client,
-					path: { number },
-					query: { cursor },
-					signal,
-				}),
-				zGetIssueHistoryResponse,
-			),
-		initialPageParam: undefined,
-		getNextPageParam: (page) => page.next,
+		schema: zGetIssueHistoryResponse,
+		send: (cursor, signal) =>
+			getIssueHistory({ client, path: { number }, query: { cursor }, signal }),
 		refetchInterval: refreshPages,
 	});
 }

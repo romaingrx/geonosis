@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Decision, Issue, PartCode } from "@geonosis/logic/issues";
 import { DiffBrowser, DiffLayoutControl } from "@geonosis/ui/components/diff";
 import { useIsMobile } from "@geonosis/ui/hooks/use-mobile";
@@ -10,7 +9,6 @@ import { PartSteps } from "./part-steps";
 import { SourceLink } from "./source-link";
 
 interface CodeContentProps {
-	client: Client;
 	issue: Issue;
 	decision: Decision["id"];
 	parts: ReadonlyArray<PartCode>;
@@ -19,7 +17,6 @@ interface CodeContentProps {
 }
 
 export function CodeContent({
-	client,
 	issue,
 	decision,
 	parts,
@@ -35,21 +32,11 @@ export function CodeContent({
 				{isMobile ? null : (
 					<>
 						<DiffLayoutControl value={layout} onChange={setLayout} />
-						<MergeAnswer
-							key={decision}
-							client={client}
-							issue={issue.number}
-							shown={decision}
-						/>
+						<MergeAnswer key={decision} issue={issue.number} shown={decision} />
 					</>
 				)}
 			</CodeHeader>
-			<CodeNotices
-				client={client}
-				issue={issue.number}
-				shown={decision}
-				parts={parts}
-			/>
+			<CodeNotices issue={issue.number} shown={decision} parts={parts} />
 			{shown ? (
 				<DiffBrowser
 					key={shown.difference.head}
@@ -63,12 +50,7 @@ export function CodeContent({
 			) : null}
 			{isMobile ? (
 				<div className="border-t px-4 py-3 empty:hidden">
-					<MergeAnswer
-						key={decision}
-						client={client}
-						issue={issue.number}
-						shown={decision}
-					/>
+					<MergeAnswer key={decision} issue={issue.number} shown={decision} />
 				</div>
 			) : null}
 		</>

@@ -1,16 +1,16 @@
-import type { Client } from "@geonosis/api/client";
 import { useSignOut } from "@geonosis/auth/tanstack-router";
 import { scopeCommand, useRegisterCommand } from "@geonosis/ui/commands";
 import { SignOutIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { catalog } from "../../commands/catalog";
+import { useApiClient } from "../../use-api-client";
 
 interface SignOutCommandProps {
-	client: Client;
 	forget: () => void;
 }
 
-export function SignOutCommand({ client, forget }: SignOutCommandProps) {
+export function SignOutCommand({ forget }: SignOutCommandProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const signOut = useSignOut(client, forget);
 	useRegisterCommand(

@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
@@ -13,7 +12,6 @@ import { OpenDecision } from "./open-decision";
 import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
-	client: Client;
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
@@ -23,7 +21,6 @@ interface OpenDecisionsProps {
 }
 
 export function OpenDecisions({
-	client,
 	issue,
 	decisions,
 	runs,
@@ -67,7 +64,7 @@ export function OpenDecisions({
 								<FailedCheck found={decision.subject.found} />
 							) : null}
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
-								<AskedParts client={client} issue={issue} decision={decision} />
+								<AskedParts issue={issue} decision={decision} />
 							</div>
 							{decision.subject.kind === "map_change" ? (
 								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
@@ -77,7 +74,6 @@ export function OpenDecisions({
 							<AskedRun decision={decision} runs={runs} comments={comments} />
 							<div className="px-3 pt-1 pb-3 sm:pl-7.5">
 								<AnswerForm
-									client={client}
 									issue={issue}
 									decision={decision}
 									draft={draftOf(decision.id)}

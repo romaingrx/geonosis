@@ -13,6 +13,7 @@ import { catalog } from "../../commands/catalog";
 import { Page } from "../../components/page";
 import { MapBrowser } from "../../features/maps/map-browser";
 import { shownProduct } from "../../features/maps/shown-product";
+import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/map")({
 	staticData: {
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/_app/map")({
 });
 
 function MapRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { product: asked, part } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	const { t } = useLingui();
@@ -51,7 +52,6 @@ function MapRoute() {
 	return (
 		<Page title={t`Map`} place={product} width="full">
 			<MapBrowser
-				client={client}
 				product={product}
 				part={part}
 				onProductChange={(next) => void navigate({ search: { product: next } })}

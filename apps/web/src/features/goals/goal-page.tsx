@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Goal } from "@geonosis/logic/goals";
 import { PropertyChip, PropertyChips } from "@geonosis/ui/components/property";
 import { DetailBody, DetailLayout } from "@geonosis/ui/patterns/detail-layout";
@@ -9,15 +8,14 @@ import { GoalWords } from "./goal-words";
 import { HORIZONS } from "./horizons";
 
 interface GoalPageProps {
-	client: Client;
 	goal: Goal;
 }
 
-export function GoalPage({ client, goal }: GoalPageProps) {
+export function GoalPage({ goal }: GoalPageProps) {
 	const { t, i18n } = useLingui();
 	return (
 		<DetailBody
-			header={<GoalHeader client={client} goal={goal} />}
+			header={<GoalHeader goal={goal} />}
 			properties={
 				<PropertyChips>
 					<PropertyChip label={t`Product`}>

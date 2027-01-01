@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
 	type Decision,
@@ -7,11 +6,11 @@ import {
 } from "@geonosis/logic/issues";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
+import { useApiClient } from "../../../use-api-client";
 import { UnsentDrafts } from "../answers/unsent-drafts";
 import { NewerCode } from "./newer-code";
 
 interface CodeNoticesProps {
-	client: Client;
 	issue: number;
 	/** The question of this page. */
 	shown: Decision["id"];
@@ -20,7 +19,8 @@ interface CodeNoticesProps {
 
 /** What a person must know about the questions of the issue before they answer
  *  here. */
-export function CodeNotices({ client, issue, shown, parts }: CodeNoticesProps) {
+export function CodeNotices({ issue, shown, parts }: CodeNoticesProps) {
+	const client = useApiClient();
 	const { data, error, refetch } = useQuery(
 		issueChangeQueryOptions(client, issue),
 	);

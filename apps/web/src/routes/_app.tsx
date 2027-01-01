@@ -18,14 +18,12 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-	const { client, session } = Route.useRouteContext();
+	const { session } = Route.useRouteContext();
 	const forgetDrafts = useDraftsStore((state) => state.clear);
 	return (
 		<AppCommands globalScope={catalog.global}>
 			<DestinationCommands />
-			{session.way !== "nothing" && (
-				<SignOutCommand client={client} forget={forgetDrafts} />
-			)}
+			{session.way !== "nothing" && <SignOutCommand forget={forgetDrafts} />}
 			<ListHighlights>
 				<AppFrame session={session}>
 					<Outlet />

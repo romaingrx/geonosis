@@ -8,6 +8,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
 import { Page } from "../../components/page";
 import { IssueList } from "../../features/issues/issue-list";
+import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/")({
 	staticData: {
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/_app/issues/")({
 });
 
 function IssuesRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { t } = useLingui();
 	const {
 		data,

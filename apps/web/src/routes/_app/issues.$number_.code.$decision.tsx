@@ -15,6 +15,7 @@ import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { CodePage } from "../../features/issues/code/code-page";
 import { CodeSkeleton } from "../../features/issues/code/code-skeleton";
+import { useApiClient } from "../../use-api-client";
 
 const NUMBER = numberParams(issueNumberSchema);
 
@@ -53,7 +54,7 @@ export const Route = createFileRoute("/_app/issues/$number_/code/$decision")({
 });
 
 function CodeRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { number, decision } = Route.useParams();
 	const { part = 1 } = Route.useSearch();
 	const { t } = useLingui();
@@ -70,7 +71,7 @@ function CodeRoute() {
 			place={t`Code`}
 			width="fill"
 		>
-			<CodePage client={client} issue={issue} decision={decision} part={part} />
+			<CodePage issue={issue} decision={decision} part={part} />
 		</Page>
 	);
 }

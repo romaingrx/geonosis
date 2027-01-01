@@ -155,6 +155,12 @@ describe("the oxlint config", () => {
 			code: `export * from "@geonosis/ui/${name}";\n`,
 			error: `'@geonosis/ui/${name}' import is restricted`,
 		})),
+		{
+			mistake: "the API client as a prop",
+			parent: "apps/web/src/components",
+			code: 'import type { Client } from "@geonosis/api/client";\nexport const Part = ({ client }: { client: Client }) =>\n\tclient.getConfig().baseUrl;\n',
+			error: "'Client' import from '@geonosis/api/client' is restricted",
+		},
 		...["msw", "msw/http"].map((name) => ({
 			mistake: `a URL written by hand with ${name} in a test`,
 			parent: "apps/web/tests",

@@ -2,21 +2,16 @@ import type { Client } from "@geonosis/api/client";
 import { getSession } from "@geonosis/api/sdk";
 import type { Session } from "@geonosis/api/types";
 import { zGetSessionResponse } from "@geonosis/api/zod";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { unwrapSdk } from "../clients";
-import { isNotSignedInError, type RequestError } from "../errors";
+import type { QueryClient } from "@tanstack/react-query";
+import { sdkQuery } from "../clients";
+import { isNotSignedInError } from "../errors";
 import { sessionKeys } from "./keys";
 
 function sessionQueryOptions(client: Client) {
-	return queryOptions<
-		Session,
-		RequestError,
-		Session,
-		typeof sessionKeys.current
-	>({
+	return sdkQuery({
 		queryKey: sessionKeys.current,
-		queryFn: ({ signal }) =>
-			unwrapSdk(getSession({ client, signal }), zGetSessionResponse),
+		schema: zGetSessionResponse,
+		send: (signal) => getSession({ client, signal }),
 		// `forgetSession` needs it as long as the app is open.
 		gcTime: Number.POSITIVE_INFINITY,
 	});

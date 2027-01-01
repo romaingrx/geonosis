@@ -10,6 +10,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RowAction } from "../../../components/fact-list";
 import { saveErrorText } from "../../../components/save-error-text";
+import { useApiClient } from "../../../use-api-client";
 import type { Comments } from "./use-comments";
 
 interface CommentListProps {
@@ -36,10 +37,11 @@ export function CommentList({ comments, shown, onResolved }: CommentListProps) {
 }
 
 function CommentRow({
-	comments: { client, issue },
+	comments: { issue },
 	comment: { id, by, text, at },
 	onResolved,
 }: Omit<CommentListProps, "shown"> & { comment: Comment }) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const { mutate, error, isPending, isSuccess } = useMutation({
 		...resolveCommentMutation(client, useQueryClient(), issue),
