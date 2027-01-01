@@ -659,6 +659,28 @@ export type NewIssue = {
 };
 
 /**
+ * A question that waits for an answer, and the issue whose page asks it.
+ */
+export type OpenDecision = {
+    asked_at: Timestamp;
+    /**
+     * The goal, when the question is about one. The answer then serves all of its issues.
+     */
+    goal: number | null;
+    id: string;
+    issue: Issue;
+    question: string;
+    topic: Topic;
+};
+
+/**
+ * The questions that wait for one person, from old to new.
+ */
+export type OpenDecisions = {
+    items: Array<OpenDecision>;
+};
+
+/**
  * How a run ended.
  */
 export const Outcome = {
@@ -995,6 +1017,36 @@ export type WrittenCheck = {
     name: string;
     proves: Array<Covered>;
 };
+
+export type ListOpenDecisionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/decisions';
+};
+
+export type ListOpenDecisionsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListOpenDecisionsError = ListOpenDecisionsErrors[keyof ListOpenDecisionsErrors];
+
+export type ListOpenDecisionsResponses = {
+    200: OpenDecisions;
+};
+
+export type ListOpenDecisionsResponse = ListOpenDecisionsResponses[keyof ListOpenDecisionsResponses];
 
 export type AnswerDecisionData = {
     body: NewAnswer;

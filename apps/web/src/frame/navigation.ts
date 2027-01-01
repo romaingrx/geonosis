@@ -4,6 +4,7 @@ type Path = NonNullable<LinkProps["to"]>;
 
 /** The pages in the sidebar, in their order. */
 export const APP_PAGES = [
+	"/waiting",
 	"/issues",
 	"/map",
 	"/goals/new",

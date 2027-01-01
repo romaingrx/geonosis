@@ -230,6 +230,10 @@ msgstr "une personne a refusé la fusion"
 msgid "a reviewer refused the change"
 msgstr "un relecteur a refusé le changement"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "About"
+msgstr "Sujet"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -281,6 +285,10 @@ msgstr "une autre version de cet objectif"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
 msgstr "Croissant"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Asked"
+msgstr "Demandé"
 
 #: ../../apps/web/src/features/preferences/language-control.tsx
 msgid "Auto"
@@ -699,6 +707,10 @@ msgstr "Objectif"
 msgid "Goal {0}"
 msgstr "Objectif {0}"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Goal {goal}"
+msgstr "Objectif {goal}"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Regrouper par"
@@ -885,6 +897,7 @@ msgstr "Afficher plus"
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 #: ../../apps/web/src/routes/_app/map.tsx
+#: ../../apps/web/src/routes/_app/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Chargement"
@@ -1112,6 +1125,10 @@ msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 msgid "Nothing runs"
 msgstr "Rien ne tourne"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Nothing waits for you"
+msgstr "Rien ne vous attend"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
@@ -1232,6 +1249,7 @@ msgstr "Semaine précédente"
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Product"
 msgstr "Produit"
 
@@ -1259,6 +1277,10 @@ msgstr "Prouvé"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "T{quarter} {year}"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Question"
+msgstr "Question"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1541,6 +1563,10 @@ msgstr "Trier par"
 msgid "Stage"
 msgstr "Étape"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "State"
+msgstr "État"
+
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
 msgstr "Étape {step} sur {total}"
@@ -1759,6 +1785,11 @@ msgstr "Paramètres d’affichage"
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "Views"
 msgstr "Vues"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+#: ../../apps/web/src/routes/_app/waiting.tsx
+msgid "Waiting for you"
+msgstr "En attente de vous"
 
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Waiting, {since}"

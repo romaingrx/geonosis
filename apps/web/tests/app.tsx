@@ -1,6 +1,6 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
-import { handleGetSession } from "@geonosis/api/msw";
+import { handleGetSession, handleListOpenDecisions } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { makeSession } from "@geonosis/logic/testing";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -40,6 +40,13 @@ function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
 
 /** Gives a test file the app and the server that answers it. Ada is signed in. */
 export function setupApp() {
-	const handlers = [handleGetSession({ body: makeSession() })];
-	return { server: setupMswServer({ operations, handlers }), openApp };
+	const server = setupMswServer({
+		operations,
+		handlers: [
+			handleGetSession({ body: makeSession() }),
+			// The sidebar of every page counts them.
+			handleListOpenDecisions({ body: { items: [] } }),
+		],
+	});
+	return { server, openApp };
 }

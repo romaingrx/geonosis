@@ -14,6 +14,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppMapRouteImport } from './routes/_app/map'
+import { Route as AppWaitingRouteImport } from './routes/_app/waiting'
 import { Route as AppGoalsNumberRouteImport } from './routes/_app/goals.$number'
 import { Route as AppGoalsNewRouteImport } from './routes/_app/goals.new'
 import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
@@ -43,6 +44,11 @@ const AppSplatRoute = AppSplatRouteImport.update({
 const AppMapRoute = AppMapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWaitingRoute = AppWaitingRouteImport.update({
+  id: '/waiting',
+  path: '/waiting',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGoalsNumberRoute = AppGoalsNumberRouteImport.update({
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/$': typeof AppSplatRoute
   '/map': typeof AppMapRoute
+  '/waiting': typeof AppWaitingRoute
   '/goals/$number': typeof AppGoalsNumberRoute
   '/goals/new': typeof AppGoalsNewRoute
   '/issues/$number': typeof AppIssuesNumberRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/$': typeof AppSplatRoute
   '/map': typeof AppMapRoute
+  '/waiting': typeof AppWaitingRoute
   '/': typeof AppIndexRoute
   '/goals/$number': typeof AppGoalsNumberRoute
   '/goals/new': typeof AppGoalsNewRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/map': typeof AppMapRoute
+  '/_app/waiting': typeof AppWaitingRoute
   '/_app/': typeof AppIndexRoute
   '/_app/goals/$number': typeof AppGoalsNumberRoute
   '/_app/goals/new': typeof AppGoalsNewRoute
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/$'
     | '/map'
+    | '/waiting'
     | '/goals/$number'
     | '/goals/new'
     | '/issues/$number'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/$'
     | '/map'
+    | '/waiting'
     | '/'
     | '/goals/$number'
     | '/goals/new'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/_app/$'
     | '/_app/map'
+    | '/_app/waiting'
     | '/_app/'
     | '/_app/goals/$number'
     | '/_app/goals/new'
@@ -196,6 +208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMapRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/waiting': {
+      id: '/_app/waiting'
+      path: '/waiting'
+      fullPath: '/waiting'
+      preLoaderRoute: typeof AppWaitingRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/goals/$number': {
       id: '/_app/goals/$number'
       path: '/goals/$number'
@@ -244,6 +263,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppMapRoute: typeof AppMapRoute
+  AppWaitingRoute: typeof AppWaitingRoute
   AppIndexRoute: typeof AppIndexRoute
   AppGoalsNumberRoute: typeof AppGoalsNumberRoute
   AppGoalsNewRoute: typeof AppGoalsNewRoute
@@ -256,6 +276,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppMapRoute: AppMapRoute,
+  AppWaitingRoute: AppWaitingRoute,
   AppIndexRoute: AppIndexRoute,
   AppGoalsNumberRoute: AppGoalsNumberRoute,
   AppGoalsNewRoute: AppGoalsNewRoute,

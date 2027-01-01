@@ -13,10 +13,14 @@ pub(crate) enum Needed {
 }
 
 impl Needed {
+    /// Whether the question is open and its answer still counts.
     pub(super) fn includes(&self, row: &AskedRow) -> bool {
         let Self::HelpAnd(approvals) = self else {
             return false;
         };
+        if row.answer.is_some() {
+            return false;
+        }
         let is_wanted = || {
             approvals.iter().any(|wanted| {
                 SubjectColumn::from(wanted.approval) == row.subject
