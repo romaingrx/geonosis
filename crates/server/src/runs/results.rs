@@ -91,13 +91,13 @@ impl HandedIn {
 
 /// What is known about a run that ended, next to its outcome.
 #[derive(Clone, Copy)]
-pub(crate) enum Told<'a> {
+pub(crate) enum Said<'a> {
     HandedIn(&'a HandedIn),
     /// The code host said it.
     Seen(&'a str),
 }
 
-impl<'a> Told<'a> {
+impl<'a> Said<'a> {
     pub(super) fn summary(self) -> &'a str {
         match self {
             Self::HandedIn(handed_in) => handed_in.summary(),

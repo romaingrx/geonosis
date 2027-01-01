@@ -4,6 +4,7 @@ mod assignment;
 mod columns;
 mod details;
 mod hand_in;
+mod messages;
 mod prompt;
 mod results;
 mod routes;
@@ -23,7 +24,7 @@ use uuid::Uuid;
 use self::store::Extended;
 pub(crate) use self::{
     details::{About, details},
-    results::Told,
+    results::Said,
     routes::{Contract, NotOpen, Own, routes},
     service::{ask, end, renew, save_images, start},
     store::{NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue},

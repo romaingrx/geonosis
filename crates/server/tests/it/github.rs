@@ -376,9 +376,11 @@ async fn a_landing_waits_for_the_rules_of_main_until_its_time_limit() {
     assert_eq!(look(EARLY).await, Some(landed));
 }
 
+const NOW: &str = "2027-01-01T12:00:00Z";
+
 /// A check run that main requires.
 fn required(name: &str, conclusion: Option<&str>) -> Value {
-    json!({"name": name, "conclusion": conclusion, "isRequired": true})
+    json!({"name": name, "conclusion": conclusion, "isRequired": true, "startedAt": NOW})
 }
 
 fn suite(runs: &[Value]) -> Value {
@@ -391,7 +393,11 @@ async fn look_at_checks(suites: Value) -> Progress {
     let landing = work.ready_to_land();
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
-    let landing_run = run(id, Job::Land(landing.clone()));
+    let landing_run = Run {
+        // Core asked for it 15 minutes earlier, a second before `NOW`.
+        expires_at: Moment(1_798_805_699),
+        ..run(id, Job::Land(landing.clone()))
+    };
     work.host.set(Trouble::Checks(suites));
     work.look(&landing_run, EARLY).await.unwrap();
     let progress = work.github.carry_on(&landing_run, EARLY).await.unwrap();
@@ -401,16 +407,15 @@ async fn look_at_checks(suites: Value) -> Progress {
 
 #[tokio::test]
 async fn a_landing_fails_at_once_with_the_names_of_the_required_checks_that_failed() {
+    let mut never_started = required("build", Some("STARTUP_FAILURE"));
+    never_started["startedAt"] = Value::Null;
     let suites = json!([
         suite(&[
             required("te\u{202E}st\n", Some("FAILURE")),
             required("docs", Some("SUCCESS")),
             required("slow", None),
         ]),
-        suite(&[
-            required("lint", Some("TIMED_OUT")),
-            required("build", Some("STARTUP_FAILURE")),
-        ]),
+        suite(&[required("lint", Some("TIMED_OUT")), never_started]),
     ]);
     let failed = Progress {
         seen: Seen::Finished(Outcome::Failed),
@@ -430,16 +435,15 @@ async fn a_failed_check_without_a_visible_name_still_ends_the_landing() {
 async fn a_landing_waits_while_its_required_checks_can_still_pass() {
     let mut optional = required("optional", Some("FAILURE"));
     optional["isRequired"] = json!(false);
-    let suites = json!([
-        suite(&[
-            optional,
-            required("running", None),
-            required("cancelled", Some("CANCELLED")),
-            required("waits for a person", Some("ACTION_REQUIRED")),
-            required("again", Some("FAILURE")),
-        ]),
-        suite(&[required("again", None)]),
-    ]);
+    let mut old = required("of an earlier landing", Some("FAILURE"));
+    old["startedAt"] = json!("2027-01-01T11:59:58Z");
+    let suites = json!([suite(&[
+        optional,
+        old,
+        required("running", None),
+        required("cancelled", Some("CANCELLED")),
+        required("waits for a person", Some("ACTION_REQUIRED")),
+    ])]);
     assert_eq!(look_at_checks(suites).await, Seen::Running.into());
 }
 

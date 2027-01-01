@@ -41,7 +41,9 @@ pub(super) async fn carry_on(
         match repository.pull_request(&run_branch(run.id)).await? {
             // GitHub limits how often it is asked to change something.
             Some(pull) if pull.state == PullRequestState::Blocked && can_wait => {
-                let failed = repository.failed_checks(&pull, &landing.head).await?;
+                let failed = repository
+                    .failed_checks(&pull, &landing.head, asked_at(run))
+                    .await?;
                 return Ok(Some(if failed.is_empty() {
                     Seen::Running.into()
                 } else {
@@ -82,6 +84,12 @@ fn checks_failed(names: &BTreeSet<String>) -> Progress {
         seen: Seen::Finished(Outcome::Failed),
         summary: Some(names.join("\n")).filter(|names| !is_blank(names)),
     }
+}
+
+/// Checks of this commit from before say nothing, because a person can let it land again.
+fn asked_at(run: &Run) -> Moment {
+    let limit = run.job.facts().time_limit.as_secs();
+    Moment(run.expires_at.0.saturating_sub(limit))
 }
 
 /// Shows the commits where people expect them. GitHub closes it as merged when main has them.

@@ -790,7 +790,7 @@ async fn an_event_that_names_a_hidden_check_does_not_quote_it(pool: PgPool) {
     sqlx::query(
         "insert into event (source, id, type, product, subject, time, version, data, actor_id,
             actor_kind)
-        select source, 'another', type, product, subject, now(), version,
+        select source, uuidv7()::text, type, product, subject, now(), version,
             jsonb_build_object('because', jsonb_build_object('kind', 'review', 'run', $1)),
             actor_id, actor_kind
         from event where type = 'issue.set_back'",

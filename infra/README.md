@@ -48,7 +48,9 @@ shows the page. Run `setup.sh` again after you pull new code or write another ke
 
 Until you do this, core only answers people. It needs a GitHub App that is
 installed on the repos of your products, also on those with the hidden checks,
-and may write contents and pull requests.
+and may write contents and pull requests and read checks. Accept the new right
+when you add one to an app that is installed already. Core waits for the checks
+that main requires, and sees only a failed check run, not a failed commit status.
 
 1. Write the id of the app: `echo GEONOSIS_GITHUB_APP=<id> | sudo tee /etc/geonosis/loop.env`.
    A line there also replaces one of the [defaults](machine/core/loop-defaults.env).

@@ -15,7 +15,7 @@ use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
 use super::{
-    results::{self, HandedIn, InvalidResult, Told},
+    results::{self, HandedIn, InvalidResult, Said},
     service::end,
     store::{self, Locked},
 };
@@ -224,7 +224,7 @@ impl Runs {
             &product.name,
             run,
             &outcome,
-            Some(Told::HandedIn(handed_in)),
+            Some(Said::HandedIn(handed_in)),
         )
         .await?;
         let recorded = change.in_run(run).record(ended);

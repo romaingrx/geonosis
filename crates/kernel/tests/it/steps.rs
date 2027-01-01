@@ -1099,3 +1099,33 @@ fn a_person_helps_when_required_checks_stop_a_revert() {
         Step::Ask(Question::Help(Gap::Failed(landing)))
     );
 }
+
+#[test]
+fn failed_required_checks_count_also_when_another_issue_lands_right_after() {
+    let is_change = |job: &Job| is_landing(job, Purpose::Change);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_change, Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.world.main.busy.insert(repo("poggle"));
+    assert!(is_back(&factory.next()));
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    let landing = last(&factory, is_change);
+    assert_eq!(goes_back(&mut factory), [Setback::RequiredChecks(landing)]);
+}
+
+#[test]
+fn a_part_comes_out_also_when_main_of_the_failed_repo_moves() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.surprises.push((
+        |job| matches!(job, Job::Land(landing) if landing.repo == repo("web")),
+        Outcome::Failed,
+    ));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.move_main(repo("web"));
+    goes_back(&mut factory);
+    let last = factory.landings().pop().unwrap();
+    assert_eq!((last.purpose, last.repo), (Purpose::Revert, repo("api")));
+}

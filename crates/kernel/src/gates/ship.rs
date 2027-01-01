@@ -11,8 +11,9 @@ pub(super) fn shipped(issue: &Issue, main: &Main) -> Evidence<()> {
     {
         return Err(gap);
     }
-    // Once the change comes out again, nothing puts it back in this attempt.
-    if let Some(reason) = issue.reverted_because() {
+    // Nothing puts the change on main again in this attempt, wherever main is then.
+    let over = issue.reverted_because();
+    if let Some(reason) = over.or_else(|| issue.failed_landing()) {
         landed(issue, Intent::Revert { because: reason }, main)?;
         return Err(Gap::Failed(reason));
     }

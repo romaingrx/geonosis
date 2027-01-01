@@ -22,6 +22,7 @@ pub trait Subject: Copy {
     fn id(self) -> String;
 
     /// None when no agent may read about it. A new fact does not compile before it is here.
+    /// The next builder gets what is told about its issue, its runs and its questions.
     fn told(fact: &Self::Fact) -> Option<Message>;
 
     /// How the history names it, such as `issue/12`.
@@ -33,9 +34,9 @@ pub trait Subject: Copy {
 /// What an agent reads about something that happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
-    pub(crate) what: &'static str,
+    pub sentence: &'static str,
     /// Somebody's own words about it, which are data for the agent.
-    pub(crate) quote: Option<Quote>,
+    pub quote: Option<Quote>,
 }
 
 /// Names what was said, because no fact holds it.
@@ -47,13 +48,16 @@ pub enum Quote {
 }
 
 impl Message {
-    pub(crate) const fn new(what: &'static str) -> Self {
-        Self { what, quote: None }
+    pub(crate) const fn new(sentence: &'static str) -> Self {
+        Self {
+            sentence,
+            quote: None,
+        }
     }
 
-    pub(crate) const fn quoting(what: &'static str, quote: Quote) -> Self {
+    pub(crate) const fn quoting(sentence: &'static str, quote: Quote) -> Self {
         Self {
-            what,
+            sentence,
             quote: Some(quote),
         }
     }

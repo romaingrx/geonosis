@@ -20,7 +20,7 @@ use crate::{
     issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
-    runs::{self, NewRun, Told},
+    runs::{self, NewRun, Said},
 };
 
 /// What core saw outside, before the step.
@@ -128,7 +128,7 @@ async fn save(
             change.record(started)
         }
         Step::End(run, outcome) => {
-            let summary = summaries.get(run).map(|summary| Told::Seen(summary));
+            let summary = summaries.get(run).map(|summary| Said::Seen(summary));
             let ended = runs::end(db, &product.name, *run, outcome, summary).await?;
             change.record(ended)
         }

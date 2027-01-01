@@ -5,20 +5,19 @@ use api::{
 use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
-    runs::{Job, Moment, Run, Start},
+    runs::{Job, Moment, Start},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
     HandInError, Runs,
+    messages::messages,
     prompt::{BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Wanted, Weak},
     results, store,
 };
 use crate::{
-    decisions,
-    history::{Message, Quote},
-    issues::{self, Saved},
+    decisions, issues,
     keys::Key as _,
     moments::timestamp,
     products::Product,
@@ -130,10 +129,7 @@ async fn prompt(
             Ok(brief.prompt())
         }
         Job::Build { .. } => {
-            let mut messages = Vec::new();
-            for message in issues::waiting(&mut *db, planned.number).await? {
-                messages.push(read(db, &saved, message).await?);
-            }
+            let messages = messages(db, &saved).await?;
             let brief = BuildBrief {
                 wanted: Wanted {
                     planned,
@@ -188,27 +184,4 @@ async fn weak(db: &mut PgConnection, issue: IssueId) -> Result<Option<Weak>, Ass
         weaknesses: weaknesses(&written.covers, &trial),
         checks: trial.checks,
     }))
-}
-
-/// Adds what the reviewer, the builder before, the code host or a person said.
-async fn read(
-    db: &mut PgConnection,
-    saved: &Saved,
-    message: Message,
-) -> sqlx::Result<(&'static str, Option<String>)> {
-    let words = match message.quote {
-        Some(Quote::Run(run)) => {
-            let is_open = |said: &Run| !said.job.facts().is_secret;
-            if saved.issue.run(run).is_some_and(is_open) {
-                store::summary(db, run).await?
-            } else {
-                None
-            }
-        }
-        Some(Quote::Refusal(version)) => {
-            Some(decisions::merge_refusal(db, saved.id, &version).await?)
-        }
-        None => None,
-    };
-    Ok((message.what, words))
 }

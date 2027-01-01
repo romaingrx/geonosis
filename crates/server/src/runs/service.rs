@@ -9,7 +9,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{
     RunFact,
-    results::Told,
+    results::Said,
     store::{self, NewRun, Worker},
 };
 use crate::{
@@ -69,7 +69,7 @@ pub(crate) async fn end(
     product: &ProductName,
     run: RunId,
     outcome: &Outcome,
-    words: Option<Told<'_>>,
+    words: Option<Said<'_>>,
 ) -> sqlx::Result<Entry> {
     changed(store::end(db, run, outcome, words).await?)?;
     Entry::new(product, run, &RunFact::ended(outcome))

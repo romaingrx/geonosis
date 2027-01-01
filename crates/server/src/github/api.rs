@@ -1,8 +1,8 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use kernel::{commits::CommitHash, repos::Repo};
+use kernel::{commits::CommitHash, repos::Repo, runs::Moment};
 use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
 use reqwest::{Client, redirect::Policy};
 use serde::{
@@ -11,8 +11,10 @@ use serde::{
 };
 use serde_json::{Value, json};
 use thiserror::Error;
+use time::{OffsetDateTime, serde::rfc3339};
 
 use super::SILENCE;
+use crate::moments::moment;
 
 const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
@@ -37,7 +39,7 @@ const CHECKS: &str = "query($repository: ID!, $commit: GitObjectID!, $pull: ID!)
                     checkSuites(first: 100) {
                         nodes {
                             checkRuns(first: 100, filterBy: {checkType: LATEST}) {
-                                nodes { name conclusion isRequired(pullRequestId: $pull) }
+                                nodes { name startedAt conclusion isRequired(pullRequestId: $pull) }
                             }
                         }
                     }
@@ -335,6 +337,9 @@ struct CheckRunNodes {
 #[serde(rename_all = "camelCase")]
 struct CheckRun {
     name: String,
+    /// None when it never started.
+    #[serde(with = "rfc3339::option")]
+    started_at: Option<OffsetDateTime>,
     /// None while it runs.
     conclusion: Option<Conclusion>,
     is_required: bool,
@@ -355,6 +360,11 @@ impl CheckRun {
     fn has_failed(&self) -> bool {
         self.conclusion
             .is_some_and(|conclusion| conclusion != Conclusion::Other)
+    }
+
+    fn is_from(&self, since: Moment) -> bool {
+        self.started_at
+            .is_none_or(|started| moment(started).is_ok_and(|started| started >= since))
     }
 }
 
@@ -570,12 +580,13 @@ impl Repository {
         Ok(pulls.nodes.into_iter().next())
     }
 
-    /// The names of the checks that failed on this commit, of those that the pull request
-    /// needs. One that another suite still runs or passed is left out.
+    /// The names of the checks of this commit that failed since then, of those that the pull
+    /// request needs.
     pub(super) async fn failed_checks(
         &self,
         pull: &PullRequest,
         commit: &CommitHash,
+        since: Moment,
     ) -> Result<BTreeSet<String>, GitHubError> {
         let variables = json!({
             "repository": self.id,
@@ -585,16 +596,12 @@ impl Repository {
         let answer: ChecksAnswer = self.query(CHECKS, &variables).await?;
         let checked = answer.repository.and_then(|repository| repository.commit);
         let suites = checked.ok_or_else(empty_answer)?.check_suites.nodes;
-        let mut failed = BTreeMap::new();
-        for run in suites.into_iter().flat_map(|suite| suite.check_runs.nodes) {
-            if run.is_required {
-                let has_failed = run.has_failed();
-                let all = failed.entry(run.name).or_insert(true);
-                *all &= has_failed;
-            }
-        }
-        failed.retain(|_, has_failed| *has_failed);
-        Ok(failed.into_keys().collect())
+        Ok(suites
+            .into_iter()
+            .flat_map(|suite| suite.check_runs.nodes)
+            .filter(|run| run.is_required && run.has_failed() && run.is_from(since))
+            .map(|run| run.name)
+            .collect())
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to

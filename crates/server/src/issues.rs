@@ -189,7 +189,8 @@ impl Subject for IssueNumber {
 }
 
 fn told(because: &Setback) -> Message {
-    let quoting = |what, run: &Uuid| Message::quoting(what, Quote::Run(RunId::from_uuid(*run)));
+    let quoting =
+        |sentence, run: &Uuid| Message::quoting(sentence, Quote::Run(RunId::from_uuid(*run)));
     match because {
         Setback::Build { run } => quoting("The build itself failed.", run),
         Setback::Review { run } => quoting("A reviewer refused it.", run),

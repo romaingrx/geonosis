@@ -239,6 +239,16 @@ impl Issue {
         })
     }
 
+    /// The landing of the change that failed in this attempt. Its gap is gone when main moves.
+    pub(crate) fn failed_landing(&self) -> Option<RunId> {
+        let mut runs = self.attempt_runs();
+        let has_failed = |run: &&Run| {
+            run.status == Status::Ended(Outcome::Failed)
+                && matches!(&run.job, Job::Land(landing) if landing.purpose == Purpose::Change)
+        };
+        runs.find(has_failed).map(|run| run.id)
+    }
+
     /// Why the change comes out. It stays the same when main moves in between.
     pub(crate) fn reverted_because(&self) -> Option<RunId> {
         reverted_because(self.attempt_runs())
