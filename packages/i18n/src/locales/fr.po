@@ -460,6 +460,7 @@ msgstr "Assembler"
 
 #: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../../apps/web/src/features/issues/comments/commented-part.tsx
+#: ../../apps/web/src/features/issues/comments/commented-words.tsx
 msgid "Comment"
 msgstr "Commenter"
 
@@ -483,6 +484,10 @@ msgstr "Commentaires sur une version précédente"
 #: ../../apps/web/src/features/issues/comments/other-comments.tsx
 msgid "Comments on the goal"
 msgstr "Commentaires sur l’objectif"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on what runs said"
+msgstr "Commentaires sur ce que des exécutions ont dit"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 msgid "Commit"

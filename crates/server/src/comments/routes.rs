@@ -4,13 +4,13 @@ use api::{
 };
 use axum::{Router, http::StatusCode, routing::post};
 use kernel::{
-    comments::{InvalidRemark, Remark},
+    comments::{InvalidQuote, InvalidRemark, Remark},
     ids::CommentId,
 };
 use utoipa::OpenApi;
 use uuid::Uuid;
 
-use super::{CommentError, Comments};
+use super::{CommentError, Comments, NamedPart};
 use crate::{
     http::{Failure, Json, Path, UsualErrors},
     keys::Key as _,
@@ -49,7 +49,8 @@ async fn write_comment(
     Json(new): Json<wire::NewComment>,
 ) -> Result<(StatusCode, Json<wire::Comment>), Failure> {
     let remark = Remark::parse(&new.text)?;
-    let comment = comments.write(number, &new.about, &remark).await?;
+    let about = NamedPart::parse(new.about)?;
+    let comment = comments.write(number, &about, &remark).await?;
     Ok((StatusCode::CREATED, Json(comment.into())))
 }
 
@@ -76,6 +77,12 @@ async fn resolve_comment(
 
 impl From<InvalidRemark> for Failure {
     fn from(error: InvalidRemark) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
+    }
+}
+
+impl From<InvalidQuote> for Failure {
+    fn from(error: InvalidQuote) -> Self {
         Self::new(ErrorCode::InvalidRequest, &error)
     }
 }
