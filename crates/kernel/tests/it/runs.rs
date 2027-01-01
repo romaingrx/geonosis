@@ -200,6 +200,55 @@ fn words_about_the_hidden_checks_wait_until_the_issue_is_closed() {
 }
 
 #[test]
+fn nobody_quotes_a_run_that_can_tell_about_the_hidden_checks() {
+    let checks = commit(1);
+    let change = Change {
+        base: [(repo("poggle"), commit(1))].into(),
+        parts: vec![part(repo("poggle"), commit(2))],
+    };
+    let jobs = [
+        Job::Plan,
+        build(Status::Asked).job,
+        Job::Review {
+            change: change.clone(),
+        },
+        Job::Combine {
+            intent: Intent::Change,
+            base: change.base.clone(),
+        },
+        Job::Land(Landing {
+            purpose: Purpose::Change,
+            repo: repo("poggle"),
+            base: commit(1),
+            head: commit(2),
+            proof: RunId::new(1),
+        }),
+        Job::WriteChecks {
+            covers: [].into(),
+            interface: None,
+        },
+        Job::TryChecks {
+            checks: checks.clone(),
+        },
+        Job::Check { change, checks },
+        Job::LiveCheck,
+    ];
+    let can_be_quoted = jobs.map(|job| {
+        let ended = Status::Ended(Outcome::Failed);
+        Run {
+            job,
+            ..build(ended)
+        }
+        .can_be_quoted()
+    });
+    assert_eq!(
+        can_be_quoted,
+        [true, true, true, true, true, false, false, false, false]
+    );
+    assert!(!build(Status::Started).can_be_quoted());
+}
+
+#[test]
 fn only_core_can_stop_a_run() {
     let run = build(Status::Started);
     let stopped = run.hand_in(Caller::Geo(ADA), Moment(0), &Outcome::Stopped);

@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { IssueChange } from "./change/issue-change";
 import { IssueFacts } from "./change/issue-facts";
 import { IssueProperties } from "./change/issue-properties";
+import { useComments } from "./comments/use-comments";
 import { IssueHistory } from "./history/issue-history";
 import { IssueDetail } from "./issue-detail";
 
@@ -21,6 +22,11 @@ export function IssuePage({ client, issue }: IssuePageProps) {
 	const { data, error, isPending, refetch } = useQuery(
 		issueChangeQueryOptions(client, issue.number),
 	);
+	const comments = useComments({
+		client,
+		issue: issue.number,
+		open: data?.comments ?? [],
+	});
 	return (
 		<DetailBody
 			header={<IssueDetail issue={issue} />}
@@ -30,10 +36,10 @@ export function IssuePage({ client, issue }: IssuePageProps) {
 			<DetailLayout>
 				{data ? (
 					<IssueChange
-						key={issue.number}
 						client={client}
 						issue={issue}
 						change={data}
+						comments={comments}
 					/>
 				) : error ? (
 					<QueryError
@@ -43,7 +49,12 @@ export function IssuePage({ client, issue }: IssuePageProps) {
 				) : (
 					<SectionsSkeleton sections={3} />
 				)}
-				<IssueHistory client={client} number={issue.number} change={data} />
+				<IssueHistory
+					client={client}
+					number={issue.number}
+					change={data}
+					comments={comments}
+				/>
 			</DetailLayout>
 		</DetailBody>
 	);

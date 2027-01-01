@@ -1,5 +1,5 @@
 use kernel::{
-    comments::{InvalidRemark, Part, Remark},
+    comments::{CONTEXT_LIMIT, InvalidQuote, InvalidRemark, Part, QUOTE_LIMIT, Quote, Remark},
     runs::Role::{Builder, Checker, Planner, Reviewer},
 };
 
@@ -13,6 +13,7 @@ fn only_who_may_read_a_part_reads_what_is_said_about_it() {
     };
     assert_eq!(readers(Part::Cover), [Planner, Checker, Builder, Reviewer]);
     assert_eq!(readers(Part::MapChange), [Planner, Builder, Reviewer]);
+    assert_eq!(readers(Part::RunPassage), [Planner, Builder]);
 }
 
 #[test]
@@ -31,5 +32,25 @@ fn a_remark_keeps_its_words_and_is_never_blank() {
     );
     for hidden in ["Yes\0", "Yes\u{200B}", "Yes\u{E0041}"] {
         assert_eq!(Remark::parse(hidden), Err(InvalidRemark::HiddenCharacter));
+    }
+}
+
+#[test]
+fn a_quote_has_words_and_is_short_enough_for_a_prompt() {
+    let check = |exact, prefix, suffix| {
+        Quote {
+            exact,
+            prefix,
+            suffix,
+        }
+        .check()
+    };
+    let words = "é".repeat(QUOTE_LIMIT);
+    let around = "é".repeat(CONTEXT_LIMIT);
+    assert_eq!(check(&words, &around, &around), Ok(()));
+    assert_eq!(check(" \n", "Is ", " it?"), Err(InvalidQuote::Blank));
+    let (words, more) = (format!("{words}é"), format!("{around}é"));
+    for (exact, prefix, suffix) in [(&*words, "", ""), ("a", &*more, ""), ("a", "", &*more)] {
+        assert_eq!(check(exact, prefix, suffix), Err(InvalidQuote::TooLong));
     }
 }

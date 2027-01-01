@@ -6,6 +6,7 @@ import { AnswerForm } from "../answers/answer-form";
 import { useDrafts } from "../answers/drafts";
 import { UnsentDrafts } from "../answers/unsent-drafts";
 import { AskedParts } from "../code/asked-parts";
+import type { Comments } from "../comments/use-comments";
 import { AskedRun } from "./asked-run";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
@@ -18,7 +19,7 @@ interface OpenDecisionsProps {
 	runs: ReadonlyArray<Run>;
 	/** What a yes to the change of the map allows. */
 	mapChange: ReactNode;
-	openComments: number;
+	comments: Comments;
 }
 
 export function OpenDecisions({
@@ -27,7 +28,7 @@ export function OpenDecisions({
 	decisions,
 	runs,
 	mapChange,
-	openComments,
+	comments,
 }: OpenDecisionsProps) {
 	const { draftOf, keep, drop } = useDrafts(issue);
 	const isReplacement = useReplaced(decisions);
@@ -73,14 +74,14 @@ export function OpenDecisions({
 									<HeadingSection>{mapChange}</HeadingSection>
 								</div>
 							) : null}
-							<AskedRun decision={decision} runs={runs} />
+							<AskedRun decision={decision} runs={runs} comments={comments} />
 							<div className="px-3 pt-1 pb-3 sm:pl-7.5">
 								<AnswerForm
 									client={client}
 									issue={issue}
 									decision={decision}
 									draft={draftOf(decision.id)}
-									openComments={openComments}
+									openComments={comments.open.length}
 									isReplacement={isReplacement(decision)}
 									onKeep={(reason) => keep(decision, reason)}
 									onDrop={() => drop(decision.id)}

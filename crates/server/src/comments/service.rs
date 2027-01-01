@@ -1,4 +1,3 @@
-use api::comments::CommentPart;
 use kernel::{
     authorization::{Action, Denied, Resource},
     comments::Remark,
@@ -6,13 +5,14 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{Comment, CommentFact, Parts, store};
+use super::{Comment, CommentFact, NamedPart, Parts, store};
 use crate::{
     context::Context,
     goals,
     history::{Entry, changed},
     issues,
     numbers::IssueNumber,
+    runs,
 };
 
 /// What a caller can do with comments.
@@ -44,7 +44,7 @@ impl Comments {
     pub(super) async fn write(
         &self,
         number: IssueNumber,
-        about: &CommentPart,
+        about: &NamedPart,
         remark: &Remark,
     ) -> Result<Comment, CommentError> {
         let hidden = || CommentError::UnknownIssue(number);
@@ -64,13 +64,21 @@ impl Comments {
             )
             .await
             .map_err(|error| error.or_hidden(hidden()))?;
-        if !Parts::of_issue(&planned, goal.as_ref()).has(about) {
+        let runs = runs::of_issue(change.connection(), issue.id).await?;
+        if !Parts::of_issue(&planned, goal.as_ref(), &runs).has(about.part()) {
             return Err(CommentError::Outdated);
         }
         let person = change.person();
         let connection = change.connection();
-        let comment =
-            store::insert(connection, issue.id, about, goal.as_ref(), person, remark).await?;
+        let comment = store::insert(
+            connection,
+            issue.id,
+            about.part(),
+            goal.as_ref(),
+            person,
+            remark,
+        )
+        .await?;
         let written = Entry::new(&issue.product, comment.id, &CommentFact::Written)?;
         change.record(written).save().await?;
         Ok(comment)

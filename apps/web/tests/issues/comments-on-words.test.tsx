@@ -1,0 +1,166 @@
+import {
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+	handleGetMap,
+	handleWriteComment,
+} from "@geonosis/api/msw";
+import type {
+	ChangeDetails,
+	Comment,
+	IssueEvent,
+	Run,
+} from "@geonosis/logic/issues";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { setupApp } from "../app";
+import { NO_CHANGE } from "./no-change";
+
+const { server, openApp } = setupApp();
+
+const AT = "2026-12-29T10:00:00Z";
+
+const RUN: Run = {
+	id: "01a2c1ba-0000-7000-8000-000000000003",
+	product: "shop",
+	issue: { number: 7, attempt: 1 },
+	job: "plan",
+	place: { kind: "pod" },
+	status: "passed",
+	agent: null,
+	model_answered: null,
+	cost_micro_usd: null,
+	conversation: { state: "missing" },
+	summary: {
+		kind: "shown",
+		can_be_quoted: true,
+		text: "The date comes from checkout.",
+	},
+	created_at: AT,
+};
+
+const COMMENT: Comment = {
+	id: "01a2c1ba-0000-7000-8000-200000000001",
+	about: {
+		kind: "run_passage",
+		run: RUN.id,
+		quote: { exact: "date", prefix: "The ", suffix: " comes from checkout." },
+	},
+	words: "date",
+	text: "Ours or theirs?",
+	by: "ada",
+	at: AT,
+};
+
+const ENDED: IssueEvent = {
+	id: RUN.id,
+	at: AT,
+	by: { kind: "app", name: "Geonosis", person: null },
+	change: {
+		kind: "run_ended",
+		run: RUN.id,
+		job: "plan",
+		outcome: "passed",
+		cause: null,
+	},
+};
+
+const show = (change: Partial<ChangeDetails>) =>
+	server.use(handleGetIssueChange({ body: { ...NO_CHANGE, ...change } }));
+
+async function openRun(run: Run, text: string) {
+	show({ runs: [run] });
+	openApp("/issues/7");
+	await userEvent.click(await screen.findByRole("button", { name: /Plan/ }));
+	return screen.findByText(text);
+}
+
+function select(element: HTMLElement, start: number, end: number) {
+	const text = element.firstChild;
+	if (!text) throw new Error("it has no text");
+	act(() => {
+		document.getSelection()?.setBaseAndExtent(text, start, text, end);
+		document.dispatchEvent(new Event("selectionchange"));
+	});
+}
+
+beforeEach(() => {
+	// jsdom has no layout.
+	Range.prototype.getBoundingClientRect = () => new DOMRect();
+	server.use(
+		handleGetIssue({ body: makeIssue() }),
+		handleGetIssueHistory({ body: { items: [ENDED], next: null } }),
+		handleGetMap(() => errorResponse("map_not_found")),
+	);
+});
+
+describe("a comment on words that a run said", () => {
+	it("holds the selected words, and stands under them", async () => {
+		const sent: unknown[] = [];
+		server.use(
+			handleWriteComment(async ({ request }) => {
+				sent.push(await request.json());
+				show({ runs: [RUN], comments: [COMMENT] });
+				return HttpResponse.json(COMMENT, { status: 201 });
+			}),
+		);
+
+		select(await openRun(RUN, "The date comes from checkout."), 4, 8);
+		await userEvent.click(screen.getByRole("button", { name: "Comment" }));
+		const form = within(screen.getByRole("form"));
+		expect(form.getByRole("textbox")).toHaveFocus();
+		await userEvent.keyboard("Ours or theirs?{Control>}{Enter}{/Control}");
+
+		expect(await screen.findAllByText("Ours or theirs?")).toHaveLength(2);
+		expect(sent).toEqual([{ about: COMMENT.about, text: "Ours or theirs?" }]);
+		expect(screen.queryByRole("form")).toBeNull();
+		expect(screen.getByText("date", { selector: "mark" })).toBeVisible();
+	});
+
+	it("keeps what a person writes when they select words above it", async () => {
+		const summary = {
+			kind: "shown",
+			can_be_quoted: true,
+			text: "One two",
+		} as const;
+		const text = await openRun({ ...RUN, summary }, "One two");
+		const start = async (from: number, to: number) => {
+			select(text, from, to);
+			await userEvent.click(screen.getByRole("button", { name: "Comment" }));
+		};
+		await start(4, 7);
+		await userEvent.keyboard("Why?");
+		const word = screen.getByText("two", { selector: "mark" });
+		select(word, 0, 3);
+		await userEvent.click(
+			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
+		);
+		expect(screen.getByRole("textbox")).toHaveValue("Why?");
+		select(text, 0, 3);
+		await userEvent.click(
+			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
+		);
+		expect(screen.getAllByRole("textbox")).toHaveLength(2);
+		expect(screen.getByDisplayValue("Why?")).not.toHaveFocus();
+	});
+
+	it("has its place also when the activity does not load", async () => {
+		server.use(handleGetIssueHistory(() => errorResponse("internal")));
+		show({ runs: [RUN], comments: [COMMENT] });
+		openApp("/issues/7");
+		const list = await screen.findByRole("list", {
+			name: "Comments on what runs said",
+		});
+		expect(list).toHaveTextContent("dateada Ours or theirs?");
+	});
+
+	it("is not offered where the server would refuse it", async () => {
+		const text = "It tells about the checks.";
+		const summary = { kind: "shown", can_be_quoted: false, text } as const;
+		select(await openRun({ ...RUN, summary }, text), 0, 7);
+		expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
+	});
+});

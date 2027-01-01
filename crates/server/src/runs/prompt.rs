@@ -4,7 +4,7 @@
 use std::fmt;
 
 use api::goals::Criterion;
-use kernel::comments::Remark;
+use kernel::comments::{QUOTE_LIMIT, Remark};
 
 mod build;
 mod checks;
@@ -52,7 +52,10 @@ fn join(rules: &str, sections: Vec<Section>) -> String {
 
 /// Keeps the prompt short enough for a model.
 const WORDS_LIMIT: usize = 10_000;
-const _: () = assert!(Remark::MAX_CHARACTERS <= WORDS_LIMIT, "no comment is cut");
+const _: () = assert!(
+    Remark::MAX_CHARACTERS <= WORDS_LIMIT && QUOTE_LIMIT <= WORDS_LIMIT,
+    "no comment is cut"
+);
 
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.
 fn lines(text: &str) -> impl Iterator<Item = &str> {

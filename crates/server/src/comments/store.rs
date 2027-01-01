@@ -64,6 +64,7 @@ fn words(part: &CommentPart, criteria: Option<Json<Vec<Criterion>>>) -> sqlx::Re
         CommentPart::MapChange { difference } => {
             serde_json::to_string(difference).map_err(|error| sqlx::Error::Decode(error.into()))
         }
+        CommentPart::RunPassage { quote, .. } => Ok(quote.exact.clone()),
     }
 }
 
@@ -75,7 +76,8 @@ const fn is_criterion(part: &CommentPart) -> bool {
         CommentPart::Cover {
             cover: Covered::Promise { .. },
         }
-        | CommentPart::MapChange { .. } => false,
+        | CommentPart::MapChange { .. }
+        | CommentPart::RunPassage { .. } => false,
     }
 }
 

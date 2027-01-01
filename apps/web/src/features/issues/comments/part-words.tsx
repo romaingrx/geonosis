@@ -14,5 +14,6 @@ export function PartWords({
 		const { text, label } = describeDifference(about.difference, i18n);
 		return `${text} (${i18n._(label)})`;
 	}
+	if (about.kind === "run_passage") return words;
 	return <InlineMarkdown source={words} />;
 }

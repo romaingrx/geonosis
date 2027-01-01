@@ -120,6 +120,13 @@ impl Run {
         matches!(self.status, Status::Asked | Status::Started)
     }
 
+    /// Whether a person can comment on what it said. What could tell something about the
+    /// hidden checks never counts, also after the issue is closed.
+    #[must_use]
+    pub fn can_be_quoted(&self) -> bool {
+        !self.is_open() && !self.job.facts().is_secret
+    }
+
     /// What it left behind. None when it did not pass.
     pub(crate) const fn output(&self) -> Option<&Output> {
         if let Status::Ended(Outcome::Passed(output)) = &self.status {

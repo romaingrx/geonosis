@@ -165,7 +165,10 @@ describe("an answer on the page of an issue", () => {
 	});
 
 	it.each([
-		[{ kind: "shown", text: "No credit is left" }, "No credit is left"],
+		[
+			{ kind: "shown", can_be_quoted: true, text: "No credit is left" },
+			"No credit is left",
+		],
 		[{ kind: "hidden" }, "Hidden until this issue is closed."],
 	] as const)(
 		"about a run comes with what it said: %o",
@@ -175,7 +178,11 @@ describe("an answer on the page of an issue", () => {
 					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
 				],
 				runs: [
-					{ ...RUN, id: GOAL.id, summary: { kind: "shown", text: "Earlier" } },
+					{
+						...RUN,
+						id: GOAL.id,
+						summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+					},
 					{ ...RUN, summary },
 				],
 			});
@@ -396,13 +403,24 @@ describe("a question on the page of an issue", () => {
 			decisions: [question],
 			planned_map: planned,
 			runs: [
-				{ ...plan, id: MERGE.id, summary: { kind: "shown", text: "Earlier" } },
-				{ ...plan, summary: { kind: "shown", text: "It adds a command" } },
+				{
+					...plan,
+					id: MERGE.id,
+					summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+				},
+				{
+					...plan,
+					summary: {
+						kind: "shown",
+						can_be_quoted: true,
+						text: "It adds a command",
+					},
+				},
 				{
 					...plan,
 					id: GOAL.id,
 					status: "failed",
-					summary: { kind: "shown", text: "Too late" },
+					summary: { kind: "shown", can_be_quoted: true, text: "Too late" },
 				},
 			],
 		});

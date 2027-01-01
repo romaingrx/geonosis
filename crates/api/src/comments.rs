@@ -22,8 +22,30 @@ pub struct Comment {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum CommentPart {
-    Cover { cover: Covered },
-    MapChange { difference: MapDifference },
+    Cover {
+        cover: Covered,
+    },
+    MapChange {
+        difference: MapDifference,
+    },
+    /// Some words of what a run said.
+    RunPassage {
+        run: Uuid,
+        quote: TextQuote,
+    },
+}
+
+/// The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+/// them again when they come more than once.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextQuote {
+    #[schema(min_length = 1, max_length = 10_000)]
+    pub exact: String,
+    #[schema(max_length = 100)]
+    pub prefix: String,
+    #[schema(max_length = 100)]
+    pub suffix: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
