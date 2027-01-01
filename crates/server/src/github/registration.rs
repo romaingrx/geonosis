@@ -8,7 +8,11 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use uuid::Uuid;
 
-use super::{SILENCE, WEB, api::GitHubError, rights::Rights};
+use super::{
+    SILENCE, WEB,
+    api::GitHubError,
+    rights::{Rights, needed},
+};
 
 const HOMEPAGE: &str = "https://github.com/romaingrx/geonosis";
 const NAME_LIMIT: usize = 34;
@@ -104,7 +108,7 @@ impl Registration {
             url: HOMEPAGE,
             redirect_url: format!("http://127.0.0.1:{}/created", self.port),
             public: false,
-            default_permissions: Rights,
+            default_permissions: needed(),
         })?;
         Ok(format!(
             include_str!("registration.html"),

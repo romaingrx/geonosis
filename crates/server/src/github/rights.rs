@@ -2,72 +2,48 @@
 
 use std::{collections::BTreeMap, fmt};
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
-const RIGHTS: [Right; 3] = [
-    Right {
-        name: "checks",
-        access: Access::Read,
-    },
-    Right {
-        name: "contents",
-        access: Access::Write,
-    },
-    Right {
-        name: "pull_requests",
-        access: Access::Write,
-    },
+/// Named as in GitHub's API.
+const RIGHTS: [(&str, Access); 3] = [
+    ("checks", Access::Read),
+    ("contents", Access::Write),
+    ("pull_requests", Access::Write),
 ];
+
+/// Each one includes those before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Access {
+    Read,
+    Write,
+    Admin,
+}
+
+pub(super) type Rights = BTreeMap<String, Access>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Right {
-    /// As GitHub's API names it.
     name: &'static str,
     access: Access,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Access {
-    Read,
-    Write,
+pub(super) fn needed() -> Rights {
+    RIGHTS
+        .map(|(name, access)| (name.to_owned(), access))
+        .into()
 }
 
-impl Access {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Read => "read",
-            Self::Write => "write",
-        }
-    }
-
-    fn is_part_of(self, granted: &str) -> bool {
-        match self {
-            Self::Read => ["read", "write"].contains(&granted),
-            Self::Write => granted == "write",
-        }
-    }
+pub(super) fn missing(granted: &Rights) -> Option<Right> {
+    RIGHTS
+        .into_iter()
+        .find(|(name, access)| granted.get(*name) < Some(access))
+        .map(|(name, access)| Right { name, access })
 }
 
 impl fmt::Display for Right {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.name, self.access.name())
-    }
-}
-
-/// The first right that is not among these, which are in the words of GitHub.
-pub(super) fn missing(granted: &BTreeMap<String, String>) -> Option<Right> {
-    RIGHTS.into_iter().find(|right| {
-        !granted
-            .get(right.name)
-            .is_some_and(|granted| right.access.is_part_of(granted))
-    })
-}
-
-/// Every right that the app needs, as a manifest lists them.
-pub(super) struct Rights;
-
-impl Serialize for Rights {
-    fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-        to.collect_map(RIGHTS.map(|Right { name, access }| (name, access.name())))
+        write!(f, "{}: ", self.name)?;
+        self.access.serialize(f)
     }
 }

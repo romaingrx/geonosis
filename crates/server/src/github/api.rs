@@ -1,6 +1,6 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use kernel::{commits::CommitHash, repos::Repo, runs::Moment};
 use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
@@ -15,7 +15,7 @@ use time::{OffsetDateTime, serde::rfc3339};
 
 use super::{
     SILENCE,
-    rights::{Right, missing},
+    rights::{Right, Rights, missing},
 };
 use crate::moments::moment;
 
@@ -408,7 +408,7 @@ impl Repository {
         struct InstallationAnswer {
             id: u64,
             html_url: String,
-            permissions: BTreeMap<String, String>,
+            permissions: Rights,
         }
         #[derive(Deserialize)]
         struct RepositoryAnswer {

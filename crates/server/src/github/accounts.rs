@@ -1,14 +1,12 @@
 //! People and apps on GitHub.
 
-use std::collections::BTreeMap;
-
 use octocrab::Octocrab;
 use serde::Deserialize;
 
 use super::{
     GitHub, WEB,
     api::{GitHubError, Refusal, Repository, Signature},
-    rights::missing,
+    rights::{Rights, missing},
 };
 use crate::people::{Account, Login, System};
 
@@ -16,7 +14,7 @@ use crate::people::{Account, Login, System};
 pub(super) struct App {
     slug: String,
     owner: Owner,
-    permissions: BTreeMap<String, String>,
+    permissions: Rights,
 }
 
 /// An enterprise has neither.
