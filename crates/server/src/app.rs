@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
+    address::API,
     authentication::{self, SignIn},
     comments,
     conversations::Conversations,
@@ -22,8 +23,6 @@ use crate::{
     tokens::Tokens,
     versions,
 };
-
-const PREFIX: &str = "/api";
 
 #[derive(OpenApi)]
 #[openapi(info(title = "Geonosis", description = "The API of the Geonosis server"))]
@@ -62,7 +61,7 @@ pub fn people_app(pool: PgPool, sign_in: SignIn, conversations: Conversations) -
             sign_in,
             conversations,
         })
-        .layer(http::refuse_foreign_pages())
+        .layer(auth::refuse_foreign_pages(http::foreign_page))
         .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 
@@ -77,7 +76,7 @@ pub fn pods_app(
     conversations: Conversations,
 ) -> Router {
     // git has no place in the contract, and limits of its own.
-    let git = Router::new().nest(PREFIX, git::routes());
+    let git = Router::new().nest(API, git::routes());
     nest(pod_subjects()).merge(git).with_state(Pods {
         pool,
         tokens,
@@ -97,7 +96,7 @@ fn nest<S: Clone + Send + Sync + 'static>(
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
         .method_not_allowed_fallback(http::method_not_allowed);
     Router::new()
-        .nest(PREFIX, api)
+        .nest(API, api)
         .fallback(http::unknown_path)
         .layer(middleware::from_fn(http::limit_time))
 }
@@ -112,6 +111,6 @@ pub fn openapi() -> serde_json::Result<String> {
     let pods = pod_subjects().into_iter().map(|(_, part)| part);
     people
         .chain(pods)
-        .fold(Contract::openapi(), |all, part| all.nest(PREFIX, part))
+        .fold(Contract::openapi(), |all, part| all.nest(API, part))
         .to_pretty_json()
 }

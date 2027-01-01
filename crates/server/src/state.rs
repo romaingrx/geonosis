@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use api::errors::ErrorCode;
+use auth::Cookies;
 use axum::{extract::FromRequestParts, http::request::Parts};
-use axum_extra::extract::CookieJar;
 use kernel::{
     actors::Caller,
     ids::{PersonId, RunId},
@@ -11,11 +11,11 @@ use sqlx::PgPool;
 use thiserror::Error;
 
 use crate::{
-    authentication::{Sessions, SignIn},
+    authentication::{SESSION, Sessions, SignIn},
     context::Context,
     conversations::Conversations,
     github::GitHub,
-    http::{Bearer, Failure, OpenRequests, cookies},
+    http::{Bearer, Failure, OpenRequests},
     products::Products,
     reconciler::{OutsideError, ProductPods},
     tokens::{Audience, Tokens},
@@ -34,10 +34,10 @@ pub(crate) struct People {
 struct NotSignedIn;
 
 impl People {
-    async fn person(&self, jar: &CookieJar) -> Result<PersonId, Failure> {
+    async fn person(&self, cookies: &Cookies) -> Result<PersonId, Failure> {
         let found = match &self.sign_in {
             SignIn::Off(person) => Some(*person),
-            SignIn::GitHub(_) => match cookies::session(jar) {
+            SignIn::GitHub(_) => match SESSION.token(cookies) {
                 Some(token) => Sessions::new(self.pool.clone()).person(&token).await?,
                 None => None,
             },
@@ -106,9 +106,7 @@ impl FromRequestParts<People> for Context {
     type Rejection = Failure;
 
     async fn from_request_parts(parts: &mut Parts, state: &People) -> Result<Self, Failure> {
-        let person = state
-            .person(&CookieJar::from_headers(&parts.headers))
-            .await?;
+        let person = state.person(&Cookies::of(&parts.headers)).await?;
         Ok(Self::new(state.pool.clone(), Caller::Web(person)))
     }
 }

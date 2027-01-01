@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with used as (\n            update session set used_at = now()\n            where token_hash = $1\n                and used_at > now() - make_interval(secs => $2)\n                and used_at < now() - make_interval(secs => $3)\n        )\n        select person_id as \"id: KeyColumn\" from session\n        where token_hash = $1 and used_at > now() - make_interval(secs => $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "session",
+            "name": "person_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "98d8e7b6ba1d859b30bee736c14b50c614e2833ac7f3091feb0853ea4ffc2e32"
+}

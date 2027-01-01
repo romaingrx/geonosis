@@ -1,26 +1,34 @@
 //! People and apps on GitHub.
 
+use auth::{
+    ClientId, ClientSecret,
+    github::{GitHubSettings, GitHubSettingsError, GitHubSignIn},
+};
 use octocrab::Octocrab;
 use serde::Deserialize;
 
 use super::{
-    GitHub, GitHubSignIn, SILENCE, SignInSettingsError, WEB,
+    GitHub, SILENCE, WEB,
     api::{GitHubError, Refusal, Repository, Signature},
     rights::{Rights, missing},
 };
-use crate::people::{Account, Login, System};
+use crate::{
+    authentication::GITHUB_LIMIT,
+    people::{Account, Login, System},
+};
 
 /// The app as which core works, with its key.
 #[derive(Debug)]
 pub struct GitHubApp {
     client: Octocrab,
+    api: String,
     own: App,
 }
 
 #[derive(Debug, Deserialize)]
 struct App {
     slug: String,
-    client_id: String,
+    client_id: ClientId,
     owner: Owner,
     permissions: Rights,
 }
@@ -48,7 +56,11 @@ impl GitHubApp {
             .build()?;
         let own: App = client.get("/app", None::<&()>).await?;
         own.check_rights()?;
-        Ok(Self { client, own })
+        Ok(Self {
+            client,
+            api: api.to_owned(),
+            own,
+        })
     }
 
     /// Lets people sign in through this app. `web` is `https://github.com`, or the site of
@@ -57,9 +69,19 @@ impl GitHubApp {
     /// # Errors
     ///
     /// Returns an error when `web` is not an address.
-    pub fn sign_in(&self, web: &str, secret: String) -> Result<GitHubSignIn, SignInSettingsError> {
-        let client_id = self.own.client_id.clone();
-        GitHubSignIn::new(web, self.client.clone(), client_id, secret)
+    pub fn sign_in(
+        &self,
+        web: &str,
+        secret: ClientSecret,
+    ) -> Result<GitHubSignIn, GitHubSettingsError> {
+        GitHubSignIn::new(GitHubSettings {
+            web: web.to_owned(),
+            api: self.api.clone(),
+            client_id: self.own.client_id.clone(),
+            secret,
+            user_agent: "geonosis",
+            limit: GITHUB_LIMIT,
+        })
     }
 
     pub(super) const fn client(&self) -> &Octocrab {
@@ -103,10 +125,7 @@ impl GitHub {
                 error
             }
         })?;
-        Ok(Account {
-            system: Self::SYSTEM,
-            id: user.id.to_string(),
-        })
+        Ok(Account::on_github(user.id))
     }
 
     /// Asks each time, because people change their names.

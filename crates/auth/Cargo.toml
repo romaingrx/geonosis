@@ -1,0 +1,27 @@
+[package]
+name = "auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+axum-extra.workspace = true
+oauth2.workspace = true
+reqwest = { workspace = true, features = ["rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror = { workspace = true, features = ["std"] }
+time.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+
+[dev-dependencies]
+base64ct.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tower.workspace = true

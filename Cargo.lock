@@ -169,6 +169,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
+name = "auth"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "axum-extra",
+ "base64ct",
+ "oauth2",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.27",
+ "time",
+ "tokio",
+ "tower",
+ "tower-http 0.7.1",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2599,8 +2618,8 @@ version = "0.1.0"
 dependencies = [
  "api",
  "async-trait",
+ "auth",
  "axum",
- "axum-extra",
  "base64ct",
  "clap",
  "futures-util",
@@ -2608,7 +2627,6 @@ dependencies = [
  "k8s-openapi",
  "kernel",
  "kube",
- "oauth2",
  "octocrab",
  "reqwest",
  "serde",
@@ -2620,7 +2638,6 @@ dependencies = [
  "tokio",
  "toml",
  "tower",
- "tower-http 0.7.1",
  "utoipa",
  "uuid",
 ]

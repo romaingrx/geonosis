@@ -13,9 +13,12 @@ cargo metadata --format-version 1 --all-features --locked | jq --exit-status --r
   {
     "kernel": {ours: [], outside: ["thiserror"]},
     "api": {ours: [], outside: ["serde", "serde_json", "time", "utoipa", "uuid"]},
-    "server": {ours: ["api", "kernel"]},
+    "auth": {ours: [], outside: ["axum", "axum-extra", "oauth2", "reqwest", "serde", "serde_json", "sha2", "thiserror", "time", "tokio", "tower-http"]},
+    "server": {ours: ["api", "auth", "kernel"]},
     "geo": {ours: ["api"]}
   } as $walls
+  # What proves who is asking stays in one crate.
+  | {"axum-extra": "auth", "oauth2": "auth", "sha2": "auth", "tower-http": "auth"} as $only_in
   | (.packages | map({key: .id, value: {name, ours: (.source == null)}}) | from_entries) as $packages
   | [.resolve.nodes[] | $packages[.id] as $crate | select($crate.ours)
       | $walls[$crate.name] as $wall
@@ -23,7 +26,10 @@ cargo metadata --format-version 1 --all-features --locked | jq --exit-status --r
         else
           .deps[] | select(any(.dep_kinds[]; .kind != "dev")) | $packages[.pkg] as $dep
           | (if $dep.ours then $wall.ours else $wall.outside end) as $allowed
-          | select($allowed != null and ($allowed | index($dep.name)) == null)
+          | select(
+              ($allowed != null and ($allowed | index($dep.name)) == null)
+              or ($only_in[$dep.name] // $crate.name) != $crate.name
+            )
           | "\($crate.name) must not depend on \($dep.name)"
         end]
   | if length == 0 then "walls ok" else (.[], ("" | halt_error(1))) end

@@ -4,16 +4,17 @@ use std::{
 };
 
 use api::errors::ErrorCode;
+use auth::Url;
 use axum::{
     extract::{FromRequestParts, Request},
     http::{HeaderValue, header::HOST, request::Parts, uri::Authority},
     middleware::Next,
     response::Response,
 };
-use oauth2::url::Url;
 use thiserror::Error;
 
 use super::Failure;
+use crate::address::SCHEME;
 
 #[derive(Debug, Error)]
 #[error("open this at `localhost` or at an IP address, not at another name")]
@@ -60,7 +61,7 @@ impl<S: Sync> FromRequestParts<S> for LocalAddress {
         _state: &S,
     ) -> impl Future<Output = Result<Self, Failure>> {
         let host = parts.headers.get(HOST).and_then(|host| host.to_str().ok());
-        let url = host.and_then(|host| Url::parse(&format!("http://{host}")).ok());
+        let url = host.and_then(|host| Url::parse(&format!("{}://{host}", SCHEME.as_str())).ok());
         future::ready(
             url.map(Self)
                 .ok_or_else(|| Failure::new(ErrorCode::InvalidRequest, &ForeignName)),
