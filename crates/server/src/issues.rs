@@ -52,6 +52,21 @@ impl Issue {
     }
 }
 
+impl Planned {
+    pub(crate) fn owner(&self) -> PersonId {
+        self.owner.into()
+    }
+
+    /// For the one commit that lands.
+    pub(crate) fn commit_message(&self) -> String {
+        format!(
+            "{}\n\nGeonosis issue {}\n",
+            self.title.as_str(),
+            self.number
+        )
+    }
+}
+
 impl Saved {
     fn entry(&self, fact: &IssueFact) -> sqlx::Result<Entry> {
         Entry::new(&self.product, self.number, fact)

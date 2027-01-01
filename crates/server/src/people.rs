@@ -5,8 +5,8 @@ use kernel::ids::PersonId;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub use self::service::{EnrollError, enroll, find, make_admin};
-pub(crate) use self::store::names;
+pub use self::service::{EnrollError, enroll, enroll_account, find, make_admin};
+pub(crate) use self::store::{account, names};
 use crate::{
     history::{FromTo, Subject},
     keys::Key as _,
@@ -38,11 +38,28 @@ impl Login {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum System {
+    Github,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account {
+    pub system: System,
+    /// The id that never changes there, unlike a login.
+    pub id: String,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PersonFact {
     #[serde(rename = "person.added")]
     Added,
+    #[serde(rename = "person.linked")]
+    Linked { system: System },
+    #[serde(rename = "person.renamed")]
+    Renamed,
     #[serde(rename = "person.promoted")]
     Promoted { is_admin: FromTo<bool> },
 }

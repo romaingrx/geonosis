@@ -9,7 +9,7 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people::{self, Login};
+use server::people::{self, Account, Login, System};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -29,6 +29,13 @@ pub(crate) const fn key(person: PersonId) -> Uuid {
 pub(crate) async fn enroll(pool: &PgPool, login: &str) -> PersonId {
     let login = Login::parse(login).unwrap();
     people::enroll(pool, &login).await.unwrap()
+}
+
+pub(crate) fn on_github(id: &str) -> Account {
+    Account {
+        system: System::Github,
+        id: id.to_owned(),
+    }
 }
 
 /// A person who sees only the product `poggle`.

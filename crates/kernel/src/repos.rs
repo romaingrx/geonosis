@@ -56,10 +56,10 @@ pub enum Combination {
 /// What the new commit of one repo brings. A code host carries it out and adds no rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
-    /// The new commit has the message of the head.
+    /// The new commit has the author and the message of the head.
     Apply(Difference),
-    /// Takes the difference out and keeps what came later, with the message of `git revert`
-    /// for the head.
+    /// Takes the difference out and keeps what came later, with the author of the head
+    /// and the message of `git revert` for it.
     Revert(Difference),
 }
 

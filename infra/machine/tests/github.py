@@ -14,6 +14,11 @@ class GitHub(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.endswith("/installation"):
             self.answer(200, {"id": 7})
+        elif self.path == "/app":
+            self.answer(200, {"slug": "geonosis"})
+        elif self.path.startswith("/users/"):
+            login = self.path.removeprefix("/users/")
+            self.answer(200, {"id": 7, "login": login, "name": None})
         elif self.path.count("/") == 3:
             address = "http://127.0.0.1:8099/test.git"
             self.answer(200, {"node_id": "R_test", "clone_url": address})

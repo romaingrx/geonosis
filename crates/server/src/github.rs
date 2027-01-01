@@ -3,6 +3,7 @@
 //! Core keeps nothing about it here. The marks on GitHub say what became of a run, so any
 //! server can go on with what another one began.
 
+mod accounts;
 mod api;
 mod combining;
 mod git;
@@ -24,6 +25,7 @@ use kernel::{
 };
 use octocrab::Octocrab;
 
+pub(crate) use self::api::CommitWords;
 pub use self::api::{GitHubError, Refusal};
 pub(crate) use self::git::GitService;
 use self::{api::Repository, marks::Mark};
@@ -58,14 +60,15 @@ impl GitHub {
             .set_read_timeout(Some(SILENCE))
             .app_from_rsa_pem(app_id.into(), private_key)?
             .build()?;
+        let bot = accounts::bot(&app).await?;
         let mut repositories = BTreeMap::new();
         for repo in repos {
-            let repository = Repository::connect(&app, &repo).await.map_err(|cause| {
-                GitHubError::Unreachable {
+            let repository = Repository::connect(&app, &bot, &repo)
+                .await
+                .map_err(|cause| GitHubError::Unreachable {
                     repo: repo.clone(),
                     cause: cause.into(),
-                }
-            })?;
+                })?;
             repositories.insert(repo, repository);
         }
         Ok(Self { repositories })
