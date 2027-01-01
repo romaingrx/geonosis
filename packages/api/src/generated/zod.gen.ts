@@ -344,7 +344,8 @@ export const zGoal = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     owner: z.string(),
     product: zProductName,
-    text: zGoalText
+    text: zGoalText,
+    version: z.string()
 });
 
 export const zIssue = z.object({

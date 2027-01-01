@@ -72,6 +72,7 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
                 "product": "poggle",
                 "owner": "ada",
                 "edit": 1,
+                "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
                 "text": goal_text(),
             },
             "covers": [],
@@ -96,6 +97,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "product": "poggle",
             "owner": "ada",
             "edit": 1,
+            "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",
@@ -552,7 +554,11 @@ async fn nobody_has_to_approve_a_change_that_landed(pool: PgPool) {
 
     work.run_until(|step| matches!(step, Step::End(_, Outcome::Passed(Output::Landed(_)))))
         .await;
-    assert_eq!(open_questions(&change(&work).await), 0);
+    let details = change(&work).await;
+    assert_eq!(open_questions(&details), 0);
+    let first = &details.decisions[0];
+    assert!(matches!(first.subject, DecisionSubject::Goal { .. }));
+    assert_ne!(first.version, details.goal.unwrap().version);
 }
 
 #[sqlx::test]
