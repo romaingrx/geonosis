@@ -373,8 +373,8 @@ async fn a_page_of_another_website_becomes_the_first_page(pool: PgPool) {
     let site = Site::new(pool).await;
     for wanted in [
         "https://evil.example",
-        "//evil.example",
-        "/\\evil.example",
+        "//evil.example/issues",
+        "/\\evil.example/issues",
         "/\t/evil.example",
         "/.//evil.example",
         "\\\\evil.example",
@@ -397,6 +397,19 @@ async fn a_page_of_another_website_becomes_the_first_page(pool: PgPool) {
     *question = question.replace("%2FPLANTED", "%2F%2Fevil.example");
     let end = browser.follow(&site.host.allow(&page, ADA)).await;
     assert_eq!(end, "/");
+}
+
+#[sqlx::test]
+async fn without_sign_in_the_way_to_github_leads_to_the_page(pool: PgPool) {
+    let person = ada(&pool).await;
+    let mut browser = Browser {
+        app: server::people_app(pool, SignIn::Off(person)),
+        cookies: BTreeMap::new(),
+    };
+    for (wanted, end) in [("/issues", "/issues"), ("/.//evil.example", "/")] {
+        let start = address("/api/session/github", &[("return_to", wanted)]);
+        assert_eq!(browser.go(&start, PAGE).await, end);
+    }
 }
 
 #[sqlx::test]
