@@ -13,14 +13,13 @@ mod service;
 mod squashing;
 mod store;
 
-use api::runs as wire;
+use api::{runs as wire, times::Timestamp};
 use kernel::{
     ids::{IssueId, RunId},
     runs::{Job, Moment, Outcome},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
-use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
 use self::store::Extended;
@@ -69,13 +68,8 @@ pub enum RunFact {
         cause: Option<wire::Cause>,
     },
     #[serde(rename = "run.renewed")]
-    Renewed { expires_at: FromTo<Time> },
+    Renewed { expires_at: FromTo<Timestamp> },
 }
-
-/// A time that the history keeps as text.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-#[serde(transparent)]
-pub struct Time(#[serde(with = "rfc3339")] pub(crate) OffsetDateTime);
 
 impl RunFact {
     fn asked(issue: IssueId, job: &Job) -> Self {
@@ -93,8 +87,8 @@ impl RunFact {
     const fn renewed(extension: &Extended) -> Self {
         Self::Renewed {
             expires_at: FromTo {
-                from: Time(extension.before),
-                to: Time(extension.after),
+                from: Timestamp(extension.before),
+                to: Timestamp(extension.after),
             },
         }
     }
