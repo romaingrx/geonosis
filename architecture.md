@@ -15,6 +15,7 @@ flowchart TD
   part-i18n["<b>i18n</b><br/>The languages, and the format of dates and numbers"]
   part-ui["<b>ui</b><br/>The design system<br/>⚠ unguarded promises: 1"]
   part-web["<b>web</b><br/>The pages that people use"]
+  part-web-auth["<b>web-auth</b><br/>Signs people in on any page of ours"]
   part-web-client["<b>web-client</b><br/>Talks to the server, and holds what pages share without a screen"]
   end
   subgraph outside["Outside the code"]
@@ -32,6 +33,7 @@ flowchart TD
   part-geo -.-> part-server
   part-i18n -.-> part-ui
   part-i18n -.-> part-web
+  part-i18n -.-> part-web-auth
   part-i18n -.-> part-web-client
   part-infra -.-> part-aws
   part-infra -.-> part-github
@@ -44,7 +46,11 @@ flowchart TD
   part-ui --> part-i18n
   part-web --> part-i18n
   part-web --> part-ui
+  part-web --> part-web-auth
   part-web --> part-web-client
+  part-web-auth --> part-i18n
+  part-web-auth --> part-ui
+  part-web-auth --> part-web-client
   part-web-client --> part-i18n
   part-web-client -.-> part-server
 ```
@@ -102,6 +108,10 @@ The design system. Owner: romaingrx.
 ## web
 
 The pages that people use. Owner: romaingrx.
+
+## web-auth
+
+Signs people in on any page of ours. Owner: romaingrx.
 
 ## web-client
 

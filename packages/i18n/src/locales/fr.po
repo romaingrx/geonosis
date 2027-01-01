@@ -501,7 +501,7 @@ msgstr "contient"
 msgid "Continue"
 msgstr "Continuer"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "Continue with GitHub"
 msgstr "Continuer avec GitHub"
 
@@ -738,7 +738,7 @@ msgstr "Général"
 msgid "Geonosis did not open"
 msgstr "Geonosis ne s’est pas ouvert"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "GitHub did not confirm who you are. Try again in a moment."
 msgstr "GitHub n’a pas confirmé votre identité. Réessayez dans un instant."
 
@@ -1593,7 +1593,7 @@ msgstr "Affichage de {shown} sur {total}."
 msgid "Sidebar"
 msgstr "Barre latérale"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../../apps/web/src/routes/sign-in.tsx
 msgid "Sign in"
 msgstr "Se connecter"
 
@@ -1737,9 +1737,9 @@ msgstr "cette colonne"
 msgid "This field is required."
 msgstr "Ce champ est obligatoire."
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
-msgid "This GitHub account has no access to Geonosis."
-msgstr "Ce compte GitHub n’a pas accès à Geonosis."
+#: ../auth/src/components/sign-in-with-github.tsx
+msgid "This GitHub account has no access to {app}."
+msgstr "Ce compte GitHub n’a pas accès à {app}."
 
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "this goal"
@@ -1757,7 +1757,7 @@ msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle i
 msgid "This question changed while this page was open."
 msgstr "Cette question a changé pendant que cette page était ouverte."
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
 msgstr "Cette connexion a pris trop de temps ou a commencé dans un autre navigateur. Réessayez."
 
@@ -1915,7 +1915,7 @@ msgstr "Vérification erronée"
 msgid "Yes"
 msgstr "Oui"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "You cancelled the sign-in on GitHub."
 msgstr "Vous avez annulé la connexion sur GitHub."
 

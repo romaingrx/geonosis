@@ -15,6 +15,7 @@
 	"dependencies": {
 		"@dagrejs/dagre": "catalog:",
 		"@geonosis/api": "workspace:*",
+		"@geonosis/auth": "workspace:*",
 		"@geonosis/i18n": "workspace:*",
 		"@geonosis/logic": "workspace:*",
 		"@geonosis/ui": "workspace:*",

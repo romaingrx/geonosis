@@ -23,6 +23,18 @@ const ALLOWED: ReadonlyMap<string, readonly string[]> = new Map([
 			"zod",
 		],
 	],
+	[
+		"auth",
+		[
+			"@geonosis/api",
+			"@geonosis/logic",
+			"@geonosis/ui",
+			"@lingui/react",
+			"@tanstack/react-query",
+			"@tanstack/react-router",
+			"react",
+		],
+	],
 ]);
 
 /** `ui` has its own wall in tiers.ts, and `vitest-config` is no product code. */
