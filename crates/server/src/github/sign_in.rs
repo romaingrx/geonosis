@@ -92,7 +92,10 @@ impl GitHubSignIn {
             .set_auth_type(AuthType::RequestBody)
             .set_auth_uri(AuthUrl::new(address("authorize"))?)
             .set_token_uri(TokenUrl::new(address("access_token"))?);
-        let http = Client::builder().redirect(Policy::none()).build()?;
+        let http = Client::builder()
+            .user_agent("geonosis")
+            .redirect(Policy::none())
+            .build()?;
         Ok(Self {
             oauth,
             http: Http(http),

@@ -40,8 +40,16 @@ export function createAppRouter(
 	router.subscribe("onBeforeNavigate", ({ pathChanged }) => {
 		isNewPage = pathChanged;
 	});
-	// The layout then asks who is signed in, and opens the sign-in page.
-	watchEndOfSession(context.queryClient, () => void router.invalidate());
+	// Not through the layout, because a redirect leaves a form without asking.
+	watchEndOfSession(
+		context.queryClient,
+		() =>
+			void router.navigate({
+				to: "/sign-in",
+				search: { return_to: router.state.location.href },
+				replace: true,
+			}),
+	);
 	return router;
 }
 

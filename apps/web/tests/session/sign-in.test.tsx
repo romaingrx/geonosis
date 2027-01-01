@@ -3,6 +3,7 @@ import {
 	handleGetSession,
 	handleListIssues,
 	handleListMaps,
+	handleListOpenDecisions,
 } from "@geonosis/api/msw";
 import { errorResponse, makeSession } from "@geonosis/logic/testing";
 import { screen, waitFor } from "@testing-library/react";
@@ -110,6 +111,30 @@ describe("the session of a person", () => {
 		await queryClient.invalidateQueries();
 		expect(await wayToGitHub()).toBe("/api/session/github?return_to=%2Fmap");
 		expect(router.state.location.pathname).toBe("/sign-in");
+	});
+
+	it("asks before it leaves words that are not saved", async () => {
+		const user = userEvent.setup();
+		const { router, queryClient } = openApp("/goals/new");
+		await user.type(
+			await screen.findByRole("textbox", { name: "Outcome" }),
+			"Constants are folded",
+		);
+		server.use(
+			nobody,
+			handleListMaps(() => errorResponse("not_signed_in")),
+			handleListOpenDecisions(() => errorResponse("not_signed_in")),
+		);
+		await queryClient.invalidateQueries();
+		await user.click(
+			await screen.findByRole("button", { name: "Keep editing" }),
+		);
+		await queryClient.invalidateQueries();
+		expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: "Outcome" })).toHaveValue(
+			"Constants are folded",
+		);
+		expect(router.state.location.pathname).toBe("/goals/new");
 	});
 
 	it.each([204, 401])("ends with Sign out, also after a %i", async (status) => {

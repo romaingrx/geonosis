@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -31,16 +33,10 @@ pub enum SignInProblem {
     GithubFailed,
 }
 
-impl SignInProblem {
-    /// As in the address of the sign-in page.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoAccess => "no_access",
-            Self::Cancelled => "cancelled",
-            Self::Expired => "expired",
-            Self::GithubFailed => "github_failed",
-        }
+/// As in the address of the sign-in page.
+impl fmt::Display for SignInProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(f)
     }
 }
 

@@ -78,7 +78,11 @@ before Geonosis had a sign-in, needs two more steps on its page on GitHub:
    `sudo install -D --mode 600 /dev/stdin /etc/geonosis/github.secret`
 
 Then run `setup.sh` again, and open the page at `http://127.0.0.1:5173`. A private
-app of a person lets in only that person.
+app of a person lets in only that person. With the app of an organization, everyone for
+whom core ever started can sign in, and stays an admin.
+
+A browser sends the sign-in to every port of `127.0.0.1`, so open other local pages
+at `localhost`.
 
 When a later version needs another right, core does not start, and its error links
 to the page where you add or accept it. Core waits for the checks that main

@@ -19,8 +19,7 @@ export function SignOutCommand({ client }: { client: Client }) {
 			icon: SignOutIcon,
 			run: () =>
 				mutate(undefined, {
-					onSuccess: () =>
-						void navigate({ to: "/sign-in", ignoreBlocker: true }),
+					onSuccess: () => void navigate({ to: "/sign-in" }),
 					onError: (error) => toast.error(displayableErrorText(error)),
 				}),
 		}),

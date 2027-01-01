@@ -148,8 +148,7 @@ async fn a_person_makes_the_app_and_gets_the_link_to_install_it() {
     let (manifest, state) = started.manifest().await;
     assert_eq!(manifest["name"], "geonosis-ada");
     assert_eq!(manifest["public"], false);
-    let ways_back =
-        [5173, 4000].map(|port| format!("http://127.0.0.1:{port}/api/session/github/callback"));
+    let ways_back = ["http://127.0.0.1:5173/api/session/github/callback"];
     assert_eq!(manifest["callback_urls"], json!(ways_back));
 
     let answer = started.come_back(CODE, &state).await;

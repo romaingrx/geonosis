@@ -2,8 +2,7 @@ import { isNotSignedInError } from "@geonosis/logic/errors";
 import { forgetSession } from "@geonosis/logic/session";
 import type { QueryClient } from "@tanstack/react-query";
 
-/** Runs `onEnd` when a request of a page finds that the session is over. A
- *  failed save stays on its page, so nobody loses what they typed. */
+/** Runs `onEnd` once when a request of a page finds that the session is over. */
 export function watchEndOfSession(
 	queryClient: QueryClient,
 	onEnd: () => void,

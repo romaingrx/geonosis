@@ -4,11 +4,10 @@ import type { Session } from "@geonosis/api/types";
 import { zGetSessionResponse } from "@geonosis/api/zod";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
-import type { RequestError } from "../errors";
+import { isNotSignedInError, type RequestError } from "../errors";
 import { sessionKeys } from "./keys";
 
-/** Who is signed in. */
-export function sessionQueryOptions(client: Client) {
+function sessionQueryOptions(client: Client) {
 	return queryOptions<
 		Session,
 		RequestError,
@@ -21,6 +20,22 @@ export function sessionQueryOptions(client: Client) {
 		// `forgetSession` needs it as long as the app is open.
 		gcTime: Number.POSITIVE_INFINITY,
 	});
+}
+
+/** Who is signed in, or `null` for nobody. */
+export async function findSession(
+	client: Client,
+	queryClient: QueryClient,
+): Promise<Session | null> {
+	try {
+		return await queryClient.query({
+			...sessionQueryOptions(client),
+			staleTime: "static",
+		});
+	} catch (error) {
+		if (isNotSignedInError(error)) return null;
+		throw error;
+	}
 }
 
 /** Whether there was a session to forget. */

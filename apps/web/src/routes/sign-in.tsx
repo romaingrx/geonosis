@@ -1,8 +1,4 @@
-import { isNotSignedInError } from "@geonosis/logic/errors";
-import {
-	sessionQueryOptions,
-	signInSearchSchema,
-} from "@geonosis/logic/session";
+import { findSession, signInSearchSchema } from "@geonosis/logic/session";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { StartError } from "../components/start-error";
 import { SignInPage } from "../features/session/sign-in-page";
@@ -11,16 +7,9 @@ export const Route = createFileRoute("/sign-in")({
 	staticData: { destination: null },
 	validateSearch: signInSearchSchema,
 	beforeLoad: async ({ context: { client, queryClient }, search }) => {
-		try {
-			await queryClient.query({
-				...sessionQueryOptions(client),
-				staleTime: "static",
-			});
-		} catch (error) {
-			if (isNotSignedInError(error)) return;
-			throw error;
+		if ((await findSession(client, queryClient)) !== null) {
+			throw redirect({ href: search.return_to ?? "/", replace: true });
 		}
-		throw redirect({ href: search.return_to ?? "/", replace: true });
 	},
 	component: SignInRoute,
 	errorComponent: StartError,

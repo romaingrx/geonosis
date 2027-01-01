@@ -35,7 +35,7 @@ pub(super) const SIGN_IN_PAGE: &str = "/sign-in";
 pub(super) fn with_problem(mut address: Url, problem: SignInProblem, page: &ReturnPage) -> Url {
     address
         .query_pairs_mut()
-        .append_pair("problem", problem.as_str())
+        .append_pair("problem", &problem.to_string())
         .append_pair("return_to", page.as_str());
     address
 }
