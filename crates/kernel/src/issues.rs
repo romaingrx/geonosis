@@ -11,7 +11,7 @@ use crate::{
     repos::{Change, Edit, Repo},
     runs::{
         Intent, Job, Landing, Outcome, Place, Purpose, Run, Status, built, failed_landing,
-        of_attempt, reverted_because,
+        is_build, of_attempt, reverted_because,
     },
 };
 
@@ -56,8 +56,7 @@ pub struct Issue {
     pub paused: bool,
     /// A question about this issue waits for a person.
     pub undecided: bool,
-    /// Runs whose job starts again after an answer. A build in here that passed had asked it
-    /// itself, since core asks only about runs that did not.
+    /// Runs whose job starts again after an answer. They count as no failure.
     pub retried: BTreeSet<RunId>,
     /// Who was wrong when hidden checks failed, as the owner decided for each run.
     pub faults: BTreeMap<RunId, Fault>,
@@ -174,7 +173,7 @@ impl Issue {
     pub(crate) fn unfinished_build(&self) -> Option<Change> {
         self.attempt_runs()
             .rev()
-            .filter(|run| self.retried.contains(&run.id))
+            .filter(|run| is_build(run) && self.retried.contains(&run.id))
             .find_map(Run::change)
     }
 

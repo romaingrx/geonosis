@@ -8,15 +8,15 @@ use crate::{
 };
 
 pub(super) fn gaps(issue: &Issue) -> Vec<Gap> {
-    let goal = approval::goal(issue);
+    let mut gaps: Vec<_> = approval::goal(issue).into_iter().collect();
     // Only a plan names what blocks the issue, so the next one can take it back.
     if let Err(gap) = done(issue, &Job::Plan) {
-        return goal.into_iter().chain([gap]).collect();
+        gaps.push(gap);
+        return gaps;
     }
     if !issue.blocked_by.is_empty() {
         return [Gap::Blocked(issue.blocked_by.clone())].into();
     }
-    let mut gaps: Vec<_> = goal.into_iter().collect();
     if issue.covers.is_empty() || issue.repos.is_empty() {
         gaps.push(Gap::NothingPlanned);
         return gaps;

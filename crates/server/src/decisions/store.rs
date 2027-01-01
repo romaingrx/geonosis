@@ -80,7 +80,7 @@ pub(crate) struct Words {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Earlier {
     pub question: String,
-    /// What the run that asked had done when it ended. None when it broke.
+    /// What the run that asked had done when it ended. None when core ended it.
     pub summary: Option<String>,
     pub answer: Choice,
     pub reason: String,
@@ -124,7 +124,7 @@ pub(super) struct Asked {
     pub(super) version: Version,
     pub(super) choices: Vec<Choice>,
     pub(super) is_open: bool,
-    /// A run asked it. Otherwise core did, about a run that got nowhere.
+    /// A run asked it, not core.
     pub(super) is_from_run: bool,
 }
 

@@ -212,11 +212,18 @@ impl Job {
     /// These parts on the main branches that this job builds on.
     #[must_use]
     pub fn change(&self, parts: Vec<Part>) -> Option<Change> {
-        if let Self::Build { base, .. } | Self::Combine { base, .. } = self {
-            let base = base.clone();
-            Some(Change { base, parts })
-        } else {
-            None
+        match self {
+            Self::Build { base, .. } | Self::Combine { base, .. } => Some(Change {
+                base: base.clone(),
+                parts,
+            }),
+            Self::Plan
+            | Self::WriteChecks { .. }
+            | Self::TryChecks { .. }
+            | Self::Check { .. }
+            | Self::Review { .. }
+            | Self::Land(_)
+            | Self::LiveCheck => None,
         }
     }
 

@@ -963,6 +963,11 @@ async fn a_build_after_an_answer_is_one_commit_on_the_same_base(pool: PgPool) {
         work.until_running(is_build).await
     })
     .await;
+    let without = pod.push_on_github(&[&pod.base]);
+    let (status, answer) = pod.hand_in(&without).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer.contains("or the start of this run"), "{answer}");
+
     let newest = pod.push_on_github(&[&half.unwrap()]);
     assert_eq!(pod.hand_in(&newest).await, TAKEN);
 

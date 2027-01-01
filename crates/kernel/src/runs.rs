@@ -101,7 +101,7 @@ pub enum Cause {
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum NotAccepted {
-    #[error("this run has ended, so it can hand in nothing")]
+    #[error("this run is over")]
     Ended,
     #[error("this is not a result of this kind of run")]
     WrongResult,
@@ -165,7 +165,7 @@ impl Run {
         self.accept(outcome)
     }
 
-    /// Whether this caller may ask a person something now. The run goes on after it.
+    /// Whether this caller may ask a person something now.
     ///
     /// # Errors
     ///
@@ -179,7 +179,12 @@ impl Run {
         }
     }
 
-    fn check_worker(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
+    /// Whether the run is still at work for this caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over or belongs to somebody else.
+    pub fn check_worker(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
         let is_theirs = match (self.place, caller) {
             (Place::Pod, Caller::Run(run)) => run == self.id,
             (Place::Local(owner), Caller::Geo(person)) => {
@@ -233,7 +238,7 @@ pub fn build_of(runs: &[Run], version: &Version) -> Option<(RunId, Change)> {
         .rfind(|(_, change)| change.version() == *version)
 }
 
-const fn is_build(run: &Run) -> bool {
+pub(crate) const fn is_build(run: &Run) -> bool {
     matches!(run.job, Job::Build { .. })
 }
 

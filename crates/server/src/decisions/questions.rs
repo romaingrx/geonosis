@@ -48,7 +48,6 @@ pub(super) enum Asker {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunQuestion {
     text: String,
-    /// The owner can also answer in own words.
     options: Vec<Choice>,
 }
 
