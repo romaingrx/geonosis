@@ -55,6 +55,10 @@ mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*'
 refuse '\b(enroll|enroll_account|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
 refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
+mapfile -t others < <(find . -name '*.rs' ! -path ./documents/store.rs)
+refuse '(from|join|into|update|table)[[:space:]]+document(_version)?\b' 'Only documents/store.rs reads and writes versions.' "${others[@]}"
+mapfile -t others < <(find ./documents.rs ./documents -name '*.rs')
+refuse '\b(goals|issues|comments)::' 'What a text is for depends on the documents, never the other way.' "${others[@]}"
 # The gateway only asks whether a run is at work, and has no service.
 asking=()
 for file in "${routes[@]}"; do

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with saved as (\n            update document set version = $2 where id = $1 returning id, version\n        )\n        insert into document_version (document_id, number, content, saved_by)\n        select id, version, $3, $4 from saved",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6ddc4a533be8f0fa37c0ef020f740806938948736fddf9021c8a361c8d8301b6"
+}

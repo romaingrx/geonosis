@@ -4,8 +4,8 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{EditNumber, Goal, InvalidRevision, Words, store};
-use crate::{context::Context, numbers::GoalNumber};
+use super::{Goal, InvalidRevision, Words, store};
+use crate::{context::Context, documents, numbers::GoalNumber};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -19,8 +19,6 @@ pub enum GoalError {
     InvalidRevision(#[from] InvalidRevision),
     #[error(transparent)]
     NotAllowed(#[from] Denied),
-    #[error("the goal changed after you read it")]
-    Outdated,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -46,55 +44,15 @@ impl Goals {
     ///
     /// Returns an error when the caller may not write goals here or a revision is wrong.
     pub async fn create(&self, product: &ProductName, words: &Words) -> Result<Goal, GoalError> {
-        EditNumber::FIRST.check(&[], &words.text().criteria, false)?;
-
         let change = self.0.begin().await?;
         let mut change = change
             .authorize(Action::WriteGoal, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
-        let goal = store::insert(change.connection(), product, owner, words).await?;
+        let document = documents::create::<_, GoalError>(&mut change, product, words).await?;
+        let goal = store::insert(change.connection(), document, product, owner).await?;
         change.record(goal.created()?).save().await?;
-        Ok(goal)
-    }
-
-    /// Saves new words for a goal, for a caller who read the edit `read`. A new meaning needs
-    /// a new yes, because it has another version.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the goal changed since the caller read it, or gets a change that
-    /// the caller may not make.
-    pub async fn edit(
-        &self,
-        number: GoalNumber,
-        read: EditNumber,
-        words: Words,
-    ) -> Result<Goal, GoalError> {
-        let mut change = self.0.begin().await?;
-        let old = store::lock(change.connection(), number)
-            .await?
-            .ok_or(GoalError::NotFound(number))?;
-        let mut change = change
-            .authorize(Action::WriteGoal, Resource::product(&old.product))
-            .await
-            .map_err(|error| error.or_hidden(GoalError::NotFound(number)))?;
-        let may_reword = change.require(Action::RewordGoal).is_ok();
-        if read != old.edit {
-            return Err(GoalError::Outdated);
-        }
-        read.next()
-            .check(&old.text.criteria, &words.text().criteria, may_reword)?;
-        let edit = store::update(change.connection(), old.id, read, &words)
-            .await?
-            .ok_or(GoalError::Outdated)?;
-        let goal = Goal {
-            edit,
-            text: words.into_text(),
-            ..old
-        };
-        change.record(goal.edited(read)?).save().await?;
         Ok(goal)
     }
 }

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with created as (\n            insert into document (kind, product) values ($1, $2) returning id, version\n        )\n        insert into document_version (document_id, number, content, saved_by)\n        select id, version, $3, $4 from created\n        returning document_id as \"id: KeyColumn\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "document_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "document_kind",
+            "kind": {
+              "Enum": [
+                "goal"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Jsonb",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8b3088049308c5e40c83133a712546eb7bee9db750cf41ad87e61957a5f42c97"
+}

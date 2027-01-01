@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with written as (\n            insert into comment (issue_id, about, goal_id, goal_edit, text, written_by)\n            values ($1, $2, $3, $4, $5, $6)\n            returning *\n        )\n        select written.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            criteria as \"criteria?: Json<Vec<Criterion>>\", text, login as \"by: LoginColumn\",\n            written_at as at, resolved_at is null as \"is_open!\"\n        from written\n        join person on person.id = written_by\n        left join goal_edit words on words.goal_id = written.goal_id and edit = goal_edit",
+  "query": "select comment.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            content_of(goal_id, goal_version) -> 'criteria' as \"criteria: Json<Vec<Criterion>>\", text, login as \"by: LoginColumn\",\n            written_at as at, resolved_at is null as \"is_open!\"\n        from comment\n        join person on person.id = written_by\n        where issue_id = $1",
   "describe": {
     "columns": [
       {
@@ -27,14 +27,9 @@
       },
       {
         "ordinal": 2,
-        "name": "criteria?: Json<Vec<Criterion>>",
+        "name": "criteria: Json<Vec<Criterion>>",
         "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "goal_edit",
-            "name": "criteria"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 3,
@@ -78,23 +73,18 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Jsonb",
-        "Uuid",
-        "Int4",
-        "Text",
         "Uuid"
       ]
     },
     "nullable": [
       false,
       false,
-      true,
+      null,
       false,
       false,
       false,
       null
     ]
   },
-  "hash": "801e933f7161ce755952f4ea07321acc888b15ec197b86243660bc5cb97a4f76"
+  "hash": "92fd3615e60bb92a1ff09557deeb5e7ed3ff8d67b9b152768e809f9172b1fe7c"
 }
