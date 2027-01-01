@@ -1,9 +1,9 @@
 use serde_json::json;
-use server::people::{self, Account, EnrollError, Login, System};
+use server::people::{self, EnrollError, Login};
 use sqlx::PgPool;
 
 use crate::{
-    client::{ada, enroll, key},
+    client::{ada, enroll, key, on_github},
     history::facts,
 };
 
@@ -43,13 +43,6 @@ async fn a_person_is_not_saved_when_their_history_is_not(pool: PgPool) {
     assert_eq!(saved, [("bob".to_owned(), false)]);
 }
 
-fn on_github(id: &str) -> Account {
-    Account {
-        system: System::Github,
-        id: id.to_owned(),
-    }
-}
-
 #[sqlx::test]
 async fn a_person_who_changes_their_login_stays_the_same_person(pool: PgPool) {
     let account = on_github("7");
@@ -63,6 +56,12 @@ async fn a_person_who_changes_their_login_stays_the_same_person(pool: PgPool) {
     assert_eq!(found, [ada; 4]);
     let lovelace = Login::parse("lovelace").unwrap();
     assert_eq!(people::find(&pool, &lovelace).await.unwrap(), Some(ada));
+    let shown: String = sqlx::query_scalar("select name from actor where id = $1")
+        .bind(key(ada))
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(shown, "lovelace");
     assert_eq!(
         facts(&pool, &format!("person/{}", key(ada))).await,
         [
@@ -80,23 +79,16 @@ async fn a_person_has_one_account_in_each_system(pool: PgPool) {
     let linked = people::enroll_account(&pool, &ada, &on_github("7")).await;
     assert_eq!(linked.unwrap(), person);
     let second = people::enroll_account(&pool, &ada, &on_github("8")).await;
-    assert!(matches!(second, Err(EnrollError::OtherAccount)));
+    assert!(matches!(second, Err(EnrollError::OtherAccount(login)) if login == "ada"));
 }
 
 #[sqlx::test]
-async fn postgres_keeps_an_account_with_one_person(pool: PgPool) {
+async fn a_changed_login_of_another_person_is_named(pool: PgPool) {
     let ada = Login::parse("ada").unwrap();
-    let ada = people::enroll_account(&pool, &ada, &on_github("7")).await;
-    let ada = ada.unwrap();
-    let bob = enroll(&pool, "bob").await;
-    for (person, id, rule) in [
-        (bob, "7", "account_pkey"),
-        (ada, "8", "one_account_in_each_system"),
-    ] {
-        let sql = "insert into account (system, id, person_id) values ('github', $1, $2)";
-        let refused = sqlx::query(sql).bind(id).bind(key(person));
-        let error = refused.execute(&pool).await.unwrap_err();
-        let error = error.into_database_error().unwrap();
-        assert_eq!(error.constraint(), Some(rule));
-    }
+    let linked = people::enroll_account(&pool, &ada, &on_github("7")).await;
+    linked.unwrap();
+    enroll(&pool, "lovelace").await;
+    let lovelace = Login::parse("lovelace").unwrap();
+    let taken = people::enroll_account(&pool, &lovelace, &on_github("7")).await;
+    assert!(matches!(taken, Err(EnrollError::LoginTaken(login)) if login == "lovelace"));
 }

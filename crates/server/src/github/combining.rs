@@ -73,7 +73,7 @@ pub(super) async fn combine(
 }
 
 impl GitHub {
-    /// Makes one commit of all those between the two, with the same files. The run can ask again.
+    /// The run can ask again.
     pub(crate) async fn squash(
         &self,
         run: RunId,
@@ -81,6 +81,9 @@ impl GitHub {
         Difference { base, head }: &Difference,
         words: &CommitWords,
     ) -> Result<CommitHash, GitHubError> {
+        if base == head {
+            return Ok(head.clone());
+        }
         let repository = self.repository(repo)?;
         let tree = repository.commit(head).await?.tree;
         if let Some((Mark::Combined, made)) = Mark::find(repository, run).await?

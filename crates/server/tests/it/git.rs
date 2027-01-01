@@ -57,7 +57,7 @@ use tower::ServiceExt as _;
 use crate::{
     client::json_post,
     git_host::{GitHost, TOKEN, Trouble},
-    github::KEY,
+    github::{KEY, site},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
     work::{REPO, Real, Work, checks_repo, handed_in, repo},
 };
@@ -167,7 +167,7 @@ impl Pod {
         pool: PgPool,
         reach: impl AsyncFnOnce(&GitHost, &mut Work, &CommitHash) -> RunId,
     ) -> Self {
-        let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
+        let host = GitHost::new(&[&repo(), &site(), &checks_repo()], &KEY).await;
         let base = host.commit(&repo(), &[], "Start", &[("a", b"one\n")]);
         let newer = host.commit(&repo(), &[&base], "Newer", &[("a", b"two\n")]);
         let secret = host.commit(&checks_repo(), &[], "Checks", &[("check", b"hidden\n")]);
@@ -181,7 +181,12 @@ impl Pod {
         work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
         let run = reach(&host, &mut work, &base).await;
 
-        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into());
+        let github = GitHub::connect(
+            &host.address,
+            42,
+            &KEY,
+            [repo(), site(), checks_repo()].into(),
+        );
         let github = github.await.unwrap();
         let ada = Login::parse("ada").unwrap();
         let account = github.account(&ada).await.unwrap();
@@ -952,6 +957,51 @@ async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgP
         Some(landing.head.clone())
     });
     assert_eq!(landed.await, checked);
+}
+
+#[sqlx::test]
+async fn a_build_in_two_repos_is_one_commit_in_each(pool: PgPool) {
+    let start = [("a", &b"one\n"[..])];
+    let mut pod = Pod::after(pool, async |host, work, _| {
+        let first = host.commit(&site(), &[], "Start", &start);
+        work.main.insert(site(), first);
+        work.product.repos.push(site());
+        work.until_running(writes_checks).await;
+        sqlx::query("update issue set repos = '{ada/poggle,ada/poggle-site}'")
+            .execute(&work.pool)
+            .await
+            .unwrap();
+        work.until_running(is_build).await
+    })
+    .await;
+    let bases = [
+        (repo(), pod.base.clone()),
+        (site(), pod.work.main[&site()].clone()),
+    ];
+    let mut code = Vec::new();
+    for (repo, base) in &bases {
+        let half = pod.host.commit(repo, &[base], "Half", &[("a", b"1\n")]);
+        let built = pod.host.commit(repo, &[&half], "Built", &[("a", b"2\n")]);
+        pod.host
+            .git(repo, &["update-ref", &pod.branch(), built.as_str()]);
+        code.push(RepoCommit {
+            repo: RepoName(repo.as_str().to_owned()),
+            commit: WireCommit(built.as_str().to_owned()),
+        });
+    }
+    assert_eq!(pod.hand_in_result(RunResult::Built { code }).await, TAKEN);
+
+    let step = pod
+        .work
+        .run_until(|step| matches!(step, Step::Start(Job::Check { .. })));
+    let step = step.await;
+    let Step::Start(Job::Check { change, .. }) = &step else {
+        panic!("{step:?}");
+    };
+    for (repo, base) in &bases {
+        let parent = format!("{}^", change.head[repo].as_str());
+        assert_eq!(pod.host.git(repo, &["rev-parse", &parent]), base.as_str());
+    }
 }
 
 #[sqlx::test]

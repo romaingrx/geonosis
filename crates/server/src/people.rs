@@ -38,14 +38,12 @@ impl Login {
     }
 }
 
-/// Another system where people have accounts.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum System {
     Github,
 }
 
-/// Who somebody is in another system.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Account {
     pub system: System,

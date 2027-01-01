@@ -13,8 +13,10 @@ use crate::{
 pub enum EnrollError {
     #[error(transparent)]
     Database(#[from] sqlx::Error),
-    #[error("the person with this login has another account there")]
-    OtherAccount,
+    #[error("the person `{0}` has another account there")]
+    OtherAccount(String),
+    #[error("the account got the login `{0}`, which another person has")]
+    LoginTaken(String),
     #[error("the database did not answer in time")]
     Silent(#[from] Elapsed),
 }
@@ -34,8 +36,8 @@ pub async fn enroll(pool: &PgPool, login: &Login) -> Result<PersonId, EnrollErro
 ///
 /// # Errors
 ///
-/// Returns an error when the person has another account in that system already, or when the
-/// database fails or does not answer in time.
+/// Returns an error when the person has another account in that system already, when another
+/// person has the login, or when the database fails or does not answer in time.
 pub async fn enroll_account(
     pool: &PgPool,
     login: &Login,
@@ -69,6 +71,10 @@ async fn find_or_link(
 ) -> Result<PersonId, EnrollError> {
     let mut change = Change::by_core(pool).await?;
     if let Some(person) = store::of_account(change.connection(), account).await? {
+        let with_login = store::find(change.connection(), login).await?;
+        if with_login.is_some_and(|other| other != person) {
+            return Err(EnrollError::LoginTaken(login.as_str().to_owned()));
+        }
         if store::rename(change.connection(), person, login).await? {
             let renamed = Entry::without_product(person, &PersonFact::Renamed)?;
             change.record(renamed).save().await?;
@@ -77,19 +83,23 @@ async fn find_or_link(
     }
     drop(change);
     let person = find_or_save(pool, login).await?;
-    link(pool, person, account).await?;
-    Ok(person)
+    if link(pool, person, account).await? {
+        Ok(person)
+    } else {
+        Err(EnrollError::OtherAccount(login.as_str().to_owned()))
+    }
 }
 
-async fn link(pool: &PgPool, person: PersonId, account: &Account) -> Result<(), EnrollError> {
+/// False when the person has another account there.
+async fn link(pool: &PgPool, person: PersonId, account: &Account) -> sqlx::Result<bool> {
     let mut change = Change::by_core(pool).await?;
     if !store::link(change.connection(), person, account).await? {
-        return Err(EnrollError::OtherAccount);
+        return Ok(false);
     }
     let system = account.system;
     let linked = Entry::without_product(person, &PersonFact::Linked { system })?;
     change.record(linked).save().await?;
-    Ok(())
+    Ok(true)
 }
 
 async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {

@@ -135,14 +135,12 @@ pub(super) struct Repository {
 #[serde(transparent)]
 pub(super) struct TreeHash(String);
 
-/// Who wrote or made a commit.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Signature {
     pub(super) name: String,
     pub(super) email: String,
 }
 
-/// What a new commit says about itself.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct CommitWords {
     pub(crate) message: String,
@@ -170,7 +168,6 @@ pub(super) enum Moved {
     Refused,
 }
 
-/// A person or an app.
 #[derive(Deserialize)]
 pub(super) struct User {
     pub(super) id: u64,
@@ -180,8 +177,6 @@ pub(super) struct User {
 
 impl User {
     async fn with_login(client: &Octocrab, login: &str) -> Result<Self, GitHubError> {
-        // Of what a login can hold, an address allows all but the brackets of `app[bot]`.
-        let login = login.replace('[', "%5B").replace(']', "%5D");
         Ok(client.get(format!("/users/{login}"), None::<&()>).await?)
     }
 

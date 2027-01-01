@@ -179,6 +179,7 @@ impl HandInError {
             // `geo` tries again only when core failed.
             Self::UnknownImage
             | Self::NoAuthor
+            | Self::NotSquashed
             | Self::InvalidPlan(InvalidPlan::Database(_))
             | Self::Database(_)
             | Self::GitHub(_)

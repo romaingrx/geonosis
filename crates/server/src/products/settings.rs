@@ -16,7 +16,7 @@ use thiserror::Error;
 use toml::de;
 
 use super::{Agent, Agents, Product, Products, Program};
-use crate::people::{self, EnrollError, InvalidLogin, Login};
+use crate::people::{self, EnrollError, InvalidLogin, Login, System};
 
 const FILE: &str = "product.toml";
 
@@ -44,6 +44,8 @@ enum Mistake {
     OpenChecks(Repo),
     #[error("core does not know the owner `{0}`")]
     UnknownOwner(String),
+    #[error("core does not know the account of the owner `{0}`. Start it once for this person")]
+    NoAccount(String),
     #[error("cannot look for the owner: {0}")]
     Owner(#[from] EnrollError),
 }
@@ -191,9 +193,13 @@ impl Settings {
 
     /// # Errors
     ///
-    /// Returns an error when an owner is not a person that core knows, or when the database
-    /// fails.
-    pub async fn with_owners(self, pool: &PgPool) -> Result<Products, SettingsError> {
+    /// Returns an error when an owner is not a person that core knows, when they have no account
+    /// on the code host, or when the database fails.
+    pub async fn with_owners(
+        self,
+        pool: &PgPool,
+        code_host: System,
+    ) -> Result<Products, SettingsError> {
         let mut products = Vec::new();
         for Written { path, name, file } in self.0 {
             let login = file.owner.0;
@@ -201,6 +207,11 @@ impl Settings {
                 .await
                 .map_err(|error| wrong(&path, error))?
                 .ok_or_else(|| wrong(&path, Mistake::UnknownOwner(login.as_str().to_owned())))?;
+            // Their commits need it.
+            people::account(pool, owner, code_host)
+                .await
+                .map_err(|error| wrong(&path, EnrollError::from(error)))?
+                .ok_or_else(|| wrong(&path, Mistake::NoAccount(login.as_str().to_owned())))?;
             products.push(Product {
                 name,
                 owner,

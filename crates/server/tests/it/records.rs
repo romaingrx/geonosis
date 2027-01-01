@@ -567,3 +567,18 @@ async fn the_apps_of_the_code_are_saved(pool: PgPool) {
         ]
     );
 }
+
+#[sqlx::test]
+async fn an_account_belongs_to_one_person_who_has_no_other_there(pool: PgPool) {
+    let (ada, bob) = (enroll(&pool, "ada").await, enroll(&pool, "bob").await);
+    let link = async |person, id: &str| {
+        let sql = "insert into account (system, id, person_id) values ('github', $1, $2)
+            returning person_id";
+        let linked = sqlx::query_scalar(sql).bind(id).bind(key(person));
+        linked.fetch_one(&pool).await
+    };
+    link(ada, "7").await.unwrap();
+    assert_eq!(rule(link(bob, "7").await), "account_pkey");
+    assert_eq!(rule(link(ada, "8").await), "one_account_in_each_system");
+    assert_eq!(rule(link(bob, "").await), "account_id_check");
+}

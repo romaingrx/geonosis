@@ -125,7 +125,10 @@ pub(super) async fn rename(
     login: &Login,
 ) -> sqlx::Result<bool> {
     let renamed = sqlx::query!(
-        "update person set login = $2 where id = $1 and login <> $2",
+        "with renamed as (
+            update person set login = $2 where id = $1 and login <> $2 returning id
+        )
+        update actor set name = $2 from renamed where actor.id = renamed.id",
         person.uuid(),
         login.as_str(),
     )

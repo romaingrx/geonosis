@@ -1,8 +1,10 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 use api::runs::{RunResult, branch};
+use futures_util::future::try_join_all;
 use kernel::{
     authorization::{Action, Denied, Resource},
+    commits::CommitHash,
     ids::RunId,
     products::ProductName,
     repos::{Commits, Difference, Repo},
@@ -23,7 +25,7 @@ use crate::{
     history::{Authorized, Change, Recorded},
     issues::{self, InvalidPlan, IssueFact, Plan},
     keys::Key as _,
-    people::{self, System},
+    people,
     products::Product,
 };
 
@@ -54,8 +56,10 @@ pub enum HandInError {
     OtherHistory(Repo),
     #[error(transparent)]
     GitHub(#[from] GitHubError),
-    #[error("core does not know the GitHub account of the owner of this issue")]
+    #[error("core does not know the account of the owner of this issue on the code host")]
     NoAuthor,
+    #[error("the commits of this build are not one commit in each repo")]
+    NotSquashed,
     #[error("GitHub did not answer in time")]
     Silent(#[from] Elapsed),
     #[error("the database failed: {0}")]
@@ -116,8 +120,7 @@ impl Runs {
     /// Core does not believe a pod. It asks GitHub without a lock, so that a slow answer holds up
     /// nobody.
     ///
-    /// Returns the commits of a build as they will land: one in each repo, by the owner of the
-    /// issue. Everything after the build is about these, so what lands was checked and approved.
+    /// Returns one commit in each repo for a build, so that what lands was checked and approved.
     pub(super) async fn check_code(
         &self,
         github: &GitHub,
@@ -136,23 +139,28 @@ impl Runs {
         };
         let checks_repo = &product.checks_repo;
         match (output, locked.issue) {
-            (Output::Built(head), Some(issue)) => {
+            (Output::Built(heads), Some(issue)) => {
                 let issue = issues::planned(&mut *db, issue).await?;
-                let account = people::account(db, issue.owner(), System::Github).await?;
+                let account = people::account(db, issue.owner(), GitHub::SYSTEM).await?;
                 let account = account.ok_or(HandInError::NoAuthor)?;
                 drop(change);
                 let message = issue.commit_message();
                 let squashed = async {
-                    let built = check_pushed(github, &locked.run, checks_repo, head).await?;
                     let author = github.author(&account).await?;
-                    squash(github, run, built, &CommitWords { message, author }).await
+                    let words = CommitWords { message, author };
+                    let squashed = heads.into_iter().map(async |(repo, head)| {
+                        let pushed = check_pushed(github, &locked.run, checks_repo, &repo, head);
+                        let commit = github.squash(run, &repo, &pushed.await?, &words).await?;
+                        Ok::<_, HandInError>((repo, commit))
+                    });
+                    try_join_all(squashed).await
                 };
-                Ok(Some(timeout(GITHUB_LIMIT, squashed).await??))
+                let squashed = timeout(GITHUB_LIMIT, squashed).await??;
+                Ok(Some(squashed.into_iter().collect()))
             }
             (Output::Checks(commit), _) => {
                 drop(change);
-                let head = [(checks_repo.clone(), commit)].into();
-                let checked = check_pushed(github, &locked.run, checks_repo, head);
+                let checked = check_pushed(github, &locked.run, checks_repo, checks_repo, commit);
                 timeout(GITHUB_LIMIT, checked).await??;
                 Ok(None)
             }
@@ -201,6 +209,7 @@ impl Runs {
 
         let outcome = match (judge(db, &locked, handed_in.result()).await?, squashed) {
             (Outcome::Passed(Output::Built(_)), Some(head)) => Outcome::Passed(Output::Built(head)),
+            (Outcome::Passed(Output::Built(_)), None) => return Err(HandInError::NotSquashed),
             (outcome, _) => outcome,
         };
         let planned = match (results::plan(handed_in.result()), locked.issue) {
@@ -225,41 +234,19 @@ async fn check_pushed(
     github: &GitHub,
     run: &Run,
     checks_repo: &Repo,
-    pushed: Commits,
-) -> Result<BTreeMap<Repo, Difference>, HandInError> {
-    let branch = branch(run.id.uuid());
-    let mut checked = BTreeMap::new();
-    for (repo, head) in pushed {
-        if github.tip(&repo, &branch).await?.as_ref() != Some(&head) {
-            return Err(HandInError::NotPushed(repo));
-        }
-        let Some(base) = run.may_read(&repo, checks_repo).cloned() else {
-            return Err(HandInError::OtherHistory(repo));
-        };
-        if !github.contains(&repo, &head, &base).await? {
-            return Err(HandInError::OtherHistory(repo));
-        }
-        checked.insert(repo, Difference { base, head });
+    repo: &Repo,
+    head: CommitHash,
+) -> Result<Difference, HandInError> {
+    if github.tip(repo, &branch(run.id.uuid())).await?.as_ref() != Some(&head) {
+        return Err(HandInError::NotPushed(repo.clone()));
     }
-    Ok(checked)
-}
-
-async fn squash(
-    github: &GitHub,
-    run: RunId,
-    built: BTreeMap<Repo, Difference>,
-    words: &CommitWords,
-) -> Result<Commits, HandInError> {
-    let mut squashed = Commits::new();
-    for (repo, difference) in built {
-        let commit = if difference.base == difference.head {
-            difference.head
-        } else {
-            github.squash(run, &repo, &difference, words).await?
-        };
-        squashed.insert(repo, commit);
+    let base = run.may_read(repo, checks_repo).cloned();
+    let base = base.ok_or_else(|| HandInError::OtherHistory(repo.clone()))?;
+    if github.contains(repo, &head, &base).await? {
+        Ok(Difference { base, head })
+    } else {
+        Err(HandInError::OtherHistory(repo.clone()))
     }
-    Ok(squashed)
 }
 
 /// Compares the result with what is saved, and says how the run ended.

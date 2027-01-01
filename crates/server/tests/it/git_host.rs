@@ -345,7 +345,6 @@ fn commit_tree(
     commit_tree_by(folder, [ADA, ADA], tree, parents, message)
 }
 
-/// By this author and this committer.
 fn commit_tree_by(
     folder: &Path,
     who: [(&str, &str); 2],

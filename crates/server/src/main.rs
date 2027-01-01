@@ -297,7 +297,7 @@ impl CoreSettings {
         pool: &PgPool,
         github: GitHub,
     ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
-        let products = self.products.with_owners(pool).await?;
+        let products = self.products.with_owners(pool, GitHub::SYSTEM).await?;
         let core = Reconciler::new(
             pool.clone(),
             products.clone(),

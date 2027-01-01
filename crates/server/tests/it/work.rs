@@ -354,9 +354,19 @@ impl Work {
         run: RunId,
         result: RunResult,
     ) -> Result<(), HandInError> {
+        // As if each build already were one commit.
+        let squashed = if let RunResult::Built { code } = &result {
+            let commit = |one: &RepoCommit| {
+                let repo = Repo::parse(&one.repo.0).unwrap();
+                (repo, CommitHash::parse(&one.commit.0).unwrap())
+            };
+            Some(code.iter().map(commit).collect())
+        } else {
+            None
+        };
         let handed_in = HandedIn::parse(handed_in(result)).unwrap();
         let runs: Runs = service(&self.pool, caller);
-        runs.hand_in(&self.product, run, &handed_in, None, self.now)
+        runs.hand_in(&self.product, run, &handed_in, squashed, self.now)
             .await
     }
 

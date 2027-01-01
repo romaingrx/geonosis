@@ -20,6 +20,9 @@ pub(super) async fn bot(app: &Octocrab) -> Result<String, GitHubError> {
 }
 
 impl GitHub {
+    /// Where the people who work with it have their accounts.
+    pub const SYSTEM: System = System::Github;
+
     /// # Errors
     ///
     /// Returns an error when GitHub does not know this login or does not answer.
@@ -33,7 +36,7 @@ impl GitHub {
             }
         })?;
         Ok(Account {
-            system: System::Github,
+            system: Self::SYSTEM,
             id: user.id.to_string(),
         })
     }

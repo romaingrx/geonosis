@@ -34,7 +34,7 @@ fn new_key() -> String {
     String::from_utf8(openssl(&["genrsa", "2048"], b"").unwrap()).unwrap()
 }
 
-fn site() -> Repo {
+pub(crate) fn site() -> Repo {
     Repo::parse("ada/poggle-site").unwrap()
 }
 
@@ -153,14 +153,15 @@ impl GitHubTrial {
         }
     }
 
-    /// A change of one file in two commits, on a main that moved in another file since then.
+    /// A change of one file in three commits, on a main that moved in another file since then.
     fn change_behind_main(&self) -> Change {
         let base = self.main();
         let host = &self.host;
         let half = host.commit(&repo(), &[&base], "Half", &[("a", b"1\n"), ("b", b"one\n")]);
+        let more = host.commit(&repo(), &[&half], "More", &[("a", b"2\n"), ("b", b"one\n")]);
         let built = host.commit(
             &repo(),
-            &[&half],
+            &[&more],
             "Fold constants\n\nThey are folded early.",
             &[("a", b"two\n"), ("b", b"one\n")],
         );
