@@ -14,7 +14,7 @@ use super::{
 /// so that nobody approves something else than what the code does.
 ///
 /// The public interface of a part is not in it, because only a build can tell that it
-/// changed. A person approves the interface with the goal.
+/// changed. The goal describes it.
 ///
 /// # Errors
 ///

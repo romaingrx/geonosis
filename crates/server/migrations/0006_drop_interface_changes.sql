@@ -1,5 +1,5 @@
--- Two commits never show that an interface changed, so a plan can no longer name it. The
--- answer to such a plan still holds its words, in `decision.version`.
+-- Two commits never show that an interface changed, so a plan can no longer name it. An
+-- answer about such a plan keeps its words in `decision.version`, and counts only for them.
 update issue
 set map_change = nullif(
     jsonb_path_query_array(map_change, '$[*] ? (@.kind != "interface_changed")'), '[]'
