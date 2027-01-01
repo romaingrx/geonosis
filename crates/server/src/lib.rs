@@ -2,6 +2,7 @@ mod app;
 pub mod authorization;
 pub mod claims;
 mod columns;
+pub mod comments;
 pub mod context;
 pub mod database;
 pub mod decisions;

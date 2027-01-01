@@ -7,8 +7,9 @@ import {
 import { Button } from "@geonosis/ui/button";
 import { useConfirm } from "@geonosis/ui/components/confirm-dialog";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
+import { Text } from "@geonosis/ui/components/text";
 import { ErrorText, Form, TextareaField, useZodForm } from "@geonosis/ui/forms";
-import { useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveErrorText } from "../../../components/save-error-text";
 import { useOptionLabel } from "./use-option-label";
@@ -19,6 +20,7 @@ interface AnswerFormProps {
 	decision: Decision;
 	draft: string | null;
 	onDraft: (reason: string | null) => void;
+	openComments: number;
 }
 
 export function AnswerForm({
@@ -27,6 +29,7 @@ export function AnswerForm({
 	decision: { id, subject, version, question, options },
 	draft,
 	onDraft,
+	openComments,
 }: AnswerFormProps) {
 	const { t } = useLingui();
 	const confirm = useConfirm();
@@ -69,7 +72,7 @@ export function AnswerForm({
 					className="border-transparent bg-well"
 				/>
 				{error === null ? null : <ErrorText>{saveErrorText(error)}</ErrorText>}
-				<div className="flex flex-wrap gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					{options.map((option, index) => (
 						<Button
 							key={option}
@@ -82,6 +85,15 @@ export function AnswerForm({
 							{optionLabel(option)}
 						</Button>
 					))}
+					{openComments === 0 ? null : (
+						<Text as="span" size="caption" tone="muted">
+							<Plural
+								value={openComments}
+								one="# open comment"
+								other="# open comments"
+							/>
+						</Text>
+					)}
 				</div>
 			</form>
 		</Form>

@@ -2,6 +2,7 @@ import {
 	zGetIssuePath,
 	zIssueState,
 	zNewAnswer,
+	zNewComment,
 	zNewIssue,
 } from "@geonosis/api/zod";
 import { z } from "zod";
@@ -18,4 +19,8 @@ export const newIssueTitleSchema = z.object({
 
 export const answerReasonSchema = z.object({
 	reason: startsEmpty(zNewAnswer.shape.reason),
+});
+
+export const commentTextSchema = z.object({
+	text: startsEmpty(zNewComment.shape.text),
 });

@@ -22,7 +22,8 @@ use crate::{
 async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
     let body = json!({"product": "poggle", "title": "Fold constants"});
     let answer = format!("/api/decisions/{}/answer", Uuid::nil());
-    for path in ["/api/issues", &answer] {
+    let resolve = format!("/api/comments/{}/resolve", Uuid::nil());
+    for path in ["/api/issues", &answer, "/api/issues/1/comments", &resolve] {
         let request = json_post(path, &body);
         let (status, error): (_, ErrorBody) = send(pods_app(pool.clone()), request).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");

@@ -76,6 +76,30 @@ pub(super) async fn find(
     .await
 }
 
+pub(crate) struct Found {
+    pub(crate) id: IssueId,
+    pub(crate) product: ProductName,
+}
+
+/// For every caller, so check what they may do. Keeps the plan as it is until the end of the
+/// transaction.
+pub(crate) async fn find_by_number(
+    db: impl PgExecutor<'_>,
+    number: IssueNumber,
+) -> sqlx::Result<Option<Found>> {
+    let row = sqlx::query!(
+        r#"select id as "id: KeyColumn", product as "product: ProductColumn"
+        from issue where number = $1 for share"#,
+        number.get(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| Found {
+        id: row.id.into(),
+        product: row.product.into(),
+    }))
+}
+
 pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Planned> {
     sqlx::query_as!(
         Planned,

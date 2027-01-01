@@ -6,7 +6,12 @@ import {
 } from "@geonosis/api/msw";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
-import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeCover,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -81,13 +86,18 @@ const CHANGE: ChangeDetails = {
 		},
 	}),
 	covers: [
-		{ id: "date", text: "It shows a date", check: "Open it", is_proven: true },
-		{ id: "late", text: "It shows a delay", check: null, is_proven: false },
+		makeCover({ is_proven: true }),
+		makeCover({
+			covered: { kind: "promise", id: "late", text: "It shows a delay" },
+			text: "It shows a delay",
+			check: null,
+		}),
 	],
 	planned_map: PLANNED,
 	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
+	comments: [],
 };
 
 async function openChange(change: Partial<ChangeDetails> = {}) {
@@ -140,12 +150,10 @@ describe("the change on the page of an issue", () => {
 		const user = userEvent.setup();
 		await openChange({
 			covers: [
-				{
-					id: "date",
+				makeCover({
 					text: "`shop date` shows a date",
 					check: "Run `shop date`",
-					is_proven: false,
-				},
+				}),
 			],
 			runs: [
 				{

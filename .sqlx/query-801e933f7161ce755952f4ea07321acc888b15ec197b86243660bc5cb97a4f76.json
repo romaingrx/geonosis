@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with written as (\n            insert into comment (issue_id, about, goal_id, goal_edit, text, written_by)\n            values ($1, $2, $3, $4, $5, $6)\n            returning *\n        )\n        select written.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            criteria as \"criteria?: Json<Vec<Criterion>>\", text, login as \"by: LoginColumn\",\n            written_at as at, resolved_at is null as \"is_open!\"\n        from written\n        join person on person.id = written_by\n        left join goal_edit words on words.goal_id = written.goal_id and edit = goal_edit",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "comment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "about: Json<CommentPart>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "comment",
+            "name": "about"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "criteria?: Json<Vec<Criterion>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "goal_edit",
+            "name": "criteria"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comment",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "by: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "comment",
+            "name": "written_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Uuid",
+        "Int4",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "801e933f7161ce755952f4ea07321acc888b15ec197b86243660bc5cb97a4f76"
+}

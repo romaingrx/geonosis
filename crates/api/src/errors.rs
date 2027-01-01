@@ -24,6 +24,7 @@ pub enum ErrorCode {
     IssueNotFound,
     GoalNotFound,
     DecisionNotFound,
+    CommentNotFound,
     RunNotFound,
     MapNotFound,
     /// The token does not say who asks, or not any more.

@@ -3,6 +3,8 @@ export type {
 	Author,
 	Cause,
 	ChangeDetails,
+	Comment,
+	CommentPart,
 	Covered,
 	Answerer,
 	Decision,
@@ -15,6 +17,7 @@ export type {
 	IssueState,
 	Job,
 	NewAnswer,
+	NewComment,
 	NewIssue,
 	Outcome,
 	PartDifference,
@@ -24,7 +27,12 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
-export { answerDecisionMutation, openIssueMutation } from "./mutations";
+export {
+	answerDecisionMutation,
+	openIssueMutation,
+	resolveCommentMutation,
+	writeCommentMutation,
+} from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
@@ -33,6 +41,7 @@ export {
 } from "./queries";
 export {
 	answerReasonSchema,
+	commentTextSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

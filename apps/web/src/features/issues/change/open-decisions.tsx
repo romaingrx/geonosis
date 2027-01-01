@@ -17,6 +17,7 @@ interface OpenDecisionsProps {
 	runs: ReadonlyArray<Run>;
 	/** What a yes to the change of the map allows. */
 	mapChange: ReactNode;
+	openComments: number;
 }
 
 export function OpenDecisions({
@@ -25,6 +26,7 @@ export function OpenDecisions({
 	decisions,
 	runs,
 	mapChange,
+	openComments,
 }: OpenDecisionsProps) {
 	const { drafts, write } = useDrafts();
 	/** Undefined until the person chooses, null when they folded all. */
@@ -79,6 +81,7 @@ export function OpenDecisions({
 								issue={issue}
 								decision={decision}
 								draft={draftOf(decision.id)}
+								openComments={openComments}
 								onDraft={(reason) => write(decision, reason)}
 							/>
 						</OpenDecision>

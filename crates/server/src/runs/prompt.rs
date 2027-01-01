@@ -7,6 +7,7 @@ use api::goals::Criterion;
 
 mod build;
 mod checks;
+mod comments;
 mod plan;
 mod review;
 mod wanted;
@@ -14,13 +15,14 @@ mod wanted;
 pub(super) use self::{
     build::BuildBrief,
     checks::{ChecksBrief, Weak},
+    comments::comments_section,
     plan::PlanBrief,
     review::ReviewBrief,
     wanted::Wanted,
 };
 use crate::goals::Goal;
 
-type Section = (&'static str, String);
+pub(super) type Section = (&'static str, String);
 
 fn goal_sections(goal: &Goal) -> [Section; 3] {
     [

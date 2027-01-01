@@ -3,6 +3,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
+    comments::Comment,
     decisions::Topic,
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
@@ -142,5 +143,11 @@ pub enum IssueChange {
         /// None while it could tell a builder about the hidden checks.
         #[schema(required)]
         reason: Option<String>,
+    },
+    Commented {
+        comment: Comment,
+    },
+    CommentResolved {
+        comment: Comment,
     },
 }

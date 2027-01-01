@@ -3,9 +3,24 @@ import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Text } from "@geonosis/ui/components/text";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
-import { FactList, FactRow } from "../../components/fact-list";
+import { Fragment, type ReactNode } from "react";
+import {
+	FactList,
+	FactRow,
+	type FactRowSlots,
+} from "../../components/fact-list";
 
-export function GoalWords({ text }: Pick<Goal, "text">) {
+type Criterion = Goal["text"]["criteria"][number];
+
+interface GoalWordsProps extends Pick<Goal, "text"> {
+	/** Adds something to the row of a criterion. */
+	renderCriterion?: (
+		criterion: Criterion,
+		row: (slots: FactRowSlots) => ReactNode,
+	) => ReactNode;
+}
+
+export function GoalWords({ text, renderCriterion }: GoalWordsProps) {
 	const { t } = useLingui();
 	const criteria = t`Criteria of the goal`;
 	return (
@@ -20,19 +35,26 @@ export function GoalWords({ text }: Pick<Goal, "text">) {
 			)}
 			<Section title={criteria} size="group">
 				<FactList label={criteria}>
-					{text.criteria.map(({ id, text: criterion, check }, index) => (
-						<FactRow
-							key={id}
-							mark={
-								<Text as="span" tone="muted" tabular>
-									{index + 1}
-								</Text>
-							}
-							detail={<InlineMarkdown source={check} />}
-						>
-							<InlineMarkdown source={criterion} />
-						</FactRow>
-					))}
+					{text.criteria.map((criterion, index) => {
+						const row = (slots?: FactRowSlots) => (
+							<FactRow
+								mark={
+									<Text as="span" tone="muted" tabular>
+										{index + 1}
+									</Text>
+								}
+								detail={<InlineMarkdown source={criterion.check} />}
+								{...slots}
+							>
+								<InlineMarkdown source={criterion.text} />
+							</FactRow>
+						);
+						return (
+							<Fragment key={criterion.id}>
+								{renderCriterion ? renderCriterion(criterion, row) : row()}
+							</Fragment>
+						);
+					})}
 				</FactList>
 			</Section>
 		</div>

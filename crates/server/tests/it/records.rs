@@ -582,3 +582,37 @@ async fn an_account_belongs_to_one_person_who_has_no_other_there(pool: PgPool) {
     assert_eq!(rule(link(ada, "8").await), "one_account_in_each_system");
     assert_eq!(rule(link(bob, "").await), "account_id_check");
 }
+
+#[sqlx::test]
+async fn a_comment_is_only_ever_resolved(pool: PgPool) {
+    let id = issue(&pool, None).await.unwrap();
+    let person = key(ada(&pool).await);
+    let comment: Uuid = sqlx::query_scalar(
+        "insert into comment (issue_id, about, text, written_by) values ($1, '{}', 'Why?', $2)
+        returning id",
+    )
+    .bind(id)
+    .bind(person)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let change = async |sql: &'static str| {
+        let changed = sqlx::query_scalar(sql).bind(comment).fetch_one(&pool);
+        changed.await
+    };
+    for (sql, refused_by) in [
+        (
+            "update comment set text = 'No' where id = $1 returning id",
+            "a_comment_is_final",
+        ),
+        (
+            "delete from comment where id = $1 returning id",
+            "a_comment_is_final",
+        ),
+    ] {
+        assert_eq!(rule(change(sql).await), refused_by);
+    }
+    let resolve = "update comment set resolved_at = now() where id = $1 returning id";
+    assert_eq!(change(resolve).await.unwrap(), comment);
+    assert_eq!(rule(change(resolve).await), "a_resolved_comment_is_final");
+}

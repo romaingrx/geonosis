@@ -6,7 +6,7 @@ use api::{
 use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
-    runs::{Job, Moment, Start},
+    runs::{Job, Moment, Role, Start},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -14,11 +14,16 @@ use thiserror::Error;
 use super::{
     HandInError, Runs,
     messages::messages,
-    prompt::{BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Wanted, Weak},
+    prompt::{
+        BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Section, Wanted, Weak, comments_section,
+    },
     results, store,
 };
 use crate::{
-    decisions, issues,
+    comments::{self, Parts},
+    decisions,
+    goals::Goal,
+    issues::{self, Planned},
     keys::Key as _,
     moments::date_time,
     products::Product,
@@ -90,7 +95,7 @@ impl Runs {
                     model: agent.model,
                     effort: agent.effort,
                 },
-                prompt: prompt(change.connection(), product, issue, &locked.run.job).await?,
+                prompt: prompt(change.connection(), product, issue, &locked.run.job, role).await?,
             }
         };
         Ok(Assignment {
@@ -110,6 +115,7 @@ async fn prompt(
     product: &Product,
     issue: IssueId,
     job: &Job,
+    role: Role,
 ) -> Result<String, AssignmentError> {
     let planned = issues::planned(&mut *db, issue).await?;
     let saved = issues::lock(&mut *db, product, planned.number)
@@ -118,6 +124,7 @@ async fn prompt(
     if !saved.issue.has_approved_goal() {
         return Err(AssignmentError::Unapproved);
     }
+    let comments = said(&mut *db, issue, &planned, saved.goal.as_ref(), role).await?;
     match job {
         Job::Plan => {
             let brief = PlanBrief {
@@ -126,6 +133,7 @@ async fn prompt(
                 repos: &product.repos,
                 planned: version(&planned.map_change.map_or_default(|map| map.0))?,
                 refusals: decisions::map_refusals(db, issue).await?,
+                comments,
             };
             Ok(brief.prompt())
         }
@@ -136,6 +144,7 @@ async fn prompt(
                     planned,
                     goal: saved.goal,
                 },
+                comments,
                 messages,
             };
             Ok(brief.prompt()?)
@@ -147,6 +156,7 @@ async fn prompt(
                     goal: saved.goal,
                 },
                 change,
+                comments,
             };
             Ok(brief.prompt()?)
         }
@@ -156,6 +166,7 @@ async fn prompt(
                 goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
                 covers: &planned.covers.0,
                 repos: &product.repos,
+                comments,
                 weak: weak(db, issue).await?,
                 refusals: decisions::checks_refusals(db, issue).await?,
             };
@@ -167,6 +178,23 @@ async fn prompt(
         | Job::Land(_)
         | Job::LiveCheck => Err(AssignmentError::NoWork),
     }
+}
+
+/// The open comments that this agent may read.
+async fn said(
+    db: &mut PgConnection,
+    issue: IssueId,
+    planned: &Planned,
+    goal: Option<&Goal>,
+    role: Role,
+) -> Result<Section, AssignmentError> {
+    let parts = match role {
+        Role::Planner => Parts::of_issue(planned, goal),
+        Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal),
+    };
+    let mut comments = comments::open(db, issue).await?;
+    comments.retain(|comment| comment.part().is_read_by(role));
+    Ok(comments_section(&comments, &parts)?)
 }
 
 /// None when the last trial was good.

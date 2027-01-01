@@ -1,6 +1,6 @@
 use kernel::{issues::Title, repos::Repo};
 
-use super::{Quoted, goal_sections, join, named};
+use super::{Quoted, Section, goal_sections, join, named};
 use crate::{decisions::MapRefusal, goals::Goal};
 
 pub(in crate::runs) struct PlanBrief<'a> {
@@ -10,6 +10,7 @@ pub(in crate::runs) struct PlanBrief<'a> {
     /// The version of the map change in the last plan.
     pub(in crate::runs) planned: Option<String>,
     pub(in crate::runs) refusals: Vec<MapRefusal>,
+    pub(in crate::runs) comments: Section,
 }
 
 const RULES: &str = "\
@@ -25,6 +26,7 @@ impl PlanBrief<'_> {
         sections.extend(goal_sections(self.goal));
         sections.extend([
             ("The criteria of the goal", self.criteria()),
+            self.comments.clone(),
             ("The repos of the product", self.repos()),
             ("Changes of the map that a person refused", self.refusals()),
         ]);

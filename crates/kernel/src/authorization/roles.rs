@@ -25,6 +25,8 @@ impl Role {
                 | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
+                | Action::WriteComment
+                | Action::ResolveComment
                 | Action::PauseProduct
                 | Action::ResumeProduct
                 | Action::ClaimIssue

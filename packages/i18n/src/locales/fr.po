@@ -14,6 +14,10 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "“{name}” changed while you wrote a comment on it. You wrote:"
+msgstr "« {name} » a changé pendant que vous écriviez un commentaire. Vous avez écrit :"
+
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
 msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
 msgstr "« {question} » a reçu une réponse ou a changé pendant que vous écriviez. Cette page montre ce qui est enregistré maintenant. Vous avez écrit :"
@@ -93,6 +97,10 @@ msgstr "{author} a modifié le plan"
 msgid "{author} closed the issue without a change: {from} → {to}"
 msgstr "{author} a fermé l’issue sans changement : {from} → {to}"
 
+#: ../../apps/web/src/features/issues/history/lines/commented.tsx
+msgid "{author} commented on “{part}”"
+msgstr "{author} a commenté « {part} »"
+
 #: ../../apps/web/src/features/issues/history/lines/created.tsx
 msgid "{author} created the issue"
 msgstr "{author} a créé l’issue"
@@ -132,6 +140,10 @@ msgstr "{author} a transmis une question : {from} → {to} : {question}"
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} refused {approval}"
 msgstr "{author} a refusé {approval}"
+
+#: ../../apps/web/src/features/issues/history/lines/comment-resolved.tsx
+msgid "{author} resolved the comment of {writer}: {text}"
+msgstr "{author} a résolu le commentaire de {writer} : {text}"
 
 #: ../../apps/web/src/features/issues/history/lines/went-back.tsx
 msgid "{author} sent the issue back after a failure: {from} → {to}"
@@ -194,6 +206,10 @@ msgstr "{minimum, plural, one {Saisissez au moins # caractère.} other {Saisisse
 #: ../../apps/web/src/features/issues/history/author-name.tsx
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} pour <0>{0}</0>"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "{openComments, plural, one {# open comment} other {# open comments}}"
+msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 msgid "{proven} of {total}"
@@ -314,6 +330,7 @@ msgstr "Construire"
 msgid "Bulleted list"
 msgstr "Liste à puces"
 
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -405,6 +422,32 @@ msgstr "Bloc de code"
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Combine"
 msgstr "Assembler"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+msgid "Comment"
+msgstr "Commenter"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+msgid "Comment for the next agent"
+msgstr "Commentaire pour le prochain agent"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+msgid "Comment on “{name}”"
+msgstr "Commenter « {name} »"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Comments"
+msgstr "Commentaires"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on an earlier version"
+msgstr "Commentaires sur une version précédente"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on the goal"
+msgstr "Commentaires sur l’objectif"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 msgid "Commit"
@@ -1279,6 +1322,14 @@ msgstr "La requête a échoué (HTTP {0})."
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "required checks of the repo failed"
 msgstr "des vérifications obligatoires du dépôt ont échoué"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Resolve"
+msgstr "Résoudre"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Resolve the comment “{text}”"
+msgstr "Résoudre le commentaire « {text} »"
 
 #: ../ui/src/commands/components.tsx
 #: ../ui/src/data-table/views/views-load-error.tsx

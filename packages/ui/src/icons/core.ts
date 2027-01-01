@@ -31,6 +31,7 @@ export {
 	LoaderCircle as LoaderCircleIcon,
 	List as BulletListIcon,
 	ListOrdered as NumberedListIcon,
+	MessageSquare as CommentIcon,
 	Minus as MinusIcon,
 	MoreHorizontal as MoreIcon,
 	PanelLeft as PanelLeftIcon,
