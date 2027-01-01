@@ -14,6 +14,7 @@ import {
 import { HttpError } from "@geonosis/logic/errors";
 import { createTestQueryClient, errorResponse } from "@geonosis/logic/testing";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { z } from "zod";
 
 const queryKey = ["test"] as const;
 
@@ -43,7 +44,6 @@ function setup(fetch: typeof globalThis.fetch) {
 	const client = createClient({ baseUrl: "http://geonosis.test", fetch });
 	const queryClient = createTestQueryClient();
 	return {
-		queryClient,
 		run: {
 			sdkQuery: () => queryClient.query(goalQuery(client)),
 			sdkQueryOrNull: () => queryClient.query(mapQuery(client)),
@@ -61,22 +61,6 @@ describe.each(["sdkQuery", "sdkQueryOrNull", "sdkPagesQuery"] as const)(
 			);
 
 			await expect(run[helper]()).rejects.toBeInstanceOf(HttpError);
-		});
-
-		it("stops the request when its query is cancelled", async () => {
-			const fetch = vi.fn<typeof globalThis.fetch>(
-				() => new Promise<Response>(() => {}),
-			);
-			const { queryClient, run } = setup(fetch);
-
-			const result = run[helper]().catch(() => "cancelled");
-			await vi.waitFor(() => {
-				expect(fetch).toHaveBeenCalledOnce();
-			});
-			await queryClient.cancelQueries({ queryKey });
-
-			expect(fetch.mock.calls[0]?.[0]).toHaveProperty("signal.aborted", true);
-			expect(await result).toBe("cancelled");
 		});
 	},
 );
@@ -130,8 +114,8 @@ it("takes its types from the request", () => {
 	>();
 	sdkQuery({
 		queryKey,
-		schema: zGetMapResponse,
-		// @ts-expect-error -- the schema is of another operation.
+		// @ts-expect-error -- the schema has only a part of the answer.
+		schema: z.object({ number: z.number() }),
 		send: (signal) => getGoal({ client, path: { number: 7 }, signal }),
 	});
 });

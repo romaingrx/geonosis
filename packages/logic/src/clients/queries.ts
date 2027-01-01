@@ -16,7 +16,7 @@ interface Read<TData, TError, TKey extends QueryKey> extends Pick<
 > {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
-	schema: z.ZodType<TData>;
+	schema: z.ZodType<NoInfer<TData>>;
 	send: (signal: AbortSignal) => Promise<SdkResult<TData, TError>>;
 }
 
@@ -69,7 +69,7 @@ interface ReadPages<
 > {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
-	schema: z.ZodType<TPage>;
+	schema: z.ZodType<NoInfer<TPage>>;
 	/** The first page has no cursor. */
 	send: (
 		cursor: Cursor,
