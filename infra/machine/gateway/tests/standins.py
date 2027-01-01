@@ -146,6 +146,7 @@ class Core:
     repos: Path | None = None
     assignment: dict[str, Any] = field(default_factory=dict)
     handed_in: list[dict[str, Any]] = field(default_factory=list)
+    heard: list[dict[str, str]] = field(default_factory=list)
 
     def answer(self, exchange: Exchange, body: bytes) -> None:
         path = urlsplit(exchange.path).path
@@ -157,6 +158,10 @@ class Core:
             exchange.reply(403, {"code": "not_allowed", "message": "another token"})
         elif path == "/api/run":
             exchange.reply(200, self.assignment)
+        elif path == "/api/run/conversation":
+            part = json.loads(body)
+            self.heard[part["position"] :] = part["pieces"]
+            exchange.reply(200, {"next": len(self.heard)})
         elif path == "/api/run/result":
             self.handed_in.append(json.loads(body))
             exchange.reply(200, {})

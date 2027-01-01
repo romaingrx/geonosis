@@ -9,9 +9,8 @@ import { useSidebarStore } from "../src/frame/sidebar-store";
 
 await activateLocale("en");
 
-// A busy CI runner can take more than the default 1000 ms for the first
-// import of a lazy part, such as the Markdown.
-configure({ asyncUtilTimeout: 10_000 });
+// As in packages/ui: the first import of the lazy Markdown can take longer than 1000ms in CI.
+configure({ asyncUtilTimeout: 10000 });
 
 afterEach(() => {
 	cleanup();

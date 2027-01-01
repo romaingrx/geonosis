@@ -106,7 +106,7 @@ async fn a_hidden_issue_looks_like_one_that_does_not_exist(pool: PgPool) {
     assert_eq!(list.items.len(), 1);
 
     let create = async |product: &str| -> (StatusCode, ErrorBody) {
-        let app = people_app(&pool, eve);
+        let app = people_app(pool.clone(), eve);
         let body = json!({"product": product, "title": "Fold constants"});
         send(app, json_post("/api/issues", &body)).await
     };

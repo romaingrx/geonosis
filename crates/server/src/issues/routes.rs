@@ -140,10 +140,12 @@ async fn get_issue(
     ),
 )]
 async fn get_issue_change(
+    State(people): State<People>,
     Depends(issues): Depends<Issues>,
     Path(number): Path<IssueNumber>,
 ) -> Result<Json<ChangeDetails>, Failure> {
-    Ok(Json(issues.change(number).await?))
+    let change = issues.change(number, &people.conversations).await?;
+    Ok(Json(change))
 }
 
 /// Get the code that a question about the merge of an issue covers.
@@ -204,7 +206,7 @@ impl IssueError {
             Self::NotFound(_) => ErrorCode::IssueNotFound,
             Self::UnknownGoal(_) => ErrorCode::GoalNotFound,
             Self::NotAllowed(_) => ErrorCode::NotAllowed,
-            Self::Database(_) => ErrorCode::Internal,
+            Self::Runs(_) | Self::Database(_) => ErrorCode::Internal,
         }
     }
 }

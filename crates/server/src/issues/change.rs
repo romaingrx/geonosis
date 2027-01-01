@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{
     context::Reader,
+    conversations::Conversations,
     decisions::{self, Needed},
     goals::{self, Goal},
     numbers::IssueNumber,
@@ -40,7 +41,11 @@ pub(super) struct Loaded {
 }
 
 impl Issues {
-    pub(super) async fn change(&self, number: IssueNumber) -> Result<ChangeDetails, IssueError> {
+    pub(super) async fn change(
+        &self,
+        number: IssueNumber,
+        conversations: &Conversations,
+    ) -> Result<ChangeDetails, IssueError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
         let issue = store::find(&mut *db, reader, number)
@@ -58,7 +63,7 @@ impl Issues {
         let about = loaded.about();
         let decisions =
             decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
-        let runs = runs::details(&mut *db, &loaded.runs, &about).await?;
+        let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
 
         Ok(ChangeDetails {
             covers: loaded.covers(proof.as_ref()),

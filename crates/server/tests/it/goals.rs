@@ -239,7 +239,7 @@ async fn a_product_without_a_role_shows_no_goal_and_takes_none(pool: PgPool) {
     assert_eq!(hidden.code, ErrorCode::GoalNotFound);
     assert_eq!(hidden.message.replace('1', "9"), unknown.message);
 
-    let app = people_app(&pool, bob);
+    let app = people_app(pool.clone(), bob);
     let (refused, _): (_, ErrorBody) = send(app, json_post("/api/goals", &new_goal())).await;
     assert_eq!(refused, StatusCode::FORBIDDEN);
     assert_eq!(versions(&pool).await.len(), 1);

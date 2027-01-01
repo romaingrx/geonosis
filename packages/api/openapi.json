@@ -932,6 +932,92 @@
         }
       }
     },
+    "/api/run/conversation": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Add to what core keeps of the agent's words. No pod can read them.",
+        "operationId": "add_to_conversation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kept"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/run/result": {
       "post": {
         "tags": [
@@ -976,6 +1062,96 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/conversation": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get what an agent was told, what it said, and each tool that it used with the result.",
+        "operationId": "get_run_conversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1504,6 +1680,92 @@
         "description": "The full hash of a git commit.",
         "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
       },
+      "ConversationPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPiece"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConversationPart": {
+        "type": "object",
+        "description": "What `geo` sends while an agent works. Sending it again changes nothing.",
+        "required": [
+          "position",
+          "pieces"
+        ],
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPiece"
+            }
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `next` of the part before, or 0.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConversationPiece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "file",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Its path in the folder of the harness."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing is missing before it, and nothing comes after it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "The texts of a file, one after the other, are that file as the harness wrote it, except that\n`[token]` stands for each token of the run, and U+FFFD for what is no text."
+      },
       "Cover": {
         "type": "object",
         "description": "A criterion or a promise, in the words that it has now.",
@@ -1932,6 +2194,7 @@
           "run_not_found",
           "map_not_found",
           "code_not_found",
+          "conversation_not_found",
           "unknown_token",
           "not_allowed",
           "outdated",
@@ -1940,6 +2203,7 @@
           "not_ready",
           "run_ended",
           "code_host_failed",
+          "conversation_full",
           "internal"
         ]
       },
@@ -2721,6 +2985,21 @@
           "live_check"
         ]
       },
+      "Kept": {
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the next part starts.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "MapDifference": {
         "oneOf": [
           {
@@ -3426,6 +3705,7 @@
           "model_answered",
           "cost_micro_usd",
           "summary",
+          "conversation",
           "created_at"
         ],
         "properties": {
@@ -3433,6 +3713,17 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Agent",
+                "description": "None for a step without an agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunConversation",
                 "description": "None for a step without an agent."
               },
               {
@@ -3498,6 +3789,88 @@
           }
         },
         "additionalProperties": false
+      },
+      "RunConversation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "complete"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The agent is still at work, or the end did not reach core.",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "incomplete"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Until the issue is closed, because it could tell something about the hidden checks.",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "hidden"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Core has nothing of it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "missing"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What core kept of the conversation of an agent."
       },
       "RunIssue": {
         "type": "object",

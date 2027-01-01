@@ -6,6 +6,7 @@ After=postgresql.service k3s.service
 User=geonosis
 Environment=DATABASE_URL=postgres:///geonosis?host=/run/postgresql
 Environment=GEONOSIS_LISTEN=127.0.0.1:4000
+Environment=GEONOSIS_CONVERSATIONS=%S/geonosis/conversations
 # Every address, because the one for pods exists only once a pod has started.
 Environment=GEONOSIS_PODS_LISTEN=0.0.0.0:4001
 Environment=GEONOSIS_KUBECONFIG=/etc/geonosis/kubeconfig
@@ -19,6 +20,9 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
+# Only core can read what agents said.
+StateDirectory=geonosis
+StateDirectoryMode=0700
 
 [Install]
 WantedBy=multi-user.target

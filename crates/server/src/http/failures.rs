@@ -57,12 +57,14 @@ impl IntoResponse for Failure {
             | ErrorCode::DecisionNotFound
             | ErrorCode::RunNotFound
             | ErrorCode::MapNotFound
-            | ErrorCode::CodeNotFound => StatusCode::NOT_FOUND,
+            | ErrorCode::CodeNotFound
+            | ErrorCode::ConversationNotFound => StatusCode::NOT_FOUND,
             ErrorCode::Outdated
             | ErrorCode::AlreadyClaimed
             | ErrorCode::OnHold
             | ErrorCode::NotReady
-            | ErrorCode::RunEnded => StatusCode::CONFLICT,
+            | ErrorCode::RunEnded
+            | ErrorCode::ConversationFull => StatusCode::CONFLICT,
             ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ErrorCode::CodeHostFailed => StatusCode::BAD_GATEWAY,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,

@@ -33,7 +33,7 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::{Planned, forget_failures, in_progress, planned},
+    store::{Planned, forget_failures, in_progress, planned, state_around},
 };
 pub use self::{
     planning::InvalidPlan,

@@ -28,6 +28,8 @@ pub enum ErrorCode {
     MapNotFound,
     /// The code host does not give this code, and trying again does not help.
     CodeNotFound,
+    /// Core has nothing of the conversation of this run.
+    ConversationNotFound,
     /// The token does not say who asks, or not any more.
     UnknownToken,
     /// The caller may not do this. Only a person on the web page can approve.
@@ -44,6 +46,8 @@ pub enum ErrorCode {
     RunEnded,
     /// The code host did not answer.
     CodeHostFailed,
+    /// Core takes no more of the conversation of this run.
+    ConversationFull,
     /// The server failed. The request was not wrong.
     Internal,
 }

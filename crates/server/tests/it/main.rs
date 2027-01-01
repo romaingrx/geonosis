@@ -14,6 +14,7 @@ mod client;
 mod code;
 mod columns;
 mod contract;
+mod conversations;
 mod database;
 mod decisions;
 mod feed;

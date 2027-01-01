@@ -21,6 +21,7 @@ use kube::{
 };
 use server::{
     ForPeople, ForPods, Listeners,
+    conversations::{Conversations, Limits},
     database::{self, OpenError},
     github::{
         APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubError, RegisterError, Registration,
@@ -37,6 +38,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::net::TcpListener;
 
+const CONVERSATIONS: &str = "GEONOSIS_CONVERSATIONS";
 const PODS_LISTEN: &str = "GEONOSIS_PODS_LISTEN";
 const KUBECONFIG: &str = "GEONOSIS_KUBECONFIG";
 
@@ -169,6 +171,8 @@ enum CommandError {
     },
     #[error(transparent)]
     Register(#[from] RegisterError),
+    #[error("cannot write in the folder of GEONOSIS_CONVERSATIONS: {0}")]
+    Conversations(#[source] io::Error),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -229,6 +233,9 @@ async fn serve() -> Result<(), CommandError> {
     let work = Work::read().await?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
+    let folder = PathBuf::from(setting(CONVERSATIONS, "/var/lib/geonosis")?);
+    let conversations =
+        Conversations::open(folder, Limits::default()).map_err(CommandError::Conversations)?;
 
     let pool = database::open(&database).await?;
     let (person, github, pods, core) = match work {
@@ -265,7 +272,7 @@ async fn serve() -> Result<(), CommandError> {
         person,
         github,
     };
-    server::serve(Listeners { people, pods }, pool, core)
+    server::serve(Listeners { people, pods }, pool, conversations, core)
         .await
         .map_err(CommandError::Serve)
 }

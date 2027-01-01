@@ -1,13 +1,14 @@
 mod output;
+mod session;
 mod settings;
 
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
 use async_trait::async_trait;
 use tokio::process::Command;
 
-use self::{output::Output, settings::Settings};
-use super::{Finished, Harness, HarnessError, OnEvent, Task, program::run};
+use self::{output::Output, session::session, settings::Settings};
+use super::{Finished, Harness, HarnessError, OnEvent, Session, Task, program::run};
 
 /// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
@@ -58,5 +59,9 @@ impl Harness for ClaudeCode {
         })
         .await?;
         output.finished()
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        session().await
     }
 }

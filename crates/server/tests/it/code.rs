@@ -19,6 +19,7 @@ use sqlx::{PgPool, types::Uuid};
 
 use crate::{
     client::{enroll, get, send},
+    conversations::conversations,
     git_host::{GitHost, Trouble},
     github::{Files, KEY},
     work::{Real, Work, checks_repo, commit, repo},
@@ -66,7 +67,12 @@ impl Reading {
     }
 
     async fn ask<T: DeserializeOwned>(&self, person: PersonId, path: &str) -> (StatusCode, T) {
-        let app = server::people_app(self.work.pool.clone(), person, self.github.clone());
+        let app = server::people_app(
+            self.work.pool.clone(),
+            person,
+            self.github.clone(),
+            conversations(),
+        );
         send(app, Request::get(path).body(Body::empty()).unwrap()).await
     }
 
