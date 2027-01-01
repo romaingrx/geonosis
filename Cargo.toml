@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 api = { path = "crates/api" }
 async-trait = "0.1.95"
+auth = { path = "crates/auth" }
 axum = { version = "0.8.9", features = ["macros"] }
 axum-extra = { version = "0.12.7", default-features = false, features = ["cookie"] }
 backon = { version = "1.7.1", default-features = false, features = ["std", "tokio-sleep"] }

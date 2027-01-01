@@ -51,6 +51,16 @@ pub struct Account {
     pub id: String,
 }
 
+impl Account {
+    #[must_use]
+    pub fn on_github(id: u64) -> Self {
+        Self {
+            system: System::Github,
+            id: id.to_string(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PersonFact {

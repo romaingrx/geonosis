@@ -2,21 +2,26 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     sessions::{GitHubAnswer, Session, SignInProblem, SignInQuery, SignInWay},
 };
+use auth::{
+    Cookies, LocalPage,
+    github::{Answer, SignInError},
+};
 use axum::{Router, extract::State, http::StatusCode, response::Redirect, routing::get};
-use axum_extra::extract::CookieJar;
-use serde::{Deserialize, Serialize};
 use utoipa::OpenApi;
 
 use super::{
-    SignIn, Token,
-    pages::{ReturnPage, SIGN_IN_PAGE, with_problem},
+    SignIn,
+    pages::{wanted, with_problem},
     service::{EnterError, LoginError, Sessions, SignedIn},
+    settings::{GITHUB_LIMIT, QUESTION, SESSION, SIGN_IN_PAGE, WAY_BACK, WAY_TO_GITHUB},
 };
 use crate::{
-    github::{GitHubSignIn, Question, WAY_BACK, WAY_TO_GITHUB},
-    http::{Failure, Json, LocalAddress, Query, UsualErrors, cookies, report},
+    http::{Failure, Json, LocalAddress, Query, REQUEST_LIMIT, UsualErrors, report},
     state::{Depends, People},
 };
+
+// A slow GitHub must leave time for the page that says so.
+const _: () = assert!(GITHUB_LIMIT.as_millis() < REQUEST_LIMIT.as_millis());
 
 #[derive(OpenApi)]
 #[openapi(
@@ -30,13 +35,6 @@ pub(crate) fn routes() -> Router<People> {
         .route("/session", get(get_session).delete(end_session))
         .route("/session/github", get(ask_github))
         .route("/session/github/callback", get(come_back))
-}
-
-/// What the cookie remembers until GitHub answers.
-#[derive(Deserialize, Serialize)]
-struct Asked {
-    question: Question,
-    return_to: String,
 }
 
 /// Get who is signed in.
@@ -78,12 +76,12 @@ impl From<LoginError> for Failure {
 async fn end_session(
     State(people): State<People>,
     Depends(SignedIn { .. }): Depends<SignedIn>,
-    jar: CookieJar,
-) -> Result<(CookieJar, StatusCode), Failure> {
-    if let Some(token) = cookies::session(&jar) {
+    cookies: Cookies,
+) -> Result<(Cookies, StatusCode), Failure> {
+    if let Some(token) = SESSION.token(&cookies) {
         Sessions::new(people.pool).leave(&token).await?;
     }
-    Ok((cookies::end_session(jar), StatusCode::NO_CONTENT))
+    Ok((SESSION.end(cookies), StatusCode::NO_CONTENT))
 }
 
 /// Begin to sign in: the browser goes to GitHub, which sends it back.
@@ -102,11 +100,11 @@ async fn ask_github(
     State(people): State<People>,
     address: LocalAddress,
     Query(query): Query<SignInQuery>,
-    jar: CookieJar,
-) -> Result<(CookieJar, Redirect), Failure> {
-    let page = ReturnPage::parse(query.return_to.as_deref());
+    cookies: Cookies,
+) -> Result<(Cookies, Redirect), Failure> {
+    let page = wanted(query.return_to.map_or_default(LocalPage::from));
     let SignIn::GitHub(github) = &people.sign_in else {
-        return Ok((jar, Redirect::to(page.as_str())));
+        return Ok((cookies, Redirect::to(page.as_str())));
     };
     // GitHub sends the browser back to the number, where the cookies of the name do not exist.
     if let Some(number) = address.at_number() {
@@ -114,16 +112,11 @@ async fn ask_github(
         start
             .query_pairs_mut()
             .append_pair("return_to", page.as_str());
-        return Ok((jar, Redirect::to(start.as_str())));
+        return Ok((cookies, Redirect::to(start.as_str())));
     }
-    let (at_github, question) = github.ask(address.url(WAY_BACK));
-    let asked = serde_json::to_string(&Asked {
-        question,
-        return_to: page.as_str().to_owned(),
-    })
-    .map_err(|error| Failure::new(ErrorCode::Internal, &error))?;
-    let jar = cookies::keep_question(jar, asked);
-    Ok((jar, Redirect::to(at_github.as_str())))
+    let (at_github, question) = github.ask(address.url(WAY_BACK), page);
+    let cookies = QUESTION.keep(cookies, &question);
+    Ok((cookies, Redirect::to(at_github.as_str())))
 }
 
 /// Come back from GitHub. It signs the person in, or says on the sign-in page what went wrong.
@@ -141,60 +134,45 @@ async fn ask_github(
 async fn come_back(
     State(people): State<People>,
     address: LocalAddress,
-    Query(answer): Query<GitHubAnswer>,
-    jar: CookieJar,
-) -> Result<(CookieJar, Redirect), Failure> {
-    let (jar, asked) = cookies::take_question(jar);
-    // Another program on this machine can write the cookie too.
-    let asked: Option<Asked> = asked.and_then(|text| serde_json::from_str(&text).ok());
-    let page = ReturnPage::parse(asked.as_ref().map(|asked| asked.return_to.as_str()));
+    Query(GitHubAnswer { state, code, error }): Query<GitHubAnswer>,
+    cookies: Cookies,
+) -> Result<(Cookies, Redirect), Failure> {
+    let (cookies, asked) = QUESTION.take(cookies);
+    let page = asked.as_ref().map(|question| question.page().clone());
+    let page = wanted(page.unwrap_or_default());
     let SignIn::GitHub(github) = &people.sign_in else {
-        return Ok((jar, Redirect::to(page.as_str())));
+        return Ok((cookies, Redirect::to(page.as_str())));
     };
+    let answer = Answer { state, code, error };
     let sessions = Sessions::new(people.pool);
-    match enter(&sessions, github, asked, answer, &address).await? {
-        Ok(token) => Ok((
-            cookies::keep_session(jar, token),
-            Redirect::to(page.as_str()),
-        )),
-        Err(problem) => {
-            let page = with_problem(address.url(SIGN_IN_PAGE), problem, &page);
-            Ok((jar, Redirect::to(page.as_str())))
+    let entered = sessions.enter(github, asked, answer);
+    match entered.await {
+        Ok(token) => Ok((SESSION.keep(cookies, token), Redirect::to(page.as_str()))),
+        Err(refusal) => {
+            let start = with_problem(address.url(SIGN_IN_PAGE), problem(refusal)?, &page);
+            Ok((cookies, Redirect::to(start.as_str())))
         }
     }
 }
 
-async fn enter(
-    sessions: &Sessions,
-    github: &GitHubSignIn,
-    asked: Option<Asked>,
-    answer: GitHubAnswer,
-    address: &LocalAddress,
-) -> Result<Result<Token, SignInProblem>, Failure> {
-    let question = asked
-        .map(|asked| asked.question)
-        .filter(|question| question.is_answered_by(answer.state.as_deref()));
-    let Some(question) = question else {
-        return Ok(Err(SignInProblem::Expired));
+/// What the sign-in page says about it. The log has what only we can repair.
+fn problem(refusal: EnterError) -> Result<SignInProblem, Failure> {
+    let error = match refusal {
+        EnterError::NoAccess => return Ok(SignInProblem::NoAccess),
+        EnterError::Database(error) => return Err(error.into()),
+        EnterError::GitHub(error) => error,
     };
-    if answer.error.as_deref() == Some("access_denied") {
-        return Ok(Err(SignInProblem::Cancelled));
-    }
-    let Some(code) = answer.code else {
-        report(&format_args!(
-            "GitHub sent a person back without a code: {:?}",
-            answer.error
-        ));
-        return Ok(Err(SignInProblem::GithubFailed));
-    };
-    let proof = question.answer(code, address.url(WAY_BACK));
-    match sessions.enter(github, proof).await {
-        Ok(token) => Ok(Ok(token)),
-        Err(EnterError::NoAccess) => Ok(Err(SignInProblem::NoAccess)),
-        Err(EnterError::GitHub(error)) => {
+    Ok(match error {
+        SignInError::NotAsked => SignInProblem::Expired,
+        SignInError::Cancelled => SignInProblem::Cancelled,
+        SignInError::Refused(_)
+        | SignInError::NoCode
+        | SignInError::Silent(_)
+        | SignInError::Code(_)
+        | SignInError::User(_)
+        | SignInError::UserRefused { .. } => {
             report(&error);
-            Ok(Err(SignInProblem::GithubFailed))
+            SignInProblem::GithubFailed
         }
-        Err(EnterError::Database(error)) => Err(error.into()),
-    }
+    })
 }

@@ -8,6 +8,7 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     sessions::{Session, SignInWay},
 };
+use auth::ClientSecret;
 use axum::{
     Router,
     body::Body,
@@ -59,7 +60,9 @@ impl Site {
     async fn with_secret(pool: PgPool, secret: &str) -> Self {
         let host = GitHost::new(&[&repo()], &KEY).await;
         let app = GitHubApp::connect(&host.address, 42, &KEY).await.unwrap();
-        let sign_in = app.sign_in(&host.address, secret.to_owned()).unwrap();
+        let sign_in = app
+            .sign_in(&host.address, ClientSecret::new(secret.to_owned()))
+            .unwrap();
         let login = Login::parse("ada").unwrap();
         ada(&pool).await;
         people::enroll_account(&pool, &login, &on_github("7"))

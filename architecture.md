@@ -8,6 +8,7 @@ flowchart TD
   part-infra["<b>infra</b><br/>What Geonosis rents, and the rules of its main branch, as code"]
   subgraph group-1["Server"]
   part-api["<b>api</b><br/>Defines what goes over HTTP"]
+  part-auth["<b>auth</b><br/>Proves who is asking"]
   part-kernel["<b>kernel</b><br/>Decides what may happen next, without a clock, a network or a database"]
   part-server["<b>server</b><br/>Keeps the state, and answers people and pods"]
   end
@@ -28,6 +29,7 @@ flowchart TD
   part-postgres(["<b>postgres</b><br/>Stores the state and its history"])
   style part-postgres stroke-dasharray:5 5
   end
+  part-auth -.-> part-github
   part-geo --> part-api
   part-geo -.-> part-infra
   part-geo -.-> part-server
@@ -38,6 +40,7 @@ flowchart TD
   part-infra -.-> part-aws
   part-infra -.-> part-github
   part-server --> part-api
+  part-server --> part-auth
   part-server --> part-geo
   part-server --> part-kernel
   part-server -.-> part-github
@@ -69,6 +72,12 @@ flowchart LR
 Defines what goes over HTTP. Owner: romaingrx.
 
 - The same map change always has the same name, so a yes covers exactly what was shown. Guarded by `api::it maps::the_order_of_the_differences_does_not_change_what_was_approved`.
+
+## auth
+
+Proves who is asking. Owner: romaingrx.
+
+- An answer of GitHub signs in only the browser that asked. Guarded by `auth::it github::an_answer_to_another_question_is_refused`.
 
 ## geo
 

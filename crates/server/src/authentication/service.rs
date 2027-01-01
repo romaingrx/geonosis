@@ -1,12 +1,15 @@
+use auth::{
+    Token,
+    github::{Answer, GitHubSignIn, Question, SignInError},
+};
 use kernel::{authorization::Denied, ids::PersonId};
 use sqlx::PgPool;
 use thiserror::Error;
 
-use super::{Token, store};
+use super::store;
 use crate::{
     context::Context,
-    github::{Answer, GitHubSignIn, SignInError},
-    people,
+    people::{self, Account},
 };
 
 #[derive(Debug, Error)]
@@ -62,10 +65,12 @@ impl Sessions {
     pub(super) async fn enter(
         &self,
         github: &GitHubSignIn,
+        asked: Option<Question>,
         answer: Answer,
     ) -> Result<Token, EnterError> {
-        let account = github.account(answer).await?;
-        let person = people::of_account(&self.0, &account).await?;
+        let consent = asked.ok_or(SignInError::NotAsked)?.answered_by(answer)?;
+        let user = github.user(consent).await?;
+        let person = people::of_account(&self.0, &Account::on_github(user.get())).await?;
         let person = person.ok_or(EnterError::NoAccess)?;
         store::delete_old(&self.0).await?;
         let token = Token::random();
