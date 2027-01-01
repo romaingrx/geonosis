@@ -1992,6 +1992,10 @@ msgstr "Ce qui doit être vrai"
 msgid "What others will call or see, such as a command or a route."
 msgstr "Ce que les autres appelleront ou verront, comme une commande ou une route."
 
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "What version {number} changed"
+msgstr "Ce que la version {number} a changé"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"

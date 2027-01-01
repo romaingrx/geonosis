@@ -7,7 +7,8 @@ import {
 } from "@geonosis/ui/alert";
 import { Button } from "@geonosis/ui/button";
 import { AlertIcon } from "@geonosis/ui/icons";
-import { Trans } from "@lingui/react/macro";
+import { Section } from "@geonosis/ui/patterns/section";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useApiClient } from "../../use-api-client";
@@ -28,12 +29,13 @@ export function NewerVersion({
 	onContinue,
 	children,
 }: NewerVersionProps) {
+	const { t } = useLingui();
 	const { data } = useSuspenseQuery(
 		versionsQueryOptions(useApiClient(), document),
 	);
 	const by = data.items.find((version) => version.number === number)?.by;
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-6 border-b pb-6">
 			<Alert>
 				<AlertIcon />
 				<AlertTitle>
@@ -62,7 +64,7 @@ export function NewerVersion({
 					</Button>
 				</AlertAction>
 			</Alert>
-			{children}
+			<Section title={t`What version ${number} changed`}>{children}</Section>
 		</div>
 	);
 }

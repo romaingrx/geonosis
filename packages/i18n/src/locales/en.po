@@ -1992,6 +1992,10 @@ msgstr "What must be true"
 msgid "What others will call or see, such as a command or a route."
 msgstr "What others will call or see, such as a command or a route."
 
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "What version {number} changed"
+msgstr "What version {number} changed"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "What will move on the map"
