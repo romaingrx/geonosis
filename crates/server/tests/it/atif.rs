@@ -15,15 +15,19 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     runs::{ConversationPage, ConversationPiece, KeptPiece},
 };
-use axum::http::StatusCode;
-use kernel::ids::RunId;
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
+use kernel::{ids::RunId, steps::Step};
 use serde_json::{Value, json};
+use server::{authentication::SignIn, conversations::Limits};
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::sleep;
 
 use crate::{
-    client::{enroll, get, get_as},
-    conversations::{self, file_of, is_build, is_hidden, text},
+    client::{ada, enroll, get, get_as, send},
+    conversations::{self, conversations, file_of, is_build, is_hidden, text},
     work::Work,
 };
 
@@ -74,7 +78,7 @@ fn alone(run: RunId) -> fs::File {
 /// What a record that is no event holds.
 fn untranslated(records: &[AtifRecord], kind: &str) -> Vec<Value> {
     let data = records.iter().filter_map(|record| match record {
-        AtifRecord::Extension { extension, .. } => Some(json!(extension.data)),
+        AtifRecord::Extra { extension, .. } => Some(json!(extension.data)),
         AtifRecord::Meta { .. } | AtifRecord::Event { .. } => None,
     });
     data.filter(|data| data["kind"] == kind).collect()
@@ -83,7 +87,7 @@ fn untranslated(records: &[AtifRecord], kind: &str) -> Vec<Value> {
 fn event_ids(records: &[AtifRecord]) -> Vec<String> {
     let ids = records.iter().filter_map(|record| match record {
         AtifRecord::Event { event, .. } => Some(event.event_id.clone()),
-        AtifRecord::Meta { .. } | AtifRecord::Extension { .. } => None,
+        AtifRecord::Meta { .. } | AtifRecord::Extra { .. } => None,
     });
     ids.collect()
 }
@@ -301,6 +305,24 @@ async fn a_large_result_is_there_in_full(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn words_after_the_start_of_a_large_result_stay(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let end = "</persisted-output>";
+    let hook = "A hook says hi";
+    let mut pieces = recording("large-result");
+    for piece in &mut pieces {
+        if let ConversationPiece::Text { text, .. } = piece {
+            *text = text.replace(end, &format!("{end}{hook}"));
+        }
+    }
+    work.say_all(run, &pieces).await;
+    let whole = output_of(&work.translated(run).await, "toolu_11");
+    assert_eq!(whole.matches(hook).count(), 1);
+    assert!(!whole.contains(end));
+}
+
+#[sqlx::test]
 async fn a_stop_of_core_changes_nothing_in_the_file(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
@@ -424,18 +446,109 @@ async fn a_broken_line_hides_no_other(pool: PgPool) {
     assert!(event_ids(&records).len() > 2);
 }
 
+async fn until_kept(run: RunId, expected: &str) {
+    let start = Instant::now();
+    while !fs::read_to_string(atif_of(run)).is_ok_and(|text| text == expected) {
+        assert!(start.elapsed() < Duration::from_secs(5));
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[sqlx::test]
 async fn new_lines_are_there_without_a_reader_within_five_seconds(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    let pieces = recording("words-and-tools");
-    let said = Instant::now();
-    work.say_all(run, &pieces).await;
-    let end = "\"data\":{\"kind\":\"end\"}}}\n";
-    while !fs::read_to_string(atif_of(run)).is_ok_and(|text| text.ends_with(end)) {
-        assert!(said.elapsed() < Duration::from_secs(5));
-        sleep(Duration::from_millis(20)).await;
+    for name in names() {
+        // Core stays the same, and goes on where it was.
+        let core = conversations();
+        let pieces = recording(&name);
+        let (end, lines) = pieces.split_last().unwrap();
+        let mut position = 0;
+        for part in lines.chunks(9) {
+            position = work.say_to(core.clone(), run, position, part).await;
+        }
+        let expected =
+            fs::read_to_string(recordings().join(format!("{name}.atif-e.jsonl"))).unwrap();
+        let (before_end, _) = expected.trim_end().rsplit_once('\n').unwrap();
+        until_kept(run, &format!("{before_end}\n")).await;
+        work.say_to(core, run, position, slice::from_ref(end)).await;
+        until_kept(run, &expected).await;
+        Work::forget(run);
     }
+}
+
+#[sqlx::test]
+async fn what_waited_is_there_when_a_run_breaks_off(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let mut pieces = recording("large-result");
+    pieces.retain(|piece| match piece {
+        ConversationPiece::Text { file, .. } => is_lines(file.as_str()),
+        ConversationPiece::End => false,
+    });
+    pieces.push(text("-pod/session/tool-results/other.txt", "other"));
+    work.say_all(run, &pieces).await;
+    assert_eq!(output_of(&work.translated(run).await, "toolu_11"), "");
+    work.now = work.now.plus(Duration::from_hours(24));
+    work.run_until(|step| matches!(step, Step::End(..))).await;
+    let records = work.translated(run).await;
+    assert!(output_of(&records, "toolu_11").starts_with("<persisted-output>"));
+    let others = untranslated(&records, "bookkeeping");
+    assert!(others.iter().any(|data| data["text"] == "other"));
+}
+
+/// An agent can send parts too, because it can read the token of its run.
+#[sqlx::test]
+async fn short_lines_cannot_become_a_huge_file(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let long = format!("-pod/{}.jsonl", "x".repeat(1000));
+    let pieces = [text(&long, &"x\n".repeat(30_000)), ConversationPiece::End];
+    let limits = Limits {
+        of_run: 1_000_000,
+        free_disk: 0,
+    };
+    let core = conversations::limited(limits);
+    work.say_to(core.clone(), run, 0, &pieces).await;
+    let person = ada(&work.pool).await;
+    let app = server::people_app(work.pool.clone(), SignIn::Off(person), core);
+    let ask = Request::get(path_of(run)).body(Body::empty()).unwrap();
+    let (status, page): (_, AtifPage) = send(app, ask).await;
+    assert_eq!((status, page.is_current), (StatusCode::OK, false));
+    assert!(fs::metadata(atif_of(run)).unwrap().len() <= 3_000_000);
+}
+
+#[sqlx::test]
+async fn a_line_that_is_hard_to_read_stays_as_a_text(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let deep = format!("{{\"x\":{}{}}}", "[".repeat(120), "]".repeat(120));
+    let id = "x".repeat(300);
+    let long = json!({
+        "type": "user",
+        "uuid": id,
+        "timestamp": "2027-01-01T10:00:00Z",
+        "message": {"content": "Hi"},
+    });
+    let pieces = [text("-pod/session.jsonl", &format!("{deep}\n{long}\n"))];
+    work.say_all(run, &pieces).await;
+    let unknown = untranslated(&work.translated(run).await, "unknown");
+    assert_eq!(unknown.len(), 2);
+    assert_eq!(unknown[0]["text"], format!("{deep}\n"));
+    assert_eq!(unknown[1]["line"], long);
+}
+
+#[sqlx::test]
+async fn a_run_without_an_agent_has_no_conversation(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    sqlx::query("update run set harness = null, provider = null, model_asked = null, effort = null where id = $1")
+        .bind(Uuid::from_u128(run.get()))
+        .execute(&work.pool)
+        .await
+        .unwrap();
+    let missing = (StatusCode::NOT_FOUND, ErrorCode::ConversationNotFound);
+    assert_eq!(work.refused_for(&path_of(run)).await, missing);
 }
 
 #[sqlx::test]

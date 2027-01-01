@@ -8,6 +8,7 @@ scripts/with-geo.sh sh -c 'docker run --rm --volume "$GEO:/usr/local/bin/geo:ro"
 import base64
 import itertools
 import json
+import platform
 import shutil
 import subprocess
 from collections.abc import Iterable, Iterator
@@ -244,6 +245,7 @@ def pieces(heard: Iterable[dict[str, str]]) -> Iterator[dict[str, str]]:
             continue
         words = "".join(piece["text"] for piece in group)
         if file.endswith((".jsonl", ".jsonl.record")):
+            words = words.replace(f"Linux {platform.release()}", "Linux 6.0")
             for line in words.splitlines(keepends=True):
                 yield {"kind": "text", "file": file, "text": without_long_texts(file, line)}
         else:

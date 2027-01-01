@@ -116,12 +116,22 @@ impl Work {
         send(self.core(run, conversations), with_token(request)).await
     }
 
-    /// Returns where the next part starts.
+    /// To a core that has just started. Returns where the next part starts.
     pub(crate) async fn say(&self, run: RunId, position: u64, pieces: &[ConversationPiece]) -> u64 {
+        self.say_to(conversations(), run, position, pieces).await
+    }
+
+    pub(crate) async fn say_to(
+        &self,
+        conversations: Conversations,
+        run: RunId,
+        position: u64,
+        pieces: &[ConversationPiece],
+    ) -> u64 {
         let pieces = pieces.to_vec();
         let part = json!(ConversationPart { position, pieces });
         let request = with_token(json_post("/api/run/conversation", &part));
-        let (status, kept): (_, Kept) = send(self.core(run, conversations()), request).await;
+        let (status, kept): (_, Kept) = send(self.core(run, conversations), request).await;
         assert_eq!(status, StatusCode::OK);
         kept.next
     }
@@ -251,6 +261,11 @@ async fn a_part_that_differs_from_what_core_has_is_refused(pool: PgPool) {
     for late in [
         part(0, text(MAIN, "the prompt\n")),
         part(1, text(MAIN, "the prompt\n")),
+        part(end, text(&format!("{}.jsonl", "x".repeat(2000)), "x\n")),
+        ConversationPart {
+            position: end,
+            pieces: vec![ConversationPiece::End, text(MAIN, "more\n")],
+        },
         part(
             end,
             text(MAIN, &"x".repeat(ConversationPiece::MAX_TEXT_BYTES + 1)),

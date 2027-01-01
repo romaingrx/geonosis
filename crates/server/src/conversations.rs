@@ -3,6 +3,7 @@
 mod atif;
 mod claude_code;
 mod harness;
+mod records;
 
 use std::{
     fs::{self, File, OpenOptions},
@@ -19,13 +20,15 @@ use uuid::Uuid;
 
 use self::atif::Translations;
 pub(crate) use self::{
-    atif::{Cursor, Records},
+    atif::{Cursor, Records, Writer},
     harness::Harness,
 };
 use crate::{keys::Key as _, pages::Slice};
 
 /// What [`ConversationPiece::End`] is in a file. In a text, its quotes look different.
 const END: &[u8] = b"{\"kind\":\"end\"}\n";
+
+const MOST_PATH_BYTES: usize = 1024;
 
 /// A page that has more ends early.
 const PAGE_BYTES: u64 = 1 << 20;
@@ -64,6 +67,8 @@ pub(crate) enum AppendError {
     Ended,
     #[error("a text has at most {} bytes", ConversationPiece::MAX_TEXT_BYTES)]
     LongText,
+    #[error("the path of a file has at most {MOST_PATH_BYTES} bytes")]
+    LongPath,
     #[error("core keeps at most {0} bytes of the conversation of a run")]
     LongRun(u64),
     #[error("only {free} bytes of the disk are free, and core leaves {limit}")]
@@ -121,11 +126,18 @@ impl Conversations {
     ) -> Result<u64, AppendError> {
         let (path, folder, limits) = (self.path(run), self.folder.clone(), self.limits);
         let mut lines = Vec::new();
-        for piece in pieces {
-            if let ConversationPiece::Text { text, .. } = piece
-                && text.len() > ConversationPiece::MAX_TEXT_BYTES
-            {
-                return Err(AppendError::LongText);
+        for (number, piece) in (1..).zip(pieces) {
+            match piece {
+                ConversationPiece::Text { text, .. }
+                    if text.len() > ConversationPiece::MAX_TEXT_BYTES =>
+                {
+                    return Err(AppendError::LongText);
+                }
+                ConversationPiece::Text { file, .. } if file.as_str().len() > MOST_PATH_BYTES => {
+                    return Err(AppendError::LongPath);
+                }
+                ConversationPiece::End if number != pieces.len() => return Err(AppendError::Ended),
+                ConversationPiece::Text { .. } | ConversationPiece::End => {}
             }
             serde_json::to_writer(&mut lines, piece).map_err(io::Error::from)?;
             lines.push(b'\n');

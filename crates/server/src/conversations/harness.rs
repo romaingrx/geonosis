@@ -1,7 +1,13 @@
 //! The harnesses whose conversations core can translate.
 
 use api::{atif::AtifRecord, runs::KeptPiece};
-use serde::Deserialize;
+use serde::{
+    Deserialize,
+    de::{
+        IntoDeserializer as _,
+        value::{self, StrDeserializer},
+    },
+};
 
 use super::claude_code::ClaudeCode;
 
@@ -18,8 +24,6 @@ pub(super) enum Translator {
 }
 
 impl Harness {
-    const ALL: [Self; 1] = [Self::ClaudeCode];
-
     pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::ClaudeCode => "claude-code",
@@ -27,7 +31,8 @@ impl Harness {
     }
 
     pub(crate) fn find(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|harness| harness.name() == name)
+        let name: StrDeserializer<'_, value::Error> = name.into_deserializer();
+        Self::deserialize(name).ok()
     }
 
     /// Rises with each change of what its translator gives, so that core translates again.
@@ -50,6 +55,13 @@ impl Translator {
     pub(super) fn take(&mut self, piece: KeptPiece) -> Vec<AtifRecord> {
         match self {
             Self::ClaudeCode(translator) => translator.take(piece),
+        }
+    }
+
+    /// The records for what waited for more, when nothing more comes.
+    pub(super) fn finish(&mut self) -> Vec<AtifRecord> {
+        match self {
+            Self::ClaudeCode(translator) => translator.finish(),
         }
     }
 }

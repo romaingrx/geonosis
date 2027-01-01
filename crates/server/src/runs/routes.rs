@@ -164,6 +164,7 @@ fn refusal(run: RunId, error: &AppendError) -> Failure {
         AppendError::Gap { .. }
         | AppendError::Other(_)
         | AppendError::Ended
+        | AppendError::LongPath
         | AppendError::LongText => ErrorCode::InvalidRequest,
         AppendError::LongRun(_) | AppendError::FullDisk { .. } => {
             eprintln!("run {}: {error}", run.uuid());

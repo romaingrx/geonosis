@@ -24,7 +24,8 @@ pub enum AtifRecord {
         event: Box<AtifEvent>,
     },
     /// What has no place in an event.
-    Extension {
+    #[serde(rename = "extension")]
+    Extra {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         trajectory_id: Option<String>,
         extension: AtifExtension,

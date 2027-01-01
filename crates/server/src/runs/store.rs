@@ -166,9 +166,18 @@ pub(super) async fn words(
         .collect())
 }
 
-pub(super) async fn harness(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<String>> {
-    let name = sqlx::query_scalar!("select harness from run where id = $1", run.uuid());
-    Ok(name.fetch_optional(db).await?.flatten())
+/// The one of its agent, and whether the run is over. None without an agent.
+pub(super) async fn harness(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<(String, bool)>> {
+    let found = sqlx::query!(
+        r#"select harness as "harness!", ended_at is not null as "is_over!"
+        from run where id = $1 and harness is not null"#,
+        run.uuid()
+    );
+    let found = found.fetch_optional(db).await?;
+    Ok(found.map(|row| (row.harness, row.is_over)))
 }
 
 /// What a run of the hidden checks found in the code of the change.

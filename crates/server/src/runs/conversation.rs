@@ -14,7 +14,7 @@ use thiserror::Error;
 pub(crate) use self::routes::{PeopleContract, people_routes};
 use super::{Runs, store};
 use crate::{
-    conversations::{self, Conversations, Cursor, Extent, Harness, Pieces, Records},
+    conversations::{self, Conversations, Cursor, Extent, Harness, Pieces, Records, Writer},
     issues,
     keys::Key as _,
     pages::Slice,
@@ -62,8 +62,8 @@ impl Runs {
         slice: &Slice<Cursor>,
     ) -> Result<Records, ConversationError> {
         self.may_read(run).await?;
-        let harness = self.harness(run).await?;
-        Ok(conversations.read_atif(run, harness, slice).await?)
+        let writer = self.writer(run).await?;
+        Ok(conversations.read_atif(run, writer, slice).await?)
     }
 
     /// The raw lines are saved already, so a failure loses nothing.
@@ -72,15 +72,17 @@ impl Runs {
         run: RunId,
         conversations: &Conversations,
     ) -> Result<(), TranslationError> {
-        let harness = self.harness(run).await?;
-        Ok(conversations.translate(run, harness).await?)
+        let writer = self.writer(run).await?;
+        Ok(conversations.translate(run, writer).await?)
     }
 
-    async fn harness(&self, run: RunId) -> Result<Harness, ConversationError> {
+    async fn writer(&self, run: RunId) -> Result<Writer, ConversationError> {
         let mut db = self.0.snapshot().await?;
-        let name = store::harness(&mut *db, run).await?;
-        name.and_then(|name| Harness::find(&name))
-            .ok_or(ConversationError::UnknownHarness)
+        let (name, is_over) = store::harness(&mut *db, run)
+            .await?
+            .ok_or(conversations::ReadError::Missing)?;
+        let harness = Harness::find(&name).ok_or(ConversationError::UnknownHarness)?;
+        Ok(Writer { harness, is_over })
     }
 
     async fn may_read(&self, run: RunId) -> Result<(), ConversationError> {

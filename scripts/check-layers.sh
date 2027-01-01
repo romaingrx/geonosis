@@ -69,7 +69,7 @@ for file in "${routes[@]}"; do
   [[ $file == ./gateway/routes.rs ]] || asking+=("$file")
 done
 refuse '\bstore\b' 'A route asks a service, never a store.' "${asking[@]}"
-refuse '\bExtension[<(]' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" app.rs serving.rs state.rs
+refuse '\bExtension\b' 'A missing extension fails only at runtime. Use Depends, or a typed state.' "${routes[@]}" "${plain[@]}" app.rs serving.rs state.rs
 
 ((failed == 0)) || exit 1
 echo 'layers ok'

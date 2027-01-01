@@ -64,10 +64,15 @@ pub(super) struct SystemLine {
     pub(super) compaction: AtifCompaction,
 }
 
+/// Several records repeat one, so a long one is no id.
+#[derive(Deserialize)]
+#[serde(try_from = "String")]
+struct Id(String);
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Written<M> {
-    uuid: String,
+    uuid: Id,
     #[serde(flatten)]
     origin: Origin,
     #[serde(default)]
@@ -89,7 +94,7 @@ struct Answer {
 
 #[derive(Deserialize)]
 struct Message {
-    id: String,
+    id: Id,
     model: String,
     content: Vec<Value>,
     stop_reason: Option<String>,
@@ -155,12 +160,12 @@ enum Block {
         data: String,
     },
     ToolUse {
-        id: String,
+        id: Id,
         name: String,
         input: Object,
     },
     ToolResult {
-        tool_use_id: String,
+        tool_use_id: Id,
         #[serde(default)]
         is_error: bool,
         #[serde(default)]
@@ -178,6 +183,18 @@ enum Block {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Media {
     Base64 { media_type: String, data: String },
+}
+
+impl TryFrom<String> for Id {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text.len() > 256 {
+            Err("this is too long for an id")
+        } else {
+            Ok(Self(text))
+        }
+    }
 }
 
 impl Line {
@@ -222,12 +239,12 @@ impl Line {
 }
 
 fn read<T: for<'de> Deserialize<'de>>(raw: &Object) -> Option<Written<T>> {
-    serde_json::from_value(Value::Object(raw.clone())).ok()
+    Written::deserialize(raw).ok()
 }
 
 fn assistant(raw: &Object) -> Option<AssistantLine> {
     let Written {
-        uuid,
+        uuid: Id(uuid),
         origin,
         is_api_error_message,
         rest: Answer { message },
@@ -236,7 +253,11 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
     let (mut content, mut actions) = (Vec::new(), Vec::new());
     for block in message.content {
         match Block::deserialize(&block) {
-            Ok(Block::ToolUse { id, name, input }) => {
+            Ok(Block::ToolUse {
+                id: Id(id),
+                name,
+                input,
+            }) => {
                 content.push(AtifContent::ActionId(id.clone()));
                 actions.push(AtifAction {
                     action_id: id,
@@ -247,7 +268,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
                     ..AtifAction::default()
                 });
             }
-            block_read => content.push(words(block_read.ok(), block)?),
+            block_read => content.push(content_of(block_read.ok(), block)?),
         }
     }
     // The harness writes an answer of its own when the provider gave none.
@@ -255,7 +276,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
     Some(AssistantLine {
         uuid,
         origin,
-        response_id: message.id,
+        response_id: message.id.0,
         model: is_real.then_some(AtifModel {
             name: message.model,
         }),
@@ -272,7 +293,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
 
 fn user(raw: &Object) -> Option<UserLine> {
     let Written {
-        uuid,
+        uuid: Id(uuid),
         origin,
         is_meta,
         is_compact_summary,
@@ -291,11 +312,11 @@ fn user(raw: &Object) -> Option<UserLine> {
                         is_error,
                         content,
                     }) => results.push(ToolResult {
-                        action_id: tool_use_id,
+                        action_id: tool_use_id.0,
                         errored: is_error,
                         output: output(content)?,
                     }),
-                    block_read => said.push(words(block_read.ok(), block)?),
+                    block_read => said.push(content_of(block_read.ok(), block)?),
                 }
             }
         }
@@ -312,8 +333,8 @@ fn user(raw: &Object) -> Option<UserLine> {
     };
     let child = tool_use_result
         .as_ref()
-        .and_then(|result| result.get("agentId")?.as_str())
-        .map(str::to_owned);
+        .and_then(|result| Id::deserialize(result.get("agentId")?).ok())
+        .map(|Id(child)| child);
     Some(UserLine {
         uuid,
         origin,
@@ -325,7 +346,7 @@ fn user(raw: &Object) -> Option<UserLine> {
 
 fn system(raw: &Object) -> Option<SystemLine> {
     let Written {
-        uuid,
+        uuid: Id(uuid),
         origin,
         rest: System::CompactBoundary { compact_metadata },
         ..
@@ -351,14 +372,14 @@ fn output(content: Content) -> Option<Vec<AtifContent>> {
         Content::Text(text) => Some(vec![AtifContent::Text(text)]),
         Content::Blocks(blocks) => blocks
             .into_iter()
-            .map(|block| words(Block::deserialize(&block).ok(), block))
+            .map(|block| content_of(Block::deserialize(&block).ok(), block))
             .collect(),
         Content::Nothing => Some(Vec::new()),
     }
 }
 
 /// None when the block is not even an object.
-fn words(block: Option<Block>, raw: Value) -> Option<AtifContent> {
+fn content_of(block: Option<Block>, raw: Value) -> Option<AtifContent> {
     let content = match block {
         Some(Block::Text { text }) => AtifContent::Text(text),
         Some(Block::Thinking {
@@ -442,10 +463,24 @@ const fn metrics(usage: Usage) -> AtifMetrics {
     }
 }
 
+const PREVIEW_END: &str = "</persisted-output>";
+
 /// The file with the whole result, when the agent saw only its start.
 pub(super) fn large_result(session: &str, text: &str) -> Option<String> {
     let about = text.strip_prefix("<persisted-output>\n")?;
     let (_, rest) = about.split_once("saved to: ")?;
     let (_, file) = rest.lines().next()?.rsplit_once("/tool-results/")?;
     Some(format!("{session}/tool-results/{file}"))
+}
+
+/// The start of a large result, and what the harness says after it.
+pub(super) fn preview(content: AtifContent) -> (AtifContent, Option<AtifContent>) {
+    if let AtifContent::Text(text) = &content
+        && let Some((start, after)) = text.rsplit_once(PREVIEW_END)
+        && !after.trim().is_empty()
+    {
+        let start = AtifContent::Text(format!("{start}{PREVIEW_END}"));
+        return (start, Some(AtifContent::Text(after.to_owned())));
+    }
+    (content, None)
 }

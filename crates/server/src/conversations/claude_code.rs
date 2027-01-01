@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, mem};
 use api::{
     atif::{
         AtifAction, AtifAgent, AtifChange, AtifCompaction, AtifContent, AtifEnvironment, AtifEvent,
-        AtifExtension, AtifRecord, AtifSource, AtifStep, AtifTrajectory, Object,
+        AtifRecord, AtifSource, AtifStep, AtifTrajectory, Object,
     },
     checks::FilePath,
     runs::KeptPiece,
@@ -17,8 +17,15 @@ use api::{
 use serde_json::{Value, json};
 
 use self::lines::{AssistantLine, Line, Origin, SystemLine, ToolResult, UserLine, Words};
+use super::records::{self, Kind, extra};
 
 const NAMESPACE: &str = "com.anthropic.claude-code";
+
+/// Core parses no more at once. A longer line becomes several unknown ones.
+const MOST_LINE_BYTES: usize = 1 << 24;
+
+/// A reader of JSON refuses 128, and a record adds some around the line.
+const MOST_LEVELS: usize = 100;
 
 #[derive(Default)]
 pub(super) struct ClaudeCode {
@@ -57,16 +64,6 @@ struct About {
     timestamp: Timestamp,
 }
 
-/// Why a record is no event.
-#[derive(Clone, Copy)]
-enum Kind {
-    /// The harness wrote it for itself.
-    Bookkeeping,
-    Unknown,
-    /// Core cannot read it any more.
-    Broken,
-}
-
 impl ClaudeCode {
     pub(super) fn take(&mut self, piece: KeptPiece) -> Vec<AtifRecord> {
         let mut records = Vec::new();
@@ -75,9 +72,9 @@ impl ClaudeCode {
             KeptPiece::Broken => {
                 // It can hold the end of a line, so the next one starts on its own.
                 self.end_lines(&mut records);
-                records.push(extension(None, Kind::Broken, Object::new()));
+                records.push(records::broken());
             }
-            KeptPiece::End => self.end(&mut records),
+            KeptPiece::End => {}
         }
         records
     }
@@ -107,7 +104,7 @@ impl ClaudeCode {
                 return;
             };
             agent.line.push_str(part);
-            if part.ends_with('\n') {
+            if part.ends_with('\n') || agent.line.len() > MOST_LINE_BYTES {
                 let line = mem::take(&mut agent.line);
                 self.line(file, &line, records);
             }
@@ -124,8 +121,9 @@ impl ClaudeCode {
         }
     }
 
-    fn end(&mut self, records: &mut Vec<AtifRecord>) {
-        self.end_lines(records);
+    pub(super) fn finish(&mut self) -> Vec<AtifRecord> {
+        let mut records = Vec::new();
+        self.end_lines(&mut records);
         for (file, result) in mem::take(&mut self.large_results) {
             match result {
                 LargeResult::Waiting(texts) => {
@@ -139,6 +137,7 @@ impl ClaudeCode {
                 LargeResult::Named { .. } => {}
             }
         }
+        records
     }
 
     fn line(&mut self, file: &str, text: &str, records: &mut Vec<AtifRecord>) {
@@ -148,7 +147,9 @@ impl ClaudeCode {
         if text.trim().is_empty() {
             return;
         }
-        let Ok(raw) = serde_json::from_str::<Object>(text) else {
+        let raw = serde_json::from_str::<Object>(text).ok();
+        let Some(raw) = raw.filter(|raw| raw.values().all(|value| levels(value) < MOST_LEVELS))
+        else {
             let data = Object::from_iter([("text".to_owned(), json!(text))]);
             records.push(extension(Some(agent.id.clone()), Kind::Unknown, data));
             return;
@@ -163,8 +164,8 @@ impl ClaudeCode {
             Line::System(line) => records.push(shortened(&id, line)),
             Line::User(line) => {
                 let session = agent.session.clone();
-                let is_early = self.user(&id, &session, line, records);
-                if is_early {
+                let is_waiting = self.user(&id, &session, line, records);
+                if is_waiting {
                     records.push(untranslated(id, Kind::Bookkeeping, raw));
                 }
             }
@@ -188,7 +189,7 @@ impl ClaudeCode {
             words,
             child,
         } = line;
-        let mut is_early = false;
+        let mut is_waiting = false;
         let mut ids = event_ids(&uuid, results.len(), words.is_some());
         let mut next_id = || ids.next().unwrap_or_else(|| uuid.clone());
         for result in results {
@@ -201,16 +202,16 @@ impl ClaudeCode {
                 event_id: next_id(),
                 timestamp,
             };
-            is_early |= self.result(session, about, result, records);
+            is_waiting |= self.result(session, about, result, records);
         }
         if let Some(words) = words {
             let change = AtifChange::Step(said(words));
             records.push(event(trajectory_id, next_id(), timestamp, change));
         }
-        is_early
+        is_waiting
     }
 
-    /// Returns whether its file did not come yet.
+    /// Returns whether it waits for its file.
     fn result(
         &mut self,
         session: &str,
@@ -227,7 +228,11 @@ impl ClaudeCode {
             let earlier = self.large_results.get(file);
             !matches!(earlier, Some(LargeResult::Named { .. }))
         });
-        let large = new.and_then(|file| Some((file, output.pop()?)));
+        let large = new.and_then(|file| {
+            let (preview, after) = lines::preview(output.pop()?);
+            output.extend(after);
+            Some((file, preview))
+        });
         let action = AtifAction {
             action_id: about.action_id.clone(),
             errored: Some(result.errored),
@@ -436,6 +441,15 @@ fn untranslated(trajectory_id: String, kind: Kind, line: Object) -> AtifRecord {
     extension(Some(trajectory_id), kind, data)
 }
 
+fn levels(value: &Value) -> usize {
+    let inside = match value {
+        Value::Array(items) => items.iter().map(levels).max(),
+        Value::Object(fields) => fields.values().map(levels).max(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => return 0,
+    };
+    inside.unwrap_or_default().saturating_add(1)
+}
+
 /// A file, or a large result, that no line of an agent names.
 fn unnamed(file: &str, text: String) -> AtifRecord {
     let data = [("file", json!(file)), ("text", Value::String(text))];
@@ -443,18 +457,6 @@ fn unnamed(file: &str, text: String) -> AtifRecord {
     extension(None, Kind::Bookkeeping, Object::from_iter(data))
 }
 
-fn extension(trajectory_id: Option<String>, kind: Kind, mut data: Object) -> AtifRecord {
-    let kind = match kind {
-        Kind::Bookkeeping => "bookkeeping",
-        Kind::Unknown => "unknown",
-        Kind::Broken => "broken",
-    };
-    data.insert("kind".to_owned(), json!(kind));
-    AtifRecord::Extension {
-        trajectory_id,
-        extension: AtifExtension {
-            namespace: NAMESPACE.to_owned(),
-            data,
-        },
-    }
+fn extension(trajectory_id: Option<String>, kind: Kind, data: Object) -> AtifRecord {
+    extra(NAMESPACE, trajectory_id, kind, data)
 }
