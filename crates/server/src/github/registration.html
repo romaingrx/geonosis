@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>Create {name}</title>
+    <style>
+      :root {{ color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }}
+      body {{ max-width: 32rem; margin: 20vh auto 0; padding: 0 1.5rem; }}
+      h1 {{ font-size: 1.25rem; }}
+      button {{ font: inherit; padding: 0.5rem 1rem; cursor: pointer; }}
+    </style>
+  </head>
+  <body>
+    <h1>Create the GitHub App {name}</h1>
+    <p>GitHub shows you its name and asks you to confirm. Then you choose the repos that it may use.</p>
+    <form action="{action}" method="post">
+      <input type="hidden" name="manifest" value='{manifest}'>
+      <button autofocus>Continue on GitHub</button>
+    </form>
+  </body>
+</html>

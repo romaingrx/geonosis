@@ -1,22 +1,56 @@
 //! People and apps on GitHub.
 
+use std::collections::BTreeMap;
+
 use octocrab::Octocrab;
 use serde::Deserialize;
 
 use super::{
-    GitHub,
+    GitHub, WEB,
     api::{GitHubError, Refusal, Repository, Signature},
+    rights::missing,
 };
 use crate::people::{Account, Login, System};
 
-/// The login with which the app makes commits.
-pub(super) async fn bot(app: &Octocrab) -> Result<String, GitHubError> {
-    #[derive(Deserialize)]
-    struct AppAnswer {
-        slug: String,
+#[derive(Deserialize)]
+pub(super) struct App {
+    slug: String,
+    owner: Owner,
+    permissions: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+enum Owner {
+    Organization {
+        login: String,
+    },
+    #[serde(other)]
+    Person,
+}
+
+impl App {
+    /// The app as which this client signs in.
+    pub(super) async fn of(client: &Octocrab) -> Result<Self, GitHubError> {
+        Ok(client.get("/app", None::<&()>).await?)
     }
-    let AppAnswer { slug } = app.get("/app", None::<&()>).await?;
-    Ok(format!("{slug}[bot]"))
+
+    pub(super) fn check_rights(&self) -> Result<(), GitHubError> {
+        let Some(right) = missing(&self.permissions) else {
+            return Ok(());
+        };
+        let of_owner = match &self.owner {
+            Owner::Organization { login } => format!("/organizations/{login}"),
+            Owner::Person => String::new(),
+        };
+        let page = format!("{WEB}{of_owner}/settings/apps/{}/permissions", self.slug);
+        Err(GitHubError::AppLacks { right, page })
+    }
+
+    /// The login with which it makes commits.
+    pub(super) fn bot(&self) -> String {
+        format!("{}[bot]", self.slug)
+    }
 }
 
 impl GitHub {

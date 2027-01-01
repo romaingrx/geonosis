@@ -3,6 +3,7 @@
     reason = "clippy.toml allows it in a test, but not in a function that tests share"
 )]
 
+mod app;
 mod assignment;
 mod authorization;
 mod built_from;

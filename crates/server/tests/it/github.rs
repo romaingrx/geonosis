@@ -449,17 +449,6 @@ async fn a_landing_waits_while_its_required_checks_can_still_pass() {
 }
 
 #[tokio::test]
-async fn core_does_not_connect_without_the_right_to_read_checks() {
-    let host = GitHost::new(&[&repo()], &KEY).await;
-    host.set(Trouble::NoChecksRight);
-    let github = GitHub::connect(&host.address, 42, &KEY, [repo()].into()).await;
-    assert_eq!(
-        github.unwrap_err().to_string(),
-        "the app cannot reach ada/poggle: the app needs the right `Checks: read`"
-    );
-}
-
-#[tokio::test]
 async fn two_servers_land_a_run_once() {
     let work = GitHubTrial::new().await;
     let landing = work.ready_to_land();

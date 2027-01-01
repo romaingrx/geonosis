@@ -55,6 +55,7 @@ struct Site {
     root: PathBuf,
     address: String,
     key: DecodingKey,
+    private_key: String,
     calls: usize,
     trouble: Trouble,
     pulls: Vec<Value>,
@@ -77,8 +78,10 @@ pub(crate) enum Trouble {
     Blocked,
     /// The same, and these are the check suites of each commit, with their newest check runs.
     Checks(Value),
-    /// The app may not read checks.
-    NoChecksRight,
+    /// The app does not have this right.
+    AppLacks(String),
+    /// Nobody accepted this right.
+    NotAccepted(String),
     /// The app lost its access to every repo.
     Hidden,
     RateLimit,
@@ -132,6 +135,7 @@ impl GitHost {
             root,
             address: address.clone(),
             key: DecodingKey::from_rsa_pem(&public).unwrap(),
+            private_key: key.to_owned(),
             calls: 0,
             trouble: Trouble::None,
             pulls: Vec::new(),
@@ -141,6 +145,7 @@ impl GitHost {
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
             .route("/app/installations/7/access_tokens", post(access_token))
+            .route("/app-manifests/{code}/conversions", post(conversion))
             .route("/app", get(the_app))
             .route("/users/{login}", get(user_with_login))
             .route("/user/{id}", get(user_with_id))
@@ -409,7 +414,8 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
         | Trouble::Overtaken(_)
         | Trouble::Blocked
         | Trouble::Checks(_)
-        | Trouble::NoChecksRight
+        | Trouble::AppLacks(_)
+        | Trouble::NotAccepted(_)
         | Trouble::Git(_)
         | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
@@ -449,12 +455,39 @@ async fn installation(
 ) -> Answer {
     check_app(&shared, &headers)?;
     folder(&shared, &owner, &name)?;
-    let permissions = if matches!(lock(&shared).trouble, Trouble::NoChecksRight) {
-        json!({"contents": "write"})
+    let permissions = if let Trouble::NotAccepted(right) = &lock(&shared).trouble {
+        rights_without(right)
     } else {
-        json!({"contents": "write", "checks": "read"})
+        rights_without("")
     };
-    Ok(Json(json!({"id": 7, "permissions": permissions})))
+    let page = "https://github.com/settings/installations/7";
+    Ok(Json(
+        json!({"id": 7, "html_url": page, "permissions": permissions}),
+    ))
+}
+
+fn rights_without(missing: &str) -> Value {
+    let mut rights = json!({"checks": "read", "contents": "write", "pull_requests": "write"});
+    rights.as_object_mut().unwrap().remove(missing);
+    rights
+}
+
+/// What GitHub gives for the code of a new app.
+pub(crate) const CODE: &str = "code-of-the-app";
+
+async fn conversion(State(shared): State<Shared>, UrlPath(code): UrlPath<String>) -> Answer {
+    if code != CODE {
+        return Err(missing());
+    }
+    let pem = lock(&shared).private_key.clone();
+    Ok(Json(json!({
+        "id": 4242,
+        // The person changed the name on GitHub.
+        "slug": "another-name",
+        "pem": pem,
+        "client_secret": "secret-of-the-client",
+        "webhook_secret": null,
+    })))
 }
 
 async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
@@ -468,7 +501,15 @@ async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answe
 
 async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
     check_app(&shared, &headers)?;
-    Ok(Json(json!({"slug": "geonosis"})))
+    let permissions = if let Trouble::AppLacks(right) = &lock(&shared).trouble {
+        rights_without(right)
+    } else {
+        rights_without("")
+    };
+    let owner = json!({"login": "ada", "type": "User"});
+    Ok(Json(
+        json!({"slug": "geonosis", "owner": owner, "permissions": permissions}),
+    ))
 }
 
 fn users() -> [Value; 2] {
@@ -795,7 +836,8 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
-        | Trouble::NoChecksRight
+        | Trouble::AppLacks(_)
+        | Trouble::NotAccepted(_)
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent
