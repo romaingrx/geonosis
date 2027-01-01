@@ -155,7 +155,7 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
 
 
 def test_asks_a_person_and_goes_on(pod: Pod, provider: Provider, core: Core) -> None:
-    question = {"question": "Which operators?", "suggestions": ["Only sums"]}
+    question: dict[str, object] = {"question": "Which operators?", "suggestions": ["Only sums"]}
     provider.asks = [("mcp__geonosis__ask", question), EMPTY_COMMIT, ANSWER]
     assert "toolu_2 mcp__geonosis__ask started\ntoolu_2 completed\n" in end(pod.start())
     assert core.asked == [question]
