@@ -6,10 +6,11 @@ import { createMarked, plainTokenText } from "./marked";
 const { defaults } = createMarked().use({
 	tokenizer: {
 		link: () => undefined,
-		// A code block would join its language and its lines into one command.
+		// A code block would join its language and its lines into one command, so
+		// code on several lines shows its exact characters.
 		codespan(src) {
 			const token = Tokenizer.prototype.codespan.call(this, src);
-			return token?.raw.includes("\n") ? undefined : token;
+			return token?.raw.includes("\n") ? { ...token, text: token.raw } : token;
 		},
 	},
 });
