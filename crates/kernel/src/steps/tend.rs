@@ -64,13 +64,13 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
                 [Gap::UnknownMain(_) | Gap::Busy(_)] => None,
                 _ => end(Outcome::Stopped),
             },
-            Job::Combine { intent, base } => match issue.combination(*intent) {
-                Some(combination) => launch(Launch::Combine {
+            Job::Combine { intent, base } => match issue.edits(*intent) {
+                edits if edits.is_empty() => end(Outcome::Broken(Cause::Unusable)),
+                edits => launch(Launch::Combine {
                     run: run.id,
-                    combination,
+                    edits,
                     base: base.clone(),
                 }),
-                None => end(Outcome::Broken(Cause::Unusable)),
             },
             Job::Plan
             | Job::WriteChecks { .. }

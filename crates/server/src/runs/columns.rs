@@ -7,7 +7,7 @@ use kernel::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits, Repo},
+    repos::{Change, Commits, Part, Repo},
     runs::{Cause, Intent, Job, Landing, Outcome, Output, Place, Purpose, Run, Status},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -113,17 +113,17 @@ struct Based {
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Reviewed {
     base: Hashes,
-    head: Hashes,
+    #[serde(flatten)]
+    made: Made,
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Checked {
     base: Hashes,
-    head: Hashes,
+    #[serde(flatten)]
+    made: Made,
     checks: String,
 }
 
@@ -133,10 +133,24 @@ struct Written {
     commit: String,
 }
 
+/// The parts of a change.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Made {
+    /// The only shape that the version before this one reads, so a single part keeps it.
+    Single {
+        head: Hashes,
+    },
+    Several {
+        parts: Vec<SavedPart>,
+    },
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Built {
-    head: Hashes,
+struct SavedPart {
+    repo: String,
+    commit: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -159,12 +173,12 @@ impl<'a> JobColumns<'a> {
             Job::Build { base } | Job::Combine { base, .. } => json(Based { base: hashes(base) }),
             Job::Check { change, checks } => json(Checked {
                 base: hashes(&change.base),
-                head: hashes(&change.head),
+                made: made(&change.parts),
                 checks: checks.as_str().to_owned(),
             }),
             Job::Review { change } => json(Reviewed {
                 base: hashes(&change.base),
-                head: hashes(&change.head),
+                made: made(&change.parts),
             }),
         }?;
         let (purpose, proof) = match job {
@@ -225,9 +239,7 @@ impl<'a> EndColumns<'a> {
                     commit: commit.as_str().to_owned(),
                 })?);
             }
-            Outcome::Passed(Output::Built(head)) => {
-                end.output = Some(json(Built { head: hashes(head) })?);
-            }
+            Outcome::Passed(Output::Built(parts)) => end.output = Some(json(made(parts))?),
             Outcome::Passed(Output::Map(map)) => {
                 end.output = Some(json(Found {
                     map: map.as_ref().map(text),
@@ -297,14 +309,14 @@ impl Row {
             JobColumn::Check => {
                 let checked: Checked = read(&self.input)?;
                 Job::Check {
-                    change: change(&checked.base, &checked.head)?,
+                    change: change(&checked.base, &checked.made)?,
                     checks: CommitHash::parse(&checked.checks)?,
                 }
             }
             JobColumn::Review => {
                 let reviewed: Reviewed = read(&self.input)?;
                 Job::Review {
-                    change: change(&reviewed.base, &reviewed.head)?,
+                    change: change(&reviewed.base, &reviewed.made)?,
                 }
             }
             JobColumn::Combine => Job::Combine {
@@ -361,7 +373,7 @@ fn outcome(
                 &read::<Written>(&present(output)?)?.commit,
             )?),
             JobColumn::Build | JobColumn::Combine => {
-                Output::Built(commits(&read::<Built>(&present(output)?)?.head)?)
+                Output::Built(parts(&read(&present(output)?)?)?)
             }
             JobColumn::Check => {
                 Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
@@ -402,9 +414,44 @@ fn commits(hashes: &Hashes) -> Read<Commits> {
         .collect()
 }
 
-fn change(base: &Hashes, head: &Hashes) -> Read<Change> {
+fn made(parts: &[Part]) -> Made {
+    let saved = |Part { repo, commit }: &Part| SavedPart {
+        repo: repo.as_str().to_owned(),
+        commit: commit.as_str().to_owned(),
+    };
+    if let [Part { repo, commit }] = parts {
+        Made::Single {
+            head: hashes(&Commits::from([(repo.clone(), commit.clone())])),
+        }
+    } else {
+        Made::Several {
+            parts: parts.iter().map(saved).collect(),
+        }
+    }
+}
+
+fn parts(made: &Made) -> Read<Vec<Part>> {
+    let part = |repo, commit| {
+        Ok(Part {
+            repo: Repo::parse(repo)?,
+            commit: CommitHash::parse(commit)?,
+        })
+    };
+    match made {
+        Made::Single { head } => head
+            .iter()
+            .map(|(repo, commit)| part(repo, commit))
+            .collect(),
+        Made::Several { parts } => parts
+            .iter()
+            .map(|SavedPart { repo, commit }| part(repo, commit))
+            .collect(),
+    }
+}
+
+fn change(base: &Hashes, made: &Made) -> Read<Change> {
     Ok(Change {
         base: commits(base)?,
-        head: commits(head)?,
+        parts: parts(made)?,
     })
 }

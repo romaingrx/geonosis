@@ -29,10 +29,8 @@ pub(super) async fn carry_on(
     now: Moment,
 ) -> Result<Option<Progress>, GitHubError> {
     let main = repository.main_commit().await?;
-    let is_sent = matches!(
-        Mark::find(repository, run.id).await?,
-        Some((Mark::Landing, _))
-    );
+    let marks = Mark::all(repository, run.id).await?;
+    let is_sent = marks.iter().any(|(mark, _)| *mark == Mark::Landing);
     if main == landing.base && main != landing.head {
         if !is_sent {
             return Ok(None);

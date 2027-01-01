@@ -106,11 +106,12 @@ def pod(tmp_path: Path, core: Core, provider: Provider, run: str) -> Pod:
     return Pod(folder, remote, core_token, gateway_token)
 
 
-def bash(command: str) -> tuple[str, dict[str, str]]:
+def bash(command: str) -> tuple[str, dict[str, object]]:
     return "Bash", {"command": command}
 
 
 EMPTY_COMMIT = bash("git commit --quiet --allow-empty --message empty")
+ANSWER: tuple[str, dict[str, object]] = ("StructuredOutput", {"summary": "secret-answer", "parts": []})
 
 
 def end(geo: subprocess.Popen[bytes]) -> str:
@@ -127,13 +128,21 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
     provider.asks = [
         bash("env > environment && git add . && git commit --quiet --message 'Fold constants'"),
         ("Read", {"file_path": "secret-file"}),
+        ANSWER,
     ]
-    assert end(pod.start()) == "toolu_1 Bash started\ntoolu_1 completed\ntoolu_0 Read started\ntoolu_0 failed\n"
+    assert end(pod.start()).splitlines() == [
+        "toolu_2 Bash started",
+        "toolu_2 completed",
+        "toolu_1 Read started",
+        "toolu_1 failed",
+        "toolu_0 StructuredOutput started",
+        "toolu_0 completed",
+    ]
     commit = git(pod.remote, "rev-parse", f"refs/heads/runs/{RUN}")
     [handed_in] = core.handed_in
     assert handed_in["cost_micro_usd"] > 0
     assert handed_in == {
-        "result": {"kind": "built", "code": [{"repo": REPO, "commit": commit}]},
+        "result": {"kind": "built", "code": [{"repo": REPO, "commit": commit, "title": None}]},
         "summary": "secret-answer",
         "model_answered": "claude-answered",
         "cost_micro_usd": handed_in["cost_micro_usd"],
@@ -146,7 +155,7 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
 
 
 def test_goes_on_with_a_new_token(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.asks = [EMPTY_COMMIT]
+    provider.asks = [EMPTY_COMMIT, ANSWER]
     call = core.calls.pop(pod.gateway_token.read_text())
     geo = pod.start()
     assert core.refused.wait(30)
@@ -165,7 +174,7 @@ def test_hands_in_a_refusal_and_asks_no_other_model(pod: Pod, provider: Provider
 
 
 def test_the_repo_and_an_outage_bring_in_no_other_model(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.asks = [("Skill", {"skill": "other"}), EMPTY_COMMIT]
+    provider.asks = [("Skill", {"skill": "other"}), EMPTY_COMMIT, ANSWER]
     provider.overloads = 4
     end(pod.start())
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]

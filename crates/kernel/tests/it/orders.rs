@@ -1,7 +1,7 @@
 //! Explores every order of events around one issue. Core, the workers and the code host are
 //! small fakes, and every decision comes from the real functions of the kernel.
 
-use std::{collections::BTreeSet, mem, num::NonZero, thread::available_parallelism};
+use std::{mem, num::NonZero, thread::available_parallelism};
 
 use kernel::{
     actors::Caller,
@@ -43,7 +43,8 @@ const KERNEL: Rules = Rules {
 
 struct Orders {
     rules: Rules,
-    repos: &'static [&'static str],
+    /// The repo of each part.
+    parts: &'static [&'static str],
     /// How many troubles one issue can meet.
     troubles: u8,
 }
@@ -103,7 +104,7 @@ impl Model for Orders {
 
     /// The plan is done, and the build waits for a worker.
     fn init_states(&self) -> Vec<State> {
-        let mut factory = Factory::new(self.repos);
+        let mut factory = Factory::new(self.parts);
         factory.issue.builder = Builder::Claim;
         let mut factory = factory.at_open_gate(IssueState::Plan);
         factory.issue.state = IssueState::Build;
@@ -190,12 +191,12 @@ impl Model for Orders {
             Property::<Self>::always(CHECKED_COMMIT, |_, state| {
                 state
                     .landed()
-                    .all(|(_, landing)| state.has_check(landing, |_| true))
+                    .all(|(_, landing)| state.has_check(landing, |_, _| true))
             }),
             Property::<Self>::always(CHECKED_MAIN, |_, state| {
                 state.landed().all(|(_, landing)| {
-                    state.has_check(landing, |change| {
-                        change.base.get(&landing.repo) == Some(&landing.base)
+                    state.has_check(landing, |change, landed| {
+                        change.after(landed).get(&landing.repo) == Some(&landing.base)
                     })
                 })
             }),
@@ -404,7 +405,7 @@ impl State {
         for (run, landing) in self.landed() {
             match landing.purpose {
                 Purpose::Change => on_main.push((run, landing)),
-                Purpose::Revert => on_main.retain(|(_, other)| other.repo != landing.repo),
+                Purpose::Revert => drop(on_main.pop()),
             }
         }
         on_main
@@ -431,10 +432,15 @@ impl State {
     }
 
     /// A revert lands without a check, because a broken main cannot wait for one.
-    fn has_check(&self, landing: &Landing, is_right_main: impl Fn(&Change) -> bool) -> bool {
+    ///
+    /// `is_right_main` gets a checked change, and how many of its parts land before this one.
+    fn has_check(&self, landing: &Landing, is_right_main: impl Fn(&Change, usize) -> bool) -> bool {
         landing.purpose == Purpose::Revert
             || self.checked().into_iter().any(|change| {
-                change.head.get(&landing.repo) == Some(&landing.head) && is_right_main(change)
+                let mut parts = change.parts.iter();
+                let landed = parts
+                    .position(|part| (&part.repo, &part.commit) == (&landing.repo, &landing.head));
+                landed.is_some_and(|landed| is_right_main(change, landed))
             })
     }
 
@@ -448,14 +454,26 @@ impl State {
         else {
             return true;
         };
-        self.has_check(&landing, |change| change.base == world.main.commits)
+        self.has_check(&landing, |change, landed| {
+            change.after(landed) == world.main.commits
+        })
     }
 
     fn nothing_lands_twice(&self) -> bool {
-        let mut on_main = BTreeSet::new();
-        self.landed().all(|(_, landing)| match landing.purpose {
-            Purpose::Revert => on_main.remove(&landing.repo),
-            Purpose::Change => on_main.insert(&landing.repo),
+        let parts = &self.factory.parts;
+        let mut on_main: usize = 0;
+        self.landed().all(|(_, landing)| {
+            let part = match landing.purpose {
+                Purpose::Change => {
+                    on_main = on_main.saturating_add(1);
+                    parts.get(on_main.saturating_sub(1))
+                }
+                Purpose::Revert => {
+                    on_main = on_main.saturating_sub(1);
+                    parts.get(on_main)
+                }
+            };
+            part == Some(&landing.repo)
         })
     }
 
@@ -512,14 +530,14 @@ impl State {
     }
 
     fn is_live(&self) -> bool {
-        let Factory { issue, .. } = &self.factory;
+        let issue = &self.factory.issue;
         let on_main = self.on_main();
         let is_checked = |run: &Run| {
             run.job == Job::LiveCheck
                 && matches!(run.status, Status::Ended(Outcome::Passed(_)))
                 && on_main.iter().all(|(landed, _)| landed.id < run.id)
         };
-        on_main.len() == issue.repos.len() && issue.runs.iter().any(is_checked)
+        on_main.len() == self.factory.parts.len() && issue.runs.iter().any(is_checked)
     }
 
     fn next_step(&self, rules: &Rules) -> Step {
@@ -597,10 +615,10 @@ const fn ended(cause: Cause) -> Status {
     Status::Ended(Outcome::Broken(cause))
 }
 
-fn explore(rules: Rules, repos: &'static [&'static str], troubles: u8) -> CheckerBuilder<Orders> {
+fn explore(rules: Rules, parts: &'static [&'static str], troubles: u8) -> CheckerBuilder<Orders> {
     Orders {
         rules,
-        repos,
+        parts,
         troubles,
     }
     .checker()
@@ -617,7 +635,15 @@ fn the_rules_hold_for_one_repo_and_any_two_troubles() {
 
 #[test]
 fn the_rules_hold_for_two_repos_and_any_trouble() {
-    explore(KERNEL, &["api", "web"], 1)
+    explore(KERNEL, &["api", "web", "api"], 1)
+        .spawn_bfs()
+        .join()
+        .assert_properties();
+}
+
+#[test]
+fn the_rules_hold_for_two_parts_in_one_repo_and_any_trouble() {
+    explore(KERNEL, &["poggle", "poggle"], 1)
         .spawn_bfs()
         .join()
         .assert_properties();
@@ -628,8 +654,8 @@ fn finds(mistake: Rules, rule: &'static str) {
     finds_with(mistake, rule, &["poggle"], 2);
 }
 
-fn finds_with(mistake: Rules, rule: &'static str, repos: &'static [&'static str], troubles: u8) {
-    explore(mistake, repos, troubles)
+fn finds_with(mistake: Rules, rule: &'static str, parts: &'static [&'static str], troubles: u8) {
+    explore(mistake, parts, troubles)
         .finish_when(HasDiscoveries::AnyOf([rule].into()))
         .spawn_bfs()
         .join()
@@ -707,6 +733,50 @@ fn an_issue_that_goes_back_with_a_part_on_main_is_found() {
         ..KERNEL
     };
     finds_with(mistake, LEAVES_MAIN, &["api", "web"], 1);
+}
+
+#[test]
+fn a_part_that_is_forgotten_when_another_one_of_its_repo_comes_out_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        let has_passed = |run: &Run| matches!(run.status, Status::Ended(Outcome::Passed(_)));
+        let is_revert =
+            |run: &Run| landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert);
+        if issue
+            .runs
+            .iter()
+            .any(|run| is_revert(run) && has_passed(run))
+        {
+            issue.runs.retain(|run| landing(run).is_none());
+        }
+        next_step(&issue, world)
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_with(mistake, LEAVES_MAIN, &["poggle", "poggle"], 1);
+}
+
+#[test]
+fn a_part_that_lands_on_the_commit_of_another_issue_unchecked_is_found() {
+    // Core thinks that only its own parts move main.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut world = world.clone();
+        let is_landed = |run: &&Run| {
+            landing(run).is_some() && matches!(run.status, Status::Ended(Outcome::Passed(_)))
+        };
+        if let Some(built) = issue.built() {
+            let landed = issue.runs.iter().filter(is_landed).count();
+            world.main.commits = built.after(landed);
+        }
+        next_step(issue, &world)
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_with(mistake, CHECKED_EVERY_MAIN, &["poggle", "poggle"], 1);
 }
 
 #[test]

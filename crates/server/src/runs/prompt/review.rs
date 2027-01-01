@@ -29,9 +29,9 @@ impl ReviewBrief<'_> {
     }
 
     fn commits(&self) -> String {
-        let Change { base, head } = self.change;
-        let commits = head.iter().filter_map(|(repo, to)| {
-            let (repo, from, to) = (repo.as_str(), base.get(repo)?.as_str(), to.as_str());
+        let head = self.change.head();
+        let commits = self.change.base.iter().filter_map(|(repo, from)| {
+            let (repo, from, to) = (repo.as_str(), from.as_str(), head.get(repo)?.as_str());
             Some(format!("- {repo}: from `{from}` to `{to}`"))
         });
         commits.collect::<Vec<_>>().join("\n")

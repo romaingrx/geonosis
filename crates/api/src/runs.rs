@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     changes::Covered,
-    commits::{CommitHash, RepoCommit},
+    commits::{BuiltPart, CommitHash, RepoCommit},
     maps::MapDifference,
     products::ProductName,
     repos::RepoName,
@@ -219,16 +219,16 @@ pub enum RunResult {
     /// The details of the issue.
     Planned {
         covers: Vec<Covered>,
-        /// The repos to change, in the order in which they land.
+        /// The repos to change.
         repos: Vec<RepoName>,
         /// Empty when the shape of the product stays the same.
         map_change: Vec<MapDifference>,
         /// The numbers of the issues that have to be closed first.
         blocked_by: Vec<i32>,
     },
-    /// The commits that were pushed to core.
+    /// The commits that were pushed to core, in the order in which they land.
     Built {
-        code: Vec<RepoCommit>,
+        code: Vec<BuiltPart>,
     },
     /// Core knows the repo of the hidden checks, so a pod cannot name another one.
     ChecksWritten {

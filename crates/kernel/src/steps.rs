@@ -1,10 +1,11 @@
 use alloc::collections::BTreeMap;
+use alloc::vec::Vec;
 
 use crate::{
     gates::{Gap, Main, Unapproved},
     ids::{PersonId, RunId},
     issues::IssueState,
-    repos::{Combination, Commits},
+    repos::{Commits, Edit},
     runs::{Job, Landing, Moment, Outcome, Run},
 };
 
@@ -66,7 +67,7 @@ pub enum Launch {
     Pod(Run),
     Combine {
         run: RunId,
-        combination: Combination,
+        edits: Vec<Edit>,
         base: Commits,
     },
     Land {

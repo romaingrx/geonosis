@@ -829,6 +829,9 @@
           "required": true
         },
         "responses": {
+          "202": {
+            "description": "Core is not done with all parts, so hand it in again"
+          },
           "204": {
             "description": "It is saved"
           },
@@ -1134,6 +1137,31 @@
             }
           }
         ]
+      },
+      "BuiltPart": {
+        "type": "object",
+        "description": "A part of a build, which lands as its own pull request.",
+        "required": [
+          "repo",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash",
+            "description": "It contains the part before it in the same repo."
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the issue when there is none."
+          }
+        },
+        "additionalProperties": false
       },
       "Cause": {
         "type": "string",
@@ -1521,9 +1549,9 @@
               "code": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/RepoDifference"
+                  "$ref": "#/components/schemas/PartDifference"
                 },
-                "description": "The code that the answer covers. Leaves out a repo that stays the same."
+                "description": "The parts that the answer covers, in the order in which they land."
               },
               "issue": {
                 "type": "integer",
@@ -2875,6 +2903,35 @@
         },
         "additionalProperties": false
       },
+      "PartDifference": {
+        "type": "object",
+        "description": "What one part of a change does in its repo, from `base` to `head`.",
+        "required": [
+          "repo",
+          "base",
+          "head",
+          "title"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "head": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the issue when there is none."
+          }
+        },
+        "additionalProperties": false
+      },
       "Place": {
         "oneOf": [
           {
@@ -2986,27 +3043,6 @@
         ],
         "properties": {
           "commit": {
-            "$ref": "#/components/schemas/CommitHash"
-          },
-          "repo": {
-            "$ref": "#/components/schemas/RepoName"
-          }
-        },
-        "additionalProperties": false
-      },
-      "RepoDifference": {
-        "type": "object",
-        "description": "What one repo changes, from `base` to `head`.",
-        "required": [
-          "repo",
-          "base",
-          "head"
-        ],
-        "properties": {
-          "base": {
-            "$ref": "#/components/schemas/CommitHash"
-          },
-          "head": {
             "$ref": "#/components/schemas/CommitHash"
           },
           "repo": {
@@ -3197,13 +3233,13 @@
                 "items": {
                   "$ref": "#/components/schemas/RepoName"
                 },
-                "description": "The repos to change, in the order in which they land."
+                "description": "The repos to change."
               }
             }
           },
           {
             "type": "object",
-            "description": "The commits that were pushed to core.",
+            "description": "The commits that were pushed to core, in the order in which they land.",
             "required": [
               "code",
               "kind"
@@ -3212,7 +3248,7 @@
               "code": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/RepoCommit"
+                  "$ref": "#/components/schemas/BuiltPart"
                 }
               },
               "kind": {

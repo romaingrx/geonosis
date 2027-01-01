@@ -17,7 +17,7 @@ export type {
 	NewAnswer,
 	NewIssue,
 	Outcome,
-	RepoDifference,
+	PartDifference,
 	Run,
 	RunStatus,
 	RunSummary,

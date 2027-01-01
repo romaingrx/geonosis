@@ -83,7 +83,7 @@ class Provider:
     # A streamed answer stops after its first event until the test sets this.
     go_on: threading.Event = field(default_factory=threading.Event)
     # The tools that a streamed answer asks for with their input, one each time, before it ends.
-    asks: list[tuple[str, dict[str, str]]] = field(default_factory=list)
+    asks: list[tuple[str, dict[str, object]]] = field(default_factory=list)
     overloads: int = 0
     refuses: bool = False
 

@@ -47,6 +47,7 @@ struct Said {
     assignment: Assignment,
     outage: usize,
     refusal: Option<String>,
+    answers: Vec<StatusCode>,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
 }
@@ -84,6 +85,7 @@ impl World {
                 assignment: build_from(&base),
                 outage: 0,
                 refusal: None,
+                answers: Vec::new(),
                 calls: Vec::new(),
                 handed_in: Vec::new(),
             }),
@@ -119,6 +121,11 @@ impl World {
 
     pub(crate) fn refuse_push(&self, reason: &str) {
         self.core.said.lock().unwrap().refusal = Some(reason.to_owned());
+    }
+
+    /// The first answers to a result. Core takes the next ones.
+    pub(crate) fn answer_results_with(&self, answers: &[StatusCode]) {
+        self.core.said.lock().unwrap().answers = answers.to_vec();
     }
 
     pub(crate) fn path(&self, name: &str) -> PathBuf {
@@ -202,8 +209,17 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
-            core.said.lock().unwrap().handed_in.push(handed_in);
-            StatusCode::NO_CONTENT.into_response()
+            let mut said = core.said.lock().unwrap();
+            said.handed_in.push(handed_in);
+            if said.answers.is_empty() {
+                return StatusCode::NO_CONTENT.into_response();
+            }
+            let status = said.answers.remove(0);
+            let error = ErrorBody {
+                code: ErrorCode::InvalidRequest,
+                message: "a part is wrong".to_owned(),
+            };
+            (status, Json(error)).into_response()
         }
         _ => {
             let query = parts.uri.query().unwrap_or_default();

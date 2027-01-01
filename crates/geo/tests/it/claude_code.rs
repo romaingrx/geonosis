@@ -23,7 +23,8 @@ const TOOLS: &str = r#"{"type":"assistant","message":{"model":"claude-answered",
 const TOOL_RESULTS: &str = r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"a","is_error":null},{"type":"tool_result","tool_use_id":"toolu_2","content":"no such file","is_error":true}]}}"#;
 const TEXT: &str = r#"{"type":"user","message":{"role":"user","content":"Use the skill"}}"#;
 const UNKNOWN: &str = r#"{"type":"new_kind","message":7}"#;
-const DONE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","total_cost_usd":0.00036799999999999995,"result":"All done"}"#;
+const DONE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","total_cost_usd":0.00036799999999999995,"result":"","structured_output":{"summary":"All done"}}"#;
+const ONLY_WORDS: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"end_turn","total_cost_usd":0.00036799999999999995,"result":"All done"}"#;
 const REFUSED: &str = r#"{"type":"result","subtype":"success","is_error":true,"stop_reason":"refusal","total_cost_usd":0.5,"result":"API Error: flagged"}"#;
 const IN_SHAPE: &str = r#"{"type":"result","subtype":"success","is_error":false,"stop_reason":"tool_use","total_cost_usd":0,"result":"{\"summary\":\"s\"}","structured_output":{"summary":"s"}}"#;
 const NEVER_IN_SHAPE: &str = r#"{"type":"result","subtype":"error_max_structured_output_retries","is_error":true,"stop_reason":"tool_use","total_cost_usd":0,"errors":["Failed to provide valid structured output after 5 attempts"]}"#;
@@ -48,7 +49,7 @@ impl Pod {
         let task = Task {
             prompt: "Fold constants".to_owned(),
             folder: folder.clone(),
-            schema: None,
+            schema: json!({"type": "object"}),
             model: Model {
                 name: "claude-asked".to_owned(),
                 effort: Some("high".to_owned()),
@@ -98,7 +99,7 @@ async fn reports_the_model_that_answered_and_the_cost() {
         .await
         .unwrap();
     let expected = Finished {
-        ending: Ending::Answered("All done".to_owned()),
+        ending: Ending::Answered(r#"{"summary":"All done"}"#.to_owned()),
         model: Some("claude-answered".to_owned()),
         cost_micro_usd: Some(368),
     };
@@ -133,8 +134,7 @@ async fn a_refusal_is_no_error_and_has_a_cost() {
 
 #[tokio::test]
 async fn an_answer_in_the_wanted_shape_is_json() {
-    let mut pod = Pod::new("in_shape");
-    pod.task.schema = Some(json!({"type": "object"}));
+    let pod = Pod::new("in_shape");
     let finished = pod.work(&[MESSAGE, IN_SHAPE]).await.unwrap();
     let answer = Ending::Answered(r#"{"summary":"s"}"#.to_owned());
     assert_eq!(finished.ending, answer);
@@ -144,7 +144,7 @@ async fn an_answer_in_the_wanted_shape_is_json() {
     let never = pod.work(&[MESSAGE, NEVER_IN_SHAPE]).await;
     let reason = never.unwrap_err().to_string();
     assert!(reason.contains("after 5 attempts"), "{reason}");
-    let words = pod.work(&[MESSAGE, DONE]).await;
+    let words = pod.work(&[MESSAGE, ONLY_WORDS]).await;
     let missing = words.unwrap_err().to_string();
     assert!(
         missing.contains("no answer in the wanted shape"),

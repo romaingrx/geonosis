@@ -11,6 +11,7 @@ use kernel::{
     approvals::Version,
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
+    issues::{InvalidTitle, Title},
     proofs::{CheckKind, Fate, PlantedMistake, Trial, TriedCheck, Verdict, check_outcome},
     runs::{Cause, Job, NotAccepted, Outcome, Output},
 };
@@ -19,7 +20,7 @@ use thiserror::Error;
 use super::HandInError;
 use crate::{
     maps::{InvalidName, check_names},
-    wire::{InvalidCommits, commits, covered},
+    wire::{InvalidCommits, covered, parts},
 };
 
 /// What a run hands in, with details that can be true.
@@ -42,6 +43,8 @@ pub enum InvalidResult {
     Commits(#[from] InvalidCommits),
     #[error(transparent)]
     Commit(#[from] InvalidCommitHash),
+    #[error("a part has no title that can be used: {0}")]
+    Title(#[from] InvalidTitle),
     #[error("the check `{0}` is there twice")]
     Repeated(String),
     #[error("the name of a check is a letter or digit, and then up to 63 of these, `-` and `_`")]
@@ -139,6 +142,17 @@ pub(super) fn plan(result: &RunResult) -> Option<IssuePlan> {
     }
 }
 
+/// Those of the parts of a build, in order.
+pub(super) fn titles(result: &RunResult) -> Result<Vec<Option<Title>>, InvalidResult> {
+    let RunResult::Built { code } = result else {
+        return Ok(Vec::new());
+    };
+    let titles = code.iter().map(|part| part.title.as_deref());
+    titles
+        .map(|title| Ok(title.map(Title::parse).transpose()?))
+        .collect()
+}
+
 /// Each kind of run has its own result, so that a run that tried the checks cannot just
 /// say that it passed.
 pub(super) fn outcome(
@@ -154,7 +168,8 @@ pub(super) fn outcome(
         (Job::Plan, RunResult::Planned { .. })
         | (Job::Review { .. } | Job::LiveCheck, RunResult::Passed) => Output::Nothing,
         (Job::Build { .. }, RunResult::Built { code }) => {
-            Output::Built(commits(code).map_err(InvalidResult::from)?)
+            titles(result)?;
+            Output::Built(parts(code).map_err(InvalidResult::from)?)
         }
         (Job::WriteChecks { .. }, RunResult::ChecksWritten { commit, checks }) => {
             by_name(checks, |check| (&check.name, ()))?;

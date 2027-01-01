@@ -59,7 +59,7 @@ impl Issues {
         Ok(ChangeDetails {
             covers: loaded.covers(proof.as_ref()),
             proof: proof.zip(found_map).map(|(proof, map)| ChangeProof {
-                code: wire::code(&proof.change.head),
+                code: wire::code(&proof.change.head()),
                 map,
             }),
             goal: loaded.goal.map(Into::into),

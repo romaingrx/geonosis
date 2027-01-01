@@ -94,15 +94,11 @@ pub trait CodeHost: Send + Sync {
     /// not end a landing that is seen as running, so the code host does at its time limit.
     async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Progress>, OutsideError>;
 
-    /// Makes one commit for each edit, on top of the commit in `base`. A repo without an edit
-    /// keeps its commit of `base`. When one edit does not fit, the run ends as
-    /// `Outcome::Failed`. Does nothing when the run is visible to [`Self::carry_on`] already.
-    async fn combine(
-        &self,
-        run: RunId,
-        edits: &BTreeMap<Repo, Edit>,
-        base: &Commits,
-    ) -> Result<(), OutsideError>;
+    /// Makes one commit for each edit, on top of the one before it in the same repo. The first
+    /// one in a repo is on top of the commit in `base`. When one edit does not fit, the run ends
+    /// as `Outcome::Failed`. Goes on with what an earlier call made.
+    async fn combine(&self, run: RunId, edits: &[Edit], base: &Commits)
+    -> Result<(), OutsideError>;
 
     /// Asks for main to move, and only from the commit that the landing names.
     /// [`Self::carry_on`] brings it to its end, and must show the run before main can move.
@@ -148,17 +144,9 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         product: &Product,
         launch: &Launch,
     ) -> Result<(), OutsideError> {
-        let edits;
         let sent = match launch {
             Launch::Pod(run) => self.pods.start(product, run),
-            Launch::Combine {
-                run,
-                combination,
-                base,
-            } => {
-                edits = combination.edits(base);
-                self.code_host.combine(*run, &edits, base)
-            }
+            Launch::Combine { run, edits, base } => self.code_host.combine(*run, edits, base),
             Launch::Land { run, landing } => self.code_host.start_landing(*run, landing),
         };
         timeout(self.limit, sent).await?

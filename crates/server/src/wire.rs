@@ -1,11 +1,11 @@
 //! Turns the types of the kernel into those of the API and back, when several subjects
 //! need them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use api::{
     changes as changes_wire,
-    commits::{CommitHash as WireCommit, RepoCommit, RepoDifference},
+    commits::{BuiltPart, CommitHash as WireCommit, PartDifference, RepoCommit},
     feed, issues as wire,
     repos::RepoName,
     runs as runs_wire,
@@ -14,7 +14,7 @@ use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
     issues::IssueState,
-    repos::{Change, Commits, Difference, InvalidRepo, Repo},
+    repos::{Change, Commits, Difference, InvalidRepo, Part, Repo},
     runs::{Cause, Job, Outcome, Role},
     steps::Setback,
 };
@@ -28,8 +28,6 @@ pub enum InvalidCommits {
     Repo(#[from] InvalidRepo),
     #[error(transparent)]
     Commit(#[from] InvalidCommitHash),
-    #[error("the repo `{0}` is there twice")]
-    Repeated(String),
 }
 
 pub(crate) const fn issue_state(state: IssueState) -> wire::IssueState {
@@ -142,16 +140,20 @@ pub(crate) fn repo_commit(repo: &Repo, commit: &CommitHash) -> RepoCommit {
     }
 }
 
-pub(crate) fn differences(change: &Change) -> Vec<RepoDifference> {
-    let differences = change.differences();
-    let wire = differences
-        .iter()
-        .map(|(repo, Difference { base, head })| RepoDifference {
-            repo: repo_name(repo),
-            base: commit_hash(base),
-            head: commit_hash(head),
-        });
-    wire.collect()
+/// `titles` are those of the parts, in the same order.
+pub(crate) fn differences(
+    change: &Change,
+    titles: impl IntoIterator<Item = Option<String>>,
+) -> Vec<PartDifference> {
+    let parts = change.differences().into_iter().zip(titles);
+    parts
+        .map(|(Difference { repo, base, head }, title)| PartDifference {
+            repo: repo_name(&repo),
+            base: commit_hash(&base),
+            head: commit_hash(&head),
+            title,
+        })
+        .collect()
 }
 
 fn repo_name(repo: &Repo) -> RepoName {
@@ -162,13 +164,13 @@ fn commit_hash(commit: &CommitHash) -> WireCommit {
     WireCommit(commit.as_str().to_owned())
 }
 
-pub(crate) fn commits(code: &[RepoCommit]) -> Result<Commits, InvalidCommits> {
-    let mut commits = BTreeMap::new();
-    for RepoCommit { repo, commit } in code {
-        let hash = CommitHash::parse(&commit.0)?;
-        if commits.insert(Repo::parse(&repo.0)?, hash).is_some() {
-            return Err(InvalidCommits::Repeated(repo.0.clone()));
-        }
-    }
-    Ok(commits)
+pub(crate) fn parts(code: &[BuiltPart]) -> Result<Vec<Part>, InvalidCommits> {
+    code.iter()
+        .map(|BuiltPart { repo, commit, .. }| {
+            Ok(Part {
+                repo: Repo::parse(&repo.0)?,
+                commit: CommitHash::parse(&commit.0)?,
+            })
+        })
+        .collect()
 }

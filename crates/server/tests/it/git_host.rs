@@ -16,6 +16,7 @@ use std::{
     process::{Command, Stdio},
     str,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use axum::{
@@ -37,7 +38,7 @@ use kernel::{
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{net::TcpListener, task::JoinHandle, time::sleep};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "token-of-the-installation";
@@ -83,6 +84,8 @@ pub(crate) enum Trouble {
     Hidden,
     RateLimit,
     Silent,
+    /// Every answer takes this long.
+    Slow(Duration),
     Git(StatusCode),
     /// GitHub takes the start of a push, and then nothing more.
     Stuck,
@@ -403,6 +406,10 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
             refuse(StatusCode::FORBIDDEN, message).into_response()
         }
         Trouble::Silent => pending().await,
+        Trouble::Slow(time) => {
+            sleep(time).await;
+            next.run(request).await
+        }
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
@@ -799,6 +806,7 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent
+        | Trouble::Slow(_)
         | Trouble::Git(_)
         | Trouble::Stuck => {}
     }

@@ -37,9 +37,8 @@ impl Issue {
         let is_check = |run: &&Run| matches!(run.job, Job::Check { .. });
         let newest_check = self.attempt_runs().rfind(is_check).map(|run| run.id);
         // Main has a part of the map change as soon as a part of the change landed.
-        let mut repos = self.repos.iter();
         let has_the_map =
-            self.map.planned.is_none() || repos.any(|repo| self.is_landed(Purpose::Change, repo));
+            self.map.planned.is_none() || self.landings(Purpose::Change).next().is_some();
         let is_same_map = |run: &Run| {
             !has_the_map && Some(run.id) == newest_check && run.output() == Some(&Output::Map(None))
         };

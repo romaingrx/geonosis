@@ -39,8 +39,8 @@ use crate::{
     limits::until_a_query_waits,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
-        REPO, Work, built, commit, covers, criterion, failed_checks, goal_text, handed_in, planned,
-        repo, service,
+        REPO, Work, built, checks_repo, commit, covers, criterion, failed_checks, goal_text,
+        handed_in, part, planned, repo, service,
     },
 };
 
@@ -196,7 +196,11 @@ Build the change below in the repo in this folder, and follow the instructions o
 - Commit everything on the current branch. What is not committed is lost.
 - Nobody can answer a question. Decide yourself, and say what you decided.
 - Checks that you do not see test the change afterwards. They know only what is written below.
-- End with a short message that says what you did.
+- The change lands as one pull request, unless you name its parts. Then each part becomes a pull
+  request with one commit, in your order. Name parts only when each one makes sense alone and
+  keeps the checks of the repo green, because main is at that state between them.
+- A part ends at one of your commits, and the next part starts there. The last part ends at your
+  last commit.
 
 # The change
 
@@ -827,10 +831,7 @@ async fn a_result_that_does_not_fit_changes_nothing(pool: PgPool) {
     let run = work.until_running(is_build).await;
     let events = work.number("select count(*) from event").await;
     let elsewhere = RunResult::Built {
-        code: vec![RepoCommit {
-            repo: RepoName("ada/other".to_owned()),
-            commit: CommitHash(commit(9).as_str().to_owned()),
-        }],
+        code: vec![part(&checks_repo(), &commit(9), None)],
     };
     for (wrong, message) in [
         (

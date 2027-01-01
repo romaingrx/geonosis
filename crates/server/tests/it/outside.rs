@@ -14,7 +14,7 @@ use kernel::{
     actors::Caller,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Commits, Edit, Repo},
+    repos::{Commits, Edit, Part, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
@@ -49,7 +49,7 @@ pub(crate) struct World {
     pub(crate) pods: BTreeMap<RunId, (Job, PodState)>,
     /// Without a landing, it combines.
     pub(crate) code: BTreeMap<RunId, (Option<Landing>, Seen)>,
-    pub(crate) combined: Vec<(BTreeMap<Repo, Edit>, Commits)>,
+    pub(crate) combined: Vec<(Vec<Edit>, Commits)>,
     /// The runs that really started, once for each time.
     pub(crate) started: Vec<RunId>,
     pub(crate) landed: Vec<RunId>,
@@ -225,8 +225,11 @@ impl World {
                 }
             } else {
                 self.next_commit = self.next_commit.saturating_add(1);
-                let head = Commits::from([(repo(), commit(self.next_commit))]);
-                Outcome::Passed(Output::Built(head))
+                let part = Part {
+                    repo: repo(),
+                    commit: commit(self.next_commit),
+                };
+                Outcome::Passed(Output::Built(vec![part]))
             };
             *seen = Seen::Finished(outcome);
         }
@@ -351,12 +354,12 @@ impl CodeHost for Outside {
     async fn combine(
         &self,
         run: RunId,
-        edits: &BTreeMap<Repo, Edit>,
+        edits: &[Edit],
         base: &Commits,
     ) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, None) {
-            let combined = (edits.clone(), base.clone());
+            let combined = (edits.to_vec(), base.clone());
             self.world().combined.push(combined);
         }
         self.pass(Call::Start, Some(run), When::After).await;

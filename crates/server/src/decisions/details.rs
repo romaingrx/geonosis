@@ -1,6 +1,7 @@
 //! The questions about an issue, as people see them.
 
 use api::{
+    commits::PartDifference,
     decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject, FailedChecks},
     products as product_wire,
     runs::{RunResult, Verdict},
@@ -19,7 +20,13 @@ use super::{
     needed::Needed,
     store::{self, AskedRow, SubjectColumn},
 };
-use crate::{authorization::person_may, context::Reader, keys::Key as _, runs::About, wire};
+use crate::{
+    authorization::person_may,
+    context::Reader,
+    keys::Key as _,
+    runs::{About, titles_of_build},
+    wire,
+};
 
 /// What people were asked about this issue, its runs and its goal, from old to new. Nobody
 /// takes a question back, so one that waits for nobody any more is left out.
@@ -36,7 +43,8 @@ pub(crate) async fn details(
     for row in rows {
         if row.answer.is_some() || needed.includes(&row) {
             let found = found(&mut *db, reader, about, &row).await?;
-            decisions.push(row.decision(about.state, found, runs)?);
+            let code = code(&mut *db, &row, runs).await?;
+            decisions.push(row.decision(about.state, found, code)?);
         }
     }
     Ok(decisions)
@@ -63,17 +71,33 @@ async fn found(
     }))
 }
 
+/// The parts that a question about a merge covers.
+async fn code(
+    db: impl PgExecutor<'_>,
+    row: &AskedRow,
+    runs: &[Run],
+) -> sqlx::Result<Vec<PartDifference>> {
+    if row.subject != SubjectColumn::Merge {
+        return Ok(Vec::new());
+    }
+    let Some((build, change)) = build_of(runs, &Version::new(row.version.clone())) else {
+        return Ok(Vec::new());
+    };
+    let titles = titles_of_build(db, build).await?;
+    Ok(wire::differences(&change, titles))
+}
+
 impl AskedRow {
     fn decision(
         self,
         state: IssueState,
         found: Option<FailedChecks>,
-        runs: &[Run],
+        code: Vec<PartDifference>,
     ) -> sqlx::Result<Decision> {
         let shows_reason = self.subject.shows_reason(self.run, state);
         Ok(Decision {
             id: DecisionId::from(self.id).uuid(),
-            subject: self.subject(found, runs)?,
+            subject: self.subject(found, code)?,
             product: product_wire::ProductName(ProductName::from(self.product).as_str().to_owned()),
             version: self.version,
             question: self.question,
@@ -95,7 +119,11 @@ impl AskedRow {
         })
     }
 
-    fn subject(&self, found: Option<FailedChecks>, runs: &[Run]) -> sqlx::Result<DecisionSubject> {
+    fn subject(
+        &self,
+        found: Option<FailedChecks>,
+        code: Vec<PartDifference>,
+    ) -> sqlx::Result<DecisionSubject> {
         let run = self.run.map(|run| RunId::from(run).uuid());
         Ok(match self.subject {
             SubjectColumn::Goal => DecisionSubject::Goal {
@@ -104,13 +132,10 @@ impl AskedRow {
             SubjectColumn::MapChange => DecisionSubject::MapChange {
                 issue: named(self.issue)?,
             },
-            SubjectColumn::Merge => {
-                let build = build_of(runs, &Version::new(self.version.clone()));
-                DecisionSubject::Merge {
-                    issue: named(self.issue)?,
-                    code: build.map_or_default(|change| wire::differences(&change)),
-                }
-            }
+            SubjectColumn::Merge => DecisionSubject::Merge {
+                issue: named(self.issue)?,
+                code,
+            },
             SubjectColumn::Access => DecisionSubject::Access { run: named(run)? },
             SubjectColumn::Question => DecisionSubject::Question {
                 issue: self.issue,

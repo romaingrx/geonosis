@@ -1,125 +1,133 @@
-//! Puts commits on top of others, as one commit in each repo.
+//! Makes the parts of a change again on top of a newer main, or takes them out of it.
 
 use std::collections::BTreeMap;
 
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Commits, Difference, Edit, Repo},
+    repos::{Commits, Difference, Edit, Part, Repo},
     runs::{Outcome, Output},
     steps::Seen,
 };
 
 use super::{
     GitHub,
-    api::{Commit, CommitWords, GitHubError, Merged, Repository},
-    marks::{Mark, run_branch},
+    api::{Commit, CommitWords, GitHubError, Merged, Repository, TreeHash},
+    marks::{Mark, Place, run_branch},
 };
 
-/// What became of the commits of one repo.
-enum Combined {
-    Commit(CommitHash),
-    Impossible,
-}
-
-/// None as long as a repo is missing, because only a second [`combine`] goes on with it.
+/// None as long as a part is missing, because only another [`combine`] goes on with it.
 pub(super) async fn seen(
     github: &GitHub,
     run: RunId,
     base: &Commits,
 ) -> Result<Option<Seen>, GitHubError> {
-    let mut head = Commits::new();
+    let mut made = BTreeMap::new();
+    let mut wanted = None;
     for repo in base.keys() {
-        match Mark::find(github.repository(repo)?, run).await? {
-            Some((Mark::Combined, commit)) => {
-                head.insert(repo.clone(), commit);
+        for (mark, commit) in Mark::all(github.repository(repo)?, run).await? {
+            match mark {
+                Mark::Made(Place { number, total }) => {
+                    wanted = Some(total);
+                    let repo = repo.clone();
+                    made.insert(number, Part { repo, commit });
+                }
+                Mark::Conflict => return Ok(Some(Seen::Finished(Outcome::Failed))),
+                Mark::Landing => {}
             }
-            Some((Mark::Conflict, _)) => return Ok(Some(Seen::Finished(Outcome::Failed))),
-            Some((Mark::Landing, _)) | None => return Ok(None),
         }
     }
-    Ok(Some(Seen::Finished(Outcome::Passed(Output::Built(head)))))
+    Ok((wanted == Some(made.len())).then(|| {
+        let parts = made.into_values().collect();
+        Seen::Finished(Outcome::Passed(Output::Built(parts)))
+    }))
 }
 
-/// Goes from repo to repo, and leaves out what an earlier call finished.
+/// Goes from edit to edit, and leaves out what an earlier call finished.
 pub(super) async fn combine(
     github: &GitHub,
     run: RunId,
-    edits: &BTreeMap<Repo, Edit>,
+    edits: &[Edit],
     base: &Commits,
 ) -> Result<(), GitHubError> {
-    for (repo, onto) in base {
+    let mut made = github.made(run, base.keys()).await?;
+    let mut main: BTreeMap<&Repo, CommitHash> = base
+        .iter()
+        .map(|(repo, commit)| (repo, commit.clone()))
+        .collect();
+    for (edit, number) in edits.iter().zip(1..) {
+        let repo = &edit.difference().repo;
         let repository = github.repository(repo)?;
-        if Mark::find(repository, run).await?.is_some() {
-            continue;
-        }
-        let combined = match edits.get(repo) {
-            Some(Edit::Apply(Difference { base: from, head })) => {
-                let words = repository.commit(head).await?.words;
-                apply_difference(repository, run, (from, head), &words, onto).await?
-            }
-            Some(Edit::Revert(Difference { base: from, head })) => {
-                let words = reverting(repository.commit(head).await?, head);
-                apply_difference(repository, run, (head, from), &words, onto).await?
-            }
-            None => Combined::Commit(onto.clone()),
+        let onto = main
+            .get_mut(repo)
+            .ok_or_else(|| GitHubError::NotConnected(repo.clone()))?;
+        let commit = if let Some((_, commit)) = made.remove(&number) {
+            commit
+        } else {
+            let Some(commit) = make_again(repository, run, edit, onto).await? else {
+                return Mark::Conflict.leave(repository, run, onto).await;
+            };
+            let total = edits.len();
+            let mark = Mark::Made(Place { number, total });
+            mark.leave(repository, run, &commit).await?;
+            commit
         };
-        match combined {
-            Combined::Commit(commit) => Mark::Combined.leave(repository, run, &commit).await?,
-            Combined::Impossible => return Mark::Conflict.leave(repository, run, onto).await,
-        }
+        *onto = commit;
     }
     Ok(())
 }
 
-impl GitHub {
-    /// The run can ask again.
-    pub(crate) async fn squash(
-        &self,
-        run: RunId,
-        repo: &Repo,
-        Difference { base, head }: &Difference,
-        words: &CommitWords,
-    ) -> Result<CommitHash, GitHubError> {
-        if base == head {
-            return Ok(head.clone());
-        }
-        let repository = self.repository(repo)?;
-        let tree = repository.commit(head).await?.tree;
-        if let Some((Mark::Combined, made)) = Mark::find(repository, run).await?
-            && repository.commit(&made).await?.tree == tree
-        {
-            return Ok(made);
-        }
-        let made = repository.create_commit(words, &tree, &[base]).await?;
-        Mark::Combined.leave(repository, run, &made).await?;
-        Ok(made)
-    }
+/// None when the edit does not fit.
+async fn make_again(
+    repository: &Repository,
+    run: RunId,
+    edit: &Edit,
+    onto: &CommitHash,
+) -> Result<Option<CommitHash>, GitHubError> {
+    let Difference { base, head, .. } = edit.difference();
+    let built = repository.commit(head).await?;
+    let (from, to, words) = match edit {
+        Edit::Apply(_) => (base, head, built.words),
+        Edit::Revert(_) => (head, base, reverting(built, head)),
+    };
+    let Some(tree) = merge_difference(repository, run, (from, to), onto).await? else {
+        return Ok(None);
+    };
+    let commit = repository.create_commit(&words, &tree, &[onto]).await?;
+    Ok(Some(commit))
 }
 
-/// Puts what changed between two commits on top of a third one.
-async fn apply_difference(
+/// The files of `onto` with what changed between two commits. None when it does not fit.
+///
+/// `from` can be missing in the history of `onto`, for example when the part before was made
+/// again too. So both sides of the merge are new commits right on top of `from`, and git
+/// compares with it, whatever the history looks like.
+async fn merge_difference(
     repository: &Repository,
     run: RunId,
     (from, to): (&CommitHash, &CommitHash),
-    words: &CommitWords,
     onto: &CommitHash,
-) -> Result<Combined, GitHubError> {
-    let files = repository.commit(to).await?.tree;
-    // One commit with the whole difference and nothing else. So a merge compares with `from`,
-    // whatever the history in between looks like.
-    let difference = repository.create_commit(words, &files, &[from]).await?;
+) -> Result<Option<TreeHash>, GitHubError> {
+    let side = async |name: &str, commit| {
+        let Commit { tree, words, .. } = repository.commit(commit).await?;
+        // Two equal commits would have nothing to merge.
+        let words = CommitWords {
+            message: name.to_owned(),
+            ..words
+        };
+        repository.create_commit(&words, &tree, &[from]).await
+    };
+    let main = side("Main", onto).await?;
+    let difference = side("Difference", to).await?;
     // GitHub merges only into a branch.
     let branch = run_branch(run);
-    repository.set_branch(&branch, onto).await?;
+    repository.set_branch(&branch, &main).await?;
     let merged = repository.merge(&branch, &difference).await?;
     repository.delete_branch(&branch).await?;
-    match merged {
-        Merged::Fits(tree) => Ok(Combined::Commit(
-            repository.create_commit(words, &tree, &[onto]).await?,
-        )),
-        Merged::Conflict => Ok(Combined::Impossible),
-    }
+    Ok(match merged {
+        Merged::Fits(tree) => Some(tree),
+        Merged::Conflict => None,
+    })
 }
 
 /// In the words of `git revert`.
