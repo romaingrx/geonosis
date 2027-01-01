@@ -3,8 +3,8 @@ import { SidebarInset, SidebarProvider } from "@geonosis/ui/components/sidebar";
 import { SkipLink } from "@geonosis/ui/components/skip-link";
 import type { ReactNode } from "react";
 import { catalog } from "../commands/catalog";
+import { CONTENT_ID } from "../components/content";
 import { AppSidebar } from "./app-sidebar";
-import { CONTENT_ID } from "./content";
 import { useSidebarStore } from "./sidebar-store";
 
 /** What stays in place while the pages change. */

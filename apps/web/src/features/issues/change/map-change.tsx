@@ -6,10 +6,14 @@ import { Section, type SectionSize } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { FactList } from "../../../components/fact-list";
-import { comparePlan, type Match } from "../../maps/comparison";
-import { DifferenceMap } from "../../maps/difference-map";
-import { DifferenceRow } from "../../maps/difference-row";
-import { type MapView, movesShape } from "../../maps/drawing";
+import {
+	comparePlan,
+	DifferenceMap,
+	DifferenceRow,
+	type MapView,
+	type Match,
+	movesShape,
+} from "../../maps/embeds";
 
 interface MapChangeProps {
 	client: Client;

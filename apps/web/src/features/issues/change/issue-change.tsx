@@ -3,7 +3,7 @@ import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { GoalWords } from "../../goals/goal-words";
+import { GoalWords } from "../../goals/embeds";
 import { CoverList } from "./cover-list";
 import { GoalAnswers } from "./goal-answers";
 import { MapChange } from "./map-change";

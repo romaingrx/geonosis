@@ -1,7 +1,7 @@
 import { posix } from "node:path";
-import type { ESTree } from "@oxlint/plugins";
 import { definePlugin, defineRule } from "@oxlint/plugins";
-import { importedName, ReactNamespaces, staticSpecifier } from "./ast-names.ts";
+import { importedName, ReactNamespaces } from "./ast-names.ts";
+import { moduleSources } from "./module-sources.ts";
 
 // A file in packages/ui/src imports only from its own tier or a lower one, and
 // the subsystems never import each other. Each entry of `components/` and
@@ -101,6 +101,7 @@ function violation(from: Location, to: Location): string | null {
  */
 const REFUSED_PACKAGES: Readonly<Record<string, string>> = {
 	"@geonosis/api": "Take the data as a prop.",
+	"@geonosis/auth": "Sign-in uses ui, never the reverse.",
 	"@geonosis/logic": "Take the data as a prop.",
 	"@geonosis/web": "An app imports ui, never the reverse.",
 	"@tanstack/react-query": "Take the data and the callbacks as props.",
@@ -128,13 +129,6 @@ function selfImport(specifier: string): string {
 function outsideSrc(specifier: string): string {
 	return `\`${specifier}\` is outside packages/ui/src. Keep imports inside src/.`;
 }
-
-// `export ... from` carries a null source when it re-exports a local binding.
-type ModuleSourceHolder =
-	| ESTree.ImportDeclaration
-	| ESTree.ExportNamedDeclaration
-	| ESTree.ExportAllDeclaration
-	| ESTree.TSImportType;
 
 /** The path of a file from `packages/ui/src`, or null outside it. */
 function fromSrc(filename: string): string | null {
@@ -165,7 +159,7 @@ const tiers = defineRule({
 			};
 		}
 
-		const check = (source: ESTree.Node, specifier: string) => {
+		return moduleSources((source, specifier) => {
 			if (SELF_IMPORT.test(specifier)) {
 				context.report({ node: source, message: selfImport(specifier) });
 				return;
@@ -183,23 +177,7 @@ const tiers = defineRule({
 			const to = locate(toPath);
 			const message = to === null ? unknownFolder(toPath) : violation(from, to);
 			if (message !== null) context.report({ node: source, message });
-		};
-		// Type-only imports count too: they couple the tiers the same way.
-		const checkDeclaration = (node: ModuleSourceHolder) => {
-			if (node.source !== null) check(node.source, node.source.value);
-		};
-
-		return {
-			ImportDeclaration: checkDeclaration,
-			ExportNamedDeclaration: checkDeclaration,
-			ExportAllDeclaration: checkDeclaration,
-			TSImportType: checkDeclaration,
-			// A computed specifier cannot be resolved statically.
-			ImportExpression(node) {
-				const specifier = staticSpecifier(node.source);
-				if (specifier !== null) check(node.source, specifier);
-			},
-		};
+		});
 	},
 });
 

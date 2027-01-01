@@ -1,7 +1,11 @@
 {
 	"$schema": "../../node_modules/oxlint/configuration_schema.json",
 	"extends": ["../../.oxlintrc.jsonc"],
+	"jsPlugins": ["../../packages/ui/oxlint-plugins/layers.ts"],
 	"rules": {
+		"layers/levels": "error",
+		"layers/feature-order": "error",
+		"layers/feature-folders": "error",
 		"no-restricted-imports": [
 			"error",
 			{
@@ -13,6 +17,27 @@
 					{
 						"name": "@geonosis/api/sdk",
 						"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+					},
+					{
+						"name": "@geonosis/ui/dialog",
+						"message": "Use Credenza from @geonosis/ui/components/credenza.",
+					},
+					{
+						"name": "@geonosis/ui/dropdown-menu",
+						"message": "Use the parts of @geonosis/ui/components/action-menu.",
+					},
+					{
+						"name": "@geonosis/ui/sheet",
+						"message": "Use AppSheet from @geonosis/ui/components/app-sheet.",
+					},
+					{
+						"name": "@geonosis/ui/heading",
+						"message": "Use the headings of @geonosis/ui/components/heading.",
+					},
+					{
+						"name": "msw",
+						"importNames": ["http"],
+						"message": "Register the answer with the generated functions of @geonosis/api/msw. A URL written by hand does not change with the API.",
 					},
 				],
 			},
