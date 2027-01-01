@@ -11,6 +11,7 @@ use thiserror::Error;
 
 use crate::{
     context::Context,
+    conversations::Conversations,
     github::GitHub,
     http::{Bearer, Failure, OpenRequests},
     products::Products,
@@ -24,6 +25,7 @@ pub(crate) struct People {
     pub(crate) pool: PgPool,
     /// Until there is a sign-in, everyone who reaches this listener is this person.
     pub(crate) person: PersonId,
+    pub(crate) conversations: Conversations,
 }
 
 /// What the listener for the pods of runs keeps as long as it runs.
@@ -35,6 +37,7 @@ pub(crate) struct Pods {
     pub(crate) products: Products,
     pub(crate) open_requests: OpenRequests,
     pub(crate) github: GitHub,
+    pub(crate) conversations: Conversations,
 }
 
 #[derive(Debug, Error)]

@@ -14,6 +14,7 @@ use tokio::{
 
 use crate::{
     app::{people_app, pods_app},
+    conversations::Conversations,
     github::GitHub,
     http::REQUEST_LIMIT,
     products::Products,
@@ -48,10 +49,11 @@ pub async fn serve(
     listeners: Listeners,
     pool: PgPool,
     person: PersonId,
+    conversations: Conversations,
     core: impl Future<Output = Infallible>,
 ) -> io::Result<()> {
-    let people = axum::serve(listeners.people, people_app(pool.clone(), person))
-        .with_graceful_shutdown(stop_signal()?);
+    let for_people = people_app(pool.clone(), person, conversations.clone());
+    let people = axum::serve(listeners.people, for_people).with_graceful_shutdown(stop_signal()?);
     let stop_pods = stop_signal()?;
     let pods = async {
         match listeners.pods {
@@ -64,7 +66,7 @@ pub async fn serve(
             }) => {
                 axum::serve(
                     listener,
-                    pods_app(pool, tokens, product_pods, products, github),
+                    pods_app(pool, tokens, product_pods, products, github, conversations),
                 )
                 .with_graceful_shutdown(stop_pods)
                 .await

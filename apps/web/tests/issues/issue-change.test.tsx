@@ -71,6 +71,7 @@ const RUN: Run = {
 	place: { kind: "pod" },
 	status: "passed",
 	agent: null,
+	conversation: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
 	summary: { kind: "shown", text: "Added the part delivery." },

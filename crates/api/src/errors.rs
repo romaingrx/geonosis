@@ -26,6 +26,8 @@ pub enum ErrorCode {
     DecisionNotFound,
     RunNotFound,
     MapNotFound,
+    /// Core has nothing of the conversation of this run.
+    ConversationNotFound,
     /// The token does not say who asks, or not any more.
     UnknownToken,
     /// The caller may not do this. Only a person on the web page can approve.
@@ -40,6 +42,8 @@ pub enum ErrorCode {
     NotReady,
     /// The run has ended, so it can hand in nothing.
     RunEnded,
+    /// Core takes no more of the conversation of this run.
+    ConversationFull,
     /// The server failed. The request was not wrong.
     Internal,
 }
