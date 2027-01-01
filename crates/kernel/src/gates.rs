@@ -15,7 +15,8 @@ mod plan;
 mod prove;
 mod ship;
 
-pub(crate) use self::{approval::is_refused, evidence::done};
+pub(crate) use self::approval::is_refused;
+use self::evidence::done;
 pub use self::{
     approval::{Approval, Unapproved, wanted},
     evidence::BROKEN_LIMIT,

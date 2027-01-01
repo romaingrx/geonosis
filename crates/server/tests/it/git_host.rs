@@ -10,17 +10,23 @@
 use std::{
     collections::BTreeMap,
     fs,
+    future::pending,
     io::Write as _,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    str,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use axum::{
     Json, Router,
-    body::Bytes,
-    extract::{Path as UrlPath, Request, State},
-    http::{HeaderMap, Method, StatusCode, header::AUTHORIZATION},
+    body::{Body, Bytes, to_bytes},
+    extract::{DefaultBodyLimit, Path as UrlPath, Request, State},
+    http::{
+        HeaderMap, Method, StatusCode,
+        header::{AUTHORIZATION, CONTENT_TYPE},
+    },
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{any, get, post},
@@ -32,10 +38,10 @@ use kernel::{
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{net::TcpListener, task::JoinHandle, time::sleep};
 use uuid::Uuid;
 
-const TOKEN: &str = "token-of-the-installation";
+pub(crate) const TOKEN: &str = "token-of-the-installation";
 
 /// GitHub for one test. It stops with the test.
 pub(crate) struct GitHost {
@@ -48,11 +54,15 @@ type Shared = Arc<Mutex<Site>>;
 
 struct Site {
     root: PathBuf,
+    address: String,
     key: DecodingKey,
+    new_key: Option<String>,
     calls: usize,
     trouble: Trouble,
     pulls: Vec<Value>,
     moves: usize,
+    merge_branches: Vec<String>,
+    git_calls: Vec<Vec<u8>>,
 }
 
 #[derive(Clone)]
@@ -68,8 +78,21 @@ pub(crate) enum Trouble {
     Move(Value),
     /// A rule of main refuses it, for example because a check still runs.
     Blocked,
+    /// The same, and these are the check suites of each commit, with their newest check runs.
+    Checks(Value),
+    /// What GitHub says about the app itself.
+    App(Value),
+    /// The rights that somebody accepted for it.
+    Accepted(Value),
     /// The app lost its access to every repo.
     Hidden,
+    RateLimit,
+    Silent,
+    /// Every answer takes this long.
+    Slow(Duration),
+    Git(StatusCode),
+    /// GitHub takes the start of a push, and then nothing more.
+    Stuck,
 }
 
 type Answer = Result<Json<Value>, (StatusCode, Json<Value>)>;
@@ -109,25 +132,35 @@ impl GitHost {
             fs::create_dir_all(&folder).unwrap();
             git(&folder, &["init", "--quiet", "--bare"], b"").unwrap();
         }
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
         let public = openssl(&["rsa", "-pubout"], key.as_bytes()).unwrap();
         let shared = Arc::new(Mutex::new(Site {
             root,
+            address: address.clone(),
             key: DecodingKey::from_rsa_pem(&public).unwrap(),
+            new_key: Some(key.to_owned()),
             calls: 0,
             trouble: Trouble::None,
             pulls: Vec::new(),
             moves: 0,
+            merge_branches: Vec::new(),
+            git_calls: Vec::new(),
         }));
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
             .route("/app/installations/7/access_tokens", post(access_token))
+            .route("/app-manifests/{code}/conversions", post(conversion))
+            .route("/app", get(the_app))
+            .route("/users/{login}", get(user_with_login))
+            .route("/user/{id}", get(user_with_id))
             .route("/repos/{owner}/{name}", get(repository))
             .route("/repos/{owner}/{name}/{*call}", any(repo_call))
             .route("/graphql", post(graph))
             .layer(middleware::from_fn_with_state(Arc::clone(&shared), disturb))
+            .route("/{owner}/{name}/{service}", post(git_call))
+            .layer(DefaultBodyLimit::disable())
             .with_state(Arc::clone(&shared));
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
@@ -143,7 +176,9 @@ impl GitHost {
         let mut site = lock(&self.shared);
         site.calls = 0;
         site.moves = 0;
+        site.merge_branches.clear();
         site.pulls.clear();
+        site.git_calls.clear();
         site.trouble = trouble;
     }
 
@@ -157,6 +192,11 @@ impl GitHost {
         lock(&self.shared).moves
     }
 
+    /// Where each merge through the API went since then.
+    pub(crate) fn merge_branches(&self) -> Vec<String> {
+        lock(&self.shared).merge_branches.clone()
+    }
+
     /// The title and the commit of each pull request since then.
     pub(crate) fn pulls(&self) -> Vec<(String, String)> {
         let text = |value: &Value| value.as_str().unwrap().to_owned();
@@ -165,6 +205,10 @@ impl GitHost {
             .iter()
             .map(|pull| (text(&pull["title"]), text(&pull["sha"])))
             .collect()
+    }
+
+    pub(crate) fn git_calls(&self) -> Vec<Vec<u8>> {
+        lock(&self.shared).git_calls.clone()
     }
 
     pub(crate) fn git(&self, repo: &Repo, arguments: &[&str]) -> String {
@@ -182,12 +226,7 @@ impl GitHost {
         files: &[(&str, &[u8])],
     ) -> CommitHash {
         let folder = lock(&self.shared).root.join(repo.as_str());
-        let mut entries: BTreeMap<String, String> = BTreeMap::new();
-        for (path, content) in files {
-            let blob = git(&folder, &["hash-object", "-w", "--stdin"], content).unwrap();
-            entries.insert((*path).to_owned(), format!("100644,{}", line(blob)));
-        }
-        let tree = tree_of(&folder, None, &entries);
+        let tree = tree_of(&folder, files);
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
         parse(&commit_tree(&folder, &tree, &parents, message).unwrap())
     }
@@ -197,8 +236,16 @@ impl GitHost {
         let folder = lock(&self.shared).root.join(repo.as_str());
         let commit = commit.as_str();
         let blob = self.git(repo, &["rev-parse", &format!("{commit}:{path}")]);
-        let file = BTreeMap::from([(path.to_owned(), format!("100755,{blob}"))]);
-        let tree = tree_of(&folder, Some(commit), &file);
+        let index = folder.join(format!("index-{}", Uuid::new_v4()));
+        let run = |arguments: &[&str]| line(git_with(&folder, &index, arguments, b"").unwrap());
+        run(&["read-tree", commit]);
+        run(&[
+            "update-index",
+            "--cacheinfo",
+            &format!("100755,{blob},{path}"),
+        ]);
+        let tree = run(&["write-tree"]);
+        drop(fs::remove_file(&index));
         let parent = self.git(repo, &["rev-parse", &format!("{commit}^")]);
         parse(&commit_tree(&folder, &tree, &[&parent], "Program").unwrap())
     }
@@ -209,6 +256,12 @@ impl GitHost {
 
     pub(crate) fn main(&self, repo: &Repo) -> CommitHash {
         parse(&self.git(repo, &["rev-parse", "refs/heads/main"]))
+    }
+
+    /// The author and the committer.
+    pub(crate) fn signatures(&self, repo: &Repo, commit: &CommitHash) -> String {
+        let format = "--format=%an <%ae>, %cn <%ce>";
+        self.git(repo, &["show", "--no-patch", format, commit.as_str()])
     }
 
     /// Every file of a commit with its content.
@@ -251,14 +304,24 @@ fn git_with(
     arguments: &[&str],
     input: &[u8],
 ) -> Result<Vec<u8>, String> {
+    git_by([ADA, ADA], folder, index, arguments, input)
+}
+
+fn git_by(
+    who: [(&str, &str); 2],
+    folder: &Path,
+    index: &Path,
+    arguments: &[&str],
+    input: &[u8],
+) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     // Inside of a hook, these name the repo of these tests.
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"] {
         command.env_remove(name);
     }
-    for role in ["AUTHOR", "COMMITTER"] {
-        command.env(format!("GIT_{role}_NAME"), "Ada");
-        command.env(format!("GIT_{role}_EMAIL"), "ada@example.com");
+    for (role, (name, email)) in ["AUTHOR", "COMMITTER"].into_iter().zip(who) {
+        command.env(format!("GIT_{role}_NAME"), name);
+        command.env(format!("GIT_{role}_EMAIL"), email);
     }
     command
         .current_dir(folder)
@@ -291,8 +354,20 @@ fn output_of(mut command: Command, input: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
+const ADA: (&str, &str) = ("Ada", "ada@example.com");
+
 fn commit_tree(
     folder: &Path,
+    tree: &str,
+    parents: &[&str],
+    message: &str,
+) -> Result<String, String> {
+    commit_tree_by(folder, [ADA, ADA], tree, parents, message)
+}
+
+fn commit_tree_by(
+    folder: &Path,
+    who: [(&str, &str); 2],
     tree: &str,
     parents: &[&str],
     message: &str,
@@ -301,19 +376,25 @@ fn commit_tree(
     for parent in parents {
         arguments.extend(["-p", parent]);
     }
-    git(folder, &arguments, message.as_bytes()).map(line)
+    git_by(
+        who,
+        folder,
+        &folder.join("index"),
+        &arguments,
+        message.as_bytes(),
+    )
+    .map(line)
 }
 
-/// The entries of the base, with these files on top. Each has a mode and a blob.
-fn tree_of(folder: &Path, base: Option<&str>, files: &BTreeMap<String, String>) -> String {
+fn tree_of(folder: &Path, files: &[(&str, &[u8])]) -> String {
     let index = folder.join(format!("index-{}", Uuid::new_v4()));
-    let run = |arguments: &[&str]| line(git_with(folder, &index, arguments, b"").unwrap());
-    run(&["read-tree", base.unwrap_or("--empty")]);
-    for (path, blob) in files {
-        let entry = format!("{blob},{path}");
-        run(&["update-index", "--add", "--cacheinfo", &entry]);
+    for (path, content) in files {
+        let blob = line(git(folder, &["hash-object", "-w", "--stdin"], content).unwrap());
+        let entry = format!("100644,{blob},{path}");
+        let add = ["update-index", "--add", "--cacheinfo", &entry];
+        git_with(folder, &index, &add, b"").unwrap();
     }
-    let tree = run(&["write-tree"]);
+    let tree = line(git_with(folder, &index, &["write-tree"], b"").unwrap());
     drop(fs::remove_file(index));
     tree
 }
@@ -333,11 +414,25 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
             failed()
         }
         Trouble::Hidden => missing().into_response(),
+        Trouble::RateLimit => {
+            let message = "API rate limit exceeded for installation ID 7.";
+            refuse(StatusCode::FORBIDDEN, message).into_response()
+        }
+        Trouble::Silent => pending().await,
+        Trouble::Slow(time) => {
+            sleep(time).await;
+            next.run(request).await
+        }
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
         | Trouble::Overtaken(_)
         | Trouble::Blocked
+        | Trouble::Checks(_)
+        | Trouble::App(_)
+        | Trouble::Accepted(_)
+        | Trouble::Git(_)
+        | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
     }
 }
@@ -375,7 +470,39 @@ async fn installation(
 ) -> Answer {
     check_app(&shared, &headers)?;
     folder(&shared, &owner, &name)?;
-    Ok(Json(json!({"id": 7})))
+    let permissions = if let Trouble::Accepted(rights) = &lock(&shared).trouble {
+        rights.clone()
+    } else {
+        rights()
+    };
+    let page = "https://github.com/settings/installations/7";
+    Ok(Json(
+        json!({"id": 7, "html_url": page, "permissions": permissions}),
+    ))
+}
+
+fn rights() -> Value {
+    json!({"checks": "read", "contents": "write", "pull_requests": "write"})
+}
+
+/// Of a new app. GitHub takes it once.
+pub(crate) const CODE: &str = "code-of-the-app";
+
+/// How long GitHub takes for it.
+pub(crate) const CONVERSION: Duration = Duration::from_millis(300);
+
+async fn conversion(State(shared): State<Shared>, UrlPath(code): UrlPath<String>) -> Answer {
+    let pem = lock(&shared).new_key.take_if(|_| code == CODE);
+    let pem = pem.ok_or_else(missing)?;
+    sleep(CONVERSION).await;
+    Ok(Json(json!({
+        "id": 4242,
+        // The person changed the name on GitHub.
+        "slug": "another-name",
+        "pem": pem,
+        "client_secret": "secret-of-the-client",
+        "webhook_secret": null,
+    })))
 }
 
 async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
@@ -385,6 +512,36 @@ async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answe
         "expires_at": "2999-01-01T00:00:00Z",
         "permissions": {},
     })))
+}
+
+async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
+    check_app(&shared, &headers)?;
+    let app = if let Trouble::App(app) = &lock(&shared).trouble {
+        app.clone()
+    } else {
+        let owner = json!({"login": "ada", "type": "User"});
+        json!({"slug": "geonosis", "owner": owner, "permissions": rights()})
+    };
+    Ok(Json(app))
+}
+
+fn users() -> [Value; 2] {
+    [
+        json!({"id": 7, "login": "ada", "name": "Ada Lovelace"}),
+        json!({"id": 8, "login": "geonosis[bot]", "name": null}),
+    ]
+}
+
+async fn user_with_login(headers: HeaderMap, UrlPath(login): UrlPath<String>) -> Answer {
+    check_token(&headers)?;
+    let found = users().into_iter().find(|user| user["login"] == *login);
+    found.map(Json).ok_or_else(missing)
+}
+
+async fn user_with_id(headers: HeaderMap, UrlPath(id): UrlPath<u64>) -> Answer {
+    check_token(&headers)?;
+    let found = users().into_iter().find(|user| user["id"] == id);
+    found.map(Json).ok_or_else(missing)
 }
 
 fn folder(shared: &Shared, owner: &str, name: &str) -> Result<PathBuf, (StatusCode, Json<Value>)> {
@@ -399,7 +556,67 @@ async fn repository(
 ) -> Answer {
     check_token(&headers)?;
     folder(&shared, &owner, &name)?;
-    Ok(Json(json!({"node_id": format!("{owner}/{name}")})))
+    let address = lock(&shared).address.clone();
+    Ok(Json(json!({
+        "node_id": format!("{owner}/{name}"),
+        "clone_url": format!("{address}/{owner}/{name}.git"),
+    })))
+}
+
+/// GitHub shows the token only as the password of this user.
+fn check_password(headers: &HeaderMap) -> Result<(), (StatusCode, Json<Value>)> {
+    let expected = Base64::encode_string(format!("x-access-token:{TOKEN}").as_bytes());
+    (authorization(headers) == format!("Basic {expected}"))
+        .then_some(())
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "Bad credentials"))
+}
+
+async fn git_call(
+    State(shared): State<Shared>,
+    UrlPath((owner, name, service)): UrlPath<(String, String, String)>,
+    headers: HeaderMap,
+    body: Body,
+) -> MaybeEmpty {
+    check_password(&headers)?;
+    let folder = folder(&shared, &owner, name.strip_suffix(".git").unwrap())?;
+    let trouble = lock(&shared).trouble.clone();
+    if matches!(trouble, Trouble::Stuck) {
+        pending::<()>().await;
+    }
+    let body = to_bytes(body, usize::MAX).await.unwrap();
+    if let Trouble::Git(status) = trouble {
+        return Err(refuse(status, "No"));
+    }
+    lock(&shared).git_calls.push(body.to_vec());
+    Ok(http_backend(&folder, &service, &headers, &body))
+}
+
+fn http_backend(folder: &Path, service: &str, headers: &HeaderMap, body: &[u8]) -> Response {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .map_or("", |value| value.to_str().unwrap())
+    };
+    let mut command = Command::new("git");
+    command
+        .arg("http-backend")
+        .env("GIT_PROJECT_ROOT", folder)
+        .env("GIT_HTTP_EXPORT_ALL", "1")
+        .env("REMOTE_USER", "geonosis")
+        .env("REQUEST_METHOD", "POST")
+        .env("PATH_INFO", format!("/{service}"))
+        .env("CONTENT_TYPE", header("content-type"))
+        .env("GIT_PROTOCOL", header("git-protocol"));
+    let output = output_of(command, body).unwrap();
+    let end = output.windows(4).position(|four| four == b"\r\n\r\n");
+    let (head, rest) = output.split_at(end.unwrap());
+    let kind = str::from_utf8(head)
+        .unwrap()
+        .lines()
+        .find_map(|line| line.strip_prefix("Content-Type: "))
+        .unwrap()
+        .to_owned();
+    ([(CONTENT_TYPE, kind)], rest[4..].to_vec()).into_response()
 }
 
 async fn repo_call(
@@ -425,11 +642,11 @@ async fn repo_call(
         }
         ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
-        ("GET", "trees", hash) => tree_answer(&folder, hash),
-        ("POST", "trees", _) => Ok(create_tree(&folder, &body)),
-        ("GET", "blobs", hash) => blob_answer(&folder, hash),
-        ("POST", "blobs", _) => create_blob(&folder, &body),
-        ("POST", "merges", _) => return merge(&folder, &body),
+        ("POST", "merges", _) => {
+            let branch = string(&body, "base").to_owned();
+            lock(&shared).merge_branches.push(branch);
+            return merge(&folder, &body);
+        }
         ("GET", "compare", range) => compare(&folder, range),
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
         _ => Err(missing()),
@@ -481,9 +698,9 @@ fn move_ref(folder: &Path, name: &str, body: &Value) -> Answer {
 }
 
 fn commit_answer(folder: &Path, hash: &str) -> Answer {
-    let show = ["show", "--no-patch", "--format=%T%n%P%n%B", hash];
+    let show = ["show", "--no-patch", "--format=%T%n%P%n%an%n%ae%n%B", hash];
     let shown = line(git(folder, &show, b"").map_err(|_| missing())?);
-    let mut lines = shown.splitn(3, '\n');
+    let mut lines = shown.splitn(5, '\n');
     let tree = lines.next().unwrap();
     let parents: Vec<_> = lines
         .next()
@@ -491,10 +708,15 @@ fn commit_answer(folder: &Path, hash: &str) -> Answer {
         .split_whitespace()
         .map(|parent| json!({"sha": parent}))
         .collect();
+    let author = json!({"name": lines.next().unwrap(), "email": lines.next().unwrap()});
     let message = lines.next().unwrap_or_default();
-    Ok(Json(
-        json!({"sha": hash, "tree": {"sha": tree}, "parents": parents, "message": message}),
-    ))
+    Ok(Json(json!({
+        "sha": hash,
+        "tree": {"sha": tree},
+        "parents": parents,
+        "author": author,
+        "message": message,
+    })))
 }
 
 fn create_commit(folder: &Path, body: &Value) -> Answer {
@@ -503,62 +725,18 @@ fn create_commit(folder: &Path, body: &Value) -> Answer {
         .iter()
         .map(|parent| parent.as_str().unwrap())
         .collect();
-    let made = commit_tree(
+    let who = ["author", "committer"].map(|role| {
+        let signature = &body[role];
+        (string(signature, "name"), string(signature, "email"))
+    });
+    let made = commit_tree_by(
         folder,
+        who,
         string(body, "tree"),
         &parents,
         string(body, "message"),
     );
     commit_answer(folder, &made.map_err(|error| invalid(&error))?)
-}
-
-fn tree_answer(folder: &Path, hash: &str) -> Answer {
-    let list = line(git(folder, &["ls-tree", "-r", "-t", hash], b"").map_err(|_| missing())?);
-    let entry = |line: &str| {
-        let (kind, path) = line.split_once('\t').unwrap();
-        let mut words = kind.split(' ');
-        let mut word = || words.next().unwrap();
-        json!({"mode": word(), "type": word(), "sha": word(), "path": path})
-    };
-    let entries: Vec<_> = list.lines().map(entry).collect();
-    Ok(Json(
-        json!({"sha": hash, "tree": entries, "truncated": false}),
-    ))
-}
-
-fn create_tree(folder: &Path, body: &Value) -> Json<Value> {
-    let files = body["tree"].as_array().unwrap().iter();
-    let files = files
-        .map(|file| {
-            (
-                string(file, "path").to_owned(),
-                format!("{},{}", string(file, "mode"), string(file, "sha")),
-            )
-        })
-        .collect();
-    let tree = tree_of(folder, body["base_tree"].as_str(), &files);
-    Json(json!({"sha": tree}))
-}
-
-fn blob_answer(folder: &Path, hash: &str) -> Answer {
-    let content = git(folder, &["cat-file", "blob", hash], b"").map_err(|_| missing())?;
-    // GitHub breaks the text into lines.
-    let encoded = Base64::encode_string(&content);
-    let lines: Vec<_> = encoded
-        .as_bytes()
-        .chunks(60)
-        .map(String::from_utf8_lossy)
-        .collect();
-    Ok(Json(
-        json!({"content": lines.join("\n"), "encoding": "base64"}),
-    ))
-}
-
-fn create_blob(folder: &Path, body: &Value) -> Answer {
-    let encoded = string(body, "content").replace('\n', "");
-    let content = Base64::decode_vec(&encoded).map_err(|_| invalid("content is not base64"))?;
-    let hash = git(folder, &["hash-object", "-w", "--stdin"], &content).unwrap();
-    Ok(Json(json!({"sha": line(hash)})))
 }
 
 fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
@@ -579,7 +757,8 @@ fn merge(folder: &Path, body: &Value) -> MaybeEmpty {
 
 fn compare(folder: &Path, range: &str) -> Answer {
     let (base, head) = range.split_once("...").unwrap();
-    let head = format!("refs/heads/{head}");
+    let branch = format!("refs/heads/{head}");
+    let head = one_ref(folder, &branch).map_or(head, |_| &branch);
     let count = |between: String| git(folder, &["rev-list", "--count", &between], b"").map(line);
     let ahead = count(format!("{base}..{head}")).map_err(|_| missing())?;
     let behind = count(format!("{head}..{base}")).map_err(|_| missing())?;
@@ -611,22 +790,40 @@ async fn graph(
     Json(body): Json<Value>,
 ) -> Answer {
     check_token(&headers)?;
-    if string(&body, "query").starts_with("query") {
+    let query = string(&body, "query");
+    if query.contains("checkSuites") {
+        return Ok(check_suites(&shared, &body["variables"]));
+    }
+    if query.starts_with("query") {
         return Ok(pull_state(&shared, &body["variables"]["branch"]));
     }
     move_main(&shared, &body)
 }
 
+fn check_suites(shared: &Shared, variables: &Value) -> Json<Value> {
+    let site = lock(shared);
+    let asked = (&variables["pull"], &variables["commit"]);
+    let mut pulls = site.pulls.iter();
+    assert!(pulls.any(|pull| (&pull["head"], &pull["sha"]) == asked));
+    let suites = if let Trouble::Checks(suites) = &site.trouble {
+        suites.clone()
+    } else {
+        json!([])
+    };
+    let commit = json!({"checkSuites": {"nodes": suites}});
+    Json(json!({"data": {"repository": {"commit": commit}}}))
+}
+
 fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {
     let site = lock(shared);
-    let state = if matches!(site.trouble, Trouble::Blocked) {
+    let state = if matches!(site.trouble, Trouble::Blocked | Trouble::Checks(_)) {
         "BLOCKED"
     } else {
         "CLEAN"
     };
     let of_branch = site.pulls.iter().filter(|pull| pull["head"] == *branch);
     let nodes: Vec<_> = of_branch
-        .map(|_| json!({"mergeStateStatus": state}))
+        .map(|pull| json!({"id": pull["head"], "mergeStateStatus": state}))
         .collect();
     Json(json!({"data": {"repository": {"pullRequests": {"nodes": nodes}}}}))
 }
@@ -649,11 +846,21 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
     };
     match site.trouble.clone() {
         Trouble::Move(answer) => return Ok(Json(answer)),
-        Trouble::Blocked => return refused("UNPROCESSABLE"),
+        Trouble::Blocked | Trouble::Checks(_) => return refused("UNPROCESSABLE"),
         Trouble::Overtaken(commit) => {
             git(&folder, &["update-ref", name, commit.as_str()], b"").unwrap();
         }
-        Trouble::None | Trouble::Before(_) | Trouble::After(_) | Trouble::Hidden => {}
+        Trouble::None
+        | Trouble::Before(_)
+        | Trouble::After(_)
+        | Trouble::App(_)
+        | Trouble::Accepted(_)
+        | Trouble::Hidden
+        | Trouble::RateLimit
+        | Trouble::Silent
+        | Trouble::Slow(_)
+        | Trouble::Git(_)
+        | Trouble::Stuck => {}
     }
     let is_forward = ["merge-base", "--is-ancestor", before, after];
     if git(&folder, &is_forward, b"").is_err() || update["force"] != json!(false) {

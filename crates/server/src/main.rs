@@ -4,6 +4,7 @@ use std::{
     fs,
     future::pending,
     io::{self, Write as _},
+    net::Ipv4Addr,
     num::NonZeroU32,
     path::{Path, PathBuf},
     process::ExitCode,
@@ -11,7 +12,8 @@ use std::{
     sync::Arc,
 };
 
-use clap::{Parser, Subcommand};
+use api::maps::UNTRUE_MAP;
+use clap::{Args, Parser, Subcommand};
 use kernel::products::ProductName;
 use kube::{
     Client, Config,
@@ -20,8 +22,11 @@ use kube::{
 use server::{
     ForPods, Listeners,
     database::{self, OpenError},
-    github::{GitHub, GitHubError},
-    kubernetes::{Addresses, KubernetesPods, KubernetesTokens, PodSize},
+    github::{
+        APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubError, RegisterError, Registration,
+        register,
+    },
+    kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
     products::{Products, Settings, SettingsError},
@@ -40,9 +45,8 @@ const PRODUCTS: &str = "GEONOSIS_PRODUCTS";
 const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
 const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
-const GITHUB_APP: &str = "GEONOSIS_GITHUB_APP";
 const GITHUB_KEY_FILE: &str = "GEONOSIS_GITHUB_KEY_FILE";
-/// Only for another GitHub than the public one.
+/// Only for a stand-in, because the links that a person gets are those of the public one.
 const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
 const PUBLIC_GITHUB: &str = "https://api.github.com";
 /// With one of these, core works by itself and needs the others too.
@@ -51,7 +55,7 @@ const FOR_CORE: [&str; 7] = [
     CORE,
     GATEWAY,
     RUN_LIMIT,
-    GITHUB_APP,
+    APP_ID,
     GITHUB_KEY_FILE,
     GITHUB_API,
 ];
@@ -75,9 +79,26 @@ enum Command {
     Serve,
     /// Print the `OpenAPI` document of the API
     Openapi,
+    /// Make the GitHub App as which core works, and save its id and key for `serve`
+    CreateApp(CreateApp),
     /// Keep the map of a product and its code the same
     #[command(subcommand)]
     Map(MapCommand),
+}
+
+#[derive(Args)]
+struct CreateApp {
+    /// It is new on GitHub, where you can still change it
+    name: AppName,
+    /// Of this machine, for the page in your browser
+    #[arg(long)]
+    port: u16,
+    /// The file of settings that gets the id
+    #[arg(long)]
+    settings: PathBuf,
+    /// The file that gets the private key
+    #[arg(long)]
+    key: PathBuf,
 }
 
 /// Each one reads the repo in the current folder, from its root.
@@ -91,7 +112,7 @@ enum MapCommand {
     },
     /// Draw the map again
     Write,
-    /// Print what changed on the map between two commits as JSON
+    /// Print what changed on the map between two commits as JSON, or end with 3 when the later map is not true
     Diff { before: String, after: String },
     /// Migrate the database, then save the map of the current commit for the web page, in the database of `DATABASE_URL`
     Save { product: ProductName },
@@ -138,6 +159,16 @@ enum CommandError {
     GitHubKey(#[source] io::Error),
     #[error("cannot connect to GitHub: {0}")]
     GitHub(#[from] GitHubError),
+    #[error(transparent)]
+    AppFiles(#[from] AppFilesError),
+    #[error("cannot show the page on port {port}: {cause}")]
+    Page {
+        port: u16,
+        #[source]
+        cause: io::Error,
+    },
+    #[error(transparent)]
+    Register(#[from] RegisterError),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -148,6 +179,8 @@ enum CommandError {
     Print(io::Error),
     #[error(transparent)]
     Map(#[from] MapError),
+    #[error(transparent)]
+    UntrueMap(MapError),
     #[error(transparent)]
     SaveMap(#[from] SaveError),
     #[error("{}: {source}", path.display())]
@@ -175,13 +208,18 @@ async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Serve => serve().await,
         Command::Openapi => print_openapi(),
+        Command::CreateApp(command) => create_app(command).await,
         Command::Map(command) => map(command).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
-            ExitCode::FAILURE
+            if matches!(error, CommandError::UntrueMap(_)) {
+                ExitCode::from(UNTRUE_MAP)
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
@@ -193,16 +231,22 @@ async fn serve() -> Result<(), CommandError> {
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
-    let person = people::enroll(&pool, &login).await?;
-    people::make_admin(&pool, person).await?;
-    let (pods, core) = match work {
-        Work::People => (None, None),
-        Work::Pods(cluster) => (Some(cluster.for_pods(Products::default())), None),
+    let (person, pods, core) = match work {
+        Work::People => (people::enroll(&pool, &login).await?, None, None),
+        Work::Pods(cluster) => (
+            people::enroll(&pool, &login).await?,
+            Some(cluster.for_pods(Products::default(), GitHub::default())),
+            None,
+        ),
         Work::Core(cluster, core) => {
-            let (products, core) = core.connect(&cluster, &pool).await?;
-            (Some(cluster.for_pods(products)), Some(core))
+            let github = core.github().await?;
+            let account = github.account(&login).await?;
+            let person = people::enroll_account(&pool, &login, &account).await?;
+            let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
+            (person, Some(cluster.for_pods(products, github)), Some(core))
         }
     };
+    people::make_admin(&pool, person).await?;
     let core = Box::pin(async {
         match core {
             Some(core) => core.run().await,
@@ -254,43 +298,36 @@ impl CoreSettings {
             gateway: parsed(GATEWAY, "10.42.0.1:4002")?,
         };
         let run_limit = parsed(RUN_LIMIT, "2")?;
-        let github_app = parsed(GITHUB_APP, "123456")?;
+        let github_app = parsed(APP_ID, "123456")?;
         let github_key = setting(GITHUB_KEY_FILE, "/etc/geonosis/github.pem")?;
-        let api = match env::var(GITHUB_API) {
-            Err(VarError::NotPresent) => PUBLIC_GITHUB.to_owned(),
-            Err(VarError::NotUnicode(_)) => {
-                return Err(CommandError::UnreadableSetting(GITHUB_API));
-            }
-            Ok(address) => address,
-        };
         Ok(Self {
             products: Settings::read(Path::new(&products))?,
             addresses,
             run_limit,
-            github_api: api,
+            github_api: github_api()?,
             github_app,
             github_key: fs::read_to_string(github_key).map_err(CommandError::GitHubKey)?,
         })
+    }
+
+    async fn github(&self) -> Result<GitHub, GitHubError> {
+        let repos = self.products.repos().cloned().collect();
+        GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos).await
     }
 
     async fn connect(
         self,
         cluster: &Cluster,
         pool: &PgPool,
+        github: GitHub,
     ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
-        let products = self.products.with_owners(pool).await?;
-        let repos = products
-            .iter()
-            .flat_map(|product| product.repos.iter().chain([&product.checks_repo]))
-            .cloned()
-            .collect();
-        let github = GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos);
+        let products = self.products.with_owners(pool, GitHub::SYSTEM).await?;
         let core = Reconciler::new(
             pool.clone(),
             products.clone(),
             self.run_limit,
             KubernetesPods::new(cluster.client.clone(), self.addresses, POD_SIZE),
-            github.await?,
+            github,
             Pace::default(),
         );
         Ok((products, core))
@@ -314,11 +351,13 @@ impl Cluster {
         Ok(Self { client, listener })
     }
 
-    fn for_pods(self, products: Products) -> ForPods {
+    fn for_pods(self, products: Products, github: GitHub) -> ForPods {
         ForPods {
             listener: self.listener,
-            tokens: Arc::new(KubernetesTokens::new(self.client)),
+            tokens: Arc::new(KubernetesTokens::new(self.client.clone())),
+            product_pods: Arc::new(KubernetesProductPods::new(self.client)),
             products,
+            github,
         }
     }
 }
@@ -332,6 +371,25 @@ async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener
             address,
             cause,
         })
+}
+
+async fn create_app(command: CreateApp) -> Result<(), CommandError> {
+    let CreateApp {
+        name,
+        port,
+        settings,
+        key,
+    } = command;
+    let page = |cause| CommandError::Page { port, cause };
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await;
+    let listener = listener.map_err(page)?;
+    let free = listener.local_addr().map_err(page)?.port();
+    // Only after the port is ours, because another start may wait with the same files.
+    let files = AppFiles::open(settings, key)?;
+    let registration = Registration::new(&github_api()?, name, free)?;
+    print(&format!("Open {}", registration.page()))?;
+    let install = register(listener, registration, files).await?;
+    print(&format!("Saved. Install the app on your repos: {install}"))
 }
 
 async fn map(command: MapCommand) -> Result<(), CommandError> {
@@ -358,8 +416,14 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
         }
         MapCommand::Diff { before, after } => {
             let before = Tree::of_commit(root, &before)?;
-            let after = Tree::of_commit(root, &after)?;
-            let differences = serde_json::to_string_pretty(&maps::differences(&before, &after)?);
+            let after = Tree::of_commit(root, &after).map_err(untrue)?;
+            let differences = maps::differences(&before, &after).map_err(|error| {
+                match maps::true_map(&after) {
+                    Err(of_later) => untrue(of_later),
+                    Ok(_) => error.into(),
+                }
+            })?;
+            let differences = serde_json::to_string_pretty(&differences);
             writeln!(io::stdout(), "{}", differences.map_err(CommandError::Json)?)
                 .map_err(CommandError::Print)
         }
@@ -373,8 +437,34 @@ async fn map(command: MapCommand) -> Result<(), CommandError> {
     }
 }
 
+/// Whether the commit is at fault, or git and the machine.
+const fn untrue(error: MapError) -> CommandError {
+    match error {
+        MapError::Missing
+        | MapError::Toml { .. }
+        | MapError::Json { .. }
+        | MapError::NotText { .. }
+        | MapError::Untrue(_) => CommandError::UntrueMap(error),
+        MapError::File { .. } | MapError::Start(_) | MapError::Git(_) | MapError::GitAnswer => {
+            CommandError::Map(error)
+        }
+    }
+}
+
 fn print_openapi() -> Result<(), CommandError> {
-    writeln!(io::stdout(), "{}", server::openapi()?).map_err(CommandError::Print)
+    print(&server::openapi()?)
+}
+
+fn print(text: &str) -> Result<(), CommandError> {
+    writeln!(io::stdout(), "{text}").map_err(CommandError::Print)
+}
+
+fn github_api() -> Result<String, CommandError> {
+    match env::var(GITHUB_API) {
+        Err(VarError::NotPresent) => Ok(PUBLIC_GITHUB.to_owned()),
+        Err(VarError::NotUnicode(_)) => Err(CommandError::UnreadableSetting(GITHUB_API)),
+        Ok(address) => Ok(address),
+    }
 }
 
 fn parsed<T>(name: &'static str, example: &'static str) -> Result<T, CommandError>

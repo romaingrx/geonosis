@@ -1,5 +1,7 @@
 //! What a pod gets when it asks for its work, and what it can hand in.
 
+use std::{iter, mem, time::Duration};
+
 use api::{
     changes::Covered,
     commits::{CommitHash, RepoCommit},
@@ -8,8 +10,8 @@ use api::{
     maps::MapDifference,
     repos::RepoName,
     runs::{
-        Agent, Assignment, CheckKind, CheckResult, HandIn, Job as WireJob, Role, RunResult,
-        Verdict, Work as Task, WrittenCheck,
+        Agent, Assignment, CheckKind, HandIn, Job as WireJob, Role, RunResult, TriedCheck, Verdict,
+        Work as Task, WrittenCheck,
     },
 };
 use axum::{
@@ -24,18 +26,23 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use server::{
-    decisions::{Choice, Decisions},
     goals::{EditNumber, Goals, Words},
     products::Products,
+    tokens::Audience,
 };
-use sqlx::{PgPool, types::Uuid};
+use sqlx::{PgPool, Postgres, Transaction, types::Uuid};
+use tokio::time::timeout;
 use tower::ServiceExt as _;
 
 use crate::{
-    client::{enroll, json_post, key, send},
+    client::{enroll, get, json_post, key, send},
+    limits::until_a_query_waits,
     questions::say,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
-    work::{REPO, Work, built, commit, criterion, goal_text, handed_in, reason, repo, service},
+    work::{
+        REPO, Work, built, checks_repo, commit, covers, criterion, failed_checks, goal_text,
+        handed_in, part, planned, repo, service,
+    },
 };
 
 const WORK: &str = "/api/run";
@@ -58,6 +65,8 @@ fn with_token(mut request: Request<Body>, token: &str) -> Request<Body> {
     request.headers_mut().insert(AUTHORIZATION, value);
     request
 }
+
+const OF_ANOTHER: &str = "of-another";
 
 fn ask() -> Request<Body> {
     Request::get(WORK).body(Body::empty()).unwrap()
@@ -96,7 +105,7 @@ impl Work {
         assignment
     }
 
-    async fn prompt(&self, run: RunId) -> String {
+    pub(crate) async fn prompt(&self, run: RunId) -> String {
         let (_, prompt) = agent_and_prompt(self.assignment(run).await.work);
         prompt
     }
@@ -128,14 +137,13 @@ fn agent_and_prompt(task: Task) -> (Agent, String) {
     }
 }
 
-fn failed_checks() -> RunResult {
-    RunResult::Checked {
-        results: vec![CheckResult {
-            name: "folds".to_owned(),
-            verdict: Verdict::Failed,
-        }],
-        map: Vec::new(),
-    }
+#[sqlx::test]
+async fn a_check_gets_nothing_until_the_product_has_an_address(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_check).await;
+    // `geo` tries again only when core failed.
+    let core_failed = (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal);
+    assert_eq!(work.refused(run, ask()).await, core_failed);
 }
 
 /// The last part of a prompt.
@@ -155,7 +163,9 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
         run: named,
         job,
         code,
+        checks,
         work: task,
+        change,
         expires_at,
     } = work.assignment(run).await;
     assert_eq!(named, Uuid::from_u128(run.get()));
@@ -165,6 +175,7 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
         commit: CommitHash(commit(1).as_str().to_owned()),
     };
     assert_eq!(code, [main]);
+    assert_eq!((checks, change), (None, Vec::new()));
     let saved = "select extract(epoch from expires_at)::bigint from run where job = 'build'";
     assert_eq!(expires_at.unix_timestamp(), work.number(saved).await);
     let (agent, prompt) = agent_and_prompt(task);
@@ -186,7 +197,11 @@ Build the change below in the repo in this folder, and follow the instructions o
 - Commit everything on the current branch. What is not committed is lost.
 - Nobody can answer a question. Decide yourself, and say what you decided.
 - Checks that you do not see test the change afterwards. They know only what is written below.
-- End with a short message that says what you did.
+- The change lands as one pull request, unless you name its parts. Then each part becomes a pull
+  request with one commit, in your order. Name parts only when each one makes sense alone and
+  keeps the checks of the repo green, because main is at that state between them.
+- A part ends at one of your commits, and the next part starts there. The last part ends at your
+  last commit.
 
 # The change
 
@@ -214,6 +229,131 @@ poggle build
 The map of the product stays as it is.
 "
     );
+}
+
+const fn is_plan(job: &Job) -> bool {
+    matches!(job, Job::Plan)
+}
+
+#[sqlx::test]
+async fn a_planner_gets_its_whole_work(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    let first = work.assignment(run).await;
+    assert_eq!(first.job, WireJob::Plan);
+    let main = RepoCommit {
+        repo: RepoName(REPO.to_owned()),
+        commit: CommitHash(commit(1).as_str().to_owned()),
+    };
+    assert_eq!(first.code, [main]);
+
+    work.main.insert(repo(), commit(2));
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    let again = work.assignment(run).await;
+    assert_eq!(again, first, "main moved");
+
+    let (agent, prompt) = agent_and_prompt(first.work);
+    assert_eq!(
+        (agent.role, &*agent.model),
+        (Role::Planner, "claude-planner")
+    );
+    assert_eq!(
+        prompt,
+        "\
+Plan the change below for the repo in this folder. Read its code and the map of the product first.
+
+- Change nothing. Somebody else builds it, and gets the goal, your criteria and your change of the map.
+- Nobody can answer a question. Decide yourself, and say what you decided.
+
+# The change
+
+Fold constants
+
+# The goal
+
+Constants are folded
+
+# Why
+
+Speed
+
+# What others can call or see
+
+poggle build
+
+# The criteria of the goal
+
+- `folds`, revision 1: It folds
+  How to see it: Run it
+
+# The repos of the product
+
+- ada/poggle
+"
+    );
+}
+
+#[sqlx::test]
+async fn the_next_planner_reads_why_a_person_refused_the_map(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    work.give(run, &handed_in(planned_with(link()))).await;
+    refuse(&mut work, "Ask the api\n# The goal").await;
+    let next = work.until_running(is_plan).await;
+    let prompt = work.prompt(next).await;
+    let line = serde_json::to_string(&[link()]).unwrap();
+    let refusal = format!(
+        "\n# Changes of the map that a person refused\n\n> {line}\n\n> Ask the api\n> # The goal\n"
+    );
+    assert!(prompt.ends_with(&refusal), "{prompt}");
+
+    let approved = MapDifference::PartAdded {
+        part: "folder".to_owned(),
+    };
+    work.give(next, &handed_in(planned_with(approved))).await;
+    work.until_running(is_build).await;
+    edit_criterion(&work).await;
+    let last = work.until_running(is_plan).await;
+    let after_a_yes = work.prompt(last).await;
+    let words = "\n# Changes of the map that a person refused\n\n> Ask the api\n> # The goal\n";
+    assert!(after_a_yes.ends_with(words), "{after_a_yes}");
+}
+
+fn planned_with(difference: MapDifference) -> RunResult {
+    let mut plan = planned();
+    if let RunResult::Planned { map_change, .. } = &mut plan {
+        map_change.push(difference);
+    }
+    plan
+}
+
+#[sqlx::test]
+async fn a_planner_learns_nothing_about_the_hidden_checks(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_plan).await;
+    let before = work.prompt(run).await;
+    let check = work.until_running(is_check).await;
+    work.give(check, &saying(failed_checks(), "folds got 5"))
+        .await;
+    work.until_running(is_build).await;
+    edit_criterion(&work).await;
+    let next = work.until_running(is_plan).await;
+    let prompt = work.prompt(next).await;
+    let same = before.replace("revision 1: It folds", "revision 2: It folds all");
+    assert_eq!(prompt, same);
+}
+
+async fn edit_criterion(work: &Work) {
+    let text = GoalText {
+        criteria: vec![criterion(2, "It folds all")],
+        ..goal_text()
+    };
+    let goals: Goals = service(&work.pool, Caller::Web(work.ada));
+    let words = Words::parse(text).unwrap();
+    goals
+        .edit(work.goal, EditNumber::FIRST, words)
+        .await
+        .unwrap();
 }
 
 fn link() -> MapDifference {
@@ -251,7 +391,6 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
     });
     let planner = work.until_running(|job| *job == Job::Plan).await;
     let plan = RunResult::Planned {
-        goal: Some(work.goal.get()),
         covers: two.to_vec(),
         repos: vec![RepoName(REPO.to_owned())],
         map_change: vec![link()],
@@ -259,8 +398,7 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
     };
     work.give(planner, &handed_in(plan)).await;
 
-    let writes = |job: &Job| matches!(job, Job::WriteChecks { .. });
-    let checker = work.until_running(writes).await;
+    let checker = work.until_running(is_writing).await;
     let checks = RunResult::ChecksWritten {
         commit: CommitHash(commit(90).as_str().to_owned()),
         checks: vec![WrittenCheck {
@@ -269,8 +407,21 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
             kind: CheckKind::New,
         }],
     };
-    work.give(checker, &handed_in(checks)).await;
+    // Not from the pod, because these checks are not on GitHub.
+    work.hand_in(Caller::Run(checker), checker, checks)
+        .await
+        .unwrap();
     work
+}
+
+#[sqlx::test]
+async fn the_reason_of_a_run_that_broke_off_is_in_no_prompt(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let first = work.until_running(is_build).await;
+    let prompt = work.prompt(first).await;
+    work.give(first, &saying(RunResult::BrokeOff, "No credit is left"))
+        .await;
+    assert_eq!(work.next_prompt().await, prompt);
 }
 
 #[sqlx::test]
@@ -310,6 +461,85 @@ async fn no_harness_reads_the_title_as_a_command(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_reviewer_reads_the_goal_and_both_commits(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let build = work.until_running(is_build).await;
+    let base = work.assignment(build).await.code;
+    work.hand_in(Caller::Run(build), build, built(90))
+        .await
+        .unwrap();
+    let review = work.until_running(is_review).await;
+    let assignment = work.assignment(review).await;
+    assert_eq!((&assignment.code, assignment.checks), (&base, None));
+    let head = CommitHash(commit(90).as_str().to_owned());
+    let change = RepoCommit {
+        repo: RepoName(REPO.to_owned()),
+        commit: head.clone(),
+    };
+    assert_eq!(assignment.change, [change]);
+    let (agent, prompt) = agent_and_prompt(assignment.work);
+    assert_eq!(agent.role, Role::Reviewer);
+    let (_, sections) = prompt.split_once("\n# The change\n").unwrap();
+    let [start] = base.as_slice() else {
+        panic!("{base:?}");
+    };
+    assert_eq!(
+        sections,
+        format!(
+            "
+Fold constants
+
+# The goal
+
+Constants are folded
+
+# Why
+
+Speed
+
+# What others can call or see
+
+poggle build
+
+# What has to be true
+
+- It folds
+  How to see it: Run it
+
+# The map
+
+The map of the product stays as it is.
+
+# The commits to compare
+
+- ada/poggle: from `{}` to `{}`
+",
+            start.commit.0, head.0
+        )
+    );
+}
+
+#[sqlx::test]
+async fn a_reviewer_reads_where_each_part_starts_and_ends(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let build = work.until_running(is_build).await;
+    let [start] = work.assignment(build).await.code.try_into().unwrap();
+    let code = [90, 91].map(|number| part(&repo(), &commit(number), None));
+    let built = RunResult::Built { code: code.into() };
+    work.hand_in(Caller::Run(build), build, built)
+        .await
+        .unwrap();
+    let review = work.until_running(is_review).await;
+    let (_, prompt) = agent_and_prompt(work.assignment(review).await.work);
+    let [first, second] = [90, 91].map(|number| commit(number).as_str().to_owned());
+    let start = start.commit.0;
+    let parts = format!(
+        "\n- ada/poggle: from `{start}` to `{first}`\n- ada/poggle: from `{first}` to `{second}`\n"
+    );
+    assert!(prompt.ends_with(&parts), "{prompt}");
+}
+
+#[sqlx::test]
 async fn the_next_build_reads_what_the_reviewer_said(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let review = saying(
@@ -334,16 +564,128 @@ async fn the_next_build_reads_why_the_last_one_gave_up(pool: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn long_words_do_not_fill_the_next_prompt(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let mut run = work.until_running(is_build).await;
+    let kept = "é".repeat(10_000);
+    for (words, rest) in [
+        (kept.clone(), ""),
+        (
+            format!("{kept}!"),
+            "\n\nOnly the first 10000 characters are here.",
+        ),
+    ] {
+        work.give(run, &saying(RunResult::Failed, &words)).await;
+        run = work.until_running(is_build).await;
+        assert_eq!(
+            setback(&work.prompt(run).await),
+            format!("The build itself failed.\n\n> {kept}{rest}")
+        );
+    }
+}
+
+/// The pods of two runs, and a lock that each request of the first one waits for.
+async fn with_a_busy_run(pool: &PgPool) -> (axum::Router, Transaction<'static, Postgres>) {
+    let mut work = Work::new(pool.clone()).await;
+    let busy = work.until_running(is_build).await;
+    let other_issue = work.another_issue().await;
+    let busy_issue = mem::replace(&mut work.issue, other_issue);
+    work.seen.clear();
+    let other = work.until_running(is_build).await;
+    let app = work.pods(Known {
+        runs: [
+            (OF_CORE, (busy, Audience::Core)),
+            (OF_ANOTHER, (other, Audience::Core)),
+        ]
+        .into(),
+        is_down: false,
+    });
+    let mut lock = pool.begin().await.unwrap();
+    sqlx::query("select from issue where number = $1 for update")
+        .bind(busy_issue.get())
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    (app, lock)
+}
+
+/// More than there are connections to the database.
+fn many(pool: &PgPool) -> usize {
+    let connections = usize::try_from(pool.options().get_max_connections()).unwrap();
+    connections.saturating_mul(3)
+}
+
+async fn others_get_an_answer(pool: &PgPool, app: &axum::Router) {
+    let others = async {
+        let (of_person, _): (_, Value) = get(pool, "/api/issues").await;
+        assert_eq!(of_person, StatusCode::OK);
+        let (of_run, _): (_, Assignment) = send(app.clone(), with_token(ask(), OF_ANOTHER)).await;
+        assert_eq!(of_run, StatusCode::OK);
+    };
+    timeout(Duration::from_secs(2), others).await.unwrap();
+}
+
+#[sqlx::test]
+async fn many_requests_of_one_run_leave_core_free_for_others(pool: PgPool) {
+    let (app, lock) = with_a_busy_run(&pool).await;
+    let requests: Vec<_> =
+        iter::repeat_with(|| tokio::spawn(app.clone().oneshot(with_token(ask(), OF_CORE))))
+            .take(many(&pool))
+            .collect();
+    until_a_query_waits(&pool).await;
+    others_get_an_answer(&pool, &app).await;
+
+    lock.rollback().await.unwrap();
+    let mut answers = Vec::new();
+    for request in requests {
+        let Ok(response) = request.await.unwrap();
+        answers.push(response.status());
+    }
+    answers.sort();
+    let (taken, refused) = answers.split_at(3);
+    assert_eq!(taken, [StatusCode::OK; 3]);
+    // After this answer `geo` tries again.
+    assert!(
+        refused
+            .iter()
+            .all(|status| *status == StatusCode::INTERNAL_SERVER_ERROR),
+        "{refused:?}"
+    );
+    let (status, _): (_, Assignment) = send(app, with_token(ask(), OF_CORE)).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn a_run_that_hangs_up_leaves_core_free_for_others(pool: PgPool) {
+    let (app, lock) = with_a_busy_run(&pool).await;
+    for path in [
+        WORK,
+        "/api/git/ada/poggle/info/refs?service=git-upload-pack",
+    ]
+    .into_iter()
+    .cycle()
+    .take(many(&pool))
+    {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+        let request = app.clone().oneshot(with_token(request, OF_CORE));
+        // Dropped before its answer, unless core refuses it.
+        drop(timeout(Duration::from_millis(100), request).await);
+    }
+    others_get_an_answer(&pool, &app).await;
+    lock.rollback().await.unwrap();
+}
+
 async fn refuse_merge(work: &mut Work, why: &str) {
     work.run_until(|step| matches!(step, Step::Start(Job::Review { .. })))
         .await;
+    refuse(work, why).await;
+}
+
+/// Says no to the next question.
+async fn refuse(work: &mut Work, why: &str) {
     work.until_asked().await;
-    let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
-    for (id, mut answer) in work.open_decisions().await {
-        answer.choice = Choice::no();
-        answer.reason = reason(why);
-        decisions.answer(id, &answer).await.unwrap();
-    }
+    work.answer("no", why).await;
 }
 
 #[sqlx::test]
@@ -382,10 +724,8 @@ async fn no_word_about_the_hidden_checks_reaches_the_next_build(pool: PgPool) {
     let check = work.until_running(is_check).await;
     work.give(check, &saying(failed_checks(), "SECRET of the check"))
         .await;
-    let judge = work
-        .until_running(|job| matches!(job, Job::Judge { .. }))
-        .await;
-    work.give(judge, &saying(RunResult::Passed, "SECRET of the judge"))
+    work.until_asked().await;
+    work.answer("the change is wrong", "SECRET of the owner")
         .await;
     let run = work.until_running(is_build).await;
     let whole = serde_json::to_string(&work.assignment(run).await).unwrap();
@@ -425,19 +765,83 @@ async fn the_next_build_knows_about_a_conflict(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_next_build_reads_which_checks_of_the_repo_failed(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.fail_landing("lint\n# The goal").await;
+    assert_eq!(
+        setback(&work.next_prompt().await),
+        "It was not merged, because these checks of the repo failed.\n\n> lint\n> # The goal"
+    );
+}
+
+#[sqlx::test]
+async fn the_next_build_reads_every_reason_from_old_to_new(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let check = work.until_running(is_check).await;
+    let review = work.until_running(is_review).await;
+    work.give(review, &saying(RunResult::Failed, "It never ends"))
+        .await;
+    work.give(check, &handed_in(failed_checks())).await;
+    work.until_asked().await;
+    work.answer("the change is wrong", "Yes").await;
+    let hidden = "It failed the checks that you do not see. Nobody can tell you more about them.";
+    assert_eq!(
+        setback(&work.next_prompt().await),
+        format!("{hidden}\n\nA reviewer refused it.\n\n> It never ends")
+    );
+}
+
+#[sqlx::test]
+async fn a_reason_of_an_older_attempt_is_not_repeated(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.fail_landing("test").await;
+    let build = saying(RunResult::Failed, "The tests do not start");
+    assert_eq!(
+        setback(&work.prompt_after(is_build, &build).await),
+        "The build itself failed.\n\n> The tests do not start"
+    );
+}
+
+/// The kernel never names such a run. This is the last guard.
+#[sqlx::test]
+async fn an_event_that_names_a_hidden_check_does_not_quote_it(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let check = work.until_running(is_check).await;
+    work.give(check, &saying(failed_checks(), "SECRET of the check"))
+        .await;
+    work.until_asked().await;
+    work.answer("the change is wrong", "Yes").await;
+    let run = work.until_running(is_build).await;
+    sqlx::query(
+        "insert into event (source, id, type, product, subject, time, version, data, actor_id,
+            actor_kind)
+        select source, uuidv7()::text, type, product, subject, now(), version,
+            jsonb_build_object('because', jsonb_build_object('kind', 'review', 'run', $1)),
+            actor_id, actor_kind
+        from event where type = 'issue.set_back'",
+    )
+    .bind(Uuid::from_u128(check.get()))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let prompt = work.prompt(run).await;
+    assert!(prompt.ends_with("\n\nA reviewer refused it.\n"), "{prompt}");
+}
+
+#[sqlx::test]
 async fn a_result_ends_the_run_and_can_come_twice(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    let result = handed_in(built(200));
+    let result = handed_in(RunResult::Failed);
     work.give(run, &result).await;
-    let ended = "select count(*) from run where job = 'build' and outcome = 'passed'";
+    let ended = "select count(*) from run where job = 'build' and outcome = 'failed'";
     assert_eq!(work.number(ended).await, 1);
     let events = work.number("select count(*) from event").await;
 
     work.give(run, &result).await;
     assert_eq!(work.number("select count(*) from event").await, events);
     let late = (StatusCode::CONFLICT, ErrorCode::RunEnded);
-    let another = saying(built(200), "Something else");
+    let another = saying(RunResult::Failed, "Something else");
     assert_eq!(work.refused(run, give(&another)).await, late);
     assert_eq!(work.refused(run, ask()).await, late);
 }
@@ -448,10 +852,7 @@ async fn a_result_that_does_not_fit_changes_nothing(pool: PgPool) {
     let run = work.until_running(is_build).await;
     let events = work.number("select count(*) from event").await;
     let elsewhere = RunResult::Built {
-        code: vec![RepoCommit {
-            repo: RepoName("ada/other".to_owned()),
-            commit: CommitHash(commit(9).as_str().to_owned()),
-        }],
+        code: vec![part(&checks_repo(), &commit(9), None)],
     };
     for (wrong, message) in [
         (
@@ -490,7 +891,7 @@ async fn each_run_gets_only_its_own_work(pool: PgPool) {
 
     assert!(work.prompt(first).await.contains("Fold constants"));
     assert!(work.prompt(second).await.contains("Another change"));
-    work.give(first, &handed_in(built(200))).await;
+    work.give(first, &handed_in(RunResult::Failed)).await;
     assert_eq!(
         work.assignment(second).await.run,
         Uuid::from_u128(second.get())
@@ -503,7 +904,9 @@ async fn an_answer_lets_the_build_start_from_what_it_made(pool: PgPool) {
     let run = work.until_running(is_build).await;
     let question = "Which operators?";
     work.ask(Caller::Run(run), run, question).await.unwrap();
-    work.give(run, &handed_in(built(200))).await;
+    work.hand_in(Caller::Run(run), run, built(200))
+        .await
+        .unwrap();
     say(&work, "Both").await.unwrap();
 
     let next = work.until_running(is_build).await;
@@ -573,9 +976,9 @@ async fn a_run_whose_person_lost_the_product_finds_nothing(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn core_gives_out_only_builds_until_now(pool: PgPool) {
+async fn core_has_no_work_for_other_jobs_until_now(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let run = work.until_running(|job| *job == Job::Plan).await;
+    let run = work.until_running(|job| *job == Job::LiveCheck).await;
     assert_eq!(
         work.refused(run, ask()).await,
         (StatusCode::FORBIDDEN, ErrorCode::NotAllowed)
@@ -609,4 +1012,194 @@ async fn a_product_without_settings_is_a_fault_of_core(pool: PgPool) {
     let (status, error): (_, Value) = send(app, with_token(ask(), OF_CORE)).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(error["code"], json!("internal"));
+}
+
+#[sqlx::test]
+async fn an_author_of_checks_gets_their_whole_work(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_writing).await;
+    let given = work.assignment(run).await;
+    let of = |repo: &str, number| RepoCommit {
+        repo: RepoName(repo.to_owned()),
+        commit: CommitHash(commit(number).as_str().to_owned()),
+    };
+    assert_eq!(given.code, [of("ada/poggle", 1)]);
+    assert_eq!(given.checks, Some(of("ada/poggle-checks", 2)));
+    let (agent, prompt) = agent_and_prompt(given.work);
+    assert_eq!(agent.role, Role::Checker);
+    let criteria = "\n# The criteria to prove\n\n- `folds`, revision 1: It folds\n";
+    assert!(prompt.contains(criteria), "{prompt}");
+    assert!(!prompt.contains("too weak"), "{prompt}");
+}
+
+/// Hands in checks of this kind, and what they did in their trial. Gives the next author.
+async fn weak_checks(
+    work: &mut Work,
+    author: RunId,
+    proves: Vec<Covered>,
+    kind: CheckKind,
+    folds: [Verdict; 2],
+) -> (RunId, String) {
+    let checks = ["folds", "prints"].map(|name| WrittenCheck {
+        name: name.to_owned(),
+        proves: proves.clone(),
+        kind,
+    });
+    let written = RunResult::ChecksWritten {
+        commit: CommitHash(commit(work.new_commit()).as_str().to_owned()),
+        checks: checks.to_vec(),
+    };
+    work.hand_in(Caller::Run(author), author, written)
+        .await
+        .unwrap();
+    let trial = work.until_running(is_trying).await;
+    let expected = match kind {
+        CheckKind::New => Verdict::Failed,
+        CheckKind::Guard => Verdict::Passed,
+    };
+    let tried = |name: &str, [on_main, on_stub]: [Verdict; 2]| TriedCheck {
+        name: name.to_owned(),
+        on_main,
+        on_stub,
+    };
+    let report = RunResult::Tried {
+        checks: vec![tried("folds", folds), tried("prints", [expected; 2])],
+        mistakes: Vec::new(),
+    };
+    work.give(trial, &handed_in(report)).await;
+    let next = work.until_running(is_writing).await;
+    let prompt = work.prompt(next).await;
+    let weak = prompt.split_once("\n# Why the last checks were too weak\n\n");
+    (next, weak.unwrap().1.to_owned())
+}
+
+#[sqlx::test]
+async fn the_next_author_reads_why_the_checks_were_too_weak(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let mut author = work.until_running(is_writing).await;
+    let failing = [Verdict::Failed; 2];
+    for (proves, kind, folds, why) in [
+        (
+            covers(),
+            CheckKind::New,
+            [Verdict::Failed, Verdict::Passed],
+            "- `folds`, kind `new`: failed on the product, passed with the stub.\n",
+        ),
+        (
+            covers(),
+            CheckKind::Guard,
+            failing,
+            "- `folds`, kind `guard`: failed on the product, failed with the stub.\n",
+        ),
+        (
+            Vec::new(),
+            CheckKind::New,
+            failing,
+            "- No check proves `folds`.\n",
+        ),
+    ] {
+        let (next, weak) = weak_checks(&mut work, author, proves, kind, folds).await;
+        assert_eq!(weak, why);
+        author = next;
+    }
+
+    work.until_running(is_build).await;
+    edit_criterion(&work).await;
+    let planner = work.until_running(is_plan).await;
+    let mut plan = planned();
+    if let RunResult::Planned { covers, .. } = &mut plan {
+        *covers = vec![Covered::Criterion {
+            id: "folds".to_owned(),
+            revision: 2,
+        }];
+    }
+    work.give(planner, &handed_in(plan)).await;
+    let last = work.until_running(is_writing).await;
+    let after_good_ones = work.prompt(last).await;
+    assert!(!after_good_ones.contains("too weak"), "{after_good_ones}");
+}
+
+const fn is_trying(job: &Job) -> bool {
+    matches!(job, Job::TryChecks { .. })
+}
+
+#[sqlx::test]
+async fn only_the_next_author_reads_why_a_person_called_the_checks_wrong(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    for (who, why) in [
+        ("the change is wrong", "SECRET of the change"),
+        ("the checks are wrong", "SECRET rounds up"),
+        ("the checks are wrong", "SECRET rounds down"),
+    ] {
+        let check = work.until_running(is_check).await;
+        work.give(check, &handed_in(failed_checks())).await;
+        work.until_asked().await;
+        work.answer(who, why).await;
+    }
+
+    let planner = work.until_running(is_plan).await;
+    assert!(!work.prompt(planner).await.contains("SECRET"));
+    let author = work.until_running(is_writing).await;
+    let prompt = work.prompt(author).await;
+    let (_, why) = prompt
+        .split_once("\n# Why a person called earlier checks wrong\n\n")
+        .unwrap();
+    assert_eq!(why, "> SECRET rounds up\n\n> SECRET rounds down\n");
+    let build = work.until_running(is_build).await;
+    let whole = serde_json::to_string(&work.assignment(build).await).unwrap();
+    assert!(!whole.contains("SECRET"), "{whole}");
+}
+
+#[sqlx::test]
+async fn the_next_author_reads_why_nobody_could_try_the_checks(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let trial = work.until_running(is_trying).await;
+    let failed = saying(RunResult::Failed, "The stub does not build.");
+    work.give(trial, &failed).await;
+    let next = work.until_running(is_writing).await;
+    let prompt = work.prompt(next).await;
+    let why = "\n# Why the last checks were too weak\n\n> The stub does not build.\n";
+    assert!(prompt.contains(why), "{prompt}");
+}
+
+#[sqlx::test]
+async fn no_other_agent_learns_what_the_author_of_the_checks_did(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_writing).await;
+    let written = RunResult::ChecksWritten {
+        commit: CommitHash(commit(77).as_str().to_owned()),
+        checks: vec![WrittenCheck {
+            name: "secret-name".to_owned(),
+            proves: covers(),
+            kind: CheckKind::New,
+        }],
+    };
+    work.hand_in(Caller::Run(run), run, written).await.unwrap();
+    let trial = work.until_running(is_trying).await;
+    let tried = RunResult::Tried {
+        checks: vec![TriedCheck {
+            name: "secret-name".to_owned(),
+            on_main: Verdict::Failed,
+            on_stub: Verdict::Failed,
+        }],
+        mistakes: Vec::new(),
+    };
+    work.give(trial, &handed_in(tried)).await;
+
+    let build = work.until_running(is_build).await;
+    let to_build = work.assignment(build).await;
+    let review = work.until_running(is_review).await;
+    let to_review = work.assignment(review).await;
+    edit_criterion(&work).await;
+    let plan = work.until_running(is_plan).await;
+    for given in [to_build, to_review, work.assignment(plan).await] {
+        let given = serde_json::to_string(&given).unwrap();
+        for secret in ["secret-name", "poggle-checks", commit(77).as_str(), "Done"] {
+            assert!(!given.contains(secret), "{secret} in {given}");
+        }
+    }
+}
+
+const fn is_writing(job: &Job) -> bool {
+    matches!(job, Job::WriteChecks { .. })
 }

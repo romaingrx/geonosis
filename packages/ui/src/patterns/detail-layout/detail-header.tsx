@@ -41,7 +41,7 @@ export function DetailHeader({
 				<SurfaceTitle
 					size="page"
 					aria-label={titleLabel}
-					className="line-clamp-2 max-w-full min-w-0 wrap-break-word"
+					className="max-w-full min-w-0 wrap-break-word"
 				>
 					{title}
 				</SurfaceTitle>

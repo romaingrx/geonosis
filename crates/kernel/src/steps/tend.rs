@@ -54,6 +54,7 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
         Place::Local(_) => None,
         Place::Pod if run.status == Status::Started => end(Outcome::Broken(Cause::Lost)),
         Place::Pod | Place::Core if issue.is_held() && !job.runs_while_held() => None,
+        Place::Pod | Place::Core if issue.failed_check().is_some() => end(Outcome::Stopped),
         Place::Pod | Place::Core => match job {
             Job::Land(landing) => match gaps(&without(issue, run), &world.main).as_slice() {
                 [Gap::Missing(wanted)] if wanted == job => launch(Launch::Land {
@@ -63,21 +64,19 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
                 [Gap::UnknownMain(_) | Gap::Busy(_)] => None,
                 _ => end(Outcome::Stopped),
             },
-            Job::Combine { intent, base } => match issue.combination(*intent) {
-                Some(combination) => launch(Launch::Combine {
+            Job::Combine { intent, base } => match issue.edits(*intent) {
+                edits if edits.is_empty() => end(Outcome::Broken(Cause::Unusable)),
+                edits => launch(Launch::Combine {
                     run: run.id,
-                    combination,
+                    edits,
                     base: base.clone(),
                 }),
-                None => end(Outcome::Broken(Cause::Unusable)),
             },
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => launch(Launch::Pod(run.clone())),
         },

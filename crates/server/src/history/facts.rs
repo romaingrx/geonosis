@@ -1,4 +1,4 @@
-use kernel::products::ProductName;
+use kernel::{approvals::Version, ids::RunId, products::ProductName};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use uuid::Uuid;
@@ -21,9 +21,45 @@ pub trait Subject: Copy {
 
     fn id(self) -> String;
 
+    /// None when no agent may read about it. A new fact does not compile before it is here.
+    /// The next builder gets what is told about its issue, its runs and its questions.
+    fn told(fact: &Self::Fact) -> Option<Message>;
+
     /// How the history names it, such as `issue/12`.
     fn name(self) -> String {
         format!("{}/{}", Self::KIND, self.id())
+    }
+}
+
+/// What an agent reads about something that happened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub sentence: &'static str,
+    /// Somebody's own words about it, which are data for the agent.
+    pub quote: Option<Quote>,
+}
+
+/// Names what was said, because no fact holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Quote {
+    Run(RunId),
+    /// Why a person refused to merge this version.
+    Refusal(Version),
+}
+
+impl Message {
+    pub(crate) const fn new(sentence: &'static str) -> Self {
+        Self {
+            sentence,
+            quote: None,
+        }
+    }
+
+    pub(crate) const fn quoting(sentence: &'static str, quote: Quote) -> Self {
+        Self {
+            sentence,
+            quote: Some(quote),
+        }
     }
 }
 

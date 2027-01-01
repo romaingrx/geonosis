@@ -42,6 +42,8 @@ export function issueQueryOptions(client: Client, number: number) {
 	});
 }
 
+const CHANGE_INTERVAL_MS = 5000;
+
 /** What a person needs to decide on the change of the issue. */
 export function issueChangeQueryOptions(client: Client, number: number) {
 	return queryOptions<
@@ -56,6 +58,7 @@ export function issueChangeQueryOptions(client: Client, number: number) {
 				getIssueChange({ client, path: { number }, signal }),
 				zGetIssueChangeResponse,
 			),
+		refetchInterval: CHANGE_INTERVAL_MS,
 	});
 }
 

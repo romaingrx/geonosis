@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use api::checks::FilePath;
 use kernel::{
     products::ProductName,
     repos::{InvalidRepo, Repo},
@@ -14,8 +15,8 @@ use sqlx::PgPool;
 use thiserror::Error;
 use toml::de;
 
-use super::{Agent, Agents, Product, Products};
-use crate::people::{self, EnrollError, InvalidLogin, Login};
+use super::{Agent, Agents, Product, Products, Program};
+use crate::people::{self, EnrollError, InvalidLogin, Login, System};
 
 const FILE: &str = "product.toml";
 
@@ -43,6 +44,8 @@ enum Mistake {
     OpenChecks(Repo),
     #[error("core does not know the owner `{0}`")]
     UnknownOwner(String),
+    #[error("core does not know the account of the owner `{0}`. Start it once for this person")]
+    NoAccount(String),
     #[error("cannot look for the owner: {0}")]
     Owner(#[from] EnrollError),
 }
@@ -65,8 +68,16 @@ struct File {
     repos: Vec<RepoName>,
     checks_repo: RepoName,
     image: Text,
+    program: ProgramTable,
     live_address: Option<Text>,
     agents: AgentsTable,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProgramTable {
+    build: Text,
+    path: FilePath,
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,11 +184,22 @@ impl Settings {
         Ok(Self(found))
     }
 
+    pub fn repos(&self) -> impl Iterator<Item = &Repo> {
+        let files = self.0.iter().map(|product| &product.file);
+        files
+            .flat_map(|file| file.repos.iter().chain([&file.checks_repo]))
+            .map(|repo| &repo.0)
+    }
+
     /// # Errors
     ///
-    /// Returns an error when an owner is not a person that core knows, or when the database
-    /// fails.
-    pub async fn with_owners(self, pool: &PgPool) -> Result<Products, SettingsError> {
+    /// Returns an error when an owner is not a person that core knows, when they have no account
+    /// on the code host, or when the database fails.
+    pub async fn with_owners(
+        self,
+        pool: &PgPool,
+        code_host: System,
+    ) -> Result<Products, SettingsError> {
         let mut products = Vec::new();
         for Written { path, name, file } in self.0 {
             let login = file.owner.0;
@@ -185,12 +207,18 @@ impl Settings {
                 .await
                 .map_err(|error| wrong(&path, error))?
                 .ok_or_else(|| wrong(&path, Mistake::UnknownOwner(login.as_str().to_owned())))?;
+            // Their commits need it.
+            people::account(pool, owner, code_host)
+                .await
+                .map_err(|error| wrong(&path, EnrollError::from(error)))?
+                .ok_or_else(|| wrong(&path, Mistake::NoAccount(login.as_str().to_owned())))?;
             products.push(Product {
                 name,
                 owner,
                 repos: file.repos.into_iter().map(|repo| repo.0).collect(),
                 checks_repo: file.checks_repo.0,
                 image: file.image.0,
+                program: file.program.into(),
                 agents: file.agents.into(),
                 live_address: file.live_address.map(|address| address.0),
             });
@@ -239,6 +267,15 @@ fn read_product(folder: &Path) -> Result<Written, SettingsError> {
         return Err(wrong(&path, Mistake::NoRepo));
     }
     Ok(Written { path, name, file })
+}
+
+impl From<ProgramTable> for Program {
+    fn from(table: ProgramTable) -> Self {
+        Self {
+            build: table.build.0,
+            path: table.path,
+        }
+    }
 }
 
 impl From<AgentsTable> for Agents {

@@ -8,8 +8,13 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    gateway, http, issues,
+    decisions, gateway, git,
+    github::GitHub,
+    goals,
+    http::{self, OpenRequests},
+    issues,
     products::Products,
+    reconciler::ProductPods,
     runs, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
@@ -24,6 +29,8 @@ struct Contract;
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
+        (decisions::routes(), decisions::Contract::openapi()),
+        (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
     ]
@@ -39,16 +46,29 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
 
 /// The API for the web page and for `geo` on a person's own machine.
 pub fn people_app(pool: PgPool, person: PersonId) -> Router {
-    nest(subjects()).with_state(People { pool, person })
+    nest(subjects())
+        .with_state(People { pool, person })
+        .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 
 /// The API for the pods of runs. What is made for people does not exist here, so a
 /// pod cannot approve anything.
-pub fn pods_app(pool: PgPool, tokens: Arc<dyn Tokens>, products: Products) -> Router {
-    nest(pod_subjects()).with_state(Pods {
+pub fn pods_app(
+    pool: PgPool,
+    tokens: Arc<dyn Tokens>,
+    product_pods: Arc<dyn ProductPods>,
+    products: Products,
+    github: GitHub,
+) -> Router {
+    // git has no place in the contract, and limits of its own.
+    let git = Router::new().nest(PREFIX, git::routes());
+    nest(pod_subjects()).merge(git).with_state(Pods {
         pool,
         tokens,
+        product_addresses: product_pods,
         products,
+        open_requests: OpenRequests::default(),
+        github,
     })
 }
 

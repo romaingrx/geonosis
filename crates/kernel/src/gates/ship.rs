@@ -33,5 +33,5 @@ pub(super) fn shipped(issue: &Issue, main: &Main) -> Evidence<()> {
         }
         return Err(gap);
     }
-    landed(issue, Intent::Publish, main)
+    Ok(())
 }

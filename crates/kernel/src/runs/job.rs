@@ -1,4 +1,4 @@
-use alloc::collections::BTreeSet;
+use alloc::{collections::BTreeSet, vec::Vec};
 use core::time::Duration;
 
 use crate::{
@@ -6,7 +6,7 @@ use crate::{
     commits::CommitHash,
     criteria::Covered,
     ids::RunId,
-    repos::{Change, Commits, Repo},
+    repos::{Change, Commits, Difference, Part, Repo},
     runs::{Outcome, Output, Place},
 };
 
@@ -25,8 +25,6 @@ pub enum Job {
     TryChecks {
         checks: CommitHash,
     },
-    /// Uses every access that the builder will need.
-    TryAccess,
     Build {
         base: Commits,
         /// Where the builder starts: the base, or what a build that asked a person left.
@@ -37,10 +35,6 @@ pub enum Job {
         change: Change,
         checks: CommitHash,
     },
-    /// Decides who was wrong when a check failed. It passes when the check was right.
-    Judge {
-        check: RunId,
-    },
     Review {
         change: Change,
     },
@@ -49,7 +43,7 @@ pub enum Job {
         intent: Intent,
         base: Commits,
     },
-    /// Moves main of one repo.
+    /// Moves main of one repo to the next part.
     Land(Landing),
     /// Checks the product while it runs.
     LiveCheck,
@@ -67,14 +61,22 @@ pub struct Landing {
     pub proof: RunId,
 }
 
+impl Landing {
+    pub(crate) fn difference(&self) -> Difference {
+        Difference {
+            repo: self.repo.clone(),
+            base: self.base.clone(),
+            head: self.head.clone(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Purpose {
     /// The change itself.
     Change,
     /// Takes the change out again.
     Revert,
-    /// Makes the hidden checks visible, once the change is known to work.
-    Publish,
 }
 
 /// A purpose, with the run that is the reason for a revert.
@@ -85,7 +87,6 @@ pub enum Intent {
         /// The run that failed.
         because: RunId,
     },
-    Publish,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -129,7 +130,6 @@ impl Intent {
         match self {
             Self::Change => Purpose::Change,
             Self::Revert { .. } => Purpose::Revert,
-            Self::Publish => Purpose::Publish,
         }
     }
 }
@@ -141,8 +141,6 @@ impl Job {
         let (role, pods, can_be_stopped, minutes): (_, &[Pod], _, _) = match self {
             Self::Plan => (Some(Role::Planner), &[Pod::Work], true, 60),
             Self::WriteChecks { .. } => (Some(Role::Checker), &[Pod::Checks], true, 120),
-            Self::Judge { .. } => (Some(Role::Checker), &[Pod::Checks], true, 30),
-            Self::TryAccess => (Some(Role::Builder), &[Pod::Work], true, 15),
             Self::Build { .. } => (Some(Role::Builder), &[Pod::Work], true, 240),
             Self::Review { .. } => (Some(Role::Reviewer), &[Pod::Work], true, 60),
             Self::TryChecks { .. } | Self::Check { .. } => {
@@ -181,10 +179,8 @@ impl Job {
             Self::Plan
             | Self::WriteChecks { .. }
             | Self::TryChecks { .. }
-            | Self::TryAccess
             | Self::Build { .. }
             | Self::Check { .. }
-            | Self::Judge { .. }
             | Self::Review { .. } => false,
         }
     }
@@ -195,9 +191,7 @@ impl Job {
             Self::Plan | Self::Build { .. } => true,
             Self::WriteChecks { .. }
             | Self::TryChecks { .. }
-            | Self::TryAccess
             | Self::Check { .. }
-            | Self::Judge { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
@@ -207,27 +201,35 @@ impl Job {
 
     pub(super) fn can_end_with(&self, outcome: &Outcome) -> bool {
         match outcome {
-            Outcome::Broken(_) => true,
+            Outcome::Broken(_) | Outcome::Failed => true,
             // Only core stops work that is not wanted any more, and it asks nobody.
             Outcome::Stopped => false,
-            // A judge says who was wrong, and the code host lands a change or refuses it.
-            Outcome::Failed => !matches!(self, Self::Judge { .. } | Self::Land(_)),
-            Outcome::WrongCheck => matches!(self, Self::Check { .. } | Self::Judge { .. }),
+            Outcome::WrongCheck => matches!(self, Self::Check { .. }),
             Outcome::Passed(output) => self.can_leave(output),
+        }
+    }
+
+    /// These parts on the main branches that this job builds on.
+    #[must_use]
+    pub fn change(&self, parts: Vec<Part>) -> Option<Change> {
+        if let Self::Build { base, .. } | Self::Combine { base, .. } = self {
+            let base = base.clone();
+            Some(Change { base, parts })
+        } else {
+            None
         }
     }
 
     fn can_leave(&self, output: &Output) -> bool {
         match self {
-            Self::Plan
-            | Self::TryChecks { .. }
-            | Self::TryAccess
-            | Self::Judge { .. }
-            | Self::Review { .. }
-            | Self::LiveCheck => *output == Output::Nothing,
+            Self::Plan | Self::TryChecks { .. } | Self::Review { .. } | Self::LiveCheck => {
+                *output == Output::Nothing
+            }
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
-            Self::Build { base, .. } | Self::Combine { base, .. } => {
-                matches!(output, Output::Built(head) if head.keys().eq(base.keys()))
+            Self::Build { .. } | Self::Combine { .. } => {
+                matches!(output, Output::Built(parts) if self
+                    .change(parts.clone())
+                    .is_some_and(|change| change.is_whole()))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),

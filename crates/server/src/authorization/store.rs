@@ -64,6 +64,14 @@ pub(super) async fn hold_role(
     )
     .execute(&mut *db)
     .await?;
+    role(db, person, product).await
+}
+
+pub(super) async fn role(
+    db: impl PgExecutor<'_>,
+    person: PersonId,
+    product: &ProductName,
+) -> sqlx::Result<Option<Role>> {
     let role = sqlx::query_scalar!(
         r#"select role_in($1, $2) as "role: RoleColumn""#,
         person.uuid(),

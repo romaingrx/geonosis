@@ -27,7 +27,12 @@ export function IssuePage({ client, issue }: IssuePageProps) {
 		>
 			<DetailLayout>
 				{data ? (
-					<IssueChange client={client} issue={issue} change={data} />
+					<IssueChange
+						key={issue.number}
+						client={client}
+						issue={issue}
+						change={data}
+					/>
 				) : error ? (
 					<QueryError
 						error={toDisplayableError(error)}

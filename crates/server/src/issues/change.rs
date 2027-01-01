@@ -2,7 +2,7 @@
 
 use std::slice;
 
-use api::changes::{ChangeDetails, ChangeGoal, ChangeProof, Cover, Covered};
+use api::changes::{ChangeDetails, ChangeProof, Cover, Covered};
 use kernel::{
     gates::wanted,
     ids::PersonId,
@@ -51,16 +51,18 @@ impl Issues {
         };
         let goal = loaded.goal.as_ref().map(|goal| goal.id);
         let needed = loaded.needed()?;
-        let decisions = decisions::details(&mut *db, loaded.issue.id, goal, &needed).await?;
-        let runs = runs::details(&mut *db, &loaded.runs, &loaded.about()).await?;
+        let about = loaded.about();
+        let decisions =
+            decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
+        let runs = runs::details(&mut *db, &loaded.runs, &about).await?;
 
         Ok(ChangeDetails {
             covers: loaded.covers(proof.as_ref()),
             proof: proof.zip(found_map).map(|(proof, map)| ChangeProof {
-                code: wire::code(&proof.change.head),
+                code: wire::code(&proof.change.head()),
                 map,
             }),
-            goal: loaded.goal.as_ref().map(change_goal),
+            goal: loaded.goal.map(Into::into),
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
@@ -129,14 +131,6 @@ impl Loaded {
             .iter()
             .filter_map(|covered| cover(covered, goal, is_proven(covered)))
             .collect()
-    }
-}
-
-fn change_goal(goal: &Goal) -> ChangeGoal {
-    ChangeGoal {
-        number: goal.number.get(),
-        outcome: goal.text.outcome.clone(),
-        why: goal.text.why.clone(),
     }
 }
 

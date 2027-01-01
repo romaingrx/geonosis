@@ -21,7 +21,6 @@ type Field = keyof IssuePlan;
 type Texts = Record<Field, string>;
 
 const FIELDS: ReadonlyArray<Field> = [
-	"goal",
 	"covers",
 	"repos",
 	"map_change",
@@ -58,7 +57,6 @@ const listed = (texts: string[]) => texts.toSorted().join(", ");
  *  repos says something: they land in it. */
 function planTexts(plan: IssuePlan, i18n: I18n): Texts {
 	return {
-		goal: plan.goal === null ? "" : issueNumber(plan.goal),
 		covers: listed(plan.covers.map(coveredText)),
 		repos: plan.repos.join(", "),
 		map_change: listed(
@@ -69,7 +67,6 @@ function planTexts(plan: IssuePlan, i18n: I18n): Texts {
 }
 
 const NOTHING: Texts = {
-	goal: "",
 	covers: "",
 	repos: "",
 	map_change: "",

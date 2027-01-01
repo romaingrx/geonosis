@@ -23,7 +23,10 @@ export type Answer = {
      * One of the options, or own words for the question of a run.
      */
     option: string;
-    reason: string;
+    /**
+     * None while it could tell a builder about the hidden checks.
+     */
+    reason: string | null;
 };
 
 export type Answerer = {
@@ -44,7 +47,12 @@ export type Answerer = {
  */
 export type Assignment = {
     /**
-     * The code to start from.
+     * The change to review or to check, on top of `code`. Empty for every other job.
+     */
+    change: Array<RepoCommit>;
+    checks: RepoCommit | null;
+    /**
+     * The code to start from. Each repo is in the folder `owner/name`, all of them side by side.
      */
     code: Array<RepoCommit>;
     /**
@@ -69,13 +77,29 @@ export type Author = {
 };
 
 /**
+ * A part of a build, which lands as its own pull request.
+ */
+export type BuiltPart = {
+    /**
+     * It contains the part before it in the same repo.
+     */
+    commit: CommitHash;
+    repo: RepoName;
+    /**
+     * The title of the issue when there is none.
+     */
+    title?: string | null;
+};
+
+/**
  * Why a run broke.
  */
 export const Cause = {
     LOST: 'lost',
     TIMED_OUT: 'timed_out',
     REFUSED: 'refused',
-    UNUSABLE: 'unusable'
+    UNUSABLE: 'unusable',
+    BROKE_OFF: 'broke_off'
 } as const;
 
 /**
@@ -95,7 +119,7 @@ export type ChangeDetails = {
      * Also those about its goal and its runs, from old to new.
      */
     decisions: Array<Decision>;
-    goal: ChangeGoal | null;
+    goal: Goal | null;
     /**
      * Empty when the shape of the product should stay the same.
      */
@@ -105,15 +129,6 @@ export type ChangeDetails = {
      * From old to new.
      */
     runs: Array<Run>;
-};
-
-/**
- * The goal that a change serves.
- */
-export type ChangeGoal = {
-    number: number;
-    outcome: string;
-    why: string;
 };
 
 /**
@@ -170,13 +185,31 @@ export type Covered = {
     text: string;
 };
 
+export type Criterion = {
+    /**
+     * How to see that it is true.
+     */
+    check: string;
+    /**
+     * Permanent.
+     */
+    id: string;
+    /**
+     * Rises only when the meaning changes. Then its proof does not count any more.
+     * A new criterion, or a new meaning, takes the edit that the caller read plus one, and
+     * 1 in a new goal. So a revision never comes back.
+     */
+    revision: number;
+    text: string;
+};
+
 /**
  * A question for one person, or something that an agent decided alone.
  */
 export type Decision = {
     id: string;
     /**
-     * `yes` and `no` for everything but a question. The question of a run can have none.
+     * `yes` and `no` for each approval. The question of a run can have none.
      */
     options: Array<string>;
     product: ProductName;
@@ -211,6 +244,10 @@ export type DecisionSubject = {
     issue: number;
     kind: 'map_change';
 } | {
+    /**
+     * The parts that the answer covers, in the order in which they land.
+     */
+    code: Array<PartDifference>;
     issue: number;
     kind: 'merge';
 } | {
@@ -223,6 +260,11 @@ export type DecisionSubject = {
      * The run that asked, or that got nowhere. The answer lets its job try again.
      */
     run: string | null;
+} | {
+    found: FailedChecks | null;
+    issue: number;
+    kind: 'failed_check';
+    run: string;
 } | {
     kind: 'pause';
 } | {
@@ -269,6 +311,20 @@ export const ErrorCode = {
  */
 export type ErrorCode = typeof ErrorCode[keyof typeof ErrorCode];
 
+/**
+ * What a person reads before they say who was wrong.
+ */
+export type FailedChecks = {
+    /**
+     * Empty when the checks could not start, such as when the change does not build.
+     */
+    names: Array<string>;
+    /**
+     * What the run said.
+     */
+    summary: string | null;
+};
+
 export type Fate = {
     check: string;
     kind: 'caught_by';
@@ -277,6 +333,34 @@ export type Fate = {
     reason: string;
 } | {
     kind: 'missed';
+};
+
+export type Goal = {
+    /**
+     * Counts the edits, also the small ones. What a person approves is [`version`].
+     */
+    edit: number;
+    /**
+     * Identifies the goal. It never changes.
+     */
+    number: number;
+    /**
+     * The login of the person who approves it.
+     */
+    owner: string;
+    product: ProductName;
+    text: GoalText;
+};
+
+export type GoalText = {
+    criteria: Array<Criterion>;
+    horizon: Horizon;
+    /**
+     * What others can call or see. The hidden checks are written from it alone.
+     */
+    interface: string;
+    outcome: string;
+    why: string;
 };
 
 /**
@@ -292,10 +376,23 @@ export type HandIn = {
     summary: string;
 };
 
+/**
+ * The place on the roadmap.
+ */
+export const Horizon = {
+    NOW: 'now',
+    NEXT: 'next',
+    LATER: 'later'
+} as const;
+
+/**
+ * The place on the roadmap.
+ */
+export type Horizon = typeof Horizon[keyof typeof Horizon];
+
 export type Issue = {
     /**
-     * The number of its goal. None before it is planned, and for work that restores a
-     * promise.
+     * The number of its goal. None for work that restores a promise.
      */
     goal: number | null;
     /**
@@ -328,6 +425,9 @@ export type IssueChange = {
     from: IssueState;
     kind: 'went_back';
     to: IssueState;
+} | {
+    because: Setback;
+    kind: 'set_back';
 } | {
     from: string;
     kind: 'reassigned';
@@ -380,7 +480,10 @@ export type IssueChange = {
      */
     option: string;
     question: string;
-    reason: string;
+    /**
+     * None while it could tell a builder about the hidden checks.
+     */
+    reason: string | null;
     topic: Topic;
 };
 
@@ -405,16 +508,9 @@ export type IssuePlan = {
     blocked_by: Array<number>;
     covers: Array<Covered>;
     /**
-     * The number of its goal. None for work that restores a promise.
-     */
-    goal: number | null;
-    /**
      * Empty when the shape of the product stays the same.
      */
     map_change: Array<MapDifference>;
-    /**
-     * In the order in which they land.
-     */
     repos: Array<RepoName>;
 };
 
@@ -432,10 +528,8 @@ export const Job = {
     PLAN: 'plan',
     WRITE_CHECKS: 'write_checks',
     TRY_CHECKS: 'try_checks',
-    TRY_ACCESS: 'try_access',
     BUILD: 'build',
     CHECK: 'check',
-    JUDGE: 'judge',
     REVIEW: 'review',
     COMBINE: 'combine',
     LAND: 'land',
@@ -532,7 +626,25 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type NewAnswer = {
+    option: string;
+    reason: string;
+    /**
+     * The version that the person read. When it changed since, the answer is refused.
+     */
+    version: string;
+};
+
+export type NewGoal = {
+    product: ProductName;
+    text: GoalText;
+};
+
 export type NewIssue = {
+    /**
+     * The number of its goal, which stays the same. None for work that restores a promise.
+     */
+    goal?: number | null;
     product: ProductName;
     /**
      * One line of text. Spaces around it are dropped.
@@ -587,6 +699,19 @@ export type PageMapSummary = {
      * The cursor of the next page. The last page has none.
      */
     next: string | null;
+};
+
+/**
+ * What one part of a change does in its repo, from `base` to `head`.
+ */
+export type PartDifference = {
+    base: CommitHash;
+    head: CommitHash;
+    repo: RepoName;
+    /**
+     * The title of the issue when there is none.
+     */
+    title: string | null;
 };
 
 export type Place = {
@@ -666,11 +791,7 @@ export type Run = {
     place: Place;
     product: ProductName;
     status: RunStatus;
-    /**
-     * What it did and why it failed. None until it ends, and until the issue is closed
-     * when it could tell something about the hidden checks.
-     */
-    summary: string | null;
+    summary: RunSummary | null;
 };
 
 export type RunIssue = {
@@ -689,21 +810,17 @@ export type RunResult = {
      */
     blocked_by: Array<number>;
     covers: Array<Covered>;
-    /**
-     * The number of its goal. None for work that restores a promise.
-     */
-    goal?: number | null;
     kind: 'planned';
     /**
      * Empty when the shape of the product stays the same.
      */
     map_change: Array<MapDifference>;
     /**
-     * The repos to change, in the order in which they land.
+     * The repos to change.
      */
     repos: Array<RepoName>;
 } | {
-    code: Array<RepoCommit>;
+    code: Array<BuiltPart>;
     kind: 'built';
 } | {
     checks: Array<WrittenCheck>;
@@ -726,6 +843,8 @@ export type RunResult = {
     kind: 'wrong_check';
 } | {
     kind: 'refused';
+} | {
+    kind: 'broke_off';
 };
 
 export const RunStatus = {
@@ -741,6 +860,41 @@ export const RunStatus = {
 export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
 
 /**
+ * What a run did and why it failed.
+ */
+export type RunSummary = {
+    kind: 'shown';
+    text: string;
+} | {
+    kind: 'hidden';
+};
+
+/**
+ * What speaks against a build.
+ */
+export type Setback = {
+    kind: 'build';
+    run: string;
+} | {
+    kind: 'review';
+    run: string;
+} | {
+    kind: 'required_checks';
+    run: string;
+} | {
+    kind: 'hidden_checks';
+} | {
+    kind: 'live_check';
+} | {
+    kind: 'conflict';
+} | {
+    kind: 'same_map';
+} | {
+    kind: 'refused';
+    version: string;
+};
+
+/**
  * The kind of a [`DecisionSubject`].
  */
 export const Topic = {
@@ -749,6 +903,7 @@ export const Topic = {
     MERGE: 'merge',
     ACCESS: 'access',
     QUESTION: 'question',
+    FAILED_CHECK: 'failed_check',
     PAUSE: 'pause',
     TRUST: 'trust'
 } as const;
@@ -787,13 +942,8 @@ export type Work = {
      * Where the product answers.
      */
     address: string;
-    /**
-     * What the change was built on, to compare the maps.
-     */
-    base: Array<RepoCommit>;
-    checks: RepoCommit;
     kind: 'check';
-    seed: number;
+    names: Array<string>;
 };
 
 export type WrittenCheck = {
@@ -801,6 +951,37 @@ export type WrittenCheck = {
     name: string;
     proves: Array<Covered>;
 };
+
+export type AnswerDecisionData = {
+    body: NewAnswer;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/decisions/{id}/answer';
+};
+
+export type AnswerDecisionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AnswerDecisionError = AnswerDecisionErrors[keyof AnswerDecisionErrors];
+
+export type AnswerDecisionResponses = {
+    204: void;
+};
+
+export type AnswerDecisionResponse = AnswerDecisionResponses[keyof AnswerDecisionResponses];
 
 export type AllowModelCallData = {
     body?: never;
@@ -832,6 +1013,62 @@ export type AllowModelCallResponses = {
 };
 
 export type AllowModelCallResponse = AllowModelCallResponses[keyof AllowModelCallResponses];
+
+export type CreateGoalData = {
+    body: NewGoal;
+    path?: never;
+    query?: never;
+    url: '/api/goals';
+};
+
+export type CreateGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type CreateGoalError = CreateGoalErrors[keyof CreateGoalErrors];
+
+export type CreateGoalResponses = {
+    201: Goal;
+};
+
+export type CreateGoalResponse = CreateGoalResponses[keyof CreateGoalResponses];
+
+export type GetGoalData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/goals/{number}';
+};
+
+export type GetGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetGoalError = GetGoalErrors[keyof GetGoalErrors];
+
+export type GetGoalResponses = {
+    200: Goal;
+};
+
+export type GetGoalResponse = GetGoalResponses[keyof GetGoalResponses];
 
 export type ListIssuesData = {
     body?: never;
@@ -881,6 +1118,7 @@ export type CreateIssueErrors = {
      */
     400: ErrorBody;
     403: ErrorBody;
+    404: ErrorBody;
     /**
      * The server failed.
      */
@@ -1110,6 +1348,10 @@ export type HandInErrors = {
 export type HandInError = HandInErrors[keyof HandInErrors];
 
 export type HandInResponses = {
+    /**
+     * Core is not done with all parts, so hand it in again
+     */
+    202: unknown;
     /**
      * It is saved
      */

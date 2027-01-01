@@ -1,21 +1,30 @@
 use std::fs;
 
 use api::{
-    commits::{CommitHash, RepoCommit},
+    changes::Covered,
+    commits::{BuiltPart, CommitHash, RepoCommit},
+    maps::MapDifference,
     repos::RepoName,
-    runs::{HandIn, Job, RunResult, Work},
+    runs::{HandIn, Job, REFUSED, RunResult, Work},
 };
 use async_trait::async_trait;
+use axum::http::StatusCode;
 use geo::{
     core::CoreError,
     harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
     token::TokenFile,
     work::{WorkError, work},
 };
+use serde_json::{Value, json};
 
 use crate::world::{RUN, World, forever, in_seconds, shell};
 
 const COMMIT: &str = "echo 5 > folded; git add .; git commit --quiet --message folded";
+
+/// A build without parts.
+fn answered(summary: &str) -> Ending {
+    Ending::Answered(json!({"summary": summary, "parts": []}).to_string())
+}
 
 struct Script {
     script: String,
@@ -26,7 +35,7 @@ impl Script {
     fn new(script: &str) -> Self {
         Self {
             script: script.to_owned(),
-            ending: Ending::Answered("Folded them".to_owned()),
+            ending: answered("Folded them"),
         }
     }
 }
@@ -42,6 +51,11 @@ impl Harness for Script {
         task: &Task,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
+        let schema = task.schema.to_string();
+        assert!(!schema.contains("$ref"));
+        let objects = schema.matches(r#""properties":"#).count();
+        let closed = schema.matches(r#""additionalProperties":false"#).count();
+        assert_eq!(objects, closed);
         shell(&task.folder, &self.script);
         Ok(Finished {
             ending: self.ending.clone(),
@@ -69,6 +83,28 @@ impl Harness for Stuck {
     }
 }
 
+/// Runs its script, and then stops for this reason.
+struct BreaksOff {
+    script: String,
+    reason: String,
+}
+
+#[async_trait]
+impl Harness for BreaksOff {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        shell(&task.folder, &self.script);
+        Err(HarnessError::Broken(self.reason.clone()))
+    }
+}
+
 async fn do_run(world: &World, agent: &dyn Harness) -> Result<(), WorkError> {
     work(&world.settings, &[agent], &mut |_| {}).await
 }
@@ -77,6 +113,13 @@ async fn run(world: &World, script: &str) -> HandIn {
     do_run(world, &Script::new(script)).await.unwrap();
     let [handed_in] = world.handed_in().try_into().unwrap();
     handed_in
+}
+
+/// The reason that core got.
+fn told(world: &World) -> String {
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    assert_eq!(handed_in.result, RunResult::BrokeOff);
+    handed_in.summary
 }
 
 fn assert_nothing_left(world: &World) {
@@ -101,7 +144,14 @@ async fn a_build_starts_from_its_commit_and_hands_in_what_it_pushed() {
     let RunResult::Built { code } = handed_in.result else {
         panic!("{:?}", handed_in.result);
     };
-    let [RepoCommit { repo, commit }] = code.as_slice() else {
+    let [
+        BuiltPart {
+            repo,
+            commit,
+            title: None,
+        },
+    ] = code.as_slice()
+    else {
         panic!("{code:?}");
     };
     assert_eq!(*repo, RepoName("ada/poggle".to_owned()));
@@ -115,6 +165,76 @@ async fn a_build_starts_from_its_commit_and_hands_in_what_it_pushed() {
     let calls = world.calls();
     let at = |call: &str| calls.iter().position(|one| one == call).unwrap();
     assert!(at("POST /api/git/ada/poggle/git-receive-pack") < at("POST /api/run/result"));
+}
+
+/// Names each of its two commits as a part.
+struct TwoParts;
+
+#[async_trait]
+impl Harness for TwoParts {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        let part = |title: &str| {
+            shell(&task.folder, &format!("echo {title} > folded; git add ."));
+            shell(&task.folder, "git commit --quiet --message folded");
+            json!({"title": title, "commit": shell(&task.folder, "git rev-parse HEAD")})
+        };
+        let answer = json!({"summary": "Folded them", "parts": [part("Parse"), part("Fold")]});
+        Ok(Finished {
+            ending: Ending::Answered(answer.to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_build_hands_in_its_parts_in_their_order() {
+    let world = World::new("two_parts").await;
+    do_run(&world, &TwoParts).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    let RunResult::Built { code } = handed_in.result else {
+        panic!("{:?}", handed_in.result);
+    };
+    let titles: Vec<_> = code.iter().map(|part| part.title.as_deref()).collect();
+    assert_eq!(titles, [Some("Parse"), Some("Fold")]);
+    let pushed = format!("refs/heads/runs/{RUN} {}", code[1].commit.0);
+    assert!(world.branches().lines().any(|branch| branch == pushed));
+    let first = format!("git rev-parse {}^", pushed.rsplit(' ').next().unwrap());
+    assert_eq!(
+        shell(&world.path("core/ada/poggle"), &first),
+        code[0].commit.0
+    );
+}
+
+#[tokio::test]
+async fn a_build_comes_again_until_core_is_done_with_it() {
+    let world = World::new("unfinished").await;
+    world.answer_results_with(&[StatusCode::ACCEPTED, StatusCode::ACCEPTED]);
+    do_run(&world, &Script::new(COMMIT)).await.unwrap();
+    let handed_in = world.handed_in();
+    assert_eq!(handed_in.len(), 3);
+    assert!(handed_in.iter().all(|one| *one == handed_in[0]));
+}
+
+#[tokio::test]
+async fn a_build_that_core_refuses_fails_with_the_reason() {
+    let world = World::new("refused_build").await;
+    world.answer_results_with(&[StatusCode::BAD_REQUEST]);
+    do_run(&world, &Script::new(COMMIT)).await.unwrap();
+    let [built, failed] = world.handed_in().try_into().unwrap();
+    assert!(matches!(built.result, RunResult::Built { .. }));
+    assert_eq!(failed.result, RunResult::Failed);
+    let summary = "Core refused this build: a part is wrong\n\nFolded them";
+    assert_eq!(failed.summary, summary);
+    assert_eq!(failed.cost_micro_usd, Some(12));
 }
 
 #[tokio::test]
@@ -204,7 +324,7 @@ async fn an_agent_that_says_nothing_keeps_its_work() {
     let world = World::new("silent_agent").await;
     let agent = Script {
         // Core cannot save this character.
-        ending: Ending::Answered("\0".to_owned()),
+        ending: answered("\0"),
         ..Script::new(COMMIT)
     };
     do_run(&world, &agent).await.unwrap();
@@ -225,6 +345,159 @@ async fn a_refusal_of_the_model_is_handed_in_with_its_cost() {
     assert_eq!(handed_in.result, RunResult::Refused);
     assert_eq!(handed_in.cost_micro_usd, Some(12));
     assert_nothing_left(&world);
+}
+
+async fn world_to_plan(name: &str) -> World {
+    let world = World::new(name).await;
+    world.assign(|assignment| assignment.job = Job::Plan);
+    world
+}
+
+fn planner(answer: &Value) -> Script {
+    Script {
+        ending: Ending::Answered(answer.to_string()),
+        ..Script::new(COMMIT)
+    }
+}
+
+fn plan() -> Value {
+    json!({
+        "summary": "Folds them early",
+        "criteria": [{"id": "folds", "revision": 2}],
+        "repos": ["ada/poggle"],
+        "map_change": [{"kind": "part_added", "part": "folder"}],
+    })
+}
+
+#[tokio::test]
+async fn a_planner_hands_in_its_answer_and_no_commit() {
+    let world = world_to_plan("a_plan").await;
+    do_run(&world, &planner(&plan())).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    let planned = RunResult::Planned {
+        covers: vec![Covered::Criterion {
+            id: "folds".to_owned(),
+            revision: 2,
+        }],
+        repos: vec![RepoName("ada/poggle".to_owned())],
+        map_change: vec![MapDifference::PartAdded {
+            part: "folder".to_owned(),
+        }],
+        blocked_by: Vec::new(),
+    };
+    assert_eq!(handed_in.result, planned);
+    assert_eq!(handed_in.summary, "Folds them early");
+    assert_nothing_left(&world);
+}
+
+#[tokio::test]
+async fn an_answer_in_another_shape_breaks_the_run_off() {
+    let mut with_a_goal = plan();
+    with_a_goal["goal"] = json!(1);
+    let mut without_repos = plan();
+    without_repos.as_object_mut().unwrap().remove("repos");
+    for (answer, cause) in [
+        (json!("Folded them"), "invalid type"),
+        (with_a_goal, "unknown field `goal`"),
+        (without_repos, "missing field `repos`"),
+    ] {
+        let world = world_to_plan("another_shape").await;
+        let result = do_run(&world, &planner(&answer)).await;
+        assert!(matches!(result, Err(WorkError::Answer(_))), "{result:?}");
+        let reason = told(&world);
+        assert!(reason.starts_with("the agent gave no answer in the wanted shape\n"));
+        assert!(reason.contains(&format!("because: {cause}")), "{reason}");
+    }
+}
+
+#[tokio::test]
+async fn a_harness_that_breaks_off_says_why_without_a_token() {
+    let world = World::new("harness_broke_off").await;
+    let agent = BreaksOff {
+        script: "true".to_owned(),
+        reason: "no credit for eyJ.first-\0token, an older eyJ.token-7 and eyJ.gateway_token"
+            .to_owned(),
+    };
+    let result = do_run(&world, &agent).await;
+    assert!(matches!(result, Err(WorkError::Harness(_))), "{result:?}");
+    let reason = "the harness broke off: no credit for [token], an older [token] and [token]";
+    assert_eq!(told(&world), reason);
+}
+
+#[tokio::test]
+async fn a_reason_that_core_refuses_stays_in_the_log() {
+    let mut world = World::new("refused_reason").await;
+    let copy = world.path("copy");
+    fs::copy(world.path("token"), &copy).unwrap();
+    world.settings.token = TokenFile::new(copy);
+    let agent = BreaksOff {
+        script: format!("echo second-token > {}", world.path("token").display()),
+        reason: "no credit".to_owned(),
+    };
+    let Err(WorkError::Untold { reason, source }) = do_run(&world, &agent).await else {
+        panic!("core took the reason");
+    };
+    assert_eq!(reason, "the harness broke off: no credit");
+    assert!(matches!(source, CoreError::Refused { .. }), "{source:?}");
+    assert_eq!(world.handed_in(), Vec::new());
+}
+
+#[tokio::test]
+async fn an_author_of_checks_without_a_commit_breaks_off() {
+    let world = World::new("no_checks").await;
+    world.assign(|assignment| {
+        assignment.job = Job::WriteChecks;
+        assignment.checks = assignment.code.pop();
+    });
+    let answer = json!({
+        "summary": "Tests it",
+        "checks": [{"name": "folds", "proves": [], "kind": "guard"}],
+    });
+    let author = Script {
+        ending: Ending::Answered(answer.to_string()),
+        ..Script::new("true")
+    };
+    let result = do_run(&world, &author).await;
+    assert!(
+        matches!(result, Err(WorkError::Unfinished(_))),
+        "{result:?}"
+    );
+    assert_eq!(told(&world), "the agent made no commit");
+}
+
+#[tokio::test]
+async fn a_verdict_comes_only_from_the_blockers() {
+    let finding = json!({"place": "a:1", "problem": "Wrong", "evidence": "Run it"});
+    let review = async |name: &str, answer: Value| {
+        let world = World::new(name).await;
+        world.assign(|assignment| {
+            assignment.job = Job::Review;
+            assignment.change = assignment.code.clone();
+        });
+        let reviewer = Script {
+            ending: Ending::Answered(answer.to_string()),
+            ..Script::new("true")
+        };
+        let ended = do_run(&world, &reviewer).await;
+        (ended, world.handed_in().pop())
+    };
+    let answer = |blockers: &[&Value]| json!({"summary": "Read it", "blockers": blockers, "minor": [finding]});
+
+    let (_, passed) = review("review_passes", answer(&[])).await;
+    let passed = passed.unwrap();
+    assert_eq!(passed.result, RunResult::Passed);
+    let minor = "Minor:\n\n- a:1: Wrong\n  How to see it: Run it\n\nRead it";
+    assert_eq!(passed.summary, minor);
+    let (_, failed) = review("review_fails", answer(&[&finding])).await;
+    let failed = failed.unwrap();
+    assert_eq!(failed.result, RunResult::Failed);
+    assert!(failed.summary.starts_with("Blockers:\n\n- a:1: Wrong\n"));
+
+    let mut contradiction = answer(&[&finding]);
+    contradiction["verdict"] = json!("passed");
+    let (ended, told) = review("review_contradicts", contradiction).await;
+    assert!(matches!(ended, Err(WorkError::Answer(_))), "{ended:?}");
+    assert_eq!(told.unwrap().result, RunResult::BrokeOff);
 }
 
 #[tokio::test]
@@ -294,7 +567,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let script = format!(
         "{COMMIT}
         hook={}
-        printf '#!/bin/sh\\nexit 1\\n' > $hook
+        printf '#!/bin/sh\\necho no room for eyJ.first-token >&2\\nexit 1\\n' > $hook
         chmod +x $hook",
         world.path("core/ada/poggle/hooks/pre-receive").display()
     );
@@ -302,6 +575,19 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     assert!(matches!(pushed, Err(WorkError::Git(_))), "{pushed:?}");
     let is_push = |call: &String| call.ends_with("git-receive-pack");
     assert_eq!(world.calls().into_iter().filter(is_push).count(), 1);
+    let reason = told(&world);
+    assert!(reason.contains("no room for [token]"), "{reason}");
+
+    let refusing = World::new("told_push").await;
+    refusing.refuse_push(&format!("{REFUSED}GitHub answered 403"));
+    let result = do_run(&refusing, &Script::new(COMMIT)).await;
+    let Err(WorkError::Git(error)) = result else {
+        panic!("{result:?}");
+    };
+    assert!(error.to_string().contains("GitHub answered 403"), "{error}");
+    let is_question = |call: &String| call == "GET /api/git/ada/poggle/info/refs";
+    let asked = refusing.calls().into_iter().filter(is_question).count();
+    assert_eq!(asked, 2, "one fetch and one push");
 
     let other = World::new("refused_fetch").await;
     other.assign(|assignment| {
@@ -311,7 +597,30 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     });
     let fetched = do_run(&other, &Script::new(COMMIT)).await;
     assert!(matches!(fetched, Err(WorkError::Git(_))), "{fetched:?}");
-    assert_eq!(other.calls().len(), 2, "the assignment and one fetch");
+    let calls = other.calls().len();
+    assert_eq!(calls, 3, "the assignment, one fetch and the reason");
+}
+
+#[tokio::test]
+async fn a_push_goes_on_after_an_earlier_one_let_go_of_the_branch() {
+    let world = World::new("overlapping_push").await;
+    let repo = world.path("core/ada/poggle");
+    let script = format!(
+        "{COMMIT}
+        hook={0}/hooks/pre-receive
+        lock={0}/refs/heads/runs/{RUN}.lock
+        mkdir -p {0}/refs/heads/runs
+        touch $lock
+        printf \"#!/bin/sh\\n[ -e {0}/seen ] && rm -f $lock\\ntouch {0}/seen\\n\" > $hook
+        chmod +x $hook",
+        repo.display()
+    );
+    let handed_in = run(&world, &script).await;
+    assert!(
+        matches!(handed_in.result, RunResult::Built { .. }),
+        "{}",
+        handed_in.summary
+    );
 }
 
 #[tokio::test]
@@ -334,7 +643,7 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     };
     let result = async || do_run(&world, &Script::new("exit 1")).await;
 
-    world.assign(|assignment| assignment.job = Job::Plan);
+    world.assign(|assignment| assignment.job = Job::LiveCheck);
     assert!(matches!(result().await, Err(WorkError::OtherJob)));
     world.assign(|assignment| {
         assignment.job = Job::Build;
@@ -342,12 +651,22 @@ async fn what_geo_cannot_do_yet_starts_no_agent() {
     });
     assert!(matches!(result().await, Err(WorkError::Repos(2))));
     world.assign(|assignment| {
-        assignment.code.pop();
+        assignment.job = Job::Review;
+        assignment.change = assignment.code.pop().into_iter().collect();
+    });
+    assert!(matches!(result().await, Err(WorkError::Repos(1))));
+    world.assign(|assignment| {
+        assignment.job = Job::Build;
+        assignment.change = Vec::new();
         if let Work::Prompt { agent, .. } = &mut assignment.work {
             agent.harness = "other".to_owned();
         }
     });
     let other = result().await;
     assert!(matches!(other, Err(WorkError::UnknownHarness(name)) if name == "other"));
-    assert_eq!(world.handed_in(), Vec::new());
+    let results = world.handed_in().into_iter().map(|one| one.result);
+    assert_eq!(
+        results.collect::<Vec<_>>(),
+        [const { RunResult::BrokeOff }; 4]
+    );
 }

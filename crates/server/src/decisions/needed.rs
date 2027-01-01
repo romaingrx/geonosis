@@ -8,7 +8,7 @@ use super::store::{AskedRow, SubjectColumn};
 pub(crate) enum Needed {
     /// It is closed.
     Nothing,
-    /// Help with a run, and a yes to each of these.
+    /// An answer about a run, and a yes to each of these.
     HelpAnd(Vec<Unapproved>),
 }
 
@@ -28,6 +28,7 @@ impl Needed {
             SubjectColumn::Goal | SubjectColumn::MapChange | SubjectColumn::Merge => is_wanted(),
             SubjectColumn::Access
             | SubjectColumn::Question
+            | SubjectColumn::FailedCheck
             | SubjectColumn::Pause
             | SubjectColumn::Trust => true,
         }

@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select person_id as \"id: KeyColumn\" from account where system = $1 and id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "account",
+            "name": "person_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "system",
+            "kind": {
+              "Enum": [
+                "github"
+              ]
+            }
+          }
+        },
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "064b9cdb2da7d40099028883014e359befb44203cbbbfde8de7dab67f93c10be"
+}

@@ -5,11 +5,11 @@ use kernel::{
     repos::{Change, Commits},
     runs::{
         Cause, Intent, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod, Purpose,
-        Role, Run, Status,
+        Role, Run, Status, build_of,
     },
 };
 
-use crate::factory::{ADA, BOB, commit, repo};
+use crate::factory::{ADA, BOB, commit, part, repo};
 
 fn build(status: Status) -> Run {
     Run {
@@ -22,11 +22,48 @@ fn build(status: Status) -> Run {
         place: Place::Local(ADA),
         status,
         expires_at: Moment(10),
+        main: Commits::new(),
     }
 }
 
 fn built(name: &str) -> Outcome {
-    Outcome::Passed(Output::Built(Commits::from([(repo(name), commit(2))])))
+    Outcome::Passed(Output::Built(vec![part(repo(name), commit(2))]))
+}
+
+/// The first part has landed, so main is the only difference.
+#[test]
+fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
+    let change = Change {
+        base: [(repo("api"), commit(1)), (repo("web"), commit(2))].into(),
+        parts: vec![part(repo("api"), commit(3)), part(repo("web"), commit(4))],
+    };
+    let run = |id, job| Run {
+        id: RunId::new(id),
+        job,
+        ..build(Status::Ended(Outcome::Passed(Output::Built(
+            change.parts.clone(),
+        ))))
+    };
+    let runs = [
+        run(
+            1,
+            Job::Build {
+                base: change.base.clone(),
+                start: change.base.clone(),
+            },
+        ),
+        run(
+            2,
+            Job::Combine {
+                intent: Intent::Change,
+                base: change.after(1),
+            },
+        ),
+    ];
+    assert_eq!(
+        build_of(&runs, &change.version()),
+        Some((RunId::new(1), change))
+    );
 }
 
 #[test]
@@ -87,6 +124,19 @@ fn a_builder_can_hand_in_only_a_build_of_its_repos() {
 }
 
 #[test]
+fn each_part_of_a_build_brings_something_new() {
+    let run = build(Status::Started);
+    let of = |commits: &[u8]| {
+        let parts = commits.iter().map(|one| part(repo("poggle"), commit(*one)));
+        run.accept(&Outcome::Passed(Output::Built(parts.collect())))
+    };
+    assert_eq!(of(&[2, 3, 4]), Ok(()));
+    for wrong in [&[][..], &[1], &[2, 2], &[2, 3, 3]] {
+        assert_eq!(of(wrong), Err(NotAccepted::WrongResult), "{wrong:?}");
+    }
+}
+
+#[test]
 fn the_hidden_checks_never_share_a_pod_with_the_product() {
     let trial = Job::TryChecks { checks: commit(1) };
     assert_eq!(trial.facts().pods, [Pod::Product, Pod::Checks]);
@@ -131,7 +181,7 @@ fn only_a_plan_and_a_build_can_ask() {
     let poggle = |number| Commits::from([(repo("poggle"), commit(number))]);
     let change = Change {
         base: poggle(1),
-        head: poggle(2),
+        parts: vec![part(repo("poggle"), commit(2))],
     };
     for (job, can_ask) in [
         (Job::Plan, true),
@@ -144,17 +194,10 @@ fn only_a_plan_and_a_build_can_ask() {
             false,
         ),
         (Job::TryChecks { checks: commit(1) }, false),
-        (Job::TryAccess, false),
         (
             Job::Check {
                 change: change.clone(),
                 checks: commit(1),
-            },
-            false,
-        ),
-        (
-            Job::Judge {
-                check: RunId::new(2),
             },
             false,
         ),

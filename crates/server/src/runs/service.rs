@@ -5,11 +5,11 @@ use kernel::{
     products::ProductName,
     runs::{Moment, Outcome, Place},
 };
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgPool};
 
 use super::{
     RunFact,
-    results::HandedIn,
+    results::Said,
     store::{self, NewRun, Worker},
 };
 use crate::{
@@ -56,14 +56,22 @@ pub(crate) async fn start(
     Entry::new(product, run, &RunFact::Started)
 }
 
+/// Leaves no history, because nobody chose these images here.
+pub(crate) async fn save_images(
+    pool: &PgPool,
+    images: impl Iterator<Item = (RunId, String)>,
+) -> sqlx::Result<()> {
+    store::save_images(pool, images).await
+}
+
 pub(crate) async fn end(
     db: &mut PgConnection,
     product: &ProductName,
     run: RunId,
     outcome: &Outcome,
-    handed_in: Option<&HandedIn>,
+    words: Option<Said<'_>>,
 ) -> sqlx::Result<Entry> {
-    changed(store::end(db, run, outcome, handed_in).await?)?;
+    changed(store::end(db, run, outcome, words).await?)?;
     Entry::new(product, run, &RunFact::ended(outcome))
 }
 

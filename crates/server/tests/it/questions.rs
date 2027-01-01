@@ -22,7 +22,7 @@ use server::{
 };
 use sqlx::PgPool;
 
-use crate::work::{Work, built, commit, reason, repo, service};
+use crate::work::{Work, built, commit, planned, reason, repo, service};
 
 const OPERATORS: &str = "Which operators?";
 const QUESTIONS: &str = "select count(*) from decision where from_run";
@@ -42,7 +42,7 @@ const fn is_build(job: &Job) -> bool {
 async fn planned_and_asked(work: &mut Work, question: &str) -> RunId {
     let run = work.until_running(is_plan).await;
     work.ask(Caller::Run(run), run, question).await.unwrap();
-    work.hand_in(Caller::Run(run), run, work.planned())
+    work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();
     run
@@ -77,7 +77,7 @@ async fn a_run_asks_and_goes_on(pool: PgPool) {
     // One answer comes while it is still at work, and stops nothing.
     say(&work, "Both").await.unwrap();
     assert_eq!(work.take().await.unwrap(), Step::Wait);
-    work.hand_in(Caller::Run(run), run, work.planned())
+    work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();
     assert_eq!(work.step().await, Step::Remove(run));
@@ -98,7 +98,7 @@ async fn an_answer_can_take_back_what_blocked_the_issue(pool: PgPool) {
     let run = work.until_running(is_plan).await;
     let question = "Does it wait for the other issue?";
     work.ask(Caller::Run(run), run, question).await.unwrap();
-    let mut planned = work.planned();
+    let mut planned = planned();
     if let RunResult::Planned { blocked_by, .. } = &mut planned {
         blocked_by.push(blocker.get());
     }
@@ -228,7 +228,8 @@ const fn has_ended(result: &Result<(), HandInError>) -> bool {
 #[sqlx::test]
 async fn a_build_goes_on_from_its_commits_after_another_issue_landed(pool: PgPool) {
     let mut work = Work::new(pool).await;
-    let old_main = work.main.clone();
+    let of_product = |main: &Commits| Commits::from([(repo(), main[&repo()].clone())]);
+    let old_main = of_product(&work.main);
     let run = work.until_running(is_build).await;
     work.ask(Caller::Run(run), run, OPERATORS).await.unwrap();
     work.hand_in(Caller::Run(run), run, built(50))
@@ -240,7 +241,7 @@ async fn a_build_goes_on_from_its_commits_after_another_issue_landed(pool: PgPoo
     let first = work.issue;
     work.issue = work.another_issue().await;
     until_closed_beside(&mut work, waiting).await;
-    assert_ne!(work.main, old_main);
+    assert_ne!(of_product(&work.main), old_main);
 
     work.issue = first;
     say(&work, "Both").await.unwrap();
@@ -258,7 +259,7 @@ async fn a_build_goes_on_from_its_commits_after_another_issue_landed(pool: PgPoo
     let is_landing = |step: &Step| matches!(step, Step::Start(Job::Combine { .. } | Job::Land(_)));
     let combine = Job::Combine {
         intent: Intent::Change,
-        base: work.main.clone(),
+        base: of_product(&work.main),
     };
     assert_eq!(work.run_until(is_landing).await, Step::Start(combine));
     work.run_until(|step| *step == Step::Advance(IssueState::Closed))

@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     changes::Covered,
-    commits::{CommitHash as WireCommit, RepoCommit},
+    checks::FilePath,
+    commits::{BuiltPart, CommitHash as WireCommit},
     goals::{Criterion, GoalText, Horizon},
     issues::Issue,
     repos::RepoName,
@@ -20,7 +21,7 @@ use kernel::{
     ids::{DecisionId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
-    repos::{Commits, Repo},
+    repos::{Commits, Part, Repo},
     runs::{Job, Moment, Outcome, Output, Place},
     steps::{Seen, Step},
 };
@@ -30,7 +31,7 @@ use server::{
     decisions::{Choice, Decisions, NewAnswer, RunQuestion},
     goals::{Goals, Words},
     numbers::{GoalNumber, IssueNumber},
-    products::{Agent, Agents, Product},
+    products::{Agent, Agents, Product, Program},
     runs::{HandInError, HandedIn, Runs},
     steps::{Sight, StepError, take},
 };
@@ -50,14 +51,28 @@ pub(crate) struct Work {
     pub(crate) now: Moment,
     pub(crate) main: Commits,
     pub(crate) seen: BTreeMap<RunId, Seen>,
+    pub(crate) summaries: BTreeMap<RunId, String>,
     /// The jobs of the runs that were launched.
     pub(crate) jobs: BTreeMap<RunId, Job>,
     pub(crate) last: Option<Job>,
     pub(crate) next_commit: u8,
+    /// The change and its checks, for a test that needs them as real commits.
+    pub(crate) real: Option<Real>,
+    pub(crate) written: Vec<(&'static str, CheckKind)>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Real {
+    pub(crate) head: CommitHash,
+    pub(crate) checks: CommitHash,
 }
 
 pub(crate) fn repo() -> Repo {
     Repo::parse(REPO).unwrap()
+}
+
+pub(crate) fn checks_repo() -> Repo {
+    Repo::parse("ada/poggle-checks").unwrap()
 }
 
 pub(crate) fn commit(number: u8) -> CommitHash {
@@ -83,6 +98,16 @@ pub(crate) fn goal_text() -> GoalText {
     }
 }
 
+pub(crate) fn failed_checks() -> RunResult {
+    RunResult::Checked {
+        results: vec![CheckResult {
+            name: "SECRET name".to_owned(),
+            verdict: Verdict::Failed,
+        }],
+        map: Vec::new(),
+    }
+}
+
 pub(crate) fn handed_in(result: RunResult) -> HandIn {
     HandIn {
         result,
@@ -93,11 +118,29 @@ pub(crate) fn handed_in(result: RunResult) -> HandIn {
 }
 
 pub(crate) fn built(number: u8) -> RunResult {
+    built_at(&commit(number))
+}
+
+pub(crate) fn built_at(commit: &CommitHash) -> RunResult {
     RunResult::Built {
-        code: vec![RepoCommit {
-            repo: RepoName(REPO.to_owned()),
-            commit: WireCommit(commit(number).as_str().to_owned()),
-        }],
+        code: vec![part(&repo(), commit, None)],
+    }
+}
+
+pub(crate) fn part(repo: &Repo, commit: &CommitHash, title: Option<&str>) -> BuiltPart {
+    BuiltPart {
+        repo: RepoName(repo.as_str().to_owned()),
+        commit: WireCommit(commit.as_str().to_owned()),
+        title: title.map(ToOwned::to_owned),
+    }
+}
+
+pub(crate) fn planned() -> RunResult {
+    RunResult::Planned {
+        covers: covers(),
+        repos: vec![RepoName(REPO.to_owned())],
+        map_change: Vec::new(),
+        blocked_by: Vec::new(),
     }
 }
 
@@ -145,8 +188,12 @@ impl Work {
                 name: product,
                 owner: ada,
                 repos: vec![repo()],
-                checks_repo: Repo::parse("ada/poggle-checks").unwrap(),
+                checks_repo: checks_repo(),
                 image: "poggle".to_owned(),
+                program: Program {
+                    build: "make".to_owned(),
+                    path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+                },
                 agents: agents(),
                 live_address: Some("http://localhost".to_owned()),
             },
@@ -155,22 +202,30 @@ impl Work {
             goal: goal.number,
             issue: IssueNumber::new(0),
             now: Moment(now),
-            main: Commits::from([(repo(), commit(1))]),
+            main: Commits::from([(repo(), commit(1)), (checks_repo(), commit(2))]),
             seen: BTreeMap::new(),
+            summaries: BTreeMap::new(),
             jobs: BTreeMap::new(),
             last: None,
             next_commit: 100,
+            real: None,
+            written: vec![("folds", CheckKind::New)],
         };
         work.issue = work.another_issue().await;
         work
     }
 
     pub(crate) async fn another_issue(&self) -> IssueNumber {
-        self.issue_of("poggle").await
+        self.create_issue("poggle", Some(self.goal)).await
     }
 
     pub(crate) async fn issue_of(&self, product: &str) -> IssueNumber {
-        let body = json!({"product": product, "title": "Fold constants"});
+        self.create_issue(product, None).await
+    }
+
+    async fn create_issue(&self, product: &str, goal: Option<GoalNumber>) -> IssueNumber {
+        let goal = goal.map(GoalNumber::get);
+        let body = json!({"product": product, "title": "Fold constants", "goal": goal});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
     }
@@ -190,6 +245,7 @@ impl Work {
             now: self.now,
             main: self.main.clone(),
             seen: self.seen.clone(),
+            summaries: self.summaries.clone(),
             has_room: true,
         }
     }
@@ -218,11 +274,14 @@ impl Work {
             }
             Step::Ask(_) => self.say_yes().await,
             Step::Wait => self.finish_outside().await,
-            Step::MarkStarted(_)
-            | Step::End(..)
-            | Step::GiveTo(_)
-            | Step::Advance(_)
-            | Step::Back { .. } => {}
+            Step::MarkStarted(run) => {
+                sqlx::query("update run set image = 'sha256:1' where id = $1 and place = 'pod'")
+                    .bind(Uuid::from_u128(run.get()))
+                    .execute(&self.pool)
+                    .await
+                    .unwrap();
+            }
+            Step::End(..) | Step::GiveTo(_) | Step::Advance(_) | Step::Back { .. } => {}
         }
     }
 
@@ -249,11 +308,27 @@ impl Work {
         }
     }
 
+    /// Lets the owner approve the goal, before anything starts.
+    pub(crate) async fn approve_goal(&mut self) {
+        self.run_until(|step| matches!(step, Step::Ask(_))).await;
+    }
+
     /// Loses the plan so often that core asks its owner for help.
     pub(crate) async fn until_help_is_asked(&mut self) {
         for _ in 0..3_u8 {
             let run = self.until_running(|job| *job == Job::Plan).await;
             self.seen.remove(&run);
+        }
+        self.until_asked().await;
+    }
+
+    /// Lets this job break off so often that core asks for help.
+    pub(crate) async fn until_broken_off(&mut self, wanted: impl Fn(&Job) -> bool + Send + Sync) {
+        for _ in 0..3_u8 {
+            let run = self.until_running(&wanted).await;
+            self.hand_in(Caller::Run(run), run, RunResult::BrokeOff)
+                .await
+                .unwrap();
         }
         self.until_asked().await;
     }
@@ -268,6 +343,14 @@ impl Work {
         self.run_until(|step| matches!(step, Step::MarkStarted(_)))
             .await;
         *self.jobs.last_key_value().unwrap().0
+    }
+
+    /// Lets required checks of the repo stop the landing of the change.
+    pub(crate) async fn fail_landing(&mut self, checks: &str) {
+        let run = self.until_running(|job| matches!(job, Job::Land(_))).await;
+        self.seen.insert(run, Seen::Finished(Outcome::Failed));
+        self.summaries.insert(run, checks.to_owned());
+        self.run_until(|step| matches!(step, Step::End(..))).await;
     }
 
     /// Stops when the issue waits for a build, which nobody claimed yet.
@@ -287,9 +370,20 @@ impl Work {
         run: RunId,
         result: RunResult,
     ) -> Result<(), HandInError> {
+        // As if each build already were one commit.
+        let squashed = if let RunResult::Built { code } = &result {
+            let part = |one: &BuiltPart| Part {
+                repo: Repo::parse(&one.repo.0).unwrap(),
+                commit: CommitHash::parse(&one.commit.0).unwrap(),
+            };
+            Some(code.iter().map(part).collect())
+        } else {
+            None
+        };
         let handed_in = HandedIn::parse(handed_in(result)).unwrap();
         let runs: Runs = service(&self.pool, caller);
-        runs.hand_in(&self.product, run, &handed_in, self.now).await
+        runs.hand_in(&self.product, run, &handed_in, squashed, self.now)
+            .await
     }
 
     pub(crate) async fn ask(
@@ -325,6 +419,15 @@ impl Work {
             .collect()
     }
 
+    pub(crate) async fn answer(&self, option: &str, why: &str) {
+        let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
+        for (id, mut answer) in self.open_decisions().await {
+            answer.choice = Choice::parse(option).unwrap();
+            answer.reason = reason(why);
+            decisions.answer(id, &answer).await.unwrap();
+        }
+    }
+
     pub(crate) async fn say_yes(&self) {
         let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
         for (id, answer) in self.open_decisions().await {
@@ -334,16 +437,6 @@ impl Work {
 
     pub(crate) async fn number(&self, sql: &'static str) -> i64 {
         sqlx::query_scalar(sql).fetch_one(&self.pool).await.unwrap()
-    }
-
-    pub(crate) fn planned(&self) -> RunResult {
-        RunResult::Planned {
-            goal: Some(self.goal.get()),
-            covers: covers(),
-            repos: vec![RepoName(REPO.to_owned())],
-            map_change: Vec::new(),
-            blocked_by: Vec::new(),
-        }
     }
 
     async fn finish_outside(&mut self) {
@@ -370,8 +463,21 @@ impl Work {
             self.main.insert(landing.repo.clone(), landing.head.clone());
             Output::Landed(landing.head.clone())
         } else {
-            Output::Built(Commits::from([(repo(), commit(self.new_commit()))]))
+            Output::Built(vec![Part {
+                repo: repo(),
+                commit: self.head(),
+            }])
         }
+    }
+
+    fn head(&mut self) -> CommitHash {
+        let real = self.real.as_ref().map(|real| real.head.clone());
+        real.unwrap_or_else(|| commit(self.new_commit()))
+    }
+
+    fn checks(&mut self) -> CommitHash {
+        let real = self.real.as_ref().map(|real| real.checks.clone());
+        real.unwrap_or_else(|| commit(self.new_commit()))
     }
 
     pub(crate) const fn new_commit(&mut self) -> u8 {
@@ -382,14 +488,18 @@ impl Work {
     pub(crate) fn result(&mut self, job: &Job) -> RunResult {
         let name = || "folds".to_owned();
         match job {
-            Job::Plan => self.planned(),
+            Job::Plan => planned(),
             Job::WriteChecks { .. } => RunResult::ChecksWritten {
-                commit: WireCommit(commit(self.new_commit()).as_str().to_owned()),
-                checks: vec![WrittenCheck {
-                    name: name(),
-                    proves: covers(),
-                    kind: CheckKind::New,
-                }],
+                commit: WireCommit(self.checks().as_str().to_owned()),
+                checks: self
+                    .written
+                    .iter()
+                    .map(|(check, kind)| WrittenCheck {
+                        name: (*check).to_owned(),
+                        proves: covers(),
+                        kind: *kind,
+                    })
+                    .collect(),
             },
             Job::TryChecks { .. } => RunResult::Tried {
                 checks: vec![TriedCheck {
@@ -402,7 +512,7 @@ impl Work {
                     fate: Fate::CaughtBy { check: name() },
                 }],
             },
-            Job::Build { .. } => built(self.new_commit()),
+            Job::Build { .. } => built_at(&self.head()),
             Job::Check { .. } => RunResult::Checked {
                 results: vec![CheckResult {
                     name: name(),
@@ -410,12 +520,9 @@ impl Work {
                 }],
                 map: Vec::new(),
             },
-            Job::TryAccess
-            | Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::Combine { .. }
-            | Job::Land(_)
-            | Job::LiveCheck => RunResult::Passed,
+            Job::Review { .. } | Job::Combine { .. } | Job::Land(_) | Job::LiveCheck => {
+                RunResult::Passed
+            }
         }
     }
 }

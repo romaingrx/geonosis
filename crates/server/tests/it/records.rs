@@ -1,5 +1,7 @@
 //! What Postgres refuses, whatever the code does.
 
+use std::iter;
+
 use kernel::ids::AppId;
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
@@ -85,7 +87,7 @@ async fn land(pool: &PgPool, landing: &Landing) -> sqlx::Result<Uuid> {
 async fn a_landing_without_its_main_head_or_proof_is_refused(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     let proof = check_run(&pool, id).await;
-    for purpose in ["change", "revert", "publish"] {
+    for purpose in ["change", "revert"] {
         let whole = || Landing {
             issue: id,
             purpose,
@@ -114,6 +116,14 @@ async fn a_landing_without_its_main_head_or_proof_is_refused(pool: PgPool) {
             rule(land(&pool, &whole()).await),
             "one_landing_for_each_repo"
         );
+        let ended = sqlx::query_scalar(
+            "update run set status = 'ended', outcome = 'wrong_check', ended_at = now() where id = $1
+            returning id",
+        )
+        .bind(saved)
+        .fetch_one(&pool)
+        .await;
+        assert_eq!(rule(ended), "the_outcome_fits_the_job");
         sqlx::query("delete from run where id = $1")
             .bind(saved)
             .execute(&pool)
@@ -203,7 +213,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 52] = [
+const REFUSED: [(&str, &str); 54] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -228,6 +238,14 @@ const REFUSED: [(&str, &str); 52] = [
     ),
     ("run_person_id_fkey", "update run set person_id = app_id"),
     ("run_app_id_fkey", "update run set app_id = person_id"),
+    (
+        "only_pods_have_an_image",
+        "update run set job = 'build', place = 'local', image = 'sha256:1'",
+    ),
+    (
+        "a_result_from_a_pod_has_its_image",
+        "update run set report = '{}'",
+    ),
     ("an_agent_is_whole", "update run set harness = 'claude-code'"),
     (
         "an_agent_is_whole",
@@ -275,10 +293,6 @@ const REFUSED: [(&str, &str); 52] = [
     ),
     (
         "the_outcome_fits_the_job",
-        "update run set status = 'ended', outcome = 'failed', ended_at = now(), job = 'judge'",
-    ),
-    (
-        "the_outcome_fits_the_job",
         "update run set status = 'ended', outcome = 'wrong_check', ended_at = now(), job = 'review'",
     ),
     (
@@ -316,6 +330,10 @@ const REFUSED: [(&str, &str); 52] = [
     ),
     (
         "an_approval_names_its_object",
+        "update decision set subject = 'failed_check'",
+    ),
+    (
+        "an_approval_names_its_object",
         "update decision set subject = 'merge'",
     ),
     (
@@ -325,7 +343,7 @@ const REFUSED: [(&str, &str); 52] = [
             answered_by_kind = 'person', answered_at = now()",
     ),
     (
-        "only_a_person_lets_a_run_try_again",
+        "only_a_person_answers_about_a_run",
         "update decision set asked_id = null, run_id = (select id from run), answer = 'a',
             reason = 'b', answered_by = (select id from app limit 1),
             answered_by_kind = 'app', answered_at = now()",
@@ -447,7 +465,8 @@ async fn nobody_can_change_what_happened(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     check_run(&pool, id).await;
     sqlx::raw_sql(
-        "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}';
+        "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}',
+            image = 'sha256:1';
         insert into decision (product, subject, version, question, asked_id, options, answer,
             reason, answered_by, answered_by_kind, answered_at)
         select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
@@ -470,7 +489,7 @@ async fn a_failed_run_keeps_what_it_found(pool: PgPool) {
     check_run(&pool, id).await;
     sqlx::query(
         "update run set status = 'ended', outcome = 'failed', ended_at = now(),
-            summary = 'It drops errors', report = '{}'",
+            summary = 'It drops errors', report = '{}', image = 'sha256:1'",
     )
     .execute(&pool)
     .await
@@ -478,13 +497,18 @@ async fn a_failed_run_keeps_what_it_found(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_person_is_asked_once(pool: PgPool) {
+async fn a_person_is_asked_once_also_about_long_words(pool: PgPool) {
     issue(&pool, None).await.unwrap();
+    // Words that do not compress, because an index refuses a long value.
+    let long: String = iter::repeat_with(|| Uuid::new_v4().to_string())
+        .take(300)
+        .collect();
     let ask = || {
         sqlx::query_scalar::<_, Uuid>(
             "insert into decision (product, subject, version, question, asked_id, options)
-            select 'poggle', 'question', '1', 'Which one?', id, '[]' from person returning id",
+            select 'poggle', 'question', $1, 'Which one?', id, '[]' from person returning id",
         )
+        .bind(&long)
         .fetch_one(&pool)
     };
     ask().await.unwrap();
@@ -546,4 +570,19 @@ async fn the_apps_of_the_code_are_saved(pool: PgPool) {
             app(AppId::GEO, "geo"),
         ]
     );
+}
+
+#[sqlx::test]
+async fn an_account_belongs_to_one_person_who_has_no_other_there(pool: PgPool) {
+    let (ada, bob) = (enroll(&pool, "ada").await, enroll(&pool, "bob").await);
+    let link = async |person, id: &str| {
+        let sql = "insert into account (system, id, person_id) values ('github', $1, $2)
+            returning person_id";
+        let linked = sqlx::query_scalar(sql).bind(id).bind(key(person));
+        linked.fetch_one(&pool).await
+    };
+    link(ada, "7").await.unwrap();
+    assert_eq!(rule(link(bob, "7").await), "account_pkey");
+    assert_eq!(rule(link(ada, "8").await), "one_account_in_each_system");
+    assert_eq!(rule(link(bob, "").await), "account_id_check");
 }

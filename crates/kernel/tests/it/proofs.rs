@@ -7,7 +7,7 @@ use kernel::{
         check_outcome, proof, weaknesses,
     },
     runs::{Cause, Intent, Job, Outcome, Output, Status},
-    steps::Step,
+    steps::{Question, Step},
 };
 
 use crate::factory::{Factory, criterion};
@@ -174,7 +174,7 @@ fn nothing_is_proven_before_the_newest_commits_pass() {
 fn a_failed_check_proves_nothing() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises.push((is_check, Outcome::Failed));
-    factory.run_until(|step| matches!(step, Step::Start(Job::Judge { .. })));
+    factory.run_until(|step| matches!(step, Step::Ask(Question::WhoWasWrong(_))));
     assert_eq!(proven(&factory), None);
 }
 
@@ -185,7 +185,7 @@ fn a_landed_change_keeps_the_proof_of_the_whole_change() {
     assert!(
         found
             .change
-            .head
+            .head()
             .keys()
             .eq(&BTreeSet::from_iter(factory.issue.repos.clone()))
     );

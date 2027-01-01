@@ -4,11 +4,11 @@ mod store;
 
 use kernel::{
     actors::Caller,
-    authorization::{Denied, Principal},
+    authorization::{Action, Denied, Principal, Resource, authorize},
     ids::{AppId, PersonId},
     products::ProductName,
 };
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -29,6 +29,17 @@ impl AuthorizeError {
             Self::Database(error) => error.into(),
         }
     }
+}
+
+/// Whether this person may do it on the page. For a read, which cannot hold their role.
+pub(crate) async fn person_may(
+    db: impl PgExecutor<'_>,
+    person: PersonId,
+    action: Action,
+    resource: &Resource,
+) -> sqlx::Result<bool> {
+    let role = store::role(db, person, &resource.product).await?;
+    Ok(authorize(Principal::Person { person, role }, action, resource).is_ok())
 }
 
 /// Holds the role in the same way as [`load_principal`].

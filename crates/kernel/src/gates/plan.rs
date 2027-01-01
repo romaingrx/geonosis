@@ -28,7 +28,6 @@ pub(super) fn gaps(issue: &Issue) -> Vec<Gap> {
         .and_then(|run| run.checks().ok_or(Gap::Failed(run.id)))
         .and_then(|checks| done(issue, &try_checks(checks)));
     gaps.extend(tried.err());
-    gaps.extend(done(issue, &Job::TryAccess).err());
     gaps
 }
 

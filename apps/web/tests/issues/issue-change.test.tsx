@@ -6,7 +6,7 @@ import {
 } from "@geonosis/api/msw";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
-import { errorResponse, makeIssue } from "@geonosis/logic/testing";
+import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +17,7 @@ import { NO_CHANGE } from "./no-change";
 const { server, openApp } = setupApp();
 
 const AT = "2026-12-29T10:00:00Z";
+const BASE = "1111111111111111111111111111111111111111";
 const HEAD = "07d3d138e31274711e08c69b2a93ff632ed9cb4d";
 
 const PLANNED: MapDifference[] = [
@@ -27,7 +28,11 @@ const PLANNED: MapDifference[] = [
 const MERGE: Decision = {
 	id: "01a2c1ba-0000-7000-8000-000000000001",
 	product: "shop",
-	subject: { kind: "merge", issue: 7 },
+	subject: {
+		kind: "merge",
+		issue: 7,
+		code: [{ repo: "ada/shop", base: BASE, head: HEAD, title: null }],
+	},
 	version: HEAD,
 	question: "Do you want to merge this?",
 	options: ["yes", "no"],
@@ -61,12 +66,20 @@ const RUN: Run = {
 	agent: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
-	summary: "Added the part delivery.",
+	summary: { kind: "shown", text: "Added the part delivery." },
 	created_at: AT,
 };
 
 const CHANGE: ChangeDetails = {
-	goal: { number: 1, outcome: "People see the date", why: "They cancel" },
+	goal: makeGoal({
+		number: 1,
+		product: "shop",
+		text: {
+			...makeGoal().text,
+			outcome: "People see the date",
+			why: "They cancel",
+		},
+	}),
 	covers: [
 		{ id: "date", text: "It shows a date", check: "Open it", is_proven: true },
 		{ id: "late", text: "It shows a delay", check: null, is_proven: false },
@@ -110,9 +123,14 @@ describe("the change on the page of an issue", () => {
 			"It shows a dateOpen itProven",
 			"It shows a delayNot proven",
 		]);
-		const [open, answered] = rows("Decisions");
-		expect(open).toHaveTextContent("Do you want to merge this?Waits for ada");
-		expect(answered).toHaveTextContent("Yes: Good");
+		expect(
+			screen.getByRole("heading", {
+				name: "Do you want to merge this? Waits for ada",
+			}),
+		).toBeVisible();
+		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
+			expect.stringContaining("Yes: Good"),
+		]);
 		expect(screen.getByText("1 of 2")).toBeVisible();
 		expect(screen.getByText("$0.41")).toBeVisible();
 		await expectNoAxeViolations(container);
@@ -144,6 +162,18 @@ describe("the change on the page of an issue", () => {
 				"delivery: date-fnsNot in the planNew library",
 				"checkout uses deliveryPlanned, but not in the codeNew link",
 			],
+		);
+	});
+
+	it("names the promise that changes", async () => {
+		const promise = {
+			kind: "promise_changed",
+			promise: "starts-fast",
+			text: "It starts in a second",
+		} as const;
+		await openChange({ planned_map: [promise], proof: null });
+		expect(rows("What will move on the map")[0]).toHaveTextContent(
+			"starts-fast: It starts in a second",
 		);
 	});
 
@@ -185,7 +215,7 @@ describe("the change on the page of an issue", () => {
 
 	it("says that nothing is planned yet", async () => {
 		await openChange(NO_CHANGE);
-		expect(screen.getAllByText("None")).toHaveLength(3);
+		expect(screen.getAllByText("None")).toHaveLength(2);
 	});
 
 	it("keeps the rest of the page when the change fails", async () => {

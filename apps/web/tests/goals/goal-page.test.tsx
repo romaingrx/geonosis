@@ -1,0 +1,141 @@
+import {
+	handleCreateIssue,
+	handleGetGoal,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+	handleListIssues,
+} from "@geonosis/api/msw";
+import type { NewIssue } from "@geonosis/logic/issues";
+import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import { setupApp } from "../app";
+import { NO_CHANGE } from "../issues/no-change";
+
+const { server, openApp } = setupApp();
+
+const GOAL = makeGoal();
+
+/** The server opens issue 8, and `sent` holds what the page asked for. */
+function takeIssues() {
+	const sent: NewIssue[] = [];
+	server.use(
+		handleCreateIssue(async ({ request }) => {
+			const issue = await request.json();
+			sent.push(issue);
+			return HttpResponse.json(
+				makeIssue({ number: 8, title: issue.title, goal: GOAL.number }),
+				{ status: 201 },
+			);
+		}),
+		handleGetIssueChange({ body: NO_CHANGE }),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
+	);
+	return sent;
+}
+
+describe("the page of a goal", () => {
+	it("shows everything that the goal says", async () => {
+		server.use(handleGetGoal({ body: GOAL }));
+		const { container } = openApp("/goals/3");
+		expect(
+			await screen.findByRole("heading", { name: "Constants are folded" }),
+		).toBeVisible();
+		expect(screen.getByText("Goal 3")).toBeVisible();
+		const page = screen.getByRole("main");
+		expect(page).toHaveTextContent("Productpoggle");
+		expect(page).toHaveTextContent("Ownerada");
+		expect(page).toHaveTextContent("RoadmapNow");
+		expect(page).toHaveTextContent("Programs start faster");
+		expect(page).toHaveTextContent("poggle build --fold");
+		const criteria = within(
+			screen.getByRole("list", { name: "Criteria of the goal" }),
+		).getAllByRole("listitem");
+		expect(criteria.map(({ textContent }) => textContent)).toEqual([
+			"1It folds sumsRun fold_sums",
+			"2It keeps errorsRead a trace",
+		]);
+		await expectNoAxeViolations(container);
+	});
+
+	it("says that a goal has no interface", async () => {
+		const { text } = GOAL;
+		server.use(
+			handleGetGoal({ body: { ...GOAL, text: { ...text, interface: "" } } }),
+		);
+		openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Interface" });
+		expect(screen.getByRole("main")).toHaveTextContent("InterfaceNone");
+	});
+
+	it("says that an unknown goal does not exist", async () => {
+		server.use(handleGetGoal(() => errorResponse("goal_not_found")));
+		openApp("/goals/9");
+		expect(
+			await screen.findByRole("heading", { name: "Page not found" }),
+		).toBeVisible();
+	});
+
+	it("opens an issue for this goal with the keyboard", async () => {
+		const user = userEvent.setup();
+		server.use(handleGetGoal({ body: GOAL }));
+		const sent = takeIssues();
+		const { router } = openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Constants are folded" });
+		await user.keyboard("ni");
+		expect(
+			await screen.findByRole("textbox", { name: "Title of the issue" }),
+		).toHaveFocus();
+		await user.keyboard("Fold sums{Enter}");
+		expect(
+			await screen.findByRole("heading", { name: "Fold sums" }),
+		).toBeVisible();
+		expect(router.state.location.pathname).toBe("/issues/8");
+		expect(sent).toEqual([{ title: "Fold sums", product: "poggle", goal: 3 }]);
+		expect(screen.getByRole("link", { name: "#3" })).toHaveAttribute(
+			"href",
+			"/goals/3",
+		);
+	});
+
+	it("keeps the title when the server refuses it", async () => {
+		const user = userEvent.setup();
+		server.use(
+			handleGetGoal({ body: GOAL }),
+			handleCreateIssue(() => errorResponse("invalid_title")),
+		);
+		openApp("/goals/3");
+		await user.click(await screen.findByRole("button", { name: "New issue" }));
+		await user.keyboard("Fold sums{Enter}");
+		expect(await screen.findByText("The error invalid_title.")).toBeVisible();
+		expect(
+			screen.getByRole("textbox", { name: "Title of the issue" }),
+		).toHaveValue("Fold sums");
+	});
+
+	it("sends no issue without a title", async () => {
+		const user = userEvent.setup();
+		server.use(handleGetGoal({ body: GOAL }));
+		const sent = takeIssues();
+		openApp("/goals/3");
+		await user.click(await screen.findByRole("button", { name: "New issue" }));
+		await user.keyboard("{Enter}");
+		expect(await screen.findByText("This field is required.")).toBeVisible();
+		expect(sent).toEqual([]);
+	});
+
+	it("goes back to the issues with Escape", async () => {
+		const user = userEvent.setup();
+		server.use(
+			handleGetGoal({ body: GOAL }),
+			handleListIssues({ body: { items: [], next: null } }),
+		);
+		const { router } = openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Constants are folded" });
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(router.state.location.pathname).toBe("/issues"));
+	});
+});

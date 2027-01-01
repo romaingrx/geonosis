@@ -5,20 +5,24 @@ use std::{
     time::SystemTime,
 };
 
-use api::{
-    commits::RepoCommit,
-    runs::{
-        ADDRESS, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, Job, RunResult, TOKEN_FILE, Work,
-    },
+use api::runs::{
+    ADDRESS, Agent, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, RunResult, TOKEN_FILE, Work,
 };
+use reqwest::StatusCode;
 use thiserror::Error;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
+mod check;
+mod duty;
+
+use self::{check::check, duty::Duty};
 use crate::{
-    checkout::{Checkout, GitError},
+    checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, Model, OnEvent, Task},
-    token::TokenFile,
+    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    product::ProductError,
+    reason::reason,
+    token::{TokenFile, without_tokens},
 };
 
 #[derive(Clone, Debug)]
@@ -47,15 +51,35 @@ pub enum WorkError {
     #[error(transparent)]
     Git(#[from] GitError),
     #[error(transparent)]
+    Product(#[from] ProductError),
+    #[error("cannot get the hidden checks")]
+    Checks,
+    #[error("cannot start a hidden check")]
+    Bench(#[source] io::Error),
+    #[error("main does not build: {0}")]
+    Main(String),
+    #[error("the pod of the product did not answer a check")]
+    NoProduct,
+    #[error("cannot compare the maps: {0}")]
+    NoMap(String),
+    #[error(transparent)]
     Harness(#[from] HarnessError),
-    #[error("geo can only do a build until now")]
+    #[error("the shape of the answer is no JSON")]
+    Schema(#[source] serde_json::Error),
+    #[error("the agent gave no answer in the wanted shape")]
+    Answer(#[source] serde_json::Error),
+    #[error(transparent)]
+    Unfinished(#[from] Unfinished),
+    #[error("geo cannot do this job until now")]
     OtherJob,
-    #[error("geo can only work on one repo until now, and this run has {0}")]
+    #[error("geo did not get what this job needs, but {0} repos to start from")]
     Repos(usize),
     #[error("geo does not know the harness `{0}`")]
     UnknownHarness(String),
     #[error("the time of this run is over")]
     Late,
+    #[error("{reason}\ncore did not get this reason")]
+    Untold { reason: String, source: CoreError },
 }
 
 impl Settings {
@@ -81,8 +105,7 @@ fn setting(name: &'static str) -> Result<String, SettingsError> {
 
 /// # Errors
 ///
-/// Returns an error when the run could not be done. Then nothing is handed in, and core sees
-/// a pod that ended without a result, which says nothing about the change.
+/// Returns an error when the run could not be done. Core gets the reason if it can.
 pub async fn work(
     settings: &Settings,
     harnesses: &[&dyn Harness],
@@ -93,79 +116,143 @@ pub async fn work(
     let left = SystemTime::from(assignment.expires_at)
         .duration_since(SystemTime::now())
         .or(Err(WorkError::Late))?;
-    timeout(left, async {
-        let handed_in = build(settings, harnesses, assignment, on_event).await?;
-        Ok(core.hand_in(&handed_in).await?)
-    })
+    let end = Instant::now().checked_add(left).ok_or(WorkError::Late)?;
+    let worked = timeout(
+        left,
+        hand_in(settings, harnesses, assignment, end, on_event),
+    )
     .await
-    .or(Err(WorkError::Late))?
+    .or(Err(WorkError::Late))?;
+    match worked {
+        Ok(handed_in) => Ok(deliver(&core, &handed_in).await?),
+        Err(error) => Err(match tell(&core, &error).await {
+            Ok(()) => error,
+            Err(source) => WorkError::Untold {
+                reason: reason(&error),
+                source,
+            },
+        }),
+    }
 }
 
-async fn build(
+/// The next builder has to read why core did not take a build.
+async fn deliver(core: &Core, handed_in: &HandIn) -> Result<(), CoreError> {
+    match (core.hand_in(handed_in).await, &handed_in.result) {
+        (
+            Err(CoreError::Refused {
+                status: StatusCode::BAD_REQUEST,
+                message,
+            }),
+            RunResult::Built { .. },
+        ) => {
+            let summary = format!(
+                "Core refused this build: {message}\n\n{}",
+                handed_in.summary
+            );
+            core.hand_in(&HandIn {
+                result: RunResult::Failed,
+                summary,
+                ..handed_in.clone()
+            })
+            .await
+        }
+        (delivered, _) => delivered,
+    }
+}
+
+async fn tell(core: &Core, error: &WorkError) -> Result<(), CoreError> {
+    core.hand_in(&HandIn {
+        result: RunResult::BrokeOff,
+        summary: without_tokens(&said(&reason(error))),
+        model_answered: None,
+        cost_micro_usd: None,
+    })
+    .await
+}
+
+async fn hand_in(
     settings: &Settings,
     harnesses: &[&dyn Harness],
     assignment: Assignment,
+    end: Instant,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
-    let (Job::Build, Work::Prompt { agent, prompt }) = (assignment.job, assignment.work) else {
-        return Err(WorkError::OtherJob);
-    };
-    let [start] = assignment.code.as_slice() else {
-        return Err(WorkError::Repos(assignment.code.len()));
+    match &assignment.work {
+        Work::Prompt { agent, prompt } => {
+            ask_agent(settings, harnesses, &assignment, (agent, prompt), on_event).await
+        }
+        Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
+    }
+}
+
+async fn ask_agent(
+    settings: &Settings,
+    harnesses: &[&dyn Harness],
+    assignment: &Assignment,
+    (agent, prompt): (&Agent, &str),
+    on_event: &mut OnEvent<'_>,
+) -> Result<HandIn, WorkError> {
+    let Assignment {
+        run,
+        job,
+        code,
+        checks,
+        change,
+        work: _,
+        expires_at: _,
+    } = assignment;
+    let duty = Duty::of(*job)?;
+    let (start, to_read, beside) = match (duty, checks, change.as_slice(), code.as_slice()) {
+        (Duty::WriteChecks, Some(checks), [], product) => (checks, &checks.commit, product),
+        (Duty::Plan | Duty::Build, None, [], [start]) => (start, &start.commit, &[][..]),
+        (Duty::Review, None, [change], [start]) if change.repo == start.repo => {
+            (start, &change.commit, &[][..])
+        }
+        _ => return Err(WorkError::Repos(code.len())),
     };
     let Some(harness) = harnesses.iter().find(|one| one.name() == agent.harness) else {
-        return Err(WorkError::UnknownHarness(agent.harness));
+        return Err(WorkError::UnknownHarness(agent.harness.clone()));
     };
 
-    let checkout = Checkout::create(
-        &settings.folder,
-        &settings.address,
-        &settings.token,
-        assignment.run,
-        start,
-    )
-    .await?;
+    let fetch = |from, readable| {
+        Checkout::create(
+            &settings.folder,
+            &settings.address,
+            &settings.token,
+            *run,
+            from,
+            readable,
+        )
+    };
+    let checkout = fetch(start, to_read).await?;
+    for repo in beside {
+        fetch(repo, &repo.commit).await?;
+    }
     let finished = harness
         .work(
             &Task {
-                prompt,
+                prompt: prompt.to_owned(),
                 folder: checkout.folder().to_owned(),
+                schema: duty.schema().map_err(WorkError::Schema)?,
                 model: Model {
-                    name: agent.model,
-                    effort: agent.effort,
+                    name: agent.model.clone(),
+                    effort: agent.effort.clone(),
                     gateway: settings.gateway.clone(),
                 },
             },
             on_event,
         )
         .await?;
-    let (result, summary) = match finished.ending {
+    let (result, summary) = match &finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
-        Ending::Answered(ref answer) => match checkout.finished().await? {
-            Ok(commit) => {
-                checkout.push(&commit).await?;
-                let built = RepoCommit {
-                    repo: start.repo.clone(),
-                    commit,
-                };
-                (RunResult::Built { code: vec![built] }, said(answer))
-            }
-            Err(unfinished) => (
-                RunResult::Failed,
-                format!("{unfinished}\n\n{}", said(answer)),
-            ),
-        },
+        Ending::Answered(answer) => duty.finish(&checkout, &start.repo, answer).await?,
     };
-    Ok(hand_in(result, summary, finished))
-}
-
-fn hand_in(result: RunResult, summary: String, finished: Finished) -> HandIn {
-    HandIn {
+    Ok(HandIn {
         result,
-        summary,
+        summary: said(&summary),
         model_answered: finished.model,
         cost_micro_usd: finished.cost_micro_usd,
-    }
+    })
 }
 
 /// Core takes no empty summary and no U+0000, and the work must not be lost for that.

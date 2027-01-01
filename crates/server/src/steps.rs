@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
+    issues::IssueState,
     repos::Commits,
-    runs::{Moment, Place},
+    runs::{Moment, Place, Start},
     steps::{Seen, Step, World, next_step},
 };
 use sqlx::{PgConnection, PgPool};
@@ -19,7 +20,7 @@ use crate::{
     issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
-    runs::{self, NewRun},
+    runs::{self, NewRun, Said},
 };
 
 /// What core saw outside, before the step.
@@ -30,6 +31,8 @@ pub struct Sight {
     pub main: Commits,
     /// A run in a pod ends well only through its result, never here.
     pub seen: BTreeMap<RunId, Seen>,
+    /// What the code host said about the end of a run.
+    pub summaries: BTreeMap<RunId, String>,
     /// Whether one more run may work in a pod.
     pub has_room: bool,
 }
@@ -68,10 +71,26 @@ pub async fn take(
     };
     let step = next_step(&saved.issue, &world);
     // The time of a run begins when it is saved, so it is not saved before it can work.
-    if matches!(&step, Step::Start(job) if job.place() == Place::Pod) && !sight.has_room {
+    if let Step::Start(job) = &step
+        && job.place() == Place::Pod
+        && !sight.has_room
+    {
         return Ok(Step::Wait);
     }
-    Ok(save(change, product, &saved, step, world.now).await?)
+    Ok(save(change, product, &saved, step, &world, &sight.summaries).await?)
+}
+
+/// None while the code host does not answer for one of the repos.
+fn main_of(product: &Product, start: Start<'_>, main: &Commits) -> Option<Commits> {
+    let checks = match start {
+        Start::Main => None,
+        Start::MainAndChecks => Some(&product.checks_repo),
+        Start::At(_) | Start::BaseOf(_) | Start::Nothing => return Some(Commits::new()),
+    };
+    let repos = product.repos.iter().chain(checks);
+    repos
+        .map(|repo| Some((repo.clone(), main.get(repo)?.clone())))
+        .collect()
 }
 
 /// Returns [`Step::Wait`] when the step turns out to have nothing to save.
@@ -80,18 +99,23 @@ async fn save(
     product: &Product,
     saved: &Saved,
     step: Step,
-    now: Moment,
+    world: &World,
+    summaries: &BTreeMap<RunId, String>,
 ) -> sqlx::Result<Step> {
     let db = change.connection();
     let recorded = match &step {
         Step::Wait | Step::Launch(_) | Step::Remove(_) => return Ok(step),
         Step::Start(job) => {
+            let Some(main) = main_of(product, job.start(), &world.main.commits) else {
+                return Ok(Step::Wait);
+            };
             let facts = job.facts();
             let new = NewRun {
                 job,
                 place: job.place(),
                 agent: facts.role.map(|role| product.agents.of(role)),
-                expires_at: now.plus(facts.time_limit),
+                expires_at: world.now.plus(facts.time_limit),
+                main,
             };
             // Another issue began to land in this repo a moment ago.
             let Some((_, asked)) = runs::ask(db, saved, &new).await? else {
@@ -104,7 +128,8 @@ async fn save(
             change.record(started)
         }
         Step::End(run, outcome) => {
-            let ended = runs::end(db, &product.name, *run, outcome, None).await?;
+            let summary = summaries.get(run).map(|summary| Said::Seen(summary));
+            let ended = runs::end(db, &product.name, *run, outcome, summary).await?;
             change.record(ended)
         }
         Step::Ask(question) => {
@@ -128,7 +153,15 @@ async fn save(
         }
         Step::Back { to, blame } => {
             let went = saved.go_back(db, *to, *blame).await?;
-            change.record(went)
+            let setbacks = match to {
+                IssueState::Build => saved.set_back()?,
+                IssueState::Plan | IssueState::Prove | IssueState::Ship | IssueState::Closed => {
+                    Vec::new()
+                }
+            };
+            setbacks
+                .into_iter()
+                .fold(change.record(went), Recorded::and)
         }
     };
     recorded.save().await?;

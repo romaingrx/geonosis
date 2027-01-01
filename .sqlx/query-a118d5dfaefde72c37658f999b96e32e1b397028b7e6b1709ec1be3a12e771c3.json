@@ -16,6 +16,7 @@
                 "merge",
                 "access",
                 "question",
+                "failed_check",
                 "pause",
                 "trust"
               ]

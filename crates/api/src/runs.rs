@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     changes::Covered,
-    commits::{CommitHash, RepoCommit},
+    commits::{BuiltPart, CommitHash, RepoCommit},
     maps::MapDifference,
     products::ProductName,
     repos::RepoName,
@@ -21,6 +21,15 @@ pub const ADDRESS: &str = "GEONOSIS_ADDRESS";
 pub const TOKEN_FILE: &str = "GEONOSIS_TOKEN_FILE";
 pub const GATEWAY: &str = "GEONOSIS_GATEWAY";
 pub const GATEWAY_TOKEN_FILE: &str = "GEONOSIS_GATEWAY_TOKEN_FILE";
+
+/// The branch of a run, the only one that its pod can push to.
+#[must_use]
+pub fn branch(run: Uuid) -> String {
+    format!("runs/{run}")
+}
+
+/// Starts each reason that core gives git, when the same call would be refused again.
+pub const REFUSED: &str = "core refuses: ";
 
 /// One attempt at one step, done by a pod, a person's own machine or core.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -43,10 +52,9 @@ pub struct Run {
     /// In millionths of a US dollar.
     #[schema(required)]
     pub cost_micro_usd: Option<i64>,
-    /// What it did and why it failed. None until it ends, and until the issue is closed
-    /// when it could tell something about the hidden checks.
+    /// None when it said nothing.
     #[schema(required)]
-    pub summary: Option<String>,
+    pub summary: Option<RunSummary>,
     #[serde(with = "rfc3339")]
     pub created_at: OffsetDateTime,
 }
@@ -67,10 +75,8 @@ pub enum Job {
     Plan,
     WriteChecks,
     TryChecks,
-    TryAccess,
     Build,
     Check,
-    Judge,
     Review,
     Combine,
     Land,
@@ -88,6 +94,17 @@ pub enum Place {
     Core,
 }
 
+/// What a run did and why it failed.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RunSummary {
+    Shown {
+        text: String,
+    },
+    /// Until the issue is closed, because it could tell something about the hidden checks.
+    Hidden,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RunStatus {
@@ -96,7 +113,7 @@ pub enum RunStatus {
     Passed,
     Failed,
     WrongCheck,
-    /// The pod was lost, too late or refused. It says nothing about the change.
+    /// It says nothing about the change.
     Broken,
     Stopped,
 }
@@ -125,6 +142,8 @@ pub enum Cause {
     Refused,
     /// It handed in something that core cannot use.
     Unusable,
+    /// The work could not be finished.
+    BrokeOff,
 }
 
 /// What does the work. Every name comes from a profile, so a new provider, model or
@@ -156,8 +175,13 @@ pub enum Role {
 pub struct Assignment {
     pub run: Uuid,
     pub job: Job,
-    /// The code to start from.
+    /// The code to start from. Each repo is in the folder `owner/name`, all of them side by side.
     pub code: Vec<RepoCommit>,
+    /// The hidden checks, for a run that writes or runs them.
+    #[schema(required)]
+    pub checks: Option<RepoCommit>,
+    /// The change to review or to check, on top of `code`. Empty for every other job.
+    pub change: Vec<RepoCommit>,
     pub work: Work,
     /// After this moment the run can hand in nothing.
     #[serde(with = "rfc3339")]
@@ -173,10 +197,7 @@ pub enum Work {
     Check {
         /// Where the product answers.
         address: String,
-        checks: RepoCommit,
-        seed: i64,
-        /// What the change was built on, to compare the maps.
-        base: Vec<RepoCommit>,
+        names: Vec<String>,
     },
 }
 
@@ -197,19 +218,17 @@ pub enum RunResult {
     Passed,
     /// The details of the issue.
     Planned {
-        /// The number of its goal. None for work that restores a promise.
-        goal: Option<i32>,
         covers: Vec<Covered>,
-        /// The repos to change, in the order in which they land.
+        /// The repos to change.
         repos: Vec<RepoName>,
         /// Empty when the shape of the product stays the same.
         map_change: Vec<MapDifference>,
         /// The numbers of the issues that have to be closed first.
         blocked_by: Vec<i32>,
     },
-    /// The commits that were pushed to core.
+    /// The commits that were pushed to core, in the order in which they land.
     Built {
-        code: Vec<RepoCommit>,
+        code: Vec<BuiltPart>,
     },
     /// Core knows the repo of the hidden checks, so a pod cannot name another one.
     ChecksWritten {
@@ -232,6 +251,8 @@ pub enum RunResult {
     WrongCheck,
     /// The model refused to do it.
     Refused,
+    /// The work could not be finished. The summary says why.
+    BrokeOff,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

@@ -1,5 +1,5 @@
 name: geonosis-cloud
-description: What Geonosis rents, and the rules of its GitHub repository
+description: What Geonosis rents, and the settings of its GitHub repository
 main: src/index.ts
 options:
   # Compare with what exists, so that a preview shows a change made by hand.

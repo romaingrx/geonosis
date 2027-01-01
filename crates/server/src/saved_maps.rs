@@ -12,7 +12,7 @@ use time::OffsetDateTime;
 
 pub(crate) use self::routes::{Contract, routes};
 pub use self::service::{SaveError, SavedMaps, save};
-use crate::history::{FromTo, Subject};
+use crate::history::{FromTo, Message, Subject};
 
 /// A product that has a map.
 struct ListedMap {
@@ -62,5 +62,11 @@ impl Subject for MapOf<'_> {
 
     fn id(self) -> String {
         self.0.as_str().to_owned()
+    }
+
+    fn told(fact: &MapFact) -> Option<Message> {
+        match fact {
+            MapFact::Saved { .. } => None,
+        }
     }
 }

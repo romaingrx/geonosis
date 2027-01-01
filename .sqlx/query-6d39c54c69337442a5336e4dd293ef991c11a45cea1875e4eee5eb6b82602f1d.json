@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at,\n             harness, provider, model_asked, effort, main_commits)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,\n            $18, $19, $20)\n        on conflict do nothing\n        returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int4",
+        {
+          "Custom": {
+            "name": "job",
+            "kind": {
+              "Enum": [
+                "plan",
+                "write_checks",
+                "try_checks",
+                "build",
+                "check",
+                "review",
+                "combine",
+                "land",
+                "live_check"
+              ]
+            }
+          }
+        },
+        "Jsonb",
+        {
+          "Custom": {
+            "name": "place",
+            "kind": {
+              "Enum": [
+                "pod",
+                "local",
+                "core"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "purpose",
+            "kind": {
+              "Enum": [
+                "change",
+                "revert"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6d39c54c69337442a5336e4dd293ef991c11a45cea1875e4eee5eb6b82602f1d"
+}

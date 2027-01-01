@@ -1,4 +1,5 @@
-use alloc::{borrow::ToOwned as _, collections::BTreeMap, string::String};
+use alloc::{borrow::ToOwned as _, collections::BTreeMap, string::String, vec::Vec};
+use core::mem;
 
 use thiserror::Error;
 
@@ -38,102 +39,95 @@ impl Repo {
 /// One commit in each repo of a product. Most products have one repo.
 pub type Commits = BTreeMap<Repo, CommitHash>;
 
-/// The commits to land, and the main branches that they were built on.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+/// One commit that lands alone, on top of the part before it in its repo.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Part {
+    pub repo: Repo,
+    pub commit: CommitHash,
+}
+
+/// The parts to land, in this order, and the main branches that they were built on.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Change {
     pub base: Commits,
-    pub head: Commits,
+    pub parts: Vec<Part>,
 }
 
-/// The folder of the product for published checks. Nobody approves these files, so they stay away
-/// from its code and its workflows.
-const CHECKS_FOLDER: &str = "checks";
-
-/// The commits that a run puts on top of the newest main.
+/// What changed in a repo from `base` to `head`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Combination {
-    Add(Change),
-    /// Everything that came between the base and the head.
-    TakeOut(Change),
-    /// The hidden checks, from the repo of the checks.
-    Publish(CommitHash),
-}
-
-/// What the new commit of one repo brings. A code host carries it out and adds no rule.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Edit {
-    /// The new commit has the message of the head.
-    Apply(Difference),
-    /// Takes the difference out and keeps what came later, with the message of `git revert`
-    /// for the head.
-    Revert(Difference),
-    /// Copies the files that one commit of another repo added or changed, with its message.
-    /// Without such a file, there is no new commit. A merge commit has to be refused as an
-    /// edit that does not fit, because it can bring in the hidden checks of other issues.
-    CopyFiles {
-        source: Repo,
-        commit: CommitHash,
-        /// Where they go in the repo of the new commit. Below it, their paths stay the same.
-        folder: &'static str,
-    },
-}
-
-/// What changed from `base` to `head`.
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Difference {
+    pub repo: Repo,
     pub base: CommitHash,
     pub head: CommitHash,
 }
 
-impl Combination {
-    /// The edits on top of `base`. Leaves out a repo that keeps its commit. `repos` are those
-    /// of the product, and the first one that the issue touches gets the checks.
+/// What a new commit brings. A code host carries it out and adds no rule.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Edit {
+    /// The new commit has the author and the message of the head.
+    Apply(Difference),
+    /// Takes the difference out and keeps what came later, with the author of the head
+    /// and the message of `git revert` for it.
+    Revert(Difference),
+}
+
+impl Edit {
     #[must_use]
-    pub fn edits(
-        &self,
-        repos: &[Repo],
-        checks_repo: &Repo,
-        base: &Commits,
-    ) -> BTreeMap<Repo, Edit> {
+    pub const fn difference(&self) -> &Difference {
         match self {
-            Self::Add(change) => change.edits(base, Edit::Apply),
-            Self::TakeOut(change) => change.edits(base, Edit::Revert),
-            Self::Publish(commit) => {
-                let first = repos.iter().find(|repo| base.contains_key(*repo));
-                let copy = |repo: &Repo| {
-                    let edit = Edit::CopyFiles {
-                        source: checks_repo.clone(),
-                        commit: commit.clone(),
-                        folder: CHECKS_FOLDER,
-                    };
-                    (repo.clone(), edit)
-                };
-                first.map(copy).into_iter().collect()
-            }
+            Self::Apply(difference) | Self::Revert(difference) => difference,
         }
     }
 }
 
 impl Change {
-    fn edits(&self, base: &Commits, edit: fn(Difference) -> Edit) -> BTreeMap<Repo, Edit> {
-        base.keys()
-            .filter_map(|repo| {
-                let difference = Difference {
-                    base: self.base.get(repo)?.clone(),
-                    head: self.head.get(repo)?.clone(),
-                };
-                (difference.base != difference.head).then(|| (repo.clone(), edit(difference)))
+    /// Where main is in each repo when only its first parts landed.
+    #[must_use]
+    pub fn after(&self, parts: usize) -> Commits {
+        let mut main = self.base.clone();
+        let landed = self.parts.iter().take(parts).cloned();
+        main.extend(landed.map(|Part { repo, commit }| (repo, commit)));
+        main
+    }
+
+    #[must_use]
+    pub fn head(&self) -> Commits {
+        self.after(self.parts.len())
+    }
+
+    /// What each part changes. Leaves out a part in a repo without a base.
+    #[must_use]
+    pub fn differences(&self) -> Vec<Difference> {
+        let mut main = self.base.clone();
+        let parts = self.parts.iter().cloned();
+        parts
+            .filter_map(|Part { repo, commit }| {
+                let base = main.get_mut(&repo)?;
+                Some(Difference {
+                    base: mem::replace(base, commit.clone()),
+                    head: commit,
+                    repo,
+                })
             })
             .collect()
     }
 
-    /// What a person approves when they approve the merge of these commits.
+    /// Whether each part brings something new to a repo of the base.
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        let differences = self.differences();
+        !self.parts.is_empty()
+            && differences.len() == self.parts.len()
+            && differences.iter().all(|part| part.base != part.head)
+    }
+
+    /// What a person approves when they approve the merge of these parts.
     #[must_use]
     pub fn version(&self) -> Version {
         let mut text = String::new();
-        for (repo, commit) in &self.head {
-            for part in [repo.as_str(), "@", commit.as_str(), "\n"] {
-                text.push_str(part);
+        for Part { repo, commit } in &self.parts {
+            for word in [repo.as_str(), "@", commit.as_str(), "\n"] {
+                text.push_str(word);
             }
         }
         Version::new(text)

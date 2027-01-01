@@ -4,17 +4,24 @@ use api::{
 };
 use axum::{
     Router,
-    extract::FromRequestParts,
+    extract::{FromRequestParts, State},
     http::{StatusCode, request::Parts},
+    middleware,
     routing::{get, post},
 };
-use kernel::{ids::RunId, runs::NotAccepted};
+use kernel::{
+    ids::RunId,
+    runs::{Moment, NotAccepted, Run},
+};
 use thiserror::Error;
+use tokio::task::JoinError;
 use utoipa::OpenApi;
 
-use super::{HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError};
+use super::{
+    HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
+};
 use crate::{
-    http::{Failure, Json, UsualErrors},
+    http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
     moments,
     products::Product,
@@ -29,30 +36,61 @@ pub(crate) fn routes() -> Router<Pods> {
     Router::new()
         .route("/run", get(get_assignment))
         .route("/run/result", post(hand_in))
+        .layer(middleware::from_fn(http::finish))
 }
 
 /// The run of the pod that asks. No path names a run, so a pod cannot ask for another one.
-struct Own {
+#[derive(Clone)]
+pub(crate) struct Own {
     run: RunId,
-    product: Product,
+    pub(crate) product: Product,
     runs: Runs,
+    open_requests: OpenRequests,
 }
 
 #[derive(Debug, Error)]
 #[error("core has no settings for the product of this run")]
 struct UnknownProduct;
 
+#[derive(Debug, Error)]
+pub(crate) enum NotOpen {
+    #[error(transparent)]
+    Busy(#[from] TooManyRequests),
+    #[error("a query broke off")]
+    Broken(#[from] JoinError),
+    #[error(transparent)]
+    Refused(#[from] HandInError),
+}
+
+impl Own {
+    /// The run, which must still be at work. Only the query counts as an open request, also when
+    /// the caller hangs up, because GitHub can keep the rest of a request waiting.
+    pub(crate) async fn open(&self, now: Moment) -> Result<Run, NotOpen> {
+        let permit = self.open_requests.admit(self.run)?;
+        let own = self.clone();
+        let query = async move {
+            let found = own.runs.open(&own.product, own.run, now).await;
+            drop(permit);
+            found
+        };
+        Ok(tokio::spawn(query).await??)
+    }
+}
+
 impl FromRequestParts<Pods> for Own {
     type Rejection = Failure;
 
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
-        let (run, name) = runs.own().await?;
+        let run = runs.asking()?;
+        let _permit = state.open_requests.admit(run)?;
+        let name = runs.product(run).await?;
         let product = state.products.find(&name).cloned();
         Ok(Self {
             run,
             product: product.ok_or_else(|| Failure::new(ErrorCode::Internal, &UnknownProduct))?,
             runs,
+            open_requests: state.open_requests.clone(),
         })
     }
 }
@@ -71,9 +109,13 @@ impl FromRequestParts<Pods> for Own {
         UsualErrors,
     ),
 )]
-async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
+async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assignment>, Failure> {
+    let _permit = own.open_requests.admit(own.run)?;
     let now = moments::now()?;
-    let assignment = own.runs.assignment(&own.product, own.run, now).await?;
+    let assignment = own
+        .runs
+        .assignment(&own.product, own.run, now, pods.product_addresses.as_ref())
+        .await?;
     Ok(Json(assignment))
 }
 
@@ -85,6 +127,7 @@ async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
     request_body = HandIn,
     responses(
         (status = NO_CONTENT, description = "It is saved"),
+        (status = ACCEPTED, description = "Core is not done with all parts, so hand it in again"),
         (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
@@ -92,11 +135,25 @@ async fn get_assignment(own: Own) -> Result<Json<Assignment>, Failure> {
         UsualErrors,
     ),
 )]
-async fn hand_in(own: Own, Json(handed_in): Json<HandIn>) -> Result<StatusCode, Failure> {
+async fn hand_in(
+    State(pods): State<Pods>,
+    own: Own,
+    Json(handed_in): Json<HandIn>,
+) -> Result<StatusCode, Failure> {
     let handed_in = HandedIn::parse(handed_in)?;
-    let now = moments::now()?;
-    own.runs
-        .hand_in(&own.product, own.run, &handed_in, now)
+    let _permit = own.open_requests.admit(own.run)?;
+    let Own {
+        run, product, runs, ..
+    } = &own;
+    let squashed = runs
+        .check_code(&pods.github, product, *run, &handed_in, moments::now()?)
+        .await?;
+    let squashed = match squashed {
+        Squashed::Nothing => None,
+        Squashed::Parts(parts) => Some(parts),
+        Squashed::Unfinished => return Ok(StatusCode::ACCEPTED),
+    };
+    runs.hand_in(product, *run, &handed_in, squashed, moments::now()?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -118,17 +175,27 @@ impl HandInError {
             Self::NotAccepted(NotAccepted::Ended) => ErrorCode::RunEnded,
             Self::NotAccepted(NotAccepted::WrongResult)
             | Self::InvalidResult(_)
+            | Self::NotPushed(_)
+            | Self::OtherHistory(_)
+            | Self::OtherParts
             | Self::InvalidPlan(
-                InvalidPlan::UnknownGoal(_)
-                | InvalidPlan::UnknownCriterion(_)
+                InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)
+                | InvalidPlan::Empty
                 | InvalidPlan::UnknownRepo(_)
                 | InvalidPlan::Repeated(_)
                 | InvalidPlan::Map(_)
                 | InvalidPlan::UnknownIssue(_)
                 | InvalidPlan::Circular,
             ) => ErrorCode::InvalidRequest,
-            Self::InvalidPlan(InvalidPlan::Database(_)) | Self::Database(_) => ErrorCode::Internal,
+            // `geo` tries again only when core failed.
+            Self::UnknownImage
+            | Self::NoAuthor
+            | Self::NotSquashed
+            | Self::InvalidPlan(InvalidPlan::Database(_))
+            | Self::Database(_)
+            | Self::GitHub(_)
+            | Self::Silent(_) => ErrorCode::Internal,
         }
     }
 }
@@ -139,13 +206,27 @@ impl From<HandInError> for Failure {
     }
 }
 
+impl From<NotOpen> for Failure {
+    fn from(error: NotOpen) -> Self {
+        match error {
+            NotOpen::Busy(busy) => busy.into(),
+            NotOpen::Broken(_) => Self::new(ErrorCode::Internal, &error),
+            NotOpen::Refused(refused) => refused.into(),
+        }
+    }
+}
+
 impl From<AssignmentError> for Failure {
     fn from(error: AssignmentError) -> Self {
         let code = match &error {
             AssignmentError::NotAtWork(error) => error.code(),
             AssignmentError::NoWork => ErrorCode::NotAllowed,
             AssignmentError::Unapproved => ErrorCode::NotReady,
-            AssignmentError::Map(_) | AssignmentError::Database(_) => ErrorCode::Internal,
+            // `geo` tries again only when core failed.
+            AssignmentError::NoAddress
+            | AssignmentError::Outside(_)
+            | AssignmentError::Map(_)
+            | AssignmentError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }

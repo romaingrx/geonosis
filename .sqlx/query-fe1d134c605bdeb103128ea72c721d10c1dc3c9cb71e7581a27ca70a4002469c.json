@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set covers = $2, repos = $3, map_change = $4\n        where id = $1 returning number as \"number: IssueNumber\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: IssueNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "TextArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fe1d134c605bdeb103128ea72c721d10c1dc3c9cb71e7581a27ca70a4002469c"
+}

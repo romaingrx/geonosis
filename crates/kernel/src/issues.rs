@@ -1,12 +1,18 @@
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    vec::Vec,
+};
 
 use crate::{
     approvals::{Answered, Owners, Version},
     commits::CommitHash,
     criteria::Covered,
     ids::{IssueId, PersonId, RunId},
-    repos::{Change, Combination, Repo},
-    runs::{Intent, Job, Output, Place, Purpose, Run, built, of_attempt, reverted_because},
+    repos::{Change, Edit, Repo},
+    runs::{
+        Intent, Job, Landing, Outcome, Place, Purpose, Run, Status, built, failed_landing,
+        of_attempt, reverted_because,
+    },
 };
 
 mod title;
@@ -35,7 +41,7 @@ pub struct Issue {
     pub owner: PersonId,
     pub owner_access: OwnerAccess,
     pub covers: BTreeSet<Covered>,
-    /// The repos it may change, in the order in which they land.
+    /// The repos it may change.
     pub repos: Vec<Repo>,
     /// The issues it waits for that are still open.
     pub blocked_by: BTreeSet<IssueId>,
@@ -53,8 +59,16 @@ pub struct Issue {
     /// Runs whose job starts again after an answer. A build in here that passed had asked it
     /// itself, since core asks only about runs that did not.
     pub retried: BTreeSet<RunId>,
+    /// Who was wrong when hidden checks failed, as the owner decided for each run.
+    pub faults: BTreeMap<RunId, Fault>,
     /// From old to new.
     pub runs: Vec<Run>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fault {
+    Change,
+    Checks,
 }
 
 /// Whether the owner still sees the product. Core accepts nothing that is done for an owner
@@ -114,7 +128,13 @@ impl IssueState {
     /// it could tell a builder about the hidden checks.
     #[must_use]
     pub fn shows_words_of(self, job: &Job) -> bool {
-        self == Self::Closed || !job.facts().is_secret
+        self.shows_hidden_checks() || !job.facts().is_secret
+    }
+
+    /// Whether everybody may read about the hidden checks.
+    #[must_use]
+    pub fn shows_hidden_checks(self) -> bool {
+        self == Self::Closed
     }
 }
 
@@ -158,38 +178,23 @@ impl Issue {
             .find_map(Run::change)
     }
 
-    /// What a run has to combine for this intent. A repo where that landed already is left
-    /// out. None when there is nothing yet.
+    /// What is left to land for this intent, in order. A revert goes back from the last part
+    /// to the first, and takes out each one alone, because others can land in between.
     #[must_use]
-    pub fn combination(&self, intent: Intent) -> Option<Combination> {
+    pub fn edits(&self, intent: Intent) -> Vec<Edit> {
+        let done = self.landings(intent.purpose()).count();
         match intent {
             Intent::Change => {
-                let mut change = self.built()?;
-                let is_open = |repo: &Repo| !self.is_landed(Purpose::Change, repo);
-                change.base.retain(|repo, _| is_open(repo));
-                change.head.retain(|repo, _| is_open(repo));
-                Some(Combination::Add(change))
+                let parts = self.built().map_or_default(|built| built.differences());
+                parts.into_iter().skip(done).map(Edit::Apply).collect()
             }
-            Intent::Revert { .. } => Some(Combination::TakeOut(self.landed())),
-            Intent::Publish => self.hidden_checks().cloned().map(Combination::Publish),
+            Intent::Revert { .. } => self
+                .landings(Purpose::Change)
+                .rev()
+                .skip(done)
+                .map(|landing| Edit::Revert(landing.difference()))
+                .collect(),
         }
-    }
-
-    /// Where main was before each part of the change that is on it now, and after it.
-    fn landed(&self) -> Change {
-        let mut landed = Change::default();
-        for run in self.attempt_runs() {
-            if let (Job::Land(landing), Some(Output::Landed(commit))) = (&run.job, run.output())
-                && landing.purpose == Purpose::Change
-                && !self.is_landed(Purpose::Revert, &landing.repo)
-            {
-                landed
-                    .base
-                    .insert(landing.repo.clone(), landing.base.clone());
-                landed.head.insert(landing.repo.clone(), commit.clone());
-            }
-        }
-        landed
     }
 
     /// The hidden checks in force. They outlive an attempt that only failed to build.
@@ -205,16 +210,39 @@ impl Issue {
     /// Whether the change, or a part of it, is on main in this attempt.
     #[must_use]
     pub fn has_landed(&self) -> bool {
-        self.repos.iter().any(|repo| {
-            self.is_landed(Purpose::Change, repo) && !self.is_landed(Purpose::Revert, repo)
+        self.landings(Purpose::Change).count() > self.landings(Purpose::Revert).count()
+    }
+
+    /// The newest failed check of this attempt that still needs an answer or has one. Its gap
+    /// is gone when main moves before the answer, and the answer still counts.
+    pub(crate) fn failed_check(&self) -> Option<RunId> {
+        let mut runs = self.attempt_runs().rev();
+        let check = runs.find(|run| {
+            matches!(run.job, Job::Check { .. })
+                && run.status == Status::Ended(Outcome::Failed)
+                && !self.retried.contains(&run.id)
+        })?;
+        (!self.has_landed()).then_some(check.id)
+    }
+
+    /// The landings of this attempt that moved main, from old to new.
+    pub(crate) fn landings(&self, purpose: Purpose) -> impl DoubleEndedIterator<Item = &Landing> {
+        self.attempt_runs().filter_map(move |run| {
+            if let Job::Land(landing) = &run.job
+                && landing.purpose == purpose
+                && run.output().is_some()
+            {
+                Some(landing)
+            } else {
+                None
+            }
         })
     }
 
-    pub(crate) fn is_landed(&self, purpose: Purpose, repo: &Repo) -> bool {
-        self.attempt_runs().any(|run| {
-            run.output().is_some()
-                && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose && landing.repo == *repo)
-        })
+    /// The failed landing of this attempt that nobody asked to try again.
+    pub(crate) fn failed_landing(&self, purpose: Purpose) -> Option<RunId> {
+        let runs = self.attempt_runs();
+        failed_landing(runs.filter(|run| !self.retried.contains(&run.id)), purpose)
     }
 
     /// Why the change comes out. It stays the same when main moves in between.

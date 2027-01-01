@@ -4,7 +4,10 @@ use std::{
     process::{ExitStatus, Stdio},
 };
 
-use api::commits::{CommitHash, RepoCommit};
+use api::{
+    commits::{CommitHash, RepoCommit},
+    runs,
+};
 use backon::Retryable as _;
 use thiserror::Error;
 use tokio::process::Command;
@@ -27,7 +30,7 @@ pub(crate) struct Checkout {
 }
 
 #[derive(Debug, Error)]
-pub(crate) enum Unfinished {
+pub enum Unfinished {
     #[error("the agent made no commit")]
     NoCommit,
     #[error("the agent left files that are not committed:\n{0}")]
@@ -53,13 +56,17 @@ pub enum GitError {
 impl GitError {
     /// git has one exit code for everything, so only its message tells a refusal of core.
     fn can_go_away(&self) -> bool {
-        const REFUSALS: [&str; 5] = [
+        const REFUSALS: [&str; 8] = [
+            runs::REFUSED,
             "The requested URL returned error: 4",
             // For 401 and 404 it has sentences of its own.
             "terminal prompts disabled",
             "' not found",
+            // GitHub says these. Its other reasons can go away.
             "not our ref",
             "hook declined",
+            "push declined",
+            "refusing to allow",
         ];
         match self {
             Self::Start(_) | Self::Token(_) => false,
@@ -69,22 +76,38 @@ impl GitError {
 }
 
 impl Checkout {
+    /// The agent starts at `start`. It can also read `to_read`, which contains that commit.
     pub(crate) async fn create(
         parent: &Path,
         address: &str,
         token: &TokenFile,
         run: Uuid,
         start: &RepoCommit,
+        to_read: &CommitHash,
+    ) -> Result<Self, GitError> {
+        let checkout = Self::fetch(parent, address, token, run, start, to_read).await?;
+        let base = checkout.base.0.as_str();
+        checkout.git(&["reset", "--quiet", "--hard", base]).await?;
+        Ok(checkout)
+    }
+
+    /// Checks out nothing, so both commits stay data.
+    pub(crate) async fn fetch(
+        parent: &Path,
+        address: &str,
+        token: &TokenFile,
+        run: Uuid,
+        start: &RepoCommit,
+        to_read: &CommitHash,
     ) -> Result<Self, GitError> {
         let repo = &start.repo.0;
         let checkout = Self {
             folder: parent.join(repo),
             remote: format!("{address}/api/git/{repo}"),
             token: token.clone(),
-            branch: format!("runs/{run}"),
+            branch: runs::branch(run),
             base: start.commit.clone(),
         };
-        let base = start.commit.0.as_str();
         git(
             parent,
             &[
@@ -101,9 +124,14 @@ impl Checkout {
             .git(&["config", "user.email", "agent@geonosis.invalid"])
             .await?;
         checkout
-            .git_with_core(&["fetch", "--quiet", "--no-tags", &checkout.remote, base])
+            .git_with_core(&[
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                &checkout.remote,
+                &to_read.0,
+            ])
             .await?;
-        checkout.git(&["reset", "--quiet", "--hard", base]).await?;
         Ok(checkout)
     }
 
@@ -111,8 +139,7 @@ impl Checkout {
         &self.folder
     }
 
-    /// A command of the agent can still be running, so only this commit counts from here on.
-    pub(crate) async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
+    async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
         let status = ["status", "--porcelain"];
         let changed = self.git(&status).await?;
         // git also calls a file changed that has the bytes of its commit, but does not follow
@@ -147,11 +174,18 @@ impl Checkout {
         }
     }
 
-    pub(crate) async fn push(&self, commit: &CommitHash) -> Result<(), GitError> {
+    /// Pushes what the agent committed. A command of it can still be running, so only this commit
+    /// counts from here on.
+    pub(crate) async fn push(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
+        let commit = match self.finished().await? {
+            Ok(commit) => commit,
+            unfinished => return Ok(unfinished),
+        };
         let to = format!("{}:refs/heads/{}", commit.0, self.branch);
         // The checks of core decide about the commit, not a hook of the repo.
         self.git_with_core(&["push", "--quiet", "--no-verify", &self.remote, &to])
-            .await
+            .await?;
+        Ok(Ok(commit))
     }
 
     async fn git(&self, arguments: &[&str]) -> Result<String, GitError> {
@@ -170,7 +204,7 @@ impl Checkout {
     }
 }
 
-async fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
+pub(crate) async fn git(folder: &Path, arguments: &[&str]) -> Result<String, GitError> {
     output(command(folder, arguments), arguments).await
 }
 
