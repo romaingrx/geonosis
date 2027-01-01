@@ -1,6 +1,10 @@
 import { type RequestError, toDisplayableError } from "@geonosis/logic/errors";
 import { type Issue, issueStates } from "@geonosis/logic/issues";
 import { LoadMoreButton } from "@geonosis/ui/components/load-more";
+import {
+	InlineMarkdown,
+	inlineMarkdownText,
+} from "@geonosis/ui/components/markdown";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Text } from "@geonosis/ui/components/text";
 import {
@@ -70,7 +74,10 @@ export function IssueList({
 		{
 			id: "title",
 			label: t`Title`,
-			list: { place: "title", render: ({ title }) => title },
+			list: {
+				place: "title",
+				render: ({ title }) => <InlineMarkdown source={title} />,
+			},
 		},
 		{
 			id: "product",
@@ -95,7 +102,7 @@ export function IssueList({
 	const table = useRecordTable<IssueRow>({
 		specs,
 		records: issues.map((issue) => ({ ...issue, id: String(issue.number) })),
-		rowTitle: ({ title }) => title,
+		rowTitle: ({ title }) => inlineMarkdownText(title),
 	});
 
 	const byState = (rows: ReadonlyArray<IssueRow>): DataListGroup<IssueRow>[] =>

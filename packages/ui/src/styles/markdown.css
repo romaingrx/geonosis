@@ -1,3 +1,13 @@
+/* Code in a line of text, also outside a Markdown text, such as in a title. */
+@utility markdown-code {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--well);
+	padding: 0.1em 0.3em;
+	font-size: 0.867em;
+	box-decoration-break: clone;
+}
+
 /*
  * The look of a Markdown text, the same in the editor and in the view.
  * TipTap gives both the same elements, so nothing here depends on which one
@@ -66,12 +76,7 @@
 	}
 
 	& :not(pre) > code {
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
-		background: var(--well);
-		padding: 0.1em 0.3em;
-		font-size: 0.867em;
-		box-decoration-break: clone;
+		@apply markdown-code;
 	}
 
 	& :is(ul, ol) {

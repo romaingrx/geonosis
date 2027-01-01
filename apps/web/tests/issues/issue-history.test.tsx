@@ -200,6 +200,23 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 ];
 
 describe("the history of an issue", () => {
+	it.each([
+		event(
+			{
+				...answered,
+				topic: "merge",
+				option: "yes",
+				reason: "It is **fast**",
+			},
+			ADA,
+		),
+		event({ kind: "dropped", from: "plan", reason: "It is **fast**" }, ADA),
+	])("shows the Markdown of a reason: $change.kind", async (line) => {
+		server.use(answer(line));
+		await openHistory();
+		expect((await screen.findByText("fast")).tagName).toBe("STRONG");
+	});
+
 	it.each(LINES)("says: %s", async (sentence, line) => {
 		server.use(answer(line));
 		await openHistory();
