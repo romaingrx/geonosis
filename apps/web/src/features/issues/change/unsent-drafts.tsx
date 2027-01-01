@@ -51,8 +51,8 @@ function UnsentDraft({ draft, onDrop }: UnsentDraftProps) {
 		<div className="flex flex-col gap-1">
 			<Text as="p">
 				<Trans>
-					“{question}” was answered or changed meanwhile. Your answer was not
-					saved.
+					“{question}” was answered or changed meanwhile. This page shows what
+					is saved now.
 				</Trans>{" "}
 				{draft.reason === null ? null : <Trans>You wrote:</Trans>}
 			</Text>

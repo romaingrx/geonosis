@@ -164,7 +164,7 @@ describe("DiffBrowser", () => {
 		['"\u{E0101}\u{E0150}"', '"⟨U+E0101⟩⟨U+E0150⟩"'],
 		["is\u200DAdmin", "is⟨U+200D⟩Admin"],
 		["❤\uFE0F\u200D🔥 1\uFE0F\u20E3", "❤\uFE0F\u200D🔥 1\uFE0F\u20E3"],
-		["ends\r", "ends"],
+		["❤\uFE0F\uFE0E", "❤\uFE0F⟨U+FE0E⟩"],
 	])("draws %j as %j", async (line, shown) => {
 		const { container } = show("unified", [
 			{ ...TEXT, patch: `@@ -1 +1 @@\n-old\n+${line}\n` },
@@ -173,6 +173,19 @@ describe("DiffBrowser", () => {
 			expect(drawn(container)[0]?.textContent).toContain(shown),
 		);
 	});
+
+	it.each(["", "\n"])(
+		"draws no mark for the end of a line: %j",
+		async (end) => {
+			const { container } = show("unified", [
+				{ ...TEXT, patch: `@@ -1 +1 @@\n-old\r\n+new\r${end}` },
+			]);
+			await waitFor(() =>
+				expect(drawn(container)[0]?.textContent).toContain("new"),
+			);
+			expect(drawn(container)[0]?.textContent).not.toContain("U+000D");
+		},
+	);
 
 	it("scrolls with the keyboard", async () => {
 		show();
