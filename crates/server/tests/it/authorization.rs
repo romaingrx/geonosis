@@ -16,7 +16,6 @@ use kernel::{
 };
 use serde_json::json;
 use server::{
-    authentication::SignIn,
     claims::{ClaimError, Claims},
     decisions::{Choice, DecisionError, Decisions, NewAnswer},
     goals::{EditNumber, GoalError, Goals, Words},
@@ -29,7 +28,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::time::{Duration, timeout};
 
 use crate::{
-    client::{ada, enroll, get, get_as, json_post, key, lose_access, member, send},
+    client::{ada, enroll, get, get_as, json_post, key, lose_access, member, people_app, send},
     limits::until_a_query_waits,
     work::{Work, built, goal_text, planned, reason, service},
 };
@@ -107,7 +106,7 @@ async fn a_hidden_issue_looks_like_one_that_does_not_exist(pool: PgPool) {
     assert_eq!(list.items.len(), 1);
 
     let create = async |product: &str| -> (StatusCode, ErrorBody) {
-        let app = server::people_app(pool.clone(), SignIn::Off(eve));
+        let app = people_app(pool.clone(), eve);
         let body = json!({"product": product, "title": "Fold constants"});
         send(app, json_post("/api/issues", &body)).await
     };

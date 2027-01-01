@@ -4,6 +4,7 @@ pub mod authorization;
 pub mod claims;
 mod columns;
 pub mod context;
+pub mod conversations;
 pub mod database;
 pub mod decisions;
 pub mod events;

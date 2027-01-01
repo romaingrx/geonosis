@@ -40,16 +40,38 @@ impl TokenFile {
     }
 }
 
-/// Each token of Kubernetes starts like this. The files hold only the newest ones.
+/// A token of Kubernetes is a JWT: two JSON objects and a signature, and `{"` is `eyJ` in base64.
+/// The files hold only the newest ones.
 const START: &str = "eyJ";
 
+/// Code such as `publicKeyJwk` stays as it is. Looks at each word once, because a large result
+/// can be one word.
 pub(crate) fn without_tokens(text: &str) -> String {
-    let is_token = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
-    let mut parts: Vec<_> = text.split(START).collect();
-    for part in parts.iter_mut().skip(1) {
-        *part = part.trim_start_matches(is_token);
+    let is_other = |letter: char| !(letter.is_ascii_alphanumeric() || "-_.".contains(letter));
+    let mut clean = String::with_capacity(text.len());
+    for piece in text.split_inclusive(is_other) {
+        let (word, after) = piece.split_at(piece.find(is_other).unwrap_or(piece.len()));
+        match before_token(word) {
+            Some(before) => clean.extend([before, "[token]"]),
+            None => clean.push_str(word),
+        }
+        clean.push_str(after);
     }
-    parts.join("[token]")
+    clean
+}
+
+fn before_token(word: &str) -> Option<&str> {
+    let mut start = 0_usize;
+    let mut parts = word.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let header = part.find(START);
+        let claims = parts.next_if(|next| header.is_some() && next.starts_with(START));
+        if let (Some(header), Some(_), Some(_)) = (header, claims, parts.peek()) {
+            return word.get(..start.saturating_add(header));
+        }
+        start = start.saturating_add(part.len()).saturating_add(1);
+    }
+    None
 }
 
 impl Token {

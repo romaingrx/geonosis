@@ -13,6 +13,8 @@ use server::{
 };
 use sqlx::PgPool;
 
+use crate::conversations::conversations;
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Known {
     pub(crate) runs: BTreeMap<&'static str, (RunId, Audience)>,
@@ -65,5 +67,13 @@ pub(crate) fn pods_app(pool: PgPool) -> Router {
 
 pub(crate) fn pods_app_with(pool: PgPool, known: Known, products: Products) -> Router {
     let nowhere = Arc::new(ProductAt(None));
-    server::pods_app(pool, Arc::new(known), nowhere, products, GitHub::default())
+    let github = GitHub::default();
+    server::pods_app(
+        pool,
+        Arc::new(known),
+        nowhere,
+        products,
+        github,
+        conversations(),
+    )
 }

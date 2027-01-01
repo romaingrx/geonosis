@@ -31,8 +31,9 @@ use tokio::time::timeout;
 use tower::ServiceExt as _;
 
 use crate::{
-    client::{ada, enroll, json_post, key, on_github, send},
+    client::{ada, enroll, json_post, key, on_github, people_app, send},
     contract::contract,
+    conversations::conversations,
     git_host::{CLIENT_SECRET, GitHost, Trouble, USER_TOKEN},
     github::KEY,
     work::repo,
@@ -66,7 +67,11 @@ impl Site {
             .unwrap();
         Self {
             host,
-            app: server::people_app(pool.clone(), SignIn::GitHub(Arc::new(sign_in))),
+            app: server::people_app(
+                pool.clone(),
+                SignIn::GitHub(Arc::new(sign_in)),
+                conversations(),
+            ),
             pool,
         }
     }
@@ -403,7 +408,7 @@ async fn a_page_of_another_website_becomes_the_first_page(pool: PgPool) {
 async fn without_sign_in_the_way_to_github_leads_to_the_page(pool: PgPool) {
     let person = ada(&pool).await;
     let mut browser = Browser {
-        app: server::people_app(pool, SignIn::Off(person)),
+        app: people_app(pool, person),
         cookies: BTreeMap::new(),
     };
     for (wanted, end) in [("/issues", "/issues"), ("/.//evil.example", "/")] {
@@ -549,7 +554,7 @@ async fn a_session_of_a_person_gives_them_only_their_rights(pool: PgPool) {
     let site = Site::new(pool).await;
     let browser = site.signed_in().await;
     let issue = json!({"product": "poggle", "title": "Fold constants"});
-    let app = server::people_app(site.pool.clone(), SignIn::Off(ada(&site.pool).await));
+    let app = people_app(site.pool.clone(), ada(&site.pool).await);
     send::<Value>(app, json_post("/api/issues", &issue)).await;
     let items = async || {
         let (_, page): (_, Value) = browser.send(&Method::GET, "/api/issues").await;
@@ -567,7 +572,7 @@ async fn a_session_of_a_person_gives_them_only_their_rights(pool: PgPool) {
 
 #[sqlx::test]
 async fn without_sign_in_everyone_is_the_same_person(pool: PgPool) {
-    let app = server::people_app(pool.clone(), SignIn::Off(ada(&pool).await));
+    let app = people_app(pool.clone(), ada(&pool).await);
     let mut browser = Browser {
         app,
         cookies: BTreeMap::new(),

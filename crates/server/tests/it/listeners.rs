@@ -14,7 +14,8 @@ use tokio::{
 };
 
 use crate::{
-    client::{ada, json_post, send},
+    client::{ada, json_post, people_app, send},
+    conversations::conversations,
     tokens::{Known, ProductAt, pods_app},
 };
 
@@ -32,7 +33,7 @@ async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
 
 #[sqlx::test]
 async fn people_are_served_only_at_localhost_or_an_ip_address(pool: PgPool) {
-    let app = server::people_app(pool.clone(), SignIn::Off(ada(&pool).await));
+    let app = people_app(pool.clone(), ada(&pool).await);
     let body = json!({"product": "poggle", "title": "Fold constants"});
     let requests = || {
         let read = Request::get("/api/issues").body(Body::empty()).unwrap();
@@ -80,10 +81,7 @@ async fn people_are_served_only_at_localhost_or_an_ip_address(pool: PgPool) {
 #[sqlx::test]
 async fn an_unknown_page_gives_the_usual_error_on_both_sides(pool: PgPool) {
     let person = ada(&pool).await;
-    for app in [
-        server::people_app(pool.clone(), SignIn::Off(person)),
-        pods_app(pool),
-    ] {
+    for app in [people_app(pool.clone(), person), pods_app(pool)] {
         for path in ["/", "/api", "/api/", "/unknown"] {
             let request = Request::get(path).body(Body::empty()).unwrap();
             let (status, error): (_, ErrorBody) = send(app.clone(), request).await;
@@ -119,6 +117,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
         listeners,
         pool,
         SignIn::Off(person),
+        conversations(),
         pending(),
     ));
     for (address, status) in [(people, "HTTP/1.1 200"), (pods, "HTTP/1.1 404")] {

@@ -13,6 +13,7 @@ use thiserror::Error;
 use crate::{
     authentication::{Sessions, SignIn},
     context::Context,
+    conversations::Conversations,
     github::GitHub,
     http::{Bearer, Failure, OpenRequests, cookies},
     products::Products,
@@ -25,6 +26,7 @@ use crate::{
 pub(crate) struct People {
     pub(crate) pool: PgPool,
     pub(crate) sign_in: SignIn,
+    pub(crate) conversations: Conversations,
 }
 
 #[derive(Debug, Error)]
@@ -53,6 +55,7 @@ pub(crate) struct Pods {
     pub(crate) products: Products,
     pub(crate) open_requests: OpenRequests,
     pub(crate) github: GitHub,
+    pub(crate) conversations: Conversations,
 }
 
 #[derive(Debug, Error)]

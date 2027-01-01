@@ -14,6 +14,7 @@ use tokio::{
 };
 
 use crate::{
+    conversations::folder,
     git_host::{GitHost, TOKEN, Trouble},
     github::KEY,
     limits::{run_lock, until_a_query_waits},
@@ -36,6 +37,7 @@ fn program(people: &str, pods: &str, database: &str) -> Command {
         .env("GEONOSIS_PODS_LISTEN", pods)
         .env("GEONOSIS_KUBECONFIG", KUBECONFIG)
         .env("GEONOSIS_PERSON", "ada")
+        .env("GEONOSIS_CONVERSATIONS", folder())
         .env("DATABASE_URL", database)
         .kill_on_drop(true);
     command
@@ -71,6 +73,17 @@ async fn the_side_for_pods_needs_its_address_and_its_cluster() {
         assert!(error.starts_with(&format!("set {missing}, ")), "{error}");
         assert!(!output.status.success());
     }
+}
+
+#[tokio::test]
+async fn the_folder_of_the_conversations_is_needed_and_core_can_write_there() {
+    let database = "postgres://127.0.0.1:1/a";
+    let mut command = program("127.0.0.1:0", "127.0.0.1:0", database);
+    let unset = error_of(command.env_remove("GEONOSIS_CONVERSATIONS")).await;
+    assert!(unset.starts_with("set GEONOSIS_CONVERSATIONS, "), "{unset}");
+    let error = error_of(command.env("GEONOSIS_CONVERSATIONS", "/proc/none")).await;
+    let expected = "cannot write in the folder of GEONOSIS_CONVERSATIONS: ";
+    assert!(error.starts_with(expected), "{error}");
 }
 
 #[tokio::test]

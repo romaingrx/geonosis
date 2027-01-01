@@ -7,7 +7,7 @@ use api::{
     pages::{Page, PageQuery},
     products as product_wire,
 };
-use axum::{Router, http::StatusCode, routing::get};
+use axum::{Router, extract::State, http::StatusCode, routing::get};
 use kernel::{
     issues::{InvalidTitle, Title},
     products::ProductName,
@@ -133,10 +133,12 @@ async fn get_issue(
     ),
 )]
 async fn get_issue_change(
+    State(people): State<People>,
     Depends(issues): Depends<Issues>,
     Path(number): Path<IssueNumber>,
 ) -> Result<Json<ChangeDetails>, Failure> {
-    Ok(Json(issues.change(number).await?))
+    let change = issues.change(number, &people.conversations).await?;
+    Ok(Json(change))
 }
 
 /// Get what happened to an issue, its runs and the questions about it, from new to old.
@@ -167,7 +169,7 @@ impl From<IssueError> for Failure {
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
             IssueError::UnknownGoal(_) => ErrorCode::GoalNotFound,
             IssueError::NotAllowed(_) => ErrorCode::NotAllowed,
-            IssueError::Database(_) => ErrorCode::Internal,
+            IssueError::Runs(_) | IssueError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }

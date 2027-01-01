@@ -71,6 +71,11 @@ for user in "$(stat --format %u /etc/geonosis/gateway/anthropic)" "$(id --user n
   done
 done
 
+conversations=/var/lib/geonosis/conversations
+as_core touch "$conversations/test" || fail 'core cannot save a conversation'
+runuser --user nobody -- ls "$conversations" >/dev/null 2>&1 && fail 'another user can read the conversations'
+rm "$conversations/test"
+
 rules=$(cat /etc/pods.nft)
 systemctl stop k3s
 nft delete table inet pods
