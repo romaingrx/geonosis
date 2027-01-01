@@ -238,6 +238,22 @@ describe("a comment on a part of an issue", () => {
 		expect(sent).toEqual([{ about: criterion(2), text: "Why?" }]);
 	});
 
+	it("does not open again when nothing was written", async () => {
+		const goal = goalWithTheCriterion();
+		const { queryClient } = await open({
+			...NO_CHANGE,
+			goal,
+			decisions: [GOAL_QUESTION],
+		});
+		await userEvent.click(button("Comment on “It shows a date”"));
+		show({ ...NO_CHANGE, goal });
+		await queryClient.invalidateQueries();
+		await waitFor(() =>
+			expect(screen.queryByText(GOAL_QUESTION.question)).toBeNull(),
+		);
+		expect(screen.queryByRole("textbox")).toBeNull();
+	});
+
 	it("needs words, and can be cancelled", async () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));
 		await open();
@@ -290,7 +306,7 @@ describe("a comment on a part of an issue", () => {
 				kind: "map_change",
 				difference: { ...LIBRARY, library: "luxon" },
 			},
-			words: null,
+			words: JSON.stringify({ ...LIBRARY, library: "luxon" }),
 			text: "No second one",
 		});
 		const { container } = await open({

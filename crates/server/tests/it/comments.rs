@@ -13,6 +13,7 @@ use api::{
 use axum::http::StatusCode;
 use kernel::{
     actors::Caller,
+    comments::Remark,
     runs::Job,
     steps::{Blame, Step},
 };
@@ -177,7 +178,8 @@ async fn each_part_takes_several_comments(pool: PgPool) {
 async fn only_words_about_a_part_of_the_issue_are_saved(pool: PgPool) {
     let work = with_a_full_plan(pool).await;
     let invalid = (StatusCode::BAD_REQUEST, ErrorCode::InvalidRequest);
-    for text in ["", " \n", "Yes\u{200B}"] {
+    let long = "a".repeat(Remark::MAX_CHARACTERS + 1);
+    for text in ["", " \n", "Yes\u{200B}", &long] {
         assert_eq!(refused(&work, &saying(&folds(1), text)).await, invalid);
     }
     for kind in ["failed_check", "run", "decision"] {
@@ -267,8 +269,8 @@ async fn a_comment_keeps_the_words_that_it_was_about(pool: PgPool) {
     reword(&work, EditNumber::FIRST, 1, "It folds constants").await;
     let second = comment(&work, &folds(1), "And sums?").await;
     reword(&work, EditNumber::new(2), 3, "It folds all").await;
-    assert_eq!(second.words.as_deref(), Some("It folds constants"));
-    assert_eq!(first.words.as_deref(), Some("It folds"));
+    assert_eq!(second.words, "It folds constants");
+    assert_eq!(first.words, "It folds");
     assert_eq!(open(&work).await, [first, second]);
 }
 

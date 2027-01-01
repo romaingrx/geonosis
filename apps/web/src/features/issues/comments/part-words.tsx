@@ -14,10 +14,5 @@ export function PartWords({
 		const { text, label } = describeDifference(about.difference, i18n);
 		return `${text} (${i18n._(label)})`;
 	}
-	const { cover } = about;
-	return (
-		<InlineMarkdown
-			source={cover.kind === "promise" ? cover.text : (words ?? cover.id)}
-		/>
-	);
+	return <InlineMarkdown source={words} />;
 }

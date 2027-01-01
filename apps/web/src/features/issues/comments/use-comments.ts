@@ -8,7 +8,7 @@ export interface CommentDraft {
 	about: CommentPart;
 	/** Names the part, as the person read it. */
 	name: string;
-	/** Null while nothing is written. */
+	/** Null until something is written. */
 	text: string | null;
 }
 

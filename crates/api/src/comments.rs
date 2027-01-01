@@ -10,9 +10,8 @@ use crate::{changes::Covered, maps::MapDifference, times::Timestamp};
 pub struct Comment {
     pub id: Uuid,
     pub about: CommentPart,
-    /// What the criterion said then. None for a part that holds its own words.
-    #[schema(required)]
-    pub words: Option<String>,
+    /// What the part said then. A change of the map is JSON, as agents read it.
+    pub words: String,
     pub text: String,
     /// The login of the person who wrote it.
     pub by: String,
@@ -32,6 +31,6 @@ pub enum CommentPart {
 pub struct NewComment {
     /// A part that the issue has now. Another one is refused.
     pub about: CommentPart,
-    #[schema(min_length = 1)]
+    #[schema(min_length = 1, max_length = 10_000)]
     pub text: String,
 }

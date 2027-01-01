@@ -211,7 +211,7 @@ msgstr "{name} pour <0>{0}</0>"
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
 msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
 msgstr "{proven} sur {total}"
 
@@ -633,10 +633,6 @@ msgstr "Saisissez une valeur valide."
 msgid "Enter a whole number."
 msgstr "Saisissez un nombre entier."
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Evidence"
-msgstr "Preuves"
-
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
 msgstr "valeur exacte"
@@ -842,7 +838,7 @@ msgstr "Continuer la saisie"
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Known cost"
 msgstr "Coût connu"
 
@@ -1123,7 +1119,12 @@ msgstr "Il n’y a rien à cette adresse."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Nothing runs"
+msgstr "Rien ne tourne"
+
 #: ../../apps/web/src/features/goals/horizons.ts
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Maintenant"
 
@@ -1254,7 +1255,7 @@ msgid "Prove"
 msgstr "Prouver"
 
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Proven"
 msgstr "Prouvé"
 
@@ -1365,6 +1366,10 @@ msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour voir 
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Running"
 msgstr "En cours"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Running, {since}"
+msgstr "En cours, {since}"
 
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Runs"
@@ -1525,6 +1530,14 @@ msgstr "Une erreur est survenue."
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Sort by"
 msgstr "Trier par"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Stage"
+msgstr "Étape"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Step {step} of {total}"
+msgstr "Étape {step} sur {total}"
 
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Step completed"
@@ -1720,6 +1733,10 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waiting, {since}"
+msgstr "En attente, {since}"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
@@ -1727,6 +1744,10 @@ msgstr "Attend"
 #: ../../apps/web/src/features/issues/change/open-decision.tsx
 msgid "Waits for {asked}"
 msgstr "Attend {asked}"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waits for an answer"
+msgstr "Attend une réponse"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."

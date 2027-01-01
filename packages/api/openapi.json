@@ -1472,11 +1472,8 @@
             "type": "string"
           },
           "words": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "What the criterion said then. None for a part that holds its own words."
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
           }
         },
         "additionalProperties": false
@@ -3039,6 +3036,7 @@
           },
           "text": {
             "type": "string",
+            "maxLength": 10000,
             "minLength": 1
           }
         },

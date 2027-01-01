@@ -29,8 +29,8 @@ use crate::{
 pub(crate) struct Comment {
     pub(crate) id: CommentId,
     pub(crate) about: CommentPart,
-    /// What the criterion said then. None for a part that holds its own words.
-    pub(crate) words: Option<String>,
+    /// What the part said then. A change of the map is JSON.
+    pub(crate) words: String,
     pub(crate) text: String,
     by: Login,
     at: OffsetDateTime,

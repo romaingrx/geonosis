@@ -23,6 +23,12 @@ fn a_remark_keeps_its_words_and_is_never_blank() {
     for blank in ["", " \t\n", "\u{200B}"] {
         assert_eq!(Remark::parse(blank), Err(InvalidRemark::Blank));
     }
+    let longest = "é".repeat(Remark::MAX_CHARACTERS);
+    assert_eq!(Remark::parse(&longest).unwrap().as_str(), longest);
+    assert_eq!(
+        Remark::parse(&format!("{longest}é")),
+        Err(InvalidRemark::TooLong)
+    );
     for hidden in ["Yes\0", "Yes\u{200B}", "Yes\u{E0041}"] {
         assert_eq!(Remark::parse(hidden), Err(InvalidRemark::HiddenCharacter));
     }

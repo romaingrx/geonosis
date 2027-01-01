@@ -194,7 +194,7 @@ async fn said(
     };
     let mut comments = comments::open(db, issue).await?;
     comments.retain(|comment| comment.part().is_read_by(role));
-    Ok(comments_section(&comments, &parts)?)
+    Ok(comments_section(&comments, &parts))
 }
 
 /// None when the last trial was good.

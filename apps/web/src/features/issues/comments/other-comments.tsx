@@ -41,7 +41,7 @@ export function OtherComments({
 				title={t`Comments on the goal`}
 				comments={comments}
 				shown={others.filter((one) => isCurrent(one))}
-				unsent={unsent.filter((one) => isCurrent(one))}
+				unsent={unsent.filter((one) => one.text !== null && isCurrent(one))}
 			/>
 			<PartSection
 				title={t`Comments on an earlier version`}

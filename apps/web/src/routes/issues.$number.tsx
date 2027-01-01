@@ -61,7 +61,7 @@ function IssuePending() {
 	return (
 		<Page root="/issues" title={title} width="full">
 			<output className="sr-only">{title}</output>
-			<DetailPageSkeleton />
+			<DetailPageSkeleton facts />
 		</Page>
 	);
 }

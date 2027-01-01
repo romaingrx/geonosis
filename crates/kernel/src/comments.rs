@@ -39,17 +39,24 @@ pub struct Remark(String);
 pub enum InvalidRemark {
     #[error("a comment needs some words")]
     Blank,
+    #[error("a comment has at most {} characters", Remark::MAX_CHARACTERS)]
+    TooLong,
     #[error("a comment has no control characters or hidden text")]
     HiddenCharacter,
 }
 
 impl Remark {
+    /// A prompt would cut a longer one, and its author would not know.
+    pub const MAX_CHARACTERS: usize = 10_000;
+
     /// # Errors
     ///
-    /// Returns an error when the text is blank, or a person cannot see all of it.
+    /// Returns an error when the text is blank or too long, or a person cannot see all of it.
     pub fn parse(text: &str) -> Result<Self, InvalidRemark> {
         if is_blank(text) {
             Err(InvalidRemark::Blank)
+        } else if text.chars().count() > Self::MAX_CHARACTERS {
+            Err(InvalidRemark::TooLong)
         } else if text.contains(is_hidden_in_prose) {
             Err(InvalidRemark::HiddenCharacter)
         } else {

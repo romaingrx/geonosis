@@ -168,9 +168,9 @@ export type Comment = {
     id: string;
     text: string;
     /**
-     * What the criterion said then. None for a part that holds its own words.
+     * What the part said then. A change of the map is JSON, as agents read it.
      */
-    words: string | null;
+    words: string;
 };
 
 /**

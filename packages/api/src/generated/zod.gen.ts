@@ -265,7 +265,7 @@ export const zNewAnswer = z.object({
 
 export const zNewComment = z.object({
     about: zCommentPart,
-    text: z.string().min(1)
+    text: z.string().min(1).max(10000)
 });
 
 /**
@@ -533,7 +533,7 @@ export const zComment = z.object({
     by: z.string(),
     id: z.uuid(),
     text: z.string(),
-    words: z.string().nullable()
+    words: z.string()
 });
 
 export const zDecisionState = z.union([

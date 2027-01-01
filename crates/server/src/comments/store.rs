@@ -33,14 +33,12 @@ pub(super) struct Locked {
     pub(super) is_open: bool,
 }
 
-impl From<Row> for Comment {
-    fn from(row: Row) -> Self {
-        let criteria = row.criteria.map_or_default(|criteria| criteria.0);
-        let words = criteria
-            .into_iter()
-            .find(|one| criterion(&row.about) == Some(&one.id))
-            .map(|one| one.text);
-        Self {
+impl TryFrom<Row> for Comment {
+    type Error = sqlx::Error;
+
+    fn try_from(row: Row) -> sqlx::Result<Self> {
+        let words = words(&row.about, row.criteria)?;
+        Ok(Self {
             id: row.id.into(),
             about: row.about.0,
             words,
@@ -48,19 +46,36 @@ impl From<Row> for Comment {
             by: row.by.into(),
             at: row.at,
             is_open: row.is_open,
+        })
+    }
+}
+
+fn words(part: &CommentPart, criteria: Option<Json<Vec<Criterion>>>) -> sqlx::Result<String> {
+    match part {
+        CommentPart::Cover {
+            cover: Covered::Criterion { id, .. },
+        } => criteria
+            .and_then(|Json(all)| all.into_iter().find(|one| one.id == *id))
+            .map(|one| one.text)
+            .ok_or_else(|| sqlx::Error::Decode("the goal never had this criterion".into())),
+        CommentPart::Cover {
+            cover: Covered::Promise { text, .. },
+        } => Ok(text.clone()),
+        CommentPart::MapChange { difference } => {
+            serde_json::to_string(difference).map_err(|error| sqlx::Error::Decode(error.into()))
         }
     }
 }
 
-const fn criterion(part: &CommentPart) -> Option<&String> {
+const fn is_criterion(part: &CommentPart) -> bool {
     match part {
         CommentPart::Cover {
-            cover: Covered::Criterion { id, .. },
-        } => Some(id),
+            cover: Covered::Criterion { .. },
+        } => true,
         CommentPart::Cover {
             cover: Covered::Promise { .. },
         }
-        | CommentPart::MapChange { .. } => None,
+        | CommentPart::MapChange { .. } => false,
     }
 }
 
@@ -82,8 +97,10 @@ pub(crate) async fn of_issue(
     )
     .fetch_all(db)
     .await?;
-    let comments = rows.into_iter().map(Comment::from);
-    Ok(comments.map(|comment| (comment.id, comment)).collect())
+    let comments = rows.into_iter().map(Comment::try_from);
+    comments
+        .map(|comment| comment.map(|comment| (comment.id, comment)))
+        .collect()
 }
 
 /// Those that nobody has resolved, from old to new.
@@ -100,7 +117,7 @@ pub(super) async fn insert(
     person: PersonId,
     remark: &Remark,
 ) -> sqlx::Result<Comment> {
-    let goal = goal.filter(|_| criterion(about).is_some());
+    let goal = goal.filter(|_| is_criterion(about));
     let row = sqlx::query_as!(
         Row,
         r#"with written as (
@@ -123,7 +140,7 @@ pub(super) async fn insert(
     )
     .fetch_one(db)
     .await?;
-    Ok(row.into())
+    row.try_into()
 }
 
 /// Keeps others from resolving it until the end of the transaction.

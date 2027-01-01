@@ -4,6 +4,7 @@ import {
 	handleGetIssueHistory,
 	handleGetMap,
 } from "@geonosis/api/msw";
+import { heldResponse } from "@geonosis/api/testing";
 import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import {
@@ -13,10 +14,11 @@ import {
 	makeIssue,
 } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
+import { findFact } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -141,9 +143,48 @@ describe("the change on the page of an issue", () => {
 		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
 			expect.stringContaining("Yes: Good"),
 		]);
-		expect(screen.getByText("1 of 2")).toBeVisible();
-		expect(screen.getByText("$0.41")).toBeVisible();
+		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
+		expect(await findFact("Proven")).toHaveTextContent("1 of 2");
+		expect(await findFact("Known cost")).toHaveTextContent("$0.41");
 		await expectNoAxeViolations(container);
+	});
+
+	it.each([
+		[["started", "asked"], "BuildRunning, "],
+		[["asked", "passed"], "BuildWaiting, "],
+		[["passed"], "Nothing runs"],
+	] as const)("says what runs now: %o", async (statuses, words) => {
+		await openChange({
+			decisions: [GOAL],
+			runs: statuses.map((status, index) => ({
+				...RUN,
+				id: `${RUN.id.slice(0, -1)}${index}`,
+				status,
+			})),
+		});
+		expect(await findFact("Now")).toHaveTextContent(words);
+	});
+
+	it("names a question before the run that goes on", async () => {
+		await openChange({
+			decisions: [MERGE],
+			runs: [{ ...RUN, status: "started" }],
+		});
+		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
+	});
+
+	it("keeps the place of each fact while the change loads", async () => {
+		const answer = heldResponse();
+		server.use(handleGetIssueChange(() => answer.promise));
+		openApp("/issues/7");
+		expect(await findFact("Stage")).toHaveTextContent("Ship");
+		const labels = ["Now", "Proven", "Known cost"];
+		const facts = await Promise.all(labels.map((label) => findFact(label)));
+		expect(facts.map((fact) => fact.textContent)).toEqual(labels);
+		answer.resolve(Response.json(CHANGE));
+		await waitFor(async () =>
+			expect(await findFact("Proven")).toHaveTextContent("1 of 2"),
+		);
 	});
 
 	it("shows the Markdown of what people and agents wrote", async () => {
@@ -275,6 +316,8 @@ describe("the change on the page of an issue", () => {
 		openApp("/issues/7");
 		await screen.findByRole("heading", { name: "Show the date" });
 		const retry = await screen.findByRole("button", { name: "Retry" });
+		expect(await findFact("Stage")).toHaveTextContent("Ship");
+		expect(await findFact("Proven")).toHaveTextContent("—");
 		server.use(handleGetIssueChange({ body: CHANGE }));
 		await userEvent.click(retry);
 		expect(await screen.findByText("They cancel")).toBeVisible();

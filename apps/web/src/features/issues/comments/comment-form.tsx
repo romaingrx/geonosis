@@ -39,7 +39,9 @@ export function CommentForm({
 				noValidate
 				aria-label={t`Comment on “${name}”`}
 				className="flex flex-col gap-2 pt-2"
-				onChange={() => write({ about, name, text: form.getValues("text") })}
+				onChange={() =>
+					write({ about, name, text: form.getValues("text") ?? "" })
+				}
 				onSubmit={(event) =>
 					void form.handleSubmit(({ text }) => mutate({ about, text }))(event)
 				}

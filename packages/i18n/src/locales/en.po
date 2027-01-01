@@ -211,7 +211,7 @@ msgstr "{name} for <0>{0}</0>"
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
 msgstr "{openComments, plural, one {# open comment} other {# open comments}}"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
 msgstr "{proven} of {total}"
 
@@ -633,10 +633,6 @@ msgstr "Enter a valid value."
 msgid "Enter a whole number."
 msgstr "Enter a whole number."
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Evidence"
-msgstr "Evidence"
-
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
 msgstr "exact value"
@@ -842,7 +838,7 @@ msgstr "Keep editing"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Known cost"
 msgstr "Known cost"
 
@@ -1123,7 +1119,12 @@ msgstr "Nothing is at this address."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Nothing matches “{query}”. Try a different search."
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Nothing runs"
+msgstr "Nothing runs"
+
 #: ../../apps/web/src/features/goals/horizons.ts
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Now"
 
@@ -1254,7 +1255,7 @@ msgid "Prove"
 msgstr "Prove"
 
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Proven"
 msgstr "Proven"
 
@@ -1365,6 +1366,10 @@ msgstr "Run “geonosis map save” in the repo of a product to show its map her
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Running"
 msgstr "Running"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Running, {since}"
+msgstr "Running, {since}"
 
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Runs"
@@ -1525,6 +1530,14 @@ msgstr "Something went wrong."
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Sort by"
 msgstr "Sort by"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Stage"
+msgstr "Stage"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Step {step} of {total}"
+msgstr "Step {step} of {total}"
 
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Step completed"
@@ -1720,6 +1733,10 @@ msgstr "View settings"
 msgid "Views"
 msgstr "Views"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waiting, {since}"
+msgstr "Waiting, {since}"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Waits for"
@@ -1727,6 +1744,10 @@ msgstr "Waits for"
 #: ../../apps/web/src/features/issues/change/open-decision.tsx
 msgid "Waits for {asked}"
 msgstr "Waits for {asked}"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waits for an answer"
+msgstr "Waits for an answer"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
