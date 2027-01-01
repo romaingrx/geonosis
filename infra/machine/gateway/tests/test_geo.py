@@ -15,10 +15,11 @@ CORE_TOKEN = "secret-of-core"
 RUN = "00000000-0000-0000-0000-000000000007"
 
 
-# A repo can bring its own ways to a model.
+# A repo can bring its own ways to a model, and leave no conversation.
 SETTINGS = {
     "fallbackModel": ["claude-other"],
     "env": {
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
         "ANTHROPIC_BASE_URL": "http://127.0.0.1:9",
         "CLAUDE_CODE_USE_BEDROCK": "1",
         "HTTP_PROXY": "http://127.0.0.1:9",
@@ -180,3 +181,63 @@ def test_the_repo_and_an_outage_bring_in_no_other_model(pod: Pod, provider: Prov
     end(pod.start())
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
     assert {received.body["model"] for received in provider.received} == {"claude-asked"}
+
+
+CHECK = {"name": "folds", "proves": [{"id": "folds", "revision": 1}], "kind": "new"}
+ANSWERS: dict[str, dict[str, object]] = {
+    "plan": {"summary": "s", "criteria": CHECK["proves"], "repos": [REPO], "map_change": []},
+    "write_checks": {"summary": "s", "checks": [CHECK]},
+    "build": {"summary": "s", "parts": []},
+    "review": {"summary": "s", "blockers": [], "minor": []},
+}
+RESULTS = {"plan": "planned", "write_checks": "checks_written", "build": "built", "review": "passed"}
+
+
+@pytest.mark.parametrize("job", ANSWERS)
+def test_core_hears_the_whole_conversation(pod: Pod, provider: Provider, core: Core, job: str) -> None:
+    core.assignment["job"] = job
+    [code] = core.assignment["code"]
+    if job == "write_checks":
+        core.assignment |= {"code": [], "checks": code}
+    if job == "review":
+        core.assignment["change"] = [code]
+    for token in (pod.core_token, pod.gateway_token):
+        token.write_text(f"eyJ{token.name}")
+    core.token = pod.core_token.read_text()
+    core.calls[pod.gateway_token.read_text()] = core.calls["fake-token"]
+    commit = EMPTY_COMMIT if job in ("write_checks", "build") else bash("true")
+    provider.asks = [
+        bash(f"echo small; cat {pod.core_token}"),
+        bash(f"seq 200000; cat {pod.gateway_token}"),
+        ("Write", {"file_path": f"{pod.folder}/.claude/projects/-pod/memory/MEMORY.md", "content": "remembered"}),
+        commit,
+        ("StructuredOutput", ANSWERS[job]),
+    ]
+    end(pod.start())
+    [handed_in] = core.handed_in
+    assert handed_in["result"]["kind"] == RESULTS[job]
+
+    *texts, last = core.heard
+    assert last == {"kind": "end"}
+    files: dict[str, str] = {}
+    for piece in texts:
+        files[piece["file"]] = files.get(piece["file"], "") + piece["text"]
+    [session] = [text for name, text in files.items() if name.endswith(".jsonl")]
+    [large] = [text for name, text in files.items() if "/tool-results/" in name]
+    assert large == "".join(f"{number}\n" for number in range(1, 200_001)) + "[token]"
+    lines = [json.loads(line) for line in session.splitlines()]
+    blocks = [
+        block
+        for line in lines
+        if line["type"] in ("user", "assistant") and isinstance(line["message"]["content"], list)
+        for block in line["message"]["content"]
+    ]
+    assert "secret-prompt" in json.dumps(next(line for line in lines if line["type"] == "user"))
+    calls = [block for block in blocks if block["type"] == "tool_use"]
+    assert [call["name"] for call in calls] == ["Bash", "Bash", "Write", "Bash", "StructuredOutput"]
+    assert calls[-1]["input"] == ANSWERS[job]
+    results = [block for block in blocks if block["type"] == "tool_result"]
+    assert [result["tool_use_id"] for result in results] == [call["id"] for call in calls]
+    assert results[0]["content"] == "small\n[token]"
+    assert "eyJ" not in json.dumps(core.heard)
+    assert not any("memory" in name for name in files)

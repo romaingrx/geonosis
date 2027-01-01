@@ -10,7 +10,7 @@ use api::{
     commits::{CommitHash, RepoCommit},
     errors::{ErrorBody, ErrorCode},
     repos::RepoName,
-    runs::{Agent, Assignment, HandIn, Job, Role, Work},
+    runs::{Agent, Assignment, ConversationPart, ConversationPiece, HandIn, Job, Kept, Role, Work},
     times::Timestamp,
 };
 use axum::{
@@ -51,6 +51,17 @@ struct Said {
     answers: Vec<StatusCode>,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
+    heard: Vec<ConversationPiece>,
+    conversation: Conversations,
+}
+
+/// What core does with each part.
+#[derive(Clone, Copy, Default)]
+pub(crate) enum Conversations {
+    #[default]
+    Kept,
+    Refused,
+    NeverAnswered,
 }
 
 impl World {
@@ -89,6 +100,8 @@ impl World {
                 answers: Vec::new(),
                 calls: Vec::new(),
                 handed_in: Vec::new(),
+                heard: Vec::new(),
+                conversation: Conversations::default(),
             }),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -139,6 +152,14 @@ impl World {
 
     pub(crate) fn handed_in(&self) -> Vec<HandIn> {
         self.core.said.lock().unwrap().handed_in.clone()
+    }
+
+    pub(crate) fn heard(&self) -> Vec<ConversationPiece> {
+        self.core.said.lock().unwrap().heard.clone()
+    }
+
+    pub(crate) fn treat_conversations(&self, like: Conversations) {
+        self.core.said.lock().unwrap().conversation = like;
     }
 
     pub(crate) fn branches(&self) -> String {
@@ -208,6 +229,7 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
     let body = body::to_bytes(body, usize::MAX).await.unwrap();
     match path.as_str() {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
+        "/api/run/conversation" => keep(&core, &body).await,
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
             let mut said = core.said.lock().unwrap();
@@ -233,6 +255,34 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
                 return ([(CONTENT_TYPE, kind)], line).into_response();
             }
             git(&core.repos, (method, &path, query), &parts.headers, &body).await
+        }
+    }
+}
+
+/// A position counts the pieces here. `geo` must not care.
+async fn keep(core: &Core, body: &[u8]) -> Response {
+    let part: ConversationPart = serde_json::from_slice(body).unwrap();
+    let like = core.said.lock().unwrap().conversation;
+    match like {
+        Conversations::Kept => {
+            let heard = &mut core.said.lock().unwrap().heard;
+            let position = usize::try_from(part.position).unwrap();
+            assert!(position <= heard.len(), "there is a gap");
+            heard.truncate(position);
+            heard.extend(part.pieces);
+            let next = heard.len().try_into().unwrap();
+            Json(Kept { next }).into_response()
+        }
+        Conversations::Refused => {
+            let error = ErrorBody {
+                code: ErrorCode::ConversationFull,
+                message: "the disk is full".to_owned(),
+            };
+            (StatusCode::CONFLICT, Json(error)).into_response()
+        }
+        Conversations::NeverAnswered => {
+            forever().await;
+            StatusCode::OK.into_response()
         }
     }
 }

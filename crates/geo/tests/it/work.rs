@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, io};
 
 use api::{
     changes::Covered,
@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use geo::{
     core::CoreError,
-    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
+    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task},
     token::TokenFile,
     work::{WorkError, work},
 };
@@ -63,6 +63,10 @@ impl Harness for Script {
             cost_micro_usd: Some(12),
         })
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 struct Stuck;
@@ -80,6 +84,10 @@ impl Harness for Stuck {
     ) -> Result<Finished, HarnessError> {
         forever().await;
         Err(HarnessError::Broken("late".to_owned()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -102,6 +110,10 @@ impl Harness for BreaksOff {
     ) -> Result<Finished, HarnessError> {
         shell(&task.folder, &self.script);
         Err(HarnessError::Broken(self.reason.clone()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -192,6 +204,10 @@ impl Harness for TwoParts {
             model: None,
             cost_micro_usd: None,
         })
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -546,6 +562,10 @@ impl Harness for Outage<'_> {
         let finished = self.1.work(task, on_event).await;
         self.0.go_silent_for(2);
         finished
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 

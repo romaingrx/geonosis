@@ -20,7 +20,7 @@ use axum::{
 };
 use futures_util::{StreamExt as _, future, stream};
 use geo::{
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Task},
+    harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Session, Task},
     token::TokenFile,
     work::{Settings, WorkError, work},
 };
@@ -52,6 +52,7 @@ use tower::ServiceExt as _;
 
 use crate::{
     client::json_post,
+    conversations::conversations,
     git_host::{GitHost, TOKEN, Trouble},
     github::{KEY, site},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
@@ -186,6 +187,7 @@ impl Pod {
             Arc::new(ProductAt(None)),
             Products::from_iter([work.product.clone()]),
             github,
+            conversations(),
         );
         host.set(Trouble::None);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1208,6 +1210,10 @@ impl Harness for Agent {
             cost_micro_usd: None,
         })
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 #[sqlx::test]
@@ -1256,6 +1262,10 @@ impl Harness for Author {
             model: None,
             cost_micro_usd: None,
         })
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -1394,6 +1404,10 @@ impl Harness for Planner {
             cost_micro_usd: None,
         })
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 #[sqlx::test]
@@ -1448,6 +1462,10 @@ impl Harness for Reviewer {
             cost_micro_usd: None,
         })
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 #[sqlx::test]
@@ -1498,6 +1516,10 @@ impl Harness for NoCredit {
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         Err(HarnessError::Broken("no credit is left".to_owned()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 

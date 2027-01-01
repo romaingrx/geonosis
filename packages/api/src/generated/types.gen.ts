@@ -161,6 +161,41 @@ export type CheckResult = {
 export type CommitHash = string;
 
 /**
+ * What `geo` sends while an agent works. Sending it again changes nothing.
+ */
+export type ConversationPart = {
+    pieces: Array<ConversationPiece>;
+    /**
+     * The `next` of the part before, or 0.
+     */
+    position: number;
+};
+
+/**
+ * The texts of a file, one after the other, are that file as the harness wrote it, except that
+ * `[token]` stands for each token of the run, and U+FFFD for what is no text.
+ */
+export type ConversationPiece = {
+    /**
+     * Its path in the folder of the harness.
+     */
+    file: string;
+    kind: 'text';
+    text: string;
+} | {
+    kind: 'end';
+};
+
+export const ConversationState = {
+    COMPLETE: 'complete',
+    INCOMPLETE: 'incomplete',
+    HIDDEN: 'hidden',
+    MISSING: 'missing'
+} as const;
+
+export type ConversationState = typeof ConversationState[keyof typeof ConversationState];
+
+/**
  * A criterion or a promise, in the words that it has now.
  */
 export type Cover = {
@@ -300,6 +335,7 @@ export const ErrorCode = {
     DECISION_NOT_FOUND: 'decision_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
+    CONVERSATION_NOT_FOUND: 'conversation_not_found',
     UNKNOWN_TOKEN: 'unknown_token',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
@@ -307,6 +343,7 @@ export const ErrorCode = {
     ON_HOLD: 'on_hold',
     NOT_READY: 'not_ready',
     RUN_ENDED: 'run_ended',
+    CONVERSATION_FULL: 'conversation_full',
     INTERNAL: 'internal'
 } as const;
 
@@ -539,6 +576,13 @@ export const Job = {
 
 export type Job = typeof Job[keyof typeof Job];
 
+export type Kept = {
+    /**
+     * Where the next part starts.
+     */
+    next: number;
+};
+
 /**
  * One difference between two maps of a product. A person approves the whole list.
  */
@@ -672,6 +716,17 @@ export type Outcome = typeof Outcome[keyof typeof Outcome];
 /**
  * One part of a list.
  */
+export type PageConversationPiece = {
+    items: Array<ConversationPiece>;
+    /**
+     * The cursor of the next page. The last page has none.
+     */
+    next: string | null;
+};
+
+/**
+ * One part of a list.
+ */
 export type PageIssue = {
     items: Array<Issue>;
     /**
@@ -777,6 +832,7 @@ export type Role = typeof Role[keyof typeof Role];
  */
 export type Run = {
     agent: Agent | null;
+    conversation: RunConversation | null;
     /**
      * In millionths of a US dollar.
      */
@@ -793,6 +849,14 @@ export type Run = {
     product: ProductName;
     status: RunStatus;
     summary: RunSummary | null;
+};
+
+/**
+ * What core kept of the conversation of an agent.
+ */
+export type RunConversation = {
+    bytes: number;
+    state: ConversationState;
 };
 
 export type RunIssue = {
@@ -1329,6 +1393,36 @@ export type GetAssignmentResponses = {
 
 export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
 
+export type AddToConversationData = {
+    body: ConversationPart;
+    path?: never;
+    query?: never;
+    url: '/api/run/conversation';
+};
+
+export type AddToConversationErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AddToConversationError = AddToConversationErrors[keyof AddToConversationErrors];
+
+export type AddToConversationResponses = {
+    200: Kept;
+};
+
+export type AddToConversationResponse = AddToConversationResponses[keyof AddToConversationResponses];
+
 export type HandInData = {
     body: HandIn;
     path?: never;
@@ -1365,3 +1459,42 @@ export type HandInResponses = {
 };
 
 export type HandInResponse = HandInResponses[keyof HandInResponses];
+
+export type GetRunConversationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/conversation';
+};
+
+export type GetRunConversationErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunConversationError = GetRunConversationErrors[keyof GetRunConversationErrors];
+
+export type GetRunConversationResponses = {
+    200: PageConversationPiece;
+};
+
+export type GetRunConversationResponse = GetRunConversationResponses[keyof GetRunConversationResponses];

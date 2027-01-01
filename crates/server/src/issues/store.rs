@@ -91,6 +91,23 @@ pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Re
     .await
 }
 
+/// The state of the issue that this run belongs to, if this person can see it.
+pub(crate) async fn state_around(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    run: RunId,
+) -> sqlx::Result<Option<IssueState>> {
+    let state = sqlx::query_scalar!(
+        r#"select state as "state: StateColumn" from issue
+        where id = (select issue_id from run where id = $1) and role_in($2, product) is not null"#,
+        run.uuid(),
+        reader.person().uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(state.map(IssueState::from))
+}
+
 /// From new to old.
 pub(super) async fn list(
     db: impl PgExecutor<'_>,

@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::{
     changes::Covered,
+    checks::FilePath,
     commits::{BuiltPart, CommitHash, RepoCommit},
     maps::MapDifference,
     products::ProductName,
@@ -55,6 +56,9 @@ pub struct Run {
     /// None when it said nothing.
     #[schema(required)]
     pub summary: Option<RunSummary>,
+    /// None for a step without an agent.
+    #[schema(required)]
+    pub conversation: Option<RunConversation>,
     pub created_at: Timestamp,
 }
 
@@ -102,6 +106,57 @@ pub enum RunSummary {
     },
     /// Until the issue is closed, because it could tell something about the hidden checks.
     Hidden,
+}
+
+/// What core kept of the conversation of an agent.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RunConversation {
+    pub state: ConversationState,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConversationState {
+    Complete,
+    /// The agent is still at work, or the end did not reach core.
+    Incomplete,
+    /// Until the issue is closed, because it could tell something about the hidden checks.
+    Hidden,
+    /// Core has nothing of it.
+    Missing,
+}
+
+/// The texts of a file, one after the other, are that file as the harness wrote it, except that
+/// `[token]` stands for each token of the run, and U+FFFD for what is no text.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ConversationPiece {
+    Text {
+        /// Its path in the folder of the harness.
+        #[schema(value_type = String)]
+        file: FilePath,
+        text: String,
+    },
+    /// Nothing is missing before it, and nothing comes after it.
+    End,
+}
+
+/// What `geo` sends while an agent works. Sending it again changes nothing.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConversationPart {
+    /// The `next` of the part before, or 0.
+    pub position: u64,
+    pub pieces: Vec<ConversationPiece>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Kept {
+    /// Where the next part starts.
+    pub next: u64,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

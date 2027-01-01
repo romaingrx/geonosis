@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select state as \"state: StateColumn\" from issue\n        where id = (select issue_id from run where id = $1) and role_in($2, product) is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state: StateColumn",
+        "type_info": {
+          "Custom": {
+            "name": "issue_state",
+            "kind": {
+              "Enum": [
+                "plan",
+                "build",
+                "prove",
+                "ship",
+                "closed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "401ac1831030e444b0bad87787dbc60b333498584bdc3c40f069734d37dd8983"
+}
