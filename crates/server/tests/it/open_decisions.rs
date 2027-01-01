@@ -112,7 +112,10 @@ async fn a_question_about_older_words_waits_for_nobody(pool: PgPool) {
         .edit(work.goal, EditNumber::new(1), words)
         .await
         .unwrap();
-    assert!(on_both_pages(&work, work.ada, "ada").await.is_empty());
+    assert_eq!(
+        on_both_pages(&work, work.ada, "ada").await,
+        Vec::<Uuid>::new()
+    );
 }
 
 #[sqlx::test]
@@ -124,7 +127,10 @@ async fn a_closed_issue_asks_nobody(pool: PgPool) {
         .drop(&work.product, work.issue, &reason("No use"))
         .await
         .unwrap();
-    assert!(on_both_pages(&work, work.ada, "ada").await.is_empty());
+    assert_eq!(
+        on_both_pages(&work, work.ada, "ada").await,
+        Vec::<Uuid>::new()
+    );
 }
 
 #[sqlx::test]
@@ -140,7 +146,10 @@ async fn a_person_sees_only_their_own_questions(pool: PgPool) {
     };
     assert_eq!(topics(&his().await), [(Topic::Question, work.issue.get())]);
     assert_eq!(on_both_pages(&work, bob, "bob").await.len(), 1);
-    assert!(on_both_pages(&work, work.ada, "ada").await.is_empty());
+    assert_eq!(
+        on_both_pages(&work, work.ada, "ada").await,
+        Vec::<Uuid>::new()
+    );
     lose_access(&pool, bob).await;
     assert_eq!(his().await, []);
 }
