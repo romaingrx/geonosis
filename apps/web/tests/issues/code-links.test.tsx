@@ -114,24 +114,50 @@ describe("the links to the code of a merge", () => {
 	});
 
 	it("stays after the answer, also when the issue is closed", async () => {
-		server.use(handleGetIssue({ body: makeIssue({ state: "closed" }) }));
+		const decision = merge(1, [SHOP]);
+		const at = "2026-12-31T10:00:00Z";
+		const reason = { kind: "shown", text: "Good" } as const;
 		show({
-			...merge(1, [SHOP]),
+			...decision,
 			state: {
 				kind: "answered",
 				asked: "ada",
 				answer: {
 					option: "yes",
-					reason: { kind: "shown", text: "Good" },
+					reason,
 					by: { kind: "person", login: "ada" },
-					at: "2026-12-31T10:00:00Z",
+					at,
 				},
 			},
 		});
+		server.use(
+			handleGetIssue({ body: makeIssue({ state: "closed" }) }),
+			handleGetIssueHistory({
+				body: {
+					items: [
+						{
+							id: "01a2c1ba-0000-7000-8000-000000000009",
+							at,
+							by: { kind: "person", name: "ada" },
+							change: {
+								kind: "answered",
+								decision: decision.id,
+								topic: "merge",
+								question: decision.question,
+								option: "yes",
+								reason,
+							},
+						},
+					],
+					next: null,
+				},
+			}),
+		);
 		openApp("/issues/7");
-		const decisions = await screen.findByRole("list", { name: "Decisions" });
-		expect(within(decisions).getByText(/Yes: Good/)).toBeVisible();
-		expect(addresses()).toHaveLength(1);
+		const activity = await screen.findByRole("list", { name: "Activity" });
+		expect(activity).toHaveTextContent("ada approved the merge");
+		expect(within(activity).getByText("Good")).toBeVisible();
+		await waitFor(() => expect(addresses()).toHaveLength(1));
 	});
 
 	it("leaves a question about something else alone", async () => {
