@@ -108,6 +108,7 @@ export const zErrorCode = z.enum([
     'run_not_found',
     'map_not_found',
     'unknown_token',
+    'not_signed_in',
     'not_allowed',
     'outdated',
     'already_claimed',
@@ -504,6 +505,29 @@ export const zSetback = z.union([
 ]);
 
 /**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export const zSignInProblem = z.enum([
+    'no_access',
+    'cancelled',
+    'expired',
+    'github_failed'
+]);
+
+/**
+ * How this person proved who they are.
+ */
+export const zSignInWay = z.enum(['nothing', 'github']);
+
+/**
+ * Who is signed in on the web page.
+ */
+export const zSession = z.object({
+    login: z.string(),
+    way: zSignInWay
+});
+
+/**
  * An exact moment, with its offset from UTC.
  */
 export const zTimestamp = z.iso.datetime({ offset: true });
@@ -894,3 +918,20 @@ export const zHandInResponse = z.union([
     z.unknown(),
     z.void()
 ]);
+
+/**
+ * The session ended
+ */
+export const zEndSessionResponse = z.void();
+
+export const zGetSessionResponse = zSession;
+
+export const zAskGithubQuery = z.object({
+    return_to: z.string().optional()
+});
+
+export const zComeBackQuery = z.object({
+    state: z.string().optional(),
+    code: z.string().optional(),
+    error: z.string().optional()
+});

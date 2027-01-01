@@ -20,7 +20,7 @@ flowchart TD
   subgraph outside["Outside the code"]
   part-aws(["<b>aws</b><br/>Rents the machine, keeps the backups and sends the alert"])
   style part-aws stroke-dasharray:5 5
-  part-github(["<b>github</b><br/>Holds the code, and the rules of its main branch"])
+  part-github(["<b>github</b><br/>Holds the code and the rules of its main branch, and signs people in"])
   style part-github stroke-dasharray:5 5
   part-kubernetes(["<b>kubernetes</b><br/>Runs the pods where agents and checks work"])
   style part-kubernetes stroke-dasharray:5 5

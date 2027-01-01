@@ -301,6 +301,7 @@ export const ErrorCode = {
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
     UNKNOWN_TOKEN: 'unknown_token',
+    NOT_SIGNED_IN: 'not_signed_in',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
     ALREADY_CLAIMED: 'already_claimed',
@@ -875,6 +876,14 @@ export type RunSummary = {
 };
 
 /**
+ * Who is signed in on the web page.
+ */
+export type Session = {
+    login: string;
+    way: SignInWay;
+};
+
+/**
  * What speaks against a build.
  */
 export type Setback = {
@@ -898,6 +907,31 @@ export type Setback = {
     kind: 'refused';
     version: string;
 };
+
+/**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export const SignInProblem = {
+    NO_ACCESS: 'no_access',
+    CANCELLED: 'cancelled',
+    EXPIRED: 'expired',
+    GITHUB_FAILED: 'github_failed'
+} as const;
+
+/**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export type SignInProblem = typeof SignInProblem[keyof typeof SignInProblem];
+
+/**
+ * How this person proved who they are.
+ */
+export const SignInWay = { NOTHING: 'nothing', GITHUB: 'github' } as const;
+
+/**
+ * How this person proved who they are.
+ */
+export type SignInWay = typeof SignInWay[keyof typeof SignInWay];
 
 /**
  * An exact moment, with its offset from UTC.
@@ -976,6 +1010,10 @@ export type AnswerDecisionErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
     409: ErrorBody;
@@ -1005,6 +1043,9 @@ export type AllowModelCallErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     /**
@@ -1036,6 +1077,10 @@ export type CreateGoalErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     /**
      * The server failed.
@@ -1065,6 +1110,10 @@ export type GetGoalErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1102,6 +1151,10 @@ export type ListIssuesErrors = {
      */
     400: ErrorBody;
     /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
      * The server failed.
      */
     500: ErrorBody;
@@ -1127,6 +1180,10 @@ export type CreateIssueErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
     /**
@@ -1157,6 +1214,10 @@ export type GetIssueErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1186,6 +1247,10 @@ export type GetIssueChangeErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1224,6 +1289,10 @@ export type GetIssueHistoryErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1261,6 +1330,10 @@ export type ListMapsErrors = {
      */
     400: ErrorBody;
     /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
      * The server failed.
      */
     500: ErrorBody;
@@ -1288,6 +1361,10 @@ export type GetMapErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1315,6 +1392,9 @@ export type GetAssignmentErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
@@ -1345,6 +1425,9 @@ export type HandInErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
@@ -1369,3 +1452,103 @@ export type HandInResponses = {
 };
 
 export type HandInResponse = HandInResponses[keyof HandInResponses];
+
+export type EndSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session';
+};
+
+export type EndSessionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type EndSessionError = EndSessionErrors[keyof EndSessionErrors];
+
+export type EndSessionResponses = {
+    /**
+     * The session ended
+     */
+    204: void;
+};
+
+export type EndSessionResponse = EndSessionResponses[keyof EndSessionResponses];
+
+export type GetSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session';
+};
+
+export type GetSessionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetSessionError = GetSessionErrors[keyof GetSessionErrors];
+
+export type GetSessionResponses = {
+    200: Session;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type AskGithubData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The page to open afterwards, such as `/issues/1`. Without it, the first page.
+         */
+        return_to?: string;
+    };
+    url: '/api/session/github';
+};
+
+export type AskGithubErrors = {
+    400: ErrorBody;
+    500: ErrorBody;
+};
+
+export type AskGithubError = AskGithubErrors[keyof AskGithubErrors];
+
+export type ComeBackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        state?: string;
+        code?: string;
+        error?: string;
+    };
+    url: '/api/session/github/callback';
+};
+
+export type ComeBackErrors = {
+    400: ErrorBody;
+    500: ErrorBody;
+};
+
+export type ComeBackError = ComeBackErrors[keyof ComeBackErrors];
