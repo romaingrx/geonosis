@@ -33,21 +33,30 @@ export function FileName({ change, children, className }: FileNameProps) {
 	);
 }
 
-const ICON = "size-4 shrink-0 text-icon-muted";
-
 function ChangeIcon({ kind }: Pick<DiffFileChange, "kind">) {
 	switch (kind) {
 		case "added":
-			return <FileAddedIcon role="img" aria-label={t`New`} className={ICON} />;
+			return <LabeledIcon icon={FileAddedIcon} label={t`New`} />;
 		case "modified":
-			return <FileIcon aria-hidden className={ICON} />;
+			return <LabeledIcon icon={FileIcon} />;
 		case "removed":
-			return (
-				<FileRemovedIcon role="img" aria-label={t`Removed`} className={ICON} />
-			);
+			return <LabeledIcon icon={FileRemovedIcon} label={t`Removed`} />;
 		case "renamed":
-			return (
-				<FileRenamedIcon role="img" aria-label={t`Renamed`} className={ICON} />
-			);
+			return <LabeledIcon icon={FileRenamedIcon} label={t`Renamed`} />;
 	}
+}
+
+function LabeledIcon({
+	icon: Icon,
+	label,
+}: {
+	icon: typeof FileIcon;
+	label?: string;
+}) {
+	return (
+		<>
+			<Icon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+			{label === undefined ? null : <span className="sr-only">{label}</span>}
+		</>
+	);
 }

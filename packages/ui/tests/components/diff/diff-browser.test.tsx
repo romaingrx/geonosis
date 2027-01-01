@@ -78,7 +78,7 @@ describe("DiffBrowser", () => {
 			within(list)
 				.getAllByRole("button")
 				.map((button) => button.textContent),
-		).toEqual(["date.ts+1−1", "<odd> name.ts+1", "logo.png"]);
+		).toEqual(["date.ts+1−1", "Renamed<odd> name.ts+1", "Newlogo.png"]);
 		expect(within(list).getByText("src/")).toBeVisible();
 		expect(screen.getByText("3 files")).toBeVisible();
 		await expectNoAxeViolations(container);
@@ -91,8 +91,8 @@ describe("DiffBrowser", () => {
 		await waitFor(() =>
 			expect(headersOf(container)).toEqual([
 				"src/date.ts+1−1",
-				"src/<odd> name.tswas src/old.ts+1",
-				"logo.pngNo lines to show All of it",
+				"Renamedsrc/<odd> name.tswas src/old.ts+1",
+				"Newlogo.pngNo lines to show All of it",
 			]),
 		);
 	});

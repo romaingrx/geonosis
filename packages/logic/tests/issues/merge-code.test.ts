@@ -44,6 +44,9 @@ const ANSWERED: Decision["state"] = {
 	},
 };
 
+const merge = (id: string, code: PartDifference[], state?: Decision["state"]) =>
+	ask(id, { kind: "merge", issue: 7, code }, state);
+
 describe("codeOf", () => {
 	it("is the code of a merge, and nothing for other questions", () => {
 		expect(codeOf(MERGE)).toEqual([SHOP]);
@@ -53,11 +56,6 @@ describe("codeOf", () => {
 
 describe("staleCode", () => {
 	const CODE = [SHOP, DOCS];
-	const merge = (
-		id: string,
-		code: PartDifference[],
-		state?: Decision["state"],
-	) => ask(id, { kind: "merge", issue: 7, code }, state);
 
 	it("is null while the question waits", () => {
 		const decisions = [merge("1", CODE), merge("2", [SHOP])];
