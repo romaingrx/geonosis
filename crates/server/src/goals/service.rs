@@ -50,7 +50,7 @@ impl Goals {
             .await
             .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
         let owner = change.person();
-        let document = documents::create::<_, GoalError>(&mut change, product, words).await?;
+        let document = documents::create::<_, GoalError>(&mut change, words).await?;
         let goal = store::insert(change.connection(), document, product, owner).await?;
         change.record(goal.created()?).save().await?;
         Ok(goal)

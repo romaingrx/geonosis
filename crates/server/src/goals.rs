@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use crate::{
     documents::VersionNumber,
-    history::{Entry, Message, Subject},
+    history::{Entry, FromTo, Message, Subject},
     keys::Key as _,
     numbers::GoalNumber,
     people::Login,
@@ -76,6 +76,9 @@ const fn document(goal: GoalId) -> DocumentId {
 pub enum GoalFact {
     #[serde(rename = "goal.created")]
     Created { id: Uuid },
+    /// Older than the documents, which write `document.saved`.
+    #[serde(rename = "goal.edited")]
+    Edited { edit: FromTo<i32> },
 }
 
 impl Subject for GoalNumber {
@@ -90,7 +93,7 @@ impl Subject for GoalNumber {
 
     fn told(fact: &GoalFact) -> Option<Message> {
         match fact {
-            GoalFact::Created { .. } => None,
+            GoalFact::Created { .. } | GoalFact::Edited { .. } => None,
         }
     }
 }

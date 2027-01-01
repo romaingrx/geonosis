@@ -83,8 +83,8 @@ The types in `crates/api` are the only source of the contract. A list returns
 `Page<T>` and reads its `PageQuery` through `Slice`. An endpoint names
 `UsualErrors` and adds only its own errors.
 
-Write a trait only when two versions exist. `Source`, `Rule` and `Harness` are the
-exceptions, because they are the places where others add their own. So are `Pods` and
+Write a trait only when two versions exist. `Source`, `Rule`, `Harness` and `Content`
+are the exceptions, because they are the places where others add their own. So are `Pods` and
 `CodeHost`, because core is tested with a fake outside.
 
 ## Errors

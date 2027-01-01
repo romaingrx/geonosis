@@ -34,6 +34,7 @@ pub trait Content: Send + Sync {
     /// What a caller needs to be allowed to save it.
     const WRITE: Action;
 
+    /// A JSON object. No version is ever rewritten, so its shape can only grow.
     type Saved: DeserializeOwned + PartialEq + Send + Serialize + Sync + Unpin + 'static;
     type Refused: Error;
 

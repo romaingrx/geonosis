@@ -27,10 +27,13 @@ create table document_version (
         foreign key (document_id, previous) references document_version (document_id, number)
 );
 
+lock table goal, goal_edit in access exclusive mode;
+
 insert into document (id, kind, product, version)
 select id, 'goal', product, edit from goal;
 
--- The history knows who saved each one, and when. An app saves for a person.
+-- The history knows who saved each one, and when. An app saves for a person. An edit that
+-- is not in the history leaves a gap, and a key below refuses it.
 insert into document_version (document_id, number, content, saved_by, saved_at)
 select
     goal_id,
@@ -39,14 +42,11 @@ select
         'outcome', outcome, 'why', why, 'horizon', horizon, 'interface', interface,
         'criteria', criteria
     ),
-    coalesce(
-        case event.actor_kind when 'person' then event.actor_id else event.person_id end,
-        owner_id
-    ),
-    coalesce(event.time, now())
+    case event.actor_kind when 'person' then event.actor_id else event.person_id end,
+    event.time
 from goal_edit
 join goal on goal.id = goal_id
-left join event on source = 'geonosis' and subject = 'goal/' || goal.number and event.product = goal.product
+join event on source = 'geonosis' and subject = 'goal/' || goal.number and event.product = goal.product
     and case goal_edit.edit
         when 1 then type = 'goal.created'
         else type = 'goal.edited' and data #>> '{edit,to}' = goal_edit.edit::text

@@ -1,7 +1,6 @@
 use kernel::{
     authorization::{Denied, Resource},
     ids::DocumentId,
-    products::ProductName,
 };
 use thiserror::Error;
 
@@ -48,18 +47,19 @@ impl From<Context> for Documents {
 /// Saves the first version, in the change that makes what the document is for.
 pub(crate) async fn create<C, E>(
     change: &mut Change<Authorized>,
-    product: &ProductName,
     content: &C,
 ) -> Result<DocumentId, E>
 where
     C: Content,
-    E: From<C::Refused> + From<sqlx::Error>,
+    E: From<C::Refused> + From<Denied> + From<sqlx::Error>,
 {
+    change.require(C::WRITE)?;
     content.follows(None, VersionNumber::FIRST, |action| {
         change.require(action).is_ok()
     })?;
     let person = change.person();
-    Ok(store::insert(change.connection(), product, content, person).await?)
+    let product = change.product().clone();
+    Ok(store::insert(change.connection(), &product, content, person).await?)
 }
 
 impl Documents {
