@@ -15,8 +15,8 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
-msgstr "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
+msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
+msgstr "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "(opens a new tab)"
@@ -1368,6 +1368,14 @@ msgstr "Say no to this goal?"
 msgid "Say why"
 msgstr "Say why"
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes"
+msgstr "Say yes"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes to the new version?"
+msgstr "Say yes to the new version?"
+
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Search"
@@ -1605,6 +1613,10 @@ msgstr "This is the plan. No code is proven yet."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This question changed while this page was open."
+msgstr "This question changed while this page was open."
+
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Time"
@@ -1753,6 +1765,10 @@ msgstr "Wrong check"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Yes"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "You wrote:"
+msgstr "You wrote:"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."

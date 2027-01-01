@@ -231,7 +231,7 @@ describe("an answer on the page of an issue", () => {
 		await userEvent.click(option("No"));
 		expect(await screen.findByText("Yes: Bob likes it")).toBeVisible();
 		expect(screen.getByRole("status")).toHaveTextContent(
-			/was answered or changed while you wrote.*Not like this$/,
+			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
 		);
 	});
 
@@ -271,6 +271,31 @@ describe("an answer on the page of an issue", () => {
 		expect(second.getByRole("textbox")).toHaveAttribute("readonly");
 		await userEvent.click(option(`${MERGE.question} Draft`));
 		expect(first.getByText(/It may still have saved this/)).toBeVisible();
+	});
+
+	it("says when a yes without a reason came too late", async () => {
+		record(() => {
+			show({ decisions: [{ ...MERGE, id: GOAL.id }] });
+			return errorResponse("outdated");
+		});
+		await openQuestion(MERGE);
+		await userEvent.click(option("Yes"));
+		await waitFor(() =>
+			expect(screen.getByRole("status")).toHaveTextContent(
+				/was answered or changed meanwhile/,
+			),
+		);
+		expect(screen.queryByText(/You wrote/)).toBeNull();
+	});
+
+	it("drops the error of a no when it becomes a yes", async () => {
+		record(() => HttpResponse.error());
+		await openQuestion(MERGE);
+		await userEvent.click(option("No"));
+		await screen.findByText("This field is required.");
+		await userEvent.click(option("Yes"));
+		await screen.findByText(/It may still have saved this/);
+		expect(screen.queryByText("This field is required.")).toBeNull();
 	});
 
 	it("warns before a no to a goal stops the issue", async () => {
@@ -462,6 +487,17 @@ describe("a question on the page of an issue", () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await screen.findByText("It works")).toBeVisible();
 		expect(screen.queryByRole("textbox")).toBeNull();
+
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await user.click(option("Yes"));
+		const dialog = within(await screen.findByRole("alertdialog"));
+		expect(sent).toEqual([]);
+		await user.click(dialog.getByRole("button", { name: "Say yes" }));
+		await waitFor(() =>
+			expect(sent).toEqual([
+				expect.objectContaining({ version: "the second commit" }),
+			]),
+		);
 	});
 
 	it("that comes back still has what was typed", async () => {
@@ -474,7 +510,11 @@ describe("a question on the page of an issue", () => {
 		expect(await screen.findByText(/You wrote/)).toBeVisible();
 		show({ decisions: [MERGE] });
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+		const box = await screen.findByRole("textbox");
+		expect(box).toHaveValue("It works");
+		await user.clear(box);
+		await user.keyboard("New");
+		expect(reason()).toHaveValue("New");
 	});
 
 	it("keeps its draft away from another issue", async () => {

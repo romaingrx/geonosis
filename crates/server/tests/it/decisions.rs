@@ -161,6 +161,8 @@ async fn only_a_yes_to_an_approval_needs_no_reason(pool: PgPool) {
     let refused = (StatusCode::BAD_REQUEST, Some(ErrorCode::InvalidRequest));
     let no = answer(&pool, goal.id, &without_reason(&goal, "no")).await;
     assert_eq!(no, refused);
+    let left_out = json!({"version": goal.version, "option": "yes"});
+    assert_eq!(answer(&pool, goal.id, &left_out).await, refused);
     assert_eq!(open(&work).await, slice::from_ref(&goal));
 
     let yes = answer(&pool, goal.id, &without_reason(&goal, "yes")).await;
@@ -242,6 +244,26 @@ async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     assert_eq!(new.len(), 1);
     assert!(matches!(new[0].subject, DecisionSubject::Merge { .. }));
     assert_ne!(new[0].version, read.version);
+}
+
+#[sqlx::test]
+async fn a_yes_without_a_reason_is_in_the_history(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.run_until(|step| *step == Step::Advance(IssueState::Ship))
+        .await;
+    work.until_asked().await;
+    let merge = open(&work).await.remove(0);
+    let yes = json!({"version": merge.version, "option": "yes", "reason": null});
+    assert_eq!(
+        answer(&pool, merge.id, &yes).await,
+        (StatusCode::NO_CONTENT, None)
+    );
+    let history = format!("/api/issues/{}/history", work.issue);
+    let (_, page): (_, Value) = get(&pool, &history).await;
+    let change = &page["items"][0]["change"];
+    assert_eq!(change["kind"], "answered", "{page}");
+    assert_eq!(change["option"], "yes");
+    assert_eq!(change["reason"], Value::Null);
 }
 
 #[sqlx::test]

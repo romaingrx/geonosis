@@ -20,7 +20,10 @@ interface AnswerFormProps {
 	issue: number;
 	decision: Decision;
 	draft: string | null;
-	onDraft: (reason: string | null) => void;
+	/** Whether a person may still have the question before this one in mind. */
+	isReplacement: boolean;
+	onKeep: (reason: string | null) => void;
+	onDrop: () => void;
 }
 
 export function AnswerForm({
@@ -28,7 +31,9 @@ export function AnswerForm({
 	issue,
 	decision: { id, subject, version, question, options },
 	draft,
-	onDraft,
+	isReplacement,
+	onKeep,
+	onDrop,
 }: AnswerFormProps) {
 	const { t } = useLingui();
 	const confirm = useConfirm();
@@ -36,25 +41,34 @@ export function AnswerForm({
 	const isAlwaysAsked = options.every((option) =>
 		needsReason(subject.kind, option),
 	);
-	const [isOpened, setIsOpened] = useState(false);
-	const isReasonShown = isAlwaysAsked || isOpened || draft !== null;
+	const [isOpened, setIsOpened] = useState(draft !== null);
+	const isReasonShown = isAlwaysAsked || isOpened;
 	const form = useZodForm(answerReasonSchema, { reason: draft });
 	const { mutate, error, isPending, isSuccess } = useMutation({
 		...answerDecisionMutation(client, useQueryClient(), issue),
-		onError: (_, { answer: { reason } }) => onDraft(reason),
+		onError: (_, { answer: { reason } }) => onKeep(reason),
 	});
 	const isSent = isPending || isSuccess;
-	const send = async (option: string, reason: string | null) => {
-		const isSure =
-			subject.kind !== "goal" ||
-			option !== "no" ||
-			(await confirm({
+	const isSure = async (option: string) => {
+		if (subject.kind === "goal" && option === "no") {
+			return confirm({
 				title: t`Say no to this goal?`,
 				description: t`This issue then stops. A new goal needs a new issue.`,
 				confirmLabel: t`Say no`,
-			}));
-		if (isSure) {
-			onDraft(null);
+			});
+		}
+		if (isReplacement && !needsReason(subject.kind, option)) {
+			return confirm({
+				title: t`Say yes to the new version?`,
+				description: t`This question changed while this page was open.`,
+				confirmLabel: t`Say yes`,
+			});
+		}
+		return true;
+	};
+	const send = async (option: string, reason: string | null) => {
+		if (await isSure(option)) {
+			onDrop();
 			mutate({ decision: id, answer: { version, option, reason } });
 		}
 	};
@@ -63,6 +77,7 @@ export function AnswerForm({
 			form.getValues("reason") === null &&
 			!needsReason(subject.kind, option)
 		) {
+			form.clearErrors("reason");
 			return send(option, null);
 		}
 		setIsOpened(true);
@@ -74,7 +89,11 @@ export function AnswerForm({
 				noValidate
 				aria-label={inlineMarkdownText(question)}
 				className="flex flex-col gap-3 px-3 pt-1 pb-3 sm:pl-7.5"
-				onChange={() => onDraft(form.getValues("reason"))}
+				onChange={() => {
+					const reason = form.getValues("reason");
+					if (reason === null) onDrop();
+					else onKeep(reason);
+				}}
 			>
 				{isReasonShown ? (
 					<TextareaField<{ reason: string | null }>
@@ -84,7 +103,7 @@ export function AnswerForm({
 						placeholder={t`Say why`}
 						readOnly={isSent}
 						// oxlint-disable-next-line jsx-a11y/no-autofocus -- a person just asked for this field.
-						autoFocus={isOpened}
+						autoFocus={isOpened && draft === null}
 						className="border-transparent bg-well"
 					/>
 				) : null}

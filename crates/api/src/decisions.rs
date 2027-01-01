@@ -133,6 +133,7 @@ pub struct NewAnswer {
     pub option: String,
     /// Only a yes to an approval needs none.
     #[schema(required, min_length = 1)]
+    #[serde(deserialize_with = "Option::deserialize")]
     pub reason: Option<String>,
 }
 
