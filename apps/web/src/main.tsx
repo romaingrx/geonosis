@@ -4,6 +4,7 @@ import { activateLocale } from "@geonosis/i18n/activate";
 import { resolveInitialLocale } from "@geonosis/i18n/detect";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import { usePreferences } from "./features/preferences/store";
 import { createQueryClient } from "./query-client";
 import { createAppRouter } from "./router";
 
@@ -17,5 +18,5 @@ const router = createAppRouter({
 });
 
 // The first render already needs the messages.
-await activateLocale(resolveInitialLocale(null));
+await activateLocale(resolveInitialLocale(usePreferences.getState().locale));
 createRoot(root).render(<App router={router} />);

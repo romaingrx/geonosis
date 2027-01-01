@@ -40,6 +40,9 @@ export function answerDecisionMutation(
 			),
 		onSettled: () => {
 			void queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) });
+			void queryClient.invalidateQueries({
+				queryKey: issueKeys.openDecisions(),
+			});
 		},
 	});
 }

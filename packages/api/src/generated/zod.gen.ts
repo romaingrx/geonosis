@@ -762,6 +762,25 @@ export const zIssueEvent = z.object({
 });
 
 /**
+ * A question that waits for an answer, and the issue whose page asks it.
+ */
+export const zOpenDecision = z.object({
+    asked_at: zTimestamp,
+    goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    id: z.uuid(),
+    issue: zIssue,
+    question: z.string(),
+    topic: zTopic
+});
+
+/**
+ * The questions that wait for one person, from old to new.
+ */
+export const zOpenDecisions = z.object({
+    items: z.array(zOpenDecision)
+});
+
+/**
  * One part of a list.
  */
 export const zPageIssueEvent = z.object({
@@ -871,6 +890,8 @@ export const zHandIn = z.object({
     result: zRunResult,
     summary: z.string()
 });
+
+export const zListOpenDecisionsResponse = zOpenDecisions;
 
 export const zAnswerDecisionBody = zNewAnswer;
 

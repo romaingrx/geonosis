@@ -147,7 +147,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "model_answered": "some-model",
             "cost_micro_usd": 12,
             "summary": {"kind": "shown", "text": "Done"},
-            "conversation": {"state": "missing", "bytes": 0},
+            "conversation": {"state": "missing"},
             "created_at": run["created_at"],
         })
     );

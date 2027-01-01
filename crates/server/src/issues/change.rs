@@ -2,7 +2,10 @@
 
 use std::slice;
 
-use api::changes::{ChangeDetails, ChangeProof, Cover, Covered};
+use api::{
+    changes::{ChangeDetails, ChangeProof, Cover, Covered},
+    decisions::OpenDecision,
+};
 use kernel::{
     gates::wanted,
     ids::PersonId,
@@ -19,6 +22,7 @@ use super::{
     store,
 };
 use crate::{
+    context::Reader,
     conversations::Conversations,
     decisions::{self, Needed},
     goals::{self, Goal},
@@ -27,7 +31,7 @@ use crate::{
 };
 
 /// What is saved about the change of an issue.
-struct Loaded {
+pub(super) struct Loaded {
     issue: Issue,
     plan: store::Planned,
     goal: Option<Goal>,
@@ -76,7 +80,7 @@ impl Issues {
 }
 
 impl Loaded {
-    async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
+    pub(super) async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
         let plan = store::planned(&mut *db, issue.id).await?;
         let goal = match plan.goal {
             Some(goal) => goals::read(&mut *db, goal.into()).await?,
@@ -89,6 +93,18 @@ impl Loaded {
             plan,
             goal,
         })
+    }
+
+    /// What it still asks the reader, from old to new.
+    pub(super) async fn open_decisions(
+        self,
+        db: &mut PgConnection,
+        reader: Reader,
+    ) -> sqlx::Result<Vec<OpenDecision>> {
+        let needed = self.needed()?;
+        let goal = self.goal.as_ref().map(|goal| goal.id);
+        let id = self.issue.id;
+        decisions::open(db, reader, id, goal, &needed, &self.issue.into()).await
     }
 
     fn proof(&self) -> Option<Proof<'_>> {

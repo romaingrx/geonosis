@@ -9,6 +9,8 @@ import { cn } from "../../lib/utils";
 
 export interface EntityListRowsProps {
 	children: ReactNode;
+	/** The name of a list without a heading. */
+	"aria-label"?: string;
 	/** The id of the heading that names the list. */
 	"aria-labelledby"?: string;
 	className?: string;
@@ -26,6 +28,7 @@ export interface EntityListRowsProps {
  *  {@link EntityListCard}, or of one group of a `DataList`. */
 export function EntityListRows({
 	children,
+	"aria-label": label,
 	"aria-labelledby": labelledBy,
 	className,
 	bleed = false,
@@ -35,6 +38,7 @@ export function EntityListRows({
 	const list = (
 		<ul
 			ref={listRef}
+			aria-label={label}
 			aria-labelledby={labelledBy}
 			className={cn(
 				"flex flex-col",
