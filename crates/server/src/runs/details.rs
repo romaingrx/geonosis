@@ -85,7 +85,10 @@ impl About<'_> {
             cost_micro_usd: words.cost_micro_usd,
             summary: words.summary.map(|text| {
                 if is_shown {
-                    wire::RunSummary::Shown { text }
+                    wire::RunSummary::Shown {
+                        text,
+                        can_be_quoted: run.can_be_quoted(),
+                    }
                 } else {
                     wire::RunSummary::Hidden
                 }

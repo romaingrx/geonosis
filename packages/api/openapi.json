@@ -1772,6 +1772,30 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Some words of what a run said.",
+            "required": [
+              "run",
+              "quote",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run_passage"
+                ]
+              },
+              "quote": {
+                "$ref": "#/components/schemas/TextQuote"
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
           }
         ],
         "description": "Exactly what the person read. When it changes, the comment still names the earlier one."
@@ -4209,9 +4233,14 @@
             "type": "object",
             "required": [
               "text",
+              "can_be_quoted",
               "kind"
             ],
             "properties": {
+              "can_be_quoted": {
+                "type": "boolean",
+                "description": "Whether a person can comment on some words of it."
+              },
               "kind": {
                 "type": "string",
                 "enum": [
@@ -4381,6 +4410,31 @@
           }
         ],
         "description": "What speaks against a build."
+      },
+      "TextQuote": {
+        "type": "object",
+        "description": "The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds\nthem again when they come more than once.",
+        "required": [
+          "exact",
+          "prefix",
+          "suffix"
+        ],
+        "properties": {
+          "exact": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
       },
       "Timestamp": {
         "type": "string",

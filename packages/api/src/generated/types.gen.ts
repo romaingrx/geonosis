@@ -186,6 +186,10 @@ export type CommentPart = {
 } | {
     difference: MapDifference;
     kind: 'map_change';
+} | {
+    kind: 'run_passage';
+    quote: TextQuote;
+    run: string;
 };
 
 /**
@@ -1001,6 +1005,10 @@ export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
  * What a run did and why it failed.
  */
 export type RunSummary = {
+    /**
+     * Whether a person can comment on some words of it.
+     */
+    can_be_quoted: boolean;
     kind: 'shown';
     text: string;
 } | {
@@ -1030,6 +1038,16 @@ export type Setback = {
 } | {
     kind: 'refused';
     version: string;
+};
+
+/**
+ * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+ * them again when they come more than once.
+ */
+export type TextQuote = {
+    exact: string;
+    prefix: string;
+    suffix: string;
 };
 
 /**

@@ -79,7 +79,11 @@ const RUN: Run = {
 	conversation: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
-	summary: { kind: "shown", text: "Added the part delivery." },
+	summary: {
+		kind: "shown",
+		can_be_quoted: true,
+		text: "Added the part delivery.",
+	},
 	created_at: AT,
 };
 
@@ -262,6 +266,7 @@ describe("the change on the page of an issue", () => {
 					model_answered: "claude-opus-5-6",
 					summary: {
 						kind: "shown",
+						can_be_quoted: true,
 						text: "- **Command:** add `check`\n\n![x](https://a.test/x.png) <img src=x>",
 					},
 				},
@@ -283,7 +288,13 @@ describe("the change on the page of an issue", () => {
 		const user = userEvent.setup();
 		const text = "It does not build.\n\n--> src/__init__.rs\n    ^^^^";
 		await openChange({
-			runs: [{ ...RUN, job: "check", summary: { kind: "shown", text } }],
+			runs: [
+				{
+					...RUN,
+					job: "check",
+					summary: { kind: "shown", can_be_quoted: true, text },
+				},
+			],
 		});
 		await user.click(
 			await screen.findByRole("button", { name: /ended Check/ }),

@@ -28,13 +28,17 @@ export function OtherComments({
 	const { t } = useLingui();
 	const shownKeys = new Set(shown.map((part) => partKey(part)));
 	const currentKeys = new Set(current.map((part) => partKey(part)));
-	const others = comments.open.filter(
+	const unshown = comments.open.filter(
 		({ about }) => !shownKeys.has(partKey(about)),
 	);
+	// The text of a run can be folded, or on a later page of the activity.
+	const onRuns = unshown.filter(({ about }) => about.kind === "run_passage");
+	const others = unshown.filter(({ about }) => about.kind !== "run_passage");
 	const isCurrent = ({ about }: Pick<Comment, "about">) =>
 		currentKeys.has(partKey(about));
 	const unsent = comments.drafts.filter(
-		({ about }) => !shownKeys.has(partKey(about)),
+		({ about }) =>
+			about.kind !== "run_passage" && !shownKeys.has(partKey(about)),
 	);
 	return (
 		<>
@@ -43,6 +47,11 @@ export function OtherComments({
 				comments={comments}
 				shown={others.filter((one) => isCurrent(one))}
 				unsent={unsent.filter((one) => one.text !== null && isCurrent(one))}
+			/>
+			<PartSection
+				title={t`Comments on what runs said`}
+				comments={comments}
+				shown={onRuns}
 			/>
 			<PartSection
 				title={t`Comments on an earlier version`}

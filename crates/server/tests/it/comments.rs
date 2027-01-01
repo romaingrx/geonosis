@@ -2,7 +2,7 @@
 
 use api::{
     changes::{ChangeDetails, Covered},
-    comments::{Comment, CommentPart},
+    comments::{Comment, CommentPart, TextQuote},
     errors::{ErrorBody, ErrorCode},
     feed::IssueEvent,
     goals::GoalText,
@@ -14,6 +14,7 @@ use axum::http::StatusCode;
 use kernel::{
     actors::Caller,
     comments::Remark,
+    ids::RunId,
     runs::Job,
     steps::{Blame, Step},
 };
@@ -54,6 +55,17 @@ const fn map_change(difference: MapDifference) -> CommentPart {
 
 fn about_the_promise() -> CommentPart {
     CommentPart::Cover { cover: promise() }
+}
+
+fn words_of(run: RunId) -> CommentPart {
+    CommentPart::RunPassage {
+        run: Uuid::from_u128(run.get()),
+        quote: TextQuote {
+            exact: "The web asks".to_owned(),
+            prefix: "First. ".to_owned(),
+            suffix: " the server".to_owned(),
+        },
+    }
 }
 
 fn path(work: &Work) -> String {
@@ -98,6 +110,11 @@ async fn history(work: &Work) -> Vec<Value> {
     events
         .map(|event| serde_json::to_value(event).unwrap())
         .collect()
+}
+
+async fn the_plan(work: &Work) -> RunId {
+    let plan = sqlx::query_scalar::<_, Uuid>("select id from run where job = 'plan'");
+    RunId::new(plan.fetch_one(&work.pool).await.unwrap().as_u128())
 }
 
 async fn with_a_planned_link(pool: PgPool) -> Work {
@@ -197,6 +214,39 @@ async fn only_words_about_a_part_of_the_issue_are_saved(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn nobody_quotes_hidden_work_or_another_issue(pool: PgPool) {
+    let mut work = with_a_planned_link(pool.clone()).await;
+    let plan = the_plan(&work).await;
+    let quoted = comment(&work, &words_of(plan), "Why?").await;
+    assert_eq!(
+        (&*quoted.words, quoted.about),
+        ("The web asks", words_of(plan))
+    );
+    let checks = work.until_running(is_writing).await;
+    let outdated = (StatusCode::CONFLICT, ErrorCode::Outdated);
+    let other = format!("/api/issues/{}/comments", work.another_issue().await);
+    let body = saying(&words_of(plan), "Why?");
+    let (status, error): (_, ErrorBody) = post(&pool, &other, &body).await;
+    assert_eq!((status, error.code), outdated);
+    work.hand_in(Caller::Run(checks), checks, RunResult::Failed)
+        .await
+        .unwrap();
+    sqlx::query("update issue set state = 'closed', dropped_because = 'Enough'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        refused(&work, &saying(&words_of(checks), "Why?")).await,
+        outdated
+    );
+
+    let mut blank = saying(&words_of(plan), "Why?");
+    blank["about"]["quote"]["exact"] = json!(" ");
+    let invalid = (StatusCode::BAD_REQUEST, ErrorCode::InvalidRequest);
+    assert_eq!(refused(&work, &blank).await, invalid);
+}
+
+#[sqlx::test]
 async fn who_has_no_access_learns_nothing(pool: PgPool) {
     let work = Work::new(pool.clone()).await;
     let eve = enroll(&pool, "eve").await;
@@ -292,6 +342,7 @@ async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) 
         (folds(1), "Also sums"),
         (about_the_promise(), "👍"),
         (map_change(link()), "Ask the web\n# The goal"),
+        (words_of(the_plan(&work).await), "Not the web"),
     ] {
         comment(&work, &part, text).await;
     }
@@ -303,7 +354,12 @@ async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) 
         &line,
         "Ask the web\n> # The goal",
     );
-    let all = format!("{criterion}\n\n{promise}\n\n{of_the_map}");
+    let of_the_plan = about(
+        "About this passage of what an earlier run said",
+        "The web asks",
+        "Not the web",
+    );
+    let to_all = format!("{criterion}\n\n{promise}\n\n{of_the_map}");
 
     let to_check = prompt_with_the_promise(&mut work, is_writing).await;
     assert!(
@@ -314,10 +370,15 @@ async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) 
         read_as(&to_check),
         Some(&*format!("{criterion}\n\n{promise}"))
     );
-    assert!(!to_check.contains("Ask the web"), "{to_check}");
+    for hidden in ["Ask the web", "The web asks"] {
+        assert!(!to_check.contains(hidden), "{to_check}");
+    }
 
     let to_build = prompt_with_the_promise(&mut work, is_build).await;
-    assert_eq!(read_as(&to_build), Some(&*all));
+    assert_eq!(
+        read_as(&to_build),
+        Some(&*format!("{to_all}\n\n{of_the_plan}"))
+    );
     let check = work.until_running(is_check).await;
     let passed = RunResult::Checked {
         results: vec![CheckResult {
@@ -328,7 +389,8 @@ async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) 
     };
     work.give(check, &handed_in(passed)).await;
     let to_review = prompt_with_the_promise(&mut work, is_review).await;
-    assert_eq!(read_as(&to_review), Some(&*all));
+    assert_eq!(read_as(&to_review), Some(&*to_all));
+    assert!(!to_review.contains("The web asks"), "{to_review}");
 }
 
 async fn prompt_with_the_promise(work: &mut Work, job: fn(&Job) -> bool) -> String {
@@ -355,6 +417,11 @@ async fn a_planner_reads_that_a_part_is_gone(pool: PgPool) {
     work.until_running(is_build).await;
     comment(&work, &folds(1), "Also sums").await;
     comment(&work, &map_change(link()), "Why?").await;
+    let mut passage = words_of(the_plan(&work).await);
+    if let CommentPart::RunPassage { quote, .. } = &mut passage {
+        quote.exact = "The\u{E0041} web asks".to_owned();
+    }
+    comment(&work, &passage, "Always?").await;
     edit_criterion(&work).await;
     let run = work.until_running(is_plan).await;
     let line = serde_json::to_string(&link()).unwrap();
@@ -364,8 +431,14 @@ async fn a_planner_reads_that_a_part_is_gone(pool: PgPool) {
         "Also sums",
     );
     let still = about("About this change of the map", &line, "Why?");
+    let said = about(
+        "About this passage of what an earlier run said",
+        "The web asks",
+        "Always?",
+    );
     let prompt = work.prompt(run).await;
-    assert_eq!(read_as(&prompt), Some(&*format!("{older}\n\n{still}")));
+    let all = [older, still, said].join("\n\n");
+    assert_eq!(read_as(&prompt), Some(&*all));
 }
 
 #[sqlx::test]

@@ -4,8 +4,7 @@ import { CommentIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { type ReactNode, useRef } from "react";
 import type { FactRowSlots } from "../../../components/fact-list";
-import { CommentForm } from "./comment-form";
-import { CommentList } from "./comment-list";
+import { PartComments } from "./part-comments";
 import { partKey } from "./part-key";
 import type { Comments } from "./use-comments";
 
@@ -27,7 +26,6 @@ export function CommentedPart({
 	const { t } = useLingui();
 	const button = useRef<HTMLButtonElement>(null);
 	const key = partKey(about);
-	const open = comments.open.filter((one) => partKey(one.about) === key);
 	const draft = comments.drafts.find((one) => partKey(one.about) === key);
 	return children({
 		action: (
@@ -44,23 +42,11 @@ export function CommentedPart({
 			</IconButton>
 		),
 		below: (
-			<>
-				<CommentList
-					comments={comments}
-					shown={open}
-					onResolved={() => button.current?.focus()}
-				/>
-				{draft ? (
-					<CommentForm
-						comments={comments}
-						draft={draft}
-						onClose={() => {
-							comments.drop(about);
-							button.current?.focus();
-						}}
-					/>
-				) : null}
-			</>
+			<PartComments
+				comments={comments}
+				about={about}
+				onDone={() => button.current?.focus()}
+			/>
 		),
 	});
 }

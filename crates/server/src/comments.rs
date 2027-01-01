@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 
 pub use self::service::{CommentError, Comments};
 pub(crate) use self::{
-    parts::Parts,
+    parts::{NamedPart, Parts},
     routes::{Contract, routes},
     store::{of_issue, open},
 };
@@ -69,6 +69,7 @@ impl Comment {
         match self.about {
             CommentPart::Cover { .. } => Part::Cover,
             CommentPart::MapChange { .. } => Part::MapChange,
+            CommentPart::RunPassage { .. } => Part::RunPassage,
         }
     }
 }
