@@ -282,9 +282,21 @@ msgstr "une autre version de cet objectif"
 msgid "Ascending"
 msgstr "Croissant"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "Auto"
+msgstr "Auto"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Auto follows your browser."
+msgstr "Auto suit la langue de votre navigateur."
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Back"
 msgstr "Retour"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Back to the app"
+msgstr "Retour à l’application"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Back to the list"
@@ -810,6 +822,11 @@ msgstr "Coût connu"
 msgid "Land"
 msgstr "Intégrer"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Language"
+msgstr "Langue"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 msgid "Later"
 msgstr "Plus tard"
@@ -1149,6 +1166,10 @@ msgstr "La page {page} est vide ({total} {label})"
 msgid "Page not found"
 msgstr "Page introuvable"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Pages"
+msgstr "Pages"
+
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Partie"
@@ -1177,6 +1198,10 @@ msgstr "Planifier"
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Planned, but not in the code"
 msgstr "Prévu, mais absent du code"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Preferences"
+msgstr "Préférences"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
@@ -1339,6 +1364,10 @@ msgstr "Enregistrer dans cette vue"
 msgid "Saved"
 msgstr "Enregistré"
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Saved in this browser only."
+msgstr "Enregistrées dans ce navigateur seulement."
+
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"
 msgstr "Vues enregistrées"
@@ -1428,6 +1457,11 @@ msgstr "Sélectionner la ligne"
 #: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
 msgid "Selection"
 msgstr "Sélection"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+#: ../../apps/web/src/routes/settings/index.tsx
+msgid "Settings"
+msgstr "Paramètres"
 
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
@@ -1560,6 +1594,10 @@ msgstr "l’objectif"
 msgid "the hidden checks failed"
 msgstr "les vérifications cachées ont échoué"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "The language did not load. Check your connection, then try again."
+msgstr "La langue ne s’est pas chargée. Vérifiez votre connexion, puis réessayez."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "la fusion"
@@ -1584,6 +1622,7 @@ msgstr "La recherche de fiches a échoué. Tapez à nouveau pour réessayer."
 msgid "The server did not answer."
 msgstr "Le serveur n’a pas répondu."
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Thème"
