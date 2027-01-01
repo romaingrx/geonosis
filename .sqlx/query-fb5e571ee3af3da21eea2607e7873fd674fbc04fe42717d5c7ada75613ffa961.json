@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct issue.id as \"id: KeyColumn\"\n        from decision\n        left join run on run.id = run_id\n        join issue on issue.id in (decision.issue_id, run.issue_id)\n            or (subject = 'goal' and issue.goal_id = decision.goal_id)\n        where asked_id = $1 and answer is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fb5e571ee3af3da21eea2607e7873fd674fbc04fe42717d5c7ada75613ffa961"
+}

@@ -2,12 +2,39 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
     responseFallback?: 'error' | 'passthrough';
 };
+
+export type HandleListOpenDecisionsResponse = {
+    body: ListOpenDecisionsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/decisions` operation.
+ */
+export function handleListOpenDecisions(response?: HandleListOpenDecisionsResponse | HttpResponseResolver<never, never, ListOpenDecisionsResponses[200] | ListOpenDecisionsErrors[400] | ListOpenDecisionsErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/decisions`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
 
 export type HandleAnswerDecisionResponse = {
     body: AnswerDecisionResponses[204];
@@ -393,6 +420,10 @@ export function handleHandIn(response?: HandleHandInResponse | ToResponseUnion<H
 
 export type MswHandlerFactories = {
     /**
+     * Handler for the `GET /api/decisions` operation.
+     */
+    listOpenDecisions: typeof handleListOpenDecisions;
+    /**
      * Handler for the `POST /api/decisions/{id}/answer` operation.
      */
     answerDecision: typeof handleAnswerDecision;
@@ -461,6 +492,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return (response, options) => handler(response, { ...config, ...options });
     }
     const pick: CreateMswHandlersResult['pick'] = {
+        listOpenDecisions: wrap(handleListOpenDecisions),
         answerDecision: wrap(handleAnswerDecision),
         allowModelCall: wrap(handleAllowModelCall),
         createGoal: wrap(handleCreateGoal),
@@ -493,6 +525,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getGoal, overrides.getGoal),
             invoke(pick.getIssue, overrides.getIssue),
             invoke(pick.getMap, overrides.getMap),
+            invoke(pick.listOpenDecisions, overrides.listOpenDecisions),
             invoke(pick.createGoal, overrides.createGoal),
             invoke(pick.listIssues, overrides.listIssues),
             invoke(pick.createIssue, overrides.createIssue),

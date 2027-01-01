@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MapRouteImport } from './routes/map'
+import { Route as WaitingRouteImport } from './routes/waiting'
 import { Route as GoalsNumberRouteImport } from './routes/goals.$number'
 import { Route as GoalsNewRouteImport } from './routes/goals.new'
 import { Route as IssuesIndexRouteImport } from './routes/issues.index'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const MapRoute = MapRouteImport.update({
   id: '/map',
   path: '/map',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WaitingRoute = WaitingRouteImport.update({
+  id: '/waiting',
+  path: '/waiting',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GoalsNumberRoute = GoalsNumberRouteImport.update({
@@ -62,6 +68,7 @@ const SettingsPreferencesRoute = SettingsPreferencesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/map': typeof MapRoute
+  '/waiting': typeof WaitingRoute
   '/goals/$number': typeof GoalsNumberRoute
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/map': typeof MapRoute
+  '/waiting': typeof WaitingRoute
   '/goals/$number': typeof GoalsNumberRoute
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/map': typeof MapRoute
+  '/waiting': typeof WaitingRoute
   '/goals/$number': typeof GoalsNumberRoute
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/map'
+    | '/waiting'
     | '/goals/$number'
     | '/goals/new'
     | '/issues/$number'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/map'
+    | '/waiting'
     | '/goals/$number'
     | '/goals/new'
     | '/issues/$number'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/map'
+    | '/waiting'
     | '/goals/$number'
     | '/goals/new'
     | '/issues/$number'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   MapRoute: typeof MapRoute
+  WaitingRoute: typeof WaitingRoute
   GoalsNumberRoute: typeof GoalsNumberRoute
   GoalsNewRoute: typeof GoalsNewRoute
   IssuesNumberRoute: typeof IssuesNumberRoute
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/map'
       fullPath: '/map'
       preLoaderRoute: typeof MapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/waiting': {
+      id: '/waiting'
+      path: '/waiting'
+      fullPath: '/waiting'
+      preLoaderRoute: typeof WaitingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/goals/$number': {
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   MapRoute: MapRoute,
+  WaitingRoute: WaitingRoute,
   GoalsNumberRoute: GoalsNumberRoute,
   GoalsNewRoute: GoalsNewRoute,
   IssuesNumberRoute: IssuesNumberRoute,

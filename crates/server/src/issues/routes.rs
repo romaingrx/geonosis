@@ -1,5 +1,6 @@
 use api::{
     changes::ChangeDetails,
+    decisions::OpenDecisions,
     errors::{ErrorBody, ErrorCode},
     feed::IssueEvent,
     issues as wire,
@@ -27,6 +28,7 @@ use crate::{
 
 #[derive(OpenApi)]
 #[openapi(paths(
+    list_open_decisions,
     create_issue,
     list_issues,
     get_issue,
@@ -37,10 +39,24 @@ pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<People> {
     Router::new()
+        .route("/decisions", get(list_open_decisions))
         .route("/issues", get(list_issues).post(create_issue))
         .route("/issues/{number}", get(get_issue))
         .route("/issues/{number}/change", get(get_issue_change))
         .route("/issues/{number}/history", get(get_issue_history))
+}
+
+/// List the questions that wait for the caller, from old to new.
+#[utoipa::path(
+    get,
+    path = "/decisions",
+    tag = "decisions",
+    responses((status = OK, body = OpenDecisions), UsualErrors),
+)]
+async fn list_open_decisions(
+    Depends(issues): Depends<Issues>,
+) -> Result<Json<OpenDecisions>, Failure> {
+    Ok(Json(issues.open_decisions().await?))
 }
 
 /// Create an issue. It starts in the state `plan`, and the caller owns it.

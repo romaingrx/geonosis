@@ -80,7 +80,8 @@ function Probe({
 	store,
 }: {
 	data?: Row[];
-	groups?: (rows: ReadonlyArray<Row>) => DataListGroup<Row>[];
+	/** `null` for a list without groups. */
+	groups?: ((rows: ReadonlyArray<Row>) => DataListGroup<Row>[]) | null;
 	columnVisibility?: ColumnVisibilityState;
 	store?: HighlightStore;
 }) {
@@ -108,7 +109,7 @@ function Probe({
 			</button>
 			<DataList
 				table={table}
-				groups={groups}
+				{...(groups === null ? { label: "Everyone" } : { groups })}
 				highlight={cursor}
 				empty={<p>No rows</p>}
 				rowLink={(row, props) => (
@@ -131,6 +132,14 @@ describe("DataList", () => {
 	it("has no axe violations", async () => {
 		const { container } = render(<Probe />);
 		await expectNoAxeViolations(container);
+	});
+
+	it("keeps the order of the table without groups", () => {
+		render(<Probe groups={null} />);
+
+		const list = within(screen.getByRole("list", { name: "Everyone" }));
+		expect(list.getAllByRole("listitem")).toHaveLength(4);
+		expect(names()).toEqual(["Alice", "Bob", "Carol", "Dan"]);
 	});
 
 	it("shows each group with its name and its count, in the order of the groups", () => {

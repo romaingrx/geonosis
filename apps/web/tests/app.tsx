@@ -1,5 +1,6 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
+import { handleListOpenDecisions } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
@@ -38,5 +39,10 @@ function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
 
 /** Gives a test file the app and the server that answers it. */
 export function setupApp() {
-	return { server: setupMswServer({ operations }), openApp };
+	const server = setupMswServer({
+		operations,
+		// The sidebar of every page counts them.
+		handlers: [handleListOpenDecisions({ body: { items: [] } })],
+	});
+	return { server, openApp };
 }
