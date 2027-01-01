@@ -12,7 +12,15 @@ import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	onTestFinished,
+	vi,
+} from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
@@ -65,6 +73,18 @@ describe("the list of issues", () => {
 		server.use(handleListIssues({ body: { items: [], next: null } }));
 		openApp("/issues");
 		expect(await screen.findByText("No issues yet")).toBeVisible();
+	});
+
+	it("shows a new issue while it is open", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		onTestFinished(() => void vi.useRealTimers());
+		openApp("/issues");
+		await row(3);
+		server.use(
+			handleListIssues({ body: { items: [issue(4), ...ISSUES], next: null } }),
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await row(4)).toBeVisible();
 	});
 
 	it("loads again after a failure", async () => {

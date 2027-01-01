@@ -21,6 +21,19 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 	const isGoalAsked = decisions.some(
 		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
 	);
+	const isMapAsked = decisions.some(
+		({ subject, state }) =>
+			subject.kind === "map_change" && state.kind === "open",
+	);
+	const mapChange = (
+		<MapChange
+			client={client}
+			product={issue.product}
+			planned={change.planned_map}
+			proof={change.proof}
+			size={isMapAsked ? "group" : "section"}
+		/>
+	);
 	return (
 		<>
 			<OpenDecisions
@@ -28,6 +41,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				issue={issue.number}
 				decisions={decisions}
 				runs={change.runs}
+				mapChange={mapChange}
 			/>
 			<div className="flex flex-col gap-5 empty:hidden">
 				{goal ? (
@@ -45,12 +59,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				<AnsweredDecisions decisions={decisions} />
 			</div>
 			<CoverList covers={change.covers} />
-			<MapChange
-				client={client}
-				product={issue.product}
-				planned={change.planned_map}
-				proof={change.proof}
-			/>
+			{isMapAsked ? null : mapChange}
 			<RunList runs={change.runs} />
 		</>
 	);

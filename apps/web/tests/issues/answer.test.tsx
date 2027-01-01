@@ -253,6 +253,34 @@ describe("an answer on the page of an issue", () => {
 	});
 });
 
+describe("an open page", () => {
+	it("shows the new state and the new history of the issue", async () => {
+		startFakeClock();
+		show({});
+		openApp("/issues/7");
+		await screen.findByText("Build");
+		server.use(
+			handleGetIssue({ body: makeIssue({ goal: 3, state: "ship" }) }),
+			handleGetIssueHistory({
+				body: {
+					items: [
+						{
+							id: RUN.id,
+							at: RUN.created_at,
+							by: { kind: "app", name: "Geonosis", person: null },
+							change: { kind: "advanced", from: "prove", to: "ship" },
+						},
+					],
+					next: null,
+				},
+			}),
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await screen.findByText(/moved the issue/)).toBeVisible();
+		expect(screen.getAllByText("Ship")).toHaveLength(2);
+	});
+});
+
 describe("a question on the page of an issue", () => {
 	it("about a goal comes with all words of the goal", async () => {
 		const goal = makeGoal();
@@ -276,6 +304,30 @@ describe("a question on the page of an issue", () => {
 		expect(within(criteria).getAllByRole("listitem")).toHaveLength(3);
 		expect(criteria).toHaveTextContent("It is fast");
 		expect(screen.getByText("poggle build --fold")).toBeVisible();
+	});
+
+	it("about the map comes with what would change, which shows only once", async () => {
+		const question = {
+			...MERGE,
+			subject: { kind: "map_change", issue: 7 },
+			question: "Can this issue change the map?",
+		} as const;
+		const planned: ChangeDetails["planned_map"] = [
+			{ kind: "interface_changed", part: "poggle" },
+		];
+		const title = "What will move on the map";
+		show({ decisions: [question], planned_map: planned });
+		openApp("/issues/7");
+		const list = await screen.findByRole("list", { name: title });
+		expect(list).toHaveTextContent("poggleChanged interface");
+		expect(
+			screen
+				.getByRole("heading", { name: /Can this issue change the map/ })
+				.compareDocumentPosition(list),
+		).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(list.compareDocumentPosition(reason())).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
 	});
 
 	it("about a merge comes with what is proven, also beside one about a goal", async () => {
