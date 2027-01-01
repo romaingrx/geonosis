@@ -61,6 +61,21 @@ describe("the page of a goal", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("shows the Markdown of the goal", async () => {
+		const text = {
+			...GOAL.text,
+			outcome: "Add `fold`",
+			why: "It is **fast**",
+			interface: "- `poggle fold`",
+		};
+		server.use(handleGetGoal({ body: { ...GOAL, text } }));
+		openApp("/goals/3");
+		expect((await screen.findByText("fast")).tagName).toBe("STRONG");
+		expect(screen.getByText("poggle fold").closest("li")).not.toBeNull();
+		expect(screen.getByText("fold").tagName).toBe("CODE");
+		await waitFor(() => expect(document.title).toBe("Add fold · Geonosis"));
+	});
+
 	it("says that a goal has no interface", async () => {
 		const { text } = GOAL;
 		server.use(

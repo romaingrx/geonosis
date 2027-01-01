@@ -17,9 +17,6 @@ function inlineNode(token: Token): ReactNode {
 			return <code className={MARKDOWN_CODE_CLASS}>{token.text}</code>;
 		case "br":
 			return <br />;
-		// A title is often in a button or a link, which can hold no other link.
-		case "link":
-			return inlineNodes(nested);
 		default:
 			return plainTokenText([token]);
 	}

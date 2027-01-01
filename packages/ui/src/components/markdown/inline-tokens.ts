@@ -1,15 +1,16 @@
 import { Lexer, type Token } from "marked";
 import { createMarked, plainTokenText } from "./marked";
 
-const { defaults } = createMarked();
+// A title is often in a button or a link, which can hold no other link. So a
+// link stays literal, and its address is never hidden.
+const { defaults } = createMarked().use({
+	tokenizer: { link: () => undefined },
+});
 
 /** The inline Markdown of a title or another short text, where `#` or `-` at
- *  the start is text. A source that would show nothing stays literal. */
+ *  the start is text. */
 export function inlineTokens(source: string): Token[] {
-	const tokens = Lexer.lexInline(source, defaults);
-	return plainTokenText(tokens) === ""
-		? [{ type: "text", raw: source, text: source }]
-		: tokens;
+	return Lexer.lexInline(source, defaults);
 }
 
 /** The words that `<InlineMarkdown>` shows, for a name that holds no elements. */
