@@ -28,7 +28,7 @@ use octocrab::Octocrab;
 pub(crate) use self::api::CommitWords;
 pub use self::api::{GitHubError, Refusal};
 pub(crate) use self::git::GitService;
-pub(crate) use self::marks::Place;
+pub(crate) use self::marks::PartNumber;
 use self::{api::Repository, marks::Mark};
 use crate::reconciler::{CodeHost, OutsideError, Progress};
 

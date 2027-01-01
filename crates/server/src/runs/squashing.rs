@@ -3,11 +3,9 @@
 
 use std::{
     collections::BTreeMap,
-    mem,
     time::{Duration, Instant},
 };
 
-use api::runs::branch;
 use futures_util::{FutureExt as _, StreamExt as _, TryStreamExt as _, future, stream};
 use kernel::{
     commits::CommitHash,
@@ -15,11 +13,8 @@ use kernel::{
     repos::{Change, Difference, Part},
 };
 
-use super::hand_in::HandInError;
-use crate::{
-    github::{CommitWords, GitHub, Place},
-    keys::Key as _,
-};
+use super::hand_in::{HandInError, require_newest, require_on_top};
+use crate::github::{CommitWords, GitHub, PartNumber};
 
 /// After this long no new part begins. The caller asks again, so any number of parts can land.
 const TURN: Duration = Duration::from_secs(3);
@@ -45,9 +40,7 @@ pub(super) async fn squash(
     let parts = built.differences();
     let newest: BTreeMap<_, _> = parts.iter().map(|part| (&part.repo, &part.head)).collect();
     for (repo, head) in &newest {
-        if github.tip(repo, &branch(run.uuid())).await?.as_ref() != Some(head) {
-            return Err(HandInError::NotPushed((*repo).clone()));
-        }
+        require_newest(github, run, repo, head).await?;
     }
 
     let mut made = github.made(run, newest.into_keys()).await?;
@@ -69,13 +62,10 @@ pub(super) async fn squash(
             repeated.push((commit.clone(), part, said, parent));
             commit
         } else if is_first || started.elapsed() < TURN {
-            check_repeated(github, mem::take(&mut repeated)).await?;
             is_first = false;
-            if !github.contains(repo, &part.head, &part.base).await? {
-                return Err(HandInError::OtherHistory(repo.clone()));
-            }
-            let place = Place { number, total };
-            github.squash(run, place, part, said, &parent).await?
+            require_on_top(github, repo, &part.head, &part.base).await?;
+            let number = PartNumber { number, total };
+            github.squash(run, number, part, said, &parent).await?
         } else {
             return Ok(Squashed::Unfinished);
         };

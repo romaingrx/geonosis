@@ -8,7 +8,7 @@ use crate::keys::Key as _;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mark {
     /// At the commit that was made for this part.
-    Made(Place),
+    Made(PartNumber),
     /// The commits cannot be combined.
     Conflict,
     /// At the commit that may land from now on.
@@ -17,7 +17,7 @@ pub(super) enum Mark {
 
 /// The number of a part, from 1, and how many parts there are in all repos.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Place {
+pub(crate) struct PartNumber {
     pub(crate) number: usize,
     pub(crate) total: usize,
 }
@@ -25,7 +25,7 @@ pub(crate) struct Place {
 impl Mark {
     fn name(self) -> String {
         match self {
-            Self::Made(Place { number, total }) => format!("made/{number}-of-{total}"),
+            Self::Made(PartNumber { number, total }) => format!("made/{number}-of-{total}"),
             Self::Conflict => "conflict".to_owned(),
             Self::Landing => "landing".to_owned(),
         }
@@ -37,7 +37,7 @@ impl Mark {
             "landing" => Some(Self::Landing),
             made => {
                 let (number, total) = made.strip_prefix("made/")?.split_once("-of-")?;
-                Some(Self::Made(Place {
+                Some(Self::Made(PartNumber {
                     number: number.parse().ok()?,
                     total: total.parse().ok()?,
                 }))
@@ -69,9 +69,14 @@ impl Mark {
     }
 }
 
-/// The branch that a run needs on its way.
-pub(super) fn run_branch(run: RunId) -> String {
+/// The branch of the pull request of a landing.
+pub(super) fn landing_branch(run: RunId) -> String {
     run_folder(run)
+}
+
+/// For the merge of one part. Two servers can be at different parts of the same run.
+pub(super) fn merge_branch(run: RunId, number: usize) -> String {
+    format!("{}-{number}", run_folder(run))
 }
 
 fn run_folder(run: RunId) -> String {

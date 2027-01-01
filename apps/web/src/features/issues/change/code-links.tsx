@@ -10,7 +10,7 @@ export function CodeLinks({ subject }: { subject: DecisionSubject }) {
 	const [first, ...others] = subject.code;
 	if (first && others.length === 0) return <CodeLink part={first} />;
 	return (
-		<ol className="flex list-inside list-decimal flex-col gap-2 pointer-coarse:gap-6">
+		<ol className="flex list-decimal flex-col gap-2 pl-5 pointer-coarse:gap-6">
 			{subject.code.map((part) => (
 				<li key={`${part.repo} ${part.head}`} className={textVariants()}>
 					<CodeLink part={part} />

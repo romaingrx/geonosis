@@ -12,8 +12,8 @@ use kernel::{
 
 use super::{
     GitHub,
-    api::{Commit, CommitWords, GitHubError, Merged, Repository, TreeHash},
-    marks::{Mark, Place, run_branch},
+    api::{Commit, CommitWords, GitHubError, Merged, Repository, Signature, TreeHash},
+    marks::{Mark, PartNumber, merge_branch},
 };
 
 /// None as long as a part is missing, because only another [`combine`] goes on with it.
@@ -27,7 +27,7 @@ pub(super) async fn seen(
     for repo in base.keys() {
         for (mark, commit) in Mark::all(github.repository(repo)?, run).await? {
             match mark {
-                Mark::Made(Place { number, total }) => {
+                Mark::Made(PartNumber { number, total }) => {
                     wanted = Some(total);
                     let repo = repo.clone();
                     made.insert(number, Part { repo, commit });
@@ -64,11 +64,13 @@ pub(super) async fn combine(
         let commit = if let Some((_, commit)) = made.remove(&number) {
             commit
         } else {
-            let Some(commit) = make_again(repository, run, edit, onto).await? else {
+            let Some(commit) =
+                make_again(repository, &merge_branch(run, number), edit, onto).await?
+            else {
                 return Mark::Conflict.leave(repository, run, onto).await;
             };
             let total = edits.len();
-            let mark = Mark::Made(Place { number, total });
+            let mark = Mark::Made(PartNumber { number, total });
             mark.leave(repository, run, &commit).await?;
             commit
         };
@@ -80,7 +82,7 @@ pub(super) async fn combine(
 /// None when the edit does not fit.
 async fn make_again(
     repository: &Repository,
-    run: RunId,
+    branch: &str,
     edit: &Edit,
     onto: &CommitHash,
 ) -> Result<Option<CommitHash>, GitHubError> {
@@ -90,7 +92,8 @@ async fn make_again(
         Edit::Apply(_) => (base, head, built.words),
         Edit::Revert(_) => (head, base, reverting(built, head)),
     };
-    let Some(tree) = merge_difference(repository, run, (from, to), onto).await? else {
+    let merged = merge_difference(repository, branch, &words.author, (from, to), onto);
+    let Some(tree) = merged.await? else {
         return Ok(None);
     };
     let commit = repository.create_commit(&words, &tree, &[onto]).await?;
@@ -104,26 +107,26 @@ async fn make_again(
 /// compares with it, whatever the history looks like.
 async fn merge_difference(
     repository: &Repository,
-    run: RunId,
+    branch: &str,
+    author: &Signature,
     (from, to): (&CommitHash, &CommitHash),
     onto: &CommitHash,
 ) -> Result<Option<TreeHash>, GitHubError> {
     let side = async |name: &str, commit| {
-        let Commit { tree, words, .. } = repository.commit(commit).await?;
+        let tree = repository.commit(commit).await?.tree;
         // Two equal commits would have nothing to merge.
         let words = CommitWords {
             message: name.to_owned(),
-            ..words
+            author: author.clone(),
         };
         repository.create_commit(&words, &tree, &[from]).await
     };
     let main = side("Main", onto).await?;
     let difference = side("Difference", to).await?;
     // GitHub merges only into a branch.
-    let branch = run_branch(run);
-    repository.set_branch(&branch, &main).await?;
-    let merged = repository.merge(&branch, &difference).await?;
-    repository.delete_branch(&branch).await?;
+    repository.set_branch(branch, &main).await?;
+    let merged = repository.merge(branch, &difference).await?;
+    repository.delete_branch(branch).await?;
     Ok(match merged {
         Merged::Fits(tree) => Some(tree),
         Merged::Conflict => None,

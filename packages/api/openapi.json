@@ -2407,8 +2407,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RepoName"
-            },
-            "description": "In the order in which they land."
+            }
           }
         },
         "additionalProperties": false

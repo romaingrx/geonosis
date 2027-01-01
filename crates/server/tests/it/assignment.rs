@@ -519,6 +519,26 @@ The map of the product stays as it is.
 }
 
 #[sqlx::test]
+async fn a_reviewer_reads_where_each_part_starts_and_ends(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let build = work.until_running(is_build).await;
+    let [start] = work.assignment(build).await.code.try_into().unwrap();
+    let code = [90, 91].map(|number| part(&repo(), &commit(number), None));
+    let built = RunResult::Built { code: code.into() };
+    work.hand_in(Caller::Run(build), build, built)
+        .await
+        .unwrap();
+    let review = work.until_running(is_review).await;
+    let (_, prompt) = agent_and_prompt(work.assignment(review).await.work);
+    let [first, second] = [90, 91].map(|number| commit(number).as_str().to_owned());
+    let start = start.commit.0;
+    let parts = format!(
+        "\n- ada/poggle: from `{start}` to `{first}`\n- ada/poggle: from `{first}` to `{second}`\n"
+    );
+    assert!(prompt.ends_with(&parts), "{prompt}");
+}
+
+#[sqlx::test]
 async fn the_next_build_reads_what_the_reviewer_said(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let review = saying(

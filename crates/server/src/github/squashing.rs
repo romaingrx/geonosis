@@ -11,7 +11,7 @@ use kernel::{
 use super::{
     GitHub,
     api::{CommitWords, GitHubError},
-    marks::{Mark, Place},
+    marks::{Mark, PartNumber},
 };
 
 impl GitHub {
@@ -25,7 +25,7 @@ impl GitHub {
         let mut made = BTreeMap::new();
         for repo in repos {
             for (mark, commit) in Mark::all(self.repository(repo)?, run).await? {
-                if let Mark::Made(Place { number, total }) = mark {
+                if let Mark::Made(PartNumber { number, total }) = mark {
                     made.insert(number, (total, commit));
                 }
             }
@@ -36,7 +36,7 @@ impl GitHub {
     pub(crate) async fn squash(
         &self,
         run: RunId,
-        place: Place,
+        number: PartNumber,
         part: &Difference,
         words: &CommitWords,
         parent: &CommitHash,
@@ -44,7 +44,7 @@ impl GitHub {
         let repository = self.repository(&part.repo)?;
         let tree = repository.commit(&part.head).await?.tree;
         let made = repository.create_commit(words, &tree, &[parent]).await?;
-        Mark::Made(place).leave(repository, run, &made).await?;
+        Mark::Made(number).leave(repository, run, &made).await?;
         Ok(made)
     }
 

@@ -168,7 +168,6 @@ pub(super) fn outcome(
         (Job::Plan, RunResult::Planned { .. })
         | (Job::Review { .. } | Job::LiveCheck, RunResult::Passed) => Output::Nothing,
         (Job::Build { .. }, RunResult::Built { code }) => {
-            titles(result)?;
             Output::Built(parts(code).map_err(InvalidResult::from)?)
         }
         (Job::WriteChecks { .. }, RunResult::ChecksWritten { commit, checks }) => {

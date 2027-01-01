@@ -247,20 +247,35 @@ async fn check_pushed(
     checks_repo: &Repo,
     head: &CommitHash,
 ) -> Result<(), HandInError> {
-    if github
-        .tip(checks_repo, &branch(run.id.uuid()))
-        .await?
-        .as_ref()
-        != Some(head)
-    {
-        return Err(HandInError::NotPushed(checks_repo.clone()));
-    }
+    require_newest(github, run.id, checks_repo, head).await?;
     let base = run.may_read(checks_repo, checks_repo);
     let base = base.ok_or_else(|| HandInError::OtherHistory(checks_repo.clone()))?;
-    if github.contains(checks_repo, head, &base).await? {
+    require_on_top(github, checks_repo, head, &base).await
+}
+
+pub(super) async fn require_newest(
+    github: &GitHub,
+    run: RunId,
+    repo: &Repo,
+    head: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.tip(repo, &branch(run.uuid())).await?.as_ref() == Some(head) {
         Ok(())
     } else {
-        Err(HandInError::OtherHistory(checks_repo.clone()))
+        Err(HandInError::NotPushed(repo.clone()))
+    }
+}
+
+pub(super) async fn require_on_top(
+    github: &GitHub,
+    repo: &Repo,
+    head: &CommitHash,
+    base: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.contains(repo, head, base).await? {
+        Ok(())
+    } else {
+        Err(HandInError::OtherHistory(repo.clone()))
     }
 }
 

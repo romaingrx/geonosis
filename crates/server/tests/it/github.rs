@@ -575,6 +575,39 @@ async fn two_servers_land_a_run_once() {
 }
 
 #[tokio::test]
+async fn two_servers_take_the_same_parts_out() {
+    let work = GitHubTrial::new().await;
+    let start = work.main();
+    let landed = work.commit_each(
+        &start,
+        &[
+            ("First", &[("a", b"x")]),
+            ("Second", &[("a", b"x"), ("b", b"x")]),
+            ("Third", &[("a", b"x"), ("b", b"x"), ("c", b"x")]),
+        ],
+    );
+    work.host.set_main(&repo(), &landed[2]);
+    let change = Change {
+        base: Commits::from([(repo(), start)]),
+        parts: landed.iter().map(|commit| part(repo(), commit)).collect(),
+    };
+    let edits = revert(&change);
+    let base = work.host.mains(&[&repo()]);
+    let id = new_run();
+    let (one, two) = join!(
+        work.combine(id, &edits, &base),
+        work.combine(id, &edits, &base)
+    );
+    assert_eq!(one, two);
+    let Outcome::Passed(Output::Built(parts)) = one else {
+        panic!("it ended with {one:?}");
+    };
+    let left: Vec<_> = parts.iter().map(|part| work.shown(part).2).collect();
+    let second = files(&[("a", b"x"), ("b", b"x")]);
+    assert_eq!(left, [second, files(&[("a", b"x")]), files(START)]);
+}
+
+#[tokio::test]
 async fn a_landing_that_another_server_finished_first_has_landed() {
     let work = GitHubTrial::new().await;
     let landing = work.ready_to_land();

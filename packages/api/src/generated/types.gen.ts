@@ -511,9 +511,6 @@ export type IssuePlan = {
      * Empty when the shape of the product stays the same.
      */
     map_change: Array<MapDifference>;
-    /**
-     * In the order in which they land.
-     */
     repos: Array<RepoName>;
 };
 
