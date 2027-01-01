@@ -10,6 +10,86 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/decisions/{id}/answer": {
+      "post": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "Answer a question. The answer covers only the version that it names.",
+        "operationId": "answer_decision",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gateway/run": {
       "post": {
         "tags": [
@@ -59,6 +139,126 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/goals": {
+      "post": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Save a new goal. The caller owns it, and is asked to approve it later.",
+        "operationId": "create_goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/goals/{number}": {
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "Get one goal by its number, with its newest words.",
+        "operationId": "get_goal",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Goal"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -179,6 +379,15 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -620,6 +829,9 @@
           "required": true
         },
         "responses": {
+          "202": {
+            "description": "Core is not done with all parts, so hand it in again"
+          },
           "204": {
             "description": "It is saved"
           },
@@ -737,7 +949,11 @@
             "description": "One of the options."
           },
           "reason": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "None while it could tell a builder about the hidden checks."
           }
         },
         "additionalProperties": false
@@ -823,16 +1039,36 @@
           "run",
           "job",
           "code",
+          "checks",
+          "change",
           "work",
           "expires_at"
         ],
         "properties": {
+          "change": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepoCommit"
+            },
+            "description": "The change to review or to check, on top of `code`. Empty for every other job."
+          },
+          "checks": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepoCommit",
+                "description": "The hidden checks, for a run that writes or runs them."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "code": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RepoCommit"
             },
-            "description": "The code to start from."
+            "description": "The code to start from. Each repo is in the folder `owner/name`, all of them side by side."
           },
           "expires_at": {
             "$ref": "#/components/schemas/Timestamp",
@@ -900,6 +1136,31 @@
           }
         ]
       },
+      "BuiltPart": {
+        "type": "object",
+        "description": "A part of a build, which lands as its own pull request.",
+        "required": [
+          "repo",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash",
+            "description": "It contains the part before it in the same repo."
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the issue when there is none."
+          }
+        },
+        "additionalProperties": false
+      },
       "Cause": {
         "type": "string",
         "description": "Why a run broke.",
@@ -907,7 +1168,8 @@
           "lost",
           "timed_out",
           "refused",
-          "unusable"
+          "unusable",
+          "broke_off"
         ]
       },
       "ChangeDetails": {
@@ -939,8 +1201,8 @@
           "goal": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/ChangeGoal",
-                "description": "None before it is planned, and for work that restores a promise."
+                "$ref": "#/components/schemas/Goal",
+                "description": "None for work that restores a promise."
               },
               {
                 "type": "null"
@@ -971,29 +1233,6 @@
               "$ref": "#/components/schemas/Run"
             },
             "description": "From old to new."
-          }
-        },
-        "additionalProperties": false
-      },
-      "ChangeGoal": {
-        "type": "object",
-        "description": "The goal that a change serves.",
-        "required": [
-          "number",
-          "outcome",
-          "why"
-        ],
-        "properties": {
-          "number": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1
-          },
-          "outcome": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
           }
         },
         "additionalProperties": false
@@ -1133,6 +1372,38 @@
         ],
         "description": "One thing that an issue makes true."
       },
+      "Criterion": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "text",
+          "check"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "description": "How to see that it is true.",
+            "minLength": 1
+          },
+          "id": {
+            "type": "string",
+            "description": "Permanent.",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Rises only when the meaning changes. Then its proof does not count any more.\nA new criterion, or a new meaning, takes the edit that the caller read plus one, and\n1 in a new goal. So a revision never comes back.",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "Decision": {
         "type": "object",
         "description": "A question for one person, or something that an agent decided alone.",
@@ -1155,7 +1426,7 @@
             "items": {
               "type": "string"
             },
-            "description": "`yes` and `no` for everything but a question."
+            "description": "`yes` and `no` for each approval."
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
@@ -1269,9 +1540,17 @@
             "type": "object",
             "required": [
               "issue",
+              "code",
               "kind"
             ],
             "properties": {
+              "code": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PartDifference"
+                },
+                "description": "The parts that the answer covers, in the order in which they land."
+              },
               "issue": {
                 "type": "integer",
                 "format": "int32"
@@ -1332,6 +1611,43 @@
                 ],
                 "format": "uuid",
                 "description": "The run that got nowhere. The answer lets its job try again."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Who was wrong when a hidden check failed.",
+            "required": [
+              "issue",
+              "run",
+              "found",
+              "kind"
+            ],
+            "properties": {
+              "found": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FailedChecks",
+                    "description": "None after the answer, and for somebody who cannot answer."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "issue": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "failed_check"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
               }
             }
           },
@@ -1410,6 +1726,31 @@
           "internal"
         ]
       },
+      "FailedChecks": {
+        "type": "object",
+        "description": "What a person reads before they say who was wrong.",
+        "required": [
+          "names",
+          "summary"
+        ],
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty when the checks could not start, such as when the change does not build."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the run said."
+          }
+        },
+        "additionalProperties": false
+      },
       "Fate": {
         "oneOf": [
           {
@@ -1465,6 +1806,76 @@
           }
         ]
       },
+      "Goal": {
+        "type": "object",
+        "required": [
+          "number",
+          "product",
+          "owner",
+          "edit",
+          "text"
+        ],
+        "properties": {
+          "edit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Counts the edits, also the small ones. What a person approves is [`version`].",
+            "minimum": 1
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Identifies the goal. It never changes.",
+            "minimum": 1
+          },
+          "owner": {
+            "type": "string",
+            "description": "The login of the person who approves it."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "text": {
+            "$ref": "#/components/schemas/GoalText"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GoalText": {
+        "type": "object",
+        "required": [
+          "outcome",
+          "why",
+          "horizon",
+          "interface",
+          "criteria"
+        ],
+        "properties": {
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            },
+            "minItems": 1
+          },
+          "horizon": {
+            "$ref": "#/components/schemas/Horizon"
+          },
+          "interface": {
+            "type": "string",
+            "description": "What others can call or see. The hidden checks are written from it alone."
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "HandIn": {
         "type": "object",
         "description": "What `geo` sends at the end of a run. Sending it again changes nothing.",
@@ -1496,6 +1907,15 @@
         },
         "additionalProperties": false
       },
+      "Horizon": {
+        "type": "string",
+        "description": "The place on the roadmap.",
+        "enum": [
+          "now",
+          "next",
+          "later"
+        ]
+      },
       "Issue": {
         "type": "object",
         "required": [
@@ -1513,7 +1933,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The number of its goal. None before it is planned, and for work that restores a\npromise.",
+            "description": "The number of its goal. None for work that restores a promise.",
             "minimum": 1
           },
           "number": {
@@ -1600,6 +2020,25 @@
               },
               "to": {
                 "$ref": "#/components/schemas/IssueState"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One reason why it went back to its builder.",
+            "required": [
+              "because",
+              "kind"
+            ],
+            "properties": {
+              "because": {
+                "$ref": "#/components/schemas/Setback"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "set_back"
+                ]
               }
             }
           },
@@ -1888,7 +2327,11 @@
                 "type": "string"
               },
               "reason": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "None while it could tell a builder about the hidden checks."
               },
               "topic": {
                 "$ref": "#/components/schemas/Topic"
@@ -1928,7 +2371,6 @@
         "type": "object",
         "description": "The details that a planner gave an issue.",
         "required": [
-          "goal",
           "covers",
           "repos",
           "map_change",
@@ -1949,14 +2391,6 @@
               "$ref": "#/components/schemas/Covered"
             }
           },
-          "goal": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "The number of its goal. None for work that restores a promise."
-          },
           "map_change": {
             "type": "array",
             "items": {
@@ -1968,8 +2402,7 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RepoName"
-            },
-            "description": "In the order in which they land."
+            }
           }
         },
         "additionalProperties": false
@@ -1990,10 +2423,8 @@
           "plan",
           "write_checks",
           "try_checks",
-          "try_access",
           "build",
           "check",
-          "judge",
           "review",
           "combine",
           "land",
@@ -2316,6 +2747,44 @@
         },
         "additionalProperties": false
       },
+      "NewAnswer": {
+        "type": "object",
+        "required": [
+          "version",
+          "option",
+          "reason"
+        ],
+        "properties": {
+          "option": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "description": "The version that the person read. When it changed since, the answer is refused."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewGoal": {
+        "type": "object",
+        "required": [
+          "product",
+          "text"
+        ],
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          },
+          "text": {
+            "$ref": "#/components/schemas/GoalText"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewIssue": {
         "type": "object",
         "required": [
@@ -2323,6 +2792,15 @@
           "title"
         ],
         "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal, which stays the same. None for work that restores a promise.",
+            "minimum": 1
+          },
           "product": {
             "$ref": "#/components/schemas/ProductName"
           },
@@ -2414,6 +2892,35 @@
               "null"
             ],
             "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PartDifference": {
+        "type": "object",
+        "description": "What one part of a change does in its repo, from `base` to `head`.",
+        "required": [
+          "repo",
+          "base",
+          "head",
+          "title"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "head": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "repo": {
+            "$ref": "#/components/schemas/RepoName"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title of the issue when there is none."
           }
         },
         "additionalProperties": false
@@ -2624,11 +3131,15 @@
             "$ref": "#/components/schemas/RunStatus"
           },
           "summary": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "What it did and why it failed. None until it ends, and until the issue is closed\nwhen it could tell something about the hidden checks."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary",
+                "description": "None when it said nothing."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -2695,14 +3206,6 @@
                   "$ref": "#/components/schemas/Covered"
                 }
               },
-              "goal": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "format": "int32",
-                "description": "The number of its goal. None for work that restores a promise."
-              },
               "kind": {
                 "type": "string",
                 "enum": [
@@ -2721,13 +3224,13 @@
                 "items": {
                   "$ref": "#/components/schemas/RepoName"
                 },
-                "description": "The repos to change, in the order in which they land."
+                "description": "The repos to change."
               }
             }
           },
           {
             "type": "object",
-            "description": "The commits that were pushed to core.",
+            "description": "The commits that were pushed to core, in the order in which they land.",
             "required": [
               "code",
               "kind"
@@ -2736,7 +3239,7 @@
               "code": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/RepoCommit"
+                  "$ref": "#/components/schemas/BuiltPart"
                 }
               },
               "kind": {
@@ -2875,6 +3378,21 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "The work could not be finished. The summary says why.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "broke_off"
+                ]
+              }
+            }
           }
         ]
       },
@@ -2890,6 +3408,185 @@
           "stopped"
         ]
       },
+      "RunSummary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "shown"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Until the issue is closed, because it could tell something about the hidden checks.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "hidden"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a run did and why it failed."
+      },
+      "Setback": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The build gave up.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "build"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "review"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Checks that main of the repo requires.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "required_checks"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "hidden_checks"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "live_check"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It did not fit together with main.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "conflict"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The plan changes the map, and the build did not.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "same_map"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A person refused to merge this version.",
+            "required": [
+              "version",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "refused"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What speaks against a build."
+      },
       "Timestamp": {
         "type": "string",
         "format": "date-time",
@@ -2904,6 +3601,7 @@
           "merge",
           "access",
           "question",
+          "failed_check",
           "pause",
           "trust"
         ]
@@ -2968,9 +3666,7 @@
             "description": "Runs the hidden checks against the product. See `checks`.",
             "required": [
               "address",
-              "checks",
-              "seed",
-              "base",
+              "names",
               "kind"
             ],
             "properties": {
@@ -2978,25 +3674,17 @@
                 "type": "string",
                 "description": "Where the product answers."
               },
-              "base": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/RepoCommit"
-                },
-                "description": "What the change was built on, to compare the maps."
-              },
-              "checks": {
-                "$ref": "#/components/schemas/RepoCommit"
-              },
               "kind": {
                 "type": "string",
                 "enum": [
                   "check"
                 ]
               },
-              "seed": {
-                "type": "integer",
-                "format": "int64"
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           }

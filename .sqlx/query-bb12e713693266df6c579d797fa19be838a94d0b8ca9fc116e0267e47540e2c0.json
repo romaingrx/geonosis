@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select goal_id as \"goal: KeyColumn\" from issue where id = $1 for no key update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "goal: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "goal_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "bb12e713693266df6c579d797fa19be838a94d0b8ca9fc116e0267e47540e2c0"
+}

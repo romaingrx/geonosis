@@ -14,8 +14,10 @@ use tokio::{
 
 use crate::{
     app::{people_app, pods_app},
+    github::GitHub,
     http::REQUEST_LIMIT,
     products::Products,
+    reconciler::ProductPods,
     tokens::Tokens,
 };
 
@@ -31,7 +33,9 @@ pub struct Listeners {
 pub struct ForPods {
     pub listener: TcpListener,
     pub tokens: Arc<dyn Tokens>,
+    pub product_pods: Arc<dyn ProductPods>,
     pub products: Products,
+    pub github: GitHub,
 }
 
 /// Answers requests, and lets core work, until the program gets a signal to stop. Open requests
@@ -54,11 +58,16 @@ pub async fn serve(
             Some(ForPods {
                 listener,
                 tokens,
+                product_pods,
                 products,
+                github,
             }) => {
-                axum::serve(listener, pods_app(pool, tokens, products))
-                    .with_graceful_shutdown(stop_pods)
-                    .await
+                axum::serve(
+                    listener,
+                    pods_app(pool, tokens, product_pods, products, github),
+                )
+                .with_graceful_shutdown(stop_pods)
+                .await
             }
             None => Ok(()),
         }
@@ -71,8 +80,8 @@ pub async fn serve(
         }
     };
     let stop = stop_signal()?;
-    // By then every request that arrived before the signal has its answer. axum would wait
-    // forever for a connection that never sends the rest of its request.
+    // axum would wait forever for a connection that never sends the rest of its request. A git
+    // call that this cuts off is repeated by `geo`.
     let last_answer = async {
         stop.await;
         sleep(REQUEST_LIMIT).await;

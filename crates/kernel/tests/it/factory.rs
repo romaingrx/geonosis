@@ -14,8 +14,8 @@ use kernel::{
     criteria::Covered,
     gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, Goal, Issue, IssueState, MapApproval, OwnerAccess},
-    repos::{Commits, Repo},
+    issues::{Builder, Fault, Goal, Issue, IssueState, MapApproval, OwnerAccess},
+    repos::{Commits, Part, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
 };
@@ -29,9 +29,13 @@ pub(crate) type Surprise = (fn(&Job) -> bool, Outcome);
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Factory {
     pub(crate) issue: Issue,
+    /// The repo of each part that a build makes.
+    pub(crate) parts: Vec<Repo>,
     pub(crate) world: World,
     /// Each is used once.
     pub(crate) surprises: Vec<Surprise>,
+    /// What the owner says when a hidden check fails.
+    pub(crate) fault: Fault,
     /// Everything that was started outside.
     pub(crate) launched: Vec<Job>,
     pub(crate) asked: Vec<Question>,
@@ -44,6 +48,10 @@ pub(crate) fn repo(name: &str) -> Repo {
 
 pub(crate) fn commit(number: u8) -> CommitHash {
     CommitHash::parse(&format!("{number:040x}")).expect("forty digits are a commit")
+}
+
+pub(crate) const fn part(repo: Repo, commit: CommitHash) -> Part {
+    Part { repo, commit }
 }
 
 pub(crate) fn version(text: &str) -> Version {
@@ -70,15 +78,18 @@ pub(crate) const fn lost(successor: Option<PersonId>) -> OwnerAccess {
 }
 
 impl Factory {
-    /// An issue with an approved goal and map change, in a product that is deployed.
-    pub(crate) fn new(repos: &[&str]) -> Self {
-        let repos: Vec<Repo> = repos.iter().map(|name| repo(name)).collect();
+    /// An issue with an approved goal and map change, in a product that is deployed. Its builds
+    /// make one part for each name, and a repo can have several.
+    pub(crate) fn new(parts: &[&str]) -> Self {
+        let parts: Vec<Repo> = parts.iter().map(|name| repo(name)).collect();
+        let repos: Vec<Repo> = BTreeSet::from_iter(parts.clone()).into_iter().collect();
         let commits = repos
             .iter()
             .cloned()
             .zip((1..).map(commit))
             .collect::<Commits>();
         Self {
+            parts,
             issue: Issue {
                 state: IssueState::Plan,
                 attempt: 1,
@@ -106,6 +117,7 @@ impl Factory {
                 paused: false,
                 undecided: false,
                 retried: BTreeSet::new(),
+                faults: BTreeMap::new(),
                 runs: Vec::new(),
             },
             world: World {
@@ -117,6 +129,7 @@ impl Factory {
                 seen: BTreeMap::new(),
             },
             surprises: Vec::new(),
+            fault: Fault::Change,
             launched: Vec::new(),
             asked: Vec::new(),
             next_commit: 100,
@@ -187,6 +200,7 @@ impl Factory {
             job,
             status: Status::Asked,
             expires_at: Moment(1000),
+            main: Commits::new(),
         });
     }
 
@@ -216,6 +230,8 @@ impl Factory {
                 Approval::Goal => &mut self.issue.goal.as_mut().expect("it has a goal").answers,
             };
             answers.extend(owners.iter().map(|owner| yes(*owner, version.clone())));
+        } else if let Question::WhoWasWrong(check) = question {
+            self.issue.faults.insert(check, self.fault);
         } else {
             panic!("nobody can help here: {question:#?}");
         }
@@ -280,23 +296,25 @@ impl Factory {
             return self.surprises.remove(index).1;
         }
         Outcome::Passed(match job {
-            Job::Plan
-            | Job::TryChecks { .. }
-            | Job::TryAccess
-            | Job::Judge { .. }
-            | Job::Review { .. }
-            | Job::LiveCheck => Output::Nothing,
+            Job::Plan | Job::TryChecks { .. } | Job::Review { .. } | Job::LiveCheck => {
+                Output::Nothing
+            }
             Job::WriteChecks { .. } => Output::Checks(self.new_commit()),
-            Job::Build { base } | Job::Combine { base, .. } => Output::Built(
-                base.keys()
-                    .map(|repo| (repo.clone(), self.new_commit()))
-                    .collect(),
-            ),
+            Job::Build { .. } => self.make(self.parts.clone()),
+            Job::Combine { intent, .. } => {
+                let edits = self.issue.edits(*intent).into_iter();
+                self.make(edits.map(|edit| edit.difference().repo.clone()).collect())
+            }
             // Main has a part of the map change as soon as a part of the change landed.
             Job::Check { .. } if self.issue.has_landed() => Output::Map(None),
             Job::Check { .. } => Output::Map(self.issue.map.planned.clone()),
             Job::Land(landing) => return self.land(landing),
         })
+    }
+
+    fn make(&mut self, parts: Vec<Repo>) -> Output {
+        let parts = parts.into_iter();
+        Output::Built(parts.map(|repo| part(repo, self.new_commit())).collect())
     }
 
     fn new_commit(&mut self) -> CommitHash {

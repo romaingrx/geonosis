@@ -5,7 +5,7 @@ use kernel::{
     commits::CommitHash,
     ids::{AppId, IssueId, PersonId, RunId},
     products::ProductName,
-    repos::Repo,
+    repos::{Commits, Repo},
     runs::{Job, Moment, Outcome, Place, Run},
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
@@ -15,9 +15,9 @@ use uuid::Uuid;
 use super::{
     columns::{
         CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
-        Row, StatusColumn,
+        Row, StatusColumn, main_column,
     },
-    results::{HandedIn, Written, plan},
+    results::{HandedIn, Said, Written, plan},
 };
 use crate::{
     columns::{CommitColumn, ProductColumn, RepoColumn},
@@ -27,7 +27,7 @@ use crate::{
     products::{Agent, Products},
 };
 
-const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
 
 pub(crate) struct NewRun<'a> {
     pub(crate) job: &'a Job,
@@ -35,6 +35,7 @@ pub(crate) struct NewRun<'a> {
     /// None without an agent, or when a person chooses it on their own machine.
     pub(crate) agent: Option<&'a Agent>,
     pub(crate) expires_at: Moment,
+    pub(crate) main: Commits,
 }
 
 /// The app that does the work, and the person for whom it does it.
@@ -56,6 +57,7 @@ pub(crate) struct Locked {
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
     pub(super) agent: Option<Agent>,
+    pub(super) image: Option<String>,
 }
 
 /// What is saved about a run for people.
@@ -73,6 +75,7 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -114,6 +117,7 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
+            main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -214,7 +218,7 @@ pub(crate) async fn lock(
     .await?;
     let row = sqlx::query!(
         r#"select issue_id as "issue: KeyColumn", report as "report: Json<RunResult>", summary,
-            harness, provider, model_asked, effort
+            harness, provider, model_asked, effort, image
         from run where id = $1 and product = $2 for no key update"#,
         run.uuid(),
         product.as_str(),
@@ -238,6 +242,7 @@ pub(crate) async fn lock(
             }),
             _ => None,
         },
+        image: row.image,
     }))
 }
 
@@ -279,6 +284,58 @@ pub(super) async fn written(
         }
         _ => Err(sqlx::Error::Decode("these checks have no list".into())),
     }
+}
+
+/// The titles of the parts that a build handed in, in order.
+pub(crate) async fn titles_of_build(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Vec<Option<String>>> {
+    let report = sqlx::query_scalar!(
+        r#"select report as "report!: Json<RunResult>" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    if let RunResult::Built { code } = report.0 {
+        Ok(code.into_iter().map(|part| part.title).collect())
+    } else {
+        Err(sqlx::Error::Decode("this run built nothing".into()))
+    }
+}
+
+pub(super) struct WeakTrial {
+    pub(super) checks: CommitHash,
+    pub(super) report: RunResult,
+    pub(super) summary: String,
+}
+
+/// The last trial, if its checks were too weak.
+pub(super) async fn weak_checks(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<WeakTrial>> {
+    let last = sqlx::query!(
+        r#"select input ->> 'checks' as "checks!", outcome = 'failed' as "is_weak!",
+            report as "report: Json<RunResult>", summary
+        from run where issue_id = $1 and job = 'try_checks' and status = 'ended'
+        order by ended_at desc, id desc limit 1"#,
+        issue.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    let Some((checks, report, summary)) = last
+        .filter(|last| last.is_weak)
+        .and_then(|last| Some((last.checks, last.report?.0, last.summary?)))
+    else {
+        return Ok(None);
+    };
+    let checks = CommitHash::parse(&checks).map_err(|error| sqlx::Error::Decode(error.into()))?;
+    Ok(Some(WeakTrial {
+        checks,
+        report,
+        summary,
+    }))
 }
 
 /// Whether an earlier run of this attempt wrote these checks. Then they were tried for what
@@ -354,9 +411,9 @@ pub(super) async fn insert(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
-             harness, provider, model_asked, effort)
+             harness, provider, model_asked, effort, main_commits)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19)
+            $18, $19, $20)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -378,10 +435,28 @@ pub(super) async fn insert(
         new.agent.map(|agent| agent.provider.as_str()),
         new.agent.map(|agent| agent.model.as_str()),
         new.agent.and_then(|agent| agent.effort.as_deref()),
+        main_column(&new.main)?,
     )
     .fetch_optional(db)
     .await?;
     Ok(id.map(RunId::from_uuid))
+}
+
+pub(super) async fn save_images(
+    db: impl PgExecutor<'_>,
+    images: impl Iterator<Item = (RunId, String)>,
+) -> sqlx::Result<()> {
+    let (runs, images): (Vec<_>, Vec<_>) = images.map(|(run, image)| (run.uuid(), image)).unzip();
+    sqlx::query!(
+        r#"update run set image = seen.image
+        from unnest($1::uuid[], $2::text[]) as seen (id, image)
+        where run.id = seen.id and run.image is null and run.status <> 'ended'"#,
+        &runs,
+        &images,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 /// Whether the run was only asked for until now.
@@ -428,9 +503,10 @@ pub(super) async fn end(
     db: impl PgExecutor<'_>,
     run: RunId,
     outcome: &Outcome,
-    handed_in: Option<&HandedIn>,
+    words: Option<Said<'_>>,
 ) -> sqlx::Result<bool> {
     let end = EndColumns::new(outcome)?;
+    let handed_in = words.and_then(Said::handed_in);
     let ended = sqlx::query!(
         "update run set status = 'ended', ended_at = clock_timestamp(), outcome = $2, cause = $3,
             output = $4, landed_commit = $5, report = $6, summary = $7, model_answered = $8,
@@ -442,7 +518,7 @@ pub(super) async fn end(
         end.output,
         end.landed.map(CommitHash::as_str),
         handed_in.map(|handed_in| Json(handed_in.result())) as Option<Json<&RunResult>>,
-        handed_in.map(HandedIn::summary),
+        words.map(Said::summary),
         handed_in.and_then(HandedIn::model),
         handed_in.and_then(HandedIn::cost_micro_usd),
     )

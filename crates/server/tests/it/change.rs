@@ -2,11 +2,13 @@
 
 use api::{
     changes::ChangeDetails,
-    decisions::{Decision, DecisionState},
+    commits::{CommitHash as WireCommit, PartDifference},
+    decisions::{Decision, DecisionState, DecisionSubject},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
     maps::MapDifference,
-    runs::{Job as WireJob, RunStatus},
+    repos::RepoName,
+    runs::{Job as WireJob, RunStatus, RunSummary},
 };
 use axum::http::StatusCode;
 use kernel::{
@@ -28,7 +30,7 @@ use sqlx::{
 
 use crate::{
     client::{enroll, get, get_as, lose_access, member},
-    work::{REPO, Work, commit, criterion, goal_text, reason, repo, service},
+    work::{REPO, Work, commit, criterion, goal_text, part, reason, repo, service},
 };
 
 fn path(work: &Work) -> String {
@@ -45,10 +47,17 @@ async fn until(work: &mut Work, state: IssueState) {
     work.run_until(|step| *step == Step::Advance(state)).await;
 }
 
-/// The summary of each run of this job.
-fn summaries(details: &ChangeDetails, job: WireJob) -> Vec<Option<&str>> {
+/// The summary and the model of each run.
+fn words(details: &ChangeDetails, job: WireJob) -> Vec<(RunSummary, Option<&str>)> {
     let runs = details.runs.iter().filter(|run| run.job == job);
-    runs.map(|run| run.summary.as_deref()).collect()
+    runs.map(|run| (run.summary.clone().unwrap(), run.model_answered.as_deref()))
+        .collect()
+}
+
+fn done() -> RunSummary {
+    RunSummary::Shown {
+        text: "Done".to_owned(),
+    }
 }
 
 #[sqlx::test]
@@ -58,7 +67,13 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
     assert_eq!(
         details,
         json!({
-            "goal": null,
+            "goal": {
+                "number": 1,
+                "product": "poggle",
+                "owner": "ada",
+                "edit": 1,
+                "text": goal_text(),
+            },
             "covers": [],
             "planned_map": [],
             "proof": null,
@@ -78,8 +93,16 @@ async fn a_change_has_these_names(pool: PgPool) {
         details["goal"],
         json!({
             "number": work.goal.get(),
-            "outcome": "Constants are folded",
-            "why": "Speed",
+            "product": "poggle",
+            "owner": "ada",
+            "edit": 1,
+            "text": {
+                "outcome": "Constants are folded",
+                "why": "Speed",
+                "horizon": "now",
+                "interface": "poggle build",
+                "criteria": [{"id": "folds", "revision": 1, "text": "It folds", "check": "Run it"}],
+            },
         })
     );
     assert_eq!(
@@ -115,7 +138,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "agent": null,
             "model_answered": "some-model",
             "cost_micro_usd": 12,
-            "summary": "Done",
+            "summary": {"kind": "shown", "text": "Done"},
             "created_at": run["created_at"],
         })
     );
@@ -210,17 +233,18 @@ async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
 /// The words of these runs can tell a builder about the hidden checks.
 #[sqlx::test]
 async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
+    let model = Some("some-model");
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
     let details = change(&work).await;
-    assert_eq!(summaries(&details, WireJob::Build), [Some("Done")]);
+    assert_eq!(words(&details, WireJob::Build), [(done(), model)]);
     for secret in [WireJob::WriteChecks, WireJob::TryChecks, WireJob::Check] {
-        assert_eq!(summaries(&details, secret), [None]);
+        assert_eq!(words(&details, secret), [(RunSummary::Hidden, None)]);
     }
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(summaries(&closed, WireJob::WriteChecks), [Some("Done")]);
+    assert_eq!(words(&closed, WireJob::WriteChecks), [(done(), model)]);
 }
 
 #[sqlx::test]
@@ -242,9 +266,105 @@ async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_broken_off(|job| *job == Job::Plan).await;
+    let plan = change(&work).await;
+    assert_eq!(
+        words(&plan, WireJob::Plan),
+        vec![(done(), Some("some-model")); 3]
+    );
+    let DecisionSubject::Question { run, .. } = plan.decisions.last().unwrap().subject else {
+        panic!("{:?}", plan.decisions);
+    };
+    assert_eq!(run, plan.runs.last().map(|last| last.id));
+
+    work.say_yes().await;
+    work.until_broken_off(|job| matches!(job, Job::WriteChecks { .. }))
+        .await;
+    let checks = change(&work).await;
+    let hidden = vec![(RunSummary::Hidden, None); 3];
+    assert_eq!(words(&checks, WireJob::WriteChecks), hidden);
+    assert_eq!(open_questions(&checks), 1);
+}
+
 fn open_questions(details: &ChangeDetails) -> usize {
     let is_open = |one: &&Decision| matches!(one.state, DecisionState::Open { .. });
     details.decisions.iter().filter(is_open).count()
+}
+
+/// The code of each question about a merge, from old to new.
+fn merges(details: &ChangeDetails) -> Vec<&[PartDifference]> {
+    let merges = details.decisions.iter().filter_map(|one| {
+        if let DecisionSubject::Merge { code, .. } = &one.subject {
+            Some(code.as_slice())
+        } else {
+            None
+        }
+    });
+    merges.collect()
+}
+
+fn difference(base: u8, head: u8, title: Option<&str>) -> PartDifference {
+    PartDifference {
+        repo: RepoName(REPO.to_owned()),
+        base: WireCommit(commit(base).as_str().to_owned()),
+        head: WireCommit(commit(head).as_str().to_owned()),
+        title: title.map(ToOwned::to_owned),
+    }
+}
+
+/// Stands in for another build, with two parts.
+async fn build_again(pool: &PgPool) {
+    let parts = [98, 99].map(|number| json!({"repo": REPO, "commit": commit(number).as_str()}));
+    let code = [
+        part(&repo(), &commit(98), None),
+        part(&repo(), &commit(99), Some("Page")),
+    ];
+    sqlx::raw_sql("alter table run disable trigger user")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("update run set input = $1, output = $2, report = $3 where job = 'build'")
+        .bind(json!({"base": {REPO: commit(1).as_str()}}))
+        .bind(json!({"parts": parts}))
+        .bind(json!({"kind": "built", "code": code}))
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[sqlx::test]
+async fn a_merge_names_the_code_that_its_answer_covers(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    work.until_asked().await;
+    let asked = change(&work).await;
+    assert_eq!(merges(&asked).len(), 1);
+    let [PartDifference { repo, base, .. }] = merges(&asked)[0] else {
+        panic!("{:?}", asked.decisions);
+    };
+    let first = difference(1, 1, None);
+    assert_eq!((repo, base), (&first.repo, &first.base));
+
+    build_again(&pool).await;
+    work.until_asked().await;
+    let parts = [difference(1, 98, None), difference(98, 99, Some("Page"))];
+    assert_eq!(merges(&change(&work).await), [parts]);
+}
+
+#[sqlx::test]
+async fn an_approved_merge_keeps_its_code_when_the_issue_is_closed(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    until(&mut work, IssueState::Ship).await;
+    work.until_asked().await;
+    let asked = change(&work).await;
+    work.say_yes().await;
+    until(&mut work, IssueState::Closed).await;
+    let closed = change(&work).await;
+    assert_eq!(merges(&closed), merges(&asked));
+    assert_eq!(merges(&closed)[0].len(), 1);
 }
 
 async fn edit_goal(pool: &PgPool, work: &Work) {
@@ -285,6 +405,49 @@ async fn a_merge_waits_only_for_the_newest_build(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(open_questions(&change(&work).await), 0);
+}
+
+/// The rows are as the version before the parts wrote them.
+#[sqlx::test]
+async fn a_build_that_was_saved_before_there_were_parts_still_lands(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    let head: String =
+        sqlx::query_scalar("select output -> 'head' ->> $1 from run where job = 'build'")
+            .bind(REPO)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    sqlx::raw_sql("alter table run disable trigger user")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let code = json!([{"repo": REPO, "commit": head}]);
+    let old = [
+        ("build", "output", json!({"head": {REPO: head}})),
+        ("build", "report", json!({"kind": "built", "code": code})),
+    ];
+    for (job, column, value) in old {
+        let sql = format!("update run set {column} = $1 where job = '{job}'");
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let input = "update run set input = jsonb_build_object(
+            'base', input -> 'base', 'head', $1::jsonb, 'checks', input -> 'checks')
+        where job = 'check'";
+    sqlx::query(input)
+        .bind(json!({REPO: head}))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    until(&mut work, IssueState::Closed).await;
+    let merge = merges(&change(&work).await)[0][0].clone();
+    assert_eq!((merge.head.0, merge.title), (head, None));
 }
 
 /// Main moved, so the approved build is combined and checked again.

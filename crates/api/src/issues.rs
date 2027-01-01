@@ -14,8 +14,7 @@ pub struct Issue {
     pub state: IssueState,
     /// The login of the person who answers its questions.
     pub owner: String,
-    /// The number of its goal. None before it is planned, and for work that restores a
-    /// promise.
+    /// The number of its goal. None for work that restores a promise.
     #[schema(minimum = 1)]
     #[schema(required)]
     pub goal: Option<i32>,
@@ -38,17 +37,16 @@ pub struct NewIssue {
     /// One line of text. Spaces around it are dropped.
     #[schema(min_length = 1, max_length = 200)]
     pub title: String,
+    /// The number of its goal, which stays the same. None for work that restores a promise.
+    #[schema(minimum = 1)]
+    pub goal: Option<i32>,
 }
 
 /// The details that a planner gave an issue.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IssuePlan {
-    /// The number of its goal. None for work that restores a promise.
-    #[schema(required)]
-    pub goal: Option<i32>,
     pub covers: Vec<Covered>,
-    /// In the order in which they land.
     pub repos: Vec<RepoName>,
     /// Empty when the shape of the product stays the same.
     pub map_change: Vec<MapDifference>,

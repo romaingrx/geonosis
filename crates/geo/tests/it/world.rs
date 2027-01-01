@@ -19,7 +19,7 @@ use axum::{
     extract::{Request, State},
     http::{
         HeaderMap, StatusCode,
-        header::{AUTHORIZATION, CONTENT_LENGTH},
+        header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE},
     },
     response::{IntoResponse as _, Response},
 };
@@ -47,6 +47,8 @@ struct Core {
 struct Said {
     assignment: Assignment,
     outage: usize,
+    refusal: Option<String>,
+    answers: Vec<StatusCode>,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
 }
@@ -73,9 +75,9 @@ impl World {
         let base = shell(&remote, "git rev-parse main~1");
 
         let token = folder.join("token");
-        fs::write(&token, "first-token\n").unwrap();
+        fs::write(&token, "eyJ.first-token\n").unwrap();
         let gateway_token = folder.join("gateway-token");
-        fs::write(&gateway_token, "gateway-token\n").unwrap();
+        fs::write(&gateway_token, "eyJ.gateway_token\n").unwrap();
 
         let core = Arc::new(Core {
             repos: folder.join("core"),
@@ -83,6 +85,8 @@ impl World {
             said: Mutex::new(Said {
                 assignment: build_from(&base),
                 outage: 0,
+                refusal: None,
+                answers: Vec::new(),
                 calls: Vec::new(),
                 handed_in: Vec::new(),
             }),
@@ -114,6 +118,15 @@ impl World {
 
     pub(crate) fn go_silent_for(&self, calls: usize) {
         self.core.said.lock().unwrap().outage = calls;
+    }
+
+    pub(crate) fn refuse_push(&self, reason: &str) {
+        self.core.said.lock().unwrap().refusal = Some(reason.to_owned());
+    }
+
+    /// The first answers to a result. Core takes the next ones.
+    pub(crate) fn answer_results_with(&self, answers: &[StatusCode]) {
+        self.core.said.lock().unwrap().answers = answers.to_vec();
     }
 
     pub(crate) fn path(&self, name: &str) -> PathBuf {
@@ -148,6 +161,8 @@ fn build_from(base: &str) -> Assignment {
             repo: RepoName(REPO.to_owned()),
             commit: CommitHash(base.to_owned()),
         }],
+        checks: None,
+        change: Vec::new(),
         work: Work::Prompt {
             agent: Agent {
                 role: Role::Builder,
@@ -195,12 +210,28 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
-            core.said.lock().unwrap().handed_in.push(handed_in);
-            StatusCode::NO_CONTENT.into_response()
+            let mut said = core.said.lock().unwrap();
+            said.handed_in.push(handed_in);
+            if said.answers.is_empty() {
+                return StatusCode::NO_CONTENT.into_response();
+            }
+            let status = said.answers.remove(0);
+            let error = ErrorBody {
+                code: ErrorCode::InvalidRequest,
+                message: "a part is wrong".to_owned(),
+            };
+            (status, Json(error)).into_response()
         }
         _ => {
             let query = parts.uri.query().unwrap_or_default();
             let method = parts.method.as_str();
+            let refusal = core.said.lock().unwrap().refusal.clone();
+            if let Some(reason) = refusal.filter(|_| query.ends_with("git-receive-pack")) {
+                let line = format!("ERR {reason}");
+                let line = format!("{:04x}{line}0000", line.len().saturating_add(4));
+                let kind = "application/x-git-receive-pack-advertisement";
+                return ([(CONTENT_TYPE, kind)], line).into_response();
+            }
             git(&core.repos, (method, &path, query), &parts.headers, &body).await
         }
     }

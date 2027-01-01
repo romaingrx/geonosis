@@ -1,14 +1,25 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
+    feed::Setback,
     issues::{Issue, IssueState},
     pages::Page,
 };
 use axum::http::StatusCode;
+use kernel::{actors::Caller, products::ProductName};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use server::{
+    goals::{Goals, Words},
+    history::Subject as _,
+    issues::IssueFact,
+    numbers::IssueNumber,
+};
+use sqlx::{PgPool, types::Uuid};
 
-use crate::client::{ada, enroll, get, key, post};
+use crate::{
+    client::{ada, enroll, get, key, post},
+    work::{goal_text, service},
+};
 
 async fn create<T: DeserializeOwned>(pool: &PgPool, title: &str) -> (StatusCode, T) {
     let body = json!({"product": "poggle", "title": title});
@@ -60,6 +71,28 @@ async fn a_created_issue_can_be_read_again(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn an_issue_opens_with_a_goal_of_its_product(pool: PgPool) {
+    let words = Words::parse(goal_text()).unwrap();
+    let goals: Goals = service(&pool, Caller::Web(ada(&pool).await));
+    let product = |name: &str| ProductName::parse(name).unwrap();
+    let ours = goals.create(&product("poggle"), &words).await.unwrap();
+    let theirs = goals.create(&product("shop"), &words).await.unwrap();
+    let body = |goal: i32| json!({"product": "poggle", "title": "Fold", "goal": goal});
+
+    for unknown in [theirs.number.get(), 99] {
+        let (status, error): (_, Value) = post(&pool, "/api/issues", &body(unknown)).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let message = format!("goal {unknown} does not exist in this product");
+        assert_eq!(error, json!({"code": "goal_not_found", "message": message}));
+    }
+    assert_eq!(count(&pool).await, 0);
+
+    let goal = ours.number.get();
+    let (status, issue): (_, Issue) = post(&pool, "/api/issues", &body(goal)).await;
+    assert_eq!((status, issue.goal), (StatusCode::CREATED, Some(goal)));
+}
+
+#[sqlx::test]
 async fn a_list_shows_each_issue_once_from_new_to_old(pool: PgPool) {
     for title in ["First", "Second", "Third"] {
         let (status, _): (_, Issue) = create(&pool, title).await;
@@ -106,7 +139,7 @@ async fn a_wrong_page_is_an_invalid_request(pool: PgPool) {
 #[sqlx::test]
 async fn a_new_issue_is_in_the_history_with_the_person_who_made_it(pool: PgPool) {
     let (_, issue): (_, Issue) = create(&pool, "Fold constants").await;
-    let saved: (String, String, String, uuid::Uuid) = sqlx::query_as(
+    let saved: (String, String, String, Uuid) = sqlx::query_as(
         "select type, subject, actor_kind::text, actor_id from event
             where product is not null",
     )
@@ -191,12 +224,41 @@ async fn a_wrong_path_or_method_gets_an_error_body(pool: PgPool) {
 
 #[sqlx::test]
 async fn an_invalid_title_creates_nothing(pool: PgPool) {
-    for title in ["  ", "a\0b", &"a".repeat(201)] {
+    for title in ["  ", "a\u{200B}b", &"a".repeat(201)] {
         let (status, error): (_, ErrorBody) = create(&pool, title).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(error.code, ErrorCode::InvalidTitle);
     }
     assert_eq!(count(&pool).await, 0);
+}
+
+#[sqlx::test]
+async fn a_text_with_the_character_that_postgres_refuses_creates_nothing(pool: PgPool) {
+    for (saved, backslashes) in [(0, ""), (1, r"\"), (2, r"\\"), (3, r"\\\")] {
+        let random = Uuid::new_v4();
+        let place = usize::from(random.as_bytes()[0] % 37);
+        let around = |middle: &str| {
+            let mut text = random.to_string();
+            text.insert_str(place, middle);
+            text
+        };
+        let title = around(&format!("{backslashes}\0"));
+        let (status, error): (_, ErrorBody) = create(&pool, &title).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{title:?}");
+        assert_eq!(error.code, ErrorCode::InvalidRequest, "{title:?}");
+        assert_eq!(count(&pool).await, saved);
+
+        let mut text = goal_text();
+        text.criteria[0].check = title;
+        let goal = json!({"product": "poggle", "text": text});
+        let (_, nested): (_, ErrorBody) = post(&pool, "/api/goals", &goal).await;
+        assert_eq!(nested.message, error.message);
+
+        let about_it = around(&format!(r"{backslashes}\u0000"));
+        let (created, issue): (_, Issue) = create(&pool, &about_it).await;
+        assert_eq!(created, StatusCode::CREATED, "{about_it:?}");
+        assert_eq!(issue.title, about_it);
+    }
 }
 
 #[sqlx::test]
@@ -249,4 +311,36 @@ async fn a_person_with_a_new_login_keeps_their_issues_and_history(pool: PgPool) 
     .await
     .unwrap();
     assert_eq!(theirs, 1);
+}
+
+/// A new kind does not compile before it is here.
+const fn has_words(because: &Setback) -> bool {
+    match because {
+        Setback::Build { .. }
+        | Setback::Review { .. }
+        | Setback::RequiredChecks { .. }
+        | Setback::Refused { .. } => true,
+        Setback::HiddenChecks | Setback::LiveCheck | Setback::Conflict | Setback::SameMap => false,
+    }
+}
+
+#[test]
+fn an_agent_reads_about_every_setback_and_no_words_of_a_hidden_check() {
+    let run = Uuid::nil();
+    for because in [
+        Setback::Build { run },
+        Setback::Review { run },
+        Setback::RequiredChecks { run },
+        Setback::HiddenChecks,
+        Setback::LiveCheck,
+        Setback::Conflict,
+        Setback::SameMap,
+        Setback::Refused {
+            version: "1".to_owned(),
+        },
+    ] {
+        let has_words = has_words(&because);
+        let told = IssueNumber::told(&IssueFact::SetBack { because }).unwrap();
+        assert_eq!(told.quote.is_some(), has_words, "{told:?}");
+    }
 }

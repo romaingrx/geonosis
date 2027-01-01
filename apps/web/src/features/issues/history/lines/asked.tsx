@@ -9,7 +9,8 @@ export function AskedLine({ author, at, change }: LineProps<"asked">) {
 	const { i18n } = useLingui();
 	const { question, topic } = change;
 	const person = <strong>{change.person}</strong>;
-	const approval = topic === "question" ? null : i18n._(APPROVALS[topic]);
+	const label = APPROVALS[topic];
+	const approval = label === null ? null : i18n._(label);
 	return (
 		<ActivityEvent bullet={<IconBullet icon={HelpIcon} />} time={at}>
 			{approval === null ? (

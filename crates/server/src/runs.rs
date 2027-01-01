@@ -4,10 +4,12 @@ mod assignment;
 mod columns;
 mod details;
 mod hand_in;
+mod messages;
 mod prompt;
 mod results;
 mod routes;
 mod service;
+mod squashing;
 mod store;
 
 use api::{runs as wire, times::Timestamp};
@@ -22,9 +24,13 @@ use uuid::Uuid;
 use self::store::Extended;
 pub(crate) use self::{
     details::{About, details},
-    routes::{Contract, routes},
-    service::{ask, end, renew, start},
-    store::{NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue},
+    results::Said,
+    routes::{Contract, NotOpen, Own, routes},
+    service::{ask, end, renew, save_images, start},
+    store::{
+        NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue,
+        titles_of_build,
+    },
 };
 pub use self::{
     hand_in::{HandInError, Runs},
@@ -32,7 +38,7 @@ pub use self::{
 };
 pub use crate::wire::InvalidCommits;
 use crate::{
-    history::{FromTo, Subject},
+    history::{FromTo, Message, Subject},
     keys::Key as _,
     wire::{run_job, run_outcome},
 };
@@ -95,5 +101,14 @@ impl Subject for RunId {
 
     fn id(self) -> String {
         self.uuid().to_string()
+    }
+
+    fn told(fact: &RunFact) -> Option<Message> {
+        match fact {
+            RunFact::Asked { .. }
+            | RunFact::Started
+            | RunFact::Ended { .. }
+            | RunFact::Renewed { .. } => None,
+        }
     }
 }

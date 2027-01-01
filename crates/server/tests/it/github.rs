@@ -11,14 +11,14 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use kernel::{
     commits::CommitHash,
     ids::RunId,
-    repos::{Change, Combination, Commits, Repo},
+    repos::{Change, Commits, Difference, Edit, Part, Repo},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::Seen,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use server::{
     github::{GitHub, GitHubError, Refusal},
-    reconciler::{CodeHost as _, OutsideError},
+    reconciler::{CodeHost as _, OutsideError, Progress},
 };
 use tokio::join;
 use uuid::Uuid;
@@ -34,15 +34,11 @@ fn new_key() -> String {
     String::from_utf8(openssl(&["genrsa", "2048"], b"").unwrap()).unwrap()
 }
 
-fn site() -> Repo {
+pub(crate) fn site() -> Repo {
     Repo::parse("ada/poggle-site").unwrap()
 }
 
-fn checks() -> Repo {
-    Repo::parse("ada/poggle-checks").unwrap()
-}
-
-/// Core with three repos on GitHub.
+/// Core with two repos on GitHub.
 struct GitHubTrial {
     host: GitHost,
     github: GitHub,
@@ -56,6 +52,10 @@ fn files(expected: Files<'_>) -> BTreeMap<String, Vec<u8>> {
     let owned = |(path, content): &(&str, &[u8])| ((*path).to_owned(), content.to_vec());
     expected.iter().map(owned).collect()
 }
+
+/// The author keeps their commit, and the app makes it.
+const BY_ADA: &str =
+    "Ada <ada@example.com>, geonosis[bot] <8+geonosis[bot]@users.noreply.github.com>";
 
 const EARLY: Moment = Moment(0);
 /// The time limit of every run.
@@ -73,13 +73,14 @@ const fn run(id: RunId, job: Job) -> Run {
         place: Place::Core,
         status: Status::Asked,
         expires_at: LATE,
+        main: Commits::new(),
     }
 }
 
 impl GitHubTrial {
     /// Every repo starts with one commit.
     async fn new() -> Self {
-        let repos = [repo(), site(), checks()];
+        let repos = [repo(), site()];
         let host = GitHost::new(&repos.each_ref(), &KEY).await;
         for repo in &repos {
             let first = host.commit(repo, &[], "Start", START);
@@ -92,20 +93,42 @@ impl GitHubTrial {
     }
 
     /// Core at work: it sends the run until it can be seen.
-    async fn combine(&self, id: RunId, combination: &Combination, base: &Commits) -> Outcome {
-        let edits = combination.edits(&[repo(), site()], &checks(), base);
+    async fn combine(&self, id: RunId, edits: &[Edit], base: &Commits) -> Outcome {
         let job = Job::Combine {
             intent: Intent::Change,
             base: base.clone(),
         };
         self.until_finished(&run(id, job), async || {
-            self.github.combine(id, &edits, base).await
+            self.github.combine(id, edits, base).await
         })
         .await
     }
 
-    async fn built(&self, combination: &Combination, base: &Commits) -> Commits {
-        built(self.combine(new_run(), combination, base).await)
+    async fn built(&self, edits: &[Edit], base: &Commits) -> Vec<Part> {
+        let outcome = self.combine(new_run(), edits, base).await;
+        let Outcome::Passed(Output::Built(parts)) = outcome else {
+            panic!("it ended with {outcome:?}");
+        };
+        parts
+    }
+
+    /// Commits on top of each other, and not on main.
+    fn commit_each(&self, start: &CommitHash, commits: &[(&str, Files<'_>)]) -> Vec<CommitHash> {
+        let commit = |parent: &mut CommitHash, (message, files): &(&str, Files<'_>)| {
+            *parent = self.host.commit(&repo(), &[parent], message, files);
+            Some(parent.clone())
+        };
+        commits.iter().scan(start.clone(), commit).collect()
+    }
+
+    /// The parent, the subject and the files of a part.
+    fn shown(&self, part: &Part) -> (String, String, BTreeMap<String, Vec<u8>>) {
+        let show = |format| {
+            let format = ["show", "--no-patch", format, part.commit.as_str()];
+            self.host.git(&part.repo, &format)
+        };
+        let files = self.host.files(&part.repo, &part.commit);
+        (show("--format=%P"), show("--format=%s"), files)
     }
 
     async fn land(&self, id: RunId, landing: &Landing) -> Outcome {
@@ -115,13 +138,18 @@ impl GitHubTrial {
         .await
     }
 
+    async fn look(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
+        let progress = self.github.carry_on(run, now).await?;
+        Ok(progress.map(|progress| progress.seen))
+    }
+
     async fn until_finished(
         &self,
         run: &Run,
         send: impl AsyncFn() -> Result<(), OutsideError>,
     ) -> Outcome {
         for _ in 0..10_u8 {
-            match self.github.carry_on(run, EARLY).await {
+            match self.look(run, EARLY).await {
                 Ok(Some(Seen::Finished(outcome))) => return outcome,
                 Ok(Some(Seen::Running)) | Err(_) => {}
                 // An error means that core tries again.
@@ -152,14 +180,15 @@ impl GitHubTrial {
         }
     }
 
-    /// A change of one file in two commits, on a main that moved in another file since then.
+    /// A change of one file in three commits, on a main that moved in another file since then.
     fn change_behind_main(&self) -> Change {
         let base = self.main();
         let host = &self.host;
         let half = host.commit(&repo(), &[&base], "Half", &[("a", b"1\n"), ("b", b"one\n")]);
+        let more = host.commit(&repo(), &[&half], "More", &[("a", b"2\n"), ("b", b"one\n")]);
         let built = host.commit(
             &repo(),
-            &[&half],
+            &[&more],
             "Fold constants\n\nThey are folded early.",
             &[("a", b"two\n"), ("b", b"one\n")],
         );
@@ -172,16 +201,24 @@ impl GitHubTrial {
         host.set_main(&repo(), &moved);
         Change {
             base: Commits::from([(repo(), base)]),
-            head: Commits::from([(repo(), built)]),
+            parts: vec![part(repo(), &built)],
         }
     }
 }
 
-fn built(outcome: Outcome) -> Commits {
-    let Outcome::Passed(Output::Built(commits)) = outcome else {
-        panic!("it ended with {outcome:?}");
-    };
-    commits
+fn part(repo: Repo, commit: &CommitHash) -> Part {
+    let commit = commit.clone();
+    Part { repo, commit }
+}
+
+fn apply(change: &Change) -> Vec<Edit> {
+    let differences = change.differences().into_iter();
+    differences.map(Edit::Apply).collect()
+}
+
+fn revert(change: &Change) -> Vec<Edit> {
+    let differences = change.differences().into_iter();
+    differences.rev().map(Edit::Revert).collect()
 }
 
 fn refusal(error: &OutsideError) -> Refusal {
@@ -199,9 +236,10 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
     let work = GitHubTrial::new().await;
     let change = work.change_behind_main();
     let base = work.host.mains(&[&repo()]);
-    let head = work.built(&Combination::Add(change), &base).await;
+    let parts = work.built(&apply(&change), &base).await;
+    assert_eq!(parts.len(), 1);
 
-    let head = &head[&repo()];
+    let head = &parts[0].commit;
     let expected = files(&[("a", b"two\n"), ("b", b"2\n")]);
     assert_eq!(work.host.files(&repo(), head), expected);
     let format = ["show", "--no-patch", "--format=%P|%B", head.as_str()];
@@ -212,37 +250,10 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
             base[&repo()].as_str()
         )
     );
+    assert_eq!(work.host.signatures(&repo(), head), BY_ADA);
     assert_eq!(work.main(), base[&repo()], "nothing landed yet");
     let branches = work.host.git(&repo(), &["branch", "--format=%(refname)"]);
     assert_eq!(branches, "refs/heads/main", "no branch is left behind");
-}
-
-#[tokio::test]
-async fn a_repo_without_a_change_keeps_its_commit() {
-    let work = GitHubTrial::new().await;
-    let not_named = work.change_behind_main();
-    let mut named = not_named.clone();
-    let old = work.host.main(&site());
-    named.base.insert(site(), old.clone());
-    named.head.insert(site(), old.clone());
-    let newer = work
-        .host
-        .commit(&site(), &[&old], "Newer", &[("a", b"3\n")]);
-    work.host.set_main(&site(), &newer);
-
-    let base = work.host.mains(&[&repo(), &site()]);
-    for change in [not_named, named.clone()] {
-        let combination = Combination::Add(change);
-        let head = work.built(&combination, &base).await;
-        assert_eq!(head[&site()], newer);
-        assert_ne!(head[&repo()], base[&repo()]);
-    }
-    work.host.set_main(&repo(), &named.head[&repo()]);
-    let landed = work.host.mains(&[&repo(), &site()]);
-    let combination = Combination::TakeOut(named);
-    let head = work.built(&combination, &landed).await;
-    assert_eq!(head[&site()], newer);
-    assert_ne!(head[&repo()], landed[&repo()]);
 }
 
 #[tokio::test]
@@ -254,13 +265,105 @@ async fn a_change_in_two_repos_gets_a_commit_in_each() {
         .host
         .commit(&site(), &[&before], "Page", &[("page", b"new\n")]);
     change.base.insert(site(), before.clone());
-    change.head.insert(site(), there);
+    change.parts.push(part(site(), &there));
     let base = work.host.mains(&[&repo(), &site()]);
-    let head = work.built(&Combination::Add(change), &base).await;
+    let parts = work.built(&apply(&change), &base).await;
+    assert_eq!(parts.len(), 2);
     let page = files(&[("page", b"new\n")]);
-    assert_eq!(work.host.files(&site(), &head[&site()]), page);
+    assert_eq!(work.host.files(&site(), &parts[1].commit), page);
     let code = files(&[("a", b"two\n"), ("b", b"2\n")]);
-    assert_eq!(work.host.files(&repo(), &head[&repo()]), code);
+    assert_eq!(work.host.files(&repo(), &parts[0].commit), code);
+}
+
+#[tokio::test]
+async fn each_part_of_one_repo_keeps_only_what_it_changed() {
+    let work = GitHubTrial::new().await;
+    let start = work.main();
+    let built = work.commit_each(
+        &start,
+        &[
+            ("First", &[("a", b"two\n"), ("b", b"one\n")]),
+            (
+                "Second",
+                &[("a", b"one\n"), ("b", b"one\n"), ("c", b"new\n")],
+            ),
+        ],
+    );
+    let there = work.host.main(&site());
+    let page = work.host.commit(&site(), &[&there], "Page", START);
+    let change = Change {
+        base: Commits::from([(repo(), start.clone()), (site(), there)]),
+        parts: vec![
+            part(repo(), &built[0]),
+            part(site(), &page),
+            part(repo(), &built[1]),
+        ],
+    };
+    let moved: Files<'_> = &[("a", b"one\n"), ("b", b"2\n")];
+    let others = work.commit_each(&start, &[("Other", moved)]);
+    work.host.set_main(&repo(), &others[0]);
+
+    let base = work.host.mains(&[&repo(), &site()]);
+    let parts = work.built(&apply(&change), &base).await;
+    let repos: Vec<_> = parts.iter().map(|part| part.repo.clone()).collect();
+    assert_eq!(repos, [repo(), site(), repo()]);
+    let first = (
+        others[0].as_str().to_owned(),
+        "First".to_owned(),
+        files(&[("a", b"two\n"), ("b", b"2\n")]),
+    );
+    assert_eq!(work.shown(&parts[0]), first);
+    // It takes back a line of the first part, which main never had.
+    let second = (
+        parts[0].commit.as_str().to_owned(),
+        "Second".to_owned(),
+        files(&[("a", b"one\n"), ("b", b"2\n"), ("c", b"new\n")]),
+    );
+    assert_eq!(work.shown(&parts[2]), second);
+}
+
+#[tokio::test]
+async fn taking_parts_out_keeps_what_landed_between_them() {
+    let work = GitHubTrial::new().await;
+    let start = work.main();
+    let landed = work.commit_each(
+        &start,
+        &[
+            ("First", &[("a", b"two\n"), ("b", b"one\n")]),
+            ("Other", &[("a", b"two\n"), ("b", b"2\n")]),
+            ("Second", &[("a", b"3\n"), ("b", b"2\n")]),
+            ("Later", &[("a", b"3\n"), ("b", b"2\n"), ("c", b"new\n")]),
+        ],
+    );
+    work.host.set_main(&repo(), &landed[3]);
+    let edit = |base: &CommitHash, head: &CommitHash| {
+        Edit::Revert(Difference {
+            repo: repo(),
+            base: base.clone(),
+            head: head.clone(),
+        })
+    };
+    let edits = [edit(&landed[1], &landed[2]), edit(&start, &landed[0])];
+    let base = work.host.mains(&[&repo()]);
+    let parts = work.built(&edits, &base).await;
+
+    let second = (
+        landed[3].as_str().to_owned(),
+        "Revert \"Second\"".to_owned(),
+        files(&[("a", b"two\n"), ("b", b"2\n"), ("c", b"new\n")]),
+    );
+    assert_eq!(work.shown(&parts[0]), second);
+    let first = (
+        parts[0].commit.as_str().to_owned(),
+        "Revert \"First\"".to_owned(),
+        files(&[("a", b"one\n"), ("b", b"2\n"), ("c", b"new\n")]),
+    );
+    assert_eq!(work.shown(&parts[1]), first);
+
+    // Another server can be at another part of this run.
+    let branches = work.host.merge_branches();
+    assert_eq!(branches.len(), 2);
+    assert_ne!(branches[0], branches[1]);
 }
 
 #[tokio::test]
@@ -283,11 +386,11 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
     host.set_main(&repo(), &after);
     let change = Change {
         base: Commits::from([(repo(), before)]),
-        head: Commits::from([(repo(), landed.clone())]),
+        parts: vec![part(repo(), &landed)],
     };
     let base = host.mains(&[&repo()]);
-    let head = work.built(&Combination::TakeOut(change), &base).await;
-    let head = &head[&repo()];
+    let parts = work.built(&revert(&change), &base).await;
+    let head = &parts[0].commit;
     assert_eq!(
         host.files(&repo(), head),
         files(&[("a", b"one\n"), ("b", b"2\n")])
@@ -301,79 +404,7 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
         landed.as_str()
     );
     assert_eq!(message, expected);
-}
-
-#[tokio::test]
-async fn publishing_copies_only_the_files_of_that_commit() {
-    let work = GitHubTrial::new().await;
-    let before = work.host.main(&checks());
-    let bytes: Vec<u8> = (0..=255).collect();
-    let written = work.host.commit(
-        &checks(),
-        &[&before],
-        "Check the folding",
-        &[
-            ("a", b"one\n"),
-            ("b", b"one\n"),
-            ("folds", b"true\n"),
-            (".github/raw", &bytes),
-        ],
-    );
-    let program = work.host.executable(&checks(), &written, "folds");
-    let base = work.host.mains(&[&repo(), &site()]);
-    let head = work.built(&Combination::Publish(program), &base).await;
-    let expected = files(&[
-        ("a", b"one\n"),
-        ("b", b"one\n"),
-        ("checks/folds", b"true\n"),
-        ("checks/.github/raw", &bytes),
-    ]);
-    assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
-    let list = ["ls-tree", head[&repo()].as_str(), "checks/folds"];
-    assert!(work.host.git(&repo(), &list).starts_with("100755"));
-    assert_eq!(head[&site()], base[&site()]);
-}
-
-#[tokio::test]
-async fn publishing_stops_at_a_merge_and_leaves_an_empty_commit_out() {
-    let work = GitHubTrial::new().await;
-    let host = &work.host;
-    let start = host.main(&checks());
-    let hidden: Files<'_> = &[("hidden", b"x\n")];
-    let mine = host.commit(&checks(), &[&start], "Mine", START);
-    let other = host.commit(&checks(), &[&start], "Hidden", hidden);
-    let merge = host.commit(&checks(), &[&mine, &other], "Merge", hidden);
-    let base = host.mains(&[&repo()]);
-    let publish = async |commit| {
-        let combination = Combination::Publish(commit);
-        work.combine(new_run(), &combination, &base).await
-    };
-    assert_eq!(publish(merge).await, Outcome::Failed);
-    assert_eq!(built(publish(mine).await), base);
-}
-
-#[tokio::test]
-async fn publishing_goes_on_after_a_lost_answer() {
-    let work = GitHubTrial::new().await;
-    let start = work.host.main(&checks());
-    let written: Files<'_> = &[("a", b"one\n"), ("folds", b"true\n")];
-    let commit = work.host.commit(&checks(), &[&start], "Check", written);
-    let combination = Combination::Publish(commit);
-    let base = work.host.mains(&[&repo()]);
-    let expected = files(&[
-        ("a", b"one\n"),
-        ("b", b"one\n"),
-        ("checks/folds", b"true\n"),
-    ]);
-    for lost in 1..100 {
-        work.host.set(Trouble::After(lost));
-        let head = work.built(&combination, &base).await;
-        assert_eq!(work.host.files(&repo(), &head[&repo()]), expected);
-        if work.host.calls() < lost {
-            return;
-        }
-    }
-    panic!("the work never ended before the lost call");
+    assert_eq!(host.signatures(&repo(), head), BY_ADA);
 }
 
 #[tokio::test]
@@ -386,11 +417,11 @@ async fn a_change_that_does_not_fit_fails_for_good() {
     work.host.set_main(&repo(), &other);
     let base = work.host.mains(&[&repo(), &site()]);
     let id = new_run();
-    let combination = Combination::Add(change);
-    assert_eq!(work.combine(id, &combination, &base).await, Outcome::Failed);
+    let edits = apply(&change);
+    assert_eq!(work.combine(id, &edits, &base).await, Outcome::Failed);
 
     work.host.set(Trouble::None);
-    assert_eq!(work.combine(id, &combination, &base).await, Outcome::Failed);
+    assert_eq!(work.combine(id, &edits, &base).await, Outcome::Failed);
     assert_eq!(work.host.calls(), 1, "it only looks");
 }
 
@@ -401,10 +432,7 @@ async fn main_gets_exactly_the_proven_commit_through_a_pull_request() {
     let head = landing.head.clone();
     let id = new_run();
     let landing_run = run(id, Job::Land(landing.clone()));
-    assert_eq!(
-        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
-        None
-    );
+    assert_eq!(work.look(&landing_run, EARLY).await.unwrap(), None);
     assert_eq!(work.main(), landing.base, "nobody sent it yet");
 
     let landed = Outcome::Passed(Output::Landed(head.clone()));
@@ -428,12 +456,12 @@ async fn a_landing_waits_for_the_rules_of_main_until_its_time_limit() {
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
     let landing_run = run(id, Job::Land(landing.clone()));
-    let look = async |now| work.github.carry_on(&landing_run, now).await.unwrap();
+    let look = async |now| work.look(&landing_run, now).await.unwrap();
     work.host.set(Trouble::Blocked);
     assert_eq!(look(EARLY).await, Some(Seen::Running));
     let calls = work.host.calls();
     assert_eq!(look(EARLY).await, Some(Seen::Running));
-    assert_eq!(work.host.calls(), calls + 3, "it only looks");
+    assert_eq!(work.host.calls(), calls + 4, "it only looks");
     assert_eq!(work.host.pulls().len(), 1);
     let refused = Seen::Finished(Outcome::Broken(Cause::Refused));
     assert_eq!(look(LATE).await, Some(refused));
@@ -441,6 +469,78 @@ async fn a_landing_waits_for_the_rules_of_main_until_its_time_limit() {
     work.host.set(Trouble::None);
     let landed = Seen::Finished(Outcome::Passed(Output::Landed(landing.head)));
     assert_eq!(look(EARLY).await, Some(landed));
+}
+
+const NOW: &str = "2027-01-01T12:00:00Z";
+
+/// A check run that main requires.
+fn required(name: &str, conclusion: Option<&str>) -> Value {
+    json!({"name": name, "conclusion": conclusion, "isRequired": true, "completedAt": NOW})
+}
+
+fn suite(runs: &[Value]) -> Value {
+    json!({"checkRuns": {"nodes": runs}})
+}
+
+/// What core sees at its next look at a landing whose commit has these check suites.
+async fn look_at_checks(suites: Value) -> Progress {
+    let work = GitHubTrial::new().await;
+    let landing = work.ready_to_land();
+    let id = new_run();
+    work.github.start_landing(id, &landing).await.unwrap();
+    let landing_run = Run {
+        // Core asked for it 15 minutes earlier, a second before `NOW`.
+        expires_at: Moment(1_798_805_699),
+        ..run(id, Job::Land(landing.clone()))
+    };
+    work.host.set(Trouble::Checks(suites));
+    work.look(&landing_run, EARLY).await.unwrap();
+    let progress = work.github.carry_on(&landing_run, EARLY).await.unwrap();
+    assert_eq!(work.main(), landing.base);
+    progress.unwrap()
+}
+
+#[tokio::test]
+async fn a_landing_fails_at_once_with_the_names_of_the_required_checks_that_failed() {
+    let suites = json!([
+        suite(&[
+            required("te\u{202E}st\n", Some("FAILURE")),
+            required("docs", Some("SUCCESS")),
+            required("slow", None),
+        ]),
+        suite(&[
+            required("lint", Some("TIMED_OUT")),
+            required("build", Some("STARTUP_FAILURE"))
+        ]),
+    ]);
+    let failed = Progress {
+        seen: Seen::Finished(Outcome::Failed),
+        summary: Some("build\nlint\ntest".to_owned()),
+    };
+    assert_eq!(look_at_checks(suites).await, failed);
+}
+
+#[tokio::test]
+async fn a_failed_check_without_a_visible_name_still_ends_the_landing() {
+    let suites = json!([suite(&[required("\u{200B}", Some("FAILURE"))])]);
+    let failed = Seen::Finished(Outcome::Failed).into();
+    assert_eq!(look_at_checks(suites).await, failed);
+}
+
+#[tokio::test]
+async fn a_landing_waits_while_its_required_checks_can_still_pass() {
+    let mut optional = required("optional", Some("FAILURE"));
+    optional["isRequired"] = json!(false);
+    let mut old = required("of an earlier landing", Some("FAILURE"));
+    old["completedAt"] = json!("2027-01-01T11:59:58Z");
+    let suites = json!([suite(&[
+        optional,
+        old,
+        required("running", None),
+        required("cancelled", Some("CANCELLED")),
+        required("waits for a person", Some("ACTION_REQUIRED")),
+    ])]);
+    assert_eq!(look_at_checks(suites).await, Seen::Running.into());
 }
 
 #[tokio::test]
@@ -461,12 +561,9 @@ async fn two_servers_land_a_run_once() {
     );
     // One can fail when both create the same branch, and then core looks again.
     for seen in [one, two].into_iter().flatten() {
-        assert_eq!(seen, landed);
+        assert_eq!(seen.map(|progress| progress.seen), landed);
     }
-    assert_eq!(
-        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
-        landed
-    );
+    assert_eq!(work.look(&landing_run, EARLY).await.unwrap(), landed);
     assert_eq!(work.main(), head);
     assert_eq!(work.host.moves(), 1);
 }
@@ -515,10 +612,7 @@ async fn a_landing_that_nobody_sent_is_unknown_when_main_moved() {
         .commit(&repo(), &[&work.main()], "Other", &[("b", b"2\n")]);
     work.host.set_main(&repo(), &other);
     let landing_run = run(new_run(), Job::Land(landing));
-    assert_eq!(
-        work.github.carry_on(&landing_run, EARLY).await.unwrap(),
-        None
-    );
+    assert_eq!(work.look(&landing_run, EARLY).await.unwrap(), None);
 }
 
 /// Each round loses one more call, until the work ends before the lost one.
@@ -527,19 +621,25 @@ async fn lose_each_call(trouble: fn(usize) -> Trouble) {
     for lost in 1..100 {
         let start = work.host.commit(&repo(), &[&work.main()], "Start", START);
         work.host.set_main(&repo(), &start);
-        let change = Combination::Add(work.change_behind_main());
+        let mut change = work.change_behind_main();
+        let second: Files<'_> = &[("a", b"two\n"), ("b", b"one\n"), ("c", b"new\n")];
+        let built = &change.parts[0].commit;
+        let on_top = work.host.commit(&repo(), &[built], "Second", second);
+        change.parts.push(part(repo(), &on_top));
         let base = work.host.mains(&[&repo(), &site()]);
         work.host.set(trouble(lost));
-        let head = work.built(&change, &base).await;
-        let head = &head[&repo()];
-        let landed = work.land(new_run(), &work.landing(head)).await;
+        let parts = work.built(&apply(&change), &base).await;
+        for Part { commit, .. } in &parts {
+            let landed = work.land(new_run(), &work.landing(commit)).await;
+            assert_eq!(landed, Outcome::Passed(Output::Landed(commit.clone())));
+            assert_eq!(work.main(), *commit);
+        }
 
-        assert_eq!(landed, Outcome::Passed(Output::Landed(head.clone())));
-        assert_eq!(work.main(), *head);
-        assert_eq!(work.host.moves(), 1);
-        assert_eq!(work.host.pulls().len(), 1);
-        let expected = files(&[("a", b"two\n"), ("b", b"2\n")]);
-        assert_eq!(work.host.files(&repo(), head), expected);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(work.host.moves(), 2);
+        assert_eq!(work.host.pulls().len(), 2);
+        let expected = files(&[("a", b"two\n"), ("b", b"2\n"), ("c", b"new\n")]);
+        assert_eq!(work.host.files(&repo(), &work.main()), expected);
         if work.host.calls() < lost {
             assert!(lost > 15, "it lost only {lost} calls");
             return;
@@ -581,7 +681,7 @@ async fn an_answer_that_says_nothing_is_an_error() {
     for rule in ["UNPROCESSABLE", "BRANCH_PROTECTION_RULE_VIOLATION"] {
         let error = json!({"type": rule, "message": "Use a pull request"});
         work.host.set(Trouble::Move(failed(error)));
-        let seen = work.github.carry_on(&landing_run, LATE).await.unwrap();
+        let seen = work.look(&landing_run, LATE).await.unwrap();
         assert_eq!(seen, refused);
     }
     assert_eq!(work.main(), landing.base);
@@ -622,14 +722,12 @@ async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
     let other_key = new_key();
     for (app, key) in [(43, &*KEY), (42, &other_key)] {
         let wrong = connect(app, key, repo()).await.unwrap_err();
-        assert!(
-            matches!(wrong, GitHubError::Refused { refusal, .. } if refusal == Refusal::Other(401))
-        );
+        let answer = "GitHub answered 401: ";
+        assert!(wrong.to_string().starts_with(answer), "{wrong}");
     }
     let unknown = connect(42, &KEY, site()).await.unwrap_err();
-    assert!(
-        matches!(unknown, GitHubError::Refused { refusal, .. } if refusal == Refusal::NotFound)
-    );
+    let answer = "the app cannot reach ada/poggle-site: GitHub answered 404: ";
+    assert!(unknown.to_string().starts_with(answer), "{unknown}");
     let no_key = connect(42, "not a key", repo()).await.unwrap_err();
     assert!(matches!(no_key, GitHubError::Failed(_)));
 }

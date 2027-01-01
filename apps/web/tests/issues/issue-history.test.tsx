@@ -6,7 +6,7 @@ import {
 import type { IssueEvent, IssuePlan } from "@geonosis/logic/issues";
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -25,7 +25,6 @@ const RUN = "01a2c1ba-0000-7000-8000-000000000001";
 const DECISION = "01a2c1ba-0000-7000-8000-000000000002";
 
 const PLAN: IssuePlan = {
-	goal: 1,
 	covers: [{ kind: "criterion", id: "folds", revision: 1 }],
 	repos: ["ada/poggle"],
 	map_change: [],
@@ -96,6 +95,13 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		event({ kind: "went_back", from: "prove", to: "build", failed: true }),
 	],
 	[
+		"Reason: required checks of the repo failed",
+		event({
+			kind: "set_back",
+			because: { kind: "required_checks", run: RUN },
+		}),
+	],
+	[
 		"Geonosis changed the owner: bob → ada",
 		event({ kind: "reassigned", from: "bob", to: "ada" }),
 	],
@@ -123,7 +129,7 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 			{
 				kind: "planned",
 				from: null,
-				to: { ...PLAN, goal: null, covers: [], repos: [] },
+				to: { ...PLAN, covers: [], repos: [] },
 			},
 			FACTORY,
 		),
@@ -178,6 +184,18 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 	[
 		"ada answered violet: Which color?",
 		event({ ...answered, topic: "question", option: "violet" }, ADA),
+	],
+	[
+		"The reason stays hidden until the issue is closed.",
+		event(
+			{
+				...answered,
+				topic: "failed_check",
+				option: "the change is wrong",
+				reason: null,
+			},
+			ADA,
+		),
 	],
 ];
 
@@ -239,7 +257,6 @@ describe("the history of an issue", () => {
 		await userEvent.click(
 			screen.getByRole("button", { name: /made the plan/ }),
 		);
-		expect(made).toHaveTextContent("Goal#1");
 		expect(made).toHaveTextContent("Reposada/poggle");
 		await expectNoAxeViolations(container);
 	});
@@ -293,6 +310,37 @@ describe("the history of an issue", () => {
 		expect(cursors).toEqual(["5"]);
 		expect(screen.getByText(/moved the issue/)).toBeVisible();
 		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+	});
+
+	it("starts with the newest five, and shows the rest when asked", async () => {
+		server.use(
+			handleGetIssueHistory({
+				body: {
+					items: Array.from({ length: 6 }, () =>
+						event({ kind: "reassigned", from: "bob", to: "ada" }),
+					),
+					next: "6",
+				},
+			}),
+		);
+		await openHistory();
+		expect(await findLines()).toHaveLength(5);
+		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show earlier history" }),
+		);
+		expect(await findLines()).toHaveLength(6);
+		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
+	});
+
+	it("shows everything that a person asks for", async () => {
+		const items = Array.from({ length: 5 }, () => event({ kind: "created" }));
+		server.use(handleGetIssueHistory({ body: { items, next: "5" } }));
+		await openHistory();
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(answer(event({ kind: "created" }, ADA)));
+		await userEvent.click(more);
+		await waitFor(async () => expect(await findLines()).toHaveLength(6));
 	});
 
 	it("fails without the rest of the page, and loads again", async () => {

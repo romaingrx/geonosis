@@ -32,7 +32,8 @@ impl ClaudeCode {
             .args(["--model", &task.model.name, "--tools", TOOLS])
             // Nobody is there to ask. The pod is what holds the agent back.
             .args(["--permission-mode", "bypassPermissions"])
-            .args(["--settings", &serde_json::to_string(&settings)?]);
+            .args(["--settings", &serde_json::to_string(&settings)?])
+            .args(["--json-schema", &task.schema.to_string()]);
         if let Some(effort) = &task.model.effort {
             command.args(["--effort", effort]);
         }

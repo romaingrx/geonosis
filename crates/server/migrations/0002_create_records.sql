@@ -110,7 +110,7 @@ create type builder as enum ('factory', 'claim');
 alter table issue
     add column product text not null check (product <> ''),
     add column owner_id uuid not null references person,
-    -- Empty for work that restores a promise of the map.
+    -- Null for work that restores a promise of the map.
     add column goal_id uuid,
     -- `Vec<Covered>` in the crate api.
     add column covers jsonb not null default '[]'
@@ -157,14 +157,14 @@ create table issue_blocker (
 );
 
 create type job as enum (
-    'plan', 'write_checks', 'try_checks', 'try_access', 'build', 'check', 'judge',
+    'plan', 'write_checks', 'try_checks', 'build', 'check',
     'review', 'combine', 'land', 'live_check'
 );
-create type purpose as enum ('change', 'revert', 'publish');
+create type purpose as enum ('change', 'revert');
 create type place as enum ('pod', 'local', 'core');
 create type run_status as enum ('asked', 'started', 'ended');
 create type outcome as enum ('passed', 'failed', 'wrong_check', 'broken', 'stopped');
-create type cause as enum ('lost', 'timed_out', 'refused', 'unusable');
+create type cause as enum ('lost', 'timed_out', 'refused', 'unusable', 'broke_off');
 
 -- One attempt at one step. Claims, merges and reverts are runs too.
 create table run (
@@ -178,6 +178,8 @@ create table run (
     -- What decides if the result still counts, such as the commits: what `Job` in the
     -- kernel holds and no other column does. The store of the runs defines its shape.
     input jsonb not null default '{}' check (jsonb_typeof(input) = 'object'),
+    -- Main of each repo when it was asked for, so that its pod always starts from the same.
+    main_commits jsonb not null default '{}' check (jsonb_typeof(main_commits) = 'object'),
     place place not null,
     -- Who does the work, and for whom. Both stay as they were when it was asked for, also
     -- when the issue gets another owner.
@@ -241,6 +243,10 @@ create table run (
             else job not in ('land', 'combine')
         end
     ),
+    constraint only_pods_have_an_image check (image is null or place = 'pod'),
+    constraint a_result_from_a_pod_has_its_image check (
+        report is null or place <> 'pod' or image is not null
+    ),
     constraint an_agent_is_whole check (
         num_nonnulls(harness, provider, model_asked) in (0, 3)
         and (effort is null or harness is not null)
@@ -253,8 +259,8 @@ create table run (
     -- See `Job::can_end_with` in the kernel.
     constraint the_outcome_fits_the_job check (
         case outcome
-            when 'failed' then job not in ('judge', 'land')
-            when 'wrong_check' then job in ('check', 'judge')
+            when 'failed' then job <> 'land'
+            when 'wrong_check' then job = 'check'
             else true
         end
     ),
@@ -287,14 +293,16 @@ create trigger a_result_is_final before update or delete on run
 create trigger results_are_final before truncate on run
     for each statement execute function refuse_change();
 
-create type decision_subject as enum ('goal', 'map_change', 'merge', 'access', 'question', 'pause', 'trust');
+create type decision_subject as enum (
+    'goal', 'map_change', 'merge', 'access', 'question', 'failed_check', 'pause', 'trust'
+);
 
 create table decision (
     id uuid primary key default uuidv7(),
     product text not null check (product <> ''),
     goal_id uuid,
     issue_id uuid,
-    -- The run that a question is about. An answer lets its job try again.
+    -- The run that a question is about.
     run_id uuid,
     subject decision_subject not null,
     -- Names exactly what the answer covers, such as a commit. A later version needs a new answer.
@@ -327,7 +335,7 @@ create table decision (
     ),
     -- Only a question can be decided without a person. Who pauses a product asks themself.
     constraint an_approval_asks_a_person check (subject = 'question' or asked_id is not null),
-    constraint only_a_person_lets_a_run_try_again check (
+    constraint only_a_person_answers_about_a_run check (
         run_id is null or answered_by_kind is null or answered_by_kind = 'person'
     ),
     constraint an_approval_names_its_object check (
@@ -336,17 +344,19 @@ create table decision (
             when 'map_change' then issue_id is not null
             when 'merge' then issue_id is not null
             when 'access' then run_id is not null
+            when 'failed_check' then num_nonnulls(issue_id, run_id) = 2
             else true
         end
     ),
     constraint an_approval_is_yes_or_no check (
-        subject = 'question' or answer is null or answer in ('yes', 'no')
+        subject in ('question', 'failed_check') or answer is null or answer in ('yes', 'no')
     ),
     constraint nobody_waits_unasked check (asked_id is not null or answer is not null)
 );
 
+-- An index takes no long text, and the version of a goal holds its words.
 create unique index one_open_question_for_each_person
-    on decision (asked_id, product, subject, version, issue_id, goal_id, run_id) nulls not distinct
+    on decision (asked_id, product, subject, md5(version), issue_id, goal_id, run_id) nulls not distinct
     where answer is null;
 
 create trigger an_answer_is_final before update or delete on decision

@@ -7,18 +7,17 @@ use kernel::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits, Repo},
+    repos::{Change, Commits, Part, Repo},
     runs::{Cause, Intent, Job, Landing, Outcome, Output, Place, Purpose, Run, Status},
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use sqlx::error::BoxDynError;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::{
     columns::{CommitColumn, RepoColumn, json},
-    keys::{Key as _, KeyColumn},
+    keys::KeyColumn,
     moments::moment,
     wire,
 };
@@ -45,13 +44,13 @@ macro_rules! column {
     };
 }
 
-column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, TryAccess, Build, Check, Judge,
+column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check,
     Review, Combine, Land, LiveCheck);
-column!(PurposeColumn, "purpose", Purpose: Change, Revert, Publish);
+column!(PurposeColumn, "purpose", Purpose: Change, Revert);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
 column!(OutcomeColumn, "outcome", Outcome: Passed, Failed, WrongCheck, Broken, Stopped);
-column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable);
+column!(CauseColumn, "cause", Cause: Lost, TimedOut, Refused, Unusable, BrokeOff);
 
 /// The columns that say what a run does.
 pub(super) struct JobColumns<'a> {
@@ -76,6 +75,7 @@ pub(super) struct Row {
     pub(super) attempt: Option<i32>,
     pub(super) job: JobColumn,
     pub(super) input: Value,
+    pub(super) main_commits: Value,
     pub(super) place: PlaceColumn,
     pub(super) person_id: KeyColumn,
     pub(super) status: StatusColumn,
@@ -113,24 +113,18 @@ struct Based {
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Reviewed {
     base: Hashes,
-    head: Hashes,
+    #[serde(flatten)]
+    made: Made,
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct Checked {
     base: Hashes,
-    head: Hashes,
+    #[serde(flatten)]
+    made: Made,
     checks: String,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-struct Judged {
-    check: Uuid,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -139,10 +133,24 @@ struct Written {
     commit: String,
 }
 
+/// The parts of a change.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Made {
+    /// The only shape that the version before this one reads, so a single part keeps it.
+    Single {
+        head: Hashes,
+    },
+    Several {
+        parts: Vec<SavedPart>,
+    },
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Built {
-    head: Hashes,
+struct SavedPart {
+    repo: String,
+    commit: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -154,9 +162,7 @@ struct Found {
 impl<'a> JobColumns<'a> {
     pub(super) fn new(job: &'a Job) -> sqlx::Result<Self> {
         let input = match job {
-            Job::Plan | Job::TryAccess | Job::Land(_) | Job::LiveCheck => {
-                Ok(Value::Object(Map::new()))
-            }
+            Job::Plan | Job::Land(_) | Job::LiveCheck => Ok(Value::Object(Map::new())),
             Job::WriteChecks { covers, interface } => json(Wanted {
                 covers: wire::covers(covers),
                 interface: interface.as_ref().map(text),
@@ -167,15 +173,12 @@ impl<'a> JobColumns<'a> {
             Job::Build { base } | Job::Combine { base, .. } => json(Based { base: hashes(base) }),
             Job::Check { change, checks } => json(Checked {
                 base: hashes(&change.base),
-                head: hashes(&change.head),
+                made: made(&change.parts),
                 checks: checks.as_str().to_owned(),
-            }),
-            Job::Judge { check } => json(Judged {
-                check: check.uuid(),
             }),
             Job::Review { change } => json(Reviewed {
                 base: hashes(&change.base),
-                head: hashes(&change.head),
+                made: made(&change.parts),
             }),
         }?;
         let (purpose, proof) = match job {
@@ -191,10 +194,8 @@ impl<'a> JobColumns<'a> {
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => (None, None),
         };
@@ -238,9 +239,7 @@ impl<'a> EndColumns<'a> {
                     commit: commit.as_str().to_owned(),
                 })?);
             }
-            Outcome::Passed(Output::Built(head)) => {
-                end.output = Some(json(Built { head: hashes(head) })?);
-            }
+            Outcome::Passed(Output::Built(parts)) => end.output = Some(json(made(parts))?),
             Outcome::Passed(Output::Map(map)) => {
                 end.output = Some(json(Found {
                     map: map.as_ref().map(text),
@@ -286,6 +285,7 @@ impl Row {
                 )?),
             },
             expires_at: moment(self.expires_at)?,
+            main: commits(&read(&self.main_commits)?)?,
             id: self.id.into(),
         })
     }
@@ -303,30 +303,25 @@ impl Row {
             JobColumn::TryChecks => Job::TryChecks {
                 checks: CommitHash::parse(&read::<Tried>(&self.input)?.checks)?,
             },
-            JobColumn::TryAccess => Job::TryAccess,
             JobColumn::Build => Job::Build {
                 base: commits(&read::<Based>(&self.input)?.base)?,
             },
             JobColumn::Check => {
                 let checked: Checked = read(&self.input)?;
                 Job::Check {
-                    change: change(&checked.base, &checked.head)?,
+                    change: change(&checked.base, &checked.made)?,
                     checks: CommitHash::parse(&checked.checks)?,
                 }
             }
-            JobColumn::Judge => Job::Judge {
-                check: RunId::from_uuid(read::<Judged>(&self.input)?.check),
-            },
             JobColumn::Review => {
                 let reviewed: Reviewed = read(&self.input)?;
                 Job::Review {
-                    change: change(&reviewed.base, &reviewed.head)?,
+                    change: change(&reviewed.base, &reviewed.made)?,
                 }
             }
             JobColumn::Combine => Job::Combine {
                 intent: match self.purpose()? {
                     Purpose::Change => Intent::Change,
-                    Purpose::Publish => Intent::Publish,
                     Purpose::Revert => Intent::Revert {
                         because: present(self.proof_id)?.into(),
                     },
@@ -348,7 +343,6 @@ impl Row {
         Ok(match present(self.purpose)? {
             PurposeColumn::Change => Purpose::Change,
             PurposeColumn::Revert => Purpose::Revert,
-            PurposeColumn::Publish => Purpose::Publish,
         })
     }
 }
@@ -369,19 +363,17 @@ fn outcome(
             CauseColumn::TimedOut => Cause::TimedOut,
             CauseColumn::Refused => Cause::Refused,
             CauseColumn::Unusable => Cause::Unusable,
+            CauseColumn::BrokeOff => Cause::BrokeOff,
         }),
         OutcomeColumn::Passed => Outcome::Passed(match job {
-            JobColumn::Plan
-            | JobColumn::TryChecks
-            | JobColumn::TryAccess
-            | JobColumn::Judge
-            | JobColumn::Review
-            | JobColumn::LiveCheck => Output::Nothing,
+            JobColumn::Plan | JobColumn::TryChecks | JobColumn::Review | JobColumn::LiveCheck => {
+                Output::Nothing
+            }
             JobColumn::WriteChecks => Output::Checks(CommitHash::parse(
                 &read::<Written>(&present(output)?)?.commit,
             )?),
             JobColumn::Build | JobColumn::Combine => {
-                Output::Built(commits(&read::<Built>(&present(output)?)?.head)?)
+                Output::Built(parts(&read(&present(output)?)?)?)
             }
             JobColumn::Check => {
                 Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
@@ -411,6 +403,10 @@ fn hashes(commits: &Commits) -> Hashes {
         .collect()
 }
 
+pub(super) fn main_column(main: &Commits) -> sqlx::Result<Value> {
+    json(hashes(main))
+}
+
 fn commits(hashes: &Hashes) -> Read<Commits> {
     hashes
         .iter()
@@ -418,9 +414,44 @@ fn commits(hashes: &Hashes) -> Read<Commits> {
         .collect()
 }
 
-fn change(base: &Hashes, head: &Hashes) -> Read<Change> {
+fn made(parts: &[Part]) -> Made {
+    let saved = |Part { repo, commit }: &Part| SavedPart {
+        repo: repo.as_str().to_owned(),
+        commit: commit.as_str().to_owned(),
+    };
+    if let [Part { repo, commit }] = parts {
+        Made::Single {
+            head: hashes(&Commits::from([(repo.clone(), commit.clone())])),
+        }
+    } else {
+        Made::Several {
+            parts: parts.iter().map(saved).collect(),
+        }
+    }
+}
+
+fn parts(made: &Made) -> Read<Vec<Part>> {
+    let part = |repo, commit| {
+        Ok(Part {
+            repo: Repo::parse(repo)?,
+            commit: CommitHash::parse(commit)?,
+        })
+    };
+    match made {
+        Made::Single { head } => head
+            .iter()
+            .map(|(repo, commit)| part(repo, commit))
+            .collect(),
+        Made::Several { parts } => parts
+            .iter()
+            .map(|SavedPart { repo, commit }| part(repo, commit))
+            .collect(),
+    }
+}
+
+fn change(base: &Hashes, made: &Made) -> Read<Change> {
     Ok(Change {
         base: commits(base)?,
-        head: commits(head)?,
+        parts: parts(made)?,
     })
 }

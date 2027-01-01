@@ -3,7 +3,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
     future::pending,
-    io, iter,
+    io, iter, mem,
     num::NonZeroU32,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -14,24 +14,27 @@ use kernel::{
     actors::Caller,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Commits, Edit, Repo},
+    repos::{Commits, Edit, Part, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::Seen,
 };
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, Reconciler},
+    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, PodsOfRun, Progress, Reconciler},
+    runs::HandInError,
 };
 use sqlx::PgPool;
 use tokio::{sync::Notify, time::sleep};
 
-use crate::work::{Work, commit, reason, repo, service};
+use crate::work::{Work, checks_repo, commit, reason, repo, service};
 
 pub(crate) const PACE: Pace = Pace {
     rest: Duration::from_millis(5),
     call_limit: Duration::from_secs(5),
 };
+
+const IMAGE: &str = "sha256:1";
 
 /// Every copy shows the same world.
 #[derive(Clone)]
@@ -46,13 +49,15 @@ pub(crate) struct World {
     pub(crate) pods: BTreeMap<RunId, (Job, PodState)>,
     /// Without a landing, it combines.
     pub(crate) code: BTreeMap<RunId, (Option<Landing>, Seen)>,
-    pub(crate) combined: Vec<(BTreeMap<Repo, Edit>, Commits)>,
+    pub(crate) combined: Vec<(Vec<Edit>, Commits)>,
     /// The runs that really started, once for each time.
     pub(crate) started: Vec<RunId>,
     pub(crate) landed: Vec<RunId>,
     /// How often core asked which pods there are.
     pub(crate) looks: usize,
     pub(crate) next_commit: u8,
+    /// Required checks fail for the next landing.
+    pub(crate) fails_checks: bool,
     pub(crate) trouble: Trouble,
     /// Where core stopped already.
     stops: BTreeSet<(Call, Option<RunId>, When)>,
@@ -68,6 +73,8 @@ pub(crate) enum Trouble {
     DownAfterLanding,
     /// From then on, it only says where main is.
     BlindAfterLanding,
+    /// A pod that builds ends without a result.
+    BuildsBreak,
     /// The pod of this run never starts.
     NeverStarts(RunId),
     /// The first pod cannot be removed at once.
@@ -101,7 +108,7 @@ impl Outside {
     pub(crate) fn new(trouble: Trouble) -> Self {
         Self {
             world: Arc::new(Mutex::new(World {
-                main: Commits::from([(repo(), commit(1))]),
+                main: Commits::from([(repo(), commit(1)), (checks_repo(), commit(2))]),
                 pods: BTreeMap::new(),
                 code: BTreeMap::new(),
                 started: Vec::new(),
@@ -109,6 +116,7 @@ impl Outside {
                 landed: Vec::new(),
                 looks: 0,
                 next_commit: 200,
+                fails_checks: false,
                 trouble,
                 stops: BTreeSet::new(),
             })),
@@ -175,9 +183,19 @@ impl Outside {
                 .map(|(run, (job, _))| (*run, job.clone()))
                 .collect();
             for (run, job) in running {
+                let breaks = matches!(self.world().trouble, Trouble::BuildsBreak)
+                    && matches!(job, Job::Build { .. });
                 let result = work.result(&job);
                 // Core may have stopped the run in the meantime.
-                drop(work.hand_in(Caller::Run(run), run, result).await);
+                let waits = !breaks
+                    && matches!(
+                        work.hand_in(Caller::Run(run), run, result).await,
+                        Err(HandInError::UnknownImage)
+                    );
+                if waits {
+                    // As `geo` does.
+                    continue;
+                }
                 if let Some((_, pod)) = self.world().pods.get_mut(&run) {
                     *pod = PodState::Exited;
                 }
@@ -197,6 +215,7 @@ impl World {
             }
             let outcome = if let Some(landing) = landing {
                 match self.main.get_mut(&landing.repo) {
+                    _ if mem::take(&mut self.fails_checks) => Outcome::Failed,
                     Some(main) if *main == landing.base => {
                         main.clone_from(&landing.head);
                         self.landed.push(*run);
@@ -206,8 +225,11 @@ impl World {
                 }
             } else {
                 self.next_commit = self.next_commit.saturating_add(1);
-                let head = Commits::from([(repo(), commit(self.next_commit))]);
-                Outcome::Passed(Output::Built(head))
+                let part = Part {
+                    repo: repo(),
+                    commit: commit(self.next_commit),
+                };
+                Outcome::Passed(Output::Built(vec![part]))
             };
             *seen = Seen::Finished(outcome);
         }
@@ -224,7 +246,7 @@ impl World {
 
 #[async_trait]
 impl Pods for Outside {
-    async fn list(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+    async fn list(&self) -> Result<BTreeMap<RunId, PodsOfRun>, OutsideError> {
         self.pass(Call::List, None, When::Before).await;
         let pods = {
             let mut world = self.world();
@@ -235,7 +257,16 @@ impl Pods for Outside {
             world
                 .pods
                 .iter()
-                .map(|(run, (_, pod))| (*run, *pod))
+                .map(|(run, (_, state))| {
+                    let image = Some(IMAGE.to_owned());
+                    (
+                        *run,
+                        PodsOfRun {
+                            state: *state,
+                            image,
+                        },
+                    )
+                })
                 .collect()
         };
         self.pass(Call::List, None, When::After).await;
@@ -289,7 +320,7 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Progress>, OutsideError> {
         self.pass(Call::CarryOn, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble
@@ -314,18 +345,21 @@ impl CodeHost for Outside {
             seen
         };
         self.pass(Call::CarryOn, Some(run.id), When::After).await;
-        Ok(seen)
+        Ok(seen.map(|seen| Progress {
+            summary: (seen == Seen::Finished(Outcome::Failed)).then(|| "test".to_owned()),
+            seen,
+        }))
     }
 
     async fn combine(
         &self,
         run: RunId,
-        edits: &BTreeMap<Repo, Edit>,
+        edits: &[Edit],
         base: &Commits,
     ) -> Result<(), OutsideError> {
         self.pass(Call::Start, Some(run), When::Before).await;
         if self.send(run, None) {
-            let combined = (edits.clone(), base.clone());
+            let combined = (edits.to_vec(), base.clone());
             self.world().combined.push(combined);
         }
         self.pass(Call::Start, Some(run), When::After).await;

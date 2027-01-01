@@ -39,6 +39,7 @@ pub(crate) async fn details(
 
 impl About<'_> {
     fn run(&self, run: &Run, words: Words) -> wire::Run {
+        let is_shown = self.state.shows_words_of(&run.job);
         wire::Run {
             id: run.id.uuid(),
             product: WireProduct(self.product.as_str().to_owned()),
@@ -57,11 +58,15 @@ impl About<'_> {
             status: status(&run.status),
             // No run saves its agent yet.
             agent: None,
-            model_answered: words.model_answered,
+            model_answered: words.model_answered.filter(|_| is_shown),
             cost_micro_usd: words.cost_micro_usd,
-            summary: words
-                .summary
-                .filter(|_| self.state.shows_words_of(&run.job)),
+            summary: words.summary.map(|text| {
+                if is_shown {
+                    wire::RunSummary::Shown { text }
+                } else {
+                    wire::RunSummary::Hidden
+                }
+            }),
             created_at: Timestamp(words.created_at),
         }
     }

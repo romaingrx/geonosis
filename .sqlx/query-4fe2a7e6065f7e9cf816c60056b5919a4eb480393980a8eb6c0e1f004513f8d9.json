@@ -1,0 +1,116 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with created as (\n            insert into issue (product, title, state, owner_id, goal_id)\n            values ($1, $2, 'plan', $3, $4)\n            returning id, number, product, title, state, owner_id, goal_id\n        )\n        select created.id as \"id: KeyColumn\", created.number as \"number: IssueNumber\",\n            created.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from created\n        join person on person.id = created.owner_id\n        left join goal on goal.id = goal_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number: IssueNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title: TitleColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "state: StateColumn",
+        "type_info": {
+          "Custom": {
+            "name": "issue_state",
+            "kind": {
+              "Enum": [
+                "plan",
+                "build",
+                "prove",
+                "ship",
+                "closed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "owner: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "goal?: GoalNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4fe2a7e6065f7e9cf816c60056b5919a4eb480393980a8eb6c0e1f004513f8d9"
+}

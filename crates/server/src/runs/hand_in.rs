@@ -1,24 +1,36 @@
-use api::runs::RunResult;
+use std::time::Duration;
+
+use api::runs::{RunResult, branch};
 use kernel::{
     authorization::{Action, Denied, Resource},
+    commits::CommitHash,
     ids::RunId,
     products::ProductName,
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output},
+    repos::{Change as CodeChange, Part, Repo},
+    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Run},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
+use tokio::time::{error::Elapsed, timeout};
 
 use super::{
-    results::{self, HandedIn, InvalidResult},
+    results::{self, HandedIn, InvalidResult, Said},
     service::end,
+    squashing::{Squashed, squash},
     store::{self, Locked},
 };
 use crate::{
     context::Context,
+    github::{CommitWords, GitHub, GitHubError},
     history::{Authorized, Change, Recorded},
-    issues::{InvalidPlan, IssueFact, Plan},
+    issues::{self, InvalidPlan, IssueFact, Plan},
+    keys::Key as _,
+    people,
     products::Product,
 };
+
+/// Shorter than the limit of a request, so that a request does not outlive its answer.
+const GITHUB_LIMIT: Duration = Duration::from_secs(8);
 
 /// What a caller can do with runs.
 #[derive(Clone, Debug)]
@@ -36,6 +48,22 @@ pub enum HandInError {
     InvalidResult(#[from] InvalidResult),
     #[error(transparent)]
     InvalidPlan(#[from] InvalidPlan),
+    #[error("a pod handed in before core saw its image, so it has to try again")]
+    UnknownImage,
+    #[error("the commit of {} is not the newest one on the branch of this run", .0.as_str())]
+    NotPushed(Repo),
+    #[error("a commit of {} does not contain the part before it, or the start of this run", .0.as_str())]
+    OtherHistory(Repo),
+    #[error(transparent)]
+    GitHub(#[from] GitHubError),
+    #[error("core does not know the account of the owner of this issue on the code host")]
+    NoAuthor,
+    #[error("the commits of this build are not one commit for each part")]
+    NotSquashed,
+    #[error("this run handed in other parts before")]
+    OtherParts,
+    #[error("GitHub did not answer in time")]
+    Silent(#[from] Elapsed),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -47,11 +75,13 @@ impl From<Context> for Runs {
 }
 
 impl Runs {
-    /// The run that asks for itself, and its product.
-    pub(super) async fn own(&self) -> Result<(RunId, ProductName), HandInError> {
-        let run = self.0.caller().run().ok_or(HandInError::NotFound)?;
+    pub(super) fn asking(&self) -> Result<RunId, HandInError> {
+        self.0.caller().run().ok_or(HandInError::NotFound)
+    }
+
+    pub(super) async fn product(&self, run: RunId) -> Result<ProductName, HandInError> {
         let product = store::product(self.0.pool(), run).await?;
-        Ok((run, product.ok_or(HandInError::NotFound)?))
+        product.ok_or(HandInError::NotFound)
     }
 
     /// Locks the run, for a caller who may hand in for it.
@@ -71,6 +101,17 @@ impl Runs {
         Ok((change, locked))
     }
 
+    pub(super) async fn open(
+        &self,
+        product: &Product,
+        run: RunId,
+        now: Moment,
+    ) -> Result<Run, HandInError> {
+        let (_, locked) = self.lock(&product.name, run).await?;
+        self.check_open(&locked, now)?;
+        Ok(locked.run)
+    }
+
     /// Whether the run is still at work for this caller.
     pub(super) fn check_open(&self, locked: &Locked, now: Moment) -> Result<(), NotAccepted> {
         // Every run can break, so this asks only if the caller may hand in something.
@@ -78,8 +119,73 @@ impl Runs {
         locked.run.hand_in(self.0.caller(), now, &anything)
     }
 
+    /// Core does not believe a pod. It asks GitHub without a lock, so that a slow answer holds up
+    /// nobody.
+    ///
+    /// Makes the commits of a build, so that what lands was checked and approved.
+    pub(super) async fn check_code(
+        &self,
+        github: &GitHub,
+        product: &Product,
+        run: RunId,
+        handed_in: &HandedIn,
+        now: Moment,
+    ) -> Result<Squashed, HandInError> {
+        let (mut change, locked) = self.lock(&product.name, run).await?;
+        if self.is_saved(&locked, handed_in, now)? {
+            return Ok(Squashed::Nothing);
+        }
+        let db = change.connection();
+        let Outcome::Passed(output) = judge(db, &locked, handed_in.result()).await? else {
+            return Ok(Squashed::Nothing);
+        };
+        match (output, locked.issue) {
+            (Output::Built(parts), Some(issue)) => {
+                let issue = issues::planned(&mut *db, issue).await?;
+                let account = people::account(db, issue.owner(), GitHub::SYSTEM).await?;
+                let account = account.ok_or(HandInError::NoAuthor)?;
+                drop(change);
+                let base = locked.run.start_commits().cloned().unwrap_or_default();
+                let built = CodeChange { base, parts };
+                let titles = results::titles(handed_in.result())?;
+                timeout(GITHUB_LIMIT, async {
+                    let author = github.author(&account).await?;
+                    let words = titles.iter().map(|title| CommitWords {
+                        message: issue.commit_message(title.as_ref()),
+                        author: author.clone(),
+                    });
+                    squash(github, run, &built, &words.collect::<Vec<_>>()).await
+                })
+                .await?
+            }
+            (Output::Checks(commit), _) => {
+                drop(change);
+                let checks_repo = &product.checks_repo;
+                let checked = check_pushed(github, &locked.run, checks_repo, &commit);
+                timeout(GITHUB_LIMIT, checked).await??;
+                Ok(Squashed::Nothing)
+            }
+            (Output::Built(_) | Output::Nothing | Output::Map(_) | Output::Landed(_), _) => {
+                Ok(Squashed::Nothing)
+            }
+        }
+    }
+
+    /// Fails when the run cannot take it any more.
+    fn is_saved(
+        &self,
+        locked: &Locked,
+        handed_in: &HandedIn,
+        now: Moment,
+    ) -> Result<bool, NotAccepted> {
+        match self.check_open(locked, now) {
+            Err(NotAccepted::Ended) if locked.holds(handed_in) => Ok(true),
+            open => open.map(|()| false),
+        }
+    }
+
     /// Saves a result with everything that it changes. The same result can come twice, when
-    /// the first answer got lost.
+    /// the first answer got lost. `squashed` takes the place of the commits of a build.
     ///
     /// # Errors
     ///
@@ -90,16 +196,25 @@ impl Runs {
         product: &Product,
         run: RunId,
         handed_in: &HandedIn,
+        squashed: Option<Vec<Part>>,
         now: Moment,
     ) -> Result<(), HandInError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
         let db = change.connection();
-        match self.check_open(&locked, now) {
-            Err(NotAccepted::Ended) if locked.holds(handed_in) => return Ok(()),
-            allowed => allowed?,
+        if self.is_saved(&locked, handed_in, now)? {
+            return Ok(());
+        }
+        if locked.run.place == Place::Pod && locked.image.is_none() {
+            return Err(HandInError::UnknownImage);
         }
 
-        let outcome = judge(db, &locked, handed_in.result()).await?;
+        let outcome = match (judge(db, &locked, handed_in.result()).await?, squashed) {
+            (Outcome::Passed(Output::Built(_)), Some(parts)) => {
+                Outcome::Passed(Output::Built(parts))
+            }
+            (Outcome::Passed(Output::Built(_)), None) => return Err(HandInError::NotSquashed),
+            (outcome, _) => outcome,
+        };
         let planned = match (results::plan(handed_in.result()), locked.issue) {
             (Some(plan), Some(issue)) => {
                 let fact = IssueFact::planned(store::newest_plan(&mut *db, issue).await?, run);
@@ -107,7 +222,14 @@ impl Runs {
             }
             _ => None,
         };
-        let ended = end(db, &product.name, run, &outcome, Some(handed_in)).await?;
+        let ended = end(
+            db,
+            &product.name,
+            run,
+            &outcome,
+            Some(Said::HandedIn(handed_in)),
+        )
+        .await?;
         let recorded = change.in_run(run).record(ended);
         planned
             .into_iter()
@@ -115,6 +237,45 @@ impl Runs {
             .save()
             .await?;
         Ok(())
+    }
+}
+
+/// Whether the hidden checks are on the branch of this run, on top of those that it started from.
+async fn check_pushed(
+    github: &GitHub,
+    run: &Run,
+    checks_repo: &Repo,
+    head: &CommitHash,
+) -> Result<(), HandInError> {
+    require_newest(github, run.id, checks_repo, head).await?;
+    let base = run.may_read(checks_repo, checks_repo);
+    let base = base.ok_or_else(|| HandInError::OtherHistory(checks_repo.clone()))?;
+    require_on_top(github, checks_repo, head, &base).await
+}
+
+pub(super) async fn require_newest(
+    github: &GitHub,
+    run: RunId,
+    repo: &Repo,
+    head: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.tip(repo, &branch(run.uuid())).await?.as_ref() == Some(head) {
+        Ok(())
+    } else {
+        Err(HandInError::NotPushed(repo.clone()))
+    }
+}
+
+pub(super) async fn require_on_top(
+    github: &GitHub,
+    repo: &Repo,
+    head: &CommitHash,
+    base: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.contains(repo, head, base).await? {
+        Ok(())
+    } else {
+        Err(HandInError::OtherHistory(repo.clone()))
     }
 }
 

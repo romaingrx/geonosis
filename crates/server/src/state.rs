@@ -11,9 +11,10 @@ use thiserror::Error;
 
 use crate::{
     context::Context,
-    http::{Bearer, Failure},
+    github::GitHub,
+    http::{Bearer, Failure, OpenRequests},
     products::Products,
-    reconciler::OutsideError,
+    reconciler::{OutsideError, ProductPods},
     tokens::{Audience, Tokens},
 };
 
@@ -30,7 +31,10 @@ pub(crate) struct People {
 pub(crate) struct Pods {
     pub(crate) pool: PgPool,
     pub(crate) tokens: Arc<dyn Tokens>,
+    pub(crate) product_addresses: Arc<dyn ProductPods>,
     pub(crate) products: Products,
+    pub(crate) open_requests: OpenRequests,
+    pub(crate) github: GitHub,
 }
 
 #[derive(Debug, Error)]

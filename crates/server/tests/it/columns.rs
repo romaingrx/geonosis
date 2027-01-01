@@ -6,6 +6,7 @@ use kernel::{
     issues::{Builder, IssueState},
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
+use server::people::System;
 use sqlx::{AssertSqlSafe, PgPool};
 
 /// The names of all variants, as Postgres writes them. A variant that is missing here
@@ -40,17 +41,17 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         goals::Horizon,
         runs as wire,
     };
-    let run_job = names!(Job: Plan, WriteChecks, TryChecks, TryAccess, Build, Check, Judge,
+    let run_job = names!(Job: Plan, WriteChecks, TryChecks, Build, Check,
         Review, Combine, Land, LiveCheck);
     let api_job = {
         use wire::Job;
-        names!(Job: Plan, WriteChecks, TryChecks, TryAccess, Build, Check, Judge, Review,
+        names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Review,
             Combine, Land, LiveCheck)
     };
     assert_eq!(run_job, api_job);
     assert_eq!(
-        names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
-        names!(Topic: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+        names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
+        names!(Topic: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
     );
     for (name, expected) in [
         ("job", run_job),
@@ -60,19 +61,23 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ),
         ("horizon", names!(Horizon: Now, Next, Later)),
         ("builder", names!(Builder: Factory, Claim)),
-        ("purpose", names!(Purpose: Change, Revert, Publish)),
+        ("purpose", names!(Purpose: Change, Revert)),
         ("place", names!(Place: Pod, Local, Core)),
         ("run_status", names!(Status: Asked, Started, Ended)),
         (
             "outcome",
             names!(Outcome: Passed, Failed, WrongCheck, Broken, Stopped),
         ),
-        ("cause", names!(Cause: Lost, TimedOut, Refused, Unusable)),
+        (
+            "cause",
+            names!(Cause: Lost, TimedOut, Refused, Unusable, BrokeOff),
+        ),
         ("actor_kind", names!(Actor: Person, App)),
         ("role", names!(Role: Member, Admin)),
+        ("system", names!(System: Github)),
         (
             "decision_subject",
-            names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, Pause, Trust),
+            names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
         ),
     ] {
         let sql = format!("select unnest(enum_range(null::{name}))::text");
@@ -86,5 +91,5 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(enums, 12, "a new enum needs a line in this test");
+    assert_eq!(enums, 13, "a new enum needs a line in this test");
 }

@@ -7,9 +7,11 @@ use sqlx::{PgConnection, PgExecutor, types::Json};
 
 use super::{EditNumber, Goal, Words};
 use crate::{
-    columns::ProductColumn,
+    columns::{LoginColumn, ProductColumn},
+    context::Reader,
     keys::{Key as _, KeyColumn},
     numbers::GoalNumber,
+    people::Login,
 };
 
 #[derive(Clone, Copy, Debug, sqlx::Type)]
@@ -26,6 +28,7 @@ struct Row {
     number: GoalNumber,
     product: ProductName,
     owner_id: KeyColumn,
+    login: Login,
     edit: EditNumber,
 }
 
@@ -44,6 +47,7 @@ impl Row {
             number: self.number,
             product: self.product,
             owner: self.owner_id.into(),
+            owner_login: self.login,
             edit: self.edit,
             text,
         }
@@ -80,11 +84,32 @@ impl From<Horizon> for HorizonColumn {
 pub(crate) async fn read(db: &mut PgConnection, goal: GoalId) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+        r#"select goal.id as "id: KeyColumn", number as "number: GoalNumber",
             product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
-            edit as "edit: EditNumber"
-        from goal where id = $1"#,
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from goal join person on person.id = owner_id
+        where goal.id = $1"#,
         goal.uuid(),
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    with_words(db, row).await
+}
+
+pub(super) async fn find_for(
+    db: &mut PgConnection,
+    reader: Reader,
+    number: GoalNumber,
+) -> sqlx::Result<Option<Goal>> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"select goal.id as "id: KeyColumn", number as "number: GoalNumber",
+            product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from goal join person on person.id = owner_id
+        where number = $1 and role_in($2, product) is not null"#,
+        number.get(),
+        reader.person().uuid(),
     )
     .fetch_optional(&mut *db)
     .await?;
@@ -95,10 +120,11 @@ pub(crate) async fn read(db: &mut PgConnection, goal: GoalId) -> sqlx::Result<Op
 pub(crate) async fn find(db: &mut PgConnection, goal: GoalId) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+        r#"select goal.id as "id: KeyColumn", number as "number: GoalNumber",
             product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
-            edit as "edit: EditNumber"
-        from goal where id = $1 for share"#,
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from goal join person on person.id = owner_id
+        where goal.id = $1 for share of goal"#,
         goal.uuid(),
     )
     .fetch_optional(&mut *db)
@@ -114,10 +140,11 @@ pub(crate) async fn find_by_number(
 ) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+        r#"select goal.id as "id: KeyColumn", number as "number: GoalNumber",
             product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
-            edit as "edit: EditNumber"
-        from goal where product = $1 and number = $2 for share"#,
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from goal join person on person.id = owner_id
+        where product = $1 and number = $2 for share of goal"#,
         product.as_str(),
         number.get(),
     )
@@ -129,10 +156,11 @@ pub(crate) async fn find_by_number(
 pub(super) async fn lock(db: &mut PgConnection, number: GoalNumber) -> sqlx::Result<Option<Goal>> {
     let row = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", number as "number: GoalNumber",
+        r#"select goal.id as "id: KeyColumn", number as "number: GoalNumber",
             product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
-            edit as "edit: EditNumber"
-        from goal where number = $1 for no key update"#,
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from goal join person on person.id = owner_id
+        where number = $1 for no key update of goal"#,
         number.get(),
     )
     .fetch_optional(&mut *db)
@@ -179,10 +207,10 @@ pub(super) async fn insert(
             insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
             select id, edit, $3, $4, $5, $6, $7 from created
         )
-        select id as "id: KeyColumn", number as "number: GoalNumber",
+        select created.id as "id: KeyColumn", number as "number: GoalNumber",
             product as "product: ProductColumn", owner_id as "owner_id: KeyColumn",
-            edit as "edit: EditNumber"
-        from created"#,
+            login as "login: LoginColumn", edit as "edit: EditNumber"
+        from created join person on person.id = owner_id"#,
         product.as_str(),
         owner.uuid(),
         text.outcome,

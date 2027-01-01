@@ -1,17 +1,20 @@
+use alloc::vec::Vec;
+
 use crate::{
     approvals::{Answer, Version},
-    gates::done,
     ids::RunId,
-    issues::Issue,
-    runs::{Intent, Job, Outcome, Output, Status},
+    issues::{Fault, Issue},
+    runs::{Intent, Job, Landing, Outcome, Output, Purpose, Run, Status},
 };
 
-/// Why an issue came back to its builder. What only the hidden checks know has no run here,
+/// Why an issue goes back to its builder. What only the hidden checks know has no run here,
 /// so nobody can read its words from it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Setback {
     Build(RunId),
     Review(RunId),
+    /// Required checks of the repo failed, so the code host did not land it.
+    RequiredChecks(RunId),
     HiddenChecks,
     /// It was on main, and came out again.
     LiveCheck,
@@ -24,64 +27,69 @@ pub enum Setback {
 }
 
 impl Issue {
-    /// None in a first attempt, and after a new plan, because an old reason says nothing
-    /// about that. It names one reason, also when `decide` found two at once.
+    /// Everything in this attempt that speaks against its build, from old to new.
     #[must_use]
-    pub fn setback(&self) -> Option<Setback> {
-        if self.attempt_runs().any(|run| run.job == Job::Plan) {
-            return None;
-        }
-        let before = Self {
-            attempt: self.attempt.checked_sub(1)?,
-            ..self.clone()
+    pub fn setbacks(&self) -> Vec<Setback> {
+        // A person can let a failed run try again. Then it sends nothing back.
+        let has_failed = |run: &Run| {
+            run.status == Status::Ended(Outcome::Failed) && !self.retried.contains(&run.id)
         };
-        let runs = || before.attempt_runs().rev();
-        // A person can let a failed run try again. Then it sent nothing back.
-        let failed = || {
-            runs().filter(|run| {
-                run.status == Status::Ended(Outcome::Failed) && !before.retried.contains(&run.id)
-            })
+        let is_check = |run: &&Run| matches!(run.job, Job::Check { .. });
+        let newest_check = self.attempt_runs().rfind(is_check).map(|run| run.id);
+        // Main has a part of the map change as soon as a part of the change landed.
+        let has_the_map =
+            self.map.planned.is_none() || self.landings(Purpose::Change).next().is_some();
+        let is_same_map = |run: &Run| {
+            !has_the_map && Some(run.id) == newest_check && run.output() == Some(&Output::Map(None))
         };
-
-        if failed().any(|run| run.job == Job::LiveCheck) {
-            return Some(Setback::LiveCheck);
-        }
-        failed()
-            .find_map(|run| match &run.job {
-                Job::Build { .. } => Some(Setback::Build(run.id)),
-                Job::Review { .. } => Some(Setback::Review(run.id)),
-                // It only counts when the judge agrees.
-                Job::Check { .. } => done(&before, &Job::Judge { check: run.id })
-                    .is_ok()
-                    .then_some(Setback::HiddenChecks),
-                Job::Combine {
-                    intent: Intent::Change,
-                    ..
-                } => Some(Setback::Conflict),
-                Job::Combine {
-                    intent: Intent::Revert { .. } | Intent::Publish,
-                    ..
+        self.attempt_runs()
+            .filter_map(|run| {
+                if has_failed(run) {
+                    self.setback_of(run)
+                } else {
+                    is_same_map(run).then_some(Setback::SameMap)
                 }
-                | Job::Plan
-                | Job::WriteChecks { .. }
-                | Job::TryChecks { .. }
-                | Job::TryAccess
-                | Job::Judge { .. }
-                | Job::Land(_)
-                | Job::LiveCheck => None,
             })
-            .or_else(|| {
-                let check = runs().find(|run| matches!(run.job, Job::Check { .. }))?;
-                let is_same = check.output() == Some(&Output::Map(None));
-                (is_same && before.map.planned.is_some()).then_some(Setback::SameMap)
+            .chain(self.refused().map(Setback::Refused))
+            .collect()
+    }
+
+    fn setback_of(&self, failed: &Run) -> Option<Setback> {
+        match &failed.job {
+            Job::Build { .. } => Some(Setback::Build(failed.id)),
+            Job::Review { .. } => Some(Setback::Review(failed.id)),
+            Job::Check { .. } => (self.faults.get(&failed.id) == Some(&Fault::Change))
+                .then_some(Setback::HiddenChecks),
+            Job::Combine {
+                intent: Intent::Change,
+                ..
+            } => Some(Setback::Conflict),
+            Job::Land(Landing {
+                purpose: Purpose::Change,
+                ..
+            }) => Some(Setback::RequiredChecks(failed.id)),
+            Job::LiveCheck => Some(Setback::LiveCheck),
+            Job::Combine {
+                intent: Intent::Revert { .. },
+                ..
+            }
+            | Job::Land(Landing {
+                purpose: Purpose::Revert,
+                ..
             })
-            .or_else(|| {
-                // A combination with a newer main asks for no new yes.
-                let version = before.built()?.version();
-                let mut answers = before.merge_answers.iter();
-                answers
-                    .any(|answered| answered.version == version && answered.answer == Answer::No)
-                    .then_some(Setback::Refused(version))
-            })
+            | Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. } => None,
+        }
+    }
+
+    /// The version that a person refused to merge. A combination with a newer main asks for
+    /// no new yes.
+    fn refused(&self) -> Option<Version> {
+        let version = self.built()?.version();
+        let mut answers = self.merge_answers.iter();
+        answers
+            .any(|answered| answered.version == version && answered.answer == Answer::No)
+            .then_some(version)
     }
 }

@@ -5,6 +5,9 @@ use utoipa::ToSchema;
 
 use crate::{commits::CommitHash, products::ProductName, times::Timestamp};
 
+/// The exit code of `geonosis map diff` when the later map is not true.
+pub const UNTRUE_MAP: u8 = 3;
+
 /// The newest map that was saved for a product.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]

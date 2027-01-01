@@ -1,0 +1,104 @@
+name: Machine
+
+# Sets up a fresh machine with the processor of a Mac, and looks at what runs there.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/machine.yml
+      - Cargo.lock
+      - crates/server/src/github.rs
+      - crates/server/src/github/**
+      - crates/server/src/main.rs
+      - crates/server/src/products/**
+      - infra/machine/**
+      - rust-toolchain.toml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing by default. Each job gets only what it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  setup:
+    name: Set up a machine
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Remove what a fresh Ubuntu does not have
+        run: sudo apt-get purge --quiet=2 'docker-*' containerd.io 'postgresql*'
+
+      - name: Refuse to start without the key
+        run: |
+          if output=$(sudo infra/machine/setup.sh dev 2>&1); then exit 1; fi
+          grep --fixed-strings /etc/geonosis/gateway/anthropic <<<"$output"
+          [[ ! -e /etc/geonosis ]]
+          if command -v psql k3s; then exit 1; fi
+
+      - name: Set up the machine
+        run: |
+          echo not-a-key | sudo install -D --mode 600 /dev/stdin /etc/geonosis/gateway/anthropic
+          sudo infra/machine/setup.sh dev
+
+      - name: Save an issue
+        run: |
+          curl --fail --silent --show-error --json '{"product": "poggle", "title": "Fold constants"}' \
+            http://127.0.0.1:4000/api/issues
+
+      - name: Refuse only a part of the settings of the core loop
+        run: |
+          echo GEONOSIS_RUN_LIMIT=2 | sudo tee /etc/geonosis/loop.env
+          if output=$(sudo infra/machine/setup.sh dev 2>&1); then exit 1; fi
+          grep GEONOSIS_GITHUB_APP <<<"$output"
+
+      - name: Make the app
+        run: |
+          openssl genrsa -traditional 2048 >key.pem
+          python3 infra/machine/tests/github.py <key.pem >/dev/null 2>&1 &
+          api=http://127.0.0.1:8099
+          echo GEONOSIS_GITHUB_API=$api | sudo tee /etc/geonosis/loop.env
+          sudo GEONOSIS_GITHUB_API=$api bash -c 'infra/machine/create-app.sh geonosis-dev >output' &
+          timeout 30 bash -c 'until grep Open output; do sleep 1; done'
+          page=$(sed --quiet 's/^Open //p' output)
+          curl --fail --silent --show-error --output /dev/null \
+            "http://127.0.0.1:4004/created?code=code&state=${page##*/}"
+          wait $!
+          tail --lines 1 output | grep installations/new
+          sudo cmp key.pem /etc/geonosis/github.pem
+          [[ $(sudo stat --format '%U %a' /etc/geonosis/github.pem) == 'geonosis 400' ]]
+
+      - name: Set it up again with all of them
+        run: |
+          sudo install -D --mode 644 infra/machine/tests/product.toml /etc/geonosis/products/poggle/product.toml
+          sudo infra/machine/setup.sh dev
+
+      - name: See core work on the product
+        run: |
+          timeout 30 grep --max-count 1 dev/poggle < <(
+            sudo journalctl --unit geonosis --follow --lines all --output cat
+          )
+
+      - name: Read the issue
+        run: curl --fail --silent --show-error http://127.0.0.1:4000/api/issues/1 | grep 'Fold constants'
+
+      - name: Test the machine
+        run: sudo infra/machine/test.sh
+
+      - name: Show the logs
+        if: failure()
+        run: |
+          sudo journalctl --no-pager --lines 100 --unit geonosis --unit k3s || true
+          sudo docker logs --tail 50 geonosis-gateway || true

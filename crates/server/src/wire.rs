@@ -1,12 +1,12 @@
 //! Turns the types of the kernel into those of the API and back, when several subjects
 //! need them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use api::{
     changes as changes_wire,
-    commits::{CommitHash as WireCommit, RepoCommit},
-    issues as wire,
+    commits::{BuiltPart, CommitHash as WireCommit, PartDifference, RepoCommit},
+    feed, issues as wire,
     repos::RepoName,
     runs as runs_wire,
 };
@@ -14,10 +14,13 @@ use kernel::{
     commits::{CommitHash, InvalidCommitHash},
     criteria::Covered,
     issues::IssueState,
-    repos::{Commits, InvalidRepo, Repo},
-    runs::{Cause, Job, Outcome},
+    repos::{Change, Commits, Difference, InvalidRepo, Part, Repo},
+    runs::{Cause, Job, Outcome, Role},
+    steps::Setback,
 };
 use thiserror::Error;
+
+use crate::keys::Key as _;
 
 #[derive(Debug, Error)]
 pub enum InvalidCommits {
@@ -25,8 +28,6 @@ pub enum InvalidCommits {
     Repo(#[from] InvalidRepo),
     #[error(transparent)]
     Commit(#[from] InvalidCommitHash),
-    #[error("the repo `{0}` is there twice")]
-    Repeated(String),
 }
 
 pub(crate) const fn issue_state(state: IssueState) -> wire::IssueState {
@@ -39,19 +40,41 @@ pub(crate) const fn issue_state(state: IssueState) -> wire::IssueState {
     }
 }
 
+pub(crate) fn setback(setback: &Setback) -> feed::Setback {
+    match setback {
+        Setback::Build(run) => feed::Setback::Build { run: run.uuid() },
+        Setback::Review(run) => feed::Setback::Review { run: run.uuid() },
+        Setback::RequiredChecks(run) => feed::Setback::RequiredChecks { run: run.uuid() },
+        Setback::HiddenChecks => feed::Setback::HiddenChecks,
+        Setback::LiveCheck => feed::Setback::LiveCheck,
+        Setback::Conflict => feed::Setback::Conflict,
+        Setback::SameMap => feed::Setback::SameMap,
+        Setback::Refused(version) => feed::Setback::Refused {
+            version: version.as_str().to_owned(),
+        },
+    }
+}
+
 pub(crate) const fn run_job(job: &Job) -> runs_wire::Job {
     match job {
         Job::Plan => runs_wire::Job::Plan,
         Job::WriteChecks { .. } => runs_wire::Job::WriteChecks,
         Job::TryChecks { .. } => runs_wire::Job::TryChecks,
-        Job::TryAccess => runs_wire::Job::TryAccess,
         Job::Build { .. } => runs_wire::Job::Build,
         Job::Check { .. } => runs_wire::Job::Check,
-        Job::Judge { .. } => runs_wire::Job::Judge,
         Job::Review { .. } => runs_wire::Job::Review,
         Job::Combine { .. } => runs_wire::Job::Combine,
         Job::Land(_) => runs_wire::Job::Land,
         Job::LiveCheck => runs_wire::Job::LiveCheck,
+    }
+}
+
+pub(crate) const fn run_role(role: Role) -> runs_wire::Role {
+    match role {
+        Role::Planner => runs_wire::Role::Planner,
+        Role::Checker => runs_wire::Role::Checker,
+        Role::Builder => runs_wire::Role::Builder,
+        Role::Reviewer => runs_wire::Role::Reviewer,
     }
 }
 
@@ -73,6 +96,7 @@ const fn run_cause(cause: Cause) -> runs_wire::Cause {
         Cause::TimedOut => runs_wire::Cause::TimedOut,
         Cause::Refused => runs_wire::Cause::Refused,
         Cause::Unusable => runs_wire::Cause::Unusable,
+        Cause::BrokeOff => runs_wire::Cause::BrokeOff,
     }
 }
 
@@ -105,20 +129,48 @@ pub(crate) fn covers(covered: &BTreeSet<Covered>) -> Vec<changes_wire::Covered> 
 pub(crate) fn code(commits: &Commits) -> Vec<RepoCommit> {
     commits
         .iter()
-        .map(|(repo, commit)| RepoCommit {
-            repo: RepoName(repo.as_str().to_owned()),
-            commit: WireCommit(commit.as_str().to_owned()),
+        .map(|(repo, commit)| repo_commit(repo, commit))
+        .collect()
+}
+
+pub(crate) fn repo_commit(repo: &Repo, commit: &CommitHash) -> RepoCommit {
+    RepoCommit {
+        repo: repo_name(repo),
+        commit: commit_hash(commit),
+    }
+}
+
+/// `titles` are those of the parts, in the same order.
+pub(crate) fn differences(
+    change: &Change,
+    titles: impl IntoIterator<Item = Option<String>>,
+) -> Vec<PartDifference> {
+    let parts = change.differences().into_iter().zip(titles);
+    parts
+        .map(|(Difference { repo, base, head }, title)| PartDifference {
+            repo: repo_name(&repo),
+            base: commit_hash(&base),
+            head: commit_hash(&head),
+            title,
         })
         .collect()
 }
 
-pub(crate) fn commits(code: &[RepoCommit]) -> Result<Commits, InvalidCommits> {
-    let mut commits = BTreeMap::new();
-    for RepoCommit { repo, commit } in code {
-        let hash = CommitHash::parse(&commit.0)?;
-        if commits.insert(Repo::parse(&repo.0)?, hash).is_some() {
-            return Err(InvalidCommits::Repeated(repo.0.clone()));
-        }
-    }
-    Ok(commits)
+fn repo_name(repo: &Repo) -> RepoName {
+    RepoName(repo.as_str().to_owned())
+}
+
+fn commit_hash(commit: &CommitHash) -> WireCommit {
+    WireCommit(commit.as_str().to_owned())
+}
+
+pub(crate) fn parts(code: &[BuiltPart]) -> Result<Vec<Part>, InvalidCommits> {
+    code.iter()
+        .map(|BuiltPart { repo, commit, .. }| {
+            Ok(Part {
+                repo: Repo::parse(&repo.0)?,
+                commit: CommitHash::parse(&commit.0)?,
+            })
+        })
+        .collect()
 }

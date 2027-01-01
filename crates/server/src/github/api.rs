@@ -1,26 +1,52 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
-use kernel::{commits::CommitHash, repos::Repo};
-use octocrab::{FromResponse, Octocrab, map_github_error};
+use std::collections::BTreeSet;
+
+use api::times::Timestamp;
+use kernel::{commits::CommitHash, repos::Repo, runs::Moment};
+use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
+use reqwest::{Client, redirect::Policy};
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{DeserializeOwned, Error as _},
 };
 use serde_json::{Value, json};
 use thiserror::Error;
-use tokio::task::{JoinError, JoinSet};
 
-/// GitHub refuses many calls at once.
-const COPIES_AT_ONCE: usize = 8;
+use super::{
+    SILENCE,
+    rights::{Right, Rights, missing},
+};
+use crate::moments::moment;
+
 const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
 
-const PULL_REQUEST_STATE: &str = "query($repository: ID!, $branch: String!) {
+const PULL_REQUEST: &str = "query($repository: ID!, $branch: String!) {
     repository: node(id: $repository) {
         ... on Repository {
             pullRequests(headRefName: $branch, baseRefName: \"main\", states: OPEN, first: 1) {
-                nodes { mergeStateStatus }
+                nodes { id mergeStateStatus }
+            }
+        }
+    }
+}";
+
+/// The newest run of each check in each suite.
+const CHECKS: &str = "query($repository: ID!, $commit: GitObjectID!, $pull: ID!) {
+    repository: node(id: $repository) {
+        ... on Repository {
+            commit: object(oid: $commit) {
+                ... on Commit {
+                    checkSuites(first: 100) {
+                        nodes {
+                            checkRuns(first: 100, filterBy: {checkType: LATEST}) {
+                                nodes { name completedAt conclusion isRequired(pullRequestId: $pull) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -36,12 +62,24 @@ pub enum GitHubError {
     Refused { refusal: Refusal, message: String },
     #[error("a call to GitHub failed: {0}")]
     Failed(#[source] Box<octocrab::Error>),
-    #[error("GitHub could not say if main moved: {0}")]
+    #[error("a git call to GitHub failed: {0}")]
+    Git(#[from] reqwest::Error),
+    #[error("GitHub gave no clear answer: {0}")]
     Unclear(String),
-    #[error("a commit has more files than GitHub shows")]
-    TooManyFiles,
-    #[error("a copy of a file was stopped: {0}")]
-    Copy(#[from] JoinError),
+    #[error("the app cannot reach {}: {cause}", repo.as_str())]
+    Unreachable {
+        repo: Repo,
+        #[source]
+        cause: Box<Self>,
+    },
+    #[error("the app needs the right `{right}`. Add it at {page}")]
+    AppLacks { right: Right, page: String },
+    #[error("nobody accepted that the app has the right `{right}`. Accept it at {page}")]
+    NotAccepted { right: Right, page: String },
+    #[error("GitHub does not know the person `{0}`")]
+    UnknownPerson(String),
+    #[error("core is not connected to any repo")]
+    NoRepo,
     #[error("core is not connected to {}", .0.as_str())]
     NotConnected(Repo),
 }
@@ -60,8 +98,20 @@ impl From<octocrab::Error> for GitHubError {
 }
 
 impl GitHubError {
-    fn is(&self, wanted: Refusal) -> bool {
+    pub(super) fn is(&self, wanted: Refusal) -> bool {
         matches!(self, Self::Refused { refusal, .. } if *refusal == wanted)
+    }
+
+    pub(crate) fn is_lasting(&self) -> bool {
+        let Self::Refused { refusal, message } = self else {
+            return false;
+        };
+        match refusal {
+            Refusal::NotFound | Refusal::Conflict | Refusal::Invalid | Refusal::Other(413) => true,
+            // GitHub also answers this when core asked too often.
+            Refusal::Other(403) => !message.contains("rate limit"),
+            Refusal::Other(_) => false,
+        }
     }
 }
 
@@ -77,7 +127,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    const fn of(status: u16) -> Self {
+    pub(super) const fn of(status: u16) -> Self {
         match status {
             404 => Self::NotFound,
             409 => Self::Conflict,
@@ -100,34 +150,42 @@ impl Refusal {
 #[derive(Clone, Debug)]
 pub(super) struct Repository {
     client: Octocrab,
+    /// Unlike the other client, it can wait long for GitHub to take a push.
+    pub(super) git: Client,
+    pub(super) clone_url: String,
     repo: Repo,
     /// How GraphQL calls it.
     id: String,
+    /// The app itself.
+    committer: Signature,
 }
 
 /// The hash of the files of a commit.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
 pub(super) struct TreeHash(String);
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
-pub(super) struct File {
-    path: String,
-    mode: String,
-    #[serde(rename = "type")]
-    kind: String,
-    sha: String,
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Signature {
+    pub(super) name: String,
+    pub(super) email: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct CommitWords {
+    pub(crate) message: String,
+    pub(crate) author: Signature,
 }
 
 pub(super) struct Commit {
     pub(super) tree: TreeHash,
     pub(super) parents: Vec<CommitHash>,
-    pub(super) message: String,
+    pub(super) words: CommitWords,
 }
 
 impl Commit {
     pub(super) fn subject(&self) -> &str {
-        self.message.lines().next().unwrap_or_default()
+        self.words.message.lines().next().unwrap_or_default()
     }
 }
 
@@ -139,6 +197,28 @@ pub(super) enum Merged {
 pub(super) enum Moved {
     Done,
     Refused,
+}
+
+#[derive(Deserialize)]
+pub(super) struct User {
+    pub(super) id: u64,
+    login: String,
+    name: Option<String>,
+}
+
+impl User {
+    async fn with_login(client: &Octocrab, login: &str) -> Result<Self, GitHubError> {
+        Ok(client.get(format!("/users/{login}"), None::<&()>).await?)
+    }
+
+    /// With the address that GitHub gives to each account, so that no other one gets public.
+    pub(super) fn signature(self) -> Signature {
+        let Self { id, login, name } = self;
+        Signature {
+            email: format!("{id}+{login}@users.noreply.github.com"),
+            name: name.unwrap_or(login),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -155,18 +235,13 @@ fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Erro
 struct CommitAnswer {
     tree: TreeAnswer,
     parents: Vec<HashAnswer>,
-    message: String,
+    #[serde(flatten)]
+    words: CommitWords,
 }
 
 #[derive(Deserialize)]
 struct TreeAnswer {
     sha: TreeHash,
-}
-
-#[derive(Deserialize)]
-struct FilesAnswer {
-    tree: Vec<File>,
-    truncated: bool,
 }
 
 #[derive(Deserialize)]
@@ -201,17 +276,6 @@ enum Position {
     Identical,
 }
 
-#[derive(Deserialize, Serialize)]
-struct Blob {
-    content: String,
-    encoding: String,
-}
-
-#[derive(Deserialize)]
-struct BlobAnswer {
-    sha: String,
-}
-
 /// Whether the rules of main let GitHub merge a pull request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -234,13 +298,80 @@ struct RepositoryPullRequests {
 
 #[derive(Deserialize)]
 struct PullRequestNodes {
-    nodes: Vec<PullRequestNode>,
+    nodes: Vec<PullRequest>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct PullRequest {
+    id: String,
+    #[serde(rename = "mergeStateStatus")]
+    pub(super) state: PullRequestState,
+}
+
+#[derive(Deserialize)]
+struct ChecksAnswer {
+    repository: Option<RepositoryCommit>,
+}
+
+#[derive(Deserialize)]
+struct RepositoryCommit {
+    commit: Option<CheckedCommit>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PullRequestNode {
-    merge_state_status: PullRequestState,
+struct CheckedCommit {
+    check_suites: CheckSuiteNodes,
+}
+
+#[derive(Deserialize)]
+struct CheckSuiteNodes {
+    nodes: Vec<CheckSuite>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckSuite {
+    check_runs: CheckRunNodes,
+}
+
+#[derive(Deserialize)]
+struct CheckRunNodes {
+    nodes: Vec<CheckRun>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckRun {
+    name: String,
+    /// None while it runs.
+    completed_at: Option<Timestamp>,
+    /// None while it runs.
+    conclusion: Option<Conclusion>,
+    is_required: bool,
+}
+
+/// A check that was cancelled or waits for a person can still pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum Conclusion {
+    Failure,
+    TimedOut,
+    StartupFailure,
+    #[serde(other)]
+    Other,
+}
+
+impl CheckRun {
+    fn has_failed(&self) -> bool {
+        self.conclusion
+            .is_some_and(|conclusion| conclusion != Conclusion::Other)
+    }
+
+    fn is_from(&self, since: Moment) -> bool {
+        self.completed_at
+            .is_none_or(|completed| moment(completed.0).is_ok_and(|completed| completed >= since))
+    }
 }
 
 #[derive(Deserialize)]
@@ -269,25 +400,56 @@ fn empty_answer() -> GitHubError {
 
 impl Repository {
     /// Finds the installation of the app that reaches this repo.
-    pub(super) async fn connect(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
+    pub(super) async fn connect(
+        app: &Octocrab,
+        bot: &str,
+        repo: &Repo,
+    ) -> Result<Self, GitHubError> {
         #[derive(Deserialize)]
         struct InstallationAnswer {
             id: u64,
+            html_url: String,
+            permissions: Rights,
         }
         #[derive(Deserialize)]
         struct RepositoryAnswer {
             node_id: String,
+            clone_url: String,
         }
         let path = format!("/repos/{}", repo.as_str());
         let installation: InstallationAnswer =
             app.get(format!("{path}/installation"), None::<&()>).await?;
+        if let Some(right) = missing(&installation.permissions) {
+            let page = installation.html_url;
+            return Err(GitHubError::NotAccepted { right, page });
+        }
         let client = app.installation(installation.id.into())?;
-        let RepositoryAnswer { node_id } = client.get(path, None::<&()>).await?;
+        let RepositoryAnswer { node_id, clone_url } = client.get(path, None::<&()>).await?;
+        let committer = User::with_login(&client, bot).await?.signature();
         Ok(Self {
             client,
+            git: Client::builder()
+                .connect_timeout(SILENCE)
+                // Another address must not get the token.
+                .redirect(Policy::none())
+                .build()?,
+            clone_url,
             repo: repo.clone(),
             id: node_id,
+            committer,
         })
+    }
+
+    pub(super) async fn user_with_login(&self, login: &str) -> Result<User, GitHubError> {
+        User::with_login(&self.client, login).await
+    }
+
+    pub(super) async fn user_with_id(&self, id: &str) -> Result<User, GitHubError> {
+        Ok(self.client.get(format!("/user/{id}"), None::<&()>).await?)
+    }
+
+    pub(super) async fn token(&self) -> Result<SecretString, GitHubError> {
+        Ok(self.client.installation_token().await?)
     }
 
     pub(super) async fn main_commit(&self) -> Result<CommitHash, GitHubError> {
@@ -297,7 +459,16 @@ impl Repository {
 
     /// Whether this commit is on main, or under it.
     pub(super) async fn main_contains(&self, commit: &CommitHash) -> Result<bool, GitHubError> {
-        let path = format!("compare/{}...main?per_page=1", commit.as_str());
+        self.contains("main", commit).await
+    }
+
+    /// Whether this commit is the head, or under it. The head is a branch or a commit.
+    pub(super) async fn contains(
+        &self,
+        head: &str,
+        commit: &CommitHash,
+    ) -> Result<bool, GitHubError> {
+        let path = format!("compare/{}...{head}?per_page=1", commit.as_str());
         match self.get::<CompareAnswer>(&path).await {
             Ok(found) => Ok(match found.status {
                 Position::Ahead | Position::Identical => true,
@@ -365,19 +536,26 @@ impl Repository {
             .await?;
         Ok(Commit {
             tree: found.tree.sha,
-            parents: found.parents.into_iter().map(|parent| parent.sha).collect(),
-            message: found.message,
+            parents: found.parents.into_iter().map(|one| one.sha).collect(),
+            words: found.words,
         })
     }
 
     pub(super) async fn create_commit(
         &self,
-        message: &str,
+        words: &CommitWords,
         tree: &TreeHash,
         parents: &[&CommitHash],
     ) -> Result<CommitHash, GitHubError> {
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
-        let new = json!({"message": message, "tree": tree, "parents": parents});
+        let new = json!({
+            "message": words.message,
+            "author": words.author,
+            // GitHub would take the author.
+            "committer": self.committer,
+            "tree": tree,
+            "parents": parents,
+        });
         let created: HashAnswer = self.post("git/commits", &new).await?;
         Ok(created.sha)
     }
@@ -395,71 +573,39 @@ impl Repository {
         }
     }
 
-    pub(super) async fn files(&self, tree: &TreeHash) -> Result<Vec<File>, GitHubError> {
-        let found: FilesAnswer = self
-            .get(&format!("git/trees/{}?recursive=1", tree.0))
-            .await?;
-        if found.truncated {
-            return Err(GitHubError::TooManyFiles);
-        }
-        Ok(found
-            .tree
-            .into_iter()
-            .filter(|file| file.kind == "blob")
-            .collect())
-    }
-
-    /// Gives the content of these files to another repo, for this folder of it.
-    pub(super) async fn copy_files(
-        &self,
-        files: Vec<File>,
-        to: &Self,
-        folder: &str,
-    ) -> Result<Vec<File>, GitHubError> {
-        let mut done = Vec::new();
-        // One after the other, many files would take longer than core waits.
-        for some in files.chunks(COPIES_AT_ONCE) {
-            let mut copies = JoinSet::new();
-            for file in some.iter().cloned() {
-                let (from, to) = (self.clone(), to.clone());
-                let path = format!("{folder}/{}", file.path);
-                copies.spawn(async move {
-                    let blob: Blob = from.get(&format!("git/blobs/{}", file.sha)).await?;
-                    let BlobAnswer { sha } = to.post("git/blobs", &blob).await?;
-                    Ok::<_, GitHubError>(File { path, sha, ..file })
-                });
-            }
-            while let Some(copy) = copies.join_next().await {
-                done.push(copy??);
-            }
-        }
-        Ok(done)
-    }
-
-    pub(super) async fn create_tree(
-        &self,
-        base: &TreeHash,
-        files: &[File],
-    ) -> Result<TreeHash, GitHubError> {
-        let new = json!({"base_tree": base, "tree": files});
-        let created: TreeAnswer = self.post("git/trees", &new).await?;
-        Ok(created.sha)
-    }
-
     /// None when no pull request from this branch to main is open.
-    pub(super) async fn pull_request_state(
+    pub(super) async fn pull_request(
         &self,
         branch: &str,
-    ) -> Result<Option<PullRequestState>, GitHubError> {
+    ) -> Result<Option<PullRequest>, GitHubError> {
         let variables = json!({"repository": self.id, "branch": branch});
-        let answer: GraphAnswer<PullRequestsAnswer> =
-            self.graph(PULL_REQUEST_STATE, &variables).await?;
-        if let Some(error) = answer.errors.into_iter().next() {
-            return Err(GitHubError::Unclear(error.message));
-        }
-        let repository = answer.data.and_then(|data| data.repository);
-        let pulls = repository.ok_or_else(empty_answer)?.pull_requests;
-        Ok(pulls.nodes.first().map(|pull| pull.merge_state_status))
+        let answer: PullRequestsAnswer = self.query(PULL_REQUEST, &variables).await?;
+        let pulls = answer.repository.ok_or_else(empty_answer)?.pull_requests;
+        Ok(pulls.nodes.into_iter().next())
+    }
+
+    /// The names of the checks of this commit that failed since then, of those that the pull
+    /// request needs.
+    pub(super) async fn failed_checks(
+        &self,
+        pull: &PullRequest,
+        commit: &CommitHash,
+        since: Moment,
+    ) -> Result<BTreeSet<String>, GitHubError> {
+        let variables = json!({
+            "repository": self.id,
+            "commit": commit.as_str(),
+            "pull": pull.id,
+        });
+        let answer: ChecksAnswer = self.query(CHECKS, &variables).await?;
+        let checked = answer.repository.and_then(|repository| repository.commit);
+        let suites = checked.ok_or_else(empty_answer)?.check_suites.nodes;
+        Ok(suites
+            .into_iter()
+            .flat_map(|suite| suite.check_runs.nodes)
+            .filter(|run| run.is_required && run.has_failed() && run.is_from(since))
+            .map(|run| run.name)
+            .collect())
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to
@@ -505,6 +651,18 @@ impl Repository {
             Some(_) => Ok(Moved::Done),
             None => Err(empty_answer()),
         }
+    }
+
+    async fn query<T: DeserializeOwned>(
+        &self,
+        query: &str,
+        variables: &Value,
+    ) -> Result<T, GitHubError> {
+        let answer: GraphAnswer<T> = self.graph(query, variables).await?;
+        if let Some(error) = answer.errors.into_iter().next() {
+            return Err(GitHubError::Unclear(error.message));
+        }
+        answer.data.ok_or_else(empty_answer)
     }
 
     async fn graph<T: DeserializeOwned>(

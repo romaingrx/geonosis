@@ -3,10 +3,17 @@
 //! Core keeps nothing about it here. The marks on GitHub say what became of a run, so any
 //! server can go on with what another one began.
 
+mod accounts;
 mod api;
+mod app_files;
 mod combining;
+mod git;
 mod landing;
 mod marks;
+mod registration;
+mod rights;
+mod routes;
+mod squashing;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -19,19 +26,30 @@ use kernel::{
     ids::RunId,
     repos::{Commits, Edit, Repo},
     runs::{Job, Landing, Moment, Run},
-    steps::Seen,
 };
 use octocrab::Octocrab;
 
-pub use self::api::{GitHubError, Refusal};
-use self::{api::Repository, marks::Mark};
-use crate::reconciler::{CodeHost, OutsideError};
+pub(crate) use self::api::CommitWords;
+pub(crate) use self::git::GitService;
+pub(crate) use self::marks::PartNumber;
+use self::{accounts::App, api::Repository, marks::Mark};
+pub use self::{
+    api::{GitHubError, Refusal},
+    app_files::{APP_ID, AppFiles, AppFilesError},
+    registration::{AppName, InvalidAppName, Registration},
+    rights::Right,
+    routes::{RegisterError, register},
+};
+use crate::reconciler::{CodeHost, OutsideError, Progress};
+
+/// Where people see it.
+const WEB: &str = "https://github.com";
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
 
 /// The repos that core works in, each through the installation of the same GitHub App.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct GitHub {
     repositories: BTreeMap<Repo, Repository>,
 }
@@ -56,9 +74,17 @@ impl GitHub {
             .set_read_timeout(Some(SILENCE))
             .app_from_rsa_pem(app_id.into(), private_key)?
             .build()?;
+        let own = App::of(&app).await?;
+        own.check_rights()?;
+        let bot = own.bot();
         let mut repositories = BTreeMap::new();
         for repo in repos {
-            let repository = Repository::connect(&app, &repo).await?;
+            let repository = Repository::connect(&app, &bot, &repo)
+                .await
+                .map_err(|cause| GitHubError::Unreachable {
+                    repo: repo.clone(),
+                    cause: cause.into(),
+                })?;
             repositories.insert(repo, repository);
         }
         Ok(Self { repositories })
@@ -83,19 +109,19 @@ impl CodeHost for GitHub {
         Ok(self.repository(repo)?.main_commit().await?)
     }
 
-    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Progress>, OutsideError> {
         Ok(match &run.job {
-            Job::Combine { base, .. } => combining::seen(self, run.id, base).await?,
+            Job::Combine { base, .. } => combining::seen(self, run.id, base)
+                .await?
+                .map(Progress::from),
             Job::Land(landing) => {
                 landing::carry_on(self.repository(&landing.repo)?, run, landing, now).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Build { .. }
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::LiveCheck => None,
         })
@@ -104,7 +130,7 @@ impl CodeHost for GitHub {
     async fn combine(
         &self,
         run: RunId,
-        edits: &BTreeMap<Repo, Edit>,
+        edits: &[Edit],
         base: &Commits,
     ) -> Result<(), OutsideError> {
         Ok(combining::combine(self, run, edits, base).await?)
@@ -114,7 +140,7 @@ impl CodeHost for GitHub {
     /// after a stop.
     async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         let repository = self.repository(&landing.repo)?;
-        if Mark::find(repository, run).await?.is_none() {
+        if Mark::all(repository, run).await?.is_empty() {
             Mark::Landing.leave(repository, run, &landing.head).await?;
         }
         Ok(())

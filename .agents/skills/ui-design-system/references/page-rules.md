@@ -9,6 +9,13 @@ Look at the page to check each rule.
 3. **Every page has the same frame.** The top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
 4. **One main action.** A page has one filled button at most.
 
+## Arranging the page of a record
+
+- **Start from the questions of the reader, in order:** what waits for me, what is it for, can I trust it, what happened.
+- **One group for each question.** A field of the data is no reason for a heading, and a clear text needs none.
+- **The first group is the only card.** Text and lists follow. History comes last and shows its newest lines.
+- **Inside a group,** use the `group` heading and less space than between groups.
+
 ## Color
 
 5. **The accent has three uses:** the main button, what waits for the person, and what is new. Links, numbers, headings and the selected tab never have it.

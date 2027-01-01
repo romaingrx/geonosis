@@ -19,6 +19,15 @@ items:
     metadata:
       name: core
       namespace: runs
+  # The sign-in of core. Kubernetes fills in a token that does not end.
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: core
+      namespace: runs
+      annotations:
+        kubernetes.io/service-account.name: core
+    type: kubernetes.io/service-account-token
   # For the pods of runs. It gets no role.
   - apiVersion: v1
     kind: ServiceAccount
@@ -26,6 +35,31 @@ items:
       name: run
       namespace: runs
     automountServiceAccountToken: false
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: default-deny-ingress
+      namespace: runs
+    spec:
+      podSelector: {}
+      policyTypes: [Ingress]
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: product
+      namespace: runs
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: product
+      policyTypes: [Ingress, Egress]
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: checks
+          ports:
+            - port: 4003
   - apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:

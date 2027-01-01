@@ -4,6 +4,7 @@ mod answers;
 mod details;
 mod needed;
 mod questions;
+mod routes;
 mod service;
 mod store;
 
@@ -22,11 +23,12 @@ pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
     details::details,
     needed::Needed,
+    routes::{Contract, routes},
     service::{answers, ask, reassign},
-    store::{Words, is_paused, merge_refusal, of_issue},
+    store::{MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, of_issue},
 };
 use crate::{
-    history::{FromTo, Subject},
+    history::{FromTo, Message, Subject},
     keys::Key as _,
 };
 
@@ -108,5 +110,13 @@ impl Subject for DecisionId {
 
     fn id(self) -> String {
         self.uuid().to_string()
+    }
+
+    fn told(fact: &DecisionFact) -> Option<Message> {
+        match fact {
+            DecisionFact::Asked { .. }
+            | DecisionFact::Reassigned { .. }
+            | DecisionFact::Answered { .. } => None,
+        }
     }
 }

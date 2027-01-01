@@ -5,10 +5,10 @@ use kernel::{
     gates::{Approval, Gap, Unapproved, gaps},
     ids::{IssueId, PersonId},
     issues::{Issue, IssueState},
-    runs::{Cause, Intent, Job, Outcome, Output, Purpose, Status},
+    runs::{Cause, Job, Outcome, Output, Status},
 };
 
-use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version};
+use crate::factory::{ADA, BOB, Factory, commit, criterion, part, repo, version};
 
 /// Closes the open gate of a state with one change, and returns what is missing.
 fn gaps_after(state: IssueState, change: impl FnOnce(&mut Factory)) -> Vec<Gap> {
@@ -54,7 +54,6 @@ fn plan_names_what_is_missing() {
         matches!(job, Job::WriteChecks { .. })
     });
     assert_needed(IssueState::Plan, |job| matches!(job, Job::TryChecks { .. }));
-    assert_needed(IssueState::Plan, |job| *job == Job::TryAccess);
 }
 
 #[test]
@@ -100,7 +99,7 @@ fn prove_needs_a_check_and_a_review_of_this_change() {
     assert_needed(IssueState::Prove, |job| matches!(job, Job::Review { .. }));
 
     let gaps = gaps_after(IssueState::Prove, |factory| {
-        let other = Output::Built([(repo("poggle"), commit(9))].into());
+        let other = Output::Built(vec![part(repo("poggle"), commit(9))]);
         end_all(
             &mut factory.issue,
             |job| matches!(job, Job::Build { .. }),
@@ -147,23 +146,6 @@ fn prove_compares_the_map_in_the_code_with_the_approved_one() {
 #[test]
 fn ship_needs_each_part_of_the_way_out() {
     assert_needed(IssueState::Ship, |job| *job == Job::LiveCheck);
-
-    let unpublished = gaps_after(IssueState::Ship, |factory| {
-        forget(
-            &mut factory.issue,
-            |job| matches!(job, Job::Land(landing) if landing.purpose == Purpose::Publish),
-        );
-    });
-    assert!(
-        matches!(
-            *unpublished,
-            [Gap::Missing(Job::Combine {
-                intent: Intent::Publish,
-                ..
-            })]
-        ),
-        "{unpublished:?}"
-    );
 
     let unapproved = gaps_after(IssueState::Ship, |factory| {
         forget(&mut factory.issue, |job| {
@@ -228,18 +210,18 @@ fn a_new_meaning_makes_the_checks_outdated() {
 fn a_third_broken_run_needs_a_person() {
     let broken = |times: usize| {
         gaps_after(IssueState::Plan, |factory| {
-            forget(&mut factory.issue, |job| matches!(job, Job::TryAccess));
+            forget(&mut factory.issue, |job| *job == Job::Plan);
             for _ in 0..times {
-                factory.save(Job::TryAccess);
+                factory.save(Job::Plan);
             }
             end_all(
                 &mut factory.issue,
-                |job| *job == Job::TryAccess,
+                |job| *job == Job::Plan,
                 &Outcome::Broken(Cause::Lost),
             );
         })
     };
-    assert_eq!(broken(2), [Gap::Missing(Job::TryAccess)]);
+    assert_eq!(broken(2), [Gap::Missing(Job::Plan)]);
     assert!(matches!(*broken(3), [Gap::Stuck(_)]));
 }
 
@@ -247,13 +229,13 @@ fn a_third_broken_run_needs_a_person() {
 fn a_person_can_let_a_broken_run_try_again() {
     let gaps = gaps_after(IssueState::Plan, |factory| {
         for run in &mut factory.issue.runs {
-            if run.job == Job::TryAccess {
+            if run.job == Job::Plan {
                 run.status = Status::Ended(Outcome::Failed);
                 factory.issue.retried.insert(run.id);
             }
         }
     });
-    assert_eq!(gaps, [Gap::Missing(Job::TryAccess)]);
+    assert_eq!(gaps, [Gap::Missing(Job::Plan)]);
 }
 
 #[test]

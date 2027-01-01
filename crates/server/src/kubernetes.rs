@@ -3,6 +3,7 @@
 mod geo;
 mod identity;
 mod names;
+mod product;
 mod sandbox;
 mod state;
 mod tokens;
@@ -17,11 +18,13 @@ use kube::{
     api::{DeleteParams, ListParams, PostParams},
 };
 
-pub use self::{geo::Addresses, sandbox::PodSize, tokens::KubernetesTokens};
-use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::state};
+pub use self::{
+    geo::Addresses, product::KubernetesProductPods, sandbox::PodSize, tokens::KubernetesTokens,
+};
+use self::{identity::Identity, names::NAMESPACE, sandbox::sandbox, state::pods_of_run};
 use crate::{
     products::Product,
-    reconciler::{OutsideError, PodState, Pods},
+    reconciler::{OutsideError, Pods, PodsOfRun},
 };
 
 #[derive(Clone, Debug)]
@@ -48,7 +51,7 @@ fn failed(error: impl Into<Box<dyn error::Error + Send + Sync>>) -> OutsideError
 
 #[async_trait]
 impl Pods for KubernetesPods {
-    async fn list(&self) -> Result<BTreeMap<RunId, PodState>, OutsideError> {
+    async fn list(&self) -> Result<BTreeMap<RunId, PodsOfRun>, OutsideError> {
         let mut runs: BTreeMap<RunId, Vec<(Identity, Pod)>> = BTreeMap::new();
         for pod in self
             .pods
@@ -61,7 +64,7 @@ impl Pods for KubernetesPods {
         }
         Ok(runs
             .into_iter()
-            .map(|(run, pods)| (run, state(&pods)))
+            .map(|(run, pods)| (run, pods_of_run(&pods)))
             .collect())
     }
 
@@ -73,8 +76,8 @@ impl Pods for KubernetesPods {
                 pod: *pod,
                 pods_of_run: facts.pods.len(),
             };
-            let sandbox = sandbox(&identity, &product.image, self.size, self.addresses, &facts)
-                .map_err(failed)?;
+            let sandbox =
+                sandbox(&identity, product, self.size, self.addresses, &facts).map_err(failed)?;
             match self.pods.create(&PostParams::default(), &sandbox).await {
                 Ok(_) => {}
                 Err(Error::Api(status)) if status.is_already_exists() => {}

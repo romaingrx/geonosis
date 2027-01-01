@@ -1,38 +1,41 @@
 mod change;
 mod feed;
+mod messages;
 mod planning;
 mod routes;
 mod saved;
 mod service;
 mod store;
 
-use api::issues as wire;
+use api::{feed::Setback, issues as wire};
 use kernel::{
+    approvals::Version,
     ids::{IssueId, PersonId, RunId},
     issues::{IssueState, Title},
     products::ProductName,
-    steps::Blame,
+    steps::{self, Blame},
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, FromTo, Subject},
+    history::{Entry, FromTo, Message, Quote, Subject},
     keys::Key as _,
     numbers::{GoalNumber, IssueNumber},
     people::Login,
-    wire::issue_state,
+    wire::{issue_state, setback},
 };
 
-pub use self::{
-    planning::InvalidPlan,
-    service::{DropError, Issues},
-};
 pub(crate) use self::{
+    messages::waiting,
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::{forget_failures, in_progress, planned},
+    store::{Planned, forget_failures, in_progress, planned},
+};
+pub use self::{
+    planning::InvalidPlan,
+    service::{DropError, Issues},
 };
 
 pub(crate) struct Issue {
@@ -49,6 +52,21 @@ impl Issue {
     fn created(&self) -> sqlx::Result<Entry> {
         let created = IssueFact::Created { id: self.id.uuid() };
         Entry::new(&self.product, self.number, &created)
+    }
+}
+
+impl Planned {
+    pub(crate) fn owner(&self) -> PersonId {
+        self.owner.into()
+    }
+
+    /// For the commit of a part. One without a title has that of the issue.
+    pub(crate) fn commit_message(&self, part: Option<&Title>) -> String {
+        format!(
+            "{}\n\nGeonosis issue {}\n",
+            part.unwrap_or(&self.title).as_str(),
+            self.number
+        )
     }
 }
 
@@ -71,6 +89,9 @@ pub enum IssueFact {
         /// Whether it counts as a failure of the builder.
         failed: bool,
     },
+    /// One reason why it went back to Build, right after it did.
+    #[serde(rename = "issue.set_back")]
+    SetBack { because: Setback },
     #[serde(rename = "issue.reassigned")]
     Reassigned { owner: FromTo<Uuid> },
     #[serde(rename = "issue.dropped")]
@@ -94,6 +115,12 @@ impl IssueFact {
         Self::WentBack {
             state: states(from, to),
             failed: blame == Blame::Build,
+        }
+    }
+
+    fn set_back(because: &steps::Setback) -> Self {
+        Self::SetBack {
+            because: setback(because),
         }
     }
 
@@ -124,6 +151,7 @@ impl IssueFact {
             Self::Created { .. }
             | Self::Advanced { .. }
             | Self::WentBack { .. }
+            | Self::SetBack { .. }
             | Self::Dropped { .. }
             | Self::Planned { .. } => Vec::new(),
         }
@@ -145,5 +173,42 @@ impl Subject for IssueNumber {
 
     fn id(self) -> String {
         self.to_string()
+    }
+
+    fn told(fact: &IssueFact) -> Option<Message> {
+        match fact {
+            IssueFact::SetBack { because } => Some(told(because)),
+            IssueFact::Created { .. }
+            | IssueFact::Advanced { .. }
+            | IssueFact::WentBack { .. }
+            | IssueFact::Reassigned { .. }
+            | IssueFact::Dropped { .. }
+            | IssueFact::Planned { .. } => None,
+        }
+    }
+}
+
+fn told(because: &Setback) -> Message {
+    let quoting =
+        |sentence, run: &Uuid| Message::quoting(sentence, Quote::Run(RunId::from_uuid(*run)));
+    match because {
+        Setback::Build { run } => quoting("The build itself failed.", run),
+        Setback::Review { run } => quoting("A reviewer refused it.", run),
+        Setback::RequiredChecks { run } => quoting(
+            "It was not merged, because these checks of the repo failed.",
+            run,
+        ),
+        Setback::HiddenChecks => Message::new(
+            "It failed the checks that you do not see. Nobody can tell you more about them.",
+        ),
+        Setback::LiveCheck => Message::new(
+            "It was merged, did not work in the running product, and was taken out again.",
+        ),
+        Setback::Conflict => Message::new("It could not be combined with the main branch."),
+        Setback::SameMap => Message::new("It did not make the planned change of the map."),
+        Setback::Refused { version } => Message::quoting(
+            "A person refused to merge it.",
+            Quote::Refusal(Version::new(version.clone())),
+        ),
     }
 }

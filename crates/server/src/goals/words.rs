@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use api::goals::{Criterion, GoalText};
+use api::goals::GoalText;
+use kernel::characters::{is_blank, is_hidden_in_prose};
 use thiserror::Error;
 
 /// The words of a goal that is whole.
@@ -13,6 +14,8 @@ pub enum InvalidWords {
         "a goal needs an outcome, a reason and criteria, and each criterion needs a text and a way to check it"
     )]
     Incomplete,
+    #[error("{0} has a character that a person cannot see")]
+    Hidden(&'static str),
     #[error("the criterion `{0}` is there twice")]
     Repeated(String),
 }
@@ -20,19 +23,26 @@ pub enum InvalidWords {
 impl Words {
     /// # Errors
     ///
-    /// Returns an error when a part is missing, or two criteria have one id.
+    /// Returns an error when a part is missing, a person cannot see all of it, or two criteria have one id.
     pub fn parse(text: GoalText) -> Result<Self, InvalidWords> {
-        let is_blank = |words: &String| words.trim().is_empty();
-        let is_unusable = |criterion: &Criterion| {
-            [&criterion.id, &criterion.text, &criterion.check]
-                .into_iter()
-                .any(is_blank)
-        };
-        if is_blank(&text.outcome)
-            || is_blank(&text.why)
-            || text.criteria.is_empty()
-            || text.criteria.iter().any(is_unusable)
-        {
+        let criteria = text.criteria.iter().flat_map(|criterion| {
+            [
+                ("the id of a criterion", &criterion.id),
+                ("the text of a criterion", &criterion.text),
+                ("the check of a criterion", &criterion.check),
+            ]
+        });
+        let needed = [("the outcome", &text.outcome), ("the reason", &text.why)]
+            .into_iter()
+            .chain(criteria);
+        let hidden = needed
+            .clone()
+            .chain([("the interface", &text.interface)])
+            .find(|(_, words)| words.contains(is_hidden_in_prose));
+        if let Some((field, _)) = hidden {
+            return Err(InvalidWords::Hidden(field));
+        }
+        if text.criteria.is_empty() || needed.into_iter().any(|(_, words)| is_blank(words)) {
             return Err(InvalidWords::Incomplete);
         }
         let mut seen = BTreeSet::new();

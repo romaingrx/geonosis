@@ -47,7 +47,6 @@ allow-build-scripts = [
   "proc-macro2",
   "psm",
   "quote",
-  "ring",
   "rustls",
   "rustversion",
   "serde",

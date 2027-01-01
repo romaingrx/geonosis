@@ -1,17 +1,23 @@
 use std::{fs, os::unix::fs::symlink, path::PathBuf};
 
+use api::checks::FilePath;
 use kernel::{products::ProductName, repos::Repo, runs::Role};
-use server::products::{Agent, Settings, SettingsError};
+use server::{
+    github::GitHub,
+    people::{self, Login},
+    products::{Agent, Program, Settings, SettingsError},
+};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::client::ada;
+use crate::client::{enroll, on_github};
 
 pub(crate) const PRODUCT: &str = r#"
 owner = "Ada"
 repos = ["ada/poggle", "ada/site"]
 checks_repo = "ada/poggle-checks"
 image = "geonosis.test/poggle"
+program = { build = "make", path = "out/poggle" }
 
 [agents]
 planner = { harness = "claude-code", provider = "anthropic", model = "claude-planner" }
@@ -47,9 +53,12 @@ impl Drop for Folder {
 
 #[sqlx::test]
 async fn every_product_of_the_folder_is_read(pool: PgPool) {
-    let ada = ada(&pool).await;
+    let login = Login::parse("ada").unwrap();
+    let ada = people::enroll_account(&pool, &login, &on_github("7")).await;
+    let ada = ada.unwrap();
     let folder = Folder::new(&[("poggle", PRODUCT), ("shop", PRODUCT)]);
-    let products = folder.read().unwrap().with_owners(&pool).await.unwrap();
+    let products = folder.read().unwrap().with_owners(&pool, GitHub::SYSTEM);
+    let products = products.await.unwrap();
     let [poggle, shop] = products.iter().collect::<Vec<_>>()[..] else {
         panic!("{products:?}");
     };
@@ -66,6 +75,11 @@ async fn every_product_of_the_folder_is_read(pool: PgPool) {
         effort: Some("high".to_owned()),
     };
     assert_eq!(*builder, expected);
+    let program = Program {
+        build: "make".to_owned(),
+        path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+    };
+    assert_eq!(poggle.program, program);
     assert_eq!(poggle.live_address, None);
 }
 
@@ -85,6 +99,7 @@ fn a_mistake_is_named_with_its_file() {
             "missing field `image`",
         ),
         (change("geonosis.test/poggle", " "), "this text is empty"),
+        (change("path = ", "folder = "), "unknown field `folder`"),
         (change("\"Ada\"", "\"\""), "a login cannot be empty"),
         (change("ada/site", "site"), "a repo is `owner/name`"),
         (
@@ -152,9 +167,14 @@ fn a_product_that_cannot_be_read_is_named() {
 #[sqlx::test]
 async fn an_owner_that_core_does_not_know_is_a_mistake(pool: PgPool) {
     let folder = Folder::new(&[("poggle", PRODUCT)]);
-    let settings = folder.read().unwrap();
-    let error = settings.with_owners(&pool).await.unwrap_err().to_string();
     let file = folder.0.join("poggle/product.toml");
-    let expected = format!("{}: core does not know the owner `Ada`", file.display());
-    assert_eq!(error, expected);
+    let assert_mistake = async |mistake: &str| {
+        let found = folder.read().unwrap().with_owners(&pool, GitHub::SYSTEM);
+        let error = found.await.unwrap_err().to_string();
+        let expected = format!("{}: core does not know the {mistake}", file.display());
+        assert!(error.starts_with(&expected), "{error}");
+    };
+    assert_mistake("owner `Ada`").await;
+    enroll(&pool, "ada").await;
+    assert_mistake("account of the owner `Ada`").await;
 }

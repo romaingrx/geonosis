@@ -11,6 +11,7 @@ export function createQueryClient(): QueryClient {
 				refetchOnReconnect: true,
 				retry: (failures, error) => failures < 1 && isTransientError(error),
 			},
+			mutations: { networkMode: "always" },
 		},
 	});
 }

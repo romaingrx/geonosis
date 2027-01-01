@@ -30,7 +30,7 @@ use tokio::task;
 
 use crate::{
     client::{enroll, get, get_as, key, lose_access, member},
-    work::{REPO, Work, criterion, goal_text, reason, service},
+    work::{REPO, Work, criterion, goal_text, planned, reason, service},
 };
 
 fn path(work: &Work) -> String {
@@ -185,6 +185,30 @@ async fn the_whole_way_of_an_issue_is_there(pool: PgPool) {
     );
 }
 
+#[sqlx::test]
+async fn a_change_that_goes_back_says_why(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.fail_landing("test").await;
+    work.run_until(|step| matches!(step, Step::Back { .. }))
+        .await;
+    let run: Uuid = sqlx::query_scalar("select id from run where job = 'land'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let because = json!({"kind": "required_checks", "run": run});
+    let core = || app("Geonosis", None);
+    assert_eq!(
+        of_kinds(&history(&work).await, &["went_back", "set_back"]),
+        [
+            (
+                json!({"kind": "went_back", "from": "ship", "to": "build", "failed": true}),
+                core()
+            ),
+            (json!({"kind": "set_back", "because": because}), core()),
+        ]
+    );
+}
+
 /// The words of a run can tell a builder about the hidden checks.
 #[sqlx::test]
 async fn nothing_that_a_run_said_is_there_but_the_plan(pool: PgPool) {
@@ -219,7 +243,7 @@ async fn a_new_plan_shows_the_one_before(pool: PgPool) {
         .await
         .unwrap();
     let second = work.until_running(|job| *job == Job::Plan).await;
-    let mut result = serde_json::to_value(work.planned()).unwrap();
+    let mut result = serde_json::to_value(planned()).unwrap();
     result["covers"][0]["revision"] = json!(2);
     let result = serde_json::from_value(result).unwrap();
     work.hand_in(Caller::Run(second), second, result)
@@ -234,7 +258,6 @@ async fn a_new_plan_shows_the_one_before(pool: PgPool) {
     let events = history(&work).await;
     let plan = |revision: u32| {
         json!({
-            "goal": work.goal.get(),
             "covers": [{"kind": "criterion", "id": "folds", "revision": revision}],
             "repos": [REPO],
             "map_change": [],

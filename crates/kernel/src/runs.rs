@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use core::time::Duration;
 
 use thiserror::Error;
@@ -7,12 +8,16 @@ use crate::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits},
+    repos::{Change, Commits, Part},
 };
 
+mod code;
 mod job;
 
-pub use self::job::{Facts, Intent, Job, Landing, Pod, Purpose, Role};
+pub use self::{
+    code::Start,
+    job::{Facts, Intent, Job, Landing, Pod, Purpose, Role},
+};
 
 /// Seconds since 1970. The caller reads the clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -37,6 +42,8 @@ pub struct Run {
     pub status: Status,
     /// Every run has a time limit. A person's own machine moves it with each `geo` command.
     pub expires_at: Moment,
+    /// See [`Start`].
+    pub main: Commits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -73,7 +80,7 @@ pub enum Output {
     Nothing,
     /// The commit that holds the hidden checks.
     Checks(CommitHash),
-    Built(Commits),
+    Built(Vec<Part>),
     /// The map difference that was found in the code, if there is one.
     Map(Option<Version>),
     Landed(CommitHash),
@@ -88,6 +95,8 @@ pub enum Cause {
     Refused,
     /// It handed in something that this kind of run cannot find.
     Unusable,
+    /// The work could not be finished.
+    BrokeOff,
 }
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
@@ -131,20 +140,18 @@ impl Run {
 
     /// The commits that it built or combined.
     pub(crate) fn change(&self) -> Option<Change> {
-        let Output::Built(head) = self.output()? else {
+        let Output::Built(parts) = self.output()? else {
             return None;
         };
         match &self.job {
             Job::Build { base } | Job::Combine { base, .. } => Some(Change {
                 base: base.clone(),
-                head: head.clone(),
+                parts: parts.clone(),
             }),
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
-            | Job::TryAccess
             | Job::Check { .. }
-            | Job::Judge { .. }
             | Job::Review { .. }
             | Job::Land(_)
             | Job::LiveCheck => None,
@@ -202,8 +209,23 @@ pub(crate) fn of_attempt(runs: &[Run], attempt: u32) -> impl DoubleEndedIterator
 
 /// The commits of the newest build, if it passed, before they are combined with main.
 pub(crate) fn built(runs: &[Run], attempt: u32) -> Option<Change> {
-    let is_build = |run: &&Run| matches!(run.job, Job::Build { .. });
-    of_attempt(runs, attempt).rfind(is_build)?.change()
+    of_attempt(runs, attempt)
+        .rfind(|run| is_build(run))?
+        .change()
+}
+
+/// The build that a question about a merge names. A combination can have the same version,
+/// on another base.
+#[must_use]
+pub fn build_of(runs: &[Run], version: &Version) -> Option<(RunId, Change)> {
+    runs.iter()
+        .filter(|run| is_build(run))
+        .filter_map(|run| Some((run.id, run.change()?)))
+        .rfind(|(_, change)| change.version() == *version)
+}
+
+const fn is_build(run: &Run) -> bool {
+    matches!(run.job, Job::Build { .. })
 }
 
 /// The merge that put the first part of the change on main.
@@ -221,6 +243,17 @@ pub(crate) fn first_landing<'run>(
     })
 }
 
+pub(crate) fn failed_landing<'run>(
+    mut runs: impl Iterator<Item = &'run Run>,
+    purpose: Purpose,
+) -> Option<RunId> {
+    let has_failed = |run: &&Run| {
+        run.status == Status::Ended(Outcome::Failed)
+            && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose)
+    };
+    runs.find(has_failed).map(|run| run.id)
+}
+
 /// The run that made the change come out again.
 pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) -> Option<RunId> {
     runs.find_map(|run| match &run.job {
@@ -229,16 +262,14 @@ pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) 
             ..
         } => Some(*because),
         Job::Combine {
-            intent: Intent::Change | Intent::Publish,
+            intent: Intent::Change,
             ..
         }
         | Job::Plan
         | Job::WriteChecks { .. }
         | Job::TryChecks { .. }
-        | Job::TryAccess
         | Job::Build { .. }
         | Job::Check { .. }
-        | Job::Judge { .. }
         | Job::Review { .. }
         | Job::Land(_)
         | Job::LiveCheck => None,

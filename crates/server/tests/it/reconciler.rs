@@ -71,9 +71,19 @@ async fn an_issue_goes_from_one_line_to_closed_by_itself(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let outside = Outside::new(Trouble::None);
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2, "the change and its checks");
+    assert_eq!(outside.world().landed.len(), 1);
     assert_eq!(work.number(NOT_PASSED).await, 0);
     until(&work, &outside, || outside.world().pods.is_empty()).await;
+}
+
+#[sqlx::test]
+async fn a_build_that_always_breaks_needs_a_person(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let outside = Outside::new(Trouble::BuildsBreak);
+    let is_asked = "select count(*) from decision where subject = 'question'";
+    work_until(&mut work, &outside, PACE, is_asked).await;
+    let lost = "select count(*) from run where job = 'build' and cause = 'lost'";
+    assert_eq!(work.number(lost).await, 3);
 }
 
 #[sqlx::test]
@@ -87,17 +97,17 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     until_closed(&mut work, &outside).await;
 
     let combined = outside.world().combined.clone();
-    let [(change, first), (checks, second)] = combined.as_slice() else {
+    let [(change, onto)] = combined.as_slice() else {
         panic!("it combined {combined:?}");
     };
     let from_start =
         |edit: &Edit| matches!(edit, Edit::Apply(Difference { base, .. }) if *base == commit(1));
-    assert_eq!((change.len(), checks.len()), (1, 1));
-    assert!(from_start(&change[&repo()]), "{change:?}");
-    assert!(matches!(checks[&repo()], Edit::CopyFiles { .. }));
-    assert_eq!(first, &moved);
-    assert_ne!(second, first, "the change moved main");
-    assert_eq!(outside.world().landed.len(), 2);
+    assert!(
+        matches!(change.as_slice(), [edit] if from_start(edit)),
+        "{change:?}"
+    );
+    assert_eq!(onto, &moved);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]
@@ -106,9 +116,9 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
     let outside = Outside::new(Trouble::Stops);
     until_closed(&mut work, &outside).await;
     let stops = outside.number_of_stops();
-    assert!(stops > 40, "it only stopped {stops} times");
+    assert!(stops > 30, "it only stopped {stops} times");
 
-    assert_eq!(outside.world().landed.len(), 2, "the change and its checks");
+    assert_eq!(outside.world().landed.len(), 1);
     let started = outside.world().started.clone();
     let once: BTreeSet<_> = started.iter().collect();
     assert_eq!(once.len(), started.len(), "no run starts twice");
@@ -118,8 +128,25 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn failed_checks_are_one_event_when_core_stops_at_every_call(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let outside = Outside::new(Trouble::Stops);
+    outside.world().fails_checks = true;
+    until_closed(&mut work, &outside).await;
+    assert_eq!(outside.world().landed.len(), 1);
+    for once in [
+        "select count(*) from run where job = 'land' and outcome = 'failed' and summary = 'test'",
+        "select count(*) from event where type = 'issue.set_back'",
+        "select count(*) from issue where failures = 1",
+    ] {
+        assert_eq!(work.number(once).await, 1, "{once}");
+    }
+}
+
+#[sqlx::test]
 async fn nothing_counts_as_lost_while_the_pods_do_not_answer(pool: PgPool) {
     let mut work = Work::new(pool).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::None);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     outside.world().trouble = Trouble::PodsAreDown;
@@ -152,7 +179,7 @@ async fn a_landing_waits(pool: PgPool, trouble: Trouble) {
 
     outside.world().trouble = Trouble::None;
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
     assert_eq!(work.number(NOT_PASSED).await, 0);
 }
 
@@ -173,7 +200,7 @@ async fn a_pause_right_before_a_landing_stops_it(pool: PgPool) {
         .await
         .unwrap();
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]
@@ -222,13 +249,14 @@ async fn core_goes_on_when_it_loses_its_lock(pool: PgPool) {
         () = cut => {}
     }
     until_closed(&mut work, &outside).await;
-    assert_eq!(outside.world().landed.len(), 2);
+    assert_eq!(outside.world().landed.len(), 1);
 }
 
 #[sqlx::test]
 async fn an_issue_that_cannot_start_does_not_hold_up_another_one(pool: PgPool) {
     const ONE_CLOSED: &str = "select count(*) from issue where state = 'closed'";
     let mut work = Work::new(pool).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::None);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     let run = {
@@ -293,7 +321,8 @@ async fn core_rests_when_it_waits_for_others(pool: PgPool) {
 
 #[sqlx::test]
 async fn the_pod_of_a_dropped_issue_goes_away_at_last(pool: PgPool) {
-    let work = Work::new(pool.clone()).await;
+    let mut work = Work::new(pool.clone()).await;
+    work.approve_goal().await;
     let outside = Outside::new(Trouble::RemoveFails);
     until(&work, &outside, || !outside.world().pods.is_empty()).await;
     let issues: Issues = service(&pool, Caller::Web(work.ada));

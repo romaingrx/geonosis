@@ -4,13 +4,15 @@ use kernel::{
     approvals::{Answer, Answered},
     gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, IssueState, OwnerAccess},
-    repos::{Change, Combination, Commits},
-    runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Status},
+    issues::{Builder, Fault, IssueState, OwnerAccess},
+    repos::{Change, Difference, Edit},
+    runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::{Blame, NotClaimed, Question, Seen, Setback, Step, can_be_dropped, claim},
 };
 
-use crate::factory::{ADA, BOB, Factory, Surprise, commit, criterion, lost, repo, version, yes};
+use crate::factory::{
+    ADA, BOB, Factory, Surprise, commit, criterion, lost, part, repo, version, yes,
+};
 
 const fn is_back(step: &Step) -> bool {
     matches!(step, Step::Back { .. })
@@ -18,6 +20,10 @@ const fn is_back(step: &Step) -> bool {
 
 const fn is_help(step: &Step) -> bool {
     matches!(step, Step::Ask(Question::Help(_)))
+}
+
+const fn is_who_was_wrong(step: &Step) -> bool {
+    matches!(step, Step::Ask(Question::WhoWasWrong(_)))
 }
 
 const fn is_check(job: &Job) -> bool {
@@ -62,13 +68,22 @@ fn an_issue_goes_from_plan_to_closed() {
         .iter()
         .map(|landing| landing.purpose)
         .collect();
-    assert_eq!(landed, [Purpose::Change, Purpose::Publish]);
+    assert_eq!(landed, [Purpose::Change]);
     assert!(matches!(
         factory.asked[..],
         [Question::Approve(Unapproved {
             approval: Approval::Merge,
             ..
         })]
+    ));
+}
+
+#[test]
+fn nothing_else_runs_before_a_build() {
+    let factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Plan);
+    assert!(matches!(
+        factory.launched[..],
+        [Job::Plan, Job::WriteChecks { .. }, Job::TryChecks { .. }]
     ));
 }
 
@@ -94,19 +109,50 @@ fn nothing_starts_twice_when_core_stops_after_any_step() {
     assert_eq!(factory.launched.len(), factory.issue.runs.len());
 }
 
+fn checks(factory: &Factory) -> usize {
+    let launched = factory.launched.iter();
+    launched.filter(|job| is_check(job)).count()
+}
+
 #[test]
-fn several_repos_land_in_order_and_each_is_checked_on_the_newest_main() {
-    let mut factory = Factory::new(&["api", "web"]);
+fn the_parts_land_in_order_as_they_were_checked() {
+    let mut factory = Factory::new(&["api", "web", "api"]);
     closed(&mut factory);
-    let changes: Vec<_> = factory
+    let built = factory.issue.built().unwrap();
+    let landed: Vec<_> = factory
         .landings()
         .into_iter()
-        .filter(|landing| landing.purpose == Purpose::Change)
+        .map(|landing| part(landing.repo, landing.head))
         .collect();
-    let repos: Vec<_> = changes.iter().map(|landing| landing.repo.clone()).collect();
-    assert_eq!(repos, [repo("api"), repo("web")]);
-    let proofs: BTreeSet<_> = changes.iter().map(|landing| landing.proof).collect();
-    assert_eq!(proofs.len(), 2);
+    assert_eq!(landed, built.parts);
+    assert_eq!(factory.world.main.commits, built.head());
+    assert_eq!(checks(&factory), 1, "only the change itself moved main");
+    let merges = factory.asked.iter().filter(|question| {
+        matches!(question, Question::Approve(wanted) if wanted.approval == Approval::Merge)
+    });
+    assert_eq!(merges.count(), 1, "one yes covers all parts");
+}
+
+#[test]
+fn the_parts_that_are_left_are_made_and_checked_again_when_another_issue_lands() {
+    let mut factory = Factory::new(&["api", "api", "web"]);
+    land_first(&mut factory);
+    factory.move_main(repo("api"));
+    let moved = factory.world.main.commits.clone();
+    closed(&mut factory);
+    let landings = factory.landings();
+    let repos: Vec<_> = landings.iter().map(|landing| &landing.repo).collect();
+    assert_eq!(repos, [&repo("api"), &repo("api"), &repo("web")]);
+    assert_eq!(moved.get(&repo("api")), Some(&landings[1].base));
+    assert_eq!(landings[1].proof, landings[2].proof);
+    assert_eq!(checks(&factory), 2);
+}
+
+/// Stops when the first part is on main and core knows it.
+fn land_first(factory: &mut Factory) {
+    let landed =
+        factory.run_until(|step| matches!(step, Step::End(_, Outcome::Passed(Output::Landed(_)))));
+    factory.carry_out(landed);
 }
 
 #[test]
@@ -125,7 +171,7 @@ fn a_change_that_was_built_on_the_newest_main_lands_as_it_is() {
     let factory = with_sent_landing();
     let landing = factory.landings().remove(0);
     let built = factory.issue.built().unwrap();
-    assert_eq!(built.head.get(&landing.repo), Some(&landing.head));
+    assert_eq!(built.head().get(&landing.repo), Some(&landing.head));
 }
 
 #[test]
@@ -187,17 +233,21 @@ fn a_failed_review_goes_back_while_the_check_still_runs() {
 #[test]
 fn nothing_goes_back_while_the_change_is_on_main() {
     let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
     factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    factory.surprises.push((is_check, Outcome::Failed));
+    let is_combine: fn(&Job) -> bool = |job| matches!(job, Job::Combine { .. });
+    factory.surprises.push((is_combine, Outcome::Failed));
     let step = factory.run_until(|step| is_help(step) || is_back(step));
-    let Step::Ask(Question::Help(Gap::Failed(check))) = step else {
+    let Step::Ask(Question::Help(Gap::Failed(revert))) = step else {
         panic!("{step:?}");
     };
     assert!(!can_be_dropped(&factory.issue));
 
-    factory.issue.retried.insert(check);
-    closed(&mut factory);
-    assert_eq!(factory.issue.attempt, 1);
+    factory.issue.retried.insert(revert);
+    factory.run_until(is_back);
+    assert!(can_be_dropped(&factory.issue));
 }
 
 #[test]
@@ -240,7 +290,8 @@ fn a_part_comes_out_while_paused_even_when_main_moves() {
         )
     };
     let mut factory = Factory::new(&["api", "web"]);
-    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    land_first(&mut factory);
+    factory.move_main(repo("web"));
     factory.surprises.push((is_check, Outcome::Failed));
     let revert = factory.run_until(is_revert);
     factory.carry_out(revert);
@@ -308,7 +359,8 @@ fn a_red_live_check_takes_the_change_out_even_when_paused() {
 #[test]
 fn a_part_that_landed_comes_out_when_the_rest_fails() {
     let mut factory = Factory::new(&["api", "web"]);
-    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    land_first(&mut factory);
+    factory.move_main(repo("web"));
     factory.surprises.push((is_check, Outcome::Failed));
     factory.run_until(is_back);
     let landed: Vec<_> = factory
@@ -328,10 +380,8 @@ fn a_part_that_landed_comes_out_when_the_rest_fails() {
 #[test]
 fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
     let mut factory = Factory::new(&["poggle"]);
-    factory.surprises = vec![
-        (is_check, Outcome::Failed),
-        (|job| matches!(job, Job::Judge { .. }), Outcome::WrongCheck),
-    ];
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.fault = Fault::Checks;
     let back = factory.run_until(is_back);
     assert_eq!(
         back,
@@ -345,15 +395,107 @@ fn a_wrong_check_goes_back_to_plan_and_counts_no_failure() {
 }
 
 #[test]
-fn a_check_that_finds_itself_wrong_goes_back_to_plan_without_a_judge() {
+fn a_check_that_finds_itself_wrong_goes_back_to_plan_without_a_question() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises.push((is_check, Outcome::WrongCheck));
-    let is_judge = |step: &Step| matches!(step, Step::Start(Job::Judge { .. }));
     assert_eq!(
-        factory.run_until(|step| is_back(step) || is_judge(step)),
+        factory.run_until(|step| is_back(step) || is_who_was_wrong(step)),
         Step::Back {
             to: IssueState::Plan,
             blame: Blame::Nobody
+        }
+    );
+}
+
+#[test]
+fn after_a_failed_check_nothing_goes_on_until_the_owner_answers() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_review, Outcome::Failed), (is_check, Outcome::Failed)];
+    let question = factory.run_until(|step| is_who_was_wrong(step) || is_back(step));
+    assert!(is_who_was_wrong(&question), "{question:?}");
+
+    factory.issue.undecided = true;
+    factory.world.seen.clear();
+    assert_eq!(factory.next(), Step::Wait);
+
+    factory.issue.undecided = false;
+    factory.move_main(repo("poggle"));
+    factory.carry_out(question);
+    let back = factory.run_until(is_back);
+    factory.carry_out(back);
+    assert_eq!(factory.issue.failures, 1);
+
+    factory.surprises.push((is_check, Outcome::Failed));
+    let step = factory.run_until(|step| is_who_was_wrong(step) || is_back(step));
+    assert!(is_who_was_wrong(&step), "an old answer decided: {step:?}");
+}
+
+/// Main moved while a check ran, so a newer one let the change land. Then the old one fails.
+fn fail_an_older_check(factory: &mut Factory) -> RunId {
+    let runs = &mut factory.issue.runs;
+    let older = RunId::new(900);
+    let newer = runs.iter().find(|run| is_check(&run.job)).cloned();
+    runs.splice(
+        ..0,
+        newer.map(|run| Run {
+            id: older,
+            status: Status::Ended(Outcome::Failed),
+            ..run
+        }),
+    );
+    older
+}
+
+#[test]
+fn a_landing_that_nobody_sent_stops_when_an_older_check_fails() {
+    let mut factory = with_saved_landing();
+    let landing = factory.issue.runs.last().unwrap().id;
+    let older = fail_an_older_check(&mut factory);
+    assert_eq!(factory.next(), Step::End(landing, Outcome::Stopped));
+    factory.run_until(|step| *step == Step::Ask(Question::WhoWasWrong(older)));
+}
+
+#[test]
+fn a_question_waits_for_a_landing_that_was_sent() {
+    let mut factory = with_sent_landing();
+    fail_an_older_check(&mut factory);
+    factory.run_until(|step| *step == Step::Wait);
+    closed(&mut factory);
+    assert!(
+        !factory
+            .asked
+            .iter()
+            .any(|one| matches!(one, Question::WhoWasWrong(_)))
+    );
+}
+
+#[test]
+fn a_pod_that_nobody_started_stops_when_the_check_fails() {
+    let mut factory = Factory::new(&["poggle"]);
+    let start = factory.run_until(|step| matches!(step, Step::Start(job) if is_review(job)));
+    factory.carry_out(start);
+    let review = factory.issue.runs.last().unwrap().id;
+    let runs = &mut factory.issue.runs;
+    let check = runs.iter_mut().find(|run| is_check(&run.job)).unwrap();
+    check.status = Status::Ended(Outcome::Failed);
+    factory.world.seen.clear();
+    assert_eq!(factory.next(), Step::End(review, Outcome::Stopped));
+}
+
+#[test]
+fn an_answer_counts_after_main_moved_again() {
+    let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
+    factory.carry_out(Step::Advance(IssueState::Ship));
+    factory.move_main(repo("poggle"));
+    factory.surprises.push((is_check, Outcome::Failed));
+    let question = factory.run_until(is_who_was_wrong);
+    factory.move_main(repo("poggle"));
+    factory.carry_out(question);
+    assert_eq!(
+        factory.next(),
+        Step::Back {
+            to: IssueState::Build,
+            blame: Blame::Build
         }
     );
 }
@@ -441,13 +583,16 @@ fn on_hold_only_live_checks_and_reverts_start() {
         factory.issue.paused = true;
         factory.next()
     };
-    for job in [Job::LiveCheck, combine(Intent::Revert { because })] {
-        assert!(matches!(start(job), Step::Launch(_)));
+    assert!(matches!(start(Job::LiveCheck), Step::Launch(_)));
+    for job in [
+        combine(Intent::Revert { because }),
+        landing(Purpose::Revert),
+    ] {
+        assert!(job.runs_while_held());
     }
-    assert!(landing(Purpose::Revert).runs_while_held());
     let change = Change {
         base: [(repo("poggle"), commit(1))].into(),
-        head: [(repo("poggle"), commit(2))].into(),
+        parts: vec![part(repo("poggle"), commit(2))],
     };
     for job in [
         Job::Plan,
@@ -456,7 +601,6 @@ fn on_hold_only_live_checks_and_reverts_start() {
             covers: BTreeSet::from([criterion("sums", 1)]),
         },
         Job::TryChecks { checks: commit(3) },
-        Job::TryAccess,
         Job::Build {
             base: change.base.clone(),
         },
@@ -464,14 +608,9 @@ fn on_hold_only_live_checks_and_reverts_start() {
             change: change.clone(),
             checks: commit(3),
         },
-        Job::Judge {
-            check: RunId::new(9),
-        },
         Job::Review { change },
         combine(Intent::Change),
-        combine(Intent::Publish),
         landing(Purpose::Change),
-        landing(Purpose::Publish),
     ] {
         assert_eq!(start(job), Step::Wait);
     }
@@ -758,84 +897,81 @@ fn without_an_owner_only_core_goes_on_with_a_revert() {
 }
 
 #[test]
-fn a_combination_names_the_commits_that_it_needs() {
-    let mut factory = Factory::new(&["poggle"]);
+fn what_is_left_shrinks_with_each_landing_and_comes_out_backwards() {
+    let mut factory = Factory::new(&["api", "web", "api"]);
     factory
         .surprises
         .push((|job| *job == Job::LiveCheck, Outcome::Failed));
-    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
-    let built = factory.issue.built().unwrap();
-    let add = factory.issue.combination(Intent::Change);
-    assert_eq!(add, Some(Combination::Add(built.clone())));
-
-    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    let issue = &factory.issue;
-    let publish = issue.combination(Intent::Publish);
-    let checks = issue.hidden_checks().unwrap().clone();
-    assert_eq!(publish, Some(Combination::Publish(checks)));
-
-    let because = RunId::new(1);
-    let take_out = issue.combination(Intent::Revert { because });
-    assert_eq!(take_out, Some(Combination::TakeOut(built)));
-    let is_reverted = |step: &Step| matches!(step, Step::Back { .. });
-    factory.run_until(is_reverted);
-    let after = factory.issue.combination(Intent::Revert { because });
-    assert_eq!(after, Some(Combination::TakeOut(Change::default())));
-}
-
-#[test]
-fn a_combination_leaves_out_what_landed_already() {
-    let mut factory = Factory::new(&["api", "web"]);
-    factory
-        .surprises
-        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
-    let lands = |purpose, name| {
-        move |step: &Step| {
-            matches!(step, Step::Start(Job::Land(landing))
-                if landing.purpose == purpose && landing.repo == repo(name))
-        }
-    };
-    let only = |change: &Change, name| Change {
-        base: Commits::from([(repo(name), change.base[&repo(name)].clone())]),
-        head: Commits::from([(repo(name), change.head[&repo(name)].clone())]),
-    };
     let revert = Intent::Revert {
         because: RunId::new(1),
     };
-    factory.run_until(lands(Purpose::Change, "web"));
-    let built = factory.issue.built().unwrap();
-    let web = Combination::Add(only(&built, "web"));
-    assert_eq!(factory.issue.combination(Intent::Change), Some(web));
-    let api = Combination::TakeOut(only(&built, "api"));
-    assert_eq!(factory.issue.combination(revert), Some(api.clone()));
+    assert_eq!(factory.issue.edits(Intent::Change), []);
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    let parts = factory.issue.built().unwrap().differences();
+    let apply = |left: &[Difference]| -> Vec<_> { left.iter().cloned().map(Edit::Apply).collect() };
+    let take_out = |landed: &[Difference]| -> Vec<_> {
+        landed.iter().rev().cloned().map(Edit::Revert).collect()
+    };
+    assert_eq!(factory.issue.edits(Intent::Change), apply(&parts));
+    assert_eq!(factory.issue.edits(revert), []);
+
+    land_first(&mut factory);
+    assert_eq!(factory.issue.edits(Intent::Change), apply(&parts[1..]));
+    assert_eq!(factory.issue.edits(revert), take_out(&parts[..1]));
 
     factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    let both = Combination::TakeOut(Change {
-        base: built.base,
-        head: factory.world.main.commits.clone(),
-    });
-    assert_eq!(factory.issue.combination(revert), Some(both));
-    factory.run_until(lands(Purpose::Revert, "api"));
-    assert_eq!(factory.issue.combination(revert), Some(api));
+    assert_eq!(factory.issue.edits(Intent::Change), []);
+    assert_eq!(factory.issue.edits(revert), take_out(&parts));
+
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    land_first(&mut factory);
+    assert!(factory.issue.has_landed());
+    assert_eq!(factory.issue.edits(revert), take_out(&parts[..2]));
+    factory.run_until(is_back);
+    assert_eq!(factory.issue.edits(revert), []);
 }
 
-/// Goes on until the next attempt builds.
-fn builds_again(factory: &mut Factory) -> Option<Setback> {
+#[test]
+fn a_part_comes_out_alone_when_another_issue_landed_after_it() {
+    let mut factory = Factory::new(&["poggle", "poggle"]);
+    land_first(&mut factory);
+    factory.move_main(repo("poggle"));
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    let landed = factory.landings().into_iter().rev();
+    let landed = landed.map(|landing| (landing.base, landing.head));
+    let revert = Intent::Revert {
+        because: RunId::new(1),
+    };
+    let edits = factory.issue.edits(revert).into_iter();
+    let edits: Vec<_> = edits
+        .map(|edit| edit.difference().clone())
+        .map(|part| (part.base, part.head))
+        .collect();
+    assert_eq!(edits, landed.collect::<Vec<_>>());
+    assert_ne!(edits[0].0, edits[1].1, "what the other issue changed stays");
+}
+
+/// Goes on until the attempt is over, and says what sends it back.
+fn goes_back(factory: &mut Factory) -> Vec<Setback> {
     let back = factory.run_until(is_back);
+    let setbacks = factory.issue.setbacks();
     factory.carry_out(back);
-    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
-    factory.issue.setback()
+    setbacks
 }
 
-fn setback_after(surprises: Vec<Surprise>) -> Option<Setback> {
+fn setbacks_after(surprises: Vec<Surprise>) -> Vec<Setback> {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises = surprises;
-    builds_again(&mut factory)
+    goes_back(&mut factory)
 }
 
-fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> Option<RunId> {
+#[expect(clippy::unwrap_used, reason = "a job that never ran fails the test")]
+fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> RunId {
     let mut runs = factory.issue.runs.iter().rev();
-    runs.find(|run| is_meant(&run.job)).map(|run| run.id)
+    runs.find(|run| is_meant(&run.job)).unwrap().id
 }
 
 const fn is_build(job: &Job) -> bool {
@@ -852,20 +988,19 @@ fn refuse_merge(factory: &mut Factory) {
 }
 
 #[test]
-fn a_first_build_has_no_setback() {
-    let mut factory = Factory::new(&["poggle"]);
-    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
-    assert_eq!(factory.issue.setback(), None);
+fn an_attempt_that_goes_well_has_no_setback() {
+    let factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Ship);
+    assert_eq!(factory.issue.setbacks(), []);
 }
 
 #[test]
 fn a_setback_names_the_run_that_says_why() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises = vec![(is_build, Outcome::Failed), (is_review, Outcome::Failed)];
-    let first = builds_again(&mut factory);
-    assert_eq!(first, last(&factory, is_build).map(Setback::Build));
-    let second = builds_again(&mut factory);
-    assert_eq!(second, last(&factory, is_review).map(Setback::Review));
+    let first = goes_back(&mut factory);
+    assert_eq!(first, [Setback::Build(last(&factory, is_build))]);
+    let second = goes_back(&mut factory);
+    assert_eq!(second, [Setback::Review(last(&factory, is_review))]);
     for run in &factory.issue.runs {
         // The next build reads what these said.
         let is_read = is_build(&run.job) || is_review(&run.job);
@@ -876,33 +1011,29 @@ fn a_setback_names_the_run_that_says_why() {
 #[test]
 fn a_setback_names_no_run_of_the_hidden_checks() {
     assert_eq!(
-        setback_after(vec![(is_check, Outcome::Failed)]),
-        Some(Setback::HiddenChecks)
+        setbacks_after(vec![(is_check, Outcome::Failed)]),
+        [Setback::HiddenChecks]
     );
     assert_eq!(
-        setback_after(vec![(|job| *job == Job::LiveCheck, Outcome::Failed)]),
-        Some(Setback::LiveCheck)
+        setbacks_after(vec![(|job| *job == Job::LiveCheck, Outcome::Failed)]),
+        [Setback::LiveCheck]
     );
 }
 
 #[test]
 fn a_build_without_the_planned_map_change_is_told_so() {
     assert_eq!(
-        setback_after(vec![(is_check, Outcome::Passed(Output::Map(None)))]),
-        Some(Setback::SameMap)
+        setbacks_after(vec![(is_check, Outcome::Passed(Output::Map(None)))]),
+        [Setback::SameMap]
     );
 }
 
 #[test]
 fn a_wrong_check_is_no_setback_for_the_builder() {
-    let is_judge = |job: &Job| matches!(job, Job::Judge { .. });
-    assert_eq!(
-        setback_after(vec![
-            (is_check, Outcome::Failed),
-            (is_judge, Outcome::WrongCheck),
-        ]),
-        None
-    );
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_check, Outcome::Failed));
+    factory.fault = Fault::Checks;
+    assert_eq!(goes_back(&mut factory), []);
 }
 
 #[test]
@@ -912,7 +1043,7 @@ fn a_conflict_is_a_setback() {
     factory
         .surprises
         .push((|job| matches!(job, Job::Combine { .. }), Outcome::Failed));
-    assert_eq!(builds_again(&mut factory), Some(Setback::Conflict));
+    assert_eq!(goes_back(&mut factory), [Setback::Conflict]);
 }
 
 #[test]
@@ -922,10 +1053,10 @@ fn a_no_is_a_setback_only_for_the_change_that_it_refused() {
     factory.carry_out(question);
     refuse_merge(&mut factory);
     let version = factory.issue.built().unwrap().version();
-    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
+    assert_eq!(goes_back(&mut factory), [Setback::Refused(version)]);
 
     factory.surprises.push((is_check, Outcome::WrongCheck));
-    assert_eq!(builds_again(&mut factory), None);
+    assert_eq!(goes_back(&mut factory), []);
 }
 
 #[test]
@@ -939,7 +1070,7 @@ fn the_next_owner_can_refuse_what_was_combined_with_a_newer_main() {
     factory.carry_out(question);
     refuse_merge(&mut factory);
     let version = factory.issue.built().unwrap().version();
-    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
+    assert_eq!(goes_back(&mut factory), [Setback::Refused(version)]);
 }
 
 #[test]
@@ -948,6 +1079,123 @@ fn a_run_that_a_person_let_try_again_is_no_setback() {
     factory.surprises = vec![(is_review, Outcome::Failed), (is_check, Outcome::Failed)];
     factory.run_until(is_back);
     let review = last(&factory, is_review);
-    factory.issue.retried.extend(review);
-    assert_eq!(builds_again(&mut factory), Some(Setback::HiddenChecks));
+    factory.issue.retried.insert(review);
+    assert_eq!(goes_back(&mut factory), [Setback::HiddenChecks]);
+}
+
+#[test]
+fn every_reason_is_named_from_old_to_new() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_check, Outcome::Failed), (is_review, Outcome::Failed)];
+    let setbacks = goes_back(&mut factory);
+    let review = Setback::Review(last(&factory, is_review));
+    assert_eq!(setbacks, [Setback::HiddenChecks, review]);
+}
+
+#[test]
+fn failed_required_checks_go_back_to_the_builder_and_count() {
+    let is_change = |job: &Job| is_landing(job, Purpose::Change);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_change, Outcome::Failed); 3];
+    let main = factory.world.main.clone();
+    for failures in 1..3 {
+        let setbacks = goes_back(&mut factory);
+        let landing = last(&factory, is_change);
+        assert_eq!(setbacks, [Setback::RequiredChecks(landing)]);
+        assert_eq!(factory.issue.state, IssueState::Build);
+        assert_eq!(factory.issue.failures, failures);
+        assert_eq!(factory.world.main, main);
+    }
+    let question = factory.run_until(|step| matches!(step, Step::Ask(Question::Help(_))));
+    assert_eq!(question, Step::Ask(Question::Help(Gap::TooManyAttempts)));
+}
+
+#[test]
+fn a_part_that_landed_comes_out_when_required_checks_fail_in_the_next_repo() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.surprises.push((
+        |job| matches!(job, Job::Land(landing) if landing.repo == repo("web")),
+        Outcome::Failed,
+    ));
+    let setbacks = goes_back(&mut factory);
+    let failed = last(&factory, |job| is_landing(job, Purpose::Change));
+    assert_eq!(setbacks, [Setback::RequiredChecks(failed)]);
+    let last = factory.landings().pop().unwrap();
+    assert_eq!((last.purpose, last.repo), (Purpose::Revert, repo("api")));
+}
+
+#[test]
+fn a_person_helps_when_required_checks_stop_a_revert() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (|job| *job == Job::LiveCheck, Outcome::Failed),
+        (|job| is_landing(job, Purpose::Revert), Outcome::Failed),
+    ];
+    factory.run_until(is_help);
+    let landing = last(&factory, |job| is_landing(job, Purpose::Revert));
+    assert_eq!(
+        factory.next(),
+        Step::Ask(Question::Help(Gap::Failed(landing)))
+    );
+}
+
+#[test]
+fn a_person_helps_after_a_failed_revert_wherever_main_is_then() {
+    let is_revert = |job: &Job| is_landing(job, Purpose::Revert);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (|job| *job == Job::LiveCheck, Outcome::Failed),
+        (is_revert, Outcome::Failed),
+    ];
+    factory.run_until(is_help);
+    let help = Step::Ask(Question::Help(Gap::Failed(last(&factory, is_revert))));
+    factory.world.main.busy.insert(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.issue.retried.insert(last(&factory, is_revert));
+    goes_back(&mut factory);
+}
+
+#[test]
+fn a_new_owner_is_not_asked_about_a_change_that_failed_to_land() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| is_landing(job, Purpose::Change), Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.issue.owner = PersonId::new(3);
+    assert!(is_back(&factory.next()));
+}
+
+#[test]
+fn failed_required_checks_count_also_when_another_issue_lands_right_after() {
+    let is_change = |job: &Job| is_landing(job, Purpose::Change);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_change, Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.world.main.busy.insert(repo("poggle"));
+    assert!(is_back(&factory.next()));
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    let landing = last(&factory, is_change);
+    assert_eq!(goes_back(&mut factory), [Setback::RequiredChecks(landing)]);
+}
+
+#[test]
+fn a_part_comes_out_also_when_main_of_the_failed_repo_moves() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.surprises.push((
+        |job| matches!(job, Job::Land(landing) if landing.repo == repo("web")),
+        Outcome::Failed,
+    ));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.move_main(repo("web"));
+    goes_back(&mut factory);
+    let last = factory.landings().pop().unwrap();
+    assert_eq!((last.purpose, last.repo), (Purpose::Revert, repo("api")));
 }
