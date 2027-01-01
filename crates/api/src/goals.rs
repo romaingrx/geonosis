@@ -35,8 +35,6 @@ pub struct GoalEdit {
     /// The edit that the caller read. An older one is refused.
     #[schema(minimum = 1)]
     pub edit: i32,
-    /// An answer to this goal counts only for the same version.
-    pub version: String,
     pub text: GoalText,
 }
 
