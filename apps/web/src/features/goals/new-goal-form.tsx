@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import {
 	createGoalMutation,
 	horizons,
@@ -21,6 +20,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { saveErrorText } from "../../components/save-error-text";
+import { useApiClient } from "../../use-api-client";
 import { useMappedProducts } from "../maps/embeds";
 import { HORIZONS } from "./horizons";
 
@@ -29,10 +29,11 @@ const EMPTY_CRITERION: NewGoalFields["criteria"][number] = {
 	check: null,
 };
 
-export function NewGoalForm({ client }: { client: Client }) {
+export function NewGoalForm() {
+	const client = useApiClient();
 	const { t, i18n } = useLingui();
 	const navigate = useNavigate();
-	const { products, more } = useMappedProducts(client);
+	const { products, more } = useMappedProducts();
 	const { mutate, isPending, isSuccess } = useMutation(
 		createGoalMutation(client, useQueryClient()),
 	);

@@ -27,11 +27,11 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-	const { client, session } = Route.useRouteContext();
+	const { session } = Route.useRouteContext();
 	return (
 		<AppCommands globalScope={catalog.global}>
 			<DestinationCommands />
-			{session.way !== "nothing" && <SignOutCommand client={client} />}
+			{session.way !== "nothing" && <SignOutCommand />}
 			<ListHighlights>
 				<AppFrame session={session}>
 					<Outlet />

@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Goal } from "@geonosis/logic/goals";
 import {
 	CommandButton,
@@ -22,7 +21,7 @@ const SCOPE = catalog.scope("goals.detail", {
 
 const { newIssue } = catalog.commands.goalDetail;
 
-export function GoalHeader({ client, goal }: { client: Client; goal: Goal }) {
+export function GoalHeader({ goal }: { goal: Goal }) {
 	const navigate = useNavigate();
 	const [isOpen, setIsOpen] = useState(false);
 	useDetailCommands(SCOPE, { back: () => void navigate({ to: "/issues" }) });
@@ -40,12 +39,7 @@ export function GoalHeader({ client, goal }: { client: Client; goal: Goal }) {
 					<CommandButton commandId={commandId(SCOPE, newIssue)} size="sm" />
 				}
 			/>
-			<NewIssueDialog
-				client={client}
-				goal={goal}
-				open={isOpen}
-				onOpenChange={setIsOpen}
-			/>
+			<NewIssueDialog goal={goal} open={isOpen} onOpenChange={setIsOpen} />
 		</>
 	);
 }

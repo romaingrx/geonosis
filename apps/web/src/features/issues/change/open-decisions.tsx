@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
@@ -13,7 +12,6 @@ import { useDrafts } from "./use-drafts";
 import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
-	client: Client;
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
@@ -23,7 +21,6 @@ interface OpenDecisionsProps {
 }
 
 export function OpenDecisions({
-	client,
 	issue,
 	decisions,
 	runs,
@@ -80,7 +77,6 @@ export function OpenDecisions({
 							) : null}
 							<AskedRun decision={decision} runs={runs} comments={comments} />
 							<AnswerForm
-								client={client}
 								issue={issue}
 								decision={decision}
 								draft={draftOf(decision.id)}

@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { displayableErrorText } from "@geonosis/logic/errors";
 import { signOutMutation } from "@geonosis/logic/session";
 import { scopeCommand, useRegisterCommand } from "@geonosis/ui/commands";
@@ -8,8 +7,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
+import { useApiClient } from "../../use-api-client";
 
-export function SignOutCommand({ client }: { client: Client }) {
+export function SignOutCommand() {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const navigate = useNavigate();
 	const { mutate } = useMutation(signOutMutation(client, useQueryClient()));

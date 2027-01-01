@@ -9,6 +9,7 @@ import { catalog } from "../../commands/catalog";
 import { Page } from "../../components/page";
 import { WaitingCount } from "../../features/waiting/waiting-count";
 import { WaitingList } from "../../features/waiting/waiting-list";
+import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/waiting")({
 	staticData: {
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_app/waiting")({
 });
 
 function WaitingRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { t } = useLingui();
 	const { data } = useSuspenseQuery(openDecisionsQueryOptions(client));
 	return (

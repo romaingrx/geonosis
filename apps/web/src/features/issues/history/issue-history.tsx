@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
 	type ChangeDetails,
@@ -13,6 +12,7 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useApiClient } from "../../../use-api-client";
 import { askedRunIds } from "../change/asked-run-of";
 import type { Comments } from "../comments/use-comments";
 import { type HistoryItem, historyItems } from "./history-items";
@@ -22,7 +22,6 @@ import { RunLine } from "./run-line";
 const SHOWN_AT_FIRST = 5;
 
 interface IssueHistoryProps {
-	client: Client;
 	number: number;
 	/** Undefined until it is loaded. */
 	change: ChangeDetails | undefined;
@@ -30,12 +29,8 @@ interface IssueHistoryProps {
 }
 
 /** What happened to the issue. It loads and fails without the rest of the page. */
-export function IssueHistory({
-	client,
-	number,
-	change,
-	comments,
-}: IssueHistoryProps) {
+export function IssueHistory({ number, change, comments }: IssueHistoryProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const query = useInfiniteQuery(issueHistoryQueryOptions(client, number));
 	const { data, error, isFetchingNextPage, refetch, fetchNextPage } = query;
