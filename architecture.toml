@@ -47,7 +47,7 @@ safeguards = [
 purpose = "Rents the machine, keeps the backups and sends the alert"
 
 [systems.github]
-purpose = "Holds the code, and the rules of its main branch"
+purpose = "Holds the code and the rules of its main branch, and signs people in"
 
 [systems.kubernetes]
 purpose = "Runs the pods where agents and checks work"

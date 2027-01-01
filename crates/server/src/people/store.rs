@@ -21,6 +21,12 @@ impl From<System> for SystemColumn {
     }
 }
 
+pub(crate) async fn login(db: impl PgExecutor<'_>, person: PersonId) -> sqlx::Result<String> {
+    sqlx::query_scalar!("select login from person where id = $1", person.uuid())
+        .fetch_one(db)
+        .await
+}
+
 pub(super) async fn insert_actor(db: impl PgExecutor<'_>, login: &Login) -> sqlx::Result<PersonId> {
     let id = sqlx::query_scalar!(
         r#"insert into actor (kind, name) values ('person', $1) returning id as "id: KeyColumn""#,
@@ -64,7 +70,7 @@ pub(super) async fn find_or_insert(
     clippy::as_conversions,
     reason = "sqlx reads this `as` as the type of the parameter"
 )]
-pub(super) async fn of_account(
+pub(crate) async fn of_account(
     db: impl PgExecutor<'_>,
     account: &Account,
 ) -> sqlx::Result<Option<PersonId>> {

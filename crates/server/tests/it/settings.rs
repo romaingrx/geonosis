@@ -40,6 +40,13 @@ impl Folder {
         Self(root)
     }
 
+    /// The file of the secret with which people sign in. A file is no product.
+    pub(crate) fn with_secret(&self, secret: &str) -> PathBuf {
+        let file = self.0.join("github.secret");
+        fs::write(&file, secret).unwrap();
+        file
+    }
+
     fn read(&self) -> Result<Settings, SettingsError> {
         Settings::read(&self.0)
     }

@@ -17,14 +17,14 @@ use api::{
 use axum::Router;
 use geo::product;
 use kernel::{commits::CommitHash, ids::RunId, repos::Commits, runs::Job};
-use server::{github::GitHub, products::Products};
+use server::products::Products;
 use sqlx::{PgPool, types::Json};
 use tokio::{net::TcpListener, process::Command};
 use uuid::Uuid;
 
 use crate::{
     git_host::GitHost,
-    github::KEY,
+    github::{KEY, connect},
     tokens::{Known, OF_CORE, ProductAt},
     work::{Real, Work, checks_repo, repo},
 };
@@ -132,7 +132,7 @@ pub(crate) async fn geo_works(
         Some(app) => listen(app).await,
         None => product(built).await,
     };
-    let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into()).await;
+    let github = connect(&host, [repo(), checks_repo()].into()).await;
     let core = listen(server::pods_app(
         work.pool.clone(),
         Arc::new(Known::of(run)),

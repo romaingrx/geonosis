@@ -16,6 +16,7 @@ use kernel::{
 };
 use serde_json::json;
 use server::{
+    authentication::SignIn,
     claims::{ClaimError, Claims},
     decisions::{Choice, DecisionError, Decisions, NewAnswer},
     goals::{EditNumber, GoalError, Goals, Words},
@@ -106,7 +107,7 @@ async fn a_hidden_issue_looks_like_one_that_does_not_exist(pool: PgPool) {
     assert_eq!(list.items.len(), 1);
 
     let create = async |product: &str| -> (StatusCode, ErrorBody) {
-        let app = server::people_app(pool.clone(), eve);
+        let app = server::people_app(pool.clone(), SignIn::Off(eve));
         let body = json!({"product": product, "title": "Fold constants"});
         send(app, json_post("/api/issues", &body)).await
     };

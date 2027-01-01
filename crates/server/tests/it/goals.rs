@@ -7,7 +7,10 @@ use api::{
 use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
 use serde_json::{Value, json};
-use server::goals::{EditNumber, Goal, GoalError, Goals, InvalidRevision, InvalidWords, Words};
+use server::{
+    authentication::SignIn,
+    goals::{EditNumber, Goal, GoalError, Goals, InvalidRevision, InvalidWords, Words},
+};
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
 
@@ -238,7 +241,7 @@ async fn a_product_without_a_role_shows_no_goal_and_takes_none(pool: PgPool) {
     assert_eq!(hidden.code, ErrorCode::GoalNotFound);
     assert_eq!(hidden.message.replace('1', "9"), unknown.message);
 
-    let app = server::people_app(pool.clone(), bob);
+    let app = server::people_app(pool.clone(), SignIn::Off(bob));
     let (refused, _): (_, ErrorBody) = send(app, json_post("/api/goals", &new_goal())).await;
     assert_eq!(refused, StatusCode::FORBIDDEN);
     assert_eq!(versions(&pool).await.len(), 1);

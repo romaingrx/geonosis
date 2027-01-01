@@ -3,7 +3,10 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use server::people::{self, EnrollError, Login};
+use server::{
+    authentication::SignIn,
+    people::{self, EnrollError, Login},
+};
 use sqlx::{PgPool, Postgres, Transaction};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -40,7 +43,7 @@ pub(crate) async fn until_a_query_waits(pool: &PgPool) {
 #[sqlx::test]
 async fn a_query_that_never_ends_fails_the_request(pool: PgPool) {
     let blocked = run_lock(&pool, "lock table issue").await;
-    let app = server::people_app(pool.clone(), ada(&pool).await);
+    let app = server::people_app(pool.clone(), SignIn::Off(ada(&pool).await));
     let request = Request::get("/api/issues").body(Body::empty()).unwrap();
     let answer = tokio::spawn(send(app, request));
     until_a_query_waits(&pool).await;
@@ -79,7 +82,7 @@ async fn a_body_that_never_arrives_is_refused(pool: PgPool) {
     let mut stream = TcpStream::connect(listener.local_addr().unwrap())
         .await
         .unwrap();
-    let app = server::people_app(pool.clone(), ada(&pool).await);
+    let app = server::people_app(pool.clone(), SignIn::Off(ada(&pool).await));
     let serving = tokio::spawn(axum::serve(listener, app).into_future());
 
     let head = "POST /api/issues HTTP/1.1\r\nhost: localhost\r\ncontent-length: 9\r\n\

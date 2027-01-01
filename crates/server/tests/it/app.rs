@@ -19,8 +19,8 @@ use tokio::{
 use uuid::Uuid;
 
 use crate::{
-    git_host::{CODE, CONVERSION, GitHost, Trouble},
-    github::KEY,
+    git_host::{CLIENT_ID, CLIENT_SECRET, CODE, CONVERSION, GitHost, Trouble},
+    github::{self, KEY},
 };
 
 fn repo() -> Repo {
@@ -45,6 +45,10 @@ impl Settings {
         self.0.join("github.pem")
     }
 
+    fn client_secret(&self) -> PathBuf {
+        self.0.join("github.secret")
+    }
+
     fn command(&self, api: &str, port: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_geonosis"));
         command
@@ -53,6 +57,8 @@ impl Settings {
             .arg(self.settings())
             .arg("--key")
             .arg(self.key())
+            .arg("--client-secret")
+            .arg(self.client_secret())
             .env("GEONOSIS_GITHUB_API", api)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -142,6 +148,9 @@ async fn a_person_makes_the_app_and_gets_the_link_to_install_it() {
     let (manifest, state) = started.manifest().await;
     assert_eq!(manifest["name"], "geonosis-ada");
     assert_eq!(manifest["public"], false);
+    let ways_back =
+        [5173, 4000].map(|port| format!("http://127.0.0.1:{port}/api/session/github/callback"));
+    assert_eq!(manifest["callback_urls"], json!(ways_back));
 
     let answer = started.come_back(CODE, &state).await;
     let install = "https://github.com/apps/another-name/installations/new";
@@ -152,8 +161,12 @@ async fn a_person_makes_the_app_and_gets_the_link_to_install_it() {
     assert!(output.ends_with(&format!(": {install}\n")), "{output}");
 
     assert_eq!(fs::read_to_string(settings.key()).unwrap(), *KEY);
-    let mode = fs::metadata(settings.key()).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    let secret = fs::read_to_string(settings.client_secret()).unwrap();
+    assert_eq!(secret, CLIENT_SECRET);
+    for file in [settings.key(), settings.client_secret()] {
+        let mode = fs::metadata(file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
     let saved = fs::read_to_string(settings.settings()).unwrap();
     let lines: Vec<_> = saved.lines().filter(|line| !line.is_empty()).collect();
     assert_eq!(lines, ["GEONOSIS_RUN_LIMIT=1", "GEONOSIS_GITHUB_APP=4242"]);
@@ -239,6 +252,7 @@ async fn an_app_that_is_set_already_stays() {
     for (file, text) in [
         ("loop.env", "GEONOSIS_GITHUB_APP=1\n"),
         ("github.pem", "a key"),
+        ("github.secret", "a secret"),
     ] {
         let settings = Settings::new();
         let path = settings.0.join(file);
@@ -327,17 +341,16 @@ async fn core_names_each_right_that_the_app_was_made_with_and_does_not_have() {
             }
         }
     }
-    let of_enterprise =
-        json!({"slug": "geonosis", "owner": {"slug": "ada"}, "permissions": rights});
+    let of_enterprise = json!({"slug": "geonosis", "client_id": CLIENT_ID, "owner": {"slug": "ada"}, "permissions": rights});
     host.set(Trouble::App(of_enterprise));
     connect(&host).await.unwrap();
 }
 
 fn app_of(kind: &str, rights: &Value) -> Value {
     let owner = json!({"login": "ada", "type": kind});
-    json!({"slug": "geonosis", "owner": owner, "permissions": rights})
+    json!({"slug": "geonosis", "client_id": CLIENT_ID, "owner": owner, "permissions": rights})
 }
 
 async fn connect(host: &GitHost) -> Result<GitHub, GitHubError> {
-    GitHub::connect(&host.address, 42, &KEY, [repo()].into()).await
+    github::connect(host, [repo()].into()).await
 }

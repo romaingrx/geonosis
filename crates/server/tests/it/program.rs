@@ -103,7 +103,11 @@ pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Comman
         .env("GEONOSIS_GATEWAY", "10.42.0.1:4002")
         .env("GEONOSIS_RUN_LIMIT", "2")
         .env("GEONOSIS_GITHUB_APP", "42")
-        .env("GEONOSIS_GITHUB_KEY_FILE", key);
+        .env("GEONOSIS_GITHUB_KEY_FILE", key)
+        .env(
+            "GEONOSIS_GITHUB_SECRET_FILE",
+            products.with_secret("secret-of-the-client\n"),
+        );
     command
 }
 
@@ -117,6 +121,7 @@ async fn core_needs_each_of_its_settings() {
         ("GEONOSIS_RUN_LIMIT", Some("0")),
         ("GEONOSIS_GITHUB_APP", Some("geonosis")),
         ("GEONOSIS_GITHUB_KEY_FILE", None),
+        ("GEONOSIS_GITHUB_SECRET_FILE", None),
         ("GEONOSIS_PODS_LISTEN", None),
         ("GEONOSIS_KUBECONFIG", None),
     ] {
@@ -253,6 +258,32 @@ async fn a_machine_without_pods_serves_people(pool: PgPool) {
         assert_eq!(child.try_wait().unwrap(), None);
         sleep(Duration::from_millis(5)).await;
     }
+}
+
+#[tokio::test]
+async fn without_sign_in_no_other_machine_gets_in() {
+    let database = "postgres://127.0.0.1:1/geonosis";
+    for is_alone in [true, false] {
+        let mut command = program("0.0.0.0:0", "127.0.0.1:0", database);
+        if is_alone {
+            command
+                .env_remove("GEONOSIS_PODS_LISTEN")
+                .env_remove("GEONOSIS_KUBECONFIG");
+        }
+        let error = error_of(&mut command).await;
+        let expected =
+            "without GEONOSIS_GITHUB_APP nobody has to sign in, so GEONOSIS_LISTEN cannot be ";
+        assert!(error.starts_with(expected), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn an_empty_secret_is_no_secret() {
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let mut command = with_core("postgres://127.0.0.1:1/a", &products, Path::new(KUBECONFIG));
+    products.with_secret("\n");
+    let error = error_of(&mut command).await;
+    assert_eq!(error, "the file of GEONOSIS_GITHUB_SECRET_FILE is empty\n");
 }
 
 #[tokio::test]

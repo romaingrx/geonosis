@@ -1,6 +1,7 @@
 use axum::{body::Body, http::Request};
 use kernel::{issues::Title, products::ProductName};
 use serde_json::{Value, json};
+use server::authentication::SignIn;
 use sqlx::PgPool;
 
 use crate::{
@@ -71,7 +72,7 @@ fn endpoints(contract: &Value) -> Vec<(String, String)> {
 async fn the_server_has_every_endpoint_of_the_contract(pool: PgPool) {
     for (path, method) in endpoints(&contract()) {
         let sides = [
-            server::people_app(pool.clone(), ada(&pool).await),
+            server::people_app(pool.clone(), SignIn::Off(ada(&pool).await)),
             pods_app(pool.clone()),
         ];
         let mut is_served = false;

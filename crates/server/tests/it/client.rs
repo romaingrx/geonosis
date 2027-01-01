@@ -9,7 +9,10 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people::{self, Account, Login, System};
+use server::{
+    authentication::SignIn,
+    people::{self, Account, Login, System},
+};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -84,7 +87,7 @@ pub(crate) async fn get_as<T: DeserializeOwned>(
     person: PersonId,
     path: &str,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), person);
+    let app = server::people_app(pool.clone(), SignIn::Off(person));
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
@@ -103,7 +106,7 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), ada(pool).await);
+    let app = server::people_app(pool.clone(), SignIn::Off(ada(pool).await));
     send(app, json_post(path, body)).await
 }
 
