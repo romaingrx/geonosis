@@ -292,18 +292,27 @@ tester.run("radius-scale", rule("radius-scale"), {
 	],
 });
 
-tester.run("opaque-focus-ring", rule("opaque-focus-ring"), {
-	valid: ['const c = "focus-visible:ring-2 focus-visible:ring-ring";'],
-	invalid: [
-		{
-			code: 'const c = "focus-visible:ring-ring/50";',
-			errors: [{ message: /focus ring faint/ }],
-		},
-		{
-			code: 'const c = "focus-visible:ring-destructive/30";',
-			errors: [{ message: /focus ring faint/ }],
-		},
+tester.run("opaque-ring", rule("opaque-ring"), {
+	valid: [
+		'const c = "focus-visible:ring-2 focus-visible:ring-ring";',
+		'const c = "ring-1 ring-foreground/10";',
+		'const c = "border-destructive/30";',
 	],
+	invalid: [
+		"focus-visible:ring-ring/50",
+		"ring-sidebar-ring/50",
+		"aria-invalid:ring-destructive/20",
+		"data-selected:ring-primary/(--faint)",
+		"focus-visible:ring-foreground/10",
+		"focus-within:outline-primary/40",
+		"ring-chart-1/50",
+		"aria-invalid:ring-(--color)/50",
+		"ring-[#123456]/50",
+		"focus-visible:border-ring/50",
+	].map((name) => ({
+		code: `const c = "${name}";`,
+		errors: [{ message: /makes the ring faint/ }],
+	})),
 });
 
 tester.run("no-brand-value", rule("no-brand-value"), {
