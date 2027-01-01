@@ -6,6 +6,7 @@ import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
 import { IssueChange } from "./change/issue-change";
+import { IssueFacts } from "./change/issue-facts";
 import { IssueProperties } from "./change/issue-properties";
 import { IssueHistory } from "./history/issue-history";
 import { IssueDetail } from "./issue-detail";
@@ -17,12 +18,13 @@ interface IssuePageProps {
 
 /** The change and the history load and fail on their own. */
 export function IssuePage({ client, issue }: IssuePageProps) {
-	const { data, error, refetch } = useQuery(
+	const { data, error, isPending, refetch } = useQuery(
 		issueChangeQueryOptions(client, issue.number),
 	);
 	return (
 		<DetailBody
 			header={<IssueDetail issue={issue} />}
+			facts={<IssueFacts issue={issue} change={data} isLoading={isPending} />}
 			properties={<IssueProperties issue={issue} change={data} />}
 		>
 			<DetailLayout>

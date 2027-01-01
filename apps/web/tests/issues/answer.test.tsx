@@ -17,6 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
+import { findFact } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -258,7 +259,7 @@ describe("an open page", () => {
 		startFakeClock();
 		show({});
 		openApp("/issues/7");
-		await screen.findByText("Build");
+		expect(await findFact("Stage")).toHaveTextContent("Build");
 		server.use(
 			handleGetIssue({ body: makeIssue({ goal: 3, state: "ship" }) }),
 			handleGetIssueHistory({
@@ -277,7 +278,7 @@ describe("an open page", () => {
 		);
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await screen.findByText(/moved the issue/)).toBeVisible();
-		expect(screen.getAllByText("Ship")).toHaveLength(2);
+		expect(await findFact("Stage")).toHaveTextContent("Ship");
 	});
 });
 
