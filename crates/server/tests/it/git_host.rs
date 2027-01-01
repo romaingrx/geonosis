@@ -60,6 +60,7 @@ struct Site {
     trouble: Trouble,
     pulls: Vec<Value>,
     moves: usize,
+    merge_branches: Vec<String>,
     git_calls: Vec<Vec<u8>>,
 }
 
@@ -139,6 +140,7 @@ impl GitHost {
             trouble: Trouble::None,
             pulls: Vec::new(),
             moves: 0,
+            merge_branches: Vec::new(),
             git_calls: Vec::new(),
         }));
         let app = Router::new()
@@ -169,6 +171,7 @@ impl GitHost {
         let mut site = lock(&self.shared);
         site.calls = 0;
         site.moves = 0;
+        site.merge_branches.clear();
         site.pulls.clear();
         site.git_calls.clear();
         site.trouble = trouble;
@@ -182,6 +185,11 @@ impl GitHost {
     /// How often main moved through the API since then.
     pub(crate) fn moves(&self) -> usize {
         lock(&self.shared).moves
+    }
+
+    /// Where each merge through the API went since then.
+    pub(crate) fn merge_branches(&self) -> Vec<String> {
+        lock(&self.shared).merge_branches.clone()
     }
 
     /// The title and the commit of each pull request since then.
@@ -595,7 +603,11 @@ async fn repo_call(
         }
         ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
-        ("POST", "merges", _) => return merge(&folder, &body),
+        ("POST", "merges", _) => {
+            let branch = string(&body, "base").to_owned();
+            lock(&shared).merge_branches.push(branch);
+            return merge(&folder, &body);
+        }
         ("GET", "compare", range) => compare(&folder, range),
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
         _ => Err(missing()),
