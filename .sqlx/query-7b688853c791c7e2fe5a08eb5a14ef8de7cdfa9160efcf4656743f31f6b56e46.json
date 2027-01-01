@@ -1,0 +1,244 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\",\n            run.report as \"report: Json<RunResult>\", run.summary as \"summary?\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            uuid_extract_timestamp(decision.id) as \"asked_at!\",\n            answer as \"answer: Choice\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        left join run on run.id = run_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "subject: SubjectColumn",
+        "type_info": {
+          "Custom": {
+            "name": "decision_subject",
+            "kind": {
+              "Enum": [
+                "goal",
+                "map_change",
+                "merge",
+                "access",
+                "question",
+                "failed_check",
+                "pause",
+                "trust"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "goal?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "goal",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "issue?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "run: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "run_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "report: Json<RunResult>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "report"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "summary?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "summary"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "question",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "options: Json<Vec<Choice>>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "options"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "asked_id!: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "asked_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "asked",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "asked_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "answer: Choice",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "answer"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "answered_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "answered_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "answered_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "7b688853c791c7e2fe5a08eb5a14ef8de7cdfa9160efcf4656743f31f6b56e46"
+}

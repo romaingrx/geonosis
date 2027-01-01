@@ -27,11 +27,6 @@ msgstr "(opens a new tab)"
 msgid "{0, plural, one {# active filter} other {# active filters}}"
 msgstr "{0, plural, one {# active filter} other {# active filters}}"
 
-#. placeholder {0}: runs.length
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "{0, plural, one {# run} other {# runs}}"
-msgstr "{0, plural, one {# run} other {# runs}}"
-
 #. placeholder {0}: Number(decimals)
 #: src/zod.ts
 msgid "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.} other {Enter a number with at most # decimals, such as 1234.56.}}"
@@ -190,10 +185,18 @@ msgstr "{minimum, plural, one {Choose at least # value.} other {Choose at least 
 msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 msgstr "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "{name} approved {goal}, {time}"
+msgstr "{name} approved {goal}, {time}"
+
 #. placeholder {0}: author.person
 #: ../../apps/web/src/features/issues/history/author-name.tsx
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} for <0>{0}</0>"
+
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "{name} refused {goal}, {time}"
+msgstr "{name} refused {goal}, {time}"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
@@ -227,6 +230,10 @@ msgstr "a person refused the merge"
 msgid "a reviewer refused the change"
 msgstr "a reviewer refused the change"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "About"
+msgstr "About"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -237,6 +244,10 @@ msgstr "Actions"
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Actions for {label}"
 msgstr "Actions for {label}"
+
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Activity"
+msgstr "Activity"
 
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a column to the right"
@@ -266,14 +277,34 @@ msgstr "After"
 msgid "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
 msgstr "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
 
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "another version of this goal"
+msgstr "another version of this goal"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
 msgstr "Ascending"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Asked"
+msgstr "Asked"
+
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "Auto"
+msgstr "Auto"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Auto follows your browser."
+msgstr "Auto follows your browser."
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Back"
 msgstr "Back"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Back to the app"
+msgstr "Back to the app"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Back to the list"
@@ -435,7 +466,7 @@ msgstr "Copied."
 msgid "Copy {0}"
 msgstr "Copy {0}"
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Cost"
 msgstr "Cost"
 
@@ -496,10 +527,6 @@ msgstr "Day of the week"
 msgctxt "date field pattern"
 msgid "dd"
 msgstr "dd"
-
-#: ../../apps/web/src/features/issues/change/answered-decisions.tsx
-msgid "Decisions"
-msgstr "Decisions"
 
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Default"
@@ -668,6 +695,10 @@ msgstr "Goal"
 msgid "Goal {0}"
 msgstr "Goal {0}"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Goal {goal}"
+msgstr "Goal {goal}"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Group by"
@@ -703,10 +734,6 @@ msgstr "Hide all in {label}"
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Hide column"
 msgstr "Hide column"
-
-#: ../../apps/web/src/features/issues/history/issue-history.tsx
-msgid "History"
-msgstr "History"
 
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "How to check it"
@@ -807,6 +834,11 @@ msgstr "Known cost"
 msgid "Land"
 msgstr "Land"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Language"
+msgstr "Language"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 msgid "Later"
 msgstr "Later"
@@ -853,6 +885,7 @@ msgstr "Load more"
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 #: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/routes/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"
@@ -895,7 +928,7 @@ msgctxt "date field pattern"
 msgid "mm"
 msgstr "mm"
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Model"
 msgstr "Model"
 
@@ -1064,10 +1097,6 @@ msgstr "Not proven"
 msgid "Not saved"
 msgstr "Not saved"
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Not started"
-msgstr "Not started"
-
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Nothing"
 msgstr "Nothing"
@@ -1083,6 +1112,10 @@ msgstr "Nothing matches “{query}”. Try a different search."
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Nothing runs"
 msgstr "Nothing runs"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Nothing waits for you"
+msgstr "Nothing waits for you"
 
 #: ../../apps/web/src/features/goals/horizons.ts
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
@@ -1150,6 +1183,10 @@ msgstr "Page {page} is empty ({total} {label})"
 msgid "Page not found"
 msgstr "Page not found"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Pages"
+msgstr "Pages"
+
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Part"
@@ -1179,6 +1216,10 @@ msgstr "Plan"
 msgid "Planned, but not in the code"
 msgstr "Planned, but not in the code"
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Preferences"
+msgstr "Preferences"
+
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
 msgstr "Previous page"
@@ -1196,6 +1237,7 @@ msgstr "Previous week"
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Product"
 msgstr "Product"
 
@@ -1223,6 +1265,10 @@ msgstr "Proven"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Question"
+msgstr "Question"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1316,17 +1362,9 @@ msgstr "Run “geonosis map save” in the repo of a product to choose it here."
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Run “geonosis map save” in the repo of a product to show its map here."
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Running"
-msgstr "Running"
-
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Running, {since}"
 msgstr "Running, {since}"
-
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Runs"
-msgstr "Runs"
 
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
@@ -1347,6 +1385,10 @@ msgstr "Save to this view"
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Saved"
 msgstr "Saved"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Saved in this browser only."
+msgstr "Saved in this browser only."
 
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"
@@ -1438,6 +1480,11 @@ msgstr "Select row"
 msgid "Selection"
 msgstr "Selection"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+#: ../../apps/web/src/routes/settings/index.tsx
+msgid "Settings"
+msgstr "Settings"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
 msgstr "Ship"
@@ -1455,8 +1502,8 @@ msgid "Show all in {label}"
 msgstr "Show all in {label}"
 
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
-msgid "Show earlier history"
-msgstr "Show earlier history"
+msgid "Show earlier activity"
+msgstr "Show earlier activity"
 
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "Show fewer fields"
@@ -1495,6 +1542,10 @@ msgstr "Sort by"
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Stage"
 msgstr "Stage"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "State"
+msgstr "State"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
@@ -1569,6 +1620,10 @@ msgstr "the goal"
 msgid "the hidden checks failed"
 msgstr "the hidden checks failed"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "The language did not load. Check your connection, then try again."
+msgstr "The language did not load. Check your connection, then try again."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "the merge"
@@ -1593,6 +1648,7 @@ msgstr "The record search failed. Type again to retry."
 msgid "The server did not answer."
 msgstr "The server did not answer."
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Theme"
@@ -1604,6 +1660,10 @@ msgstr "this column"
 #: src/zod.ts
 msgid "This field is required."
 msgstr "This field is required."
+
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "this goal"
+msgstr "this goal"
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "This is the plan. No code is proven yet."
@@ -1698,6 +1758,11 @@ msgstr "View settings"
 msgid "Views"
 msgstr "Views"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+#: ../../apps/web/src/routes/waiting.tsx
+msgid "Waiting for you"
+msgstr "Waiting for you"
+
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Waiting, {since}"
 msgstr "Waiting, {since}"
@@ -1722,7 +1787,7 @@ msgstr "We hit an unexpected problem."
 msgid "What is true once it is done."
 msgstr "What is true once it is done."
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"
 msgstr "What it said"
 

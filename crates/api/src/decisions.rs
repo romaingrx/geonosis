@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{commits::PartDifference, products::ProductName, times::Timestamp};
+use crate::{commits::PartDifference, issues::Issue, products::ProductName, times::Timestamp};
 
 /// A question for one person, or something that an agent decided alone.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -17,6 +17,27 @@ pub struct Decision {
     /// `yes` and `no` for each approval. The question of a run can have none.
     pub options: Vec<String>,
     pub state: DecisionState,
+}
+
+/// The questions that wait for one person, from old to new.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenDecisions {
+    pub items: Vec<OpenDecision>,
+}
+
+/// A question that waits for an answer, and the issue whose page asks it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenDecision {
+    pub id: Uuid,
+    pub topic: Topic,
+    pub question: String,
+    /// The goal, when the question is about one. The answer then serves all of its issues.
+    #[schema(required)]
+    pub goal: Option<i32>,
+    pub issue: Issue,
+    pub asked_at: Timestamp,
 }
 
 /// What the decision is about. Goals and issues are named by their number.

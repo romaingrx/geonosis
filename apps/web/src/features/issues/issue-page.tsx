@@ -43,7 +43,7 @@ export function IssuePage({ client, issue }: IssuePageProps) {
 				) : (
 					<SectionsSkeleton sections={3} />
 				)}
-				<IssueHistory client={client} number={issue.number} />
+				<IssueHistory client={client} number={issue.number} change={data} />
 			</DetailLayout>
 		</DetailBody>
 	);

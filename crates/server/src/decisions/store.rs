@@ -130,6 +130,7 @@ pub(super) struct AskedRow {
     pub(super) options: Json<Vec<Choice>>,
     pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
+    pub(super) asked_at: OffsetDateTime,
     pub(super) answer: Option<ChoiceColumn>,
     pub(super) reason: Option<String>,
     pub(super) answered_by: Option<String>,
@@ -180,6 +181,7 @@ pub(super) async fn asked(
             issue.number as "issue?", run_id as "run: KeyColumn",
             run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
             options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
+            uuid_extract_timestamp(decision.id) as "asked_at!",
             answer as "answer: ChoiceColumn", reason, answerer.login as "answered_by?", answered_at
         from decision
         join person asked on asked.id = asked_id
@@ -196,6 +198,25 @@ pub(super) async fn asked(
     )
     .fetch_all(db)
     .await
+}
+
+/// The issues that [`asked`] has an open question of this person for.
+pub(crate) async fn asking(
+    db: impl PgExecutor<'_>,
+    person: PersonId,
+) -> sqlx::Result<Vec<IssueId>> {
+    let ids = sqlx::query_scalar!(
+        r#"select distinct issue.id as "id: KeyColumn"
+        from decision
+        left join run on run.id = run_id
+        join issue on issue.id in (decision.issue_id, run.issue_id)
+            or (subject = 'goal' and issue.goal_id = decision.goal_id)
+        where asked_id = $1 and answer is null"#,
+        person.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(ids.into_iter().map(IssueId::from).collect())
 }
 
 /// Everything that was asked about this issue or one of its runs. A question about its goal

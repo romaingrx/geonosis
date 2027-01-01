@@ -27,6 +27,7 @@ mod kubernetes;
 mod limits;
 mod listeners;
 mod maps;
+mod open_decisions;
 mod openapi;
 mod outside;
 mod people;

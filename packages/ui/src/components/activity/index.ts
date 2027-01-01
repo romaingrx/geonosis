@@ -3,7 +3,6 @@ export {
 	ActivityDetailText,
 	ActivityDisclosure,
 	ActivityEvent,
-	ActivityFold,
 	ActivityGap,
 	ActivityNote,
 } from "./activity-event";

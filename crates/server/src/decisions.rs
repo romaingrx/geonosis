@@ -3,6 +3,7 @@
 mod answers;
 mod details;
 mod needed;
+mod open;
 mod questions;
 mod routes;
 mod service;
@@ -23,9 +24,13 @@ use uuid::Uuid;
 pub(crate) use self::{
     details::details,
     needed::Needed,
+    open::open,
     routes::{Contract, routes},
     service::{answers, ask, ask_from_run, reassign},
-    store::{MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, of_issue},
+    store::{
+        MapRefusal, Words, asking, checks_refusals, is_paused, map_refusals, merge_refusal,
+        of_issue,
+    },
 };
 pub use self::{
     questions::{EmptyQuestion, RunQuestion},
