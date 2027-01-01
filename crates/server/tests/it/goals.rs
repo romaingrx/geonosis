@@ -198,6 +198,7 @@ async fn a_new_goal_can_be_read_again(pool: PgPool) {
             "product": "poggle",
             "owner": "ada",
             "edit": 1,
+            "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",

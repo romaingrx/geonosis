@@ -354,6 +354,10 @@ export type Goal = {
     owner: string;
     product: ProductName;
     text: GoalText;
+    /**
+     * An answer to this goal counts only for the same version.
+     */
+    version: string;
 };
 
 export type GoalText = {
