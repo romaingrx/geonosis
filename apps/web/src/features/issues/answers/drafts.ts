@@ -12,6 +12,7 @@ interface DraftsState {
 	drafts: ReadonlyArray<Draft>;
 	keep: (draft: Draft) => void;
 	drop: (id: Draft["id"]) => void;
+	clear: () => void;
 }
 
 /** Unsent answers, which outlive a question that changes and the way to
@@ -21,12 +22,13 @@ export const useDraftsStore = create<DraftsState>()((set) => ({
 	keep: (draft) =>
 		set(({ drafts }) => ({ drafts: [...without(drafts, draft.id), draft] })),
 	drop: (id) => set(({ drafts }) => ({ drafts: without(drafts, id) })),
+	clear: () => set({ drafts: [] }),
 }));
 
 const without = (drafts: DraftsState["drafts"], id: Draft["id"]) =>
 	drafts.filter((draft) => draft.id !== id);
 
-/** Only closing the app loses drafts, so it asks first. */
+/** Closing the app loses drafts, so it asks first. */
 export function useDraftsGuard(): void {
 	useBlocker({
 		shouldBlockFn: () => false,

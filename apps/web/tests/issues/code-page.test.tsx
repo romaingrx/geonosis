@@ -1,16 +1,18 @@
 import {
 	handleAnswerDecision,
+	handleEndSession,
 	handleGetIssue,
 	handleGetIssueChange,
 	handleGetIssueCode,
 	handleGetIssueHistory,
+	handleGetSession,
 } from "@geonosis/api/msw";
 import {
 	type Decision,
 	issueChangeQueryOptions,
 	type PartCode,
 } from "@geonosis/logic/issues";
-import { errorResponse, makeIssue } from "@geonosis/logic/testing";
+import { errorResponse, makeIssue, makeSession } from "@geonosis/logic/testing";
 import { giveElementsSize } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { createBrowserHistory } from "@tanstack/react-router";
@@ -46,6 +48,16 @@ const typeReason = async () => {
 		await screen.findByRole("textbox", { name: "Reason" }),
 		"Wrong day",
 	);
+};
+/** With the real address bar, which a closed tab needs. */
+const openInTab = (path: string) => {
+	window.history.replaceState(null, "", path);
+	const history = createBrowserHistory();
+	onTestFinished(() => {
+		history.destroy();
+		window.history.replaceState(null, "", "/");
+	});
+	return openApp(path, { history });
 };
 const isCloseStopped = () =>
 	!window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -232,17 +244,36 @@ describe("an answer on the page with the code", () => {
 	});
 
 	it("asks before a closed tab loses a reason", async () => {
-		window.history.replaceState(null, "", pageOf(QUESTION));
-		const history = createBrowserHistory();
-		onTestFinished(() => {
-			history.destroy();
-			window.history.replaceState(null, "", "/");
-		});
-		openApp(pageOf(QUESTION), { history });
+		openInTab(pageOf(QUESTION));
 		await openAnswer();
 		expect(isCloseStopped()).toBe(false);
 		await typeReason();
 		expect(isCloseStopped()).toBe(true);
+	});
+
+	it("keeps no reason for the next person after Sign out", async () => {
+		server.use(
+			handleEndSession(() => {
+				server.use(handleGetSession(() => errorResponse("not_signed_in")));
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		const { router } = openInTab(pageOf(QUESTION));
+		await openAnswer();
+		await typeReason();
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(screen.getByRole("button", { name: /ada/ }));
+		await userEvent.click(
+			await screen.findByRole("menuitem", { name: "Sign out" }),
+		);
+		await waitFor(() => expect(isCloseStopped()).toBe(false));
+		server.use(handleGetSession({ body: makeSession({ login: "bob" }) }));
+		await router.navigate({ to: pageOf(QUESTION) });
+		await openAnswer();
+		await userEvent.click(screen.getByRole("button", { name: "No" }));
+		expect(await screen.findByRole("textbox", { name: "Reason" })).toHaveValue(
+			"",
+		);
 	});
 
 	it("takes none for code that changed, and links to the new one", async () => {

@@ -526,7 +526,7 @@ msgstr "contains"
 msgid "Continue"
 msgstr "Continue"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "Continue with GitHub"
 msgstr "Continue with GitHub"
 
@@ -775,7 +775,7 @@ msgstr "Geonosis did not open"
 msgid "GitHub did not answer."
 msgstr "GitHub did not answer."
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "GitHub did not confirm who you are. Try again in a moment."
 msgstr "GitHub did not confirm who you are. Try again in a moment."
 
@@ -1666,7 +1666,7 @@ msgstr "Showing {shown} of {total}."
 msgid "Sidebar"
 msgstr "Sidebar"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../../apps/web/src/routes/sign-in.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -1818,9 +1818,9 @@ msgstr "this column"
 msgid "This field is required."
 msgstr "This field is required."
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
-msgid "This GitHub account has no access to Geonosis."
-msgstr "This GitHub account has no access to Geonosis."
+#: ../auth/src/components/sign-in-with-github.tsx
+msgid "This GitHub account has no access to {app}."
+msgstr "This GitHub account has no access to {app}."
 
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "this goal"
@@ -1842,7 +1842,7 @@ msgstr "This question changed while this page was open."
 msgid "This question needs no answer any more."
 msgstr "This question needs no answer any more."
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
 msgstr "This sign-in took too long or began in another browser. Try again."
 
@@ -2016,7 +2016,7 @@ msgstr "Wrong check"
 msgid "Yes"
 msgstr "Yes"
 
-#: ../../apps/web/src/features/session/sign-in-page.tsx
+#: ../auth/src/components/sign-in-with-github.tsx
 msgid "You cancelled the sign-in on GitHub."
 msgstr "You cancelled the sign-in on GitHub."
 
