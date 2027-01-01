@@ -182,6 +182,13 @@ impl Settings {
         Ok(Self(found))
     }
 
+    pub fn repos(&self) -> impl Iterator<Item = &Repo> {
+        let files = self.0.iter().map(|product| &product.file);
+        files
+            .flat_map(|file| file.repos.iter().chain([&file.checks_repo]))
+            .map(|repo| &repo.0)
+    }
+
     /// # Errors
     ///
     /// Returns an error when an owner is not a person that core knows, or when the database

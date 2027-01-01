@@ -142,9 +142,10 @@ async fn hand_in(
     let Own {
         run, product, runs, ..
     } = &own;
-    runs.check_code(&pods.github, product, *run, &handed_in, moments::now()?)
+    let squashed = runs
+        .check_code(&pods.github, product, *run, &handed_in, moments::now()?)
         .await?;
-    runs.hand_in(product, *run, &handed_in, moments::now()?)
+    runs.hand_in(product, *run, &handed_in, squashed, moments::now()?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -177,6 +178,7 @@ impl HandInError {
             ) => ErrorCode::InvalidRequest,
             // `geo` tries again only when core failed.
             Self::UnknownImage
+            | Self::NoAuthor
             | Self::InvalidPlan(InvalidPlan::Database(_))
             | Self::Database(_)
             | Self::GitHub(_)

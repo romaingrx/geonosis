@@ -200,19 +200,22 @@ async fn serve() -> Result<(), CommandError> {
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
-    let person = people::enroll(&pool, &login).await?;
-    people::make_admin(&pool, person).await?;
-    let (pods, core) = match work {
-        Work::People => (None, None),
+    let (person, pods, core) = match work {
+        Work::People => (people::enroll(&pool, &login).await?, None, None),
         Work::Pods(cluster) => (
+            people::enroll(&pool, &login).await?,
             Some(cluster.for_pods(Products::default(), GitHub::default())),
             None,
         ),
         Work::Core(cluster, core) => {
-            let (products, github, core) = core.connect(&cluster, &pool).await?;
-            (Some(cluster.for_pods(products, github)), Some(core))
+            let github = core.github().await?;
+            let account = github.account(&login).await?;
+            let person = people::enroll_account(&pool, &login, &account).await?;
+            let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
+            (person, Some(cluster.for_pods(products, github)), Some(core))
         }
     };
+    people::make_admin(&pool, person).await?;
     let core = Box::pin(async {
         match core {
             Some(core) => core.run().await,
@@ -283,28 +286,27 @@ impl CoreSettings {
         })
     }
 
+    async fn github(&self) -> Result<GitHub, GitHubError> {
+        let repos = self.products.repos().cloned().collect();
+        GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos).await
+    }
+
     async fn connect(
         self,
         cluster: &Cluster,
         pool: &PgPool,
-    ) -> Result<(Products, GitHub, Reconciler<KubernetesPods, GitHub>), CommandError> {
+        github: GitHub,
+    ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
         let products = self.products.with_owners(pool).await?;
-        let repos = products
-            .iter()
-            .flat_map(|product| product.repos.iter().chain([&product.checks_repo]))
-            .cloned()
-            .collect();
-        let github =
-            GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos).await?;
         let core = Reconciler::new(
             pool.clone(),
             products.clone(),
             self.run_limit,
             KubernetesPods::new(cluster.client.clone(), self.addresses, POD_SIZE),
-            github.clone(),
+            github,
             Pace::default(),
         );
-        Ok((products, github, core))
+        Ok((products, core))
     }
 }
 

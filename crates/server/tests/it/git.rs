@@ -38,7 +38,11 @@ use kernel::{
     steps::Step,
 };
 use serde_json::{Value, json};
-use server::{github::GitHub, products::Products};
+use server::{
+    github::GitHub,
+    people::{self, Login},
+    products::Products,
+};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
     io::AsyncWriteExt as _,
@@ -177,13 +181,19 @@ impl Pod {
         work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
         let run = reach(&host, &mut work, &base).await;
 
-        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into()).await;
+        let github = GitHub::connect(&host.address, 42, &KEY, [repo(), checks_repo()].into());
+        let github = github.await.unwrap();
+        let ada = Login::parse("ada").unwrap();
+        let account = github.account(&ada).await.unwrap();
+        people::enroll_account(&work.pool, &ada, &account)
+            .await
+            .unwrap();
         let app = server::pods_app(
             work.pool.clone(),
             Arc::new(Known::of(run)),
             Arc::new(ProductAt(None)),
             Products::from_iter([work.product.clone()]),
-            github.unwrap(),
+            github,
         );
         host.set(Trouble::None);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -340,6 +350,18 @@ impl Pod {
         let status = response.status();
         let answer = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         (status, String::from_utf8(answer.into()).unwrap())
+    }
+
+    /// Core goes on until a job with a head starts.
+    async fn head_of_next(&mut self, head: fn(&Job) -> Option<CommitHash>) -> CommitHash {
+        let started = |step: &Step| {
+            let Step::Start(job) = step else {
+                return None;
+            };
+            head(job)
+        };
+        let step = self.work.run_until(|step| started(step).is_some()).await;
+        started(&step).unwrap()
     }
 
     async fn open_builds(&self) -> i64 {
@@ -884,6 +906,78 @@ async fn a_build_can_come_twice_without_its_branch(pool: PgPool) {
     assert_eq!(pod.hand_in(&commit).await, TAKEN);
     pod.host.git(&repo(), &["update-ref", "-d", &pod.branch()]);
     assert_eq!(pod.hand_in(&commit).await, TAKEN);
+}
+
+#[sqlx::test]
+async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgPool) {
+    let mut pod = Pod::new(pool).await;
+    let mut newest = pod.base.clone();
+    for content in [&b"1\n"[..], b"2\n", b"3\n"] {
+        let message = "Half\n\nCo-Authored-By: Agent <agent@example.com>";
+        let files = [("a", content)];
+        newest = pod.host.commit(&repo(), &[&newest], message, &files);
+    }
+    let branch = ["update-ref", &pod.branch(), newest.as_str()];
+    pod.host.git(&repo(), &branch);
+    assert_eq!(pod.hand_in(&newest).await, TAKEN);
+
+    let checked = pod.head_of_next(|job| {
+        let Job::Check { change, .. } = job else {
+            return None;
+        };
+        change.head.get(&repo()).cloned()
+    });
+    let checked = checked.await;
+    let content = format!("{}:a", checked.as_str());
+    assert_eq!(pod.host.git(&repo(), &["show", &content]), "3");
+    let format = ["show", "--no-patch", "--format=%P|%B", checked.as_str()];
+    let issue = pod.work.issue.get();
+    assert_eq!(
+        pod.host.git(&repo(), &format),
+        format!(
+            "{}|Fold constants\n\nGeonosis issue {issue}",
+            pod.base.as_str()
+        )
+    );
+    assert_eq!(
+        pod.host.signatures(&repo(), &checked),
+        "Ada Lovelace <7+ada@users.noreply.github.com>, \
+         geonosis[bot] <8+geonosis[bot]@users.noreply.github.com>"
+    );
+
+    let landed = pod.head_of_next(|job| {
+        let Job::Land(landing) = job else {
+            return None;
+        };
+        Some(landing.head.clone())
+    });
+    assert_eq!(landed.await, checked);
+}
+
+#[sqlx::test]
+async fn a_build_that_comes_twice_is_one_commit(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let commit = pod.push_on_github(&[&pod.base]);
+    sqlx::query("alter table event rename to another")
+        .execute(&pod.work.pool)
+        .await
+        .unwrap();
+    let (not_saved, _) = pod.hand_in(&commit).await;
+    assert_eq!(not_saved, StatusCode::INTERNAL_SERVER_ERROR);
+    let made = format!("refs/geonosis/{}/combined", Uuid::from_u128(pod.run.get()));
+    let first = pod.host.git(&repo(), &["rev-parse", &made]);
+
+    sqlx::query("alter table another rename to event")
+        .execute(&pod.work.pool)
+        .await
+        .unwrap();
+    assert_eq!(pod.hand_in(&commit).await, TAKEN);
+    let saved: String = sqlx::query_scalar("select to_jsonb(run)::text from run where id = $1")
+        .bind(Uuid::from_u128(pod.run.get()))
+        .fetch_one(&pod.work.pool)
+        .await
+        .unwrap();
+    assert!(saved.contains(&first), "{saved}");
 }
 
 async fn commit_file(folder: &Path, name: &str) {

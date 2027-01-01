@@ -53,6 +53,10 @@ fn files(expected: Files<'_>) -> BTreeMap<String, Vec<u8>> {
     expected.iter().map(owned).collect()
 }
 
+/// The author keeps their commit, and the app makes it.
+const BY_ADA: &str =
+    "Ada <ada@example.com>, geonosis[bot] <8+geonosis[bot]@users.noreply.github.com>";
+
 const EARLY: Moment = Moment(0);
 /// The time limit of every run.
 const LATE: Moment = Moment(1);
@@ -209,6 +213,7 @@ async fn a_change_becomes_one_commit_on_top_of_the_newest_main() {
             base[&repo()].as_str()
         )
     );
+    assert_eq!(work.host.signatures(&repo(), head), BY_ADA);
     assert_eq!(work.main(), base[&repo()], "nothing landed yet");
     let branches = work.host.git(&repo(), &["branch", "--format=%(refname)"]);
     assert_eq!(branches, "refs/heads/main", "no branch is left behind");
@@ -298,6 +303,7 @@ async fn taking_a_change_out_keeps_what_came_after_it() {
         landed.as_str()
     );
     assert_eq!(message, expected);
+    assert_eq!(host.signatures(&repo(), head), BY_ADA);
 }
 
 #[tokio::test]
@@ -546,7 +552,7 @@ async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
     let other_key = new_key();
     for (app, key) in [(43, &*KEY), (42, &other_key)] {
         let wrong = connect(app, key, repo()).await.unwrap_err();
-        let answer = "the app cannot reach ada/poggle: GitHub answered 401: ";
+        let answer = "GitHub answered 401: ";
         assert!(wrong.to_string().starts_with(answer), "{wrong}");
     }
     let unknown = connect(42, &KEY, site()).await.unwrap_err();

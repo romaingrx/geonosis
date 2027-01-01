@@ -137,6 +137,9 @@ impl GitHost {
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
             .route("/app/installations/7/access_tokens", post(access_token))
+            .route("/app", get(the_app))
+            .route("/users/{login}", get(user_with_login))
+            .route("/user/{id}", get(user_with_id))
             .route("/repos/{owner}/{name}", get(repository))
             .route("/repos/{owner}/{name}/{*call}", any(repo_call))
             .route("/graphql", post(graph))
@@ -235,6 +238,12 @@ impl GitHost {
         parse(&self.git(repo, &["rev-parse", "refs/heads/main"]))
     }
 
+    /// The author and the committer.
+    pub(crate) fn signatures(&self, repo: &Repo, commit: &CommitHash) -> String {
+        let format = "--format=%an <%ae>, %cn <%ce>";
+        self.git(repo, &["show", "--no-patch", format, commit.as_str()])
+    }
+
     /// Every file of a commit with its content.
     pub(crate) fn files(&self, repo: &Repo, commit: &CommitHash) -> BTreeMap<String, Vec<u8>> {
         let folder = lock(&self.shared).root.join(repo.as_str());
@@ -275,14 +284,24 @@ fn git_with(
     arguments: &[&str],
     input: &[u8],
 ) -> Result<Vec<u8>, String> {
+    git_by([ADA, ADA], folder, index, arguments, input)
+}
+
+fn git_by(
+    who: [(&str, &str); 2],
+    folder: &Path,
+    index: &Path,
+    arguments: &[&str],
+    input: &[u8],
+) -> Result<Vec<u8>, String> {
     let mut command = Command::new("git");
     // Inside of a hook, these name the repo of these tests.
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"] {
         command.env_remove(name);
     }
-    for role in ["AUTHOR", "COMMITTER"] {
-        command.env(format!("GIT_{role}_NAME"), "Ada");
-        command.env(format!("GIT_{role}_EMAIL"), "ada@example.com");
+    for (role, (name, email)) in ["AUTHOR", "COMMITTER"].into_iter().zip(who) {
+        command.env(format!("GIT_{role}_NAME"), name);
+        command.env(format!("GIT_{role}_EMAIL"), email);
     }
     command
         .current_dir(folder)
@@ -315,8 +334,21 @@ fn output_of(mut command: Command, input: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
+const ADA: (&str, &str) = ("Ada", "ada@example.com");
+
 fn commit_tree(
     folder: &Path,
+    tree: &str,
+    parents: &[&str],
+    message: &str,
+) -> Result<String, String> {
+    commit_tree_by(folder, [ADA, ADA], tree, parents, message)
+}
+
+/// By this author and this committer.
+fn commit_tree_by(
+    folder: &Path,
+    who: [(&str, &str); 2],
     tree: &str,
     parents: &[&str],
     message: &str,
@@ -325,7 +357,14 @@ fn commit_tree(
     for parent in parents {
         arguments.extend(["-p", parent]);
     }
-    git(folder, &arguments, message.as_bytes()).map(line)
+    git_by(
+        who,
+        folder,
+        &folder.join("index"),
+        &arguments,
+        message.as_bytes(),
+    )
+    .map(line)
 }
 
 fn tree_of(folder: &Path, files: &[(&str, &[u8])]) -> String {
@@ -415,6 +454,30 @@ async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answe
         "expires_at": "2999-01-01T00:00:00Z",
         "permissions": {},
     })))
+}
+
+async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
+    check_app(&shared, &headers)?;
+    Ok(Json(json!({"slug": "geonosis"})))
+}
+
+fn users() -> [Value; 2] {
+    [
+        json!({"id": 7, "login": "ada", "name": "Ada Lovelace"}),
+        json!({"id": 8, "login": "geonosis[bot]", "name": null}),
+    ]
+}
+
+async fn user_with_login(headers: HeaderMap, UrlPath(login): UrlPath<String>) -> Answer {
+    check_token(&headers)?;
+    let found = users().into_iter().find(|user| user["login"] == *login);
+    found.map(Json).ok_or_else(missing)
+}
+
+async fn user_with_id(headers: HeaderMap, UrlPath(id): UrlPath<u64>) -> Answer {
+    check_token(&headers)?;
+    let found = users().into_iter().find(|user| user["id"] == id);
+    found.map(Json).ok_or_else(missing)
 }
 
 fn folder(shared: &Shared, owner: &str, name: &str) -> Result<PathBuf, (StatusCode, Json<Value>)> {
@@ -567,9 +630,9 @@ fn move_ref(folder: &Path, name: &str, body: &Value) -> Answer {
 }
 
 fn commit_answer(folder: &Path, hash: &str) -> Answer {
-    let show = ["show", "--no-patch", "--format=%T%n%P%n%B", hash];
+    let show = ["show", "--no-patch", "--format=%T%n%P%n%an%n%ae%n%B", hash];
     let shown = line(git(folder, &show, b"").map_err(|_| missing())?);
-    let mut lines = shown.splitn(3, '\n');
+    let mut lines = shown.splitn(5, '\n');
     let tree = lines.next().unwrap();
     let parents: Vec<_> = lines
         .next()
@@ -577,10 +640,15 @@ fn commit_answer(folder: &Path, hash: &str) -> Answer {
         .split_whitespace()
         .map(|parent| json!({"sha": parent}))
         .collect();
+    let author = json!({"name": lines.next().unwrap(), "email": lines.next().unwrap()});
     let message = lines.next().unwrap_or_default();
-    Ok(Json(
-        json!({"sha": hash, "tree": {"sha": tree}, "parents": parents, "message": message}),
-    ))
+    Ok(Json(json!({
+        "sha": hash,
+        "tree": {"sha": tree},
+        "parents": parents,
+        "author": author,
+        "message": message,
+    })))
 }
 
 fn create_commit(folder: &Path, body: &Value) -> Answer {
@@ -589,8 +657,13 @@ fn create_commit(folder: &Path, body: &Value) -> Answer {
         .iter()
         .map(|parent| parent.as_str().unwrap())
         .collect();
-    let made = commit_tree(
+    let who = ["author", "committer"].map(|role| {
+        let signature = &body[role];
+        (string(signature, "name"), string(signature, "email"))
+    });
+    let made = commit_tree_by(
         folder,
+        who,
         string(body, "tree"),
         &parents,
         string(body, "message"),

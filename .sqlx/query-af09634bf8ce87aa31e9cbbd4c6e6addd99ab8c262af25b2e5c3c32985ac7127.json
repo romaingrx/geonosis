@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update person set login = $2 where id = $1 and login <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af09634bf8ce87aa31e9cbbd4c6e6addd99ab8c262af25b2e5c3c32985ac7127"
+}

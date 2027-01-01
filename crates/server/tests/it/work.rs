@@ -356,7 +356,8 @@ impl Work {
     ) -> Result<(), HandInError> {
         let handed_in = HandedIn::parse(handed_in(result)).unwrap();
         let runs: Runs = service(&self.pool, caller);
-        runs.hand_in(&self.product, run, &handed_in, self.now).await
+        runs.hand_in(&self.product, run, &handed_in, None, self.now)
+            .await
     }
 
     /// The open questions, each with an answer that chooses its first option.

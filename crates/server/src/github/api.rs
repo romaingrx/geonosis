@@ -46,6 +46,10 @@ pub enum GitHubError {
         #[source]
         cause: Box<Self>,
     },
+    #[error("GitHub does not know the person `{0}`")]
+    UnknownPerson(String),
+    #[error("core is not connected to any repo")]
+    NoRepo,
     #[error("core is not connected to {}", .0.as_str())]
     NotConnected(Repo),
 }
@@ -64,7 +68,7 @@ impl From<octocrab::Error> for GitHubError {
 }
 
 impl GitHubError {
-    fn is(&self, wanted: Refusal) -> bool {
+    pub(super) fn is(&self, wanted: Refusal) -> bool {
         matches!(self, Self::Refused { refusal, .. } if *refusal == wanted)
     }
 
@@ -122,21 +126,37 @@ pub(super) struct Repository {
     repo: Repo,
     /// How GraphQL calls it.
     id: String,
+    /// The app itself.
+    committer: Signature,
 }
 
 /// The hash of the files of a commit.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
 pub(super) struct TreeHash(String);
 
+/// Who wrote or made a commit.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Signature {
+    pub(super) name: String,
+    pub(super) email: String,
+}
+
+/// What a new commit says about itself.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct CommitWords {
+    pub(crate) message: String,
+    pub(crate) author: Signature,
+}
+
 pub(super) struct Commit {
     pub(super) tree: TreeHash,
-    pub(super) message: String,
+    pub(super) words: CommitWords,
 }
 
 impl Commit {
     pub(super) fn subject(&self) -> &str {
-        self.message.lines().next().unwrap_or_default()
+        self.words.message.lines().next().unwrap_or_default()
     }
 }
 
@@ -148,6 +168,31 @@ pub(super) enum Merged {
 pub(super) enum Moved {
     Done,
     Refused,
+}
+
+/// A person or an app.
+#[derive(Deserialize)]
+pub(super) struct User {
+    pub(super) id: u64,
+    login: String,
+    name: Option<String>,
+}
+
+impl User {
+    async fn with_login(client: &Octocrab, login: &str) -> Result<Self, GitHubError> {
+        // Of what a login can hold, an address allows all but the brackets of `app[bot]`.
+        let login = login.replace('[', "%5B").replace(']', "%5D");
+        Ok(client.get(format!("/users/{login}"), None::<&()>).await?)
+    }
+
+    /// With the address that GitHub gives to each account, so that no other one gets public.
+    pub(super) fn signature(self) -> Signature {
+        let Self { id, login, name } = self;
+        Signature {
+            email: format!("{id}+{login}@users.noreply.github.com"),
+            name: name.unwrap_or(login),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -163,7 +208,8 @@ fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Erro
 #[derive(Deserialize)]
 struct CommitAnswer {
     tree: TreeAnswer,
-    message: String,
+    #[serde(flatten)]
+    words: CommitWords,
 }
 
 #[derive(Deserialize)]
@@ -260,7 +306,11 @@ fn empty_answer() -> GitHubError {
 
 impl Repository {
     /// Finds the installation of the app that reaches this repo.
-    pub(super) async fn connect(app: &Octocrab, repo: &Repo) -> Result<Self, GitHubError> {
+    pub(super) async fn connect(
+        app: &Octocrab,
+        bot: &str,
+        repo: &Repo,
+    ) -> Result<Self, GitHubError> {
         #[derive(Deserialize)]
         struct InstallationAnswer {
             id: u64,
@@ -275,6 +325,7 @@ impl Repository {
             app.get(format!("{path}/installation"), None::<&()>).await?;
         let client = app.installation(installation.id.into())?;
         let RepositoryAnswer { node_id, clone_url } = client.get(path, None::<&()>).await?;
+        let committer = User::with_login(&client, bot).await?.signature();
         Ok(Self {
             client,
             git: Client::builder()
@@ -285,7 +336,16 @@ impl Repository {
             clone_url,
             repo: repo.clone(),
             id: node_id,
+            committer,
         })
+    }
+
+    pub(super) async fn user_with_login(&self, login: &str) -> Result<User, GitHubError> {
+        User::with_login(&self.client, login).await
+    }
+
+    pub(super) async fn user_with_id(&self, id: &str) -> Result<User, GitHubError> {
+        Ok(self.client.get(format!("/user/{id}"), None::<&()>).await?)
     }
 
     pub(super) async fn token(&self) -> Result<SecretString, GitHubError> {
@@ -376,18 +436,25 @@ impl Repository {
             .await?;
         Ok(Commit {
             tree: found.tree.sha,
-            message: found.message,
+            words: found.words,
         })
     }
 
     pub(super) async fn create_commit(
         &self,
-        message: &str,
+        words: &CommitWords,
         tree: &TreeHash,
         parents: &[&CommitHash],
     ) -> Result<CommitHash, GitHubError> {
         let parents: Vec<_> = parents.iter().map(|parent| parent.as_str()).collect();
-        let new = json!({"message": message, "tree": tree, "parents": parents});
+        let new = json!({
+            "message": words.message,
+            "author": words.author,
+            // GitHub would take the author.
+            "committer": self.committer,
+            "tree": tree,
+            "parents": parents,
+        });
         let created: HashAnswer = self.post("git/commits", &new).await?;
         Ok(created.sha)
     }

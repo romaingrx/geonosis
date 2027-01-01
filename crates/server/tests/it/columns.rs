@@ -6,6 +6,7 @@ use kernel::{
     issues::{Builder, IssueState},
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
+use server::people::System;
 use sqlx::{AssertSqlSafe, PgPool};
 
 /// The names of all variants, as Postgres writes them. A variant that is missing here
@@ -73,6 +74,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         ),
         ("actor_kind", names!(Actor: Person, App)),
         ("role", names!(Role: Member, Admin)),
+        ("system", names!(System: Github)),
         (
             "decision_subject",
             names!(DecisionSubject: Goal, MapChange, Merge, Access, Question, FailedCheck, Pause, Trust),
@@ -89,5 +91,5 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(enums, 12, "a new enum needs a line in this test");
+    assert_eq!(enums, 13, "a new enum needs a line in this test");
 }

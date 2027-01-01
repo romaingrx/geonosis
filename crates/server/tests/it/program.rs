@@ -154,6 +154,24 @@ async fn the_key_stays_out_of_the_error(pool: PgPool) {
     assert!(!unread.contains(words), "{unread}");
 }
 
+#[sqlx::test]
+async fn core_does_not_start_for_a_login_that_github_does_not_know(pool: PgPool) {
+    let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"];
+    let repos = repos.map(|repo| Repo::parse(repo).unwrap());
+    let host = GitHost::new(&repos.each_ref(), &KEY).await;
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let key = products.0.join("key.pem");
+    fs::write(&key, &*KEY).unwrap();
+    let database = pool.connect_options().to_url_lossy();
+    let mut command = with_core(database.as_str(), &products, &key);
+    command
+        .env("GEONOSIS_GITHUB_API", &host.address)
+        .env("GEONOSIS_PERSON", "nobody");
+    let error = error_of(&mut command).await;
+    let expected = "cannot connect to GitHub: GitHub does not know the person `nobody`\n";
+    assert_eq!(error, expected);
+}
+
 /// Says about every token that it belongs to the pod of this run.
 async fn cluster_with(run: RunId) -> String {
     let user = json!({

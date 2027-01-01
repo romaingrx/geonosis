@@ -50,7 +50,9 @@ async fn the_same_result_can_come_twice(pool: PgPool) {
     };
     let other = HandedIn::parse(other).unwrap();
     let runs: Runs = service(&pool, Caller::Run(run));
-    let changed = runs.hand_in(&work.product, run, &other, work.now).await;
+    let changed = runs
+        .hand_in(&work.product, run, &other, None, work.now)
+        .await;
     assert!(matches!(
         changed,
         Err(HandInError::NotAccepted(NotAccepted::Ended))
