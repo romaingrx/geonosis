@@ -1,5 +1,6 @@
 import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
+import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
 import { AnswerForm } from "./answer-form";
 import { AskedRun } from "./asked-run";
@@ -68,7 +69,9 @@ export function OpenDecisions({
 								<CodeLinks subject={decision.subject} />
 							</div>
 							{decision.subject.kind === "map_change" ? (
-								<div className="px-3 pt-1 pb-3 sm:pl-7.5">{mapChange}</div>
+								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
+									<HeadingSection>{mapChange}</HeadingSection>
+								</div>
 							) : null}
 							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm

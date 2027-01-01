@@ -20,6 +20,7 @@ import {
 import {
 	type InfiniteData,
 	infiniteQueryOptions,
+	type QueryState,
 	queryOptions,
 } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
@@ -28,6 +29,13 @@ import { issueKeys } from "./keys";
 
 /** An agent or core can change an issue at any time. */
 const REFRESH_INTERVAL_MS = 5000;
+
+/** A refresh would take away the error of a next page before a person reads it. */
+function refreshPages({ state }: { state: QueryState<unknown, RequestError> }) {
+	const isNextPageFailed =
+		state.status === "error" && state.fetchMeta?.fetchMore !== undefined;
+	return isNextPageFailed ? false : REFRESH_INTERVAL_MS;
+}
 
 export function issueQueryOptions(client: Client, number: number) {
 	return queryOptions<
@@ -82,7 +90,7 @@ export function issueListQueryOptions(client: Client) {
 			),
 		initialPageParam: undefined,
 		getNextPageParam: (page) => page.next,
-		refetchInterval: REFRESH_INTERVAL_MS,
+		refetchInterval: refreshPages,
 	});
 }
 
@@ -110,6 +118,6 @@ export function issueHistoryQueryOptions(client: Client, number: number) {
 			),
 		initialPageParam: undefined,
 		getNextPageParam: (page) => page.next,
-		refetchInterval: REFRESH_INTERVAL_MS,
+		refetchInterval: refreshPages,
 	});
 }

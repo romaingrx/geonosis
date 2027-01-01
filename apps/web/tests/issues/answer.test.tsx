@@ -328,6 +328,15 @@ describe("a question on the page of an issue", () => {
 		expect(list.compareDocumentPosition(reason())).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING,
 		);
+
+		record(() => {
+			show({ decisions: [answered(question, "Fine")], planned_map: planned });
+			return new HttpResponse(null, { status: 204 });
+		});
+		await userEvent.type(reason(), "Fine");
+		await userEvent.click(option("Yes"));
+		await screen.findByText("Yes: Fine");
+		expect(screen.getByRole("list", { name: title })).toBeVisible();
 	});
 
 	it("about a merge comes with what is proven, also beside one about a goal", async () => {

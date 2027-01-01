@@ -37,6 +37,11 @@ const row = (number: number) =>
 
 const failedList = () => handleListIssues(() => errorResponse("internal"));
 
+function startFakeClock() {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	onTestFinished(() => void vi.useRealTimers());
+}
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -76,8 +81,7 @@ describe("the list of issues", () => {
 	});
 
 	it("shows a new issue while it is open", async () => {
-		vi.useFakeTimers({ shouldAdvanceTime: true });
-		onTestFinished(() => void vi.useRealTimers());
+		startFakeClock();
 		openApp("/issues");
 		await row(3);
 		server.use(
@@ -94,6 +98,23 @@ describe("the list of issues", () => {
 		server.use(handleListIssues({ body: { items: ISSUES, next: null } }));
 		await userEvent.click(retry);
 		expect(await row(3)).toBeVisible();
+	});
+
+	it("keeps saying that the next page failed", async () => {
+		startFakeClock();
+		server.use(
+			handleListIssues({ body: { items: [issue(2)], next: "older" } }),
+		);
+		openApp("/issues");
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(failedList());
+		await userEvent.click(more);
+		await screen.findByRole("button", { name: "Retry" });
+		server.use(
+			handleListIssues({ body: { items: [issue(2)], next: "older" } }),
+		);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 	});
 
 	it("loads the next page, and keeps the issues when that fails", async () => {
