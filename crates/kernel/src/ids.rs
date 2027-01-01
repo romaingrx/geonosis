@@ -20,4 +20,6 @@ macro_rules! id {
     };
 }
 
-id!(PersonId, AppId, GoalId, IssueId, RunId, DecisionId);
+id!(
+    PersonId, AppId, GoalId, IssueId, RunId, DecisionId, CommentId
+);

@@ -1,5 +1,6 @@
 pub mod changes;
 pub mod checks;
+pub mod comments;
 pub mod commits;
 pub mod decisions;
 pub mod errors;

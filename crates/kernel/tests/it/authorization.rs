@@ -2,7 +2,8 @@ use kernel::{
     authorization::{
         Action::{
             self, AnswerDecision, ClaimIssue, DropIssue, HandInRun, PauseProduct, ReleaseClaim,
-            RenewClaim, ResumeProduct, RewordGoal, WriteGoal, WriteIssue,
+            RenewClaim, ResolveComment, ResumeProduct, RewordGoal, WriteComment, WriteGoal,
+            WriteIssue,
         },
         Denied, Principal, Resource,
         Role::{self, Admin, Member},
@@ -25,11 +26,13 @@ const FOR_ALL: Action = AnswerDecision { asked: None };
 const FOR_ME: Action = AnswerDecision { asked: Some(ME) };
 const FOR_OTHER: Action = AnswerDecision { asked: Some(OTHER) };
 
-const ALL: [Action; 16] = [
+const ALL: [Action; 18] = [
     WriteGoal,
     RewordGoal,
     WriteIssue,
     DropIssue,
+    WriteComment,
+    ResolveComment,
     PauseProduct,
     ResumeProduct,
     ClaimIssue,
@@ -84,6 +87,8 @@ fn what_is_not_in_the_table_is_refused() {
         RewordGoal,
         WriteIssue,
         DropIssue,
+        WriteComment,
+        ResolveComment,
         PauseProduct,
         ResumeProduct,
         NOBODY,

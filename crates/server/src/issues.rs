@@ -11,7 +11,7 @@ mod store;
 use api::{feed::Setback, issues as wire};
 use kernel::{
     approvals::Version,
-    ids::{IssueId, PersonId, RunId},
+    ids::{GoalId, IssueId, PersonId, RunId},
     issues::{IssueState, Title},
     products::ProductName,
     steps::{self, Blame},
@@ -31,8 +31,8 @@ pub(crate) use self::{
     messages::waiting,
     planning::Plan,
     routes::{Contract, routes},
-    saved::{Saved, lock},
-    store::{Planned, forget_failures, in_progress, planned, state_around},
+    saved::{Saved, current_covers, lock},
+    store::{Planned, find_by_number, forget_failures, in_progress, planned, state_around},
 };
 pub use self::{
     planning::InvalidPlan,
@@ -57,6 +57,10 @@ impl Issue {
 }
 
 impl Planned {
+    pub(crate) fn goal(&self) -> Option<GoalId> {
+        self.goal.map(Into::into)
+    }
+
     pub(crate) fn owner(&self) -> PersonId {
         self.owner.into()
     }

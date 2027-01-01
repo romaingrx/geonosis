@@ -116,6 +116,10 @@ export type Cause = typeof Cause[keyof typeof Cause];
  */
 export type ChangeDetails = {
     /**
+     * Those that nobody has resolved, from old to new.
+     */
+    comments: Array<Comment>;
+    /**
      * What the issue has to make true.
      */
     covers: Array<Cover>;
@@ -153,6 +157,35 @@ export type CheckKind = typeof CheckKind[keyof typeof CheckKind];
 export type CheckResult = {
     name: string;
     verdict: Verdict;
+};
+
+/**
+ * What a person says about one part of an issue.
+ */
+export type Comment = {
+    about: CommentPart;
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    text: string;
+    /**
+     * What the part said then. A change of the map is JSON, as agents read it.
+     */
+    words: string;
+};
+
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export type CommentPart = {
+    cover: Covered;
+    kind: 'cover';
+} | {
+    difference: MapDifference;
+    kind: 'map_change';
 };
 
 /**
@@ -202,7 +235,10 @@ export type Cover = {
      * How to see that it is true. None for a promise, which names its test on the map.
      */
     check: string | null;
-    id: string;
+    /**
+     * In the meaning that it has now.
+     */
+    covered: Covered;
     /**
      * Whether the newest commits passed the hidden checks for this meaning.
      */
@@ -332,6 +368,7 @@ export const ErrorCode = {
     ISSUE_NOT_FOUND: 'issue_not_found',
     GOAL_NOT_FOUND: 'goal_not_found',
     DECISION_NOT_FOUND: 'decision_not_found',
+    COMMENT_NOT_FOUND: 'comment_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
     CONVERSATION_NOT_FOUND: 'conversation_not_found',
@@ -526,6 +563,12 @@ export type IssueChange = {
     question: string;
     reason: AnswerReason | null;
     topic: Topic;
+} | {
+    comment: Comment;
+    kind: 'commented';
+} | {
+    comment: Comment;
+    kind: 'comment_resolved';
 };
 
 /**
@@ -681,6 +724,14 @@ export type NewAnswer = {
      * The version that the person read. When it changed since, the answer is refused.
      */
     version: string;
+};
+
+export type NewComment = {
+    /**
+     * A part that the issue has now. Another one is refused.
+     */
+    about: CommentPart;
+    text: string;
 };
 
 export type NewGoal = {
@@ -1044,6 +1095,36 @@ export type WrittenCheck = {
     proves: Array<Covered>;
 };
 
+export type ResolveCommentData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/resolve';
+};
+
+export type ResolveCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ResolveCommentError = ResolveCommentErrors[keyof ResolveCommentErrors];
+
+export type ResolveCommentResponses = {
+    204: void;
+};
+
+export type ResolveCommentResponse = ResolveCommentResponses[keyof ResolveCommentResponses];
+
 export type ListOpenDecisionsData = {
     body?: never;
     path?: never;
@@ -1308,6 +1389,37 @@ export type GetIssueChangeResponses = {
 };
 
 export type GetIssueChangeResponse = GetIssueChangeResponses[keyof GetIssueChangeResponses];
+
+export type WriteCommentData = {
+    body: NewComment;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/issues/{number}/comments';
+};
+
+export type WriteCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteCommentError = WriteCommentErrors[keyof WriteCommentErrors];
+
+export type WriteCommentResponses = {
+    201: Comment;
+};
+
+export type WriteCommentResponse = WriteCommentResponses[keyof WriteCommentResponses];
 
 export type GetIssueHistoryData = {
     body?: never;

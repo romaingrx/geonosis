@@ -1,0 +1,94 @@
+use api::{
+    comments as wire,
+    errors::{ErrorBody, ErrorCode},
+};
+use axum::{Router, http::StatusCode, routing::post};
+use kernel::{
+    comments::{InvalidRemark, Remark},
+    ids::CommentId,
+};
+use utoipa::OpenApi;
+use uuid::Uuid;
+
+use super::{CommentError, Comments};
+use crate::{
+    http::{Failure, Json, Path, UsualErrors},
+    keys::Key as _,
+    numbers::IssueNumber,
+    state::{Depends, People},
+};
+
+#[derive(OpenApi)]
+#[openapi(paths(write_comment, resolve_comment))]
+pub(crate) struct Contract;
+
+pub(crate) fn routes() -> Router<People> {
+    Router::new()
+        .route("/issues/{number}/comments", post(write_comment))
+        .route("/comments/{id}/resolve", post(resolve_comment))
+}
+
+/// Comment on one part of an issue. The next agents that may read the part read it too.
+#[utoipa::path(
+    post,
+    path = "/issues/{number}/comments",
+    tag = "comments",
+    params(("number" = i32, Path, minimum = 1)),
+    request_body = wire::NewComment,
+    responses(
+        (status = CREATED, body = wire::Comment),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn write_comment(
+    Depends(comments): Depends<Comments>,
+    Path(number): Path<IssueNumber>,
+    Json(new): Json<wire::NewComment>,
+) -> Result<(StatusCode, Json<wire::Comment>), Failure> {
+    let remark = Remark::parse(&new.text)?;
+    let comment = comments.write(number, &new.about, &remark).await?;
+    Ok((StatusCode::CREATED, Json(comment.into())))
+}
+
+/// Resolve a comment, so that no later agent reads it.
+#[utoipa::path(
+    post,
+    path = "/comments/{id}/resolve",
+    tag = "comments",
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = NO_CONTENT),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn resolve_comment(
+    Depends(comments): Depends<Comments>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, Failure> {
+    comments.resolve(CommentId::from_uuid(id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+impl From<InvalidRemark> for Failure {
+    fn from(error: InvalidRemark) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
+    }
+}
+
+impl From<CommentError> for Failure {
+    fn from(error: CommentError) -> Self {
+        let code = match error {
+            CommentError::UnknownIssue(_) => ErrorCode::IssueNotFound,
+            CommentError::NotFound => ErrorCode::CommentNotFound,
+            CommentError::NotAllowed(_) => ErrorCode::NotAllowed,
+            CommentError::Outdated => ErrorCode::Outdated,
+            CommentError::Database(_) => ErrorCode::Internal,
+        };
+        Self::new(code, &error)
+    }
+}

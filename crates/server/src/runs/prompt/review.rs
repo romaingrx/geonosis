@@ -1,11 +1,12 @@
 use kernel::repos::{Change, Difference};
 
-use super::{Wanted, join};
+use super::{Section, Wanted, join};
 
 /// The words of the builder and the hidden checks have no place here.
 pub(in crate::runs) struct ReviewBrief<'a> {
     pub(in crate::runs) wanted: Wanted,
     pub(in crate::runs) change: &'a Change,
+    pub(in crate::runs) comments: Section,
 }
 
 const RULES: &str = "\
@@ -25,6 +26,7 @@ Review a change that somebody else built. Try to show that it is wrong.
 impl ReviewBrief<'_> {
     pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
         let mut sections = self.wanted.sections()?;
+        sections.push(self.comments.clone());
         sections.push(("The commits to compare", self.commits()));
         Ok(join(RULES, sections))
     }
