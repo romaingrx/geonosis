@@ -23,9 +23,7 @@ fn check_name(difference: &MapDifference) -> Result<(), String> {
             .map_err(|error| format!("`{field}`: {error}"))
     };
     match difference {
-        MapDifference::PartAdded { part }
-        | MapDifference::PartRemoved { part }
-        | MapDifference::InterfaceChanged { part } => id(part),
+        MapDifference::PartAdded { part } | MapDifference::PartRemoved { part } => id(part),
         MapDifference::LibraryAdded { part, library }
         | MapDifference::LibraryRemoved { part, library } => {
             id(part)?;

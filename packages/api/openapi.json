@@ -2520,25 +2520,6 @@
           },
           {
             "type": "object",
-            "description": "What others can call or see of this part.",
-            "required": [
-              "part",
-              "kind"
-            ],
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "interface_changed"
-                ]
-              },
-              "part": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "type": "object",
             "required": [
               "part",
               "library",

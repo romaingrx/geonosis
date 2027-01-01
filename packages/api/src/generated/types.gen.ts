@@ -556,9 +556,6 @@ export type MapDifference = {
     kind: 'link_removed';
     to: string;
 } | {
-    kind: 'interface_changed';
-    part: string;
-} | {
     kind: 'library_added';
     library: string;
     part: string;

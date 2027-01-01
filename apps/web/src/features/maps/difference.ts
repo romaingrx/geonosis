@@ -43,12 +43,6 @@ export function describeDifference(
 				text: linkText(difference.from, difference.to, i18n),
 				label: msg`Removed link`,
 			};
-		case "interface_changed":
-			return {
-				sign: "changed",
-				text: difference.part,
-				label: msg`Changed interface`,
-			};
 		case "library_added":
 			return {
 				sign: "added",

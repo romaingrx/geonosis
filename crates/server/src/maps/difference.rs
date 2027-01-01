@@ -13,8 +13,8 @@ use super::{
 /// Everything that a person has to approve, in a fixed order. The later map must be true,
 /// so that nobody approves something else than what the code does.
 ///
-/// It does not say when the public interface of a part changed, because only a build
-/// can tell that.
+/// The public interface of a part is not in it, because only a build can tell that it
+/// changed. A person approves the interface with the goal.
 ///
 /// # Errors
 ///
