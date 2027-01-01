@@ -103,7 +103,7 @@ tester.run("allowed-imports", ruleOf("allowed-imports"), {
 			code: 'import { renderHook } from "@testing-library/react";',
 		},
 		{
-			name: "a package without a list",
+			name: "an app",
 			filename: "/repo/apps/web/src/app.tsx",
 			code: 'import { StrictMode } from "react";',
 		},
