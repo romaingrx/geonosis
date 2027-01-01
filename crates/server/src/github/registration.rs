@@ -9,10 +9,11 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use super::{
-    SILENCE, WAY_BACK, WEB,
+    SILENCE, WEB,
     api::GitHubError,
     rights::{Rights, needed},
 };
+use crate::{address::SCHEME, authentication::WAY_BACK};
 
 const HOMEPAGE: &str = "https://github.com/romaingrx/geonosis";
 /// Where `just web` serves the page.
@@ -111,7 +112,10 @@ impl Registration {
             name: &self.name.0,
             url: HOMEPAGE,
             redirect_url: format!("http://127.0.0.1:{}/created", self.port),
-            callback_urls: [format!("http://127.0.0.1:{PAGE_PORT}{WAY_BACK}")],
+            callback_urls: [format!(
+                "{}://127.0.0.1:{PAGE_PORT}{WAY_BACK}",
+                SCHEME.as_str()
+            )],
             public: false,
             default_permissions: needed(),
         })?;

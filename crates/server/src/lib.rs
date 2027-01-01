@@ -1,3 +1,4 @@
+mod address;
 mod app;
 pub mod authentication;
 pub mod authorization;

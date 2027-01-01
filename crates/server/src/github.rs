@@ -13,7 +13,6 @@ mod marks;
 mod registration;
 mod rights;
 mod routes;
-mod sign_in;
 mod squashing;
 
 use std::{
@@ -32,7 +31,6 @@ use kernel::{
 pub(crate) use self::api::CommitWords;
 pub(crate) use self::git::GitService;
 pub(crate) use self::marks::PartNumber;
-pub(crate) use self::sign_in::{Answer, Question, WAY_BACK, WAY_TO_GITHUB};
 pub use self::{
     accounts::GitHubApp,
     api::{GitHubError, Refusal},
@@ -40,7 +38,6 @@ pub use self::{
     registration::{AppName, InvalidAppName, Registration},
     rights::Right,
     routes::{RegisterError, register},
-    sign_in::{GitHubSignIn, SignInError, SignInSettingsError},
 };
 use self::{api::Repository, marks::Mark};
 use crate::reconciler::{CodeHost, OutsideError, Progress};
