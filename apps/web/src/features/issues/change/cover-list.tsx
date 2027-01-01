@@ -1,4 +1,5 @@
 import type { ChangeDetails } from "@geonosis/logic/issues";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
@@ -18,10 +19,10 @@ export function CoverList({ covers }: Pick<ChangeDetails, "covers">) {
 						mark={
 							<StatusGlyph stage={isProven ? "done" : "pending"} decorative />
 						}
-						detail={check}
+						detail={check === null ? null : <InlineMarkdown source={check} />}
 						meta={isProven ? t`Proven` : t`Not proven`}
 					>
-						{text}
+						<InlineMarkdown source={text} />
 					</FactRow>
 				))}
 			</FactList>

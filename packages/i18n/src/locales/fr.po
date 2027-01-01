@@ -61,10 +61,9 @@ msgstr "Valeur de {0}"
 msgid "{ariaLabel}: {shown}"
 msgstr "{ariaLabel} : {shown}"
 
-#. placeholder {0}: change.question
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
-msgid "{author} answered {option}: {0}"
-msgstr "{author} a répondu {option} : {0}"
+msgid "{author} answered {option}: {question}"
+msgstr "{author} a répondu {option} : {question}"
 
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} approved {approval}"
@@ -126,10 +125,9 @@ msgstr "{author} a déplacé la fin de l’étape {job} : {from} → {to}"
 msgid "{author} moved the issue: {from} → {to}"
 msgstr "{author} a fait avancer l’issue : {from} → {to}"
 
-#. placeholder {0}: change.question
 #: ../../apps/web/src/features/issues/history/lines/question-reassigned.tsx
-msgid "{author} passed a question on: {from} → {to}: {0}"
-msgstr "{author} a transmis une question : {from} → {to} : {0}"
+msgid "{author} passed a question on: {from} → {to}: {question}"
+msgstr "{author} a transmis une question : {from} → {to} : {question}"
 
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} refused {approval}"

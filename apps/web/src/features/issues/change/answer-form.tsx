@@ -6,6 +6,7 @@ import {
 } from "@geonosis/logic/issues";
 import { Button } from "@geonosis/ui/button";
 import { useConfirm } from "@geonosis/ui/components/confirm-dialog";
+import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { ErrorText, Form, TextareaField, useZodForm } from "@geonosis/ui/forms";
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -55,7 +56,7 @@ export function AnswerForm({
 		<Form {...form}>
 			<form
 				noValidate
-				aria-label={question}
+				aria-label={inlineMarkdownText(question)}
 				className="flex flex-col gap-3 px-3 pt-1 pb-3 sm:pl-7.5"
 				onChange={() => onDraft(form.getValues("reason"))}
 			>

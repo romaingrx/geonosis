@@ -73,8 +73,12 @@ export function createMarked(): Marked {
 					: Tokenizer.prototype.url.call(this, src);
 			},
 			link(src) {
+				// An image in the words of a link would be a link in a link.
+				if (this.lexer.state.inLink) return undefined;
 				const token = Tokenizer.prototype.link.call(this, src);
-				return token?.type === "image" ? undefined : token;
+				if (token?.type !== "link") return undefined;
+				// Without words, nobody would see the link.
+				return plainTokenText(token.tokens).trim() === "" ? undefined : token;
 			},
 		},
 	});

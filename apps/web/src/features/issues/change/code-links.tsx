@@ -1,4 +1,5 @@
 import type { DecisionSubject, PartDifference } from "@geonosis/logic/issues";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { ExternalIcon } from "@geonosis/ui/icons";
 import { inlineLinkClass, textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
@@ -36,7 +37,9 @@ function CodeLink({ part }: { part: PartDifference }) {
 				{part.title === null ? (
 					<Trans>Changes in {part.repo}</Trans>
 				) : (
-					`${part.repo}: ${part.title}`
+					<>
+						{part.repo}: <InlineMarkdown source={part.title} />
+					</>
 				)}
 			</span>{" "}
 			<ExternalIcon aria-hidden className="size-3.5 shrink-0" />
