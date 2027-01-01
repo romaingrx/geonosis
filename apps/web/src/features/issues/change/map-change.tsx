@@ -2,7 +2,7 @@ import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import { SegmentedControl } from "@geonosis/ui/components/segmented-control";
-import { Section } from "@geonosis/ui/patterns/section";
+import { Section, type SectionSize } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { FactList } from "../../../components/fact-list";
@@ -16,11 +16,18 @@ interface MapChangeProps {
 	product: string;
 	planned: ReadonlyArray<MapDifference>;
 	proof: ChangeDetails["proof"];
+	size: SectionSize;
 }
 
 /** What the change does to the map: what the code does once it is proven, and what is
  *  planned until then. */
-export function MapChange({ client, product, planned, proof }: MapChangeProps) {
+export function MapChange({
+	client,
+	product,
+	planned,
+	proof,
+	size,
+}: MapChangeProps) {
 	const { t } = useLingui();
 	const [view, setView] = useState<MapView>("difference");
 	const title = proof ? t`What moved on the map` : t`What will move on the map`;
@@ -36,6 +43,7 @@ export function MapChange({ client, product, planned, proof }: MapChangeProps) {
 	return (
 		<Section
 			title={title}
+			size={size}
 			description={
 				proof === null
 					? t`This is the plan. No code is proven yet.`

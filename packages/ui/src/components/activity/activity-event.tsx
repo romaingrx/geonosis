@@ -108,7 +108,7 @@ interface ActivityNoteProps {
 	/** Controls before the time, such as a menu trigger. The time stays
 	 *  in the column of the times of the other events. */
 	actions?: ReactNode;
-	/** The text that a person wrote. */
+	/** The text that a person wrote. Without one there is only the line above. */
 	children: ReactNode;
 }
 
@@ -128,14 +128,16 @@ export function ActivityNote({
 					{actions ? <div className={NOTE_ACTIONS}>{actions}</div> : null}
 					<Time date={time} format="compact" className={TIME} />
 				</div>
-				<div
-					className={cn(
-						WRITTEN_TEXT,
-						"rounded-lg border bg-card px-3 py-2.5 text-card-foreground",
-					)}
-				>
-					{children}
-				</div>
+				{children ? (
+					<div
+						className={cn(
+							WRITTEN_TEXT,
+							"rounded-lg border bg-card px-3 py-2.5 text-card-foreground",
+						)}
+					>
+						{children}
+					</div>
+				) : null}
 			</div>
 		</TimelineItem>
 	);

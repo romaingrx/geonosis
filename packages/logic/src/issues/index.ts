@@ -1,4 +1,5 @@
 export type {
+	AnswerReason,
 	Answer as DecisionAnswer,
 	Author,
 	Cause,
@@ -24,7 +25,7 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
-export { choicesOf } from "./input";
+export { needsReason } from "./needs-reason";
 export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
@@ -37,4 +38,5 @@ export {
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,
+	ownWordsSchema,
 } from "./schema";

@@ -70,7 +70,7 @@ function HistoryTimeline({ items }: { items: ReadonlyArray<HistoryItem> }) {
 			{items.map((item) =>
 				item.kind === "run" ? (
 					<RunLine
-						key={item.event.id}
+						key={item.event.change.run}
 						event={item.event}
 						earlier={item.earlier}
 					/>

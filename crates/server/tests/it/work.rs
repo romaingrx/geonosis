@@ -420,7 +420,7 @@ impl Work {
                 let answer = NewAnswer {
                     version: Version::new(version),
                     choice: Choice::parse(&option).unwrap(),
-                    reason: reason("Good"),
+                    reason: Some(reason("Good")),
                 };
                 (DecisionId::new(id.as_u128()), answer)
             })
@@ -431,7 +431,7 @@ impl Work {
         let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
         for (id, mut answer) in self.open_decisions().await {
             answer.choice = Choice::parse(option).unwrap();
-            answer.reason = reason(why);
+            answer.reason = Some(reason(why));
             decisions.answer(id, &answer).await.unwrap();
         }
     }

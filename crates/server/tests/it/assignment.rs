@@ -917,7 +917,7 @@ async fn an_answer_lets_the_build_start_from_what_it_made(pool: PgPool) {
     work.hand_in(Caller::Run(run), run, built(200))
         .await
         .unwrap();
-    say(&work, "Both").await.unwrap();
+    work.answer("Both", "Good").await;
 
     let next = work.until_running(is_build).await;
     let made = RepoCommit {
@@ -947,7 +947,7 @@ A person answered:
 
 > Both
 
-Their reason:
+They added:
 
 > Good
 ",

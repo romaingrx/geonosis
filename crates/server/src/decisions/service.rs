@@ -1,3 +1,4 @@
+use api::decisions::Input;
 use kernel::{
     authorization::{Action, Denied, Resource},
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
@@ -35,6 +36,8 @@ pub enum DecisionError {
     Outdated,
     #[error("`{0}` is not one of the options")]
     UnknownOption(Choice),
+    #[error("only a yes to an approval needs no reason")]
+    NeedsReason,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -72,7 +75,16 @@ impl Decisions {
         let person = change.person();
         asked.check(answer)?;
         let db = change.connection();
-        changed(store::answer(&mut *db, decision, person, &answer.choice, &answer.reason).await?)?;
+        changed(
+            store::answer(
+                &mut *db,
+                decision,
+                person,
+                &answer.choice,
+                answer.reason.as_ref(),
+            )
+            .await?,
+        )?;
         if !asked.is_from_run
             && let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue)
         {
@@ -128,7 +140,7 @@ impl Decisions {
         let decision = store::insert(&mut *db, &question, person)
             .await?
             .ok_or(DecisionError::Outdated)?;
-        changed(store::answer(db, decision, person, choice, reason).await?)?;
+        changed(store::answer(db, decision, person, choice, Some(reason)).await?)?;
         let answered = DecisionFact::Answered {
             subject: question.about.subject().into(),
         };
@@ -226,13 +238,22 @@ pub(crate) async fn reassign(
 }
 
 impl store::Asked {
+    fn needs_reason(&self, choice: &Choice) -> bool {
+        match self.input {
+            Input::Pick { .. } => self.subject.needs_reason(choice),
+            Input::Write { .. } => false,
+        }
+    }
+
     fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
         if !self.is_open || self.version != answer.version {
             Err(DecisionError::Outdated)
-        } else if takes(&self.input, &answer.choice) {
-            Ok(())
-        } else {
+        } else if !takes(&self.input, &answer.choice) {
             Err(DecisionError::UnknownOption(answer.choice.clone()))
+        } else if answer.reason.is_none() && self.needs_reason(&answer.choice) {
+            Err(DecisionError::NeedsReason)
+        } else {
+            Ok(())
         }
     }
 }

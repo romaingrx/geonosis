@@ -177,7 +177,7 @@ async fn the_whole_way_of_an_issue_is_there(pool: PgPool) {
                     "topic": "merge",
                     "question": question,
                     "option": "yes",
-                    "reason": "Good",
+                    "reason": {"kind": "shown", "text": "Good"},
                 }),
                 person("ada")
             ),

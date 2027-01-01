@@ -17,6 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
+import { findFact } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -53,14 +54,14 @@ const RUN: Run = {
 	created_at: "2026-12-31T10:00:00Z",
 };
 
-const answered = (decision: Decision, reason: string): Decision => ({
+const answered = (decision: Decision, reason: string | null): Decision => ({
 	...decision,
 	state: {
 		kind: "answered",
 		asked: "ada",
 		answer: {
 			option: "yes",
-			reason,
+			reason: reason === null ? null : { kind: "shown", text: reason },
 			by: { kind: "person", login: "bob" },
 			at: "2026-12-31T10:00:00Z",
 		},
@@ -77,7 +78,19 @@ async function openQuestion(decision: Decision, goal = false) {
 	return app;
 }
 
+const ownAnswer = () => screen.getByRole("textbox", { name: "Your answer" });
+
 const reason = () => screen.getByRole("textbox", { name: "Reason" });
+
+async function writeReason(
+	words: string,
+	{ form = within(screen.getByRole("form")), user = userEvent.setup() } = {},
+) {
+	const add = form.queryByRole("button", { name: "Add a reason" });
+	if (add) await user.click(add);
+	await user.type(form.getByRole("textbox", { name: "Reason" }), words);
+}
+
 const option = (name: string) => screen.getByRole("button", { name });
 
 const findForm = async (name: string) =>
@@ -115,7 +128,9 @@ describe("an answer on the page of an issue", () => {
 		const { container } = await openQuestion(MERGE);
 		await expectNoAxeViolations(container);
 		const user = userEvent.setup();
-		reason().focus();
+		option("Add a reason").focus();
+		await user.keyboard("{Enter}");
+		expect(reason()).toHaveFocus();
 		await user.keyboard("It works");
 		await user.tab();
 		expect(option("Yes")).toHaveFocus();
@@ -172,13 +187,43 @@ describe("an answer on the page of an issue", () => {
 		},
 	);
 
-	it("needs a reason", async () => {
-		const sent = record(() => new HttpResponse(null, { status: 204 }));
+	it.each(["", "  "])("needs no reason when it is a yes: %o", async (typed) => {
+		const sent = record(() => {
+			show({ decisions: [answered(MERGE, null)] });
+			return new HttpResponse(null, { status: 204 });
+		});
 		await openQuestion(MERGE);
-		await userEvent.type(reason(), "  ");
+		if (typed) await writeReason(typed);
 		await userEvent.click(option("Yes"));
+		const decisions = await screen.findByRole("list", { name: "Decisions" });
+		expect(within(decisions).getByText("Yes")).toBeVisible();
+		expect(sent).toEqual([
+			expect.objectContaining({ option: "yes", reason: null }),
+		]);
+	});
+
+	it.each([
+		[MERGE, "No"],
+		[
+			{
+				...MERGE,
+				subject: { kind: "question", issue: 7, asker: "core", run: null },
+				input: { kind: "pick", options: ["yes", "Stop"] },
+			} satisfies Decision,
+			"Yes",
+		],
+	])("asks for the reason of anything else", async (decision, name) => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await openQuestion(decision);
+		await userEvent.click(option(name));
 		expect(await screen.findByText("This field is required.")).toBeVisible();
+		expect(reason()).toHaveFocus();
 		expect(sent).toEqual([]);
+		await writeReason("Too slow");
+		await userEvent.click(option(name));
+		await waitFor(() =>
+			expect(sent).toEqual([expect.objectContaining({ reason: "Too slow" })]),
+		);
 	});
 
 	it("keeps the reason when somebody else was first", async () => {
@@ -187,18 +232,18 @@ describe("an answer on the page of an issue", () => {
 			return errorResponse("outdated");
 		});
 		await openQuestion(MERGE);
-		await userEvent.type(reason(), "Not like this");
+		await writeReason("Not like this");
 		await userEvent.click(option("No"));
 		expect(await screen.findByText("Yes: Bob likes it")).toBeVisible();
 		expect(screen.getByRole("status")).toHaveTextContent(
-			/was answered or changed while you wrote.*Not like this$/,
+			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
 		);
 	});
 
 	it("keeps the reason when it does not arrive", async () => {
 		record(() => HttpResponse.error());
 		await openQuestion(MERGE);
-		await userEvent.type(reason(), "It works");
+		await writeReason("It works");
 		await userEvent.click(option("Yes"));
 		expect(
 			await screen.findByText(/It may still have saved this/),
@@ -213,14 +258,14 @@ describe("an answer on the page of an issue", () => {
 		openApp("/issues/7");
 		const first = await findForm(MERGE.question);
 		record(() => HttpResponse.error());
-		await userEvent.type(first.getByRole("textbox"), "It works");
+		await writeReason("It works", { form: first });
 		await userEvent.click(first.getByRole("button", { name: "Yes" }));
 		await first.findByText(/It may still have saved this/);
 		record(() => new HttpResponse(null, { status: 204 }));
 		await userEvent.click(option(`${other.question} Waits for ada`));
 		expect(option(`${MERGE.question} Draft`)).toBeVisible();
 		const second = await findForm(other.question);
-		await userEvent.type(second.getByRole("textbox"), "Good");
+		await writeReason("Good", { form: second });
 		await userEvent.click(second.getByRole("button", { name: "Yes" }));
 		await waitFor(() =>
 			expect(second.getByRole("button", { name: "Yes" })).toHaveAttribute(
@@ -233,10 +278,35 @@ describe("an answer on the page of an issue", () => {
 		expect(first.getByText(/It may still have saved this/)).toBeVisible();
 	});
 
+	it("says when a yes without a reason came too late", async () => {
+		record(() => {
+			show({ decisions: [{ ...MERGE, id: GOAL.id }] });
+			return errorResponse("outdated");
+		});
+		await openQuestion(MERGE);
+		await userEvent.click(option("Yes"));
+		await waitFor(() =>
+			expect(screen.getByRole("status")).toHaveTextContent(
+				/was answered or changed meanwhile/,
+			),
+		);
+		expect(screen.queryByText(/You wrote/)).toBeNull();
+	});
+
+	it("drops the error of a no when it becomes a yes", async () => {
+		record(() => HttpResponse.error());
+		await openQuestion(MERGE);
+		await userEvent.click(option("No"));
+		await screen.findByText("This field is required.");
+		await userEvent.click(option("Yes"));
+		await screen.findByText(/It may still have saved this/);
+		expect(screen.queryByText("This field is required.")).toBeNull();
+	});
+
 	it("warns before a no to a goal stops the issue", async () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));
 		await openQuestion(GOAL, true);
-		await userEvent.type(reason(), "Not now");
+		await writeReason("Not now");
 		await userEvent.click(option("No"));
 		const dialog = await screen.findByRole("alertdialog");
 		expect(dialog).toHaveTextContent(
@@ -253,6 +323,112 @@ describe("an answer on the page of an issue", () => {
 			}),
 		);
 		await waitFor(() => expect(sent).toHaveLength(1));
+	});
+});
+
+describe("a question of a run", () => {
+	const ASKED: Decision = {
+		...MERGE,
+		subject: { kind: "question", issue: 7, asker: "run", run: RUN.id },
+		question: "Which operators?",
+		input: { kind: "write", suggestions: ["Both", "Only sums"] },
+	};
+	const open = async (decision = ASKED) => {
+		show({ decisions: [decision], runs: [{ ...RUN, job: "build" }] });
+		const app = openApp("/issues/7");
+		await screen.findByRole("form", { name: decision.question });
+		return app;
+	};
+
+	it("says which run asks, and one of core says so too", async () => {
+		const { container, unmount } = await open();
+		expect(screen.getByText("asks ada")).toHaveTextContent("Build asks ada");
+		await expectNoAxeViolations(container);
+		unmount();
+		await openQuestion({
+			...MERGE,
+			subject: { kind: "question", issue: 7, asker: "core", run: RUN.id },
+		});
+		expect(screen.getByText("Geonosis asks ada")).toBeVisible();
+	});
+
+	it.each([
+		["a suggestion", null, "Both", { option: "Both", reason: null }],
+		[
+			"a suggestion with more words",
+			"Sums first",
+			"Both",
+			{ option: "Both", reason: "Sums first" },
+		],
+		[
+			"own words",
+			"Only on integers",
+			"Send answer",
+			{ option: "Only on integers", reason: null },
+		],
+	])("takes %s", async (_, typed, button, answer) => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await open();
+		if (typed !== null) await userEvent.type(ownAnswer(), typed);
+		await userEvent.click(option(button));
+		await waitFor(() =>
+			expect(sent).toEqual([expect.objectContaining(answer)]),
+		);
+	});
+
+	it("takes only own words when there is no suggestion", async () => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await open({ ...ASKED, input: { kind: "write", suggestions: [] } });
+		await userEvent.click(option("Send answer"));
+		expect(await screen.findByText("This field is required.")).toBeVisible();
+		expect(ownAnswer()).toHaveFocus();
+		expect(sent).toEqual([]);
+	});
+
+	it.each(["Send answer", "Both"])(
+		"keeps what was typed when %s comes too late",
+		async (button) => {
+			record(() => {
+				show({ decisions: [answered(ASKED, null)] });
+				return errorResponse("outdated");
+			});
+			await open();
+			await userEvent.type(ownAnswer(), "Only on integers");
+			await userEvent.click(option(button));
+			await waitFor(() =>
+				expect(screen.getByRole("status")).toHaveTextContent(
+					/You wrote:.*Only on integers$/,
+				),
+			);
+		},
+	);
+});
+
+describe("an open page", () => {
+	it("shows the new state and the new history of the issue", async () => {
+		startFakeClock();
+		show({});
+		openApp("/issues/7");
+		expect(await findFact("Stage")).toHaveTextContent("Build");
+		server.use(
+			handleGetIssue({ body: makeIssue({ goal: 3, state: "ship" }) }),
+			handleGetIssueHistory({
+				body: {
+					items: [
+						{
+							id: RUN.id,
+							at: RUN.created_at,
+							by: { kind: "app", name: "Geonosis", person: null },
+							change: { kind: "advanced", from: "prove", to: "ship" },
+						},
+					],
+					next: null,
+				},
+			}),
+		);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(await screen.findByText(/moved the issue/)).toBeVisible();
+		expect(await findFact("Stage")).toHaveTextContent("Ship");
 	});
 });
 
@@ -279,6 +455,61 @@ describe("a question on the page of an issue", () => {
 		expect(within(criteria).getAllByRole("listitem")).toHaveLength(3);
 		expect(criteria).toHaveTextContent("It is fast");
 		expect(screen.getByText("poggle build --fold")).toBeVisible();
+	});
+
+	it("about the map comes with what would change, which shows only once", async () => {
+		const question = {
+			...MERGE,
+			subject: { kind: "map_change", issue: 7 },
+			question: "Can this issue change the map?",
+		} as const;
+		const planned: ChangeDetails["planned_map"] = [
+			{ kind: "library_added", part: "poggle", library: "rich" },
+		];
+		const title = "What will move on the map";
+		const plan = { ...RUN, job: "plan", status: "passed" } as const;
+		show({
+			decisions: [question],
+			planned_map: planned,
+			runs: [
+				{ ...plan, id: MERGE.id, summary: { kind: "shown", text: "Earlier" } },
+				{ ...plan, summary: { kind: "shown", text: "It adds a command" } },
+				{
+					...plan,
+					id: GOAL.id,
+					status: "failed",
+					summary: { kind: "shown", text: "Too late" },
+				},
+			],
+		});
+		openApp("/issues/7");
+		const list = await screen.findByRole("list", { name: title });
+		expect(list).toHaveTextContent("poggle: richNew library");
+		expect(
+			screen.getByRole("heading", { name: title, level: 3 }),
+		).toBeVisible();
+		expect(screen.getByText("It adds a command")).toBeVisible();
+		expect(screen.queryByText("Earlier")).toBeNull();
+		expect(screen.queryByText("Too late")).toBeNull();
+		expect(
+			screen
+				.getByRole("heading", { name: /Can this issue change the map/ })
+				.compareDocumentPosition(list),
+		).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+		expect(list.compareDocumentPosition(option("Yes"))).toBe(
+			Node.DOCUMENT_POSITION_FOLLOWING,
+		);
+
+		record(() => {
+			show({ decisions: [answered(question, "Fine")], planned_map: planned });
+			return new HttpResponse(null, { status: 204 });
+		});
+		await writeReason("Fine");
+		await userEvent.click(option("Yes"));
+		await screen.findByText("Yes: Fine");
+		expect(
+			screen.getByRole("heading", { name: title, level: 2 }),
+		).toBeVisible();
 	});
 
 	it("about a merge comes with what is proven, also beside one about a goal", async () => {
@@ -314,7 +545,7 @@ describe("a question on the page of an issue", () => {
 			show({ decisions: [answered(MERGE, "It works"), other] });
 			return new HttpResponse(null, { status: 204 });
 		});
-		await userEvent.type(reason(), "It works");
+		await writeReason("It works");
 		await userEvent.click(option("Yes"));
 		expect(
 			await screen.findByRole("form", { name: other.question }),
@@ -325,7 +556,7 @@ describe("a question on the page of an issue", () => {
 		startFakeClock();
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await openQuestion(MERGE);
-		await user.type(reason(), "It wo");
+		await writeReason("It wo", { user });
 		show({
 			decisions: [{ ...GOAL, question: "Do you want this map?" }, MERGE],
 		});
@@ -339,26 +570,74 @@ describe("a question on the page of an issue", () => {
 		startFakeClock();
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await openQuestion(MERGE);
-		await user.type(reason(), "It works");
+		await writeReason("It works", { user });
 		show({
 			decisions: [{ ...MERGE, id: GOAL.id, version: "the second commit" }],
 		});
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await screen.findByText("It works")).toBeVisible();
-		expect(reason()).toHaveValue("");
+		expect(screen.queryByRole("textbox")).toBeNull();
+
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await user.click(option("Yes"));
+		const dialog = within(await screen.findByRole("alertdialog"));
+		expect(sent).toEqual([]);
+		await user.click(dialog.getByRole("button", { name: "Say yes" }));
+		await waitFor(() =>
+			expect(sent).toEqual([
+				expect.objectContaining({ version: "the second commit" }),
+			]),
+		);
+	});
+
+	it("asks again before a yes when somebody answered the version before", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		await openQuestion(MERGE);
+		show({
+			decisions: [
+				answered(MERGE, "It works"),
+				{ ...MERGE, id: GOAL.id, version: "the second commit" },
+			],
+		});
+		await vi.advanceTimersByTimeAsync(5000);
+		await screen.findByText("Yes: It works");
+		await user.click(option("Yes"));
+		expect(await screen.findByRole("alertdialog")).toBeVisible();
+	});
+
+	it("needs one tap when another person no longer has to answer it", async () => {
+		startFakeClock();
+		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		const other = { ...MERGE, id: GOAL.id };
+		show({ decisions: [MERGE, other] });
+		openApp("/issues/7");
+		await screen.findByRole("form", { name: MERGE.question });
+		show({ decisions: [other] });
+		await vi.advanceTimersByTimeAsync(5000);
+		await waitFor(() =>
+			expect(screen.queryByRole("button", { name: /Waits for/ })).toBeNull(),
+		);
+		await user.click(option("Yes"));
+		await waitFor(() => expect(sent).toHaveLength(1));
 	});
 
 	it("that comes back still has what was typed", async () => {
 		startFakeClock();
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await openQuestion(MERGE);
-		await user.type(reason(), "It works");
+		await writeReason("It works", { user });
 		show({});
 		await vi.advanceTimersByTimeAsync(5000);
 		expect(await screen.findByText(/You wrote/)).toBeVisible();
 		show({ decisions: [MERGE] });
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+		const box = await screen.findByRole("textbox");
+		expect(box).toHaveValue("It works");
+		await user.clear(box);
+		await user.keyboard("New");
+		expect(reason()).toHaveValue("New");
 	});
 
 	it("keeps its draft away from another issue", async () => {
@@ -367,7 +646,7 @@ describe("a question on the page of an issue", () => {
 			return errorResponse("outdated");
 		});
 		const { router, queryClient } = await openQuestion(MERGE);
-		await userEvent.type(reason(), "Only for this one");
+		await writeReason("Only for this one");
 		await userEvent.click(option("Yes"));
 		await screen.findByText(/You wrote/);
 		await queryClient.query(
@@ -404,7 +683,7 @@ describe("a failed hidden check", () => {
 		const failed = screen.getByRole("list", { name: "Failed checks" });
 		expect(failed).toHaveTextContent("folds constants");
 		expect(screen.getByText("It kept 1 + 1")).toBeVisible();
-		await userEvent.type(reason(), "It asks too much");
+		await writeReason("It asks too much");
 		await userEvent.click(option("The checks are wrong"));
 		await waitFor(() =>
 			expect(sent).toEqual([
@@ -419,7 +698,13 @@ describe("a failed hidden check", () => {
 		const answer = { ...state.answer, option: "the change is wrong" };
 		show({
 			decisions: [
-				{ ...FAILED, state: { ...state, answer: { ...answer, reason: null } } },
+				{
+					...FAILED,
+					state: {
+						...state,
+						answer: { ...answer, reason: { kind: "hidden" } },
+					},
+				},
 			],
 		});
 		openApp("/issues/7");

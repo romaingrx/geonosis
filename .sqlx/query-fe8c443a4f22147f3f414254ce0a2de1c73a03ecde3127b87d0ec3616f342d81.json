@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select question, asker.summary, answer as \"answer!: ChoiceColumn\",\n            reason as \"reason!\"\n        from run\n        join run asker on asker.issue_id = run.issue_id and asker.job = run.job\n            and asker.id < run.id\n        join decision on decision.run_id = asker.id and from_run and answer is not null\n        where run.id = $1\n        order by decision.id",
+  "query": "select question, asker.summary, answer as \"answer!: ChoiceColumn\",\n            reason\n        from run\n        join run asker on asker.issue_id = run.issue_id and asker.job = run.job\n            and asker.id < run.id\n        join decision on decision.run_id = asker.id and from_run and answer is not null\n        where run.id = $1\n        order by decision.id",
   "describe": {
     "columns": [
       {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "reason!",
+        "name": "reason",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,5 +60,5 @@
       true
     ]
   },
-  "hash": "3b66311379e8968542a75d9aed1dbbb0e58354103a070eb081ba0cdbecf2ea71"
+  "hash": "fe8c443a4f22147f3f414254ce0a2de1c73a03ecde3127b87d0ec3616f342d81"
 }

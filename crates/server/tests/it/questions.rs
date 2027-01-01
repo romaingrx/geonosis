@@ -54,6 +54,7 @@ pub(crate) async fn say(work: &Work, choice: &str) -> Result<(), DecisionError> 
     let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
     let answer = NewAnswer {
         choice: Choice::parse(choice).unwrap(),
+        reason: None,
         ..answer
     };
     decisions.answer(id, &answer).await
@@ -177,7 +178,9 @@ async fn a_question_of_core_takes_only_its_options(pool: PgPool) {
     work.until_help_is_asked().await;
     let own = say(&work, "Ask somebody else").await;
     assert!(matches!(own, Err(DecisionError::UnknownOption(_))));
-    say(&work, "try again").await.unwrap();
+    let bare = say(&work, "try again").await;
+    assert!(matches!(bare, Err(DecisionError::NeedsReason)));
+    work.answer("try again", "It was the network").await;
 }
 
 #[sqlx::test]
@@ -192,7 +195,7 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
         question: OPERATORS.to_owned(),
         summary: Some("Done".to_owned()),
         answer: Choice::parse("Both").unwrap(),
-        reason: "Good".to_owned(),
+        reason: None,
     };
     assert_eq!(earlier(&pool, next).await.unwrap(), [told]);
     let build = work.until_running(is_build).await;
@@ -228,7 +231,7 @@ async fn the_options_of_an_older_question_stay(pool: PgPool) {
         ]
     );
     sqlx::raw_sql(OLD_OPTIONS).execute(&pool).await.unwrap();
-    let migration = include_str!("../../migrations/0008_say_how_to_answer.sql");
+    let migration = include_str!("../../migrations/0009_say_how_to_answer.sql");
     sqlx::raw_sql(migration).execute(&pool).await.unwrap();
     assert_eq!(inputs().await, before);
     say(&work, "Neither").await.unwrap();

@@ -48,11 +48,13 @@ fn earlier_section(earlier: &[Earlier]) -> Section {
         let done = summary.as_ref().map_or_else(String::new, |summary| {
             format!("What that run did:\n\n{}\n\n", Quoted(summary))
         });
+        let why = reason.as_ref().map_or_else(String::new, |reason| {
+            format!("\n\nThey added:\n\n{}", Quoted(reason))
+        });
         format!(
-            "An earlier run asked:\n\n{}\n\n{done}A person answered:\n\n{}\n\nTheir reason:\n\n{}",
+            "An earlier run asked:\n\n{}\n\n{done}A person answered:\n\n{}{why}",
             Quoted(question),
             Quoted(answer.as_str()),
-            Quoted(reason),
         )
     });
     (

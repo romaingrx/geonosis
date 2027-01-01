@@ -11,14 +11,17 @@ export function UnsentDraft({ draft }: { draft: Draft }) {
 		<div className="flex flex-col gap-1">
 			<Text as="p">
 				<Trans>
-					“{question}” was answered or changed while you wrote. This page shows
-					what is saved now. You wrote:
-				</Trans>
+					“{question}” was answered or changed meanwhile. This page shows what
+					is saved now.
+				</Trans>{" "}
+				{draft.words === null ? null : <Trans>You wrote:</Trans>}
 			</Text>
-			<ProseValue
-				text={draft.reason}
-				className={textVariants({ tone: "muted", leading: "prose" })}
-			/>
+			{draft.words === null ? null : (
+				<ProseValue
+					text={draft.words}
+					className={textVariants({ tone: "muted", leading: "prose" })}
+				/>
+			)}
 		</div>
 	);
 }

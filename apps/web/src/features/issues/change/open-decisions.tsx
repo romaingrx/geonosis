@@ -1,6 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
-import { useState } from "react";
+import { HeadingSection } from "@geonosis/ui/components/heading";
+import { type ReactNode, useState } from "react";
 import { AnswerForm } from "./answer-form";
 import { AskedRun } from "./asked-run";
 import { CodeLinks } from "./code-links";
@@ -8,12 +9,16 @@ import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
 import { useDrafts } from "./use-drafts";
+import { useReplaced } from "./use-replaced";
+import { Waiting } from "./waiting";
 
 interface OpenDecisionsProps {
 	client: Client;
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
+	/** What a yes to the change of the map allows. */
+	mapChange: ReactNode;
 }
 
 export function OpenDecisions({
@@ -21,8 +26,10 @@ export function OpenDecisions({
 	issue,
 	decisions,
 	runs,
+	mapChange,
 }: OpenDecisionsProps) {
-	const { drafts, write } = useDrafts();
+	const { drafts, keep, drop } = useDrafts();
+	const isReplacement = useReplaced(decisions);
 	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
 	const open = decisions.flatMap((decision) =>
@@ -38,7 +45,7 @@ export function OpenDecisions({
 	const isKept = chosen === null || (chosen !== undefined && isOpen(chosen));
 	const unfolded = isKept ? chosen : open[0]?.decision.id;
 	const draftOf = (id: string) =>
-		drafts.find((draft) => draft.id === id)?.reason ?? null;
+		drafts.find((draft) => draft.id === id)?.words ?? null;
 	return (
 		<div className="flex flex-col gap-4">
 			{open.length === 0 ? null : (
@@ -47,7 +54,9 @@ export function OpenDecisions({
 						<OpenDecision
 							key={decision.id}
 							question={decision.question}
-							asked={asked}
+							waiting={
+								<Waiting subject={decision.subject} asked={asked} runs={runs} />
+							}
 							hasDraft={draftOf(decision.id) !== null}
 							isOpen={!canFold || decision.id === unfolded}
 							onOpenChange={
@@ -64,13 +73,20 @@ export function OpenDecisions({
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
 								<CodeLinks subject={decision.subject} />
 							</div>
+							{decision.subject.kind === "map_change" ? (
+								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
+									<HeadingSection>{mapChange}</HeadingSection>
+								</div>
+							) : null}
 							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm
 								client={client}
 								issue={issue}
 								decision={decision}
 								draft={draftOf(decision.id)}
-								onDraft={(reason) => write(decision, reason)}
+								isReplacement={isReplacement(decision)}
+								onKeep={(words) => keep(decision, words)}
+								onDrop={() => drop(decision)}
 							/>
 						</OpenDecision>
 					))}

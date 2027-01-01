@@ -132,9 +132,9 @@ pub enum DecisionState {
 pub struct Answer {
     /// One of the options, or own words where the question takes them.
     pub option: String,
-    /// None while it could tell a builder about the hidden checks.
+    /// None when a person said yes and gave no reason.
     #[schema(required)]
-    pub reason: Option<String>,
+    pub reason: Option<AnswerReason>,
     pub by: Answerer,
     pub at: Timestamp,
 }
@@ -161,6 +161,18 @@ pub struct NewAnswer {
     /// The version that the person read. When it changed since, the answer is refused.
     pub version: String,
     pub option: String,
-    #[schema(min_length = 1)]
-    pub reason: String,
+    /// Only a yes to an approval needs none.
+    #[schema(required, min_length = 1)]
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AnswerReason {
+    Shown {
+        text: String,
+    },
+    /// Until the issue is closed, because it could tell a builder about the hidden checks.
+    Hidden,
 }
