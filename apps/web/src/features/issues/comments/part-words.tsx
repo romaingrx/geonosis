@@ -10,8 +10,10 @@ export function PartWords({
 	comment: Pick<Comment, "about" | "words">;
 }) {
 	const { i18n } = useLingui();
-	if (about.kind === "map_change")
-		return describeDifference(about.difference, i18n).text;
+	if (about.kind === "map_change") {
+		const { text, label } = describeDifference(about.difference, i18n);
+		return `${text} (${i18n._(label)})`;
+	}
 	const { cover } = about;
 	return (
 		<InlineMarkdown

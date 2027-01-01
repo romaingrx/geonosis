@@ -10,6 +10,7 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { GoalWords } from "../../goals/goal-words";
 import { CommentedPart } from "../comments/commented-part";
 import { OtherComments } from "../comments/other-comments";
+import { partKey } from "../comments/part-key";
 import { useComments } from "../comments/use-comments";
 import { AnsweredDecisions } from "./answered-decisions";
 import { CoverList } from "./cover-list";
@@ -59,6 +60,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 			(difference) => ({ kind: "map_change", difference }) as const,
 		),
 	];
+	const plannedKeys = new Set(planned.map((part) => partKey(part)));
 	const mapChange = (
 		<MapChange
 			client={client}
@@ -88,15 +90,20 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 						{isGoalAsked ? (
 							<GoalWords
 								text={goal.text}
-								renderCriterion={(criterion, row) => (
-									<CommentedPart
-										comments={comments}
-										about={aboutCriterion(criterion)}
-										name={inlineMarkdownText(criterion.text)}
-									>
-										{row}
-									</CommentedPart>
-								)}
+								renderCriterion={(criterion, row) => {
+									const about = aboutCriterion(criterion);
+									// The row under "What must be true" has its comments.
+									if (plannedKeys.has(partKey(about))) return row({});
+									return (
+										<CommentedPart
+											comments={comments}
+											about={about}
+											name={inlineMarkdownText(criterion.text)}
+										>
+											{row}
+										</CommentedPart>
+									);
+								}}
 							/>
 						) : (
 							<MarkdownView

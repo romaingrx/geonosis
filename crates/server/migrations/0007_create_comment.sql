@@ -4,7 +4,7 @@ create table comment (
     issue_id uuid not null references issue,
     -- `CommentPart` in the crate api.
     about jsonb not null check (jsonb_typeof(about) = 'object'),
-    -- The words of a criterion, as the person read them. Null for every other part.
+    -- Where the words of a criterion are. Every other part holds its own.
     goal_id uuid,
     goal_edit integer,
     text text not null check (text <> ''),
@@ -13,7 +13,10 @@ create table comment (
     -- The history names who resolved it.
     resolved_at timestamptz,
     foreign key (goal_id, goal_edit) references goal_edit (goal_id, edit),
-    constraint an_edit_has_its_goal check (num_nonnulls(goal_id, goal_edit) in (0, 2))
+    constraint an_edit_has_its_goal check (num_nonnulls(goal_id, goal_edit) in (0, 2)),
+    constraint a_criterion_has_its_words check (
+        (goal_id is not null) = (about #>> '{cover,kind}' is not distinct from 'criterion')
+    )
 );
 
 create index comments_of_an_issue on comment (issue_id);

@@ -37,4 +37,23 @@ impl Parts {
             CommentPart::MapChange { difference } => self.map.contains(difference),
         }
     }
+
+    /// The same criterion or promise with other words.
+    pub(crate) fn has_another_version(&self, part: &CommentPart) -> bool {
+        match part {
+            CommentPart::Cover { cover } => {
+                !self.covers.contains(cover) && self.covers.iter().any(|one| is_same(one, cover))
+            }
+            CommentPart::MapChange { .. } => false,
+        }
+    }
+}
+
+fn is_same(one: &Covered, other: &Covered) -> bool {
+    match (one, other) {
+        (Covered::Criterion { id: one, .. }, Covered::Criterion { id: other, .. })
+        | (Covered::Promise { id: one, .. }, Covered::Promise { id: other, .. }) => one == other,
+        (Covered::Criterion { .. }, Covered::Promise { .. })
+        | (Covered::Promise { .. }, Covered::Criterion { .. }) => false,
+    }
 }

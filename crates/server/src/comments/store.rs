@@ -19,7 +19,7 @@ use crate::{
 struct Row {
     id: KeyColumn,
     about: Json<CommentPart>,
-    /// Of the goal as the person read it. None for a part that holds its own words.
+    /// Of the goal when the person wrote it. None for a part that holds its own words.
     criteria: Option<Json<Vec<Criterion>>>,
     text: String,
     by: LoginColumn,

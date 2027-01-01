@@ -120,6 +120,16 @@ beforeEach(() => {
 	);
 });
 
+const goalWithTheCriterion = () =>
+	makeGoal({
+		text: {
+			...makeGoal().text,
+			criteria: [
+				{ id: "date", revision: 2, text: "It shows a date", check: "Open it" },
+			],
+		},
+	});
+
 describe("a comment on a part of an issue", () => {
 	it("is written and resolved by keyboard alone", async () => {
 		const comment = makeComment({ by: "ada", text: "Use the local time" });
@@ -183,21 +193,49 @@ describe("a comment on a part of an issue", () => {
 	});
 
 	it("can be about a criterion while the goal waits for a yes", async () => {
-		const text = {
-			...makeGoal().text,
-			criteria: [
-				{ id: "date", revision: 2, text: "It shows a date", check: "Open it" },
-			],
-		};
 		await open({
 			...NO_CHANGE,
-			goal: makeGoal({ text }),
+			goal: goalWithTheCriterion(),
 			decisions: [GOAL_QUESTION],
 			comments: [makeComment()],
 		});
 		expect(row("It shows a date").getByText(/Ours or theirs/)).toBeVisible();
 		expect(button("Comment on “It shows a date”")).toBeVisible();
 		expect(screen.queryByText("Comments on the goal")).toBeNull();
+	});
+
+	it("has one place when a planned issue gets a new goal", async () => {
+		await open({
+			goal: goalWithTheCriterion(),
+			decisions: [GOAL_QUESTION],
+			comments: [makeComment()],
+		});
+		expect(screen.getAllByText(/Ours or theirs/)).toHaveLength(1);
+		await userEvent.click(button("Comment on “It shows a date”"));
+		expect(field()).toHaveFocus();
+	});
+
+	it("can still be sent when the goal gets its yes meanwhile", async () => {
+		const goal = goalWithTheCriterion();
+		const sent = record(() =>
+			HttpResponse.json(makeComment(), { status: 201 }),
+		);
+		const { queryClient } = await open({
+			...NO_CHANGE,
+			goal,
+			decisions: [GOAL_QUESTION],
+		});
+		await userEvent.click(button("Comment on “It shows a date”"));
+		await userEvent.type(field(), "Why?");
+		show({ ...NO_CHANGE, goal });
+		await queryClient.invalidateQueries();
+		expect(
+			await screen.findByRole("list", { name: "Comments on the goal" }),
+		).toHaveTextContent("It shows a date");
+		expect(field()).toHaveValue("Why?");
+		await userEvent.click(submit());
+		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+		expect(sent).toEqual([{ about: criterion(2), text: "Why?" }]);
 	});
 
 	it("needs words, and can be cancelled", async () => {
@@ -262,7 +300,7 @@ describe("a comment on a part of an issue", () => {
 			name: "Comments on an earlier version",
 		});
 		expect(list).toHaveTextContent(
-			/^It shows a daybob Which day\?.*delivery: luxonbob No second one/,
+			/^It shows a daybob Which day\?.*delivery: luxon \(New library\)bob No second one/,
 		);
 		expect(list).not.toHaveTextContent("Ours or theirs");
 		expect(row("It shows a date").getByText(/Ours or theirs/)).toBeVisible();

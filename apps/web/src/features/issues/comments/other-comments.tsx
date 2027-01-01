@@ -4,10 +4,11 @@ import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { CommentForm } from "./comment-form";
 import { CommentList } from "./comment-list";
 import { partKey } from "./part-key";
 import { PartWords } from "./part-words";
-import type { Comments } from "./use-comments";
+import type { CommentDraft, Comments } from "./use-comments";
 
 interface OtherCommentsProps {
 	comments: Comments;
@@ -29,7 +30,8 @@ export function OtherComments({
 	const others = comments.open.filter(
 		({ about }) => !shownKeys.has(partKey(about)),
 	);
-	const isCurrent = ({ about }: Comment) => currentKeys.has(partKey(about));
+	const isCurrent = ({ about }: Pick<Comment, "about">) =>
+		currentKeys.has(partKey(about));
 	const unsent = comments.drafts.filter(
 		({ about }) => !shownKeys.has(partKey(about)),
 	);
@@ -39,6 +41,7 @@ export function OtherComments({
 				title={t`Comments on the goal`}
 				comments={comments}
 				shown={others.filter((one) => isCurrent(one))}
+				unsent={unsent.filter((one) => isCurrent(one))}
 			/>
 			<PartSection
 				title={t`Comments on an earlier version`}
@@ -47,8 +50,9 @@ export function OtherComments({
 			/>
 			{comments.drafts.length === 0 ? null : (
 				<output className="flex flex-col gap-3 empty:hidden">
-					{unsent.map(({ about, name, text }) =>
-						text === null ? null : (
+					{unsent.map((draft) => {
+						const { about, name, text } = draft;
+						return text === null || isCurrent(draft) ? null : (
 							<div key={partKey(about)} className="flex flex-col gap-1">
 								<Text as="p">
 									<Trans>
@@ -60,8 +64,8 @@ export function OtherComments({
 									className={textVariants({ tone: "muted", leading: "prose" })}
 								/>
 							</div>
-						),
-					)}
+						);
+					})}
 				</output>
 			)}
 		</>
@@ -72,12 +76,14 @@ function PartSection({
 	title,
 	comments,
 	shown,
+	unsent,
 }: {
 	title: string;
 	comments: Comments;
 	shown: ReadonlyArray<Comment>;
+	unsent?: ReadonlyArray<CommentDraft>;
 }) {
-	if (shown.length === 0) return null;
+	if (shown.length === 0 && !unsent?.length) return null;
 	return (
 		<Section title={title}>
 			<ul aria-label={title} className="flex flex-col gap-3">
@@ -87,6 +93,16 @@ function PartSection({
 							<PartWords comment={comment} />
 						</div>
 						<CommentList comments={comments} shown={[comment]} />
+					</li>
+				))}
+				{unsent?.map((draft) => (
+					<li key={partKey(draft.about)}>
+						<div className="text-muted-foreground">{draft.name}</div>
+						<CommentForm
+							comments={comments}
+							draft={draft}
+							onClose={() => comments.drop(draft.about)}
+						/>
 					</li>
 				))}
 			</ul>
