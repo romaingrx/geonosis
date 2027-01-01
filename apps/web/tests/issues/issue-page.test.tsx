@@ -12,6 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setupApp } from "../app";
+import { findFact } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -35,7 +36,7 @@ describe("the page of an issue", () => {
 			await screen.findByRole("heading", { name: "Draw the map" }),
 		).toBeVisible();
 		expect(screen.getByText("#7")).toBeVisible();
-		expect(screen.getByText("Build")).toBeVisible();
+		expect(await findFact("Stage")).toHaveTextContent("BuildStep 2 of 5");
 		expect(document.title).toBe("Draw the map · Geonosis");
 		await expectNoAxeViolations(container);
 	});
