@@ -49,7 +49,7 @@ function IssueRoute() {
 			place={`#${issue.number}`}
 			width="full"
 		>
-			<IssuePage client={client} issue={issue} />
+			<IssuePage key={issue.number} client={client} issue={issue} />
 		</Page>
 	);
 }

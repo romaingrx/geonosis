@@ -8,6 +8,7 @@ use utoipa::{OpenApi, openapi};
 
 use crate::{
     authentication::{self, SignIn},
+    comments,
     conversations::Conversations,
     decisions, gateway, git,
     github::GitHub,
@@ -34,6 +35,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
             authentication::routes(),
             authentication::Contract::openapi(),
         ),
+        (comments::routes(), comments::Contract::openapi()),
         (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),

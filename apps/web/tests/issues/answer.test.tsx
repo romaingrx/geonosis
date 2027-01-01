@@ -10,7 +10,12 @@ import {
 	issueChangeQueryOptions,
 	type Run,
 } from "@geonosis/logic/issues";
-import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeCover,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -160,7 +165,10 @@ describe("an answer on the page of an issue", () => {
 	});
 
 	it.each([
-		[{ kind: "shown", text: "No credit is left" }, "No credit is left"],
+		[
+			{ kind: "shown", can_be_quoted: true, text: "No credit is left" },
+			"No credit is left",
+		],
 		[{ kind: "hidden" }, "Hidden until this issue is closed."],
 	] as const)(
 		"about a run comes with what it said: %o",
@@ -170,7 +178,11 @@ describe("an answer on the page of an issue", () => {
 					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
 				],
 				runs: [
-					{ ...RUN, id: GOAL.id, summary: { kind: "shown", text: "Earlier" } },
+					{
+						...RUN,
+						id: GOAL.id,
+						summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+					},
 					{ ...RUN, summary },
 				],
 			});
@@ -357,12 +369,13 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal,
 			decisions: [GOAL],
-			covers: [first, second].map(({ id, text, check }) => ({
-				id,
-				text,
-				check,
-				is_proven: false,
-			})),
+			covers: [first, second].map(({ id, revision, text, check }) =>
+				makeCover({
+					covered: { kind: "criterion", id, revision },
+					text,
+					check,
+				}),
+			),
 		});
 		openApp("/issues/7");
 		const criteria = await screen.findByRole("list", {
@@ -388,13 +401,24 @@ describe("a question on the page of an issue", () => {
 			decisions: [question],
 			planned_map: planned,
 			runs: [
-				{ ...plan, id: MERGE.id, summary: { kind: "shown", text: "Earlier" } },
-				{ ...plan, summary: { kind: "shown", text: "It adds a command" } },
+				{
+					...plan,
+					id: MERGE.id,
+					summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+				},
+				{
+					...plan,
+					summary: {
+						kind: "shown",
+						can_be_quoted: true,
+						text: "It adds a command",
+					},
+				},
 				{
 					...plan,
 					id: GOAL.id,
 					status: "failed",
-					summary: { kind: "shown", text: "Too late" },
+					summary: { kind: "shown", can_be_quoted: true, text: "Too late" },
 				},
 			],
 		});
@@ -432,7 +456,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal: makeGoal(),
 			decisions: [GOAL, MERGE],
-			covers: [{ id: "1", text: "It folds", check: null, is_proven: false }],
+			covers: [makeCover()],
 		});
 		openApp("/issues/7");
 		expect(await screen.findByText("Not proven")).toBeVisible();

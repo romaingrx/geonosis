@@ -20,7 +20,7 @@ use crate::{contract, conversations::conversations};
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     let ada = enroll(pool, "ada").await;
-    people::make_admin(pool, ada).await.unwrap();
+    people::make_only_admin(pool, ada).await.unwrap();
     ada
 }
 
@@ -111,7 +111,16 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = people_app(pool.clone(), ada(pool).await);
+    post_as(pool, ada(pool).await, path, body).await
+}
+
+pub(crate) async fn post_as<T: DeserializeOwned>(
+    pool: &PgPool,
+    person: PersonId,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, T) {
+    let app = people_app(pool.clone(), person);
     send(app, json_post(path, body)).await
 }
 

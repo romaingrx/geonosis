@@ -45,7 +45,11 @@ async fn only_a_person_answers_what_they_read(pool: PgPool) {
     let bob = member(&pool, "bob").await;
     let refused = say(Caller::Web(bob), new(&version, "yes")).await;
     assert!(matches!(refused, Err(DecisionError::NotAllowed(_))));
-    people::make_admin(&pool, bob).await.unwrap();
+    sqlx::query("update person set is_admin = true where id = $1")
+        .bind(key(bob))
+        .execute(&pool)
+        .await
+        .unwrap();
     let bob = Caller::Web(bob);
 
     let agent = say(Caller::Geo(work.ada), new(&version, "yes")).await;

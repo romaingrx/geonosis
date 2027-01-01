@@ -89,16 +89,6 @@ export const zConversationPart = z.object({
 });
 
 /**
- * A criterion or a promise, in the words that it has now.
- */
-export const zCover = z.object({
-    check: z.string().nullable(),
-    id: z.string(),
-    is_proven: z.boolean(),
-    text: z.string()
-});
-
-/**
  * One thing that an issue makes true.
  */
 export const zCovered = z.union([
@@ -113,6 +103,16 @@ export const zCovered = z.union([
         text: z.string()
     })
 ]);
+
+/**
+ * A criterion or a promise, in the words that it has now.
+ */
+export const zCover = z.object({
+    check: z.string().nullable(),
+    covered: zCovered,
+    is_proven: z.boolean(),
+    text: z.string()
+});
 
 export const zCriterion = z.object({
     check: z.string().min(1),
@@ -133,6 +133,7 @@ export const zErrorCode = z.enum([
     'issue_not_found',
     'goal_not_found',
     'decision_not_found',
+    'comment_not_found',
     'run_not_found',
     'map_not_found',
     'conversation_not_found',
@@ -517,6 +518,7 @@ export const zRunStatus = z.enum([
  */
 export const zRunSummary = z.union([
     z.object({
+        can_be_quoted: z.boolean(),
         kind: z.enum(['shown']),
         text: z.string()
     }),
@@ -583,6 +585,40 @@ export const zSession = z.object({
 });
 
 /**
+ * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+ * them again when they come more than once.
+ */
+export const zTextQuote = z.object({
+    exact: z.string().min(1).max(10000),
+    prefix: z.string().max(100),
+    suffix: z.string().max(100)
+});
+
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export const zCommentPart = z.union([
+    z.object({
+        cover: zCovered,
+        kind: z.enum(['cover'])
+    }),
+    z.object({
+        difference: zMapDifference,
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        kind: z.enum(['run_passage']),
+        quote: zTextQuote,
+        run: z.uuid()
+    })
+]);
+
+export const zNewComment = z.object({
+    about: zCommentPart,
+    text: z.string().min(1).max(10000)
+});
+
+/**
  * An exact moment, with its offset from UTC.
  */
 export const zTimestamp = z.iso.datetime({ offset: true });
@@ -592,6 +628,18 @@ export const zAnswer = z.object({
     by: zAnswerer,
     option: z.string(),
     reason: zAnswerReason.nullable()
+});
+
+/**
+ * What a person says about one part of an issue.
+ */
+export const zComment = z.object({
+    about: zCommentPart,
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
 });
 
 export const zDecisionState = z.union([
@@ -667,6 +715,7 @@ export const zRun = z.object({
  * Everything about the change of one issue that a person needs to decide on it.
  */
 export const zChangeDetails = z.object({
+    comments: z.array(zComment),
     covers: z.array(zCover),
     decisions: z.array(zDecision),
     goal: zGoal.nullable(),
@@ -771,6 +820,14 @@ export const zIssueChange = z.union([
         question: z.string(),
         reason: zAnswerReason.nullable(),
         topic: zTopic
+    }),
+    z.object({
+        comment: zComment,
+        kind: z.enum(['commented'])
+    }),
+    z.object({
+        comment: zComment,
+        kind: z.enum(['comment_resolved'])
     })
 ]);
 
@@ -915,6 +972,12 @@ export const zHandIn = z.object({
     summary: z.string()
 });
 
+export const zResolveCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zResolveCommentResponse = z.void();
+
 export const zListOpenDecisionsResponse = zOpenDecisions;
 
 export const zAnswerDecisionBody = zNewAnswer;
@@ -962,6 +1025,14 @@ export const zGetIssueChangePath = z.object({
 });
 
 export const zGetIssueChangeResponse = zChangeDetails;
+
+export const zWriteCommentBody = zNewComment;
+
+export const zWriteCommentPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zWriteCommentResponse = zComment;
 
 export const zGetIssueHistoryPath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })

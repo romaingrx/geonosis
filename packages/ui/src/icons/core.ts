@@ -32,6 +32,7 @@ export {
 	List as BulletListIcon,
 	LogOut as SignOutIcon,
 	ListOrdered as NumberedListIcon,
+	MessageSquare as CommentIcon,
 	Minus as MinusIcon,
 	MoreHorizontal as MoreIcon,
 	PanelLeft as PanelLeftIcon,

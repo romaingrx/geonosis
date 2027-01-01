@@ -253,7 +253,7 @@ async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
     lose_access(&pool, bob).await;
     let result = work.hand_in(Caller::Run(run), run, planned()).await;
     assert!(matches!(result, Err(HandInError::NotFound)), "{result:?}");
-    people::make_admin(&pool, bob).await.unwrap();
+    people::make_only_admin(&pool, bob).await.unwrap();
     work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();

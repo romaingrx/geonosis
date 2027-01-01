@@ -12,6 +12,7 @@ const STATUS: Record<ErrorCode, number> = {
 	issue_not_found: 404,
 	goal_not_found: 404,
 	decision_not_found: 404,
+	comment_not_found: 404,
 	run_not_found: 404,
 	conversation_not_found: 404,
 	map_not_found: 404,

@@ -1,5 +1,7 @@
 //! What happened to an issue, as its next builder reads it.
 
+use std::iter;
+
 use sqlx::PgConnection;
 
 use super::{
@@ -21,6 +23,8 @@ pub(crate) async fn waiting(db: &mut PgConnection, saved: &Saved) -> sqlx::Resul
         saved.number,
         runs.map(|run| (run.id, run_job(&run.job))),
         decisions.into_keys(),
+        // They count until somebody resolves them, so each prompt reads the open ones itself.
+        iter::empty(),
     );
     let names: Vec<_> = subjects.keys().cloned().collect();
     let mut waiting = Vec::new();

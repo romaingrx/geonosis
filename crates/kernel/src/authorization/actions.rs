@@ -9,6 +9,8 @@ pub enum Action {
     RewordGoal,
     WriteIssue,
     DropIssue,
+    WriteComment,
+    ResolveComment,
     PauseProduct,
     ResumeProduct,
     ClaimIssue,
@@ -38,6 +40,8 @@ impl Action {
             | Self::RewordGoal
             | Self::WriteIssue
             | Self::DropIssue
+            | Self::WriteComment
+            | Self::ResolveComment
             | Self::PauseProduct
             | Self::ResumeProduct
             | Self::ClaimIssue

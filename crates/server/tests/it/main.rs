@@ -13,6 +13,7 @@ mod check;
 mod claims;
 mod client;
 mod columns;
+mod comments;
 mod contract;
 mod conversations;
 mod database;

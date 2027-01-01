@@ -283,7 +283,7 @@ async fn serve() -> Result<(), CommandError> {
             (person, sign_in, Some(pods), Some(core))
         }
     };
-    people::make_admin(&pool, person).await?;
+    people::make_only_admin(&pool, person).await?;
     let core = Box::pin(async {
         match core {
             Some(core) => core.run().await,

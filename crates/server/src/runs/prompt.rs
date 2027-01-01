@@ -4,9 +4,11 @@
 use std::fmt;
 
 use api::goals::Criterion;
+use kernel::comments::{QUOTE_LIMIT, Remark};
 
 mod build;
 mod checks;
+mod comments;
 mod plan;
 mod review;
 mod wanted;
@@ -14,13 +16,14 @@ mod wanted;
 pub(super) use self::{
     build::BuildBrief,
     checks::{ChecksBrief, Weak},
+    comments::comments_section,
     plan::PlanBrief,
     review::ReviewBrief,
     wanted::Wanted,
 };
 use crate::goals::Goal;
 
-type Section = (&'static str, String);
+pub(super) type Section = (&'static str, String);
 
 fn goal_sections(goal: &Goal) -> [Section; 3] {
     [
@@ -49,6 +52,10 @@ fn join(rules: &str, sections: Vec<Section>) -> String {
 
 /// Keeps the prompt short enough for a model.
 const WORDS_LIMIT: usize = 10_000;
+const _: () = assert!(
+    Remark::MAX_CHARACTERS <= WORDS_LIMIT && QUOTE_LIMIT <= WORDS_LIMIT,
+    "no comment is cut"
+);
 
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.
 fn lines(text: &str) -> impl Iterator<Item = &str> {

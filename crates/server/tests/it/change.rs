@@ -57,6 +57,7 @@ fn words(details: &ChangeDetails, job: WireJob) -> Vec<(RunSummary, Option<&str>
 fn done() -> RunSummary {
     RunSummary::Shown {
         text: "Done".to_owned(),
+        can_be_quoted: true,
     }
 }
 
@@ -80,6 +81,7 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
             "proof": null,
             "decisions": [],
             "runs": [],
+            "comments": [],
         })
     );
 }
@@ -109,7 +111,12 @@ async fn a_change_has_these_names(pool: PgPool) {
     );
     assert_eq!(
         details["covers"],
-        json!([{"id": "folds", "text": "It folds", "check": "Run it", "is_proven": true}])
+        json!([{
+            "covered": {"kind": "criterion", "id": "folds", "revision": 1},
+            "text": "It folds",
+            "check": "Run it",
+            "is_proven": true,
+        }])
     );
     let head: String = sqlx::query_scalar(
         "select input -> 'head' ->> $1 from run where job = 'check' order by id limit 1",
@@ -146,7 +153,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             },
             "model_answered": "some-model",
             "cost_micro_usd": 12,
-            "summary": {"kind": "shown", "text": "Done"},
+            "summary": {"kind": "shown", "text": "Done", "can_be_quoted": true},
             "conversation": {"state": "missing"},
             "created_at": run["created_at"],
         })
@@ -319,7 +326,11 @@ async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(words(&closed, WireJob::WriteChecks), [(done(), model)]);
+    let shown = RunSummary::Shown {
+        text: "Done".to_owned(),
+        can_be_quoted: false,
+    };
+    assert_eq!(words(&closed, WireJob::WriteChecks), [(shown, model)]);
 }
 
 #[sqlx::test]

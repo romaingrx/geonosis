@@ -47,15 +47,15 @@ use crate::{
 const WORK: &str = "/api/run";
 const RESULT: &str = "/api/run/result";
 
-const fn is_build(job: &Job) -> bool {
+pub(crate) const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
 }
 
-const fn is_check(job: &Job) -> bool {
+pub(crate) const fn is_check(job: &Job) -> bool {
     matches!(job, Job::Check { .. })
 }
 
-const fn is_review(job: &Job) -> bool {
+pub(crate) const fn is_review(job: &Job) -> bool {
     matches!(job, Job::Review { .. })
 }
 
@@ -109,7 +109,7 @@ impl Work {
         prompt
     }
 
-    async fn give(&self, run: RunId, handed_in: &HandIn) {
+    pub(crate) async fn give(&self, run: RunId, handed_in: &HandIn) {
         let request = with_token(give(handed_in), OF_CORE);
         let Ok(response) = self.pods(Known::of(run)).oneshot(request).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
@@ -230,7 +230,7 @@ The map of the product stays as it is.
     );
 }
 
-const fn is_plan(job: &Job) -> bool {
+pub(crate) const fn is_plan(job: &Job) -> bool {
     matches!(job, Job::Plan)
 }
 
@@ -318,7 +318,7 @@ async fn the_next_planner_reads_why_a_person_refused_the_map(pool: PgPool) {
     assert!(after_a_yes.ends_with(words), "{after_a_yes}");
 }
 
-fn planned_with(difference: MapDifference) -> RunResult {
+pub(crate) fn planned_with(difference: MapDifference) -> RunResult {
     let mut plan = planned();
     if let RunResult::Planned { map_change, .. } = &mut plan {
         map_change.push(difference);
@@ -342,7 +342,7 @@ async fn a_planner_learns_nothing_about_the_hidden_checks(pool: PgPool) {
     assert_eq!(prompt, same);
 }
 
-async fn edit_criterion(work: &Work) {
+pub(crate) async fn edit_criterion(work: &Work) {
     let text = GoalText {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
@@ -355,7 +355,7 @@ async fn edit_criterion(work: &Work) {
         .unwrap();
 }
 
-fn link() -> MapDifference {
+pub(crate) fn link() -> MapDifference {
     MapDifference::LinkAdded {
         from: "web".to_owned(),
         to: "api".to_owned(),
@@ -1180,6 +1180,6 @@ async fn no_other_agent_learns_what_the_author_of_the_checks_did(pool: PgPool) {
     }
 }
 
-const fn is_writing(job: &Job) -> bool {
+pub(crate) const fn is_writing(job: &Job) -> bool {
     matches!(job, Job::WriteChecks { .. })
 }

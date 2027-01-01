@@ -22,6 +22,7 @@ use super::{
     store,
 };
 use crate::{
+    comments,
     context::Reader,
     conversations::Conversations,
     decisions::{self, Needed},
@@ -63,6 +64,7 @@ impl Issues {
         let about = loaded.about();
         let decisions =
             decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
+        let comments = comments::open(&mut *db, loaded.issue.id).await?;
         let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
 
         Ok(ChangeDetails {
@@ -75,6 +77,7 @@ impl Issues {
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
+            comments: comments.into_iter().map(Into::into).collect(),
         })
     }
 }
@@ -82,8 +85,8 @@ impl Issues {
 impl Loaded {
     pub(super) async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
         let plan = store::planned(&mut *db, issue.id).await?;
-        let goal = match plan.goal {
-            Some(goal) => goals::read(&mut *db, goal.into()).await?,
+        let goal = match plan.goal() {
+            Some(goal) => goals::read(&mut *db, goal).await?,
             None => None,
         };
         Ok(Self {
@@ -157,21 +160,17 @@ impl Loaded {
 
 /// None for a criterion that its goal does not have any more.
 fn cover(covered: &Covered, goal: Option<&Goal>, is_proven: bool) -> Option<Cover> {
-    Some(match covered {
-        Covered::Promise { id, text } => Cover {
-            id: id.clone(),
-            text: text.clone(),
-            check: None,
-            is_proven,
-        },
+    let (text, check) = match covered {
+        Covered::Promise { text, .. } => (text, None),
         Covered::Criterion { id, .. } => {
             let criterion = goal?.criterion(id)?;
-            Cover {
-                id: id.clone(),
-                text: criterion.text.clone(),
-                check: Some(criterion.check.clone()),
-                is_proven,
-            }
+            (&criterion.text, Some(criterion.check.clone()))
         }
+    };
+    Some(Cover {
+        covered: covered.clone(),
+        text: text.clone(),
+        check,
+        is_proven,
     })
 }

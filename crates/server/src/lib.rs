@@ -3,6 +3,7 @@ pub mod authentication;
 pub mod authorization;
 pub mod claims;
 mod columns;
+pub mod comments;
 pub mod context;
 pub mod conversations;
 pub mod database;

@@ -4,6 +4,8 @@ import { AuthorName } from "./author-name";
 import { AdvancedLine } from "./lines/advanced";
 import { AnsweredLine } from "./lines/answered";
 import { AskedLine } from "./lines/asked";
+import { CommentResolvedLine } from "./lines/comment-resolved";
+import { CommentedLine } from "./lines/commented";
 import { CreatedLine } from "./lines/created";
 import { DroppedLine } from "./lines/dropped";
 import type { EventOf, LineProps, OtherKind } from "./lines/line";
@@ -29,6 +31,8 @@ const LINES: {
 	asked: AskedLine,
 	question_reassigned: QuestionReassignedLine,
 	answered: AnsweredLine,
+	commented: CommentedLine,
+	comment_resolved: CommentResolvedLine,
 };
 
 /** One event on the timeline that is not a step of a run. */
