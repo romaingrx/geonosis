@@ -2,7 +2,7 @@
 
 #![expect(clippy::indexing_slicing, reason = "helpers of these tests fail them")]
 
-use std::{collections::BTreeMap, fmt::Write as _, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, fmt::Write as _, path::Path, sync::Arc, time::Duration};
 
 use api::{
     errors::{ErrorBody, ErrorCode},
@@ -225,7 +225,10 @@ fn for_people() -> Vec<(Method, String)> {
     let for_pods = ["/api/run", "/api/gateway", "/api/session/github"];
     let mut all = Vec::new();
     for (path, item) in paths {
-        if for_pods.iter().any(|start| path.starts_with(start)) {
+        if for_pods
+            .iter()
+            .any(|start| Path::new(path).starts_with(start))
+        {
             continue;
         }
         let filled: Vec<_> = path
@@ -239,6 +242,7 @@ fn for_people() -> Vec<(Method, String)> {
     }
     assert!(all.contains(&(Method::POST, "/api/issues".to_owned())));
     assert!(all.contains(&(Method::DELETE, "/api/session".to_owned())));
+    assert!(all.contains(&(Method::GET, "/api/runs/1/conversation".to_owned())));
     all
 }
 
