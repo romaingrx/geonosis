@@ -1299,11 +1299,8 @@ async fn a_build_that_adds_nothing_to_main_fails(pool: PgPool) {
     let pod = Pod::new(pool).await;
     pod.let_geo_work(&Idle).await.unwrap();
     let ended = pod.ended().await;
-    assert!(
-        ended.starts_with("failed: Core refused this build: ")
-            && ended.ends_with("a part of it changes nothing\n\nKept it"),
-        "{ended}"
-    );
+    let refused = "Core refused this build: this build, or a part of it, changes nothing";
+    assert_eq!(ended, format!("failed: {refused}\n\nKept it"));
 }
 
 #[sqlx::test]

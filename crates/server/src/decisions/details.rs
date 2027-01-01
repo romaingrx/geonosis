@@ -145,11 +145,10 @@ impl AskedRow {
             SubjectColumn::Question => DecisionSubject::Question {
                 issue: self.issue,
                 asker: if self.from_run {
-                    Asker::Run
+                    Asker::Run { run: named(run)? }
                 } else {
-                    Asker::Core
+                    Asker::Core { run }
                 },
-                run,
             },
             SubjectColumn::FailedCheck => DecisionSubject::FailedCheck {
                 issue: named(self.issue)?,

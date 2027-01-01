@@ -33,10 +33,12 @@ pub enum Input {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewQuestion {
-    /// What you have to know, in words that are clear without the code. At most 2000 characters.
+    /// What you have to know, in words that are clear without the code.
+    #[schema(min_length = 1, max_length = 2000)]
     pub question: String,
     /// Answers to pick from, if there are any, each with at most 200 characters. The person can
     /// also answer in own words.
+    #[schema(max_items = 10)]
     #[serde(default)]
     pub suggestions: Vec<String>,
 }
@@ -64,9 +66,6 @@ pub enum DecisionSubject {
         #[schema(required)]
         issue: Option<i32>,
         asker: Asker,
-        /// The run that asked, or that got nowhere. The answer lets its job try again.
-        #[schema(required)]
-        run: Option<Uuid>,
     },
     /// Who was wrong when a hidden check failed.
     FailedCheck {
@@ -82,11 +81,18 @@ pub enum DecisionSubject {
     Trust,
 }
 
+/// The answer lets the job of the run try again.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Asker {
-    Run,
-    Core,
+    Run {
+        run: Uuid,
+    },
+    /// About a run that got nowhere, or about the whole issue.
+    Core {
+        #[schema(required)]
+        run: Option<Uuid>,
+    },
 }
 
 /// What a person reads before they say who was wrong.

@@ -21,6 +21,7 @@ Build the change below in the repo in this folder, and follow the instructions o
 
 - Commit everything on the current branch. What is not committed is lost.
 - Checks that you do not see test the change afterwards. They know only what is written below.
+  Never ask a person about them.
 - The change lands as one pull request, unless you name its parts. Then each part becomes a pull
   request with one commit, in your order. Name parts only when each one makes sense alone and
   keeps the checks of the repo green, because main is at that state between them.

@@ -207,7 +207,7 @@ impl HandInError {
                 ErrorCode::NotAllowed
             }
             Self::NotAccepted(NotAccepted::Ended) => ErrorCode::RunEnded,
-            Self::NotAccepted(NotAccepted::WrongResult)
+            Self::NotAccepted(NotAccepted::WrongResult | NotAccepted::NothingNew)
             | Self::InvalidResult(_)
             | Self::NotPushed(_)
             | Self::OtherHistory(_)

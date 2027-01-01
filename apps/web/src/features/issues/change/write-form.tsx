@@ -51,6 +51,7 @@ export function WriteForm({ suggestions, ...props }: WriteFormProps) {
 							key={suggestion}
 							type="button"
 							variant="outline"
+							className="h-auto min-h-8 max-w-full shrink py-1 text-left wrap-anywhere whitespace-normal"
 							disabled={isSent}
 							focusableWhenDisabled
 							onClick={() =>

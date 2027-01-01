@@ -30,7 +30,19 @@ export const zAnswerer = z.union([
     })
 ]);
 
-export const zAsker = z.enum(['run', 'core']);
+/**
+ * The answer lets the job of the run try again.
+ */
+export const zAsker = z.union([
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['core']),
+        run: z.uuid().nullable()
+    })
+]);
 
 export const zAuthor = z.union([
     z.object({
@@ -279,8 +291,8 @@ export const zNewAnswer = z.object({
  * What a run asks the owner of its issue, and what an agent writes to ask it.
  */
 export const zNewQuestion = z.object({
-    question: z.string(),
-    suggestions: z.array(z.string()).optional()
+    question: z.string().min(1).max(2000),
+    suggestions: z.array(z.string()).max(10).optional()
 });
 
 /**
@@ -414,8 +426,7 @@ export const zDecisionSubject = z.union([
     z.object({
         asker: zAsker,
         issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
-        kind: z.enum(['question']),
-        run: z.uuid().nullable()
+        kind: z.enum(['question'])
     }),
     z.object({
         found: zFailedChecks.nullable(),

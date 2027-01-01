@@ -13,6 +13,7 @@ use std::fmt;
 use api::decisions::Topic;
 use kernel::{
     approvals::Version,
+    characters::{is_blank, is_hidden_in_prose},
     ids::{DecisionId, PersonId},
     reasons::Reason,
 };
@@ -46,8 +47,12 @@ const NO: &str = "no";
 pub struct Choice(String);
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
-#[error("an answer cannot be empty")]
-pub struct EmptyChoice;
+pub enum InvalidChoice {
+    #[error("an answer cannot be empty")]
+    Blank,
+    #[error("an answer has no control characters or hidden text")]
+    HiddenCharacter,
+}
 
 /// What a person says about the version that they read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,8 +66,8 @@ pub struct NewAnswer {
 impl Choice {
     /// # Errors
     ///
-    /// Returns an error when the text is blank.
-    pub fn parse(text: &str) -> Result<Self, EmptyChoice> {
+    /// Returns an error when the text is blank, or a person cannot see all of it.
+    pub fn parse(text: &str) -> Result<Self, InvalidChoice> {
         text.to_owned().try_into()
     }
 
@@ -83,11 +88,13 @@ impl Choice {
 }
 
 impl TryFrom<String> for Choice {
-    type Error = EmptyChoice;
+    type Error = InvalidChoice;
 
-    fn try_from(text: String) -> Result<Self, EmptyChoice> {
-        if text.trim().is_empty() {
-            Err(EmptyChoice)
+    fn try_from(text: String) -> Result<Self, InvalidChoice> {
+        if is_blank(&text) {
+            Err(InvalidChoice::Blank)
+        } else if text.contains(is_hidden_in_prose) {
+            Err(InvalidChoice::HiddenCharacter)
         } else {
             Ok(Self(text))
         }

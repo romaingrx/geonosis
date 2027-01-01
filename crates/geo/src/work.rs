@@ -20,11 +20,10 @@ use self::{check::check, duty::Duty};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task, ToolServer},
     product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
-    tools::ToolServer,
 };
 
 #[derive(Clone, Debug)]

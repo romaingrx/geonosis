@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use api::decisions::{Input, NewQuestion as Wire};
 use kernel::{
     approvals::Version,
+    characters::{is_blank, is_hidden, is_hidden_in_prose},
     gates::{Approval, Gap, Unapproved},
     ids::{GoalId, IssueId, RunId},
     issues::Fault,
@@ -57,6 +58,7 @@ pub struct RunQuestion {
 /// In characters.
 const QUESTION_LIMIT: usize = 2_000;
 const SUGGESTION_LIMIT: usize = 200;
+const SUGGESTIONS: usize = 10;
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum InvalidQuestion {
@@ -66,6 +68,10 @@ pub enum InvalidQuestion {
     Long,
     #[error("a suggestion can have at most {SUGGESTION_LIMIT} characters")]
     LongSuggestion,
+    #[error("a question can have at most {SUGGESTIONS} suggestions")]
+    ManySuggestions,
+    #[error("a person cannot see all characters of this question or of a suggestion")]
+    HiddenCharacter,
     #[error("the same suggestion comes twice")]
     Repeated,
 }
@@ -78,8 +84,16 @@ impl TryFrom<Wire> for RunQuestion {
             question,
             suggestions,
         } = asked;
-        if question.trim().is_empty() || suggestions.iter().any(|one| one.trim().is_empty()) {
+        if is_blank(&question) || suggestions.iter().any(|one| is_blank(one)) {
             return Err(InvalidQuestion::Empty);
+        }
+        if question.contains(is_hidden_in_prose)
+            || suggestions.iter().any(|one| one.contains(is_hidden))
+        {
+            return Err(InvalidQuestion::HiddenCharacter);
+        }
+        if suggestions.len() > SUGGESTIONS {
+            return Err(InvalidQuestion::ManySuggestions);
         }
         if question.chars().count() > QUESTION_LIMIT {
             return Err(InvalidQuestion::Long);

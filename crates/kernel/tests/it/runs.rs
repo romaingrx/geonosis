@@ -132,7 +132,7 @@ fn each_part_of_a_build_brings_something_new() {
     };
     assert_eq!(of(&[2, 3, 4]), Ok(()));
     for wrong in [&[][..], &[1], &[2, 2], &[2, 3, 3]] {
-        assert_eq!(of(wrong), Err(NotAccepted::WrongResult), "{wrong:?}");
+        assert_eq!(of(wrong), Err(NotAccepted::NothingNew), "{wrong:?}");
     }
 }
 

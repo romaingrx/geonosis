@@ -3,7 +3,7 @@
 use api::{
     changes::ChangeDetails,
     commits::{CommitHash as WireCommit, PartDifference},
-    decisions::{Decision, DecisionState, DecisionSubject},
+    decisions::{Asker, Decision, DecisionState, DecisionSubject},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
     maps::MapDifference,
@@ -327,8 +327,7 @@ async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
         json!({
             "kind": "question",
             "issue": work.issue.get(),
-            "asker": "core",
-            "run": details.runs.last().unwrap().id,
+            "asker": { "kind": "core", "run": details.runs.last().unwrap().id },
         })
     );
 }
@@ -342,7 +341,11 @@ async fn a_question_about_a_run_that_broke_off_comes_with_its_reason(pool: PgPoo
         words(&plan, WireJob::Plan),
         vec![(done(), Some("some-model")); 3]
     );
-    let DecisionSubject::Question { run, .. } = plan.decisions.last().unwrap().subject else {
+    let DecisionSubject::Question {
+        asker: Asker::Core { run },
+        ..
+    } = plan.decisions.last().unwrap().subject
+    else {
         panic!("{:?}", plan.decisions);
     };
     assert_eq!(run, plan.runs.last().map(|last| last.id));

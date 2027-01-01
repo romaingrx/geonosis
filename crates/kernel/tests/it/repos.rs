@@ -60,7 +60,7 @@ fn the_parts_lead_from_the_base_to_the_head_in_any_order_and_number() {
             assert_eq!(main.insert(part.repo, part.head), Some(part.base));
         }
         assert_eq!(main, change.head());
-        assert_eq!(change.is_whole(), !change.parts.is_empty());
+        assert_eq!(change.is_new(), !change.parts.is_empty());
     }
 }
 

@@ -33,7 +33,7 @@ export function AskedRun({ decision: { subject }, runs }: AskedRunProps) {
 
 function askedRun(subject: Decision["subject"], runs: ReadonlyArray<Run>) {
 	if (subject.kind === "question") {
-		return runs.find(({ id }) => id === subject.run);
+		return runs.find(({ id }) => id === subject.asker.run);
 	}
 	if (subject.kind === "map_change") {
 		return runs.findLast(

@@ -11,8 +11,9 @@ interface WaitingProps {
 
 export function Waiting({ subject, asked, runs }: WaitingProps) {
 	if (subject.kind !== "question") return <Trans>Waits for {asked}</Trans>;
-	const run = runs.find(({ id }) => id === subject.run);
-	return subject.asker === "run" && run ? (
+	const { asker } = subject;
+	const run = runs.find(({ id }) => id === asker.run);
+	return asker.kind === "run" && run ? (
 		<Trans>
 			<JobName job={run.job} /> asks {asked}
 		</Trans>

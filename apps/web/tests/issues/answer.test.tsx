@@ -151,7 +151,11 @@ describe("an answer on the page of an issue", () => {
 	it("is one of the options of the question", async () => {
 		await openQuestion({
 			...MERGE,
-			subject: { kind: "question", issue: 7, asker: "core", run: null },
+			subject: {
+				kind: "question",
+				issue: 7,
+				asker: { kind: "core", run: null },
+			},
 			input: { kind: "pick", options: ["Try again", "Stop"] },
 		});
 		const buttons = within(screen.getByRole("form")).getAllByRole("button");
@@ -171,7 +175,11 @@ describe("an answer on the page of an issue", () => {
 				decisions: [
 					{
 						...MERGE,
-						subject: { kind: "question", issue: 7, asker: "core", run: RUN.id },
+						subject: {
+							kind: "question",
+							issue: 7,
+							asker: { kind: "core", run: RUN.id },
+						},
 					},
 				],
 				runs: [
@@ -207,7 +215,11 @@ describe("an answer on the page of an issue", () => {
 		[
 			{
 				...MERGE,
-				subject: { kind: "question", issue: 7, asker: "core", run: null },
+				subject: {
+					kind: "question",
+					issue: 7,
+					asker: { kind: "core", run: null },
+				},
 				input: { kind: "pick", options: ["yes", "Stop"] },
 			} satisfies Decision,
 			"Yes",
@@ -329,7 +341,11 @@ describe("an answer on the page of an issue", () => {
 describe("a question of a run", () => {
 	const ASKED: Decision = {
 		...MERGE,
-		subject: { kind: "question", issue: 7, asker: "run", run: RUN.id },
+		subject: {
+			kind: "question",
+			issue: 7,
+			asker: { kind: "run", run: RUN.id },
+		},
 		question: "Which operators?",
 		input: { kind: "write", suggestions: ["Both", "Only sums"] },
 	};
@@ -347,7 +363,11 @@ describe("a question of a run", () => {
 		unmount();
 		await openQuestion({
 			...MERGE,
-			subject: { kind: "question", issue: 7, asker: "core", run: RUN.id },
+			subject: {
+				kind: "question",
+				issue: 7,
+				asker: { kind: "core", run: RUN.id },
+			},
 		});
 		expect(screen.getByText("Geonosis asks ada")).toBeVisible();
 	});

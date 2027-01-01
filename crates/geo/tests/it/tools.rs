@@ -9,10 +9,7 @@ use std::{
 
 use api::{decisions::NewQuestion, runs::Job};
 use async_trait::async_trait;
-use geo::{
-    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
-    tools::ToolServer,
-};
+use geo::harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task, ToolServer};
 use serde_json::{Value, json};
 
 use crate::{work::do_run, world::World};

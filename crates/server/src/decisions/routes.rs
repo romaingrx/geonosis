@@ -11,7 +11,7 @@ use kernel::{
 use utoipa::OpenApi;
 use uuid::Uuid;
 
-use super::{Choice, DecisionError, Decisions, EmptyChoice, NewAnswer};
+use super::{Choice, DecisionError, Decisions, InvalidChoice, NewAnswer};
 use crate::{
     http::{Failure, Json, Path, UsualErrors},
     keys::Key as _,
@@ -61,8 +61,8 @@ impl From<InvalidReason> for Failure {
     }
 }
 
-impl From<EmptyChoice> for Failure {
-    fn from(error: EmptyChoice) -> Self {
+impl From<InvalidChoice> for Failure {
+    fn from(error: InvalidChoice) -> Self {
         Self::new(ErrorCode::InvalidRequest, &error)
     }
 }

@@ -1,7 +1,7 @@
 //! What an agent can do with Geonosis while it works, as tools of the Model Context Protocol. So
 //! each harness gets the same ones, and only has to start the server.
 
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::sync::Arc;
 
 use api::{
     decisions::NewQuestion,
@@ -34,27 +34,6 @@ you work. Your job starts again once they answered.";
 const SAVED: &str = "\
 The question is saved, and no answer comes in this run. Do what does not depend on it, then end \
 as usual.";
-
-/// How a harness starts the server.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ToolServer {
-    pub program: PathBuf,
-    pub arguments: Vec<String>,
-    pub environment: BTreeMap<String, String>,
-}
-
-impl ToolServer {
-    pub(crate) fn new(program: PathBuf, address: String, token: &TokenFile) -> Self {
-        let token = token.path().display().to_string();
-        Self {
-            program,
-            arguments: vec!["serve-tools".to_owned()],
-            environment: [(ADDRESS, address), (TOKEN_FILE, token)]
-                .map(|(name, value)| (name.to_owned(), value))
-                .into(),
-        }
-    }
-}
 
 #[derive(Debug, Error)]
 pub enum ServeError {

@@ -46,9 +46,16 @@ export type Answerer = {
     kind: 'core';
 };
 
-export const Asker = { RUN: 'run', CORE: 'core' } as const;
-
-export type Asker = typeof Asker[keyof typeof Asker];
+/**
+ * The answer lets the job of the run try again.
+ */
+export type Asker = {
+    kind: 'run';
+    run: string;
+} | {
+    kind: 'core';
+    run: string | null;
+};
 
 /**
  * What `geo` gets when it asks for the work of its run.
@@ -262,10 +269,6 @@ export type DecisionSubject = {
     asker: Asker;
     issue: number | null;
     kind: 'question';
-    /**
-     * The run that asked, or that got nowhere. The answer lets its job try again.
-     */
-    run: string | null;
 } | {
     found: FailedChecks | null;
     issue: number;
@@ -672,7 +675,7 @@ export type NewIssue = {
  */
 export type NewQuestion = {
     /**
-     * What you have to know, in words that are clear without the code. At most 2000 characters.
+     * What you have to know, in words that are clear without the code.
      */
     question: string;
     /**

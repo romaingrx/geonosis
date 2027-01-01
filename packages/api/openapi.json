@@ -1154,11 +1154,51 @@
         ]
       },
       "Asker": {
-        "type": "string",
-        "enum": [
-          "run",
-          "core"
-        ]
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "About a run that got nowhere, or about the whole issue.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "core"
+                ]
+              },
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "The answer lets the job of the run try again."
       },
       "Assignment": {
         "type": "object",
@@ -1712,7 +1752,6 @@
             "required": [
               "issue",
               "asker",
-              "run",
               "kind"
             ],
             "properties": {
@@ -1731,14 +1770,6 @@
                 "enum": [
                   "question"
                 ]
-              },
-              "run": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid",
-                "description": "The run that asked, or that got nowhere. The answer lets its job try again."
               }
             }
           },
@@ -2988,14 +3019,17 @@
         "properties": {
           "question": {
             "type": "string",
-            "description": "What you have to know, in words that are clear without the code. At most 2000 characters."
+            "description": "What you have to know, in words that are clear without the code.",
+            "maxLength": 2000,
+            "minLength": 1
           },
           "suggestions": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Answers to pick from, if there are any, each with at most 200 characters. The person can\nalso answer in own words."
+            "description": "Answers to pick from, if there are any, each with at most 200 characters. The person can\nalso answer in own words.",
+            "maxItems": 10
           }
         },
         "additionalProperties": false

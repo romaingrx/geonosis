@@ -103,8 +103,10 @@ pub enum Cause {
 pub enum NotAccepted {
     #[error("this run is over")]
     Ended,
-    #[error("this is not a result of this kind of run, or a part of it changes nothing")]
+    #[error("this is not a result of this kind of run")]
     WrongResult,
+    #[error("this build, or a part of it, changes nothing")]
+    NothingNew,
     #[error("this kind of run cannot ask a person")]
     MayNotAsk,
     #[error("this run belongs to somebody else")]
@@ -211,9 +213,18 @@ impl Run {
             Err(NotAccepted::Ended)
         } else if !self.job.can_end_with(outcome) {
             Err(NotAccepted::WrongResult)
+        } else if self.built(outcome).is_some_and(|change| !change.is_new()) {
+            Err(NotAccepted::NothingNew)
         } else {
             Ok(())
         }
+    }
+
+    fn built(&self, outcome: &Outcome) -> Option<Change> {
+        let Outcome::Passed(Output::Built(parts)) = outcome else {
+            return None;
+        };
+        self.job.change(parts.clone())
     }
 }
 
