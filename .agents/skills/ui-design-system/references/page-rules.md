@@ -6,7 +6,7 @@ Look at the page to check each rule.
 
 1. **The task comes first.** The sidebar and the top bar are quieter than the content: secondary text, small icons, no accent.
 2. **A person feels the structure and does not see it.** Separate with space or a faint fill first. Use a line only between areas, never between the rows of a list. A table, a phone row and a row in a card keep the lines of the shared component. Put no box inside a box.
-3. **Every page has the same frame.** The top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
+3. **Every page has the same frame.** The sidebar holds the pages, the top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
 4. **One main action.** A page has one filled button at most.
 
 ## Arranging the page of a record

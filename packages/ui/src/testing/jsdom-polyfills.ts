@@ -54,6 +54,12 @@ if (typeof document !== "undefined") {
 	documentApi.elementFromPoint ??= () => null;
 }
 
+// The router scrolls a new page to its top.
+if (typeof Element !== "undefined") {
+	const elementApi: Partial<Element> = Element.prototype;
+	elementApi.scrollTo ??= () => {};
+}
+
 // The Base UI lists and the table highlight scroll a row into view. jsdom's
 // Element does not implement it.
 if (

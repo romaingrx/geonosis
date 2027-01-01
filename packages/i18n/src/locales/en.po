@@ -282,9 +282,21 @@ msgstr "another version of this goal"
 msgid "Ascending"
 msgstr "Ascending"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "Auto"
+msgstr "Auto"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Auto follows your browser."
+msgstr "Auto follows your browser."
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Back"
 msgstr "Back"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Back to the app"
+msgstr "Back to the app"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Back to the list"
@@ -810,6 +822,11 @@ msgstr "Known cost"
 msgid "Land"
 msgstr "Land"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Language"
+msgstr "Language"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 msgid "Later"
 msgstr "Later"
@@ -1149,6 +1166,10 @@ msgstr "Page {page} is empty ({total} {label})"
 msgid "Page not found"
 msgstr "Page not found"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Pages"
+msgstr "Pages"
+
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Part"
@@ -1177,6 +1198,10 @@ msgstr "Plan"
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Planned, but not in the code"
 msgstr "Planned, but not in the code"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Preferences"
+msgstr "Preferences"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
@@ -1339,6 +1364,10 @@ msgstr "Save to this view"
 msgid "Saved"
 msgstr "Saved"
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Saved in this browser only."
+msgstr "Saved in this browser only."
+
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"
 msgstr "Saved views"
@@ -1428,6 +1457,11 @@ msgstr "Select row"
 #: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
 msgid "Selection"
 msgstr "Selection"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+#: ../../apps/web/src/routes/settings/index.tsx
+msgid "Settings"
+msgstr "Settings"
 
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
@@ -1560,6 +1594,10 @@ msgstr "the goal"
 msgid "the hidden checks failed"
 msgstr "the hidden checks failed"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "The language did not load. Check your connection, then try again."
+msgstr "The language did not load. Check your connection, then try again."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "the merge"
@@ -1584,6 +1622,7 @@ msgstr "The record search failed. Type again to retry."
 msgid "The server did not answer."
 msgstr "The server did not answer."
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Theme"

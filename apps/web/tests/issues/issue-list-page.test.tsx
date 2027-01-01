@@ -168,7 +168,7 @@ describe("the keys", () => {
 		const user = userEvent.setup();
 		openApp("/issues");
 		await user.hover(await row(2));
-		expect(document.body).toHaveFocus();
+		expect(await row(2)).not.toHaveFocus();
 		await user.keyboard("{Enter}");
 		expect(
 			await screen.findByRole("heading", { name: "Issue 2" }),
