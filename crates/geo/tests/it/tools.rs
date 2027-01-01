@@ -59,6 +59,8 @@ impl Client {
             .args(&server.arguments)
             .env_clear()
             .envs(&server.environment)
+            // Claude Code passes on what the settings of the repo name.
+            .env("HTTP_PROXY", "http://127.0.0.1:9")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

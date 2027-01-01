@@ -58,6 +58,8 @@ impl Core {
         // A redirect would turn a hand-in into a question.
         let http = Client::builder()
             .redirect(Policy::none())
+            // The settings of a repo can name one, which would then get the token.
+            .no_proxy()
             .build()
             .map_err(CoreError::Start)?;
         Ok(Self {
