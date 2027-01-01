@@ -431,7 +431,7 @@ async fn a_harness_that_breaks_off_says_why_without_a_token() {
     let world = World::new("harness_broke_off").await;
     let agent = BreaksOff {
         script: "true".to_owned(),
-        reason: "no credit for eyJ.first-\0token, an older eyJ.token-7 and eyJ.gateway_token"
+        reason: "no credit for eyJ.eyJ.first-\0token, an older eyJ.eyJ.token-7 and eyJ.eyJ.gateway_token"
             .to_owned(),
     };
     let result = do_run(&world, &agent).await;
@@ -587,7 +587,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let script = format!(
         "{COMMIT}
         hook={}
-        printf '#!/bin/sh\\necho no room for eyJ.first-token >&2\\nexit 1\\n' > $hook
+        printf '#!/bin/sh\\necho no room for eyJ.eyJ.first-token >&2\\nexit 1\\n' > $hook
         chmod +x $hook",
         world.path("core/ada/poggle/hooks/pre-receive").display()
     );

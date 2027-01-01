@@ -110,22 +110,26 @@ pub enum RunSummary {
 
 /// What core kept of the conversation of an agent.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct RunConversation {
-    pub state: ConversationState,
-    pub bytes: u64,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ConversationState {
-    Complete,
+#[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RunConversation {
+    Complete {
+        bytes: u64,
+    },
     /// The agent is still at work, or the end did not reach core.
-    Incomplete,
+    Incomplete {
+        bytes: u64,
+    },
     /// Until the issue is closed, because it could tell something about the hidden checks.
-    Hidden,
+    Hidden {
+        bytes: u64,
+    },
     /// Core has nothing of it.
     Missing,
+}
+
+impl RunConversation {
+    /// Core keeps no more of one run.
+    pub const MAX_BYTES: u64 = 200_000_000;
 }
 
 /// The texts of a file, one after the other, are that file as the harness wrote it, except that
@@ -141,6 +145,18 @@ pub enum ConversationPiece {
     },
     /// Nothing is missing before it, and nothing comes after it.
     End,
+}
+
+impl ConversationPiece {
+    pub const MAX_TEXT_BYTES: usize = 64 * 1024;
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConversationPage {
+    pub items: Vec<ConversationPiece>,
+    /// The cursor of what comes after these, also when nothing did yet.
+    pub next: String,
 }
 
 /// What `geo` sends while an agent works. Sending it again changes nothing.

@@ -202,7 +202,7 @@ def test_core_hears_the_whole_conversation(pod: Pod, provider: Provider, core: C
     if job == "review":
         core.assignment["change"] = [code]
     for token in (pod.core_token, pod.gateway_token):
-        token.write_text(f"eyJ{token.name}")
+        token.write_text(f"eyJ.eyJ.{token.name}")
     core.token = pod.core_token.read_text()
     core.calls[pod.gateway_token.read_text()] = core.calls["fake-token"]
     commit = EMPTY_COMMIT if job in ("write_checks", "build") else bash("true")
@@ -239,5 +239,5 @@ def test_core_hears_the_whole_conversation(pod: Pod, provider: Provider, core: C
     results = [block for block in blocks if block["type"] == "tool_result"]
     assert [result["tool_use_id"] for result in results] == [call["id"] for call in calls]
     assert results[0]["content"] == "small\n[token]"
-    assert "eyJ" not in json.dumps(core.heard)
+    assert "eyJ.eyJ" not in json.dumps(core.heard)
     assert not any("memory" in name for name in files)

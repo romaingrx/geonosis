@@ -40,16 +40,30 @@ impl TokenFile {
     }
 }
 
-/// Each token of Kubernetes starts like this. The files hold only the newest ones.
+/// A token of Kubernetes is a JWT: two JSON objects and a signature, and `{"` is `eyJ` in base64.
+/// The files hold only the newest ones.
 const START: &str = "eyJ";
 
+/// Code such as `publicKeyJwk` stays as it is.
 pub(crate) fn without_tokens(text: &str) -> String {
-    let is_token = |letter: char| letter.is_ascii_alphanumeric() || "-_.".contains(letter);
-    let mut parts: Vec<_> = text.split(START).collect();
-    for part in parts.iter_mut().skip(1) {
-        *part = part.trim_start_matches(is_token);
+    let is_other = |letter: char| !(letter.is_ascii_alphanumeric() || "-_.".contains(letter));
+    let mut clean = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once(START) {
+        clean.push_str(before);
+        let (word, later) = after.split_at(after.find(is_other).unwrap_or(after.len()));
+        let mut parts = word.split('.').skip(1);
+        let has_claims = parts.next().is_some_and(|part| part.starts_with(START));
+        if has_claims && parts.next().is_some() {
+            clean.push_str("[token]");
+            rest = later;
+        } else {
+            clean.push_str(START);
+            rest = after;
+        }
     }
-    parts.join("[token]")
+    clean.push_str(rest);
+    clean
 }
 
 impl Token {

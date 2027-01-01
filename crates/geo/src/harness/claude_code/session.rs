@@ -63,7 +63,11 @@ async fn children(folder: &Path) -> io::Result<Children> {
         entries => entries?,
     };
     while let Some(entry) = entries.next_entry().await? {
-        let kind = entry.metadata().await?;
+        let kind = match entry.metadata().await {
+            // Claude Code writes some files under another name first.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            kind => kind?,
+        };
         if kind.is_dir() {
             children.folders.push(entry.path());
         } else if kind.is_file() {

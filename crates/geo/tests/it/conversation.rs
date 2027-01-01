@@ -178,18 +178,22 @@ async fn a_token_never_reaches_core() {
     let agent = Agent {
         world: &world,
         acts: vec![
-            write(MAIN, "first\n{\"text\":\"It is eyJ.first-"),
-            Act::UntilHeard("first"),
             write(
                 MAIN,
-                "token, fine\"}\n{\"result\":\"eyJ.gateway_token\\n\"}\n",
+                "publicKeyJwk.kty.eyJ\n{\"text\":\"It is eyJ.eyJ.first-",
             ),
-            write(LARGE, "GEONOSIS=eyJ.first-token\n\0\n"),
+            Act::UntilHeard("publicKeyJwk.kty.eyJ"),
+            write(
+                MAIN,
+                "token, fine\"}\n{\"result\":\"eyJ.eyJ.gateway_token\\n\"}\n",
+            ),
+            write(LARGE, "GEONOSIS=eyJ.eyJ.first-token\n\0\n"),
         ],
     };
     agent.run().await.unwrap();
     let files = files(&world);
-    let main = "first\n{\"text\":\"It is [token], fine\"}\n{\"result\":\"[token]\\n\"}\n";
+    let main =
+        "publicKeyJwk.kty.eyJ\n{\"text\":\"It is [token], fine\"}\n{\"result\":\"[token]\\n\"}\n";
     assert_eq!(files[MAIN], main);
     assert_eq!(files[LARGE], "GEONOSIS=[token]\n\u{FFFD}\n");
 }

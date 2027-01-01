@@ -13,9 +13,8 @@ use api::{
     changes::ChangeDetails,
     checks::FilePath,
     errors::{ErrorBody, ErrorCode},
-    pages::Page,
     runs::{
-        ConversationPart, ConversationPiece, ConversationState, Kept, Run, RunConversation,
+        ConversationPage, ConversationPart, ConversationPiece, Kept, Run, RunConversation,
         RunStatus,
     },
 };
@@ -32,6 +31,7 @@ use server::{
     products::Products,
 };
 use sqlx::{PgPool, types::Uuid};
+use tokio::time::timeout;
 
 use crate::{
     client::{enroll, get, get_as, json_post, send},
@@ -130,13 +130,13 @@ impl Work {
         let mut query = "limit=7".to_owned();
         loop {
             let path = format!("{}?{query}", path_of(run));
-            let (status, page): (_, Page<ConversationPiece>) = get(&self.pool, &path).await;
+            let (status, page): (_, ConversationPage) = get(&self.pool, &path).await;
             assert_eq!(status, StatusCode::OK);
-            pieces.extend(page.items);
-            let Some(next) = page.next else {
+            if page.items.is_empty() {
                 return pieces;
-            };
-            query = format!("limit=7&cursor={next}");
+            }
+            pieces.extend(page.items);
+            query = format!("limit=7&cursor={}", page.next);
         }
     }
 
@@ -153,8 +153,12 @@ impl Work {
         runs.find(|one| one.id == id).unwrap()
     }
 
-    async fn state(&self, run: RunId) -> ConversationState {
-        self.details(run).await.conversation.unwrap().state
+    async fn kept(&self, run: RunId) -> RunConversation {
+        self.details(run).await.conversation.unwrap()
+    }
+
+    async fn is_incomplete(&self, run: RunId) -> bool {
+        matches!(self.kept(run).await, RunConversation::Incomplete { .. })
     }
 
     async fn until_closed(&mut self) {
@@ -167,24 +171,21 @@ impl Work {
 async fn a_person_reads_a_build_while_it_works_and_after_it(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    assert_eq!(work.state(run).await, ConversationState::Missing);
+    assert_eq!(work.kept(run).await, RunConversation::Missing);
     let missing = (StatusCode::NOT_FOUND, ErrorCode::ConversationNotFound);
     assert_eq!(work.unheard(run).await, missing);
 
     let first = text(MAIN, "{\"prompt\":\"Fold \\\"constants\\\"\"}\n");
     let next = work.say(run, 0, slice::from_ref(&first)).await;
     assert_eq!(work.heard(run).await, slice::from_ref(&first));
-    assert_eq!(work.state(run).await, ConversationState::Incomplete);
+    assert!(work.is_incomplete(run).await);
 
     let rest = [text(LARGE, "a\nb"), ConversationPiece::End];
     let bytes = work.say(run, next, &rest).await;
     let [large, end] = rest;
     assert_eq!(work.heard(run).await, [first, large, end]);
     let details = work.details(run).await;
-    let whole = RunConversation {
-        state: ConversationState::Complete,
-        bytes,
-    };
+    let whole = RunConversation::Complete { bytes };
     assert_eq!(details.conversation, Some(whole));
     assert_eq!(bytes, fs::metadata(file_of(run)).unwrap().len());
 
@@ -225,6 +226,56 @@ async fn parts_that_come_twice_or_half_are_kept_once_and_in_order(pool: PgPool) 
         }
     }
     assert_eq!(work.heard(run).await, all, "{steps:?}");
+}
+
+/// An agent can read the token of its run, so it can send parts before `geo` does.
+#[sqlx::test]
+async fn a_part_that_differs_from_what_core_has_is_refused(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let other = [text(MAIN, "x\n")];
+    let end = work.say(run, 0, &other).await;
+    let part = |position, text| ConversationPart {
+        position,
+        pieces: vec![text],
+    };
+    for late in [
+        part(0, text(MAIN, "the prompt\n")),
+        part(1, text(MAIN, "the prompt\n")),
+        part(
+            end,
+            text(MAIN, &"x".repeat(ConversationPiece::MAX_TEXT_BYTES + 1)),
+        ),
+    ] {
+        let (status, error) = work.say_in_vain(run, conversations(), &late).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{}", error.message);
+    }
+    assert_eq!(work.heard(run).await, other);
+}
+
+#[sqlx::test]
+async fn a_run_cannot_keep_core_busy_with_parts(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let core = work.core(run, conversations());
+    let file = fs::File::create(file_of(run)).unwrap();
+    file.lock().unwrap();
+    let part = json!(ConversationPart {
+        position: 0,
+        pieces: vec![text(MAIN, "one\n")],
+    });
+    let ask = || {
+        let request = with_token(json_post("/api/run/conversation", &part));
+        let answer = send::<ErrorBody>(core.clone(), request);
+        timeout(Duration::from_millis(500), answer)
+    };
+    // They go on in core after the caller left.
+    for _ in 0..3 {
+        ask().await.unwrap_err();
+    }
+    let (status, _) = ask().await.unwrap();
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    file.unlock().unwrap();
 }
 
 #[sqlx::test]
@@ -289,7 +340,7 @@ async fn core_takes_no_more_above_a_limit_and_keeps_what_it_has(pool: PgPool) {
         assert_eq!(taken, (StatusCode::OK, Kept { next: position }));
     }
     assert_eq!(work.heard(run).await, one);
-    assert_eq!(work.state(run).await, ConversationState::Incomplete);
+    assert!(work.is_incomplete(run).await);
 }
 
 #[test]
@@ -325,10 +376,7 @@ async fn a_run_that_core_refused_from_the_start_is_incomplete(pool: PgPool) {
         pieces: vec![text(MAIN, "one\n")],
     };
     work.say_in_vain(run, limited(limits), &part).await;
-    let nothing = RunConversation {
-        state: ConversationState::Incomplete,
-        bytes: 0,
-    };
+    let nothing = RunConversation::Incomplete { bytes: 0 };
     assert_eq!(work.details(run).await.conversation, Some(nothing));
 }
 
@@ -345,7 +393,7 @@ async fn what_reached_core_stays_when_the_pod_is_gone_or_late(pool: PgPool) {
     work.run_until(|step| matches!(step, Step::End(..))).await;
     for run in [killed, late] {
         assert_eq!(work.details(run).await.status, RunStatus::Broken);
-        assert_eq!(work.state(run).await, ConversationState::Incomplete);
+        assert!(work.is_incomplete(run).await);
         assert_eq!(work.heard(run).await, said);
         let end = ConversationPart {
             position: 0,
@@ -368,18 +416,16 @@ async fn hidden_checks_stay_hidden_until_the_issue_is_closed(pool: PgPool) {
     let not_yet = (StatusCode::CONFLICT, ErrorCode::NotReady);
     assert_eq!(work.unheard(hidden).await, not_yet);
     let details = work.details(hidden).await;
-    let state = ConversationState::Hidden;
-    assert_eq!(details.conversation, Some(RunConversation { state, bytes }));
+    let kept = RunConversation::Hidden { bytes };
+    assert_eq!(details.conversation, Some(kept));
     assert_eq!(details.agent.unwrap().model, "claude-checker");
     assert_eq!(details.model_answered, None);
 
     work.until_closed().await;
     assert_eq!(work.heard(hidden).await, secret);
     let closed = work.details(hidden).await;
-    assert_eq!(
-        closed.conversation.unwrap().state,
-        ConversationState::Complete
-    );
+    let whole = RunConversation::Complete { bytes };
+    assert_eq!(closed.conversation, Some(whole));
     assert_eq!(closed.agent.unwrap().model, "claude-checker");
     assert_eq!(closed.model_answered.as_deref(), Some("some-model"));
 

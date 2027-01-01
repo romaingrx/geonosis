@@ -13,7 +13,7 @@ use std::{
 
 use api::{
     checks::FilePath,
-    runs::{ConversationPart, ConversationPiece},
+    runs::{ConversationPart, ConversationPiece, RunConversation},
 };
 use thiserror::Error;
 use tokio::{
@@ -34,13 +34,8 @@ const PAUSE: Duration = Duration::from_secs(2);
 /// How long core may keep the result waiting for the rest of a conversation.
 const LAST_PARTS: Duration = Duration::from_mins(1);
 
-const PIECE_BYTES: usize = 64 * 1024;
-
 /// Of the JSON. It stays below what core reads of one request.
 const PART_BYTES: usize = 1024 * 1024;
-
-/// Core keeps no more of a whole run.
-const UNREAD_BYTES: u64 = 200_000_000;
 
 #[derive(Debug, Error)]
 enum Lost {
@@ -194,7 +189,7 @@ async fn read(path: &Path, start: u64, until: Until) -> Result<Option<New>, Lost
     let unread = size
         .checked_sub(start)
         .ok_or_else(|| Lost::Shorter(path.to_owned()))?;
-    if unread > UNREAD_BYTES {
+    if unread > RunConversation::MAX_BYTES {
         return Err(Lost::TooMuch(path.to_owned()));
     }
     file.seek(SeekFrom::Start(start)).await?;
@@ -218,7 +213,9 @@ async fn read(path: &Path, start: u64, until: Until) -> Result<Option<New>, Lost
 fn pieces(text: &str) -> impl Iterator<Item = &str> {
     let mut rest = text;
     iter::from_fn(move || {
-        let longest = rest.split_at(rest.floor_char_boundary(PIECE_BYTES)).0;
+        let longest = rest
+            .split_at(rest.floor_char_boundary(ConversationPiece::MAX_TEXT_BYTES))
+            .0;
         let end = if longest.len() == rest.len() {
             rest.len()
         } else {

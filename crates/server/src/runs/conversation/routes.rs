@@ -1,7 +1,7 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
-    pages::{Page, PageQuery},
-    runs::ConversationPiece,
+    pages::PageQuery,
+    runs::ConversationPage,
 };
 use axum::{Router, extract::State, routing::get};
 use kernel::ids::RunId;
@@ -33,7 +33,7 @@ pub(crate) fn people_routes() -> Router<People> {
     tag = "runs",
     params(("id" = Uuid, Path), PageQuery),
     responses(
-        (status = OK, body = Page<ConversationPiece>),
+        (status = OK, body = ConversationPage),
         (status = NOT_FOUND, body = ErrorBody),
         (status = CONFLICT, body = ErrorBody),
         UsualErrors,
@@ -44,13 +44,13 @@ async fn get_run_conversation(
     Depends(runs): Depends<Runs>,
     Path(id): Path<Uuid>,
     Query(query): Query<PageQuery>,
-) -> Result<Json<Page<ConversationPiece>>, Failure> {
+) -> Result<Json<ConversationPage>, Failure> {
     let slice = Slice::try_from(query)?;
     let run = RunId::from_uuid(id);
     let pieces = runs
         .conversation(run, &people.conversations, &slice)
         .await?;
-    Ok(Json(slice.page(pieces, |placed| placed.next)))
+    Ok(Json(pieces.into()))
 }
 
 impl From<ConversationError> for Failure {

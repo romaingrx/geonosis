@@ -2,12 +2,12 @@
 
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, BufRead as _, BufReader, ErrorKind, Read as _, Seek as _, SeekFrom, Write as _},
+    io::{self, BufRead as _, BufReader, ErrorKind, Read, Seek as _, SeekFrom, Write as _},
     path::{Path, PathBuf},
     process::Command,
 };
 
-use api::runs::ConversationPiece;
+use api::runs::{ConversationPiece, RunConversation};
 use kernel::ids::RunId;
 use thiserror::Error;
 use tokio::task::spawn_blocking;
@@ -35,7 +35,7 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            of_run: 200_000_000,
+            of_run: RunConversation::MAX_BYTES,
             free_disk: 10_000_000_000,
         }
     }
@@ -45,6 +45,10 @@ impl Default for Limits {
 pub(crate) enum AppendError {
     #[error("this part starts at {position}, but core has only {size} bytes")]
     Gap { position: u64, size: u64 },
+    #[error("this part does not continue what core has at {0}")]
+    Other(u64),
+    #[error("a text has at most {} bytes", ConversationPiece::MAX_TEXT_BYTES)]
+    LongText,
     #[error("core keeps at most {0} bytes of the conversation of a run")]
     LongRun(u64),
     #[error("only {free} bytes of the disk are free, and core leaves {limit}")]
@@ -63,10 +67,10 @@ pub(crate) enum ReadError {
     Failed(#[from] io::Error),
 }
 
-/// A piece, and where the next one starts.
+/// Some pieces, and where the next one starts.
 #[derive(Debug)]
-pub(crate) struct Placed {
-    pub(crate) piece: ConversationPiece,
+pub(crate) struct Pieces {
+    pub(crate) items: Vec<ConversationPiece>,
     pub(crate) next: u64,
 }
 
@@ -99,6 +103,11 @@ impl Conversations {
         let (path, folder, limits) = (self.path(run), self.folder.clone(), self.limits);
         let mut lines = Vec::new();
         for piece in pieces {
+            if let ConversationPiece::Text { text, .. } = piece
+                && text.len() > ConversationPiece::MAX_TEXT_BYTES
+            {
+                return Err(AppendError::LongText);
+            }
             serde_json::to_writer(&mut lines, piece).map_err(io::Error::from)?;
             lines.push(b'\n');
         }
@@ -106,13 +115,9 @@ impl Conversations {
         spawn_blocking(append).await.map_err(io::Error::from)?
     }
 
-    pub(crate) async fn read(
-        &self,
-        run: RunId,
-        slice: &Slice<u64>,
-    ) -> Result<Vec<Placed>, ReadError> {
+    pub(crate) async fn read(&self, run: RunId, slice: &Slice<u64>) -> Result<Pieces, ReadError> {
         let path = self.path(run);
-        let (start, count) = (slice.after.unwrap_or_default(), slice.rows());
+        let (start, count) = (slice.after.unwrap_or_default(), slice.limit());
         let read = move || read(&path, start, count);
         spawn_blocking(read).await.map_err(io::Error::from)?
     }
@@ -136,16 +141,27 @@ fn append(
     folder: &Path,
 ) -> Result<u64, AppendError> {
     // Also when core then refuses the part, so that the run does not look as if it said nothing.
-    let mut file = OpenOptions::new().create(true).append(true).open(path)?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(path)?;
     // An earlier request with the same part can still be writing.
     file.lock()?;
     let size = file.metadata()?.len();
-    let known = size
-        .checked_sub(position)
-        .ok_or(AppendError::Gap { position, size })?;
-    let known = usize::try_from(known).unwrap_or(usize::MAX);
-    let end = position.saturating_add(lines.len().try_into().map_err(io::Error::other)?);
-    let Some(missing @ [_, ..]) = lines.get(known..) else {
+    if position > size {
+        return Err(AppendError::Gap { position, size });
+    }
+    // The agent can send parts too, because it can read the token of its run.
+    let mut has = Vec::new();
+    let is_line = starts_line(&mut file, position)?;
+    let most = lines.len().try_into().map_err(io::Error::other)?;
+    Read::by_ref(&mut file).take(most).read_to_end(&mut has)?;
+    if !is_line || !lines.starts_with(&has) {
+        return Err(AppendError::Other(position));
+    }
+    let end = position.saturating_add(most);
+    let Some(missing @ [_, ..]) = lines.get(has.len()..) else {
         return Ok(end);
     };
     if end > limits.of_run {
@@ -180,21 +196,27 @@ fn open(path: &Path) -> io::Result<Option<File>> {
     }
 }
 
+/// Whether a line starts at `position`. The file then reads on from there.
+fn starts_line(file: &mut File, position: u64) -> io::Result<bool> {
+    let Some(before) = position.checked_sub(1) else {
+        file.rewind()?;
+        return Ok(true);
+    };
+    file.seek(SeekFrom::Start(before))?;
+    let mut end = Vec::new();
+    file.take(1).read_to_end(&mut end)?;
+    Ok(end == b"\n")
+}
+
 /// A last line without its end is still being written, or core stopped in the middle of it.
-fn read(path: &Path, start: u64, count: i64) -> Result<Vec<Placed>, ReadError> {
+fn read(path: &Path, start: u64, count: u16) -> Result<Pieces, ReadError> {
     let mut file = open(path)?.ok_or(ReadError::Missing)?;
-    if let Some(before) = start.checked_sub(1) {
-        file.seek(SeekFrom::Start(before))?;
-        let mut end = [0];
-        match file.read_exact(&mut end) {
-            Ok(()) if end == *b"\n" => {}
-            Err(error) if error.kind() != ErrorKind::UnexpectedEof => return Err(error.into()),
-            Ok(()) | Err(_) => return Err(ReadError::Cursor),
-        }
+    if !starts_line(&mut file, start)? {
+        return Err(ReadError::Cursor);
     }
     let mut file = BufReader::new(file);
     let mut next = start;
-    let mut pieces = Vec::new();
+    let mut items = Vec::new();
     for _ in 0..count {
         let mut line = Vec::new();
         let bytes = file.read_until(b'\n', &mut line)?;
@@ -202,10 +224,9 @@ fn read(path: &Path, start: u64, count: i64) -> Result<Vec<Placed>, ReadError> {
             break;
         }
         next = next.saturating_add(bytes.try_into().map_err(io::Error::other)?);
-        let piece = serde_json::from_slice(&line).map_err(io::Error::from)?;
-        pieces.push(Placed { piece, next });
+        items.push(serde_json::from_slice(&line).map_err(io::Error::from)?);
     }
-    Ok(pieces)
+    Ok(Pieces { items, next })
 }
 
 fn extent(path: &Path) -> io::Result<Option<Extent>> {

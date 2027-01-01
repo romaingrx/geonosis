@@ -75,6 +75,11 @@ export const zConversationPiece = z.union([
     })
 ]);
 
+export const zConversationPage = z.object({
+    items: z.array(zConversationPiece),
+    next: z.string()
+});
+
 /**
  * What `geo` sends while an agent works. Sending it again changes nothing.
  */
@@ -82,13 +87,6 @@ export const zConversationPart = z.object({
     pieces: z.array(zConversationPiece),
     position: z.int()
 });
-
-export const zConversationState = z.enum([
-    'complete',
-    'incomplete',
-    'hidden',
-    'missing'
-]);
 
 /**
  * A criterion or a promise, in the words that it has now.
@@ -305,14 +303,6 @@ export const zOutcome = z.enum([
     'stopped'
 ]);
 
-/**
- * One part of a list.
- */
-export const zPageConversationPiece = z.object({
-    items: z.array(zConversationPiece),
-    next: z.string().nullable()
-});
-
 export const zPlace = z.union([
     z.object({
         kind: z.enum(['pod'])
@@ -488,10 +478,23 @@ export const zAgent = z.object({
 /**
  * What core kept of the conversation of an agent.
  */
-export const zRunConversation = z.object({
-    bytes: z.int(),
-    state: zConversationState
-});
+export const zRunConversation = z.union([
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['complete'])
+    }),
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['incomplete'])
+    }),
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['hidden'])
+    }),
+    z.object({
+        state: z.enum(['missing'])
+    })
+]);
 
 export const zRunIssue = z.object({
     attempt: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -961,4 +964,4 @@ export const zGetRunConversationQuery = z.object({
     limit: z.int().gte(1).lte(100).optional()
 });
 
-export const zGetRunConversationResponse = zPageConversationPiece;
+export const zGetRunConversationResponse = zConversationPage;

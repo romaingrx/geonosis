@@ -160,6 +160,14 @@ export type CheckResult = {
  */
 export type CommitHash = string;
 
+export type ConversationPage = {
+    items: Array<ConversationPiece>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
+};
+
 /**
  * What `geo` sends while an agent works. Sending it again changes nothing.
  */
@@ -185,15 +193,6 @@ export type ConversationPiece = {
 } | {
     kind: 'end';
 };
-
-export const ConversationState = {
-    COMPLETE: 'complete',
-    INCOMPLETE: 'incomplete',
-    HIDDEN: 'hidden',
-    MISSING: 'missing'
-} as const;
-
-export type ConversationState = typeof ConversationState[keyof typeof ConversationState];
 
 /**
  * A criterion or a promise, in the words that it has now.
@@ -720,17 +719,6 @@ export type Outcome = typeof Outcome[keyof typeof Outcome];
 /**
  * One part of a list.
  */
-export type PageConversationPiece = {
-    items: Array<ConversationPiece>;
-    /**
-     * The cursor of the next page. The last page has none.
-     */
-    next: string | null;
-};
-
-/**
- * One part of a list.
- */
 export type PageIssue = {
     items: Array<Issue>;
     /**
@@ -860,7 +848,15 @@ export type Run = {
  */
 export type RunConversation = {
     bytes: number;
-    state: ConversationState;
+    state: 'complete';
+} | {
+    bytes: number;
+    state: 'incomplete';
+} | {
+    bytes: number;
+    state: 'hidden';
+} | {
+    state: 'missing';
 };
 
 export type RunIssue = {
@@ -1498,7 +1494,7 @@ export type GetRunConversationErrors = {
 export type GetRunConversationError = GetRunConversationErrors[keyof GetRunConversationErrors];
 
 export type GetRunConversationResponses = {
-    200: PageConversationPiece;
+    200: ConversationPage;
 };
 
 export type GetRunConversationResponse = GetRunConversationResponses[keyof GetRunConversationResponses];

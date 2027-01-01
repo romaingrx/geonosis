@@ -1024,7 +1024,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_ConversationPiece"
+                  "$ref": "#/components/schemas/ConversationPage"
                 }
               }
             }
@@ -1506,6 +1506,26 @@
         "description": "The full hash of a git commit.",
         "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
       },
+      "ConversationPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationPiece"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
+          }
+        },
+        "additionalProperties": false
+      },
       "ConversationPart": {
         "type": "object",
         "description": "What `geo` sends while an agent works. Sending it again changes nothing.",
@@ -1571,15 +1591,6 @@
           }
         ],
         "description": "The texts of a file, one after the other, are that file as the harness wrote it, except that\n`[token]` stands for each token of the run, and U+FFFD for what is no text."
-      },
-      "ConversationState": {
-        "type": "string",
-        "enum": [
-          "complete",
-          "incomplete",
-          "hidden",
-          "missing"
-        ]
       },
       "Cover": {
         "type": "object",
@@ -3127,30 +3138,6 @@
           "stopped"
         ]
       },
-      "Page_ConversationPiece": {
-        "type": "object",
-        "description": "One part of a list.",
-        "required": [
-          "items",
-          "next"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ConversationPiece"
-            }
-          },
-          "next": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The cursor of the next page. The last page has none."
-          }
-        },
-        "additionalProperties": false
-      },
       "Page_Issue": {
         "type": "object",
         "description": "One part of a list.",
@@ -3484,23 +3471,86 @@
         "additionalProperties": false
       },
       "RunConversation": {
-        "type": "object",
-        "description": "What core kept of the conversation of an agent.",
-        "required": [
-          "state",
-          "bytes"
-        ],
-        "properties": {
-          "bytes": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "complete"
+                ]
+              }
+            }
           },
-          "state": {
-            "$ref": "#/components/schemas/ConversationState"
+          {
+            "type": "object",
+            "description": "The agent is still at work, or the end did not reach core.",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "incomplete"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Until the issue is closed, because it could tell something about the hidden checks.",
+            "required": [
+              "bytes",
+              "state"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "hidden"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Core has nothing of it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "missing"
+                ]
+              }
+            }
           }
-        },
-        "additionalProperties": false
+        ],
+        "description": "What core kept of the conversation of an agent."
       },
       "RunIssue": {
         "type": "object",

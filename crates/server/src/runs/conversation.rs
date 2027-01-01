@@ -2,14 +2,14 @@
 
 mod routes;
 
-use api::runs::{ConversationPiece, ConversationState, RunConversation};
+use api::runs::{ConversationPage, RunConversation};
 use kernel::{authorization::Denied, ids::RunId};
 use thiserror::Error;
 
 pub(crate) use self::routes::{PeopleContract, people_routes};
 use super::{Runs, store};
 use crate::{
-    conversations::{self, Conversations, Extent, Placed},
+    conversations::{self, Conversations, Extent, Pieces},
     issues,
     pages::Slice,
 };
@@ -34,7 +34,7 @@ impl Runs {
         run: RunId,
         conversations: &Conversations,
         slice: &Slice<u64>,
-    ) -> Result<Vec<Placed>, ConversationError> {
+    ) -> Result<Pieces, ConversationError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
         let found = store::find(&mut *db, run).await?;
@@ -49,21 +49,24 @@ impl Runs {
 }
 
 /// What a person sees of it next to the run.
-pub(super) fn summary(extent: Option<Extent>, is_shown: bool) -> RunConversation {
-    let state = match extent {
-        None => ConversationState::Missing,
-        Some(_) if !is_shown => ConversationState::Hidden,
-        Some(extent) if extent.is_complete => ConversationState::Complete,
-        Some(_) => ConversationState::Incomplete,
+pub(super) const fn summary(extent: Option<Extent>, is_shown: bool) -> RunConversation {
+    let Some(Extent { bytes, is_complete }) = extent else {
+        return RunConversation::Missing;
     };
-    RunConversation {
-        state,
-        bytes: extent.map_or(0, |extent| extent.bytes),
+    if !is_shown {
+        RunConversation::Hidden { bytes }
+    } else if is_complete {
+        RunConversation::Complete { bytes }
+    } else {
+        RunConversation::Incomplete { bytes }
     }
 }
 
-impl From<Placed> for ConversationPiece {
-    fn from(placed: Placed) -> Self {
-        placed.piece
+impl From<Pieces> for ConversationPage {
+    fn from(pieces: Pieces) -> Self {
+        Self {
+            items: pieces.items,
+            next: pieces.next.to_string(),
+        }
     }
 }
