@@ -12,6 +12,7 @@ import {
 import { useMountEffect } from "../../hooks/use-mount-effect";
 import { useTheme } from "../theme";
 import { fileDiff } from "./file-diff";
+import { FileHeader } from "./file-header";
 import { DIFF_STYLE, DIFF_THEME } from "./theme";
 import type { DiffFile, DiffLayout } from "./types";
 
@@ -23,8 +24,8 @@ interface DiffViewProps {
 	ref: Ref<DiffViewHandle>;
 	files: ReadonlyArray<DiffFile>;
 	layout: DiffLayout;
-	/** What to say in the header of a file without a patch. */
-	renderMissing: (file: DiffFile) => ReactNode;
+	/** Leads to the same change elsewhere. */
+	source: ReactNode;
 	/** Called with the path of the file at the top. */
 	onScrolled: (path: string) => void;
 }
@@ -39,7 +40,7 @@ export function DiffView({
 	ref,
 	files,
 	layout,
-	renderMissing,
+	source,
 	onScrolled,
 }: DiffViewProps) {
 	const { resolvedTheme } = useTheme();
@@ -73,9 +74,9 @@ export function DiffView({
 			items={items}
 			style={DIFF_STYLE}
 			className="h-full overflow-auto"
-			renderHeaderMetadata={({ id }) => {
+			renderCustomHeader={({ id }) => {
 				const file = files.find(({ path }) => path === id);
-				return file?.patch === null ? renderMissing(file) : null;
+				return file ? <FileHeader file={file} source={source} /> : null;
 			}}
 			onScroll={(top, viewer) => {
 				const first = files.findLast(({ path }) => {

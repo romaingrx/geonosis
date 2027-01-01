@@ -1,32 +1,31 @@
 import type { Client } from "@geonosis/api/client";
-import type { Decision } from "@geonosis/logic/issues";
+import {
+	answererName,
+	type Decision,
+	issueChangeQueryOptions,
+} from "@geonosis/logic/issues";
 import { Button } from "@geonosis/ui/button";
 import { Text } from "@geonosis/ui/components/text";
 import { Popover, PopoverContent, PopoverTrigger } from "@geonosis/ui/popover";
 import { Trans } from "@lingui/react/macro";
-import { AnswerForm } from "../issues/change/answer-form";
-import { answererName } from "../issues/change/answerer-name";
-import { useDrafts } from "../issues/change/drafts";
-import { useOptionLabel } from "../issues/change/use-option-label";
+import { useQuery } from "@tanstack/react-query";
+import { AnswerForm } from "../answers/answer-form";
+import { useDrafts } from "../answers/drafts";
+import { useOptionLabel } from "../answers/use-option-label";
 
 interface MergeAnswerProps {
 	client: Client;
 	issue: number;
-	decisions: ReadonlyArray<Decision>;
 	/** The question that names the code on this page. */
 	shown: Decision["id"];
 }
 
 /** Lets a person answer where they read the code, or says what was answered. */
-export function MergeAnswer({
-	client,
-	issue,
-	decisions,
-	shown,
-}: MergeAnswerProps) {
+export function MergeAnswer({ client, issue, shown }: MergeAnswerProps) {
+	const { data } = useQuery(issueChangeQueryOptions(client, issue));
 	const { draftOf, keep, drop } = useDrafts(issue);
 	const optionLabel = useOptionLabel();
-	const decision = decisions.find(({ id }) => id === shown);
+	const decision = data?.decisions.find(({ id }) => id === shown);
 	if (decision === undefined) return null;
 	if (decision.state.kind === "answered") {
 		const { by, option } = decision.state.answer;

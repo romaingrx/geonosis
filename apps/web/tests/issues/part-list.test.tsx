@@ -11,8 +11,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setupApp } from "../app";
-import { NO_CHANGE } from "../issues/no-change";
 import { AT, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
+import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
 
@@ -22,7 +22,7 @@ const show = (...decisions: Decision[]) =>
 const links = () => screen.queryAllByRole("link", { name: /ada\// });
 const addresses = () => links().map((link) => link.getAttribute("href"));
 const codeOf = ({ id }: Decision, number: number) =>
-	`/issues/7/changes/${id}?part=${number}`;
+	`/issues/7/code/${id}?part=${number}`;
 
 async function openQuestion(decision: Decision) {
 	show(decision);

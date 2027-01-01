@@ -68,18 +68,7 @@ export const catalog = defineCommands({
 		commands: {
 			back: {
 				keys: ["Escape"],
-				label: msg`Back to the list`,
-				group: COMMAND_GROUPS.Navigation,
-				hideFrom: ["palette"],
-			},
-		},
-	},
-	issueCode: {
-		extends: "global",
-		commands: {
-			backToIssue: {
-				keys: ["Escape"],
-				label: msg`Back to the issue`,
+				label: msg`Go back`,
 				group: COMMAND_GROUPS.Navigation,
 				hideFrom: ["palette"],
 			},

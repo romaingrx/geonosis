@@ -1,8 +1,13 @@
-import type { Decision, PartDifference } from "@geonosis/logic/issues";
+import {
+	codeOf,
+	type Decision,
+	isSameCode,
+	openMerge,
+	type PartDifference,
+} from "@geonosis/logic/issues";
 import { Alert, AlertDescription, AlertTitle } from "@geonosis/ui/alert";
 import { Trans } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
-import { codeOf } from "../issues/change/code-of";
 
 interface NewerCodeProps {
 	decisions: ReadonlyArray<Decision>;
@@ -16,12 +21,9 @@ interface NewerCodeProps {
 export function NewerCode({ decisions, shown, code }: NewerCodeProps) {
 	const question = decisions.find(({ id }) => id === shown);
 	if (question?.state.kind === "open") return null;
-	const waiting = decisions.find(
-		({ subject, state }) => subject.kind === "merge" && state.kind === "open",
-	);
+	const waiting = openMerge(decisions);
 	const isNewer =
-		waiting !== undefined &&
-		commitsOf(codeOf(waiting.subject)) !== commitsOf(code);
+		waiting !== undefined && !isSameCode(codeOf(waiting.subject), code);
 	if (question !== undefined && !isNewer) return null;
 	return (
 		<Alert size="compact" className="rounded-none border-x-0 border-t-0">
@@ -35,7 +37,7 @@ export function NewerCode({ decisions, shown, code }: NewerCodeProps) {
 			{waiting === undefined ? null : (
 				<AlertDescription>
 					<Link
-						from="/issues/$number/changes/$decision"
+						from="/issues/$number/code/$decision"
 						params={{ decision: waiting.id }}
 						className="underline"
 					>
@@ -46,6 +48,3 @@ export function NewerCode({ decisions, shown, code }: NewerCodeProps) {
 		</Alert>
 	);
 }
-
-const commitsOf = (code: ReadonlyArray<PartDifference>) =>
-	code.map(({ repo, base, head }) => `${repo} ${base} ${head}`).join("\n");

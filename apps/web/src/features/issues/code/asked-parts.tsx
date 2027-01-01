@@ -1,7 +1,10 @@
 import type { Client } from "@geonosis/api/client";
-import { type Decision, issueCodeQueryOptions } from "@geonosis/logic/issues";
+import {
+	codeOf,
+	type Decision,
+	issueCodeQueryOptions,
+} from "@geonosis/logic/issues";
 import { useQuery } from "@tanstack/react-query";
-import { codeOf } from "./code-of";
 import { PartList } from "./part-list";
 
 interface AskedPartsProps {

@@ -39,13 +39,14 @@ const FILES: ReadonlyArray<DiffFile> = [
 	},
 ];
 
-const show = (layout: DiffLayout = "unified", files = FILES) =>
+const show = (layout: DiffLayout = "unified", files = FILES, isWhole = true) =>
 	render(
 		<ThemeProvider>
 			<DiffBrowser
 				files={files}
 				layout={layout}
-				renderMissing={({ path }) => `Nothing to show for ${path}`}
+				isWhole={isWhole}
+				source={<a href="https://example.com">All of it</a>}
 			>
 				The parts
 			</DiffBrowser>
@@ -57,6 +58,9 @@ const drawn = (container: HTMLElement) =>
 	[...container.querySelectorAll("*")].flatMap(({ shadowRoot }) =>
 		shadowRoot === null ? [] : [shadowRoot],
 	);
+/** The line over each file, which is ours. */
+const headersOf = (container: HTMLElement) =>
+	drawn(container).map(({ host }) => host.textContent);
 const layoutsOf = (container: HTMLElement) =>
 	drawn(container).flatMap((root) =>
 		[...root.querySelectorAll<HTMLElement>("[data-diff-type]")].map(
@@ -82,19 +86,35 @@ describe("DiffBrowser", () => {
 
 	it("draws the lines, and says what has none", async () => {
 		const { container } = show();
-		await screen.findByText("Nothing to show for logo.png");
-		const text = drawn(container).map((root) => root.textContent);
-		expect(text[0]).toContain("const day = 2;");
-		expect(text[1]).toContain("<odd> name.ts");
-		expect(text[1]).toContain("old.ts");
-		expect(screen.queryByText(/for src/)).not.toBeInTheDocument();
+		await screen.findByText(/^No lines to show/);
+		expect(drawn(container)[0]?.textContent).toContain("const day = 2;");
+		expect(headersOf(container)).toEqual([
+			"src/date.ts+1−1",
+			"src/<odd> name.tswas src/old.ts+1",
+			"logo.pngNo lines to show All of it",
+		]);
+	});
+
+	it("says that a file or a change is too large", async () => {
+		const { container } = show(
+			"unified",
+			[{ ...TEXT, added: 9000, patch: null }],
+			false,
+		);
+		await screen.findByText(/^Too large to show/);
+		expect(headersOf(container)).toEqual([
+			"src/date.tsToo large to show All of it+9,000−1",
+		]);
+		expect(screen.getByRole("status")).toHaveTextContent(
+			"Some files are missing. All of it",
+		);
 	});
 
 	it("goes to the file that a person opens", async () => {
 		const scrollTo = vi.fn();
 		Element.prototype.scrollTo = scrollTo;
 		show();
-		await screen.findByText("Nothing to show for logo.png");
+		await screen.findByText(/^No lines to show/);
 		const button = screen.getByRole("button", { name: /^logo\.png/ });
 		await userEvent.click(button);
 		expect(button).toHaveAttribute("aria-current", "true");
@@ -129,11 +149,11 @@ describe("DiffBrowser", () => {
 			{ ...TEXT, path: "a/e.ts" },
 		]);
 		await waitFor(() => expect(drawn(container)).toHaveLength(3));
-		expect(
-			drawn(container).map(
-				(root) => /a\/[\w/]+\.ts/.exec(root.textContent)?.[0],
-			),
-		).toEqual(["a/b.ts", "a/e.ts", "a/c/d.ts"]);
+		expect(headersOf(container)).toEqual([
+			"a/b.ts+1−1",
+			"a/e.ts+1−1",
+			"a/c/d.ts+1−1",
+		]);
 		expect(
 			screen.getAllByRole("button").map((button) => button.textContent),
 		).toEqual(["b.ts+1−1", "e.ts+1−1", "d.ts+1−1"]);

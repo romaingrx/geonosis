@@ -1,12 +1,13 @@
 import { t } from "@lingui/core/macro";
-import { FileIcon } from "../../icons";
+import { rowClass } from "../../lib/row";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
+import { FileName } from "./file-name";
 import type { Folder } from "./folders";
 import { LineCounts } from "./line-counts";
 import { visible } from "./visible";
 
-interface FileListProps {
+export interface FileListProps {
 	folders: ReadonlyArray<Folder>;
 	/** The path of the file in view. */
 	current: string | undefined;
@@ -35,23 +36,13 @@ export function FileList({ folders, current, onOpen }: FileListProps) {
 									type="button"
 									aria-current={file.path === current ? "true" : undefined}
 									onClick={() => onOpen(file.path)}
-									className={cn(
-										textVariants(),
-										"flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-accent pointer-coarse:min-h-11",
-									)}
+									className={rowClass}
 								>
-									<FileIcon
-										aria-hidden
-										className="size-4 shrink-0 text-icon-muted"
+									<FileName
+										name={name}
+										change={file.change}
+										className="flex-1 wrap-anywhere"
 									/>
-									<span
-										className={cn(
-											"min-w-0 flex-1 wrap-anywhere",
-											file.change.kind === "removed" && "line-through",
-										)}
-									>
-										{visible(name)}
-									</span>
 									<LineCounts files={[file]} />
 								</button>
 							</li>

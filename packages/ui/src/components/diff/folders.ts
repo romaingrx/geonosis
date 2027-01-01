@@ -19,3 +19,9 @@ export function foldersOf(
 	}
 	return [...folders].map(([path, inside]) => ({ path, files: inside }));
 }
+
+/** All files, in the order in which the folders show them. */
+export const filesIn = (
+	folders: ReadonlyArray<Folder>,
+): ReadonlyArray<DiffFile> =>
+	folders.flatMap((folder) => folder.files.map(({ file }) => file));

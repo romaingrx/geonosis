@@ -2,13 +2,13 @@ import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
-import { AnswerForm } from "./answer-form";
-import { AskedParts } from "./asked-parts";
+import { AnswerForm } from "../answers/answer-form";
+import { useDrafts } from "../answers/drafts";
+import { UnsentDrafts } from "../answers/unsent-drafts";
+import { AskedParts } from "../code/asked-parts";
 import { AskedRun } from "./asked-run";
-import { useDrafts } from "./drafts";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
-import { UnsentDrafts } from "./unsent-drafts";
 import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {

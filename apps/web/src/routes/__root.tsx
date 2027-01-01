@@ -4,7 +4,7 @@ import { catalog } from "../commands/catalog";
 import { DestinationCommands } from "../commands/destination-commands";
 import { ListHighlights } from "../commands/list-highlights";
 import { NotFound } from "../components/not-found";
-import { DraftsProvider } from "../features/issues/change/drafts";
+import { useDraftsGuard } from "../features/issues/answers/drafts";
 import { AppFrame } from "../frame/app-frame";
 import type { RouterContext } from "../router-context";
 
@@ -15,15 +15,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function Root() {
+	useDraftsGuard();
 	return (
 		<AppCommands globalScope={catalog.global}>
 			<DestinationCommands />
 			<ListHighlights>
-				<DraftsProvider>
-					<AppFrame>
-						<Outlet />
-					</AppFrame>
-				</DraftsProvider>
+				<AppFrame>
+					<Outlet />
+				</AppFrame>
 			</ListHighlights>
 		</AppCommands>
 	);

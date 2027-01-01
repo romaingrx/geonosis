@@ -1,9 +1,9 @@
+import { codeOf } from "@geonosis/logic/issues";
 import { ActivityNote } from "@geonosis/ui/components/activity";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { codeOf } from "../../change/code-of";
-import { PartList } from "../../change/part-list";
-import { useOptionLabel } from "../../change/use-option-label";
+import { useOptionLabel } from "../../answers/use-option-label";
+import { PartList } from "../../code/part-list";
 import { useReasonText } from "../../use-reason-text";
 import { APPROVALS } from "../labels";
 import { AuthorBullet } from "./author-bullet";

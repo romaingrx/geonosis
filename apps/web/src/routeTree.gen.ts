@@ -18,7 +18,7 @@ import { Route as IssuesIndexRouteImport } from './routes/issues.index'
 import { Route as IssuesNumberRouteImport } from './routes/issues.$number'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsPreferencesRouteImport } from './routes/settings/preferences'
-import { Route as IssuesNumberChangesDecisionRouteImport } from './routes/issues.$number_.changes.$decision'
+import { Route as IssuesNumberCodeDecisionRouteImport } from './routes/issues.$number_.code.$decision'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -65,10 +65,10 @@ const SettingsPreferencesRoute = SettingsPreferencesRouteImport.update({
   path: '/settings/preferences',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IssuesNumberChangesDecisionRoute =
-  IssuesNumberChangesDecisionRouteImport.update({
-    id: '/issues/$number_/changes/$decision',
-    path: '/issues/$number/changes/$decision',
+const IssuesNumberCodeDecisionRoute =
+  IssuesNumberCodeDecisionRouteImport.update({
+    id: '/issues/$number_/code/$decision',
+    path: '/issues/$number/code/$decision',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -82,7 +82,7 @@ export interface FileRoutesByFullPath {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
-  '/issues/$number/changes/$decision': typeof IssuesNumberChangesDecisionRoute
+  '/issues/$number/code/$decision': typeof IssuesNumberCodeDecisionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,7 +94,7 @@ export interface FileRoutesByTo {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/issues': typeof IssuesIndexRoute
   '/settings': typeof SettingsIndexRoute
-  '/issues/$number/changes/$decision': typeof IssuesNumberChangesDecisionRoute
+  '/issues/$number/code/$decision': typeof IssuesNumberCodeDecisionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,7 +107,7 @@ export interface FileRoutesById {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
-  '/issues/$number_/changes/$decision': typeof IssuesNumberChangesDecisionRoute
+  '/issues/$number_/code/$decision': typeof IssuesNumberCodeDecisionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,7 +121,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues/'
     | '/settings/'
-    | '/issues/$number/changes/$decision'
+    | '/issues/$number/code/$decision'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,7 +133,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues'
     | '/settings'
-    | '/issues/$number/changes/$decision'
+    | '/issues/$number/code/$decision'
   id:
     | '__root__'
     | '/'
@@ -145,7 +145,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues/'
     | '/settings/'
-    | '/issues/$number_/changes/$decision'
+    | '/issues/$number_/code/$decision'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,7 +158,7 @@ export interface RootRouteChildren {
   SettingsPreferencesRoute: typeof SettingsPreferencesRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
-  IssuesNumberChangesDecisionRoute: typeof IssuesNumberChangesDecisionRoute
+  IssuesNumberCodeDecisionRoute: typeof IssuesNumberCodeDecisionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -226,11 +226,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsPreferencesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/issues/$number_/changes/$decision': {
-      id: '/issues/$number_/changes/$decision'
-      path: '/issues/$number/changes/$decision'
-      fullPath: '/issues/$number/changes/$decision'
-      preLoaderRoute: typeof IssuesNumberChangesDecisionRouteImport
+    '/issues/$number_/code/$decision': {
+      id: '/issues/$number_/code/$decision'
+      path: '/issues/$number/code/$decision'
+      fullPath: '/issues/$number/code/$decision'
+      preLoaderRoute: typeof IssuesNumberCodeDecisionRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -246,7 +246,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsPreferencesRoute: SettingsPreferencesRoute,
   IssuesIndexRoute: IssuesIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
-  IssuesNumberChangesDecisionRoute: IssuesNumberChangesDecisionRoute,
+  IssuesNumberCodeDecisionRoute: IssuesNumberCodeDecisionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

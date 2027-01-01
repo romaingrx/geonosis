@@ -18,8 +18,8 @@ export function fileDiff({ path, change, patch }: DiffFile): FileDiffMetadata {
 	if (parsed === undefined) throw new Error("This patch has no file.");
 	return {
 		...parsed,
-		name: visible(path),
-		prevName: change.kind === "renamed" ? visible(change.from) : undefined,
+		// The library reads the language from it.
+		name: path,
 		type: typeOf(change.kind, patch),
 	};
 }

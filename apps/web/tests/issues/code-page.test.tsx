@@ -20,9 +20,9 @@ import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
-import { NO_CHANGE } from "../issues/no-change";
 import { reloadStore } from "../reload-store";
 import { A, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
+import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
 
@@ -33,7 +33,7 @@ const PARTS = [
 	part(DOCS, [file("readme.md", 4)]),
 ];
 
-const pageOf = ({ id }: Decision) => `/issues/7/changes/${id}`;
+const pageOf = ({ id }: Decision) => `/issues/7/code/${id}`;
 const show = (...decisions: Decision[]) =>
 	server.use(handleGetIssueChange({ body: { ...NO_CHANGE, decisions } }));
 const give = (...parts: PartCode[]) =>
@@ -163,7 +163,7 @@ describe("the page with the code of a merge", () => {
 	});
 
 	it("says that a wrong address has no page", async () => {
-		openApp("/issues/7/changes/nonsense");
+		openApp("/issues/7/code/nonsense");
 		expect(
 			await screen.findByRole("heading", { name: "Page not found" }),
 		).toBeVisible();
