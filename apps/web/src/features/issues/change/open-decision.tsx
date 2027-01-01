@@ -5,6 +5,7 @@ import {
 } from "@geonosis/ui/collapsible";
 import { CollapsibleChevron } from "@geonosis/ui/components/collapsible-chevron";
 import { Heading } from "@geonosis/ui/components/heading";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusDot } from "@geonosis/ui/components/status";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
@@ -44,7 +45,7 @@ export function OpenDecision({
 						!isOpen && textVariants({ size: "inherit", weight: "normal" }),
 					)}
 				>
-					{question}
+					<InlineMarkdown source={question} />
 				</span>{" "}
 				<span
 					className={cn(

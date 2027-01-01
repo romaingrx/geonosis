@@ -1,7 +1,7 @@
 import type { FailedChecks } from "@geonosis/logic/issues";
+import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
-import { ProseValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 
 interface FailedCheckProps {
@@ -27,7 +27,7 @@ export function FailedCheck({ found: { names, summary } }: FailedCheckProps) {
 					))}
 				</ul>
 			)}
-			{summary === null ? null : <ProseValue text={summary} />}
+			{summary === null ? null : <MarkdownView source={summary} />}
 		</div>
 	);
 }

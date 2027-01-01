@@ -1,24 +1,21 @@
 import type { Goal } from "@geonosis/logic/goals";
+import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Text } from "@geonosis/ui/components/text";
-import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { ProseValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../components/fact-list";
-
-const PROSE = textVariants({ leading: "prose" });
 
 export function GoalWords({ text }: Pick<Goal, "text">) {
 	const { t } = useLingui();
 	const criteria = t`Criteria of the goal`;
 	return (
 		<div className="flex flex-col gap-6">
-			<ProseValue text={text.why} className={PROSE} />
+			<MarkdownView source={text.why} />
 			{text.interface === "" ? (
 				<Section title={t`Interface`} empty />
 			) : (
 				<Section title={t`Interface`} size="group">
-					<ProseValue text={text.interface} className={PROSE} />
+					<MarkdownView source={text.interface} />
 				</Section>
 			)}
 			<Section title={criteria} size="group">
@@ -31,9 +28,9 @@ export function GoalWords({ text }: Pick<Goal, "text">) {
 									{index + 1}
 								</Text>
 							}
-							detail={check}
+							detail={<InlineMarkdown source={check} />}
 						>
-							{criterion}
+							<InlineMarkdown source={criterion} />
 						</FactRow>
 					))}
 				</FactList>

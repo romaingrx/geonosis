@@ -1,4 +1,5 @@
 import { ActivityNote } from "@geonosis/ui/components/activity";
+import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useReasonText } from "../../use-reason-text";
 import { APPROVALS } from "../labels";
@@ -15,6 +16,7 @@ export function AnsweredLine({
 	const reasonText = useReasonText();
 	const { topic } = change;
 	const option = <strong>{change.option}</strong>;
+	const question = <InlineMarkdown source={change.question} />;
 	const label = APPROVALS[topic];
 	const approval = label === null ? null : i18n._(label);
 	return (
@@ -24,7 +26,7 @@ export function AnsweredLine({
 			header={
 				approval === null ? (
 					<Trans>
-						{author} answered {option}: {change.question}
+						{author} answered {option}: {question}
 					</Trans>
 				) : change.option === "yes" ? (
 					<Trans>
@@ -37,7 +39,7 @@ export function AnsweredLine({
 				)
 			}
 		>
-			{reasonText(change.reason)}
+			<MarkdownView source={reasonText(change.reason)} />
 		</ActivityNote>
 	);
 }

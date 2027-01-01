@@ -4,6 +4,7 @@ import type {
 	DecisionAnswer,
 	DecisionSubject,
 } from "@geonosis/logic/issues";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
 import { useLingui } from "@lingui/react/macro";
@@ -56,7 +57,7 @@ function AnsweredDecision({
 			}
 			detail={
 				<>
-					{optionLabel(option)}: {reasonText(reason)}
+					{optionLabel(option)}: <InlineMarkdown source={reasonText(reason)} />
 					<CodeLinks subject={subject} />
 				</>
 			}
@@ -66,7 +67,7 @@ function AnsweredDecision({
 				</>
 			}
 		>
-			{question}
+			<InlineMarkdown source={question} />
 		</FactRow>
 	);
 }

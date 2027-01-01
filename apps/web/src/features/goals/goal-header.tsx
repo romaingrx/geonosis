@@ -6,6 +6,7 @@ import {
 	commandSpec,
 	useRegisterCommands,
 } from "@geonosis/ui/commands";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { CreateIcon } from "@geonosis/ui/icons";
 import { DetailHeader } from "@geonosis/ui/patterns/detail-layout";
 import { useNavigate } from "@tanstack/react-router";
@@ -34,7 +35,7 @@ export function GoalHeader({ client, goal }: { client: Client; goal: Goal }) {
 	return (
 		<>
 			<DetailHeader
-				title={goal.text.outcome}
+				title={<InlineMarkdown source={goal.text.outcome} />}
 				action={
 					<CommandButton commandId={commandId(SCOPE, newIssue)} size="sm" />
 				}
