@@ -13,6 +13,7 @@ describe("InlineMarkdown", () => {
 		],
 		["**a `b`**", '<strong>a <code class="markdown-code">b</code></strong>'],
 		["one\ntwo", "one<br>two"],
+		["```sh\nshop check\n```", "```sh<br>shop check<br>```"],
 		["# 1. Title", "# 1. Title"],
 		["- item", "- item"],
 		["the [format](https://a.test/v2)", "the [format](https://a.test/v2)"],

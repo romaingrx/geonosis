@@ -6,7 +6,7 @@ They own consistent missing-value, typography, locale, and display behavior.
 A text that a person or an agent wrote is Markdown.
 Show a title or a short text with `InlineMarkdown`, and a text with paragraphs or lists with `MarkdownView`, both from `@geonosis/ui/components/markdown`.
 Where only a string fits, such as an `aria-label`, use `inlineMarkdownText`.
-`ProseValue` shows the exact characters, such as a draft to copy.
+`ProseValue` shows the exact characters, such as the output of a build or a draft to copy.
 
 Use the primitive for the value's meaning: boolean, date, duration, integer, float, money, code, or prose.
 Do not format a numeric value as a string before passing it to a numeric primitive.

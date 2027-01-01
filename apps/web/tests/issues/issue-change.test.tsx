@@ -150,6 +150,7 @@ describe("the change on the page of an issue", () => {
 			runs: [
 				{
 					...RUN,
+					model_answered: "claude-opus-5-6",
 					summary: {
 						kind: "shown",
 						text: "- **Command:** add `check`\n\n![x](https://a.test/x.png) <img src=x>",
@@ -166,6 +167,17 @@ describe("the change on the page of an issue", () => {
 		expect(screen.getByText("check").tagName).toBe("CODE");
 		expect(screen.queryByRole("img", { name: "x" })).not.toBeInTheDocument();
 		expect(screen.getByText(/<img src=x>/)).toBeVisible();
+	});
+
+	it("keeps the exact output of a run without a model", async () => {
+		const user = userEvent.setup();
+		const text = "It does not build.\n\n--> src/__init__.rs\n    ^^^^";
+		await openChange({
+			runs: [{ ...RUN, job: "check", summary: { kind: "shown", text } }],
+		});
+		await user.click(screen.getByRole("button", { name: /^Runs/ }));
+		await user.click(screen.getByRole("button", { name: /^Check/ }));
+		expect(screen.getByText(/__init__/).textContent).toBe(text);
 	});
 
 	it("says that the code does what was planned", async () => {
