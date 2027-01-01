@@ -13,8 +13,8 @@ export function useSignOut(client: Client, forget: () => void): () => void {
 	const { mutate } = useMutation({
 		...signOut,
 		// Here, because it also runs when a refresh opened the sign-in page first.
-		onSuccess: (...saved) => {
-			signOut.onSuccess(...saved);
+		onSuccess: () => {
+			signOut.onSuccess();
 			forget();
 		},
 	});
