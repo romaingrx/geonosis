@@ -118,6 +118,32 @@ pub(super) async fn list(
     .await
 }
 
+/// Those of these issues that are open and that the reader may read, from old to new.
+pub(super) async fn open_of(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+    reader: Reader,
+) -> sqlx::Result<Vec<Issue>> {
+    sqlx::query_as!(
+        Issue,
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where state <> 'closed'
+            and role_in($1, issue.product) is not null
+            and issue.id = any($2)
+        order by issue.number"#,
+        reader.person().uuid(),
+        &issues.iter().map(|issue| issue.uuid()).collect::<Vec<_>>(),
+    )
+    .fetch_all(db)
+    .await
+}
+
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
     product: &ProductName,

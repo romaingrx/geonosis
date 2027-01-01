@@ -3,6 +3,7 @@
 mod answers;
 mod details;
 mod needed;
+mod open;
 mod questions;
 mod routes;
 mod service;
@@ -23,11 +24,12 @@ pub use self::service::{DecisionError, Decisions};
 pub(crate) use self::{
     details::details,
     needed::Needed,
+    open::open,
     routes::{Contract, routes},
     service::{answers, ask, reassign},
     store::{
-        MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, merge_version,
-        of_issue,
+        MapRefusal, Words, asking, checks_refusals, is_paused, map_refusals, merge_refusal,
+        merge_version, of_issue,
     },
 };
 use crate::{

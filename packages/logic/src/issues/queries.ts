@@ -5,11 +5,13 @@ import {
 	getIssueCode,
 	getIssueHistory,
 	listIssues,
+	listOpenDecisions,
 } from "@geonosis/api/sdk";
 import type {
 	ChangeDetails,
 	ChangedCode,
 	Issue,
+	OpenDecisions,
 	PageIssue,
 	PageIssueEvent,
 } from "@geonosis/api/types";
@@ -19,6 +21,7 @@ import {
 	zGetIssueHistoryResponse,
 	zGetIssueResponse,
 	zListIssuesResponse,
+	zListOpenDecisionsResponse,
 } from "@geonosis/api/zod";
 import {
 	type InfiniteData,
@@ -105,6 +108,24 @@ export function issueCodeQueryOptions(
 				zGetIssueCodeResponse,
 			),
 		staleTime: CODE_STALE_TIME_MS,
+	});
+}
+
+/** The questions of all issues that wait for the person, from old to new. */
+export function openDecisionsQueryOptions(client: Client) {
+	return queryOptions<
+		OpenDecisions,
+		RequestError,
+		OpenDecisions,
+		ReturnType<typeof issueKeys.openDecisions>
+	>({
+		queryKey: issueKeys.openDecisions(),
+		queryFn: ({ signal }) =>
+			unwrapSdk(
+				listOpenDecisions({ client, signal }),
+				zListOpenDecisionsResponse,
+			),
+		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
 

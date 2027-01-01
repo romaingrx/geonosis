@@ -10,6 +10,46 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/decisions": {
+      "get": {
+        "tags": [
+          "decisions"
+        ],
+        "summary": "List the questions that wait for the caller, from old to new.",
+        "operationId": "list_open_decisions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenDecisions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/decisions/{id}/answer": {
       "post": {
         "tags": [
@@ -3044,6 +3084,61 @@
             "description": "One line of text. Spaces around it are dropped.",
             "maxLength": 200,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "OpenDecision": {
+        "type": "object",
+        "description": "A question that waits for an answer, and the issue whose page asks it.",
+        "required": [
+          "id",
+          "topic",
+          "question",
+          "goal",
+          "issue",
+          "asked_at"
+        ],
+        "properties": {
+          "asked_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The goal, when the question is about one. The answer then serves all of its issues."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issue": {
+            "$ref": "#/components/schemas/Issue"
+          },
+          "question": {
+            "type": "string"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/Topic"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OpenDecisions": {
+        "type": "object",
+        "description": "The questions that wait for one person, from old to new.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenDecision"
+            }
           }
         },
         "additionalProperties": false

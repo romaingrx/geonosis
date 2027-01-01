@@ -2,12 +2,18 @@ import { activateLocale } from "@geonosis/i18n/activate";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
 import { reloadStore } from "../reload-store";
 
 const { openApp } = setupApp();
+
+// The first load of a catalog can take longer than a test waits for a text.
+beforeAll(async () => {
+	await activateLocale("fr");
+	await activateLocale("en");
+});
 
 afterEach(() => activateLocale("en"));
 

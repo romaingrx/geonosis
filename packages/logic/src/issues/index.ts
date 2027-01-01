@@ -19,6 +19,7 @@ export type {
 	Job,
 	NewAnswer,
 	NewIssue,
+	OpenDecision,
 	Outcome,
 	PartCode,
 	PartDifference,
@@ -36,6 +37,7 @@ export {
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
+	openDecisionsQueryOptions,
 } from "./queries";
 export {
 	answerReasonSchema,
