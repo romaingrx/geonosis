@@ -629,5 +629,47 @@
 			],
 			"rules": { "lingui/no-unlocalized-strings": "off" },
 		},
+		{
+			"files": ["packages/auth/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@geonosis/api/sdk",
+								"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+							},
+						],
+					},
+				],
+			},
+		},
+		{
+			"files": ["packages/auth/src/components/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@geonosis/api/sdk",
+								"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+							},
+							{
+								"name": "@tanstack/react-router",
+								"message": "Only src/tanstack-router knows the router.",
+							},
+						],
+						"patterns": [
+							{
+								"group": ["**/tanstack-router", "**/tanstack-router/**"],
+								"message": "Only src/tanstack-router knows the router.",
+							},
+						],
+					},
+				],
+			},
+		},
 	],
 }

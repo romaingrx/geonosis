@@ -1,5 +1,6 @@
 import {
 	handleCreateGoal,
+	handleGetSession,
 	handleListIssues,
 	handleListMaps,
 } from "@geonosis/api/msw";
@@ -111,6 +112,29 @@ describe("the page that writes a goal", () => {
 				},
 			},
 		]);
+	});
+
+	it("asks at each save when the session is over, and keeps the words", async () => {
+		const user = userEvent.setup();
+		server.use(maps("poggle"));
+		openApp("/goals/new");
+		await fillIn(user);
+		server.use(
+			handleGetSession(() => errorResponse("not_signed_in")),
+			handleCreateGoal(() => errorResponse("not_signed_in")),
+		);
+		const saveAndStay = async () => {
+			await save(user);
+			await user.click(
+				await screen.findByRole("button", { name: "Keep editing" }),
+			);
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+			);
+		};
+		await saveAndStay();
+		await saveAndStay();
+		expect(field("Outcome")).toHaveValue("Constants are folded");
 	});
 
 	it("needs only the keyboard, from the command menu on", async () => {
