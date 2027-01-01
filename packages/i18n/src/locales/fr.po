@@ -1317,8 +1317,8 @@ msgid "Running"
 msgstr "En cours"
 
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
-msgid "Running, asked {since}"
-msgstr "En cours, demandé {since}"
+msgid "Running, {since}"
+msgstr "En cours, {since}"
 
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Runs"
@@ -1682,6 +1682,10 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waiting, {since}"
+msgstr "En attente, {since}"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
@@ -1693,10 +1697,6 @@ msgstr "Attend {asked}"
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Waits for an answer"
 msgstr "Attend une réponse"
-
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
-msgid "Waits to start, asked {since}"
-msgstr "Pas encore démarré, demandé {since}"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."

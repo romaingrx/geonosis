@@ -140,8 +140,8 @@ describe("the change on the page of an issue", () => {
 	});
 
 	it.each([
-		[["started", "asked"], "BuildRunning, asked"],
-		[["asked", "passed"], "BuildWaits to start, asked"],
+		[["started", "asked"], "BuildRunning, "],
+		[["asked", "passed"], "BuildWaiting, "],
 		[["passed"], "Nothing runs"],
 	] as const)("says what runs now: %o", async (statuses, words) => {
 		await openChange({

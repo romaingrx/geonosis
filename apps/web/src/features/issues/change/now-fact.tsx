@@ -31,9 +31,9 @@ export function NowFact({ change, missing }: NowFactProps) {
 			value={i18n._(JOBS[run.job])}
 			hint={
 				run.status === "started" ? (
-					<Trans>Running, asked {since}</Trans>
+					<Trans>Running, {since}</Trans>
 				) : (
-					<Trans>Waits to start, asked {since}</Trans>
+					<Trans>Waiting, {since}</Trans>
 				)
 			}
 		/>
