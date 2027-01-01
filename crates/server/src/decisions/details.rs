@@ -5,6 +5,7 @@ use api::{
     decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject, FailedChecks},
     products as product_wire,
     runs::{RunResult, Verdict},
+    times::Timestamp,
 };
 use kernel::{
     approvals::Version,
@@ -110,7 +111,7 @@ impl AskedRow {
                         reason: shows_reason.then_some(reason),
                         // Postgres lets nobody else answer for a person.
                         by: Answerer::Person { login },
-                        at,
+                        at: Timestamp(at),
                     },
                 },
                 (None, None, None, None) => DecisionState::Open { asked: self.asked },

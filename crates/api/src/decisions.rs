@@ -1,9 +1,8 @@
 use serde::{Deserialize, Serialize};
-use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{commits::PartDifference, products::ProductName};
+use crate::{commits::PartDifference, products::ProductName, times::Timestamp};
 
 /// A question for one person, or something that an agent decided alone.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -107,8 +106,7 @@ pub struct Answer {
     #[schema(required)]
     pub reason: Option<String>,
     pub by: Answerer,
-    #[serde(with = "rfc3339")]
-    pub at: OffsetDateTime,
+    pub at: Timestamp,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

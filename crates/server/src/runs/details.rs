@@ -1,6 +1,6 @@
 //! The runs of an issue, as people see them.
 
-use api::{products::ProductName as WireProduct, runs as wire};
+use api::{products::ProductName as WireProduct, runs as wire, times::Timestamp};
 use kernel::{
     ids::IssueId,
     issues::IssueState,
@@ -67,7 +67,7 @@ impl About<'_> {
                     wire::RunSummary::Hidden
                 }
             }),
-            created_at: words.created_at,
+            created_at: Timestamp(words.created_at),
         }
     }
 }

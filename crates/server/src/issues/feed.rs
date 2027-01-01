@@ -7,6 +7,7 @@ use api::{
     feed::{IssueChange, IssueEvent},
     issues::IssuePlan,
     runs::Job,
+    times::Timestamp,
 };
 use kernel::ids::{DecisionId, RunId};
 use uuid::Uuid;
@@ -94,7 +95,7 @@ impl Issues {
                     event: IssueEvent {
                         change: named.change(&fact)?,
                         id: past.id,
-                        at: past.at,
+                        at: Timestamp(past.at),
                         by: past.by,
                     },
                 })
@@ -236,8 +237,8 @@ fn of_run(id: RunId, job: Job, fact: &RunFact) -> IssueChange {
         RunFact::Renewed { expires_at } => IssueChange::RunRenewed {
             run,
             job,
-            from: expires_at.from.0,
-            to: expires_at.to.0,
+            from: expires_at.from,
+            to: expires_at.to,
         },
     }
 }
