@@ -321,6 +321,9 @@ describe("a question on the page of an issue", () => {
 		const list = await screen.findByRole("list", { name: title });
 		expect(list).toHaveTextContent("poggleChanged interface");
 		expect(
+			screen.getByRole("heading", { name: title, level: 3 }),
+		).toBeVisible();
+		expect(
 			screen
 				.getByRole("heading", { name: /Can this issue change the map/ })
 				.compareDocumentPosition(list),
@@ -336,7 +339,9 @@ describe("a question on the page of an issue", () => {
 		await userEvent.type(reason(), "Fine");
 		await userEvent.click(option("Yes"));
 		await screen.findByText("Yes: Fine");
-		expect(screen.getByRole("list", { name: title })).toBeVisible();
+		expect(
+			screen.getByRole("heading", { name: title, level: 2 }),
+		).toBeVisible();
 	});
 
 	it("about a merge comes with what is proven, also beside one about a goal", async () => {

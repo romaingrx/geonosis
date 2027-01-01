@@ -100,7 +100,7 @@ describe("the list of issues", () => {
 		expect(await row(3)).toBeVisible();
 	});
 
-	it("keeps saying that the next page failed", async () => {
+	it("says for a while that the next page failed, then refreshes again", async () => {
 		startFakeClock();
 		server.use(
 			handleListIssues({ body: { items: [issue(2)], next: "older" } }),
@@ -111,10 +111,12 @@ describe("the list of issues", () => {
 		await userEvent.click(more);
 		await screen.findByRole("button", { name: "Retry" });
 		server.use(
-			handleListIssues({ body: { items: [issue(2)], next: "older" } }),
+			handleListIssues({ body: { items: [issue(3)], next: "older" } }),
 		);
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+		await vi.advanceTimersByTimeAsync(50_000);
+		expect(await row(3)).toBeVisible();
 	});
 
 	it("loads the next page, and keeps the issues when that fails", async () => {
