@@ -5,6 +5,7 @@ import {
 	issueNumberSchema,
 	issueQueryOptions,
 } from "@geonosis/logic/issues";
+import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
@@ -45,7 +46,7 @@ function IssueRoute() {
 	return (
 		<Page
 			root="/issues"
-			title={issue.title}
+			title={inlineMarkdownText(issue.title)}
 			place={`#${issue.number}`}
 			width="full"
 		>

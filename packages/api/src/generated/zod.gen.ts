@@ -197,10 +197,6 @@ export const zMapDifference = z.union([
         to: z.string()
     }),
     z.object({
-        kind: z.enum(['interface_changed']),
-        part: z.string()
-    }),
-    z.object({
         kind: z.enum(['library_added']),
         library: z.string(),
         part: z.string()

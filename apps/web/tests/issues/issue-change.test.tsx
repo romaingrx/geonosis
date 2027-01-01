@@ -136,6 +136,50 @@ describe("the change on the page of an issue", () => {
 		await expectNoAxeViolations(container);
 	});
 
+	it("shows the Markdown of what people and agents wrote", async () => {
+		const user = userEvent.setup();
+		await openChange({
+			covers: [
+				{
+					id: "date",
+					text: "`shop date` shows a date",
+					check: "Run `shop date`",
+					is_proven: false,
+				},
+			],
+			runs: [
+				{
+					...RUN,
+					model_answered: "claude-opus-5-6",
+					summary: {
+						kind: "shown",
+						text: "- **Command:** add `check`\n\n![x](https://a.test/x.png) <img src=x>",
+					},
+				},
+			],
+		});
+		expect(rows("What must be true").map((row) => row.textContent)).toEqual([
+			"shop date shows a dateRun shop dateNot proven",
+		]);
+		await user.click(screen.getByRole("button", { name: /^Runs/ }));
+		await user.click(screen.getByRole("button", { name: /^Build/ }));
+		expect((await screen.findByText("Command:")).tagName).toBe("STRONG");
+		expect(screen.getByText("check").tagName).toBe("CODE");
+		expect(screen.queryByRole("img", { name: "x" })).not.toBeInTheDocument();
+		expect(screen.getByText(/<img src=x>/)).toBeVisible();
+	});
+
+	it("keeps the exact output of a run without a model", async () => {
+		const user = userEvent.setup();
+		const text = "It does not build.\n\n--> src/__init__.rs\n    ^^^^";
+		await openChange({
+			runs: [{ ...RUN, job: "check", summary: { kind: "shown", text } }],
+		});
+		await user.click(screen.getByRole("button", { name: /^Runs/ }));
+		await user.click(screen.getByRole("button", { name: /^Check/ }));
+		expect(screen.getByText(/__init__/).textContent).toBe(text);
+	});
+
 	it("says that the code does what was planned", async () => {
 		await openChange();
 		expect(

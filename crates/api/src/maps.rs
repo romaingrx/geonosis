@@ -84,10 +84,6 @@ pub enum MapDifference {
         from: String,
         to: String,
     },
-    /// What others can call or see of this part.
-    InterfaceChanged {
-        part: String,
-    },
     LibraryAdded {
         part: String,
         library: String,
