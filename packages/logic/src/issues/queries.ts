@@ -20,11 +20,25 @@ import {
 import {
 	type InfiniteData,
 	infiniteQueryOptions,
+	type QueryState,
 	queryOptions,
 } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
 import type { RequestError } from "../errors";
 import { issueKeys } from "./keys";
+
+/** An agent or core can change an issue at any time. */
+const REFRESH_INTERVAL_MS = 5000;
+const REFRESH_INTERVAL_AFTER_FAILED_PAGE_MS = 60_000;
+
+/** A refresh clears the error of a next page, so a person gets time to read it. */
+function refreshPages({ state }: { state: QueryState<unknown, RequestError> }) {
+	const isNextPageFailed =
+		state.status === "error" && state.fetchMeta?.fetchMore !== undefined;
+	return isNextPageFailed
+		? REFRESH_INTERVAL_AFTER_FAILED_PAGE_MS
+		: REFRESH_INTERVAL_MS;
+}
 
 export function issueQueryOptions(client: Client, number: number) {
 	return queryOptions<
@@ -39,10 +53,9 @@ export function issueQueryOptions(client: Client, number: number) {
 				getIssue({ client, path: { number }, signal }),
 				zGetIssueResponse,
 			),
+		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
-
-const CHANGE_INTERVAL_MS = 5000;
 
 /** What a person needs to decide on the change of the issue. */
 export function issueChangeQueryOptions(client: Client, number: number) {
@@ -58,7 +71,7 @@ export function issueChangeQueryOptions(client: Client, number: number) {
 				getIssueChange({ client, path: { number }, signal }),
 				zGetIssueChangeResponse,
 			),
-		refetchInterval: CHANGE_INTERVAL_MS,
+		refetchInterval: REFRESH_INTERVAL_MS,
 	});
 }
 
@@ -80,6 +93,7 @@ export function issueListQueryOptions(client: Client) {
 			),
 		initialPageParam: undefined,
 		getNextPageParam: (page) => page.next,
+		refetchInterval: refreshPages,
 	});
 }
 
@@ -107,5 +121,6 @@ export function issueHistoryQueryOptions(client: Client, number: number) {
 			),
 		initialPageParam: undefined,
 		getNextPageParam: (page) => page.next,
+		refetchInterval: refreshPages,
 	});
 }

@@ -1,6 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
-import { useState } from "react";
+import { HeadingSection } from "@geonosis/ui/components/heading";
+import { type ReactNode, useState } from "react";
 import { AnswerForm } from "./answer-form";
 import { AskedRun } from "./asked-run";
 import { CodeLinks } from "./code-links";
@@ -14,6 +15,8 @@ interface OpenDecisionsProps {
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
+	/** What a yes to the change of the map allows. */
+	mapChange: ReactNode;
 }
 
 export function OpenDecisions({
@@ -21,6 +24,7 @@ export function OpenDecisions({
 	issue,
 	decisions,
 	runs,
+	mapChange,
 }: OpenDecisionsProps) {
 	const { drafts, write } = useDrafts();
 	/** Undefined until the person chooses, null when they folded all. */
@@ -64,6 +68,11 @@ export function OpenDecisions({
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
 								<CodeLinks subject={decision.subject} />
 							</div>
+							{decision.subject.kind === "map_change" ? (
+								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
+									<HeadingSection>{mapChange}</HeadingSection>
+								</div>
+							) : null}
 							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm
 								client={client}

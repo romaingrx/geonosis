@@ -9,7 +9,7 @@ import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
@@ -299,6 +299,33 @@ describe("the history of an issue", () => {
 		expect(screen.queryByText(/started/)).toBeNull();
 		await userEvent.click(run);
 		expect(screen.getByText(/started/)).toBeVisible();
+		expect(screen.getByText(/asked for/)).toBeVisible();
+	});
+
+	it("keeps a run open when its next step arrives", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		onTestFinished(() => void vi.useRealTimers());
+		const steps = [
+			event({ kind: "run_started", run: RUN, job: "build" }),
+			event({ kind: "run_asked", run: RUN, job: "build" }),
+		];
+		server.use(answer(...steps));
+		await openHistory();
+		await userEvent.click(
+			await screen.findByRole("button", { name: /started Build/ }),
+		);
+		const ended = event({
+			kind: "run_ended",
+			run: RUN,
+			job: "build",
+			outcome: "passed",
+			cause: null,
+		});
+		server.use(answer(ended, ...steps));
+		await vi.advanceTimersByTimeAsync(5000);
+		const run = await screen.findByRole("button", { name: /ended Build/ });
+		expect(run).toHaveFocus();
+		expect(run).toHaveAttribute("aria-expanded", "true");
 		expect(screen.getByText(/asked for/)).toBeVisible();
 	});
 
