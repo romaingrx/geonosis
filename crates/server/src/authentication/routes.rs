@@ -9,7 +9,7 @@ use utoipa::OpenApi;
 
 use super::{
     SignIn, Token,
-    pages::{ReturnPage, sign_in_page},
+    pages::{ReturnPage, SIGN_IN_PAGE, with_problem},
     service::{EnterError, LoginError, Sessions, SignedIn},
 };
 use crate::{
@@ -158,7 +158,7 @@ async fn come_back(
             Redirect::to(page.as_str()),
         )),
         Err(problem) => {
-            let page = sign_in_page(&address, problem, &page);
+            let page = with_problem(address.url(SIGN_IN_PAGE), problem, &page);
             Ok((jar, Redirect::to(page.as_str())))
         }
     }
@@ -187,8 +187,8 @@ async fn enter(
         ));
         return Ok(Err(SignInProblem::GithubFailed));
     };
-    let answer = question.answer(code, address.url(WAY_BACK));
-    match sessions.enter(github, answer).await {
+    let proof = question.answer(code, address.url(WAY_BACK));
+    match sessions.enter(github, proof).await {
         Ok(token) => Ok(Ok(token)),
         Err(EnterError::NoAccess) => Ok(Err(SignInProblem::NoAccess)),
         Err(EnterError::GitHub(error)) => {

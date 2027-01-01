@@ -2,7 +2,7 @@
 
 #![expect(clippy::indexing_slicing, reason = "helpers of these tests fail them")]
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, fmt::Write as _, sync::Arc, time::Duration};
 
 use api::{
     errors::{ErrorBody, ErrorCode},
@@ -12,7 +12,7 @@ use axum::{
     Router,
     body::Body,
     http::{
-        HeaderMap, Method, Request, StatusCode,
+        HeaderMap, HeaderName, Method, Request, StatusCode,
         header::{COOKIE, HOST, LOCATION, ORIGIN, SET_COOKIE},
     },
 };
@@ -26,7 +26,8 @@ use server::{
     people::{self, Login},
 };
 use sha2::{Digest as _, Sha256};
-use sqlx::{AssertSqlSafe, PgPool, types::Uuid};
+use sqlx::{AssertSqlSafe, PgPool};
+use tokio::time::timeout;
 use tower::ServiceExt as _;
 
 use crate::{
@@ -65,7 +66,7 @@ impl Site {
             .unwrap();
         Self {
             host,
-            app: server::people_app(pool.clone(), SignIn::GitHub(sign_in)),
+            app: server::people_app(pool.clone(), SignIn::GitHub(Arc::new(sign_in))),
             pool,
         }
     }
@@ -173,8 +174,8 @@ impl Browser {
             if attributes.contains(&"Max-Age=0") {
                 self.cookies.remove(name);
             } else {
-                let cookie = (path.unwrap().to_owned(), value);
-                self.cookies.insert(name.to_owned(), cookie);
+                let kept = (path.unwrap().to_owned(), value);
+                self.cookies.insert(name.to_owned(), kept);
             }
         }
     }
@@ -279,8 +280,8 @@ async fn the_account_counts_and_not_the_login(pool: PgPool) {
     assert_eq!(browser.who().await.as_deref(), Some("ada"));
 
     let mut stranger = site.browser();
-    let page = stranger.start("/issues").await;
-    let end = stranger.follow(&site.host.allow(&page, STRANGER)).await;
+    let question = stranger.start("/issues").await;
+    let end = stranger.follow(&site.host.allow(&question, STRANGER)).await;
     assert_eq!(end, problem("no_access", "/issues"));
 }
 
@@ -445,10 +446,8 @@ async fn another_website_cannot_write_with_the_cookie(pool: PgPool) {
         (ORIGIN.as_str(), "http://127.0.0.1:5173"),
         ("sec-fetch-site", "same-origin"),
     ] {
-        own.headers_mut().insert(
-            name.parse::<axum::http::HeaderName>().unwrap(),
-            value.parse().unwrap(),
-        );
+        own.headers_mut()
+            .insert(name.parse::<HeaderName>().unwrap(), value.parse().unwrap());
     }
     let (status, _) = send::<Value>(site.app.clone(), own).await;
     assert_eq!(status, StatusCode::CREATED);
@@ -491,10 +490,10 @@ async fn the_database_holds_nothing_that_signs_in(pool: PgPool) {
     assert_eq!(Base64UrlUnpadded::decode_vec(token).unwrap().len(), 32);
     let rows = site.rows().await;
     let hex = |bytes: &[u8]| {
-        bytes
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
+        bytes.iter().fold(String::new(), |mut text, byte| {
+            write!(text, "{byte:02x}").unwrap();
+            text
+        })
     };
     assert!(rows.contains(&hex(&Sha256::digest(token))));
     for secret in [
@@ -516,7 +515,7 @@ async fn a_silent_github_stops_only_a_new_sign_in(pool: PgPool) {
     let page = new.start("/issues").await;
     let back = site.host.allow(&page, ADA);
     site.host.set(Trouble::Silent);
-    let end = tokio::time::timeout(Duration::from_secs(9), new.follow(&back)).await;
+    let end = timeout(Duration::from_secs(9), new.follow(&back)).await;
     assert_eq!(end.unwrap(), problem("github_failed", "/issues"));
     assert_eq!(new.who().await, None);
     assert_eq!(browser.who().await.as_deref(), Some("ada"));
@@ -544,7 +543,7 @@ async fn a_session_of_a_person_gives_them_only_their_rights(pool: PgPool) {
         page["items"].as_array().unwrap().len()
     };
     assert_eq!(items().await, 1);
-    let ada: Uuid = key(ada(&site.pool).await);
+    let ada = key(ada(&site.pool).await);
     sqlx::query("update person set is_admin = false where id = $1")
         .bind(ada)
         .execute(&site.pool)

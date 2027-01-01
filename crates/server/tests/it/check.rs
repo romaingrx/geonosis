@@ -132,7 +132,7 @@ pub(crate) async fn geo_works(
         Some(app) => listen(app).await,
         None => product(built).await,
     };
-    let github = connect(&host, [repo(), checks_repo()].into()).await;
+    let github = connect(host, [repo(), checks_repo()].into()).await;
     let core = listen(server::pods_app(
         work.pool.clone(),
         Arc::new(Known::of(run)),

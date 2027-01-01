@@ -1,6 +1,8 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
+import { handleGetSession } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
+import { makeSession } from "@geonosis/logic/testing";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { onTestFinished } from "vitest";
@@ -36,7 +38,8 @@ function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
 	return { router, queryClient, ...render(<App router={router} />) };
 }
 
-/** Gives a test file the app and the server that answers it. */
+/** Gives a test file the app and the server that answers it. Ada is signed in. */
 export function setupApp() {
-	return { server: setupMswServer({ operations }), openApp };
+	const handlers = [handleGetSession({ body: makeSession() })];
+	return { server: setupMswServer({ operations, handlers }), openApp };
 }

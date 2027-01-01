@@ -5,6 +5,8 @@ mod routes;
 mod service;
 mod store;
 
+use std::sync::Arc;
+
 use kernel::ids::PersonId;
 use oauth2::CsrfToken;
 use sha2::{Digest as _, Sha256};
@@ -20,7 +22,7 @@ use crate::github::GitHubSignIn;
 pub enum SignIn {
     /// Everyone who reaches it is this person. Only for a listener that other machines cannot reach.
     Off(PersonId),
-    GitHub(GitHubSignIn),
+    GitHub(Arc<GitHubSignIn>),
 }
 
 /// The secret of a session, which only its browser keeps.

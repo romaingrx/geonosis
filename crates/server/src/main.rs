@@ -265,8 +265,9 @@ async fn serve() -> Result<(), CommandError> {
         }
         Work::Core(cluster, core) => {
             let app = core.app().await?;
-            let sign_in =
-                SignIn::GitHub(app.sign_in(&core.github_web, core.github_secret.clone())?);
+            let sign_in = SignIn::GitHub(Arc::new(
+                app.sign_in(&core.github_web, core.github_secret.clone())?,
+            ));
             let github = core.github(&app).await?;
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;

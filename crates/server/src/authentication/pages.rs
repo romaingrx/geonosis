@@ -3,8 +3,6 @@
 use api::sessions::SignInProblem;
 use oauth2::url::{Position, Url};
 
-use crate::http::LocalAddress;
-
 /// A page of Geonosis, never one of another website.
 pub(super) struct ReturnPage(String);
 
@@ -31,15 +29,13 @@ fn path(text: &str) -> Option<String> {
     is_page.then(|| page.to_owned())
 }
 
-/// It says what went wrong, and lets the person try again.
-pub(super) fn sign_in_page(
-    address: &LocalAddress,
-    problem: SignInProblem,
-    page: &ReturnPage,
-) -> Url {
-    let mut url = address.url("/sign-in");
-    url.query_pairs_mut()
+pub(super) const SIGN_IN_PAGE: &str = "/sign-in";
+
+/// The address of the sign-in page, which says what went wrong and lets the person try again.
+pub(super) fn with_problem(mut address: Url, problem: SignInProblem, page: &ReturnPage) -> Url {
+    address
+        .query_pairs_mut()
         .append_pair("problem", problem.as_str())
         .append_pair("return_to", page.as_str());
-    url
+    address
 }

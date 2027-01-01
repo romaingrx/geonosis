@@ -2,7 +2,6 @@
 
 use std::{borrow::Cow, pin::Pin, time::Duration};
 
-use axum::http::Response;
 use oauth2::{
     AsyncHttpClient, AuthType, AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     EndpointNotSet, EndpointSet, HttpRequest, HttpResponse, PkceCodeChallenge, PkceCodeVerifier,
@@ -11,7 +10,7 @@ use oauth2::{
     url::{ParseError, Url},
 };
 use octocrab::Octocrab;
-use reqwest::{Client, redirect::Policy};
+use reqwest::{Client, RequestBuilder, redirect::Policy};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
@@ -155,8 +154,10 @@ impl<'c> AsyncHttpClient<'c> for Http {
 
     fn call(&'c self, request: HttpRequest) -> Self::Future {
         Box::pin(async move {
-            let answer = self.0.execute(request.try_into()?).await?;
-            let mut response = Response::new(Vec::new());
+            let answer = RequestBuilder::from_parts(self.0.clone(), request.try_into()?)
+                .send()
+                .await?;
+            let mut response = HttpResponse::default();
             *response.status_mut() = answer.status();
             *response.headers_mut() = answer.headers().clone();
             *response.body_mut() = answer.bytes().await?.to_vec();
