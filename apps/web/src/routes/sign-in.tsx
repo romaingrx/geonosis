@@ -1,21 +1,25 @@
-import { findSession, signInSearchSchema } from "@geonosis/logic/session";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { SignInWithGitHub } from "@geonosis/auth/components";
+import { requireNobody } from "@geonosis/auth/tanstack-router";
+import { signInSearchSchema } from "@geonosis/logic/session";
+import { useLingui } from "@lingui/react/macro";
+import { createFileRoute } from "@tanstack/react-router";
 import { StartError } from "../components/start-error";
-import { SignInPage } from "../features/session/sign-in-page";
+import { StartPage } from "../components/start-page";
 
 export const Route = createFileRoute("/sign-in")({
 	staticData: { destination: null },
 	validateSearch: signInSearchSchema,
-	beforeLoad: async ({ context: { client, queryClient }, search }) => {
-		if ((await findSession(client, queryClient)) !== null) {
-			throw redirect({ href: search.return_to ?? "/", replace: true });
-		}
-	},
+	beforeLoad: requireNobody,
 	component: SignInRoute,
 	errorComponent: StartError,
 });
 
 function SignInRoute() {
+	const { t } = useLingui();
 	const { return_to, problem } = Route.useSearch();
-	return <SignInPage returnTo={return_to} problem={problem} />;
+	return (
+		<StartPage title={t`Sign in`}>
+			<SignInWithGitHub app="Geonosis" returnTo={return_to} problem={problem} />
+		</StartPage>
+	);
 }

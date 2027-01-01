@@ -20,6 +20,7 @@ export default defineConfig({
 			include: [
 				"<rootDir>/src",
 				"<rootDir>/../../apps/web/src",
+				"<rootDir>/../../packages/auth/src",
 				"<rootDir>/../../packages/ui/src",
 				"<rootDir>/../../packages/logic/src",
 			],
