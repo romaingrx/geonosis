@@ -29,9 +29,6 @@ use crate::pages::Slice;
 
 const NAMESPACE: &str = "https://github.com/romaingrx/geonosis";
 
-/// How many pieces core translates before it writes.
-const PIECES: u16 = 100;
-
 /// Without a new part, core forgets how far it is, and starts from the first line again.
 const IDLE: Duration = Duration::from_mins(10);
 
@@ -184,7 +181,7 @@ impl Conversations {
         }
         let mut has_ended = false;
         loop {
-            let pieces = read(&raw, now.read, PIECES).map_err(io::Error::other)?;
+            let pieces = read(&raw, now.read, u16::MAX).map_err(io::Error::other)?;
             if pieces.items.is_empty() {
                 break;
             }
