@@ -162,6 +162,13 @@ export const AtifDocument = { EVENTS: 'events' } as const;
 
 export type AtifDocument = typeof AtifDocument[keyof typeof AtifDocument];
 
+export type AtifEnvironment = {
+    /**
+     * The folder that the agent works in.
+     */
+    cwd: string;
+};
+
 export type AtifEvent = AtifChange & {
     event_id: string;
     /**
@@ -280,6 +287,7 @@ export type AtifStep = {
  */
 export type AtifTrajectory = {
     agent?: AtifAgent | null;
+    environments?: Array<AtifEnvironment>;
     /**
      * The tool that started it.
      */

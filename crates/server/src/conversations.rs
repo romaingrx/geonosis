@@ -27,6 +27,9 @@ use crate::{keys::Key as _, pages::Slice};
 /// What [`ConversationPiece::End`] is in a file. In a text, its quotes look different.
 const END: &[u8] = b"{\"kind\":\"end\"}\n";
 
+/// A page that has more ends early.
+const PAGE_BYTES: u64 = 1 << 20;
+
 #[derive(Clone, Debug)]
 pub struct Conversations {
     folder: PathBuf,
@@ -247,6 +250,9 @@ fn lines(path: &Path, start: u64, count: u16) -> Result<(Vec<Vec<u8>>, u64), Rea
     let mut next = start;
     let mut lines = Vec::new();
     for _ in 0..count {
+        if next.saturating_sub(start) >= PAGE_BYTES {
+            break;
+        }
         let mut line = Vec::new();
         let bytes = file.read_until(b'\n', &mut line)?;
         if !line.ends_with(b"\n") {

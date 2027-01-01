@@ -7,8 +7,8 @@ use std::{collections::BTreeMap, mem};
 
 use api::{
     atif::{
-        AtifAction, AtifAgent, AtifChange, AtifCompaction, AtifContent, AtifEvent, AtifExtension,
-        AtifRecord, AtifSource, AtifStep, AtifTrajectory, Object,
+        AtifAction, AtifAgent, AtifChange, AtifCompaction, AtifContent, AtifEnvironment, AtifEvent,
+        AtifExtension, AtifRecord, AtifSource, AtifStep, AtifTrajectory, Object,
     },
     checks::FilePath,
     runs::KeptPiece,
@@ -16,7 +16,7 @@ use api::{
 };
 use serde_json::{Value, json};
 
-use self::lines::{AssistantLine, Line, SystemLine, ToolResult, UserLine, Words};
+use self::lines::{AssistantLine, Line, Origin, SystemLine, ToolResult, UserLine, Words};
 
 const NAMESPACE: &str = "com.anthropic.claude-code";
 
@@ -154,8 +154,8 @@ impl ClaudeCode {
             return;
         };
         let parsed = Line::parse(&raw);
-        if let Some((timestamp, version)) = parsed.origin() {
-            records.extend(agent.start(timestamp, version));
+        if let Some(origin) = parsed.origin() {
+            records.extend(agent.start(origin));
         }
         let id = agent.id.clone();
         match parsed {
@@ -183,11 +183,10 @@ impl ClaudeCode {
     ) -> bool {
         let UserLine {
             uuid,
-            timestamp,
+            origin: Origin { timestamp, .. },
             results,
             words,
             child,
-            ..
         } = line;
         let mut is_early = false;
         let mut ids = event_ids(&uuid, results.len(), words.is_some());
@@ -303,21 +302,26 @@ impl Agent {
     }
 
     /// Says once which agent this is.
-    fn start(&mut self, timestamp: Timestamp, version: Option<String>) -> Option<AtifRecord> {
+    fn start(&mut self, origin: &Origin) -> Option<AtifRecord> {
         if mem::replace(&mut self.is_started, true) {
             return None;
         }
         let trajectory = AtifTrajectory {
             agent: Some(AtifAgent {
                 name: "claude-code".to_owned(),
-                version,
+                version: origin.version.clone(),
             }),
+            environments: origin
+                .cwd
+                .iter()
+                .map(|cwd| AtifEnvironment { cwd: cwd.clone() })
+                .collect(),
             parent_trajectory_id: self.parent.clone(),
             parent_action_id: None,
         };
         let id = format!("{}/start", self.id);
         let change = AtifChange::Trajectory(trajectory);
-        Some(event(&self.id, id, timestamp, change))
+        Some(event(&self.id, id, origin.timestamp, change))
     }
 }
 
@@ -330,7 +334,7 @@ fn assistant(trajectory_id: &str, line: AssistantLine) -> AtifRecord {
         metrics: line.metrics,
         ..empty_step(AtifSource::Agent)
     };
-    let mut event = an_event(line.uuid, line.timestamp, AtifChange::Step(step));
+    let mut event = an_event(line.uuid, line.origin.timestamp, AtifChange::Step(step));
     event.response_id = Some(line.response_id);
     AtifRecord::Event {
         trajectory_id: trajectory_id.to_owned(),
@@ -344,7 +348,7 @@ fn shortened(trajectory_id: &str, line: SystemLine) -> AtifRecord {
         ..empty_step(AtifSource::System)
     };
     let change = AtifChange::Step(step);
-    event(trajectory_id, line.uuid, line.timestamp, change)
+    event(trajectory_id, line.uuid, line.origin.timestamp, change)
 }
 
 /// The line with the result of a tool is the first to say that it started an agent.
@@ -357,6 +361,7 @@ fn started_by(
 ) -> AtifRecord {
     let trajectory = AtifTrajectory {
         agent: None,
+        environments: Vec::new(),
         parent_trajectory_id: Some(trajectory_id.to_owned()),
         parent_action_id: Some(result.action_id.clone()),
     };

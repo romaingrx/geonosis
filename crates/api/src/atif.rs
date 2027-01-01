@@ -87,6 +87,8 @@ pub enum AtifChange {
 pub struct AtifTrajectory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<AtifAgent>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub environments: Vec<AtifEnvironment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_trajectory_id: Option<String>,
     /// The tool that started it.
@@ -101,6 +103,13 @@ pub struct AtifAgent {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AtifEnvironment {
+    /// The folder that the agent works in.
+    pub cwd: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

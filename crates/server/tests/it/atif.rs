@@ -289,6 +289,9 @@ async fn a_large_result_is_there_in_full(pool: PgPool) {
         work.say_all(run, &pieces).await;
         let records = work.translated(run).await;
         assert!(output_of(&records, action_id) == whole, "{before}");
+        // More than that does not fit in an answer.
+        let first = work.page(run, "limit=100").await.items;
+        assert!(first.len() < records.len());
         Work::forget(run);
     }
     // Without the file, what the agent saw stays.
@@ -447,6 +450,7 @@ async fn a_person_reads_events_from_a_place_on(pool: PgPool) {
         "uuid": "one",
         "timestamp": "2027-01-01T10:00:00.000Z",
         "version": "2.1.358",
+        "cwd": "/work",
         "message": {"role": "user", "content": "Fold constants"},
     });
     let position = work
@@ -470,7 +474,10 @@ async fn a_person_reads_events_from_a_place_on(pool: PgPool) {
             {"type": "event", "trajectory_id": "session", "event": {
                 "event_id": "session/start",
                 "timestamp": time,
-                "trajectory": {"agent": {"name": "claude-code", "version": "2.1.358"}},
+                "trajectory": {
+                    "agent": {"name": "claude-code", "version": "2.1.358"},
+                    "environments": [{"cwd": "/work"}],
+                },
             }},
             {"type": "event", "trajectory_id": "session", "event": {
                 "event_id": "one",

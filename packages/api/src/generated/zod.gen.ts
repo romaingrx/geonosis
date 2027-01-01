@@ -47,6 +47,10 @@ export const zAtifCompaction = z.object({
 
 export const zAtifDocument = z.enum(['events']);
 
+export const zAtifEnvironment = z.object({
+    cwd: z.string()
+});
+
 export const zAtifExtension = z.object({
     data: z.record(z.string(), z.unknown()),
     namespace: z.string()
@@ -134,6 +138,7 @@ export const zAtifSource = z.enum([
  */
 export const zAtifTrajectory = z.object({
     agent: zAtifAgent.nullish(),
+    environments: z.array(zAtifEnvironment).optional(),
     parent_action_id: z.string().nullish(),
     parent_trajectory_id: z.string().nullish()
 });

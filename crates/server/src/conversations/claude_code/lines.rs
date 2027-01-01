@@ -18,10 +18,17 @@ pub(super) enum Line {
     Unknown,
 }
 
+#[derive(Clone, Deserialize)]
+pub(super) struct Origin {
+    pub(super) timestamp: Timestamp,
+    /// Of Claude Code.
+    pub(super) version: Option<String>,
+    pub(super) cwd: Option<String>,
+}
+
 pub(super) struct AssistantLine {
     pub(super) uuid: String,
-    pub(super) timestamp: Timestamp,
-    pub(super) version: Option<String>,
+    pub(super) origin: Origin,
     pub(super) response_id: String,
     pub(super) model: Option<AtifModel>,
     pub(super) content: Vec<AtifContent>,
@@ -32,8 +39,7 @@ pub(super) struct AssistantLine {
 
 pub(super) struct UserLine {
     pub(super) uuid: String,
-    pub(super) timestamp: Timestamp,
-    pub(super) version: Option<String>,
+    pub(super) origin: Origin,
     pub(super) results: Vec<ToolResult>,
     pub(super) words: Option<Words>,
     /// The agent that the tool started.
@@ -54,8 +60,7 @@ pub(super) enum Words {
 
 pub(super) struct SystemLine {
     pub(super) uuid: String,
-    pub(super) timestamp: Timestamp,
-    pub(super) version: Option<String>,
+    pub(super) origin: Origin,
     pub(super) compaction: AtifCompaction,
 }
 
@@ -63,8 +68,8 @@ pub(super) struct SystemLine {
 #[serde(rename_all = "camelCase")]
 struct Written<M> {
     uuid: String,
-    timestamp: Timestamp,
-    version: Option<String>,
+    #[serde(flatten)]
+    origin: Origin,
     #[serde(default)]
     is_meta: bool,
     #[serde(default)]
@@ -176,12 +181,12 @@ enum Media {
 }
 
 impl Line {
-    /// When it was written, and by which version. None when it is no part of the conversation.
-    pub(super) fn origin(&self) -> Option<(Timestamp, Option<String>)> {
+    /// None when it is no part of the conversation.
+    pub(super) const fn origin(&self) -> Option<&Origin> {
         match self {
-            Self::Assistant(line) => Some((line.timestamp, line.version.clone())),
-            Self::User(line) => Some((line.timestamp, line.version.clone())),
-            Self::System(line) => Some((line.timestamp, line.version.clone())),
+            Self::Assistant(line) => Some(&line.origin),
+            Self::User(line) => Some(&line.origin),
+            Self::System(line) => Some(&line.origin),
             Self::Bookkeeping | Self::Unknown => None,
         }
     }
@@ -223,8 +228,7 @@ fn read<T: for<'de> Deserialize<'de>>(raw: &Object) -> Option<Written<T>> {
 fn assistant(raw: &Object) -> Option<AssistantLine> {
     let Written {
         uuid,
-        timestamp,
-        version,
+        origin,
         is_api_error_message,
         rest: Answer { message },
         ..
@@ -239,7 +243,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
                     canonical: canonical(&name, &input),
                     name: Some(name),
                     arguments: Some(input),
-                    start_time: Some(timestamp),
+                    start_time: Some(origin.timestamp),
                     ..AtifAction::default()
                 });
             }
@@ -250,8 +254,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
     let is_real = message.model != "<synthetic>";
     Some(AssistantLine {
         uuid,
-        timestamp,
-        version,
+        origin,
         response_id: message.id,
         model: is_real.then_some(AtifModel {
             name: message.model,
@@ -270,8 +273,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
 fn user(raw: &Object) -> Option<UserLine> {
     let Written {
         uuid,
-        timestamp,
-        version,
+        origin,
         is_meta,
         is_compact_summary,
         tool_use_result,
@@ -314,8 +316,7 @@ fn user(raw: &Object) -> Option<UserLine> {
         .map(str::to_owned);
     Some(UserLine {
         uuid,
-        timestamp,
-        version,
+        origin,
         results,
         words,
         child,
@@ -325,8 +326,7 @@ fn user(raw: &Object) -> Option<UserLine> {
 fn system(raw: &Object) -> Option<SystemLine> {
     let Written {
         uuid,
-        timestamp,
-        version,
+        origin,
         rest: System::CompactBoundary { compact_metadata },
         ..
     } = read(raw)?;
@@ -336,8 +336,7 @@ fn system(raw: &Object) -> Option<SystemLine> {
     };
     Some(SystemLine {
         uuid,
-        timestamp,
-        version,
+        origin,
         compaction: AtifCompaction {
             trigger: Some(trigger),
             summary: None,

@@ -2252,6 +2252,19 @@
           "events"
         ]
       },
+      "AtifEnvironment": {
+        "type": "object",
+        "required": [
+          "cwd"
+        ],
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "The folder that the agent works in."
+          }
+        },
+        "additionalProperties": false
+      },
       "AtifEvent": {
         "allOf": [
           {
@@ -2585,6 +2598,12 @@
                 "type": "null"
               }
             ]
+          },
+          "environments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifEnvironment"
+            }
           },
           "parent_action_id": {
             "type": [
