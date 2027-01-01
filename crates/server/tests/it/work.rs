@@ -18,7 +18,7 @@ use kernel::{
     actors::Caller,
     approvals::Version,
     commits::CommitHash,
-    ids::{DecisionId, PersonId, RunId},
+    ids::{DecisionId, DocumentId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
     repos::{Commits, Part, Repo},
@@ -29,7 +29,8 @@ use serde_json::json;
 use server::{
     context::Context,
     decisions::{Choice, Decisions, NewAnswer},
-    goals::{Goals, Words},
+    documents::{Documents, SaveError, VersionNumber},
+    goals::{Goals, InvalidRevision, Words},
     numbers::{GoalNumber, IssueNumber},
     products::{Agent, Agents, Product, Program},
     runs::{HandInError, HandedIn, Runs},
@@ -228,6 +229,33 @@ impl Work {
         let body = json!({"product": product, "title": "Fold constants", "goal": goal});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
+    }
+
+    /// What keeps the words of the goal.
+    pub(crate) async fn document(&self) -> DocumentId {
+        let id: Uuid = sqlx::query_scalar("select id from goal where number = $1")
+            .bind(self.goal.get())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        DocumentId::new(id.as_u128())
+    }
+
+    pub(crate) async fn save_goal(
+        &self,
+        caller: Caller,
+        read: VersionNumber,
+        words: &Words,
+    ) -> Result<VersionNumber, SaveError<InvalidRevision>> {
+        let documents: Documents = service(&self.pool, caller);
+        documents.save(self.document().await, read, words).await
+    }
+
+    /// What ada does on the web page, after they read the version `read`.
+    pub(crate) async fn edit_goal(&self, read: VersionNumber, text: GoalText) -> VersionNumber {
+        let words = Words::parse(text).unwrap();
+        let saved = self.save_goal(Caller::Web(self.ada), read, &words).await;
+        saved.unwrap()
     }
 
     /// Makes this person the owner of the issue.

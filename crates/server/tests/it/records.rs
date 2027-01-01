@@ -413,7 +413,7 @@ const REFUSED: [(&str, &str); 56] = [
     ),
     (
         "goal_owner_id_fkey",
-        "insert into goal (product, owner_id) select 'poggle', id from app limit 1",
+        "insert into goal (id, product, owner_id) select id, 'poggle', id from app limit 1",
     ),
     (
         "person_id_kind_fkey",
@@ -449,15 +449,27 @@ async fn assert_refused(pool: &PgPool, changes: &[(&str, &'static str)]) {
 }
 
 /// Changes to the history, and to what it points to.
-const FINAL: [(&str, &str); 17] = [
+const FINAL: [(&str, &str); 19] = [
     ("the_history_is_final", "update event set type = 'other'"),
     ("the_history_is_final", "delete from event"),
     ("the_history_is_final", "truncate event"),
-    ("an_edit_is_final", "update goal_edit set why = 'Other'"),
-    ("an_edit_is_final", "delete from goal_edit"),
-    ("an_edit_is_final", "truncate goal_edit cascade"),
-    ("a_goal_has_words", "update goal set edit = 2"),
-    ("edits_only_rise", "update goal set edit = 1"),
+    (
+        "a_version_is_final",
+        "update document_version set content = '{}'",
+    ),
+    ("a_version_is_final", "delete from document_version"),
+    ("a_version_is_final", "truncate document_version cascade"),
+    (
+        "a_version_follows_the_last_one",
+        "insert into document_version (document_id, number, content, saved_by)
+        select document_id, 3, content, saved_by from document_version",
+    ),
+    (
+        "a_document_has_its_version",
+        "update document set version = 2",
+    ),
+    ("versions_only_rise", "update document set version = 1"),
+    ("a_goal_is_a_document", "update goal set product = 'other'"),
     ("a_result_is_final", "update run set report = '{}'"),
     ("a_result_is_final", "update run set input = '{\"a\": 1}'"),
     ("a_result_is_final", "delete from run"),
@@ -481,10 +493,13 @@ async fn nobody_can_change_what_happened(pool: PgPool) {
         select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
             now() from person;
         with new as (
-            insert into goal (product, owner_id) select 'poggle', id from person returning id
+            insert into document (kind, product) values ('goal', 'poggle') returning id
+        ), words as (
+            insert into document_version (document_id, number, content, saved_by)
+            select new.id, 1, '{}', person.id from new, person
         )
-        insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
-        select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new;",
+        insert into goal (id, product, owner_id)
+        select new.id, 'poggle', person.id from new, person;",
     )
     .execute(&pool)
     .await
@@ -529,11 +544,14 @@ async fn the_goal_of_an_issue_is_of_its_product(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     let assign = async |product: &str| {
         sqlx::query_scalar::<_, Uuid>(
-            "with new as (
-                insert into goal (product, owner_id) select $2, id from person returning id
-            ), words as (
-                insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
-                select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new
+            "with words as (
+                insert into document (kind, product) values ('goal', $2) returning id
+            ), version as (
+                insert into document_version (document_id, number, content, saved_by)
+                select words.id, 1, '{}', person.id from words, person
+            ), new as (
+                insert into goal (id, product, owner_id)
+                select words.id, $2, person.id from words, person returning id
             )
             update issue set goal_id = new.id from new where issue.id = $1 returning issue.id",
         )

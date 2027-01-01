@@ -19,7 +19,7 @@ use kernel::{
     steps::{Blame, Step},
 };
 use serde_json::{Value, json};
-use server::goals::{EditNumber, Goals, Words};
+use server::documents::VersionNumber;
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
@@ -27,7 +27,7 @@ use crate::{
         edit_criterion, is_build, is_check, is_plan, is_review, is_writing, link, planned_with,
     },
     client::{enroll, get, member, post, post_as},
-    work::{Work, covers, criterion, goal_text, handed_in, service},
+    work::{Work, covers, criterion, goal_text, handed_in},
 };
 
 const SECTION: &str = "\n# What people said about its parts\n\n";
@@ -140,13 +140,12 @@ async fn with_a_full_plan(pool: PgPool) -> Work {
     work
 }
 
-async fn reword(work: &Work, read: EditNumber, revision: u32, text: &str) {
-    let words = Words::parse(GoalText {
-        criteria: vec![criterion(revision, text)],
+async fn reword(work: &Work, read: VersionNumber, revision: u32, words: &str) {
+    let text = GoalText {
+        criteria: vec![criterion(revision, words)],
         ..goal_text()
-    });
-    let goals: Goals = service(&work.pool, Caller::Web(work.ada));
-    goals.edit(work.goal, read, words.unwrap()).await.unwrap();
+    };
+    work.edit_goal(read, text).await;
 }
 
 /// Written out, because the types and the contract would change together.
@@ -316,9 +315,9 @@ async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPoo
 async fn a_comment_keeps_the_words_that_it_was_about(pool: PgPool) {
     let work = Work::new(pool).await;
     let first = comment(&work, &folds(1), "Why?").await;
-    reword(&work, EditNumber::FIRST, 1, "It folds constants").await;
+    reword(&work, VersionNumber::FIRST, 1, "It folds constants").await;
     let second = comment(&work, &folds(1), "And sums?").await;
-    reword(&work, EditNumber::new(2), 3, "It folds all").await;
+    reword(&work, VersionNumber::new(2), 3, "It folds all").await;
     assert_eq!(second.words, "It folds constants");
     assert_eq!(first.words, "It folds");
     assert_eq!(open(&work).await, [first, second]);

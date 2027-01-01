@@ -1,0 +1,165 @@
+//! Nothing else reads or writes the tables `document` and `document_version`.
+
+use kernel::{
+    ids::{DocumentId, PersonId},
+    products::ProductName,
+};
+use sqlx::{PgConnection, PgExecutor, types::Json};
+
+use super::{Content, Head, Kind, Listed, Version, VersionNumber};
+use crate::{
+    columns::{LoginColumn, ProductColumn, json},
+    context::Reader,
+    keys::{Key as _, KeyColumn},
+};
+
+struct Row<T> {
+    number: VersionNumber,
+    content: Json<T>,
+}
+
+#[expect(
+    clippy::as_conversions,
+    reason = "sqlx reads this `as` as the type of the parameter"
+)]
+pub(super) async fn insert<C: Content>(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    content: &C,
+    person: PersonId,
+) -> sqlx::Result<DocumentId> {
+    let id = sqlx::query_scalar!(
+        r#"with created as (
+            insert into document (kind, product) values ($1, $2) returning id, version
+        )
+        insert into document_version (document_id, number, content, saved_by)
+        select id, version, $3, $4 from created
+        returning document_id as "id: KeyColumn""#,
+        C::KIND as Kind,
+        product.as_str(),
+        json(content.saved())?,
+        person.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(id.into())
+}
+
+/// Keeps others from saving a version until the end of the transaction.
+pub(super) async fn lock(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+) -> sqlx::Result<Option<Head>> {
+    sqlx::query_as!(
+        Head,
+        r#"select kind as "kind: Kind", product as "product: ProductColumn",
+            version as "newest: VersionNumber"
+        from document where id = $1 for no key update"#,
+        document.uuid(),
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// The newest version, which stays the newest until the end of the transaction.
+pub(crate) async fn keep<C: Content>(
+    db: &mut PgConnection,
+    document: DocumentId,
+) -> sqlx::Result<Version<C::Saved>> {
+    sqlx::query!(
+        "select from document where id = $1 for share",
+        document.uuid()
+    )
+    .execute(&mut *db)
+    .await?;
+    // A query that waits for the lock does not see the version that it waited for.
+    newest::<C>(db, document).await
+}
+
+/// For a page. Somebody can save another one right afterwards.
+pub(crate) async fn newest<C: Content>(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+) -> sqlx::Result<Version<C::Saved>> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"select number as "number: VersionNumber", content as "content: Json<C::Saved>"
+        from document join document_version on document_id = id and number = version
+        where id = $1"#,
+        document.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(Version {
+        number: row.number,
+        content: row.content.0,
+    })
+}
+
+/// The database refuses a `number` that is not the next one.
+pub(super) async fn append(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+    number: VersionNumber,
+    content: &impl Content,
+    person: PersonId,
+) -> sqlx::Result<bool> {
+    let appended = sqlx::query!(
+        "with saved as (
+            update document set version = $2 where id = $1 returning id, version
+        )
+        insert into document_version (document_id, number, content, saved_by)
+        select id, version, $3, $4 from saved",
+        document.uuid(),
+        number.get(),
+        json(content.saved())?,
+        person.uuid(),
+    )
+    .execute(db)
+    .await?;
+    Ok(appended.rows_affected() == 1)
+}
+
+pub(super) async fn versions_for(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    document: DocumentId,
+) -> sqlx::Result<Vec<Listed>> {
+    sqlx::query_as!(
+        Listed,
+        r#"select number as "number: VersionNumber", login as "by: LoginColumn", saved_at as at
+        from document
+        join document_version on document_id = document.id
+        join person on person.id = saved_by
+        where document.id = $1 and role_in($2, product) is not null
+        order by number desc"#,
+        document.uuid(),
+        reader.person().uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+#[expect(
+    clippy::as_conversions,
+    reason = "sqlx reads this `as` as the type of the parameter"
+)]
+pub(super) async fn version_for<C: Content>(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    document: DocumentId,
+    number: VersionNumber,
+) -> sqlx::Result<Option<C::Saved>> {
+    let content = sqlx::query_scalar!(
+        r#"select content as "content: Json<C::Saved>"
+        from document join document_version on document_id = id
+        where id = $1 and kind = $2 and number = $3 and role_in($4, product) is not null"#,
+        document.uuid(),
+        C::KIND as Kind,
+        number.get(),
+        reader.person().uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(content.map(|content| content.0))
+}

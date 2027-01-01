@@ -13,6 +13,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { numberParams } from "../../components/number-params";
 import { Page } from "../../components/page";
 import { IssuePage } from "../../features/issues/issue-page";
+import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/$number")({
 	staticData: { destination: null, section: "/issues" },
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/_app/issues/$number")({
 });
 
 function IssueRoute() {
-	const { client } = Route.useRouteContext();
+	const client = useApiClient();
 	const { number } = Route.useParams();
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
@@ -49,7 +50,7 @@ function IssueRoute() {
 			place={`#${issue.number}`}
 			width="full"
 		>
-			<IssuePage key={issue.number} client={client} issue={issue} />
+			<IssuePage key={issue.number} issue={issue} />
 		</Page>
 	);
 }

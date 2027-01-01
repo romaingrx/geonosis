@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select goal.id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            login as \"login: LoginColumn\", edit as \"edit: EditNumber\"\n        from goal join person on person.id = owner_id\n        where goal.id = $1 for share of goal",
+  "query": "with created as (\n            insert into goal (id, product, owner_id) values ($1, $2, $3)\n            returning id, number, product, owner_id\n        )\n        select created.id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            login as \"login: LoginColumn\"\n        from created join person on person.id = owner_id",
   "describe": {
     "columns": [
       {
@@ -57,21 +57,12 @@
             "name": "login"
           }
         }
-      },
-      {
-        "ordinal": 5,
-        "name": "edit: EditNumber",
-        "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "goal",
-            "name": "edit"
-          }
-        }
       }
     ],
     "parameters": {
       "Left": [
+        "Uuid",
+        "Text",
         "Uuid"
       ]
     },
@@ -80,9 +71,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "2cf94ca9c34a766457a3453b79c9e36682c9206fffec1ea049e34443f1b07c0f"
+  "hash": "4fcd7daddbc9dec7c8655457060a3dc923422b10be8025e0f4e20961d70f9bf1"
 }

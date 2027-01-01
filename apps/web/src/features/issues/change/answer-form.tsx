@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import {
 	answerDecisionMutation,
 	answerReasonSchema,
@@ -14,10 +13,10 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { saveErrorText } from "../../../components/save-error-text";
+import { useApiClient } from "../../../use-api-client";
 import { useOptionLabel } from "./use-option-label";
 
 interface AnswerFormProps {
-	client: Client;
 	issue: number;
 	decision: Decision;
 	draft: string | null;
@@ -29,7 +28,6 @@ interface AnswerFormProps {
 }
 
 export function AnswerForm({
-	client,
 	issue,
 	decision: { id, subject, version, question, options },
 	draft,
@@ -38,6 +36,7 @@ export function AnswerForm({
 	onKeep,
 	onDrop,
 }: AnswerFormProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const confirm = useConfirm();
 	const optionLabel = useOptionLabel();

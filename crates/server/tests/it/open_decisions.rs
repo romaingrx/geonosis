@@ -10,7 +10,8 @@ use api::{
 use axum::http::StatusCode;
 use kernel::{actors::Caller, ids::PersonId, issues::IssueState, steps::Step};
 use server::{
-    goals::{EditNumber, Goals, Words},
+    documents::VersionNumber,
+    goals::{Goals, Words},
     issues::Issues,
 };
 use sqlx::{PgPool, types::Uuid};
@@ -104,14 +105,9 @@ async fn a_question_about_older_words_waits_for_nobody(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.until_asked().await;
     assert_eq!(on_both_pages(&work, work.ada, "ada").await.len(), 1);
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
     let mut text = goal_text();
     text.criteria = vec![criterion(2, "It folds everything")];
-    let words = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::new(1), words)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
     assert_eq!(
         on_both_pages(&work, work.ada, "ada").await,
         Vec::<Uuid>::new()

@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import { SegmentedControl } from "@geonosis/ui/components/segmented-control";
@@ -19,7 +18,6 @@ import { CommentedPart } from "../comments/commented-part";
 import type { Comments } from "../comments/use-comments";
 
 interface MapChangeProps {
-	client: Client;
 	product: string;
 	planned: ReadonlyArray<MapDifference>;
 	proof: ChangeDetails["proof"];
@@ -30,7 +28,6 @@ interface MapChangeProps {
 /** What the change does to the map: what the code does once it is proven, and what is
  *  planned until then. */
 export function MapChange({
-	client,
 	product,
 	planned,
 	proof,
@@ -65,12 +62,7 @@ export function MapChange({
 			}
 		>
 			{isDrawn ? (
-				<DifferenceMap
-					client={client}
-					product={product}
-					differences={shown}
-					view={view}
-				/>
+				<DifferenceMap product={product} differences={shown} view={view} />
 			) : null}
 			<FactList label={title}>
 				{rows.map(({ key, difference, match }) =>

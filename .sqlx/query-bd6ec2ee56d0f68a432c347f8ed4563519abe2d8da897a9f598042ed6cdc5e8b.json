@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from document where id = $1 for share",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd6ec2ee56d0f68a432c347f8ed4563519abe2d8da897a9f598042ed6cdc5e8b"
+}

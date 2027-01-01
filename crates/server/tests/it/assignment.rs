@@ -25,11 +25,7 @@ use kernel::{
     steps::{Seen, Step},
 };
 use serde_json::{Value, json};
-use server::{
-    goals::{EditNumber, Goals, Words},
-    products::Products,
-    tokens::Audience,
-};
+use server::{documents::VersionNumber, products::Products, tokens::Audience};
 use sqlx::{PgPool, Postgres, Transaction, types::Uuid};
 use tokio::time::timeout;
 use tower::ServiceExt as _;
@@ -40,7 +36,7 @@ use crate::{
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
         REPO, Work, built, checks_repo, commit, covers, criterion, failed_checks, goal_text,
-        handed_in, part, planned, repo, service,
+        handed_in, part, planned, repo,
     },
 };
 
@@ -347,12 +343,7 @@ pub(crate) async fn edit_criterion(work: &Work) {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
     };
-    let goals: Goals = service(&work.pool, Caller::Web(work.ada));
-    let words = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::FIRST, words)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
 }
 
 pub(crate) fn link() -> MapDifference {
@@ -377,12 +368,7 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
         ],
         ..goal_text()
     };
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    let words = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::FIRST, words)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
 
     let two = [("folds", 1), ("sums", 2)].map(|(id, revision)| Covered::Criterion {
         id: id.to_owned(),
@@ -969,15 +955,11 @@ async fn core_has_no_work_for_other_jobs_until_now(pool: PgPool) {
 async fn nobody_builds_a_goal_that_was_not_approved(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(is_build).await;
-    let words = Words::parse(GoalText {
+    let text = GoalText {
         outcome: "Everything is folded".to_owned(),
         ..goal_text()
-    });
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    goals
-        .edit(work.goal, EditNumber::FIRST, words.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, text).await;
     assert_eq!(
         work.refused(run, ask()).await,
         (StatusCode::CONFLICT, ErrorCode::NotReady)

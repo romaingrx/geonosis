@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select content as \"content: Json<C::Saved>\"\n        from document join document_version on document_id = id\n        where id = $1 and kind = $2 and number = $3 and role_in($4, product) is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content: Json<C::Saved>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "document_kind",
+            "kind": {
+              "Enum": [
+                "goal"
+              ]
+            }
+          }
+        },
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6dcfff6a81dcfbb03bb32db2a91589b4546aba96bd3ab8a145c85be62466d1b9"
+}

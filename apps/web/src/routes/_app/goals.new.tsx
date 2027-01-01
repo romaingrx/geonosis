@@ -27,11 +27,10 @@ export const Route = createFileRoute("/_app/goals/new")({
 });
 
 function NewGoalRoute() {
-	const { client } = Route.useRouteContext();
 	const { t } = useLingui();
 	return (
 		<Page title={t`New goal`} width="full">
-			<NewGoalForm client={client} />
+			<NewGoalForm />
 		</Page>
 	);
 }
