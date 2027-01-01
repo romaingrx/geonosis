@@ -25,16 +25,20 @@ pub(crate) enum UsualErrors {
 pub(crate) struct Failure(ErrorBody);
 
 impl Failure {
-    /// The caller gets the text of the error, except when the server failed. Then
-    /// only the operator does.
+    /// The caller gets the text of the error, except when the server or the code host
+    /// failed. Then only the operator does.
     #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
     pub(crate) fn new(code: ErrorCode, error: &dyn Error) -> Self {
-        let message = if code == ErrorCode::Internal {
-            eprintln!("{error}");
-            "the server failed".to_owned()
+        let hidden = if code == ErrorCode::Internal {
+            "the server failed"
+        } else if code == ErrorCode::CodeHostFailed {
+            "the code host did not answer"
         } else {
-            error.to_string()
+            let message = error.to_string();
+            return Self(ErrorBody { code, message });
         };
+        eprintln!("{error}");
+        let message = hidden.to_owned();
         Self(ErrorBody { code, message })
     }
 }
@@ -52,13 +56,15 @@ impl IntoResponse for Failure {
             | ErrorCode::GoalNotFound
             | ErrorCode::DecisionNotFound
             | ErrorCode::RunNotFound
-            | ErrorCode::MapNotFound => StatusCode::NOT_FOUND,
+            | ErrorCode::MapNotFound
+            | ErrorCode::CodeNotFound => StatusCode::NOT_FOUND,
             ErrorCode::Outdated
             | ErrorCode::AlreadyClaimed
             | ErrorCode::OnHold
             | ErrorCode::NotReady
             | ErrorCode::RunEnded => StatusCode::CONFLICT,
             ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            ErrorCode::CodeHostFailed => StatusCode::BAD_GATEWAY,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, axum::Json(self.0)).into_response()

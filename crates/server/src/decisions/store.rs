@@ -216,6 +216,20 @@ pub(crate) async fn of_issue(
         .collect())
 }
 
+/// What this question about a merge of this issue covers.
+pub(crate) async fn merge_version(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    decision: DecisionId,
+) -> sqlx::Result<Option<Version>> {
+    let version = sqlx::query_scalar!(
+        "select version from decision where id = $1 and issue_id = $2 and subject = 'merge'",
+        decision.uuid(),
+        issue.uuid(),
+    );
+    Ok(version.fetch_optional(db).await?.map(Version::new))
+}
+
 /// Why somebody said no to the merge of this version.
 pub(crate) async fn merge_refusal(
     db: impl PgExecutor<'_>,

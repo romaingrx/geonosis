@@ -1,4 +1,3 @@
-import { isNotFoundError } from "@geonosis/logic/errors";
 import {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
@@ -9,8 +8,9 @@ import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { numberParams } from "../components/number-params";
+import { orNotFound } from "../components/or-not-found";
 import { Page } from "../components/page";
 import { IssuePage } from "../features/issues/issue-page";
 
@@ -25,15 +25,12 @@ export const Route = createFileRoute("/issues/$number")({
 		queryClient
 			.infiniteQuery(issueHistoryQueryOptions(client, params.number))
 			.catch(noop);
-		try {
-			await queryClient.query({
+		await orNotFound(
+			queryClient.query({
 				...issueQueryOptions(client, params.number),
 				staleTime: "static",
-			});
-		} catch (error) {
-			if (isNotFoundError(error)) throw notFound();
-			throw error;
-		}
+			}),
+		);
 	},
 	component: IssueRoute,
 	pendingComponent: IssuePending,

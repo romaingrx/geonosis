@@ -10,6 +10,11 @@ import { numberInUrl } from "../lib/number-in-url";
 
 export const issueNumberSchema = numberInUrl(zGetIssuePath.shape.number);
 
+/** The number of the part that the page of the code shows. */
+export const codeSearchSchema = z.object({
+	part: z.int().min(1).optional().catch(undefined),
+});
+
 export const issueStates = zIssueState.options;
 
 export const newIssueTitleSchema = z.object({

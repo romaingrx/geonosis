@@ -84,6 +84,12 @@ function translateApiError(error: ApiError): Translation {
 				description: i18n._(msg`Try again in a moment.`),
 				severity: "error",
 			};
+		case "outside":
+			return {
+				title: i18n._(msg`GitHub did not answer.`),
+				description: i18n._(msg`Try again in a moment.`),
+				severity: "warning",
+			};
 		case "invalid":
 			return {
 				title: i18n._(msg`Check your input.`),

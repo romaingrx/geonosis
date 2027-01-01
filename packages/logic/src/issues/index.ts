@@ -4,6 +4,8 @@ export type {
 	Author,
 	Cause,
 	ChangeDetails,
+	ChangedCode,
+	ChangedFile,
 	Covered,
 	Answerer,
 	Decision,
@@ -18,6 +20,7 @@ export type {
 	NewAnswer,
 	NewIssue,
 	Outcome,
+	PartCode,
 	PartDifference,
 	Run,
 	RunStatus,
@@ -29,12 +32,14 @@ export { needsReason } from "./needs-reason";
 export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
+	issueCodeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
 } from "./queries";
 export {
 	answerReasonSchema,
+	codeSearchSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

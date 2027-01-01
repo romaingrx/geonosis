@@ -26,6 +26,8 @@ pub enum ErrorCode {
     DecisionNotFound,
     RunNotFound,
     MapNotFound,
+    /// The code host does not give this code, and trying again does not help.
+    CodeNotFound,
     /// The token does not say who asks, or not any more.
     UnknownToken,
     /// The caller may not do this. Only a person on the web page can approve.
@@ -40,6 +42,8 @@ pub enum ErrorCode {
     NotReady,
     /// The run has ended, so it can hand in nothing.
     RunEnded,
+    /// The code host did not answer.
+    CodeHostFailed,
     /// The server failed. The request was not wrong.
     Internal,
 }

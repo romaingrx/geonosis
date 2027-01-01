@@ -147,13 +147,17 @@ pub(crate) fn differences(
 ) -> Vec<PartDifference> {
     let parts = change.differences().into_iter().zip(titles);
     parts
-        .map(|(Difference { repo, base, head }, title)| PartDifference {
-            repo: repo_name(&repo),
-            base: commit_hash(&base),
-            head: commit_hash(&head),
-            title,
-        })
+        .map(|(difference, title)| part_difference(&difference, title))
         .collect()
+}
+
+pub(crate) fn part_difference(difference: &Difference, title: Option<String>) -> PartDifference {
+    PartDifference {
+        repo: repo_name(&difference.repo),
+        base: commit_hash(&difference.base),
+        head: commit_hash(&difference.head),
+        title,
+    }
 }
 
 fn repo_name(repo: &Repo) -> RepoName {

@@ -88,7 +88,7 @@ export function AnswerForm({
 			<form
 				noValidate
 				aria-label={inlineMarkdownText(question)}
-				className="flex flex-col gap-3 px-3 pt-1 pb-3 sm:pl-7.5"
+				className="flex flex-col gap-3"
 				onChange={() => {
 					const reason = form.getValues("reason");
 					if (reason === null) onDrop();

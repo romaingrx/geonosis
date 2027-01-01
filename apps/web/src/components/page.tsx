@@ -11,12 +11,14 @@ import { cn } from "@geonosis/ui/lib/utils";
 import { DetailTopBar } from "@geonosis/ui/patterns/detail-layout";
 import { useLingui } from "@lingui/react/macro";
 import { Link, type LinkProps } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useDestinations } from "../commands/use-destinations";
 
 const WIDTH = {
 	record: "mx-auto max-w-4xl",
 	full: "",
+	/** As high as the window under the top bar, for a page that scrolls inside. */
+	fill: "flex h-[calc(100dvh-3rem)] flex-col p-0",
 } as const;
 
 interface PageProps {
@@ -24,6 +26,8 @@ interface PageProps {
 	title: string;
 	/** The destination that the page belongs to. A failure belongs to none. */
 	root?: LinkProps["to"];
+	/** The link to the record that the page is a part of. */
+	parent?: ReactElement;
 	place?: string;
 	width?: keyof typeof WIDTH;
 	children: ReactNode;
@@ -34,6 +38,7 @@ interface PageProps {
 export function Page({
 	title,
 	root,
+	parent,
 	place,
 	width = "record",
 	children,
@@ -59,6 +64,14 @@ export function Page({
 										{i18n._(here.title)}
 									</BreadcrumbLink>
 								</BreadcrumbItem>
+								{parent !== undefined && (
+									<>
+										<BreadcrumbSeparator />
+										<BreadcrumbItem>
+											<BreadcrumbLink render={parent} />
+										</BreadcrumbItem>
+									</>
+								)}
 								{place !== undefined && (
 									<>
 										<BreadcrumbSeparator />

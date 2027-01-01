@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -241,6 +241,37 @@ export function handleGetIssueChange(response?: HandleGetIssueChangeResponse | H
     }, options);
 }
 
+export type HandleGetIssueCodeResponse = {
+    body: GetIssueCodeResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/issues/{number}/code` operation.
+ */
+export function handleGetIssueCode(response?: HandleGetIssueCodeResponse | HttpResponseResolver<{
+    number: string;
+}, never, GetIssueCodeResponses[200] | GetIssueCodeErrors[400] | GetIssueCodeErrors[404] | GetIssueCodeErrors[500] | GetIssueCodeErrors[502]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        number: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/issues/:number/code`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleGetIssueHistoryResponse = {
     body: GetIssueHistoryResponses[200];
     status?: 200;
@@ -425,6 +456,10 @@ export type MswHandlerFactories = {
      */
     getIssueChange: typeof handleGetIssueChange;
     /**
+     * Handler for the `GET /api/issues/{number}/code` operation.
+     */
+    getIssueCode: typeof handleGetIssueCode;
+    /**
      * Handler for the `GET /api/issues/{number}/history` operation.
      */
     getIssueHistory: typeof handleGetIssueHistory;
@@ -469,6 +504,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         createIssue: wrap(handleCreateIssue),
         getIssue: wrap(handleGetIssue),
         getIssueChange: wrap(handleGetIssueChange),
+        getIssueCode: wrap(handleGetIssueCode),
         getIssueHistory: wrap(handleGetIssueHistory),
         listMaps: wrap(handleListMaps),
         getMap: wrap(handleGetMap),
@@ -487,6 +523,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return [
             invoke(pick.answerDecision, overrides.answerDecision),
             invoke(pick.getIssueChange, overrides.getIssueChange),
+            invoke(pick.getIssueCode, overrides.getIssueCode),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),
             invoke(pick.handIn, overrides.handIn),

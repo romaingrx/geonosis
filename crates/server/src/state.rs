@@ -24,6 +24,7 @@ pub(crate) struct People {
     pub(crate) pool: PgPool,
     /// Until there is a sign-in, everyone who reaches this listener is this person.
     pub(crate) person: PersonId,
+    pub(crate) github: GitHub,
 }
 
 /// What the listener for the pods of runs keeps as long as it runs.

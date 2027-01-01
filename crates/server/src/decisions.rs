@@ -25,7 +25,10 @@ pub(crate) use self::{
     needed::Needed,
     routes::{Contract, routes},
     service::{answers, ask, reassign},
-    store::{MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, of_issue},
+    store::{
+        MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, merge_version,
+        of_issue,
+    },
 };
 use crate::{
     history::{FromTo, Message, Subject},

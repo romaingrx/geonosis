@@ -20,7 +20,7 @@ use kube::{
     config::{KubeConfigOptions, Kubeconfig, KubeconfigError},
 };
 use server::{
-    ForPods, Listeners,
+    ForPeople, ForPods, Listeners,
     database::{self, OpenError},
     github::{
         APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubError, RegisterError, Registration,
@@ -225,16 +225,22 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let people = listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?;
+    let listener = listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?;
     let work = Work::read().await?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
 
     let pool = database::open(&database).await?;
-    let (person, pods, core) = match work {
-        Work::People => (people::enroll(&pool, &login).await?, None, None),
+    let (person, github, pods, core) = match work {
+        Work::People => (
+            people::enroll(&pool, &login).await?,
+            GitHub::default(),
+            None,
+            None,
+        ),
         Work::Pods(cluster) => (
             people::enroll(&pool, &login).await?,
+            GitHub::default(),
             Some(cluster.for_pods(Products::default(), GitHub::default())),
             None,
         ),
@@ -243,7 +249,8 @@ async fn serve() -> Result<(), CommandError> {
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;
             let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
-            (person, Some(cluster.for_pods(products, github)), Some(core))
+            let pods = cluster.for_pods(products, github.clone());
+            (person, github, Some(pods), Some(core))
         }
     };
     people::make_admin(&pool, person).await?;
@@ -253,7 +260,12 @@ async fn serve() -> Result<(), CommandError> {
             None => pending().await,
         }
     });
-    server::serve(Listeners { people, pods }, pool, person, core)
+    let people = ForPeople {
+        listener,
+        person,
+        github,
+    };
+    server::serve(Listeners { people, pods }, pool, core)
         .await
         .map_err(CommandError::Serve)
 }

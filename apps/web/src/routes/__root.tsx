@@ -4,6 +4,7 @@ import { catalog } from "../commands/catalog";
 import { DestinationCommands } from "../commands/destination-commands";
 import { ListHighlights } from "../commands/list-highlights";
 import { NotFound } from "../components/not-found";
+import { DraftsProvider } from "../features/issues/change/drafts";
 import type { RouterContext } from "../router-context";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -17,7 +18,9 @@ function Root() {
 		<AppCommands globalScope={catalog.global}>
 			<DestinationCommands />
 			<ListHighlights>
-				<Outlet />
+				<DraftsProvider>
+					<Outlet />
+				</DraftsProvider>
 			</ListHighlights>
 		</AppCommands>
 	);

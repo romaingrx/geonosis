@@ -13,6 +13,7 @@ const STATUS: Record<ErrorCode, number> = {
 	decision_not_found: 404,
 	run_not_found: 404,
 	map_not_found: 404,
+	code_not_found: 404,
 	method_not_allowed: 405,
 	outdated: 409,
 	already_claimed: 409,
@@ -20,6 +21,7 @@ const STATUS: Record<ErrorCode, number> = {
 	not_ready: 409,
 	run_ended: 409,
 	internal: 500,
+	code_host_failed: 502,
 };
 
 /** An `ApiError` with the status that the server gives to its code. */

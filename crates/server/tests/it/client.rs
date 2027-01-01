@@ -9,7 +9,10 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people::{self, Account, Login, System};
+use server::{
+    github::GitHub,
+    people::{self, Account, Login, System},
+};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -75,6 +78,11 @@ pub(crate) async fn send<T: DeserializeOwned>(
     (status, serde_json::from_value(body).unwrap())
 }
 
+/// Without a repo on GitHub.
+pub(crate) fn people_app(pool: &PgPool, person: PersonId) -> Router {
+    server::people_app(pool.clone(), person, GitHub::default())
+}
+
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
     get_as(pool, ada(pool).await, path).await
 }
@@ -84,7 +92,7 @@ pub(crate) async fn get_as<T: DeserializeOwned>(
     person: PersonId,
     path: &str,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), person);
+    let app = people_app(pool, person);
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
@@ -103,7 +111,7 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), ada(pool).await);
+    let app = people_app(pool, ada(pool).await);
     send(app, json_post(path, body)).await
 }
 

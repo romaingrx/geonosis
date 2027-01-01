@@ -2,17 +2,20 @@ import type { Client } from "@geonosis/api/client";
 import {
 	getIssue,
 	getIssueChange,
+	getIssueCode,
 	getIssueHistory,
 	listIssues,
 } from "@geonosis/api/sdk";
 import type {
 	ChangeDetails,
+	ChangedCode,
 	Issue,
 	PageIssue,
 	PageIssueEvent,
 } from "@geonosis/api/types";
 import {
 	zGetIssueChangeResponse,
+	zGetIssueCodeResponse,
 	zGetIssueHistoryResponse,
 	zGetIssueResponse,
 	zListIssuesResponse,
@@ -72,6 +75,36 @@ export function issueChangeQueryOptions(client: Client, number: number) {
 				zGetIssueChangeResponse,
 			),
 		refetchInterval: REFRESH_INTERVAL_MS,
+	});
+}
+
+const CODE_STALE_TIME_MS = 60_000;
+
+/** The code that a question about a merge covers. Only a landing on a newer
+ *  main changes it, so it does not refresh by itself. */
+export function issueCodeQueryOptions(
+	client: Client,
+	number: number,
+	decision: string,
+) {
+	return queryOptions<
+		ChangedCode,
+		RequestError,
+		ChangedCode,
+		ReturnType<typeof issueKeys.code>
+	>({
+		queryKey: issueKeys.code(number, decision),
+		queryFn: ({ signal }) =>
+			unwrapSdk(
+				getIssueCode({
+					client,
+					path: { number },
+					query: { decision },
+					signal,
+				}),
+				zGetIssueCodeResponse,
+			),
+		staleTime: CODE_STALE_TIME_MS,
 	});
 }
 

@@ -1,11 +1,11 @@
-import { isNotFoundError } from "@geonosis/logic/errors";
 import { goalNumberSchema, goalQueryOptions } from "@geonosis/logic/goals";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { numberParams } from "../components/number-params";
+import { orNotFound } from "../components/or-not-found";
 import { Page } from "../components/page";
 import { GoalPage } from "../features/goals/goal-page";
 
@@ -13,15 +13,12 @@ export const Route = createFileRoute("/goals/$number")({
 	staticData: { destination: null },
 	params: numberParams(goalNumberSchema),
 	loader: async ({ context: { client, queryClient }, params }) => {
-		try {
-			await queryClient.query({
+		await orNotFound(
+			queryClient.query({
 				...goalQueryOptions(client, params.number),
 				staleTime: "static",
-			});
-		} catch (error) {
-			if (isNotFoundError(error)) throw notFound();
-			throw error;
-		}
+			}),
+		);
 	},
 	component: GoalRoute,
 	pendingComponent: GoalPending,

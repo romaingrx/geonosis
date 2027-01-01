@@ -1,0 +1,233 @@
+import {
+	handleAnswerDecision,
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueCode,
+	handleGetIssueHistory,
+} from "@geonosis/api/msw";
+import {
+	type Decision,
+	issueChangeQueryOptions,
+	type PartCode,
+} from "@geonosis/logic/issues";
+import { errorResponse, makeIssue } from "@geonosis/logic/testing";
+import { giveElementsSize } from "@geonosis/ui/testing";
+import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupApp } from "../app";
+import { NO_CHANGE } from "../issues/no-change";
+import { A, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
+
+const { server, openApp } = setupApp();
+
+const FIRST = { ...SHOP, title: "Parse the date" };
+const QUESTION = merge(1, [FIRST, DOCS]);
+const PARTS = [
+	part(FIRST, [file("src/date.ts", 2), file("src/day.ts", 1)]),
+	part(DOCS, [file("readme.md", 4)]),
+];
+
+const pageOf = ({ id }: Decision) => `/issues/7/changes/${id}`;
+const show = (...decisions: Decision[]) =>
+	server.use(handleGetIssueChange({ body: { ...NO_CHANGE, decisions } }));
+const give = (...parts: PartCode[]) =>
+	server.use(handleGetIssueCode({ body: { parts } }));
+const openAnswer = async () =>
+	userEvent.click(await screen.findByRole("button", { name: "Answer" }));
+const findFiles = () => screen.findByRole("list", { name: "Changed files" });
+
+beforeEach(() => {
+	show(QUESTION);
+	give(...PARTS);
+	server.use(
+		handleGetIssue({ body: makeIssue({ title: "Show the date" }) }),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
+	);
+});
+
+describe("the page with the code of a merge", () => {
+	it("lists the files of the first part, with a link to the issue", async () => {
+		const { container } = openApp(pageOf(QUESTION));
+		const files = await findFiles();
+		expect(
+			within(files)
+				.getAllByRole("button")
+				.map((button) => button.textContent),
+		).toEqual(["date.ts+2", "day.ts+1"]);
+		expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+			"Parse the date",
+		);
+		expect(screen.getByRole("link", { name: "#7" })).toHaveAttribute(
+			"href",
+			"/issues/7",
+		);
+		expect(
+			screen.getByRole("link", { name: /^Open on GitHub/ }),
+		).toHaveAttribute(
+			"href",
+			`https://github.com/ada/shop/compare/${A}...${B}`,
+		);
+		await expectNoAxeViolations(container);
+	});
+
+	it("goes to another part, and to the first for a part that is not there", async () => {
+		const { router } = openApp(`${pageOf(QUESTION)}?part=9`);
+		const parts = await screen.findByRole("navigation", { name: "Parts" });
+		expect(
+			within(parts).getByRole("link", { current: "page" }),
+		).toHaveTextContent("Parse the date");
+		await userEvent.click(
+			within(parts).getByRole("link", { name: /ada\/docs/ }),
+		);
+		expect(
+			await screen.findByRole("button", { name: /^readme\.md/ }),
+		).toBeVisible();
+		expect(router.state.location.search).toEqual({ part: 2 });
+	});
+
+	it("keeps the chosen layout", async () => {
+		const first = openApp(pageOf(QUESTION));
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Two columns" }),
+		);
+		first.unmount();
+		openApp(pageOf(QUESTION));
+		expect(
+			await screen.findByRole("button", { name: "Two columns" }),
+		).toBePressed();
+	});
+
+	it("names what it can not show, with a link to GitHub", async () => {
+		giveElementsSize();
+		give(
+			part(
+				FIRST,
+				[
+					file("logo.png", 0, { patch: null }),
+					file("huge.json", 9000, { patch: null }),
+				],
+				false,
+			),
+		);
+		openApp(pageOf(QUESTION));
+		expect(await screen.findByRole("status")).toHaveTextContent(
+			"This change is too large to show here. Some files are missing. Open on GitHub",
+		);
+		expect(
+			await screen.findByText(/^No lines to show: not text/),
+		).toHaveTextContent("Open on GitHub");
+		expect(screen.getByText(/^Too large to show here/)).toHaveTextContent(
+			"Open on GitHub",
+		);
+	});
+
+	it("offers another try when GitHub does not answer", async () => {
+		server.use(handleGetIssueCode(() => errorResponse("code_host_failed")));
+		openApp(pageOf(QUESTION));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"GitHub did not answer.",
+		);
+		expect(
+			screen.queryByRole("button", { name: "Answer" }),
+		).not.toBeInTheDocument();
+		give(...PARTS);
+		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await findFiles()).toBeVisible();
+	});
+
+	it("says that an unknown issue does not exist", async () => {
+		server.use(
+			handleGetIssue(() => errorResponse("issue_not_found")),
+			handleGetIssueCode(() => errorResponse("issue_not_found")),
+			handleGetIssueChange(() => errorResponse("issue_not_found")),
+		);
+		openApp(pageOf(QUESTION));
+		expect(
+			await screen.findByRole("heading", { name: /not found|does not exist/i }),
+		).toBeVisible();
+	});
+
+	it("goes back to the issue with Escape", async () => {
+		const { router } = openApp(pageOf(QUESTION));
+		await findFiles();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/issues/7"),
+		);
+	});
+});
+
+describe("an answer on the page with the code", () => {
+	it("sends a yes for the version of this code", async () => {
+		const sent = vi.fn();
+		server.use(
+			handleAnswerDecision(async ({ params, request }) => {
+				sent(params.id, await request.json());
+				show(answered(QUESTION, null));
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		openApp(pageOf(QUESTION));
+		await openAnswer();
+		await userEvent.click(screen.getByRole("button", { name: "Yes" }));
+		expect(await screen.findByText("ada answered Yes")).toBeVisible();
+		expect(sent).toHaveBeenCalledExactlyOnceWith(QUESTION.id, {
+			version: QUESTION.version,
+			option: "yes",
+			reason: null,
+		});
+	});
+
+	it("asks for the reason of a no, and keeps it on the issue page", async () => {
+		const sent = vi.fn();
+		server.use(
+			handleAnswerDecision(() => {
+				sent();
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		openApp(pageOf(QUESTION));
+		await openAnswer();
+		await userEvent.click(screen.getByRole("button", { name: "No" }));
+		await userEvent.type(
+			await screen.findByRole("textbox", { name: "Reason" }),
+			"Wrong day",
+		);
+		expect(sent).not.toHaveBeenCalled();
+		await userEvent.click(screen.getByRole("link", { name: "#7" }));
+		expect(await screen.findByDisplayValue("Wrong day")).toBeVisible();
+	});
+
+	it("takes none for code that changed, and links to the new one", async () => {
+		const { router, queryClient } = openApp(pageOf(QUESTION));
+		await openAnswer();
+		const next = merge(2, [{ ...SHOP, head: C }]);
+		show(next);
+		await queryClient.invalidateQueries(
+			issueChangeQueryOptions(router.options.context.client, 7),
+		);
+		expect(
+			await screen.findByText("This code changed meanwhile."),
+		).toBeVisible();
+		expect(
+			screen.queryByRole("button", { name: "Yes" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: "Read the new version to answer" }),
+		).toHaveAttribute("href", pageOf(next));
+	});
+
+	it("is shown afterwards, also when the issue is closed", async () => {
+		show(answered(QUESTION, null));
+		server.use(handleGetIssue({ body: makeIssue({ state: "closed" }) }));
+		openApp(pageOf(QUESTION));
+		expect(await screen.findByText("ada answered Yes")).toBeVisible();
+		expect(await findFiles()).toBeVisible();
+		expect(
+			screen.queryByText("This code changed meanwhile."),
+		).not.toBeInTheDocument();
+	});
+});

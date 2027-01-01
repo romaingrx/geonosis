@@ -8,7 +8,7 @@ use crate::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits, Part},
+    repos::{Change, Commits, Difference, Part},
 };
 
 mod code;
@@ -228,11 +228,26 @@ const fn is_build(run: &Run) -> bool {
     matches!(run.job, Job::Build { .. })
 }
 
+/// What each part of a build does. A part that is on main already counts as it landed, because
+/// main can move before that.
+#[must_use]
+pub fn as_landed(runs: &[Run], build: RunId, change: &Change) -> Vec<Difference> {
+    let attempt = runs.iter().find(|run| run.id == build);
+    let attempt = attempt.and_then(|run| run.attempt);
+    let of_attempt = runs.iter().filter(|run| run.attempt == attempt);
+    let landed: Vec<_> = landings(of_attempt).map(Landing::difference).collect();
+    let left = change.differences().into_iter().skip(landed.len());
+    landed.into_iter().chain(left).collect()
+}
+
 /// The merge that put the first part of the change on main.
-pub(crate) fn first_landing<'run>(
-    mut runs: impl Iterator<Item = &'run Run>,
-) -> Option<&'run Landing> {
-    runs.find_map(|run| {
+pub(crate) fn first_landing<'run>(runs: impl Iterator<Item = &'run Run>) -> Option<&'run Landing> {
+    landings(runs).next()
+}
+
+/// The merges that put a part of the change on main.
+fn landings<'run>(runs: impl Iterator<Item = &'run Run>) -> impl Iterator<Item = &'run Landing> {
+    runs.filter_map(|run| {
         if let Job::Land(landing) = &run.job
             && landing.purpose == Purpose::Change
         {

@@ -768,7 +768,52 @@ fn compare(folder: &Path, range: &str) -> Answer {
         ("0", _) => "behind",
         _ => "diverged",
     };
-    Ok(Json(json!({"status": status})))
+    let files = files_between(folder, base, head);
+    Ok(Json(json!({"status": status, "files": files})))
+}
+
+/// GitHub compares no more files.
+const FILES: usize = 300;
+/// A stand-in for the sizes from which GitHub cuts a patch, or gives none.
+const LINES: usize = 1000;
+const NO_LINES: usize = 2000;
+
+fn files_between(folder: &Path, base: &str, head: &str) -> Vec<Value> {
+    let diff = |kind: &str| {
+        let arguments = ["diff", "--find-renames", kind, base, head];
+        line(git(folder, &arguments, b"").unwrap())
+    };
+    let (changes, counts, patches) = (diff("--name-status"), diff("--numstat"), diff("--patch"));
+    let patches = format!("\n{patches}");
+    let patches = patches.split("\ndiff --git ").skip(1);
+    let files = changes.lines().zip(counts.lines()).zip(patches);
+    let files = files.take(FILES).map(|((change, lines), patch)| {
+        let words: Vec<_> = change.split('\t').collect();
+        // git writes `-` for a binary file.
+        let mut numbers = lines.split('\t').map(|count| count.parse().unwrap_or(0));
+        let (added, removed): (usize, usize) = (numbers.next().unwrap(), numbers.next().unwrap());
+        let mut file = json!({
+            "filename": words.last(),
+            "status": match words[0].chars().next() {
+                Some('A') => "added",
+                Some('D') => "removed",
+                Some('R') => "renamed",
+                _ => "modified",
+            },
+            "additions": added,
+            "deletions": removed,
+        });
+        if words.len() > 2 {
+            file["previous_filename"] = json!(words[1]);
+        }
+        let hunks = patch.lines().skip_while(|line| !line.starts_with("@@ "));
+        let hunks: Vec<_> = hunks.take(LINES).collect();
+        if !hunks.is_empty() && added.max(removed) < NO_LINES {
+            file["patch"] = json!(hunks.join("\n"));
+        }
+        file
+    });
+    files.collect()
 }
 
 fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {

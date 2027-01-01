@@ -15,6 +15,7 @@ import { Route as GoalsNumberRouteImport } from './routes/goals.$number'
 import { Route as GoalsNewRouteImport } from './routes/goals.new'
 import { Route as IssuesIndexRouteImport } from './routes/issues.index'
 import { Route as IssuesNumberRouteImport } from './routes/issues.$number'
+import { Route as IssuesNumberChangesDecisionRouteImport } from './routes/issues.$number_.changes.$decision'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,12 @@ const IssuesNumberRoute = IssuesNumberRouteImport.update({
   path: '/issues/$number',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IssuesNumberChangesDecisionRoute =
+  IssuesNumberChangesDecisionRouteImport.update({
+    id: '/issues/$number_/changes/$decision',
+    path: '/issues/$number/changes/$decision',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByFullPath {
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
   '/issues/': typeof IssuesIndexRoute
+  '/issues/$number/changes/$decision': typeof IssuesNumberChangesDecisionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +70,7 @@ export interface FileRoutesByTo {
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
   '/issues': typeof IssuesIndexRoute
+  '/issues/$number/changes/$decision': typeof IssuesNumberChangesDecisionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,6 +80,7 @@ export interface FileRoutesById {
   '/goals/new': typeof GoalsNewRoute
   '/issues/$number': typeof IssuesNumberRoute
   '/issues/': typeof IssuesIndexRoute
+  '/issues/$number_/changes/$decision': typeof IssuesNumberChangesDecisionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -81,6 +91,7 @@ export interface FileRouteTypes {
     | '/goals/new'
     | '/issues/$number'
     | '/issues/'
+    | '/issues/$number/changes/$decision'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -89,6 +100,7 @@ export interface FileRouteTypes {
     | '/goals/new'
     | '/issues/$number'
     | '/issues'
+    | '/issues/$number/changes/$decision'
   id:
     | '__root__'
     | '/'
@@ -97,6 +109,7 @@ export interface FileRouteTypes {
     | '/goals/new'
     | '/issues/$number'
     | '/issues/'
+    | '/issues/$number_/changes/$decision'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -106,6 +119,7 @@ export interface RootRouteChildren {
   GoalsNewRoute: typeof GoalsNewRoute
   IssuesNumberRoute: typeof IssuesNumberRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
+  IssuesNumberChangesDecisionRoute: typeof IssuesNumberChangesDecisionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -152,6 +166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IssuesNumberRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/issues/$number_/changes/$decision': {
+      id: '/issues/$number_/changes/$decision'
+      path: '/issues/$number/changes/$decision'
+      fullPath: '/issues/$number/changes/$decision'
+      preLoaderRoute: typeof IssuesNumberChangesDecisionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -162,6 +183,7 @@ const rootRouteChildren: RootRouteChildren = {
   GoalsNewRoute: GoalsNewRoute,
   IssuesNumberRoute: IssuesNumberRoute,
   IssuesIndexRoute: IssuesIndexRoute,
+  IssuesNumberChangesDecisionRoute: IssuesNumberChangesDecisionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

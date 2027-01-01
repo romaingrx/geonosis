@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderValue, Request, StatusCode, header::HOST},
 };
 use serde_json::{Value, json};
-use server::{ForPods, Listeners, github::GitHub, products::Products};
+use server::{ForPeople, ForPods, Listeners, github::GitHub, products::Products};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -14,7 +14,7 @@ use tokio::{
 };
 
 use crate::{
-    client::{ada, json_post, send},
+    client::{ada, json_post, people_app, send},
     tokens::{Known, ProductAt, pods_app},
 };
 
@@ -22,7 +22,7 @@ use crate::{
 async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
     let body = json!({"product": "poggle", "title": "Fold constants"});
     let answer = format!("/api/decisions/{}/answer", Uuid::nil());
-    for path in ["/api/issues", &answer] {
+    for path in ["/api/issues", "/api/issues/1/code", &answer] {
         let request = json_post(path, &body);
         let (status, error): (_, ErrorBody) = send(pods_app(pool.clone()), request).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
@@ -32,7 +32,7 @@ async fn what_is_made_for_people_does_not_exist_for_pods(pool: PgPool) {
 
 #[sqlx::test]
 async fn people_are_served_only_at_localhost_or_an_ip_address(pool: PgPool) {
-    let app = server::people_app(pool.clone(), ada(&pool).await);
+    let app = people_app(&pool, ada(&pool).await);
     let body = json!({"product": "poggle", "title": "Fold constants"});
     let requests = || {
         let read = Request::get("/api/issues").body(Body::empty()).unwrap();
@@ -80,7 +80,7 @@ async fn people_are_served_only_at_localhost_or_an_ip_address(pool: PgPool) {
 #[sqlx::test]
 async fn an_unknown_page_gives_the_usual_error_on_both_sides(pool: PgPool) {
     let person = ada(&pool).await;
-    for app in [server::people_app(pool.clone(), person), pods_app(pool)] {
+    for app in [people_app(&pool, person), pods_app(pool)] {
         for path in ["/", "/api", "/api/", "/unknown"] {
             let request = Request::get(path).body(Body::empty()).unwrap();
             let (status, error): (_, ErrorBody) = send(app.clone(), request).await;
@@ -94,7 +94,11 @@ async fn an_unknown_page_gives_the_usual_error_on_both_sides(pool: PgPool) {
 async fn each_address_serves_its_own_side(pool: PgPool) {
     let listen = async || TcpListener::bind("127.0.0.1:0").await.unwrap();
     let listeners = Listeners {
-        people: listen().await,
+        people: ForPeople {
+            listener: listen().await,
+            person: ada(&pool).await,
+            github: GitHub::default(),
+        },
         pods: Some(ForPods {
             listener: listen().await,
             tokens: Arc::new(Known::default()),
@@ -103,7 +107,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
             github: GitHub::default(),
         }),
     };
-    let people = listeners.people.local_addr().unwrap();
+    let people = listeners.people.listener.local_addr().unwrap();
     let pods = listeners
         .pods
         .as_ref()
@@ -111,8 +115,7 @@ async fn each_address_serves_its_own_side(pool: PgPool) {
         .listener
         .local_addr()
         .unwrap();
-    let person = ada(&pool).await;
-    let serving = tokio::spawn(server::serve(listeners, pool, person, pending()));
+    let serving = tokio::spawn(server::serve(listeners, pool, pending()));
     for (address, status) in [(people, "HTTP/1.1 200"), (pods, "HTTP/1.1 404")] {
         let mut stream = TcpStream::connect(address).await.unwrap();
         let request = "GET /api/issues HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n";

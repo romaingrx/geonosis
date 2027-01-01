@@ -10,6 +10,7 @@ mod combining;
 mod git;
 mod landing;
 mod marks;
+mod reading;
 mod registration;
 mod rights;
 mod routes;

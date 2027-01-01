@@ -44,7 +44,7 @@ struct GitHubTrial {
     github: GitHub,
 }
 
-type Files<'a> = &'a [(&'a str, &'a [u8])];
+pub(crate) type Files<'a> = &'a [(&'a str, &'a [u8])];
 
 const START: Files<'_> = &[("a", b"one\n"), ("b", b"one\n")];
 

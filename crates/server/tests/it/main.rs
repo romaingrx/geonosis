@@ -11,6 +11,7 @@ mod change;
 mod check;
 mod claims;
 mod client;
+mod code;
 mod columns;
 mod contract;
 mod database;

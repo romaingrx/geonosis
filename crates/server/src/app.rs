@@ -45,9 +45,13 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
 }
 
 /// The API for the web page and for `geo` on a person's own machine.
-pub fn people_app(pool: PgPool, person: PersonId) -> Router {
+pub fn people_app(pool: PgPool, person: PersonId, github: GitHub) -> Router {
     nest(subjects())
-        .with_state(People { pool, person })
+        .with_state(People {
+            pool,
+            person,
+            github,
+        })
         .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 

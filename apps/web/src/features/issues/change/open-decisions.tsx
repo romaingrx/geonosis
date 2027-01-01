@@ -3,12 +3,12 @@ import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
 import { AnswerForm } from "./answer-form";
+import { AskedParts } from "./asked-parts";
 import { AskedRun } from "./asked-run";
-import { CodeLinks } from "./code-links";
+import { useDrafts } from "./drafts";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
-import { useDrafts } from "./use-drafts";
 import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
@@ -27,7 +27,7 @@ export function OpenDecisions({
 	runs,
 	mapChange,
 }: OpenDecisionsProps) {
-	const { drafts, keep, drop } = useDrafts();
+	const { drafts, draftOf, keep, drop } = useDrafts(issue);
 	const isReplacement = useReplaced(decisions);
 	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
@@ -43,8 +43,6 @@ export function OpenDecisions({
 	const canFold = open.length > 1;
 	const isKept = chosen === null || (chosen !== undefined && isOpen(chosen));
 	const unfolded = isKept ? chosen : open[0]?.decision.id;
-	const draftOf = (id: string) =>
-		drafts.find((draft) => draft.id === id)?.reason ?? null;
 	return (
 		<div className="flex flex-col gap-4">
 			{open.length === 0 ? null : (
@@ -68,7 +66,7 @@ export function OpenDecisions({
 								<FailedCheck found={decision.subject.found} />
 							) : null}
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
-								<CodeLinks subject={decision.subject} />
+								<AskedParts client={client} issue={issue} decision={decision} />
 							</div>
 							{decision.subject.kind === "map_change" ? (
 								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
@@ -76,15 +74,17 @@ export function OpenDecisions({
 								</div>
 							) : null}
 							<AskedRun decision={decision} runs={runs} />
-							<AnswerForm
-								client={client}
-								issue={issue}
-								decision={decision}
-								draft={draftOf(decision.id)}
-								isReplacement={isReplacement(decision)}
-								onKeep={(reason) => keep(decision, reason)}
-								onDrop={() => drop(decision)}
-							/>
+							<div className="px-3 pt-1 pb-3 sm:pl-7.5">
+								<AnswerForm
+									client={client}
+									issue={issue}
+									decision={decision}
+									draft={draftOf(decision.id)}
+									isReplacement={isReplacement(decision)}
+									onKeep={(reason) => keep(decision, reason)}
+									onDrop={() => drop(decision)}
+								/>
+							</div>
 						</OpenDecision>
 					))}
 				</div>

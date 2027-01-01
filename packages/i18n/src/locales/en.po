@@ -18,7 +18,7 @@ msgstr ""
 msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 msgstr "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 
-#: ../../apps/web/src/features/issues/change/code-links.tsx
+#: ../../apps/web/src/features/code/github-link.tsx
 msgid "(opens a new tab)"
 msgstr "(opens a new tab)"
 
@@ -26,6 +26,12 @@ msgstr "(opens a new tab)"
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
 msgstr "{0, plural, one {# active filter} other {# active filters}}"
+
+#. placeholder {0}: files.length
+#: ../../apps/web/src/features/issues/change/part-list.tsx
+#: ../ui/src/components/diff/diff-browser.tsx
+msgid "{0, plural, one {# file} other {# files}}"
+msgstr "{0, plural, one {# file} other {# files}}"
 
 #. placeholder {0}: Number(decimals)
 #: src/zod.ts
@@ -185,6 +191,10 @@ msgstr "{minimum, plural, one {Choose at least # value.} other {Choose at least 
 msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 msgstr "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 
+#: ../../apps/web/src/features/code/merge-answer.tsx
+msgid "{name} answered {answer}"
+msgstr "{name} answered {answer}"
+
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "{name} approved {goal}, {time}"
 msgstr "{name} approved {goal}, {time}"
@@ -277,14 +287,26 @@ msgstr "An arrow means “uses”. A person declared the dotted ones, because th
 msgid "another version of this goal"
 msgstr "another version of this goal"
 
+#: ../../apps/web/src/features/code/merge-answer.tsx
+msgid "Answer"
+msgstr "Answer"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
 msgstr "Ascending"
 
+#: ../../apps/web/src/features/issues/change/part-list.tsx
+msgid "At least {count}"
+msgstr "At least {count}"
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Back"
 msgstr "Back"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Back to the issue"
+msgstr "Back to the issue"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Back to the list"
@@ -334,14 +356,17 @@ msgstr "Bulleted list"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: ../ui/src/components/diff/file-list.tsx
+msgid "Changed files"
+msgstr "Changed files"
+
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Changed safeguard"
 msgstr "Changed safeguard"
 
-#. placeholder {0}: part.repo
-#: ../../apps/web/src/features/issues/change/code-links.tsx
-msgid "Changes in {0}"
-msgstr "Changes in {0}"
+#: ../../apps/web/src/features/issues/change/part-list.tsx
+msgid "Changes in {repo}"
+msgstr "Changes in {repo}"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Check"
@@ -413,9 +438,17 @@ msgstr "Close the part"
 msgid "Closed"
 msgstr "Closed"
 
+#: ../../apps/web/src/routes/issues.$number_.changes.$decision.tsx
+msgid "Code"
+msgstr "Code"
+
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Code block"
 msgstr "Code block"
+
+#: ../../apps/web/src/routes/issues.$number_.changes.$decision.tsx
+msgid "Code of {title}"
+msgstr "Code of {title}"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Combine"
@@ -662,6 +695,10 @@ msgstr "From the commit <0/>, saved <1/>"
 msgid "General"
 msgstr "General"
 
+#: ../logic/src/errors/display.ts
+msgid "GitHub did not answer."
+msgstr "GitHub did not answer."
+
 #: ../ui/src/commands/groups.ts
 msgid "Go to"
 msgstr "Go to"
@@ -814,6 +851,7 @@ msgstr "Land"
 msgid "Later"
 msgstr "Later"
 
+#: ../../apps/web/src/features/code/code-page.tsx
 #: ../ui/src/commands/groups.ts
 msgid "Layout"
 msgstr "Layout"
@@ -853,6 +891,7 @@ msgstr "Load more"
 
 #: ../../apps/web/src/routes/goals.$number.tsx
 #: ../../apps/web/src/routes/goals.new.tsx
+#: ../../apps/web/src/routes/issues.$number_.changes.$decision.tsx
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 #: ../../apps/web/src/routes/map.tsx
@@ -978,6 +1017,14 @@ msgstr "No filters match."
 msgid "No issues yet"
 msgstr "No issues yet"
 
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "No line break at the end of the file"
+msgstr "No line break at the end of the file"
+
+#: ../../apps/web/src/features/code/part-diff.tsx
+msgid "No lines to show: not text, empty or only moved."
+msgstr "No lines to show: not text, empty or only moved."
+
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
 msgstr "no lower bound"
@@ -1046,6 +1093,10 @@ msgstr "no upper bound"
 msgid "No views match."
 msgstr "No views match."
 
+#: ../../apps/web/src/features/code/newer-code.tsx
+msgid "Nobody has to answer for this version any more."
+msgstr "Nobody has to answer for this version any more."
+
 #: ../../apps/web/src/features/issues/history/lines/planned.tsx
 #: ../ui/src/patterns/section/section-header.tsx
 msgid "None"
@@ -1096,6 +1147,10 @@ msgstr "Number"
 msgid "Numbered list"
 msgstr "Numbered list"
 
+#: ../../apps/web/src/features/code/code-page.tsx
+msgid "One column"
+msgstr "One column"
+
 #: ../ui/src/components/file-fallback/partial-file-note.tsx
 msgid "Only the start of this file shows. Download the file to see all of it."
 msgstr "Only the start of this file shows. Download the file to see all of it."
@@ -1116,6 +1171,10 @@ msgstr "Open issue"
 #: ../ui/src/components/action-menu/action-menu.tsx
 msgid "Open menu"
 msgstr "Open menu"
+
+#: ../../apps/web/src/features/code/github-link.tsx
+msgid "Open on GitHub"
+msgstr "Open on GitHub"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Open the row"
@@ -1152,6 +1211,10 @@ msgstr "Page not found"
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Part"
+
+#: ../../apps/web/src/features/code/part-steps.tsx
+msgid "Parts"
+msgstr "Parts"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Passed"
@@ -1222,6 +1285,10 @@ msgstr "Proven"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
+
+#: ../../apps/web/src/features/code/newer-code.tsx
+msgid "Read the new version to answer"
+msgstr "Read the new version to answer"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1588,6 +1655,14 @@ msgstr "The server did not answer."
 msgid "Theme"
 msgstr "Theme"
 
+#: ../../apps/web/src/features/code/part-diff.tsx
+msgid "This change is too large to show here. Some files are missing."
+msgstr "This change is too large to show here. Some files are missing."
+
+#: ../../apps/web/src/features/code/newer-code.tsx
+msgid "This code changed meanwhile."
+msgstr "This code changed meanwhile."
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "this column"
 msgstr "this column"
@@ -1637,6 +1712,10 @@ msgstr "to-do task"
 msgid "Toggle sidebar"
 msgstr "Toggle sidebar"
 
+#: ../../apps/web/src/features/code/part-diff.tsx
+msgid "Too large to show here."
+msgstr "Too large to show here."
+
 #: ../ui/src/patterns/empty-state/empty-state.tsx
 msgid "Try a different search or clear your filters."
 msgstr "Try a different search or clear your filters."
@@ -1649,9 +1728,17 @@ msgstr "Try again in a moment."
 msgid "Try checks"
 msgstr "Try checks"
 
+#: ../../apps/web/src/features/code/code-page.tsx
+msgid "Two columns"
+msgstr "Two columns"
+
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Type a command or search…"
 msgstr "Type a command or search…"
+
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "Unchanged lines: {COUNT}"
+msgstr "Unchanged lines: {COUNT}"
 
 #: ../ui/src/forms/field-suggestions.tsx
 msgid "Undo"
