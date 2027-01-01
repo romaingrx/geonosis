@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select issue.id as \"issue: KeyColumn\", product as \"product: ProductColumn\",\n            resolved_at is null as \"is_open!\"\n        from comment join issue on issue.id = issue_id\n        where comment.id = $1 for no key update of comment",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "issue: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_open!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "52b1a2606a852b8b1f0e80034f0de19d66306501f9a50fd49eaf70ce7eb4eddc"
+}

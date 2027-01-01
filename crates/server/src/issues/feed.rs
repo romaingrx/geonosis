@@ -9,11 +9,12 @@ use api::{
     runs::Job,
     times::Timestamp,
 };
-use kernel::ids::{DecisionId, RunId};
+use kernel::ids::{CommentId, DecisionId, RunId};
 use uuid::Uuid;
 
 use super::{IssueFact, Issues, service::IssueError, store};
 use crate::{
+    comments::{self, Comment, CommentFact},
     decisions::{self, DecisionFact, Words},
     history::{self, Message, Past, Subject as _},
     keys::Key as _,
@@ -35,18 +36,21 @@ pub(super) enum About {
     Issue,
     Run(RunId, Job),
     Decision(DecisionId),
+    Comment(CommentId),
 }
 
 pub(super) enum Fact {
     Issue(IssueFact),
     Run(RunId, Job, RunFact),
     Decision(DecisionId, DecisionFact),
+    Comment(CommentId, CommentFact),
 }
 
 /// What the facts about an issue name.
 struct Named {
     plans: BTreeMap<Uuid, IssuePlan>,
     decisions: BTreeMap<DecisionId, Words>,
+    comments: BTreeMap<CommentId, Comment>,
     drop_reason: Option<String>,
     people: BTreeMap<Uuid, String>,
 }
@@ -66,10 +70,12 @@ impl Issues {
             .ok_or(IssueError::NotFound(number))?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
         let decisions = decisions::of_issue(&mut *db, issue.id, issue.state).await?;
+        let comments = comments::of_issue(&mut *db, issue.id).await?;
         let subjects = subjects(
             issue.number,
             runs.iter().map(|run| (run.id, run_job(&run.job))),
             decisions.keys().copied(),
+            comments.keys().copied(),
         );
         let wanted: Vec<_> = subjects.keys().cloned().collect();
         let page = history::page(&mut *db, &wanted, slice.after, Some(slice.rows()))
@@ -85,6 +91,7 @@ impl Issues {
         let named = Named {
             plans: runs::plans_of_issue(&mut *db, issue.id).await?,
             decisions,
+            comments,
             drop_reason: store::drop_reason(&mut *db, issue.id).await?,
             people: people::names(&mut *db, &people).await?,
         };
@@ -109,12 +116,15 @@ pub(super) fn subjects(
     issue: IssueNumber,
     runs: impl Iterator<Item = (RunId, Job)>,
     decisions: impl Iterator<Item = DecisionId>,
+    comments: impl Iterator<Item = CommentId>,
 ) -> BTreeMap<String, About> {
     let runs = runs.map(|(run, job)| (run.name(), About::Run(run, job)));
     let decisions = decisions.map(|decision| (decision.name(), About::Decision(decision)));
+    let comments = comments.map(|comment| (comment.name(), About::Comment(comment)));
     iter::once((issue.name(), About::Issue))
         .chain(runs)
         .chain(decisions)
+        .chain(comments)
         .collect()
 }
 
@@ -124,6 +134,7 @@ impl About {
             Self::Issue => Fact::Issue(past.fact::<IssueNumber>()?),
             Self::Run(run, job) => Fact::Run(run, job, past.fact::<RunId>()?),
             Self::Decision(decision) => Fact::Decision(decision, past.fact::<DecisionId>()?),
+            Self::Comment(comment) => Fact::Comment(comment, past.fact::<CommentId>()?),
         })
     }
 }
@@ -134,13 +145,14 @@ impl Fact {
             Self::Issue(fact) => IssueNumber::told(fact),
             Self::Run(_, _, fact) => RunId::told(fact),
             Self::Decision(_, fact) => DecisionId::told(fact),
+            Self::Comment(_, fact) => CommentId::told(fact),
         }
     }
 
     fn people(&self) -> Vec<Uuid> {
         match self {
             Self::Issue(fact) => fact.people(),
-            Self::Run(..) => Vec::new(),
+            Self::Run(..) | Self::Comment(..) => Vec::new(),
             Self::Decision(_, fact) => fact.people(),
         }
     }
@@ -152,6 +164,7 @@ impl Named {
             Fact::Issue(fact) => self.of_issue(fact),
             Fact::Run(run, job, fact) => Ok(of_run(*run, *job, fact)),
             Fact::Decision(decision, fact) => self.of_decision(*decision, fact),
+            Fact::Comment(comment, fact) => self.of_comment(*comment, fact),
         }
     }
 
@@ -219,6 +232,14 @@ impl Named {
                     reason,
                 }
             }
+        })
+    }
+
+    fn of_comment(&self, id: CommentId, fact: &CommentFact) -> sqlx::Result<IssueChange> {
+        let comment = self.comments.get(&id).cloned().ok_or_else(missing)?.into();
+        Ok(match fact {
+            CommentFact::Written => IssueChange::Commented { comment },
+            CommentFact::Resolved => IssueChange::CommentResolved { comment },
         })
     }
 }

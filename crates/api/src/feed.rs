@@ -3,6 +3,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
+    comments::Comment,
     decisions::{AnswerReason, Topic},
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
@@ -142,5 +143,11 @@ pub enum IssueChange {
         /// None when a person said yes and gave no reason.
         #[schema(required)]
         reason: Option<AnswerReason>,
+    },
+    Commented {
+        comment: Comment,
+    },
+    CommentResolved {
+        comment: Comment,
     },
 }

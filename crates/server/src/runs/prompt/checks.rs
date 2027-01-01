@@ -6,7 +6,7 @@ use kernel::{
     repos::Repo,
 };
 
-use super::{Quoted, goal_sections, join, named};
+use super::{Quoted, Section, goal_sections, join, named};
 use crate::goals::Goal;
 
 pub(in crate::runs) struct ChecksBrief<'a> {
@@ -14,6 +14,7 @@ pub(in crate::runs) struct ChecksBrief<'a> {
     pub(in crate::runs) goal: &'a Goal,
     pub(in crate::runs) covers: &'a [wire::Covered],
     pub(in crate::runs) repos: &'a [Repo],
+    pub(in crate::runs) comments: Section,
     pub(in crate::runs) weak: Option<Weak>,
     /// Why a person said that earlier checks were wrong.
     pub(in crate::runs) refusals: Vec<String>,
@@ -50,6 +51,7 @@ impl ChecksBrief<'_> {
         sections.extend(goal_sections(self.goal));
         sections.extend([
             ("The criteria to prove", self.criteria()),
+            self.comments.clone(),
             ("The product as it is now", self.repos()),
             ("Why the last checks were too weak", self.weak()),
             ("Why a person called earlier checks wrong", self.refusals()),

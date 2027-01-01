@@ -8,12 +8,15 @@ import { useState } from "react";
 import { FactList } from "../../../components/fact-list";
 import {
 	comparePlan,
+	describeDifference,
 	DifferenceMap,
 	DifferenceRow,
 	type MapView,
 	type Match,
 	movesShape,
 } from "../../maps/embeds";
+import { CommentedPart } from "../comments/commented-part";
+import type { Comments } from "../comments/use-comments";
 
 interface MapChangeProps {
 	client: Client;
@@ -21,6 +24,7 @@ interface MapChangeProps {
 	planned: ReadonlyArray<MapDifference>;
 	proof: ChangeDetails["proof"];
 	size: SectionSize;
+	comments: Comments;
 }
 
 /** What the change does to the map: what the code does once it is proven, and what is
@@ -31,8 +35,9 @@ export function MapChange({
 	planned,
 	proof,
 	size,
+	comments,
 }: MapChangeProps) {
-	const { t } = useLingui();
+	const { t, i18n } = useLingui();
 	const [view, setView] = useState<MapView>("difference");
 	const title = proof ? t`What moved on the map` : t`What will move on the map`;
 	const shown = proof?.map ?? planned;
@@ -68,13 +73,30 @@ export function MapChange({
 				/>
 			) : null}
 			<FactList label={title}>
-				{rows.map(({ key, difference, match }) => (
-					<DifferenceRow
-						key={key}
-						difference={difference}
-						note={notes[match]}
-					/>
-				))}
+				{rows.map(({ key, difference, match }) =>
+					match === "unplanned" ? (
+						<DifferenceRow
+							key={key}
+							difference={difference}
+							note={notes[match]}
+						/>
+					) : (
+						<CommentedPart
+							key={key}
+							comments={comments}
+							about={{ kind: "map_change", difference }}
+							name={describeDifference(difference, i18n).text}
+						>
+							{(slots) => (
+								<DifferenceRow
+									difference={difference}
+									note={notes[match]}
+									{...slots}
+								/>
+							)}
+						</CommentedPart>
+					),
+				)}
 			</FactList>
 		</Section>
 	);

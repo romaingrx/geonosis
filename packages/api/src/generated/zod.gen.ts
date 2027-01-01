@@ -89,16 +89,6 @@ export const zConversationPart = z.object({
 });
 
 /**
- * A criterion or a promise, in the words that it has now.
- */
-export const zCover = z.object({
-    check: z.string().nullable(),
-    id: z.string(),
-    is_proven: z.boolean(),
-    text: z.string()
-});
-
-/**
  * One thing that an issue makes true.
  */
 export const zCovered = z.union([
@@ -113,6 +103,16 @@ export const zCovered = z.union([
         text: z.string()
     })
 ]);
+
+/**
+ * A criterion or a promise, in the words that it has now.
+ */
+export const zCover = z.object({
+    check: z.string().nullable(),
+    covered: zCovered,
+    is_proven: z.boolean(),
+    text: z.string()
+});
 
 export const zCriterion = z.object({
     check: z.string().min(1),
@@ -133,6 +133,7 @@ export const zErrorCode = z.enum([
     'issue_not_found',
     'goal_not_found',
     'decision_not_found',
+    'comment_not_found',
     'run_not_found',
     'map_not_found',
     'conversation_not_found',
@@ -261,6 +262,20 @@ export const zMapDifference = z.union([
     })
 ]);
 
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export const zCommentPart = z.union([
+    z.object({
+        cover: zCovered,
+        kind: z.enum(['cover'])
+    }),
+    z.object({
+        difference: zMapDifference,
+        kind: z.enum(['map_change'])
+    })
+]);
+
 export const zMapPromise = z.object({
     check: z.string().nullable(),
     id: z.string(),
@@ -290,6 +305,11 @@ export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1).nullable(),
     version: z.string()
+});
+
+export const zNewComment = z.object({
+    about: zCommentPart,
+    text: z.string().min(1).max(10000)
 });
 
 /**
@@ -570,6 +590,18 @@ export const zAnswer = z.object({
     reason: zAnswerReason.nullable()
 });
 
+/**
+ * What a person says about one part of an issue.
+ */
+export const zComment = z.object({
+    about: zCommentPart,
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
+});
+
 export const zDecisionState = z.union([
     z.object({
         asked: z.string(),
@@ -643,6 +675,7 @@ export const zRun = z.object({
  * Everything about the change of one issue that a person needs to decide on it.
  */
 export const zChangeDetails = z.object({
+    comments: z.array(zComment),
     covers: z.array(zCover),
     decisions: z.array(zDecision),
     goal: zGoal.nullable(),
@@ -747,6 +780,14 @@ export const zIssueChange = z.union([
         question: z.string(),
         reason: zAnswerReason.nullable(),
         topic: zTopic
+    }),
+    z.object({
+        comment: zComment,
+        kind: z.enum(['commented'])
+    }),
+    z.object({
+        comment: zComment,
+        kind: z.enum(['comment_resolved'])
     })
 ]);
 
@@ -891,6 +932,12 @@ export const zHandIn = z.object({
     summary: z.string()
 });
 
+export const zResolveCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zResolveCommentResponse = z.void();
+
 export const zListOpenDecisionsResponse = zOpenDecisions;
 
 export const zAnswerDecisionBody = zNewAnswer;
@@ -938,6 +985,14 @@ export const zGetIssueChangePath = z.object({
 });
 
 export const zGetIssueChangeResponse = zChangeDetails;
+
+export const zWriteCommentBody = zNewComment;
+
+export const zWriteCommentPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zWriteCommentResponse = zComment;
 
 export const zGetIssueHistoryPath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })

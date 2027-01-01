@@ -10,6 +10,67 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/comments/{id}/resolve": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Resolve a comment, so that no later agent reads it.",
+        "operationId": "resolve_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/decisions": {
       "get": {
         "tags": [
@@ -550,6 +611,95 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{number}/comments": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Comment on one part of an issue. The next agents that may read the part read it too.",
+        "operationId": "write_comment",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1438,9 +1588,17 @@
           "planned_map",
           "proof",
           "decisions",
-          "runs"
+          "runs",
+          "comments"
         ],
         "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "description": "Those that nobody has resolved, from old to new."
+          },
           "covers": {
             "type": "array",
             "items": {
@@ -1541,6 +1699,83 @@
         },
         "additionalProperties": false
       },
+      "Comment": {
+        "type": "object",
+        "description": "What a person says about one part of an issue.",
+        "required": [
+          "id",
+          "about",
+          "words",
+          "text",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentPart": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "cover",
+              "kind"
+            ],
+            "properties": {
+              "cover": {
+                "$ref": "#/components/schemas/Covered"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cover"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "difference",
+              "kind"
+            ],
+            "properties": {
+              "difference": {
+                "$ref": "#/components/schemas/MapDifference"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "map_change"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Exactly what the person read. When it changes, the comment still names the earlier one."
+      },
       "CommitHash": {
         "type": "string",
         "description": "The full hash of a git commit.",
@@ -1636,7 +1871,7 @@
         "type": "object",
         "description": "A criterion or a promise, in the words that it has now.",
         "required": [
-          "id",
+          "covered",
           "text",
           "check",
           "is_proven"
@@ -1649,8 +1884,9 @@
             ],
             "description": "How to see that it is true. None for a promise, which names its test on the map."
           },
-          "id": {
-            "type": "string"
+          "covered": {
+            "$ref": "#/components/schemas/Covered",
+            "description": "In the meaning that it has now."
           },
           "is_proven": {
             "type": "boolean",
@@ -2057,6 +2293,7 @@
           "issue_not_found",
           "goal_not_found",
           "decision_not_found",
+          "comment_not_found",
           "run_not_found",
           "map_not_found",
           "conversation_not_found",
@@ -2691,6 +2928,42 @@
                 "$ref": "#/components/schemas/Topic"
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/Comment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "commented"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/Comment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_resolved"
+                ]
+              }
+            }
           }
         ],
         "description": "What was different after it. `from` is the value before, and `to` the one after."
@@ -3119,6 +3392,25 @@
           "version": {
             "type": "string",
             "description": "The version that the person read. When it changed since, the answer is refused."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewComment": {
+        "type": "object",
+        "required": [
+          "about",
+          "text"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart",
+            "description": "A part that the issue has now. Another one is refused."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
           }
         },
         "additionalProperties": false

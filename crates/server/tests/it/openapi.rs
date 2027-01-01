@@ -1,5 +1,5 @@
 use axum::{body::Body, http::Request};
-use kernel::{issues::Title, products::ProductName};
+use kernel::{comments::Remark, issues::Title, products::ProductName};
 use serde_json::{Value, json};
 use sqlx::{PgPool, types::Uuid};
 
@@ -36,6 +36,8 @@ fn the_contract_and_the_kernel_agree_on_the_longest_texts() {
     assert_eq!(title["maxLength"], json!(Title::MAX_CHARACTERS));
     let product = &contract()["components"]["schemas"]["ProductName"];
     assert_eq!(product["maxLength"], json!(ProductName::MAX_CHARACTERS));
+    let remark = &contract()["components"]["schemas"]["NewComment"]["properties"]["text"];
+    assert_eq!(remark["maxLength"], json!(Remark::MAX_CHARACTERS));
 }
 
 #[test]

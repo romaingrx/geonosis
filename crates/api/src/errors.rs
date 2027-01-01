@@ -24,6 +24,7 @@ pub enum ErrorCode {
     IssueNotFound,
     GoalNotFound,
     DecisionNotFound,
+    CommentNotFound,
     RunNotFound,
     MapNotFound,
     /// Core has nothing of the conversation of this run.

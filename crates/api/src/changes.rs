@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::{
-    commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference, runs::Run,
+    comments::Comment, commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference,
+    runs::Run,
 };
 
 /// Everything about the change of one issue that a person needs to decide on it.
@@ -23,13 +24,16 @@ pub struct ChangeDetails {
     pub decisions: Vec<Decision>,
     /// From old to new.
     pub runs: Vec<Run>,
+    /// Those that nobody has resolved, from old to new.
+    pub comments: Vec<Comment>,
 }
 
 /// A criterion or a promise, in the words that it has now.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Cover {
-    pub id: String,
+    /// In the meaning that it has now.
+    pub covered: Covered,
     pub text: String,
     /// How to see that it is true. None for a promise, which names its test on the map.
     #[schema(required)]

@@ -7,4 +7,5 @@ export const NO_CHANGE: ChangeDetails = {
 	proof: null,
 	decisions: [],
 	runs: [],
+	comments: [],
 };
