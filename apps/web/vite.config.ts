@@ -11,6 +11,14 @@ export default defineConfig({
 		react(),
 		...frontendPlugins(),
 	],
-	// The address of `just dev`.
-	server: { proxy: { "/api": "http://127.0.0.1:4000" } },
+	server: {
+		// GitHub sends the browser back to this address only.
+		host: "127.0.0.1",
+		port: 5173,
+		strictPort: true,
+		proxy: {
+			// The address of `just dev`. The server needs the one of the browser.
+			"/api": { target: "http://127.0.0.1:4000", changeOrigin: false },
+		},
+	},
 });

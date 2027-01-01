@@ -7,6 +7,8 @@ import {
 import type { Destination } from "./commands/destination";
 import { CONTENT_ID } from "./components/content";
 import { LoadError } from "./components/load-error";
+import { NotFound } from "./components/not-found";
+import { watchEndOfSession } from "./features/session/end-of-session";
 import type { RouterContext } from "./router-context";
 import { routeTree } from "./routeTree.gen";
 
@@ -24,6 +26,7 @@ export function createAppRouter(
 		// The build puts the `errorComponent` of a route in a file of its own,
 		// which cannot load when the browser is offline.
 		defaultErrorComponent: LoadError,
+		defaultNotFoundComponent: NotFound,
 		defaultPreload: "intent",
 		defaultPreloadDelay: INTENT_PRELOAD_DELAY_MS,
 		// TanStack Query decides how long data stays fresh.
@@ -37,6 +40,16 @@ export function createAppRouter(
 	router.subscribe("onBeforeNavigate", ({ pathChanged }) => {
 		isNewPage = pathChanged;
 	});
+	// Not through the layout, because a redirect leaves a form without asking.
+	watchEndOfSession(
+		context.queryClient,
+		() =>
+			void router.navigate({
+				to: "/sign-in",
+				search: { return_to: router.state.location.href },
+				replace: true,
+			}),
+	);
 	return router;
 }
 

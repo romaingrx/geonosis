@@ -33,6 +33,8 @@ pub enum ErrorCode {
     ConversationNotFound,
     /// The token does not say who asks, or not any more.
     UnknownToken,
+    /// Nobody is signed in on this browser, or not any more.
+    NotSignedIn,
     /// The caller may not do this. Only a person on the web page can approve.
     NotAllowed,
     /// It changed after the caller read it.

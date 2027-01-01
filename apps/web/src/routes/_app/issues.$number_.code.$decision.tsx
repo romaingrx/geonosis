@@ -10,15 +10,15 @@ import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { numberParams } from "../components/number-params";
-import { orNotFound } from "../components/or-not-found";
-import { Page } from "../components/page";
-import { CodePage } from "../features/issues/code/code-page";
-import { CodeSkeleton } from "../features/issues/code/code-skeleton";
+import { numberParams } from "../../components/number-params";
+import { orNotFound } from "../../components/or-not-found";
+import { Page } from "../../components/page";
+import { CodePage } from "../../features/issues/code/code-page";
+import { CodeSkeleton } from "../../features/issues/code/code-skeleton";
 
 const NUMBER = numberParams(issueNumberSchema);
 
-export const Route = createFileRoute("/issues/$number_/code/$decision")({
+export const Route = createFileRoute("/_app/issues/$number_/code/$decision")({
 	staticData: { destination: null, section: "/issues" },
 	params: {
 		parse: ({ number, decision }) => {

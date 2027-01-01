@@ -139,6 +139,7 @@ export const zErrorCode = z.enum([
     'code_not_found',
     'conversation_not_found',
     'unknown_token',
+    'not_signed_in',
     'not_allowed',
     'outdated',
     'already_claimed',
@@ -598,6 +599,29 @@ export const zSetback = z.union([
         version: z.string()
     })
 ]);
+
+/**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export const zSignInProblem = z.enum([
+    'no_access',
+    'cancelled',
+    'expired',
+    'github_failed'
+]);
+
+/**
+ * How this person proved who they are.
+ */
+export const zSignInWay = z.enum(['nothing', 'github']);
+
+/**
+ * Who is signed in on the web page.
+ */
+export const zSession = z.object({
+    login: z.string(),
+    way: zSignInWay
+});
 
 /**
  * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
@@ -1106,3 +1130,20 @@ export const zGetRunConversationQuery = z.object({
 });
 
 export const zGetRunConversationResponse = zConversationPage;
+
+/**
+ * The session ended
+ */
+export const zEndSessionResponse = z.void();
+
+export const zGetSessionResponse = zSession;
+
+export const zAskGithubQuery = z.object({
+    return_to: z.string().optional()
+});
+
+export const zComeBackQuery = z.object({
+    state: z.string().optional(),
+    code: z.string().optional(),
+    error: z.string().optional()
+});

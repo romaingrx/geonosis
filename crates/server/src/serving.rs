@@ -2,7 +2,6 @@
 
 use std::{convert::Infallible, io, sync::Arc};
 
-use kernel::ids::PersonId;
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
@@ -14,6 +13,7 @@ use tokio::{
 
 use crate::{
     app::{people_app, pods_app},
+    authentication::SignIn,
     conversations::Conversations,
     github::GitHub,
     http::REQUEST_LIMIT,
@@ -33,7 +33,7 @@ pub struct Listeners {
 #[derive(Debug)]
 pub struct ForPeople {
     pub listener: TcpListener,
-    pub person: PersonId,
+    pub sign_in: SignIn,
     pub github: GitHub,
 }
 
@@ -61,7 +61,7 @@ pub async fn serve(
     let for_people = listeners.people;
     let people_app = people_app(
         pool.clone(),
-        for_people.person,
+        for_people.sign_in,
         for_people.github,
         conversations.clone(),
     );

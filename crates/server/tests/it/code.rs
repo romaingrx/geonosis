@@ -14,14 +14,14 @@ use axum::{
 };
 use kernel::{commits::CommitHash, ids::PersonId, issues::IssueState, repos::Commits, steps::Step};
 use serde::de::DeserializeOwned;
-use server::github::GitHub;
+use server::{authentication::SignIn, github::GitHub};
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
     client::{enroll, get, send},
     conversations::conversations,
     git_host::{GitHost, Trouble},
-    github::{Files, KEY},
+    github::{Files, KEY, connect},
     work::{Real, Work, checks_repo, commit, repo},
 };
 
@@ -40,9 +40,7 @@ impl Reading {
         host.set_main(&repo(), &main);
         let head = host.commit(&repo(), &[&main], "Change", after);
         let repos = [repo(), checks_repo()].into();
-        let github = GitHub::connect(&host.address, 42, &KEY, repos)
-            .await
-            .unwrap();
+        let github = connect(&host, repos).await.unwrap();
 
         let mut work = Work::new(pool).await;
         work.main = Commits::from([(repo(), main), (checks_repo(), commit(1))]);
@@ -69,7 +67,7 @@ impl Reading {
     async fn ask<T: DeserializeOwned>(&self, person: PersonId, path: &str) -> (StatusCode, T) {
         let app = server::people_app(
             self.work.pool.clone(),
-            person,
+            SignIn::Off(person),
             self.github.clone(),
             conversations(),
         );

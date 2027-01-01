@@ -78,7 +78,10 @@ jobs:
           wait $!
           tail --lines 1 output | grep installations/new
           sudo cmp key.pem /etc/geonosis/github.pem
-          [[ $(sudo stat --format '%U %a' /etc/geonosis/github.pem) == 'geonosis 400' ]]
+          [[ $(sudo cat /etc/geonosis/github.secret) == of-the-test ]]
+          for file in /etc/geonosis/github.{pem,secret}; do
+            [[ $(sudo stat --format '%U %a' "$file") == 'geonosis 400' ]]
+          done
 
       - name: Set it up again with all of them
         run: |
@@ -91,8 +94,11 @@ jobs:
             sudo journalctl --unit geonosis --follow --lines all --output cat
           )
 
-      - name: Read the issue
-        run: curl --fail --silent --show-error http://127.0.0.1:4000/api/issues/1 | grep 'Fold constants'
+      - name: Find the issue, which nobody reads without signing in
+        run: |
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:4000/api/issues/1)
+          [[ $status == 401 ]]
+          sudo runuser --user geonosis -- psql --tuples-only --command 'select title from issue' | grep 'Fold constants'
 
       - name: Test the machine
         run: sudo infra/machine/test.sh

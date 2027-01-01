@@ -5,6 +5,7 @@ const STATUS: Record<ErrorCode, number> = {
 	invalid_request: 400,
 	invalid_title: 400,
 	invalid_product: 400,
+	not_signed_in: 401,
 	unknown_token: 401,
 	not_allowed: 403,
 	unknown_path: 404,

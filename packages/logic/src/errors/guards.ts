@@ -24,6 +24,7 @@ const KINDS: Record<ErrorCode, ErrorKind> = {
 	conversation_not_found: "not_found",
 	map_not_found: "not_found",
 	code_not_found: "not_found",
+	not_signed_in: "refused",
 	unknown_token: "refused",
 	not_allowed: "refused",
 	outdated: "refused",
@@ -62,6 +63,9 @@ export const isRefusedError = hasKind("refused");
 /** Somebody that the server needs did not answer it. */
 const isOutsideError = hasKind("outside");
 export const isServerError = hasKind("server");
+
+export const isNotSignedInError = (value: unknown): value is ApiError =>
+	isApiError(value) && value.body.code === "not_signed_in";
 
 /** Whether the same request can succeed on a retry. */
 export const isTransientError = (value: unknown): boolean =>

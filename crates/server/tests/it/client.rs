@@ -10,6 +10,7 @@ use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use server::{
+    authentication::SignIn,
     github::GitHub,
     people::{self, Account, Login, System},
 };
@@ -20,7 +21,7 @@ use crate::{contract, conversations::conversations};
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     let ada = enroll(pool, "ada").await;
-    people::make_admin(pool, ada).await.unwrap();
+    people::make_only_admin(pool, ada).await.unwrap();
     ada
 }
 
@@ -80,7 +81,12 @@ pub(crate) async fn send<T: DeserializeOwned>(
 
 /// The side for people, as this person sees it, without a repo on GitHub.
 pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
-    server::people_app(pool, person, GitHub::default(), conversations())
+    server::people_app(
+        pool,
+        SignIn::Off(person),
+        GitHub::default(),
+        conversations(),
+    )
 }
 
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {

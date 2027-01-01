@@ -52,6 +52,7 @@ Until you do this, core only answers people.
    confirm on GitHub, then choose the repos of your products, also those with the
    hidden checks:
    `sudo /opt/geonosis/infra/machine/create-app.sh geonosis-<your GitHub login>`
+   From then on you sign in to the page with the GitHub account that made it.
 2. To replace a [default](machine/core/loop-defaults.env), write it to
    `/etc/geonosis/loop.env`, where the command saved the id of the app.
 3. Write the settings of each product to `/etc/geonosis/products/<product>/product.toml`,
@@ -68,6 +69,20 @@ Only the account that made the app can install it, so make one by hand for an
 organization, with [these rights](../crates/server/src/github/rights.rs). Write
 `GEONOSIS_GITHUB_APP=<id>` to `/etc/geonosis/loop.env`, and paste its private key:
 `sudo install -D --mode 600 /dev/stdin /etc/geonosis/github.pem`
+
+People sign in to the page through the same app. An app that you made by hand, or
+before Geonosis had a sign-in, needs two more steps on its page on GitHub:
+
+1. Add the callback URL `http://127.0.0.1:5173/api/session/github/callback`.
+2. Generate a client secret, and paste it:
+   `sudo install -D --mode 600 /dev/stdin /etc/geonosis/github.secret`
+
+Then run `setup.sh` again, and open the page at `http://127.0.0.1:5173`. A private
+app of a person lets in only that person. With the app of an organization, everyone for
+whom core ever started can sign in, but only the person of the last start is an admin.
+
+A browser sends the sign-in to every port of `127.0.0.1`, so open other local pages
+at `localhost`.
 
 When a later version needs another right, core does not start, and its error links
 to the page where you add or accept it. Core waits for the checks that main

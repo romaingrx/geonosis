@@ -328,7 +328,7 @@ msgstr "Au moins {count}"
 msgid "Auto"
 msgstr "Auto"
 
-#: ../../apps/web/src/routes/settings/preferences.tsx
+#: ../../apps/web/src/routes/_app/settings/preferences.tsx
 msgid "Auto follows your browser."
 msgstr "Auto suit la langue de votre navigateur."
 
@@ -401,7 +401,7 @@ msgstr "Modifications dans {repo}"
 msgid "Check"
 msgstr "Vérifier"
 
-#: ../../apps/web/src/components/load-error.tsx
+#: ../../apps/web/src/components/load-error-display.ts
 msgid "Check your connection, then try again."
 msgstr "Vérifiez votre connexion, puis réessayez."
 
@@ -467,7 +467,7 @@ msgstr "Fermer la partie"
 msgid "Closed"
 msgstr "Fermé"
 
-#: ../../apps/web/src/routes/issues.$number_.code.$decision.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
 msgid "Code"
 msgstr "Code"
 
@@ -475,7 +475,7 @@ msgstr "Code"
 msgid "Code block"
 msgstr "Bloc de code"
 
-#: ../../apps/web/src/routes/issues.$number_.code.$decision.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
 msgid "Code of {title}"
 msgstr "Code de {title}"
 
@@ -525,6 +525,10 @@ msgstr "contient"
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 msgid "Continue"
 msgstr "Continuer"
+
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "Continue with GitHub"
+msgstr "Continuer avec GitHub"
 
 #: ../ui/src/lib/clipboard.ts
 msgid "Copied to clipboard."
@@ -763,9 +767,17 @@ msgstr "Du commit <0/>, enregistrée <1/>"
 msgid "General"
 msgstr "Général"
 
+#: ../../apps/web/src/components/start-error.tsx
+msgid "Geonosis did not open"
+msgstr "Geonosis ne s’est pas ouvert"
+
 #: ../logic/src/errors/display.ts
 msgid "GitHub did not answer."
 msgstr "GitHub n’a pas répondu."
+
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "GitHub did not confirm who you are. Try again in a moment."
+msgstr "GitHub n’a pas confirmé votre identité. Réessayez dans un instant."
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Go back"
@@ -780,7 +792,7 @@ msgid "Goal"
 msgstr "Objectif"
 
 #. placeholder {0}: goal.number
-#: ../../apps/web/src/routes/goals.$number.tsx
+#: ../../apps/web/src/routes/_app/goals.$number.tsx
 msgid "Goal {0}"
 msgstr "Objectif {0}"
 
@@ -855,7 +867,7 @@ msgid "is any of"
 msgstr "est l’un de"
 
 #: ../../apps/web/src/features/issues/issue-list.tsx
-#: ../../apps/web/src/routes/issues.index.tsx
+#: ../../apps/web/src/routes/_app/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
 
@@ -924,7 +936,7 @@ msgid "Land"
 msgstr "Intégrer"
 
 #: ../../apps/web/src/features/preferences/language-control.tsx
-#: ../../apps/web/src/routes/settings/preferences.tsx
+#: ../../apps/web/src/routes/_app/settings/preferences.tsx
 msgid "Language"
 msgstr "Langue"
 
@@ -970,13 +982,13 @@ msgstr "Vérifier en production"
 msgid "Load more"
 msgstr "Afficher plus"
 
-#: ../../apps/web/src/routes/goals.$number.tsx
-#: ../../apps/web/src/routes/goals.new.tsx
-#: ../../apps/web/src/routes/issues.$number_.code.$decision.tsx
-#: ../../apps/web/src/routes/issues.$number.tsx
-#: ../../apps/web/src/routes/issues.index.tsx
-#: ../../apps/web/src/routes/map.tsx
-#: ../../apps/web/src/routes/waiting.tsx
+#: ../../apps/web/src/routes/_app/goals.$number.tsx
+#: ../../apps/web/src/routes/_app/goals.new.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
+#: ../../apps/web/src/routes/_app/issues.$number.tsx
+#: ../../apps/web/src/routes/_app/issues.index.tsx
+#: ../../apps/web/src/routes/_app/map.tsx
+#: ../../apps/web/src/routes/_app/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Chargement"
@@ -994,7 +1006,7 @@ msgid "Locked"
 msgstr "Verrouillée"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
-#: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/routes/_app/map.tsx
 msgid "Map"
 msgstr "Carte"
 
@@ -1036,7 +1048,7 @@ msgstr "Parcourir"
 msgid "New"
 msgstr "Nouveau"
 
-#: ../../apps/web/src/routes/goals.new.tsx
+#: ../../apps/web/src/routes/_app/goals.new.tsx
 msgid "New goal"
 msgstr "Nouvel objectif"
 
@@ -1332,7 +1344,7 @@ msgstr "Planifier"
 msgid "Planned, but not in the code"
 msgstr "Prévu, mais absent du code"
 
-#: ../../apps/web/src/routes/settings/preferences.tsx
+#: ../../apps/web/src/routes/_app/settings/preferences.tsx
 msgid "Preferences"
 msgstr "Préférences"
 
@@ -1515,7 +1527,7 @@ msgstr "Enregistrer dans cette vue"
 msgid "Saved"
 msgstr "Enregistré"
 
-#: ../../apps/web/src/routes/settings/preferences.tsx
+#: ../../apps/web/src/routes/_app/settings/preferences.tsx
 msgid "Saved in this browser only."
 msgstr "Enregistrées dans ce navigateur seulement."
 
@@ -1610,7 +1622,7 @@ msgid "Selection"
 msgstr "Sélection"
 
 #: ../../apps/web/src/frame/app-sidebar.tsx
-#: ../../apps/web/src/routes/settings/index.tsx
+#: ../../apps/web/src/routes/_app/settings/index.tsx
 msgid "Settings"
 msgstr "Paramètres"
 
@@ -1653,6 +1665,14 @@ msgstr "Affichage de {shown} sur {total}."
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Sidebar"
 msgstr "Barre latérale"
+
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: ../../apps/web/src/features/session/sign-out-command.tsx
+msgid "Sign out"
+msgstr "Se déconnecter"
 
 #: ../ui/src/components/skip-link/skip-link.tsx
 msgid "Skip to content"
@@ -1777,7 +1797,7 @@ msgstr "La recherche de fiches a échoué. Tapez à nouveau pour réessayer."
 msgid "The server did not answer."
 msgstr "Le serveur n’a pas répondu."
 
-#: ../../apps/web/src/routes/settings/preferences.tsx
+#: ../../apps/web/src/routes/_app/settings/preferences.tsx
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Thème"
@@ -1798,6 +1818,10 @@ msgstr "cette colonne"
 msgid "This field is required."
 msgstr "Ce champ est obligatoire."
 
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "This GitHub account has no access to Geonosis."
+msgstr "Ce compte GitHub n’a pas accès à Geonosis."
+
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "this goal"
 msgstr "cet objectif"
@@ -1817,6 +1841,10 @@ msgstr "Cette question a changé pendant que cette page était ouverte."
 #: ../../apps/web/src/features/issues/code/newer-code.tsx
 msgid "This question needs no answer any more."
 msgstr "Cette question n’attend plus de réponse."
+
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "This sign-in took too long or began in another browser. Try again."
+msgstr "Cette connexion a pris trop de temps ou a commencé dans un autre navigateur. Réessayez."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1912,7 +1940,7 @@ msgid "Views"
 msgstr "Vues"
 
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
-#: ../../apps/web/src/routes/waiting.tsx
+#: ../../apps/web/src/routes/_app/waiting.tsx
 msgid "Waiting for you"
 msgstr "En attente de vous"
 
@@ -1987,6 +2015,10 @@ msgstr "Vérification erronée"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Oui"
+
+#: ../../apps/web/src/features/session/sign-in-page.tsx
+msgid "You cancelled the sign-in on GitHub."
+msgstr "Vous avez annulé la connexion sur GitHub."
 
 #: ../../apps/web/src/features/issues/answers/unsent-drafts.tsx
 msgid "You wrote:"

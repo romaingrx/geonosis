@@ -30,6 +30,7 @@ const LEVELS: ReadonlyMap<string, number> = new Map([
 /** The features, from the lowest to the highest. */
 const FEATURE_ORDER: readonly string[] = [
 	"preferences",
+	"session",
 	"maps",
 	"goals",
 	"issues",

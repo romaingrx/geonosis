@@ -35,7 +35,6 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use server::{
-    github::GitHub,
     people::{self, Login},
     products::Products,
 };
@@ -54,7 +53,7 @@ use crate::{
     client::json_post,
     conversations::conversations,
     git_host::{GitHost, TOKEN, Trouble},
-    github::{KEY, site},
+    github::{KEY, connect, site},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
     work::{REPO, Real, Work, built_at, checks_repo, handed_in, part, repo},
 };
@@ -169,13 +168,8 @@ impl Pod {
         work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
         let run = reach(&host, &mut work, &base).await;
 
-        let github = GitHub::connect(
-            &host.address,
-            42,
-            &KEY,
-            [repo(), site(), checks_repo()].into(),
-        );
-        let github = github.await.unwrap();
+        let repos = [repo(), site(), checks_repo()];
+        let github = connect(&host, repos.into()).await.unwrap();
         let ada = Login::parse("ada").unwrap();
         let account = github.account(&ada).await.unwrap();
         people::enroll_account(&work.pool, &ada, &account)

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from session where used_at <= now() - interval '14 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "8787f2e4a3fb309f9adbc6ffb3a893c47cb7d1c48632a7497bb0206b489d1315"
+}

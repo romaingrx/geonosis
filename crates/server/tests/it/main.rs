@@ -5,6 +5,7 @@
 
 mod app;
 mod assignment;
+mod authentication;
 mod authorization;
 mod built_from;
 mod change;
