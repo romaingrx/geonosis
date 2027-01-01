@@ -174,7 +174,8 @@ def test_hands_in_a_refusal_and_asks_no_other_model(pod: Pod, provider: Provider
 
 
 def test_the_repo_and_an_outage_bring_in_no_other_model(pod: Pod, provider: Provider, core: Core) -> None:
-    provider.asks = [("Skill", {"skill": "other"}), EMPTY_COMMIT, ANSWER]
+    # The skill runs in an agent of its own, which has to answer too.
+    provider.asks = [("Skill", {"skill": "other"}), EMPTY_COMMIT, ANSWER, ANSWER]
     provider.overloads = 4
     end(pod.start())
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
