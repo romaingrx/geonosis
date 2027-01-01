@@ -2,6 +2,7 @@ use kernel::{
     actors::{By, Caller},
     authorization::{Action, Denied, Principal, Resource, authorize},
     ids::{PersonId, RunId},
+    products::ProductName,
 };
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
@@ -140,6 +141,10 @@ impl Change<Authorized> {
     #[must_use]
     pub const fn person(&self) -> PersonId {
         self.state.principal.person()
+    }
+
+    pub(crate) const fn product(&self) -> &ProductName {
+        &self.state.resource.product
     }
 
     /// Names this run in the history, also when `geo` sends its work.

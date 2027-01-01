@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number as \"number: VersionNumber\", login as \"by: LoginColumn\", saved_at as at\n        from document\n        join document_version on document_id = document.id\n        join person on person.id = saved_by\n        where document.id = $1 and role_in($2, product) is not null\n        order by number desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "by: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "saved_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "be3447b06db0f9ef99875b0326258af7c783f769940743b10be1b3666dc00a23"
+}

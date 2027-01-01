@@ -76,7 +76,6 @@ impl From<GoalError> for Failure {
             GoalError::NotFound(_) => ErrorCode::GoalNotFound,
             GoalError::InvalidRevision(_) => ErrorCode::InvalidRequest,
             GoalError::NotAllowed(_) => ErrorCode::NotAllowed,
-            GoalError::Outdated => ErrorCode::Outdated,
             GoalError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)

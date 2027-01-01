@@ -16,7 +16,7 @@ use kernel::{
 };
 use serde_json::json;
 use server::{
-    goals::{EditNumber, Goals, Words},
+    documents::VersionNumber,
     issues::InvalidPlan,
     numbers::IssueNumber,
     runs::{HandInError, HandedIn, InvalidHandIn, InvalidResult, Runs, is_current},
@@ -147,12 +147,7 @@ async fn checks_of_an_older_meaning_do_not_come_back(pool: PgPool) {
     let old = commit(work.next_commit);
     let mut text = goal_text();
     text.criteria = vec![criterion(2, "It folds all")];
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    let newer = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::new(1), newer)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
 
     let writes = |job: &Job| matches!(job, Job::WriteChecks { .. });
     let run = work.until_running(writes).await;
@@ -451,15 +446,11 @@ async fn the_history_names_the_plan_before_and_after(pool: PgPool) {
         .unwrap();
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
         .await;
-    let new = Words::parse(GoalText {
+    let new = GoalText {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
-    });
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    goals
-        .edit(work.goal, EditNumber::FIRST, new.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, new).await;
     let second = work.until_running(|job| *job == Job::Plan).await;
     let replanned = RunResult::Planned {
         covers: vec![Covered::Criterion {

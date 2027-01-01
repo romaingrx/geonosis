@@ -8,6 +8,7 @@ pub mod context;
 pub mod conversations;
 pub mod database;
 pub mod decisions;
+pub mod documents;
 pub mod events;
 mod gateway;
 mod git;

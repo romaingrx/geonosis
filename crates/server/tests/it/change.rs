@@ -18,11 +18,7 @@ use kernel::{
     steps::Step,
 };
 use serde_json::{Value, json};
-use server::{
-    goals::{EditNumber, Goals, Words},
-    issues::Issues,
-    runs::HandInError,
-};
+use server::{documents::VersionNumber, issues::Issues, runs::HandInError};
 use sqlx::{
     PgPool,
     types::{Json, Uuid},
@@ -187,26 +183,25 @@ async fn a_change_has_these_names(pool: PgPool) {
 async fn a_new_meaning_is_not_proven(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
     let edit = async |read, criteria| {
-        let words = Words::parse(GoalText {
+        let text = GoalText {
             criteria,
             ..goal_text()
-        });
-        goals.edit(work.goal, read, words.unwrap()).await.unwrap()
+        };
+        work.edit_goal(read, text).await
     };
 
-    let edited = edit(EditNumber::FIRST, vec![criterion(1, "It folds them")]).await;
+    let edited = edit(VersionNumber::FIRST, vec![criterion(1, "It folds them")]).await;
     let details = change(&work).await;
     assert_eq!(details.covers[0].text, "It folds them");
     assert!(details.covers[0].is_proven);
 
-    let edited = edit(edited.edit, vec![criterion(3, "It folds all")]).await;
+    let edited = edit(edited, vec![criterion(3, "It folds all")]).await;
     assert!(!change(&work).await.covers[0].is_proven);
 
     let mut other = criterion(4, "It is fast");
     other.id = "fast".to_owned();
-    edit(edited.edit, vec![other]).await;
+    edit(edited, vec![other]).await;
     assert_eq!(change(&work).await.covers, []);
 }
 
@@ -453,16 +448,12 @@ async fn an_approved_merge_keeps_its_code_when_the_issue_is_closed(pool: PgPool)
     assert_eq!(merges(&closed)[0].len(), 1);
 }
 
-async fn edit_goal(pool: &PgPool, work: &Work) {
-    let goals: Goals = service(pool, Caller::Web(work.ada));
-    let words = Words::parse(GoalText {
+async fn edit_goal(work: &Work) {
+    let text = GoalText {
         outcome: "Constants are folded twice".to_owned(),
         ..goal_text()
-    });
-    goals
-        .edit(work.goal, EditNumber::FIRST, words.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, text).await;
 }
 
 /// Nobody takes a question back, so the old one stays open in the database.
@@ -471,7 +462,7 @@ async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.until_asked().await;
     assert_eq!(open_questions(&change(&work).await), 1);
-    edit_goal(&pool, &work).await;
+    edit_goal(&work).await;
     assert_eq!(open_questions(&change(&work).await), 0);
 
     work.until_asked().await;
@@ -559,7 +550,7 @@ async fn the_next_owner_still_has_to_approve_a_merge_under_way(pool: PgPool) {
 async fn nobody_has_to_approve_a_change_that_landed(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.until_running(|job| matches!(job, Job::Land(_))).await;
-    edit_goal(&pool, &work).await;
+    edit_goal(&work).await;
     work.until_asked().await;
     assert_eq!(open_questions(&change(&work).await), 1);
 

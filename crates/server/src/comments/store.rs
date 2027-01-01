@@ -89,11 +89,10 @@ pub(crate) async fn of_issue(
     let rows = sqlx::query_as!(
         Row,
         r#"select comment.id as "id: KeyColumn", about as "about: Json<CommentPart>",
-            criteria as "criteria?: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
+            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
             written_at as at, resolved_at is null as "is_open!"
         from comment
         join person on person.id = written_by
-        left join goal_edit words on words.goal_id = comment.goal_id and edit = goal_edit
         where issue_id = $1"#,
         issue.uuid(),
     )
@@ -123,16 +122,15 @@ pub(super) async fn insert(
     let row = sqlx::query_as!(
         Row,
         r#"with written as (
-            insert into comment (issue_id, about, goal_id, goal_edit, text, written_by)
+            insert into comment (issue_id, about, goal_id, goal_version, text, written_by)
             values ($1, $2, $3, $4, $5, $6)
             returning *
         )
         select written.id as "id: KeyColumn", about as "about: Json<CommentPart>",
-            criteria as "criteria?: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
+            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
             written_at as at, resolved_at is null as "is_open!"
         from written
-        join person on person.id = written_by
-        left join goal_edit words on words.goal_id = written.goal_id and edit = goal_edit"#,
+        join person on person.id = written_by"#,
         issue.uuid(),
         json(about)?,
         goal.map(|goal| goal.id.uuid()),
