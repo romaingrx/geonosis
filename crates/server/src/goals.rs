@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    history::{Entry, FromTo, Subject},
+    history::{Entry, FromTo, Message, Subject},
     keys::Key as _,
     numbers::GoalNumber,
     people::Login,
@@ -93,5 +93,11 @@ impl Subject for GoalNumber {
 
     fn id(self) -> String {
         self.to_string()
+    }
+
+    fn told(fact: &GoalFact) -> Option<Message> {
+        match fact {
+            GoalFact::Created { .. } | GoalFact::Edited { .. } => None,
+        }
     }
 }

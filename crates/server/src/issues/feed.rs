@@ -158,6 +158,9 @@ impl Named {
                 to: state.to,
                 failed: *failed,
             },
+            IssueFact::SetBack { because } => IssueChange::SetBack {
+                because: because.clone(),
+            },
             IssueFact::Reassigned { owner } => IssueChange::Reassigned {
                 from: self.person(owner.from)?,
                 to: self.person(owner.to)?,

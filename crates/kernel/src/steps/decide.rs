@@ -4,7 +4,7 @@ use crate::{
     gates::{Approval, Gap, Unapproved, gaps, is_refused},
     ids::RunId,
     issues::{Builder, Fault, Issue, IssueState},
-    runs::{Intent, Job, Outcome, Run, Status},
+    runs::{Intent, Job, Landing, Outcome, Purpose, Run, Status},
     steps::{
         Blame, Question, Step, World,
         tend::{give_away, stop_open_run, tend},
@@ -131,9 +131,13 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         _ if wrong_check => Some(back(IssueState::Plan, Blame::Nobody)),
         // `next_step` asks about it before it looks at the gaps.
         Job::Check { .. } => None,
-        Job::Build { .. } | Job::Review { .. } | Job::LiveCheck => {
-            Some(back(IssueState::Build, Blame::Build))
-        }
+        Job::Build { .. }
+        | Job::Review { .. }
+        | Job::Land(Landing {
+            purpose: Purpose::Change,
+            ..
+        })
+        | Job::LiveCheck => Some(back(IssueState::Build, Blame::Build)),
         Job::Combine {
             intent: Intent::Change,
             ..
@@ -146,7 +150,10 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
             intent: Intent::Revert { .. },
             ..
         }
-        | Job::Land(_) => Some(Step::Ask(Question::Help(Gap::Failed(id)))),
+        | Job::Land(Landing {
+            purpose: Purpose::Revert,
+            ..
+        }) => Some(Step::Ask(Question::Help(Gap::Failed(id)))),
     }
 }
 

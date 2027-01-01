@@ -1999,6 +1999,25 @@
           },
           {
             "type": "object",
+            "description": "One reason why it went back to its builder.",
+            "required": [
+              "because",
+              "kind"
+            ],
+            "properties": {
+              "because": {
+                "$ref": "#/components/schemas/Setback"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "set_back"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "It has another owner.",
             "required": [
               "from",
@@ -3399,6 +3418,147 @@
           }
         ],
         "description": "What a run did and why it failed."
+      },
+      "Setback": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The build gave up.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "build"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "review"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Checks that main of the repo requires.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "required_checks"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "hidden_checks"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "live_check"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "It did not fit together with main.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "conflict"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The plan changes the map, and the build did not.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "same_map"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A person refused to merge this version.",
+            "required": [
+              "version",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "refused"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What speaks against a build."
       },
       "Topic": {
         "type": "string",

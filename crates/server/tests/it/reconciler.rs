@@ -126,6 +126,22 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn failed_checks_are_one_event_when_core_stops_at_every_call(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let outside = Outside::new(Trouble::Stops);
+    outside.world().fails_checks = true;
+    until_closed(&mut work, &outside).await;
+    assert_eq!(outside.world().landed.len(), 1);
+    for once in [
+        "select count(*) from run where job = 'land' and outcome = 'failed' and summary = 'test'",
+        "select count(*) from event where type = 'issue.set_back'",
+        "select count(*) from issue where failures = 1",
+    ] {
+        assert_eq!(work.number(once).await, 1, "{once}");
+    }
+}
+
+#[sqlx::test]
 async fn nothing_counts_as_lost_while_the_pods_do_not_answer(pool: PgPool) {
     let mut work = Work::new(pool).await;
     work.approve_goal().await;

@@ -379,3 +379,15 @@ async fn the_history_names_both_states_and_none_of_the_words(pool: PgPool) {
         assert!(!history.contains(words), "{words}");
     }
 }
+
+#[sqlx::test]
+async fn another_issue_lands_in_the_repo_after_failed_checks(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let other = work.another_issue().await;
+    work.fail_landing("test").await;
+    work.issue = other;
+    work.run_until(|step| *step == Step::Advance(IssueState::Closed))
+        .await;
+    let waits = "select count(*) from issue where state = 'ship'";
+    assert_eq!(work.number(waits).await, 1);
+}

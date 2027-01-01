@@ -221,6 +221,14 @@ msgstr "<0/> a dit"
 msgid "="
 msgstr "="
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "a person refused the merge"
+msgstr "une personne a refusé la fusion"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "a reviewer refused the change"
+msgstr "un relecteur a refusé le changement"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -745,6 +753,14 @@ msgstr "Issues"
 msgid "it broke off"
 msgstr "elle s’est interrompue"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it did not work in the running product"
+msgstr "il n’a pas fonctionné dans le produit en service"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it does not fit together with main"
+msgstr "il ne s’accorde pas avec main"
+
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "Aucune carte n’est enregistrée, ou vous ne pouvez pas voir ce produit."
@@ -1213,6 +1229,10 @@ msgstr "T{quarter} {year}"
 msgid "Reason"
 msgstr "Raison"
 
+#: ../../apps/web/src/features/issues/history/lines/set-back.tsx
+msgid "Reason: {reason}"
+msgstr "Raison : {reason}"
+
 #: ../ui/src/components/record-stepper/record-stepper.tsx
 msgid "Record {position} of {total}"
 msgstr "Fiche {position} sur {total}"
@@ -1261,6 +1281,10 @@ msgstr "Dépôts"
 #: ../logic/src/errors/display.ts
 msgid "Request failed (HTTP {0})."
 msgstr "La requête a échoué (HTTP {0})."
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "required checks of the repo failed"
+msgstr "des vérifications obligatoires du dépôt ont échoué"
 
 #: ../ui/src/commands/components.tsx
 #: ../ui/src/data-table/views/views-load-error.tsx
@@ -1494,6 +1518,10 @@ msgstr "Tableau"
 msgid "the access"
 msgstr "l’accès"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the build gave up"
+msgstr "la construction a abandonné"
+
 #: ../../apps/web/src/features/issues/change/use-option-label.ts
 msgid "The change is wrong"
 msgstr "Le changement est en tort"
@@ -1519,12 +1547,20 @@ msgid "the goal"
 msgstr "l’objectif"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the hidden checks failed"
+msgstr "les vérifications cachées ont échoué"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "la fusion"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the pause"
 msgstr "la pause"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the planned change of the map is missing"
+msgstr "le changement prévu de la carte manque"
 
 #: ../../apps/web/src/features/issues/use-reason-text.ts
 msgid "The reason stays hidden until the issue is closed."

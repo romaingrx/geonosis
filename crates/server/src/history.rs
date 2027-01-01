@@ -6,9 +6,13 @@ mod past;
 mod recorded;
 mod store;
 
-pub(crate) use self::{changes::changed, past::Past, store::page};
+pub(crate) use self::{
+    changes::changed,
+    past::Past,
+    store::{facts, page},
+};
 pub use self::{
     changes::{Authorized, Change, Core, Open},
-    facts::{Entry, FromTo, Subject},
+    facts::{Entry, FromTo, Message, Quote, Subject},
     recorded::{Recorded, Saved},
 };

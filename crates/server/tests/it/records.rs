@@ -116,14 +116,14 @@ async fn a_landing_without_its_main_head_or_proof_is_refused(pool: PgPool) {
             rule(land(&pool, &whole()).await),
             "one_landing_for_each_repo"
         );
-        let failed = sqlx::query_scalar(
-            "update run set status = 'ended', outcome = 'failed', ended_at = now() where id = $1
+        let ended = sqlx::query_scalar(
+            "update run set status = 'ended', outcome = 'wrong_check', ended_at = now() where id = $1
             returning id",
         )
         .bind(saved)
         .fetch_one(&pool)
         .await;
-        assert_eq!(rule(failed), "the_outcome_fits_the_job");
+        assert_eq!(rule(ended), "the_outcome_fits_the_job");
         sqlx::query("delete from run where id = $1")
             .bind(saved)
             .execute(&pool)

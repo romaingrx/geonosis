@@ -5,7 +5,7 @@ use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Entry, Past, Saved, facts::SavedFact};
+use super::{Entry, Past, Saved, Subject, facts::SavedFact};
 use crate::{columns::json, events::Event, keys::Key as _, pages::Slice};
 
 /// What Geonosis itself writes has this source.
@@ -151,6 +151,30 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<S
     } else {
         Saved::Now
     })
+}
+
+/// Everything that Geonosis itself wrote about one subject, from old to new.
+pub(crate) async fn facts<S: Subject>(
+    db: impl PgExecutor<'_>,
+    subject: S,
+) -> sqlx::Result<Vec<S::Fact>> {
+    let rows = sqlx::query!(
+        r#"select version, type as "name", data from event
+        where source = $1 and subject = $2 order by seq"#,
+        OWN,
+        subject.name(),
+    );
+    rows.fetch_all(db)
+        .await?
+        .into_iter()
+        .map(|row| {
+            let fact = SavedFact {
+                name: row.name,
+                data: row.data,
+            };
+            fact.read::<S>(row.version)
+        })
+        .collect()
 }
 
 /// What Geonosis itself wrote about these subjects, from new to old. An outside event could

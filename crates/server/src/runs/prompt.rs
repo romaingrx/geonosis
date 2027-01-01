@@ -12,7 +12,7 @@ mod review;
 mod wanted;
 
 pub(super) use self::{
-    build::{BuildBrief, Reason},
+    build::BuildBrief,
     checks::{ChecksBrief, Weak},
     plan::PlanBrief,
     review::ReviewBrief,

@@ -221,6 +221,14 @@ msgstr "<0/> said"
 msgid "="
 msgstr "="
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "a person refused the merge"
+msgstr "a person refused the merge"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "a reviewer refused the change"
+msgstr "a reviewer refused the change"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -745,6 +753,14 @@ msgstr "Issues"
 msgid "it broke off"
 msgstr "it broke off"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it did not work in the running product"
+msgstr "it did not work in the running product"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "it does not fit together with main"
+msgstr "it does not fit together with main"
+
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "It has no saved map, or you cannot see this product."
 msgstr "It has no saved map, or you cannot see this product."
@@ -1213,6 +1229,10 @@ msgstr "Q{quarter} {year}"
 msgid "Reason"
 msgstr "Reason"
 
+#: ../../apps/web/src/features/issues/history/lines/set-back.tsx
+msgid "Reason: {reason}"
+msgstr "Reason: {reason}"
+
 #: ../ui/src/components/record-stepper/record-stepper.tsx
 msgid "Record {position} of {total}"
 msgstr "Record {position} of {total}"
@@ -1261,6 +1281,10 @@ msgstr "Repos"
 #: ../logic/src/errors/display.ts
 msgid "Request failed (HTTP {0})."
 msgstr "Request failed (HTTP {0})."
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "required checks of the repo failed"
+msgstr "required checks of the repo failed"
 
 #: ../ui/src/commands/components.tsx
 #: ../ui/src/data-table/views/views-load-error.tsx
@@ -1494,6 +1518,10 @@ msgstr "Table"
 msgid "the access"
 msgstr "the access"
 
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the build gave up"
+msgstr "the build gave up"
+
 #: ../../apps/web/src/features/issues/change/use-option-label.ts
 msgid "The change is wrong"
 msgstr "The change is wrong"
@@ -1519,12 +1547,20 @@ msgid "the goal"
 msgstr "the goal"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the hidden checks failed"
+msgstr "the hidden checks failed"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "the merge"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the pause"
 msgstr "the pause"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the planned change of the map is missing"
+msgstr "the planned change of the map is missing"
 
 #: ../../apps/web/src/features/issues/use-reason-text.ts
 msgid "The reason stays hidden until the issue is closed."

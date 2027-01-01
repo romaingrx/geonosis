@@ -1,5 +1,7 @@
 //! The few calls that core makes to GitHub, with only the fields that it reads.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use kernel::{commits::CommitHash, repos::Repo};
 use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
 use reqwest::{Client, redirect::Policy};
@@ -16,11 +18,30 @@ const MAIN: &str = "refs/heads/main";
 /// GitHub refuses a longer title.
 const TITLE_LIMIT: usize = 256;
 
-const PULL_REQUEST_STATE: &str = "query($repository: ID!, $branch: String!) {
+const PULL_REQUEST: &str = "query($repository: ID!, $branch: String!) {
     repository: node(id: $repository) {
         ... on Repository {
             pullRequests(headRefName: $branch, baseRefName: \"main\", states: OPEN, first: 1) {
-                nodes { mergeStateStatus }
+                nodes { id mergeStateStatus }
+            }
+        }
+    }
+}";
+
+/// The newest run of each check in each suite.
+const CHECKS: &str = "query($repository: ID!, $commit: GitObjectID!, $pull: ID!) {
+    repository: node(id: $repository) {
+        ... on Repository {
+            commit: object(oid: $commit) {
+                ... on Commit {
+                    checkSuites(first: 100) {
+                        nodes {
+                            checkRuns(first: 100, filterBy: {checkType: LATEST}) {
+                                nodes { name conclusion isRequired(pullRequestId: $pull) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -38,7 +59,7 @@ pub enum GitHubError {
     Failed(#[source] Box<octocrab::Error>),
     #[error("a git call to GitHub failed: {0}")]
     Git(#[from] reqwest::Error),
-    #[error("GitHub could not say if main moved: {0}")]
+    #[error("GitHub gave no clear answer: {0}")]
     Unclear(String),
     #[error("the app cannot reach {}: {cause}", repo.as_str())]
     Unreachable {
@@ -46,6 +67,8 @@ pub enum GitHubError {
         #[source]
         cause: Box<Self>,
     },
+    #[error("the app needs the right `{0}`")]
+    MissingRight(&'static str),
     #[error("GitHub does not know the person `{0}`")]
     UnknownPerson(String),
     #[error("core is not connected to any repo")]
@@ -266,13 +289,73 @@ struct RepositoryPullRequests {
 
 #[derive(Deserialize)]
 struct PullRequestNodes {
-    nodes: Vec<PullRequestNode>,
+    nodes: Vec<PullRequest>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct PullRequest {
+    id: String,
+    #[serde(rename = "mergeStateStatus")]
+    pub(super) state: PullRequestState,
+}
+
+#[derive(Deserialize)]
+struct ChecksAnswer {
+    repository: Option<RepositoryCommit>,
+}
+
+#[derive(Deserialize)]
+struct RepositoryCommit {
+    commit: Option<CheckedCommit>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct PullRequestNode {
-    merge_state_status: PullRequestState,
+struct CheckedCommit {
+    check_suites: CheckSuiteNodes,
+}
+
+#[derive(Deserialize)]
+struct CheckSuiteNodes {
+    nodes: Vec<CheckSuite>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckSuite {
+    check_runs: CheckRunNodes,
+}
+
+#[derive(Deserialize)]
+struct CheckRunNodes {
+    nodes: Vec<CheckRun>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CheckRun {
+    name: String,
+    /// None while it runs.
+    conclusion: Option<Conclusion>,
+    is_required: bool,
+}
+
+/// A check that was cancelled or waits for a person can still pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum Conclusion {
+    Failure,
+    TimedOut,
+    StartupFailure,
+    #[serde(other)]
+    Other,
+}
+
+impl CheckRun {
+    fn has_failed(&self) -> bool {
+        self.conclusion
+            .is_some_and(|conclusion| conclusion != Conclusion::Other)
+    }
 }
 
 #[derive(Deserialize)]
@@ -309,6 +392,12 @@ impl Repository {
         #[derive(Deserialize)]
         struct InstallationAnswer {
             id: u64,
+            permissions: Permissions,
+        }
+        #[derive(Deserialize)]
+        struct Permissions {
+            /// `read` or `write`.
+            checks: Option<String>,
         }
         #[derive(Deserialize)]
         struct RepositoryAnswer {
@@ -318,6 +407,9 @@ impl Repository {
         let path = format!("/repos/{}", repo.as_str());
         let installation: InstallationAnswer =
             app.get(format!("{path}/installation"), None::<&()>).await?;
+        if installation.permissions.checks.is_none() {
+            return Err(GitHubError::MissingRight("Checks: read"));
+        }
         let client = app.installation(installation.id.into())?;
         let RepositoryAnswer { node_id, clone_url } = client.get(path, None::<&()>).await?;
         let committer = User::with_login(&client, bot).await?.signature();
@@ -468,19 +560,41 @@ impl Repository {
     }
 
     /// None when no pull request from this branch to main is open.
-    pub(super) async fn pull_request_state(
+    pub(super) async fn pull_request(
         &self,
         branch: &str,
-    ) -> Result<Option<PullRequestState>, GitHubError> {
+    ) -> Result<Option<PullRequest>, GitHubError> {
         let variables = json!({"repository": self.id, "branch": branch});
-        let answer: GraphAnswer<PullRequestsAnswer> =
-            self.graph(PULL_REQUEST_STATE, &variables).await?;
-        if let Some(error) = answer.errors.into_iter().next() {
-            return Err(GitHubError::Unclear(error.message));
+        let answer: PullRequestsAnswer = self.query(PULL_REQUEST, &variables).await?;
+        let pulls = answer.repository.ok_or_else(empty_answer)?.pull_requests;
+        Ok(pulls.nodes.into_iter().next())
+    }
+
+    /// The names of the checks that failed on this commit, of those that the pull request
+    /// needs. One that another suite still runs or passed is left out.
+    pub(super) async fn failed_checks(
+        &self,
+        pull: &PullRequest,
+        commit: &CommitHash,
+    ) -> Result<BTreeSet<String>, GitHubError> {
+        let variables = json!({
+            "repository": self.id,
+            "commit": commit.as_str(),
+            "pull": pull.id,
+        });
+        let answer: ChecksAnswer = self.query(CHECKS, &variables).await?;
+        let checked = answer.repository.and_then(|repository| repository.commit);
+        let suites = checked.ok_or_else(empty_answer)?.check_suites.nodes;
+        let mut failed = BTreeMap::new();
+        for run in suites.into_iter().flat_map(|suite| suite.check_runs.nodes) {
+            if run.is_required {
+                let has_failed = run.has_failed();
+                let all = failed.entry(run.name).or_insert(true);
+                *all &= has_failed;
+            }
         }
-        let repository = answer.data.and_then(|data| data.repository);
-        let pulls = repository.ok_or_else(empty_answer)?.pull_requests;
-        Ok(pulls.nodes.first().map(|pull| pull.merge_state_status))
+        failed.retain(|_, has_failed| *has_failed);
+        Ok(failed.into_keys().collect())
     }
 
     /// Goes on without one when GitHub refuses it, because there is one already or nothing to
@@ -526,6 +640,18 @@ impl Repository {
             Some(_) => Ok(Moved::Done),
             None => Err(empty_answer()),
         }
+    }
+
+    async fn query<T: DeserializeOwned>(
+        &self,
+        query: &str,
+        variables: &Value,
+    ) -> Result<T, GitHubError> {
+        let answer: GraphAnswer<T> = self.graph(query, variables).await?;
+        if let Some(error) = answer.errors.into_iter().next() {
+            return Err(GitHubError::Unclear(error.message));
+        }
+        answer.data.ok_or_else(empty_answer)
     }
 
     async fn graph<T: DeserializeOwned>(

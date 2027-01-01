@@ -51,6 +51,7 @@ pub(crate) struct Work {
     pub(crate) now: Moment,
     pub(crate) main: Commits,
     pub(crate) seen: BTreeMap<RunId, Seen>,
+    pub(crate) summaries: BTreeMap<RunId, String>,
     /// The jobs of the runs that were launched.
     pub(crate) jobs: BTreeMap<RunId, Job>,
     pub(crate) last: Option<Job>,
@@ -198,6 +199,7 @@ impl Work {
             now: Moment(now),
             main: Commits::from([(repo(), commit(1)), (checks_repo(), commit(2))]),
             seen: BTreeMap::new(),
+            summaries: BTreeMap::new(),
             jobs: BTreeMap::new(),
             last: None,
             next_commit: 100,
@@ -238,6 +240,7 @@ impl Work {
             now: self.now,
             main: self.main.clone(),
             seen: self.seen.clone(),
+            summaries: self.summaries.clone(),
             has_room: true,
         }
     }
@@ -335,6 +338,14 @@ impl Work {
         self.run_until(|step| matches!(step, Step::MarkStarted(_)))
             .await;
         *self.jobs.last_key_value().unwrap().0
+    }
+
+    /// Lets required checks of the repo stop the landing of the change.
+    pub(crate) async fn fail_landing(&mut self, checks: &str) {
+        let run = self.until_running(|job| matches!(job, Job::Land(_))).await;
+        self.seen.insert(run, Seen::Finished(Outcome::Failed));
+        self.summaries.insert(run, checks.to_owned());
+        self.run_until(|step| matches!(step, Step::End(..))).await;
     }
 
     /// Stops when the issue waits for a build, which nobody claimed yet.

@@ -21,7 +21,6 @@ use kernel::{
     ids::RunId,
     repos::{Commits, Edit, Repo},
     runs::{Job, Landing, Moment, Run},
-    steps::Seen,
 };
 use octocrab::Octocrab;
 
@@ -29,7 +28,7 @@ pub(crate) use self::api::CommitWords;
 pub use self::api::{GitHubError, Refusal};
 pub(crate) use self::git::GitService;
 use self::{api::Repository, marks::Mark};
-use crate::reconciler::{CodeHost, OutsideError};
+use crate::reconciler::{CodeHost, OutsideError, Progress};
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
@@ -93,9 +92,11 @@ impl CodeHost for GitHub {
         Ok(self.repository(repo)?.main_commit().await?)
     }
 
-    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Progress>, OutsideError> {
         Ok(match &run.job {
-            Job::Combine { base, .. } => combining::seen(self, run.id, base).await?,
+            Job::Combine { base, .. } => combining::seen(self, run.id, base)
+                .await?
+                .map(Progress::from),
             Job::Land(landing) => {
                 landing::carry_on(self.repository(&landing.repo)?, run, landing, now).await?
             }
