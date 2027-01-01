@@ -6,7 +6,7 @@ use crate::{
     commits::CommitHash,
     criteria::Covered,
     ids::RunId,
-    repos::{Change, Commits, Repo},
+    repos::{Change, Commits, Difference, Repo},
     runs::{Outcome, Output, Place},
 };
 
@@ -41,7 +41,7 @@ pub enum Job {
         intent: Intent,
         base: Commits,
     },
-    /// Moves main of one repo.
+    /// Moves main of one repo to the next part.
     Land(Landing),
     /// Checks the product while it runs.
     LiveCheck,
@@ -57,6 +57,16 @@ pub struct Landing {
     /// The run that allows it: the check of these commits, or for a revert the run that
     /// failed.
     pub proof: RunId,
+}
+
+impl Landing {
+    pub(crate) fn difference(&self) -> Difference {
+        Difference {
+            repo: self.repo.clone(),
+            base: self.base.clone(),
+            head: self.head.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -190,7 +200,11 @@ impl Job {
             }
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
             Self::Build { base } | Self::Combine { base, .. } => {
-                matches!(output, Output::Built(head) if head.keys().eq(base.keys()))
+                matches!(output, Output::Built(parts) if Change {
+                    base: base.clone(),
+                    parts: parts.clone(),
+                }
+                .is_whole())
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),

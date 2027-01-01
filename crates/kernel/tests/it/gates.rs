@@ -8,7 +8,7 @@ use kernel::{
     runs::{Cause, Job, Outcome, Output, Status},
 };
 
-use crate::factory::{ADA, BOB, Factory, commit, criterion, repo, version};
+use crate::factory::{ADA, BOB, Factory, commit, criterion, part, repo, version};
 
 /// Closes the open gate of a state with one change, and returns what is missing.
 fn gaps_after(state: IssueState, change: impl FnOnce(&mut Factory)) -> Vec<Gap> {
@@ -99,7 +99,7 @@ fn prove_needs_a_check_and_a_review_of_this_change() {
     assert_needed(IssueState::Prove, |job| matches!(job, Job::Review { .. }));
 
     let gaps = gaps_after(IssueState::Prove, |factory| {
-        let other = Output::Built([(repo("poggle"), commit(9))].into());
+        let other = Output::Built(vec![part(repo("poggle"), commit(9))]);
         end_all(
             &mut factory.issue,
             |job| matches!(job, Job::Build { .. }),

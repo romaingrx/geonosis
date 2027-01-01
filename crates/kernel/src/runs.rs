@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use core::time::Duration;
 
 use thiserror::Error;
@@ -7,7 +8,7 @@ use crate::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits},
+    repos::{Change, Commits, Part},
 };
 
 mod code;
@@ -79,7 +80,7 @@ pub enum Output {
     Nothing,
     /// The commit that holds the hidden checks.
     Checks(CommitHash),
-    Built(Commits),
+    Built(Vec<Part>),
     /// The map difference that was found in the code, if there is one.
     Map(Option<Version>),
     Landed(CommitHash),
@@ -139,13 +140,13 @@ impl Run {
 
     /// The commits that it built or combined.
     pub(crate) fn change(&self) -> Option<Change> {
-        let Output::Built(head) = self.output()? else {
+        let Output::Built(parts) = self.output()? else {
             return None;
         };
         match &self.job {
             Job::Build { base } | Job::Combine { base, .. } => Some(Change {
                 base: base.clone(),
-                head: head.clone(),
+                parts: parts.clone(),
             }),
             Job::Plan
             | Job::WriteChecks { .. }
@@ -216,11 +217,11 @@ pub(crate) fn built(runs: &[Run], attempt: u32) -> Option<Change> {
 /// The build that a question about a merge names. A combination can have the same version,
 /// on another base.
 #[must_use]
-pub fn build_of(runs: &[Run], version: &Version) -> Option<Change> {
+pub fn build_of(runs: &[Run], version: &Version) -> Option<(RunId, Change)> {
     runs.iter()
         .filter(|run| is_build(run))
-        .filter_map(Run::change)
-        .rfind(|change| change.version() == *version)
+        .filter_map(|run| Some((run.id, run.change()?)))
+        .rfind(|(_, change)| change.version() == *version)
 }
 
 const fn is_build(run: &Run) -> bool {

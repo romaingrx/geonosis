@@ -358,21 +358,28 @@ export function handleGetAssignment(response?: HandleGetAssignmentResponse | Htt
 }
 
 export type HandleHandInResponse = {
-    body: HandInResponses[204];
-    status?: 204;
+    body: HandInResponses[202];
+    status?: 202;
 };
+
+type ToResponseUnion<T> = {
+    [K in Extract<keyof T, number>]: {
+        status: K;
+        body: T[K];
+    };
+}[Extract<keyof T, number>];
 
 /**
  * Handler for the `POST /api/run/result` operation.
  */
-export function handleHandIn(response?: HandleHandInResponse | HttpResponseResolver<never, HandInData['body'], null | HandInErrors[400] | HandInErrors[401] | HandInErrors[403] | HandInErrors[404] | HandInErrors[409] | HandInErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+export function handleHandIn(response?: HandleHandInResponse | ToResponseUnion<HandInResponses> | HttpResponseResolver<never, HandInData['body'], null | null | HandInErrors[400] | HandInErrors[401] | HandInErrors[403] | HandInErrors[404] | HandInErrors[409] | HandInErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
     return http.post<never, HandInData['body']>(`${options?.baseUrl ?? '*'}/api/run/result`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
         const body = response?.body;
         if (body !== undefined) {
-            return new HttpResponse(body, { status: response?.status ?? 204 });
+            return new HttpResponse(body, { status: response?.status ?? 202 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;

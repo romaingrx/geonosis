@@ -77,6 +77,21 @@ export type Author = {
 };
 
 /**
+ * A part of a build, which lands as its own pull request.
+ */
+export type BuiltPart = {
+    /**
+     * It contains the part before it in the same repo.
+     */
+    commit: CommitHash;
+    repo: RepoName;
+    /**
+     * The title of the issue when there is none.
+     */
+    title?: string | null;
+};
+
+/**
  * Why a run broke.
  */
 export const Cause = {
@@ -230,9 +245,9 @@ export type DecisionSubject = {
     kind: 'map_change';
 } | {
     /**
-     * The code that the answer covers. Leaves out a repo that stays the same.
+     * The parts that the answer covers, in the order in which they land.
      */
-    code: Array<RepoDifference>;
+    code: Array<PartDifference>;
     issue: number;
     kind: 'merge';
 } | {
@@ -496,9 +511,6 @@ export type IssuePlan = {
      * Empty when the shape of the product stays the same.
      */
     map_change: Array<MapDifference>;
-    /**
-     * In the order in which they land.
-     */
     repos: Array<RepoName>;
 };
 
@@ -689,6 +701,19 @@ export type PageMapSummary = {
     next: string | null;
 };
 
+/**
+ * What one part of a change does in its repo, from `base` to `head`.
+ */
+export type PartDifference = {
+    base: CommitHash;
+    head: CommitHash;
+    repo: RepoName;
+    /**
+     * The title of the issue when there is none.
+     */
+    title: string | null;
+};
+
 export type Place = {
     kind: 'pod';
 } | {
@@ -729,15 +754,6 @@ export type ProductName = string;
  */
 export type RepoCommit = {
     commit: CommitHash;
-    repo: RepoName;
-};
-
-/**
- * What one repo changes, from `base` to `head`.
- */
-export type RepoDifference = {
-    base: CommitHash;
-    head: CommitHash;
     repo: RepoName;
 };
 
@@ -800,11 +816,11 @@ export type RunResult = {
      */
     map_change: Array<MapDifference>;
     /**
-     * The repos to change, in the order in which they land.
+     * The repos to change.
      */
     repos: Array<RepoName>;
 } | {
-    code: Array<RepoCommit>;
+    code: Array<BuiltPart>;
     kind: 'built';
 } | {
     checks: Array<WrittenCheck>;
@@ -1332,6 +1348,10 @@ export type HandInErrors = {
 export type HandInError = HandInErrors[keyof HandInErrors];
 
 export type HandInResponses = {
+    /**
+     * Core is not done with all parts, so hand it in again
+     */
+    202: unknown;
     /**
      * It is saved
      */

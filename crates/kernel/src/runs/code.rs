@@ -59,13 +59,13 @@ impl Run {
 
     /// The one commit of this repo that its pod may fetch, with everything under it.
     #[must_use]
-    pub fn may_read(&self, repo: &Repo, checks_repo: &Repo) -> Option<&CommitHash> {
+    pub fn may_read(&self, repo: &Repo, checks_repo: &Repo) -> Option<CommitHash> {
         match (self.job.checks(), self.job.start()) {
-            (Some(checks), _) if repo == checks_repo => Some(checks),
+            (Some(checks), _) if repo == checks_repo => Some(checks.clone()),
             (_, Start::Main | Start::MainAndChecks | Start::At(_)) => {
-                self.start_commits()?.get(repo)
+                self.start_commits()?.get(repo).cloned()
             }
-            (_, Start::BaseOf(change)) => change.head.get(repo),
+            (_, Start::BaseOf(change)) => change.head().remove(repo),
             (_, Start::Nothing) => None,
         }
     }

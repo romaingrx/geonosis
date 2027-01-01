@@ -72,8 +72,13 @@ impl Core {
     }
 
     pub(crate) async fn hand_in(&self, handed_in: &HandIn) -> Result<(), CoreError> {
-        self.call("run/result", |to| self.http.post(to).json(handed_in))
-            .await?;
+        // Core makes the parts of a large change over several calls.
+        while self
+            .call("run/result", |to| self.http.post(to).json(handed_in))
+            .await?
+            .status
+            == StatusCode::ACCEPTED
+        {}
         Ok(())
     }
 

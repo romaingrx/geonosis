@@ -2,7 +2,7 @@
 
 use api::{
     changes::ChangeDetails,
-    commits::{CommitHash as WireCommit, RepoDifference},
+    commits::{CommitHash as WireCommit, PartDifference},
     decisions::{Decision, DecisionState, DecisionSubject},
     errors::{ErrorBody, ErrorCode},
     goals::GoalText,
@@ -30,7 +30,7 @@ use sqlx::{
 
 use crate::{
     client::{enroll, get, get_as, lose_access, member},
-    work::{REPO, Work, commit, criterion, goal_text, reason, repo, service},
+    work::{REPO, Work, commit, criterion, goal_text, part, reason, repo, service},
 };
 
 fn path(work: &Work) -> String {
@@ -295,7 +295,7 @@ fn open_questions(details: &ChangeDetails) -> usize {
 }
 
 /// The code of each question about a merge, from old to new.
-fn merges(details: &ChangeDetails) -> Vec<&[RepoDifference]> {
+fn merges(details: &ChangeDetails) -> Vec<&[PartDifference]> {
     let merges = details.decisions.iter().filter_map(|one| {
         if let DecisionSubject::Merge { code, .. } = &one.subject {
             Some(code.as_slice())
@@ -306,24 +306,30 @@ fn merges(details: &ChangeDetails) -> Vec<&[RepoDifference]> {
     merges.collect()
 }
 
-fn difference(base: u8, head: u8) -> RepoDifference {
-    RepoDifference {
+fn difference(base: u8, head: u8, title: Option<&str>) -> PartDifference {
+    PartDifference {
         repo: RepoName(REPO.to_owned()),
         base: WireCommit(commit(base).as_str().to_owned()),
         head: WireCommit(commit(head).as_str().to_owned()),
+        title: title.map(ToOwned::to_owned),
     }
 }
 
-/// Stands in for another build in two repos, of which one keeps its commit.
-async fn build_again(pool: &PgPool, base: u8, head: u8) {
-    let code = |number| json!({REPO: commit(number).as_str(), "ada/docs": commit(7).as_str()});
+/// Stands in for another build, with two parts.
+async fn build_again(pool: &PgPool) {
+    let parts = [98, 99].map(|number| json!({"repo": REPO, "commit": commit(number).as_str()}));
+    let code = [
+        part(&repo(), &commit(98), None),
+        part(&repo(), &commit(99), Some("Page")),
+    ];
     sqlx::raw_sql("alter table run disable trigger user")
         .execute(pool)
         .await
         .unwrap();
-    sqlx::query("update run set input = $1, output = $2 where job = 'build'")
-        .bind(json!({"base": code(base)}))
-        .bind(json!({"head": code(head)}))
+    sqlx::query("update run set input = $1, output = $2, report = $3 where job = 'build'")
+        .bind(json!({"base": {REPO: commit(1).as_str()}}))
+        .bind(json!({"parts": parts}))
+        .bind(json!({"kind": "built", "code": code}))
         .execute(pool)
         .await
         .unwrap();
@@ -336,15 +342,16 @@ async fn a_merge_names_the_code_that_its_answer_covers(pool: PgPool) {
     work.until_asked().await;
     let asked = change(&work).await;
     assert_eq!(merges(&asked).len(), 1);
-    let [RepoDifference { repo, base, .. }] = merges(&asked)[0] else {
+    let [PartDifference { repo, base, .. }] = merges(&asked)[0] else {
         panic!("{:?}", asked.decisions);
     };
-    let first = difference(1, 1);
+    let first = difference(1, 1, None);
     assert_eq!((repo, base), (&first.repo, &first.base));
 
-    build_again(&pool, 1, 99).await;
+    build_again(&pool).await;
     work.until_asked().await;
-    assert_eq!(merges(&change(&work).await), [[difference(1, 99)]]);
+    let parts = [difference(1, 98, None), difference(98, 99, Some("Page"))];
+    assert_eq!(merges(&change(&work).await), [parts]);
 }
 
 #[sqlx::test]
@@ -398,6 +405,49 @@ async fn a_merge_waits_only_for_the_newest_build(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(open_questions(&change(&work).await), 0);
+}
+
+/// The rows are as the version before the parts wrote them.
+#[sqlx::test]
+async fn a_build_that_was_saved_before_there_were_parts_still_lands(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_running(|job| matches!(job, Job::Check { .. }))
+        .await;
+    let head: String =
+        sqlx::query_scalar("select output -> 'head' ->> $1 from run where job = 'build'")
+            .bind(REPO)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    sqlx::raw_sql("alter table run disable trigger user")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let code = json!([{"repo": REPO, "commit": head}]);
+    let old = [
+        ("build", "output", json!({"head": {REPO: head}})),
+        ("build", "report", json!({"kind": "built", "code": code})),
+    ];
+    for (job, column, value) in old {
+        let sql = format!("update run set {column} = $1 where job = '{job}'");
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(value)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let input = "update run set input = jsonb_build_object(
+            'base', input -> 'base', 'head', $1::jsonb, 'checks', input -> 'checks')
+        where job = 'check'";
+    sqlx::query(input)
+        .bind(json!({REPO: head}))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    until(&mut work, IssueState::Closed).await;
+    let merge = merges(&change(&work).await)[0][0].clone();
+    assert_eq!((merge.head.0, merge.title), (head, None));
 }
 
 /// Main moved, so the approved build is combined and checked again.

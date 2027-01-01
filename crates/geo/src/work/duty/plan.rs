@@ -13,7 +13,7 @@ pub(super) struct Plan {
     /// The criteria of the goal that this change makes true.
     #[schema(inline, min_items = 1)]
     criteria: Vec<Criterion>,
-    /// The repos to change, in the order in which they land.
+    /// The repos to change.
     #[schema(inline, min_items = 1)]
     repos: Vec<RepoName>,
     /// How the map of the product changes. Empty when it stays the same.

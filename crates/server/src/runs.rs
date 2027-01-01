@@ -9,6 +9,7 @@ mod prompt;
 mod results;
 mod routes;
 mod service;
+mod squashing;
 mod store;
 
 use api::runs as wire;
@@ -27,7 +28,10 @@ pub(crate) use self::{
     results::Said,
     routes::{Contract, NotOpen, Own, routes},
     service::{ask, end, renew, save_images, start},
-    store::{NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue},
+    store::{
+        NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue,
+        titles_of_build,
+    },
 };
 pub use self::{
     hand_in::{HandInError, Runs},

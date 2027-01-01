@@ -102,8 +102,10 @@ async fn a_change_is_put_on_top_of_the_newest_main(pool: PgPool) {
     };
     let from_start =
         |edit: &Edit| matches!(edit, Edit::Apply(Difference { base, .. }) if *base == commit(1));
-    assert_eq!(change.len(), 1);
-    assert!(from_start(&change[&repo()]), "{change:?}");
+    assert!(
+        matches!(change.as_slice(), [edit] if from_start(edit)),
+        "{change:?}"
+    );
     assert_eq!(onto, &moved);
     assert_eq!(outside.world().landed.len(), 1);
 }

@@ -47,7 +47,6 @@ pub struct NewIssue {
 #[serde(deny_unknown_fields)]
 pub struct IssuePlan {
     pub covers: Vec<Covered>,
-    /// In the order in which they land.
     pub repos: Vec<RepoName>,
     /// Empty when the shape of the product stays the same.
     pub map_change: Vec<MapDifference>,

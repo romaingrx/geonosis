@@ -9,7 +9,7 @@ use kernel::{
     },
 };
 
-use crate::factory::{ADA, BOB, commit, repo};
+use crate::factory::{ADA, BOB, commit, part, repo};
 
 fn build(status: Status) -> Run {
     Run {
@@ -26,32 +26,42 @@ fn build(status: Status) -> Run {
 }
 
 fn built(name: &str) -> Outcome {
-    Outcome::Passed(Output::Built(Commits::from([(repo(name), commit(2))])))
+    Outcome::Passed(Output::Built(vec![part(repo(name), commit(2))]))
 }
 
-/// The first repo has landed, and the second one keeps its commit.
+/// The first part has landed, so main is the only difference.
 #[test]
 fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
     let change = Change {
         base: [(repo("api"), commit(1)), (repo("web"), commit(2))].into(),
-        head: [(repo("api"), commit(3)), (repo("web"), commit(2))].into(),
+        parts: vec![part(repo("api"), commit(3)), part(repo("web"), commit(4))],
     };
-    let run = |job| Run {
+    let run = |id, job| Run {
+        id: RunId::new(id),
         job,
         ..build(Status::Ended(Outcome::Passed(Output::Built(
-            change.head.clone(),
+            change.parts.clone(),
         ))))
     };
     let runs = [
-        run(Job::Build {
-            base: change.base.clone(),
-        }),
-        run(Job::Combine {
-            intent: Intent::Change,
-            base: change.head.clone(),
-        }),
+        run(
+            1,
+            Job::Build {
+                base: change.base.clone(),
+            },
+        ),
+        run(
+            2,
+            Job::Combine {
+                intent: Intent::Change,
+                base: change.after(1),
+            },
+        ),
     ];
-    assert_eq!(build_of(&runs, &change.version()), Some(change));
+    assert_eq!(
+        build_of(&runs, &change.version()),
+        Some((RunId::new(1), change))
+    );
 }
 
 #[test]
@@ -108,6 +118,19 @@ fn a_builder_can_hand_in_only_a_build_of_its_repos() {
         built("another"),
     ] {
         assert_eq!(run.accept(&outcome), Err(NotAccepted::WrongResult));
+    }
+}
+
+#[test]
+fn each_part_of_a_build_brings_something_new() {
+    let run = build(Status::Started);
+    let of = |commits: &[u8]| {
+        let parts = commits.iter().map(|one| part(repo("poggle"), commit(*one)));
+        run.accept(&Outcome::Passed(Output::Built(parts.collect())))
+    };
+    assert_eq!(of(&[2, 3, 4]), Ok(()));
+    for wrong in [&[][..], &[1], &[2, 2], &[2, 3, 3]] {
+        assert_eq!(of(wrong), Err(NotAccepted::WrongResult), "{wrong:?}");
     }
 }
 

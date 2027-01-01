@@ -17,11 +17,25 @@ pub struct RepoCommit {
     pub commit: CommitHash,
 }
 
-/// What one repo changes, from `base` to `head`.
+/// A part of a build, which lands as its own pull request.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RepoDifference {
+pub struct BuiltPart {
+    pub repo: RepoName,
+    /// It contains the part before it in the same repo.
+    pub commit: CommitHash,
+    /// The title of the issue when there is none.
+    pub title: Option<String>,
+}
+
+/// What one part of a change does in its repo, from `base` to `head`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PartDifference {
     pub repo: RepoName,
     pub base: CommitHash,
     pub head: CommitHash,
+    /// The title of the issue when there is none.
+    #[schema(required)]
+    pub title: Option<String>,
 }

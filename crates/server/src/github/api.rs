@@ -179,6 +179,7 @@ pub(crate) struct CommitWords {
 
 pub(super) struct Commit {
     pub(super) tree: TreeHash,
+    pub(super) parents: Vec<CommitHash>,
     pub(super) words: CommitWords,
 }
 
@@ -233,6 +234,7 @@ fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Erro
 #[derive(Deserialize)]
 struct CommitAnswer {
     tree: TreeAnswer,
+    parents: Vec<HashAnswer>,
     #[serde(flatten)]
     words: CommitWords,
 }
@@ -535,6 +537,7 @@ impl Repository {
             .await?;
         Ok(Commit {
             tree: found.tree.sha,
+            parents: found.parents.into_iter().map(|one| one.sha).collect(),
             words: found.words,
         })
     }

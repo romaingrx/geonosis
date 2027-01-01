@@ -15,7 +15,7 @@ use kernel::{
     gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
     issues::{Builder, Fault, Goal, Issue, IssueState, MapApproval, OwnerAccess},
-    repos::{Commits, Repo},
+    repos::{Commits, Part, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
 };
@@ -29,6 +29,8 @@ pub(crate) type Surprise = (fn(&Job) -> bool, Outcome);
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Factory {
     pub(crate) issue: Issue,
+    /// The repo of each part that a build makes.
+    pub(crate) parts: Vec<Repo>,
     pub(crate) world: World,
     /// Each is used once.
     pub(crate) surprises: Vec<Surprise>,
@@ -46,6 +48,10 @@ pub(crate) fn repo(name: &str) -> Repo {
 
 pub(crate) fn commit(number: u8) -> CommitHash {
     CommitHash::parse(&format!("{number:040x}")).expect("forty digits are a commit")
+}
+
+pub(crate) const fn part(repo: Repo, commit: CommitHash) -> Part {
+    Part { repo, commit }
 }
 
 pub(crate) fn version(text: &str) -> Version {
@@ -72,15 +78,18 @@ pub(crate) const fn lost(successor: Option<PersonId>) -> OwnerAccess {
 }
 
 impl Factory {
-    /// An issue with an approved goal and map change, in a product that is deployed.
-    pub(crate) fn new(repos: &[&str]) -> Self {
-        let repos: Vec<Repo> = repos.iter().map(|name| repo(name)).collect();
+    /// An issue with an approved goal and map change, in a product that is deployed. Its builds
+    /// make one part for each name, and a repo can have several.
+    pub(crate) fn new(parts: &[&str]) -> Self {
+        let parts: Vec<Repo> = parts.iter().map(|name| repo(name)).collect();
+        let repos: Vec<Repo> = BTreeSet::from_iter(parts.clone()).into_iter().collect();
         let commits = repos
             .iter()
             .cloned()
             .zip((1..).map(commit))
             .collect::<Commits>();
         Self {
+            parts,
             issue: Issue {
                 state: IssueState::Plan,
                 attempt: 1,
@@ -291,16 +300,21 @@ impl Factory {
                 Output::Nothing
             }
             Job::WriteChecks { .. } => Output::Checks(self.new_commit()),
-            Job::Build { base } | Job::Combine { base, .. } => Output::Built(
-                base.keys()
-                    .map(|repo| (repo.clone(), self.new_commit()))
-                    .collect(),
-            ),
+            Job::Build { .. } => self.make(self.parts.clone()),
+            Job::Combine { intent, .. } => {
+                let edits = self.issue.edits(*intent).into_iter();
+                self.make(edits.map(|edit| edit.difference().repo.clone()).collect())
+            }
             // Main has a part of the map change as soon as a part of the change landed.
             Job::Check { .. } if self.issue.has_landed() => Output::Map(None),
             Job::Check { .. } => Output::Map(self.issue.map.planned.clone()),
             Job::Land(landing) => return self.land(landing),
         })
+    }
+
+    fn make(&mut self, parts: Vec<Repo>) -> Output {
+        let parts = parts.into_iter();
+        Output::Built(parts.map(|repo| part(repo, self.new_commit())).collect())
     }
 
     fn new_commit(&mut self) -> CommitHash {

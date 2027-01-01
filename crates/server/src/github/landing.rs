@@ -12,7 +12,7 @@ use kernel::{
 
 use super::{
     api::{GitHubError, Moved, PullRequestState, Repository},
-    marks::{Mark, run_branch},
+    marks::{Mark, landing_branch},
 };
 use crate::reconciler::Progress;
 
@@ -29,16 +29,14 @@ pub(super) async fn carry_on(
     now: Moment,
 ) -> Result<Option<Progress>, GitHubError> {
     let main = repository.main_commit().await?;
-    let is_sent = matches!(
-        Mark::find(repository, run.id).await?,
-        Some((Mark::Landing, _))
-    );
+    let marks = Mark::all(repository, run.id).await?;
+    let is_sent = marks.iter().any(|(mark, _)| *mark == Mark::Landing);
     if main == landing.base && main != landing.head {
         if !is_sent {
             return Ok(None);
         }
         let can_wait = !run.is_expired(now);
-        match repository.pull_request(&run_branch(run.id)).await? {
+        match repository.pull_request(&landing_branch(run.id)).await? {
             // GitHub limits how often it is asked to change something.
             Some(pull) if pull.state == PullRequestState::Blocked && can_wait => {
                 let failed = repository
@@ -98,7 +96,7 @@ async fn open_pull_request(
     run: RunId,
     head: &CommitHash,
 ) -> Result<(), GitHubError> {
-    let branch = run_branch(run);
+    let branch = landing_branch(run);
     let commit = repository.commit(head).await?;
     repository.set_branch(&branch, head).await?;
     repository
