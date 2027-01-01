@@ -274,8 +274,8 @@ msgid "An arrow means “uses”. A person declared the dotted ones, because the
 msgstr "Une flèche veut dire « utilise ». Une personne a déclaré celles en pointillés, car le code ne peut pas les montrer."
 
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
-msgid "an earlier version of this goal"
-msgstr "une version précédente de cet objectif"
+msgid "another version of this goal"
+msgstr "une autre version de cet objectif"
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx

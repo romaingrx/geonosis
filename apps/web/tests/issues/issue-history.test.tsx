@@ -428,6 +428,29 @@ describe("the history of an issue", () => {
 		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
 	});
 
+	it("folds again after its oldest run was open", async () => {
+		server.use(
+			answer(
+				...Array.from({ length: 6 }, () =>
+					event({ kind: "reassigned", from: "bob", to: "ada" }),
+				),
+				event({ kind: "run_started", run: RUN, job: "build" }),
+				event({ kind: "run_asked", run: RUN, job: "build" }),
+			),
+		);
+		await openHistory();
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Show earlier activity" }),
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: /started Build/ }),
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show only the newest" }),
+		);
+		expect(await findLines()).toHaveLength(5);
+	});
+
 	it("shows everything that a person asks for", async () => {
 		const items = Array.from({ length: 5 }, () => event({ kind: "created" }));
 		server.use(handleGetIssueHistory({ body: { items, next: "5" } }));

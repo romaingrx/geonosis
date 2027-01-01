@@ -1854,6 +1854,7 @@
           "product",
           "owner",
           "edit",
+          "version",
           "text"
         ],
         "properties": {
@@ -1878,6 +1879,10 @@
           },
           "text": {
             "$ref": "#/components/schemas/GoalText"
+          },
+          "version": {
+            "type": "string",
+            "description": "An answer to this goal counts only for the same version."
           }
         },
         "additionalProperties": false

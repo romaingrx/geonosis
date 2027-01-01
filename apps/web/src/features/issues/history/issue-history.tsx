@@ -42,6 +42,7 @@ export function IssueHistory({ client, number, change }: IssueHistoryProps) {
 		items,
 		Math.max(SHOWN_AT_FIRST, lastRead + 1),
 	);
+	const canFold = expanded ? items.length > SHOWN_AT_FIRST : hidden > 0;
 	return (
 		<Section title={t`Activity`} aria-busy={query.isPending}>
 			{data ? (
@@ -53,11 +54,17 @@ export function IssueHistory({ client, number, change }: IssueHistoryProps) {
 			) : failure ? null : (
 				<TimelineSkeleton />
 			)}
-			{hidden === 0 ? null : (
-				<ShowMoreButton expanded={expanded} onToggle={toggle}>
+			{canFold ? (
+				<ShowMoreButton
+					expanded={expanded}
+					onToggle={() => {
+						setReadRuns([]);
+						toggle();
+					}}
+				>
 					{expanded ? t`Show only the newest` : t`Show earlier activity`}
 				</ShowMoreButton>
-			)}
+			) : null}
 			{failure ? (
 				<QueryError
 					error={toDisplayableError(failure)}

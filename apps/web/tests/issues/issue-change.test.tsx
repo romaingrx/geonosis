@@ -77,10 +77,11 @@ const RUN: Run = {
 	created_at: AT,
 };
 
-const CHANGE: ChangeDetails = {
+const CHANGE = {
 	goal: makeGoal({
 		number: 1,
 		product: "shop",
+		version: GOAL.version,
 		text: {
 			...makeGoal().text,
 			outcome: "People see the date",
@@ -95,7 +96,7 @@ const CHANGE: ChangeDetails = {
 	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
-};
+} satisfies ChangeDetails;
 
 function ended({ id, job, status }: Run): IssueEvent[] {
 	if (status === "asked" || status === "started") return [];
@@ -124,6 +125,8 @@ async function openChange(change: Partial<ChangeDetails> = {}) {
 
 const rows = (name: string) =>
 	within(screen.getByRole("list", { name })).getAllByRole("listitem");
+
+const goalAt = (version: string) => ({ ...CHANGE.goal, version });
 
 const answersToGoal = () =>
 	screen
@@ -183,7 +186,7 @@ describe("the change on the page of an issue", () => {
 		expect(await findFact("Now")).toHaveTextContent(words);
 	});
 
-	it("tells an answer about earlier words of the goal from a newer one", async () => {
+	it("says when an answer was about other words of the goal", async () => {
 		const answer = (version: string, option: string, id: string): Decision => {
 			if (GOAL.state.kind !== "answered") throw new Error("it is not answered");
 			const answered = { ...GOAL.state.answer, option, reason: null };
@@ -196,22 +199,18 @@ describe("the change on the page of an issue", () => {
 		};
 		const first = answer("1", "no", RUN.id);
 		const second = answer("2", "yes", GOAL.id);
-		const third: Decision = {
-			...GOAL,
-			id: MERGE.id,
-			version: "3",
-			state: { kind: "open", asked: "ada" },
-		};
-		const { unmount } = await openChange({ decisions: [first, second] });
+		const merged = { ...first, id: MERGE.id, subject: MERGE.subject };
+		const decisions = [first, second, merged];
+		const { unmount } = await openChange({ decisions, goal: goalAt("2") });
 		expect(answersToGoal()).toEqual([
 			"ada approved this goal",
-			"ada refused an earlier version of this goal",
+			"ada refused another version of this goal",
 		]);
 		unmount();
-		await openChange({ decisions: [first, second, third] });
+		await openChange({ decisions, goal: goalAt("3") });
 		expect(answersToGoal()).toEqual([
-			"ada approved an earlier version of this goal",
-			"ada refused an earlier version of this goal",
+			"ada approved another version of this goal",
+			"ada refused another version of this goal",
 		]);
 	});
 
@@ -350,12 +349,23 @@ describe("the change on the page of an issue", () => {
 		expect(screen.queryByText("What it said")).toBeNull();
 	});
 
-	it("shows what a run said", async () => {
-		await openChange();
+	it("shows what a run said and its model", async () => {
+		await openChange({
+			runs: [{ ...RUN, model_answered: "claude-sonnet-5-6" }],
+		});
 		await userEvent.click(
 			await screen.findByRole("button", { name: /ended Build/ }),
 		);
 		expect(screen.getByText("Added the part delivery.")).toBeVisible();
+		expect(screen.getByText("claude-sonnet-5-6")).toBeVisible();
+	});
+
+	it("does not open a run that has nothing to show", async () => {
+		await openChange({
+			runs: [{ ...RUN, summary: null, cost_micro_usd: null }],
+		});
+		expect(await screen.findByText(/ended/)).toBeVisible();
+		expect(screen.queryByRole("button", { name: /ended Build/ })).toBeNull();
 	});
 
 	it("says that nothing is planned yet", async () => {

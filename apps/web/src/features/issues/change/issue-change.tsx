@@ -55,7 +55,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 							className={textVariants({ tone: "muted" })}
 						/>
 					)}
-					<GoalAnswers decisions={decisions} />
+					<GoalAnswers goal={goal} decisions={decisions} />
 				</Section>
 			) : null}
 			<CoverList covers={change.covers} />
