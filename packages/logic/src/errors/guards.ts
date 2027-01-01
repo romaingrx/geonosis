@@ -15,6 +15,7 @@ const KINDS: Record<ErrorCode, ErrorKind> = {
 	goal_not_found: "not_found",
 	decision_not_found: "not_found",
 	run_not_found: "not_found",
+	conversation_not_found: "not_found",
 	map_not_found: "not_found",
 	unknown_token: "refused",
 	not_allowed: "refused",
@@ -23,6 +24,7 @@ const KINDS: Record<ErrorCode, ErrorKind> = {
 	on_hold: "refused",
 	not_ready: "refused",
 	run_ended: "refused",
+	conversation_full: "refused",
 	internal: "server",
 };
 

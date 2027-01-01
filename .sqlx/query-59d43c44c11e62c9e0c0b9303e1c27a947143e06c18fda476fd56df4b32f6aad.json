@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select run.id as \"id: KeyColumn\", attempt as \"attempt!\", login, model_answered,\n            cost_micro_usd, summary, created_at\n        from run join person on person.id = person_id\n        where issue_id = $1",
+  "query": "select run.id as \"id: KeyColumn\", attempt as \"attempt!\", login, harness, provider, model_asked,\n            effort, model_answered, cost_micro_usd, summary, created_at\n        from run join person on person.id = person_id\n        where issue_id = $1",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,50 @@
       },
       {
         "ordinal": 3,
+        "name": "harness",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "harness"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "provider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "model_asked",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "model_asked"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "effort",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "effort"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "model_answered",
         "type_info": "Text",
         "origin": {
@@ -48,7 +92,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 8,
         "name": "cost_micro_usd",
         "type_info": "Int8",
         "origin": {
@@ -59,7 +103,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 9,
         "name": "summary",
         "type_info": "Text",
         "origin": {
@@ -70,7 +114,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -93,8 +137,12 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
+      true,
       false
     ]
   },
-  "hash": "f3b954e0f20ba8e9eb33650144de6451bb21b9eac92fa415d89bd105cd754aa9"
+  "hash": "59d43c44c11e62c9e0c0b9303e1c27a947143e06c18fda476fd56df4b32f6aad"
 }

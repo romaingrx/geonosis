@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use api::{
     errors::ErrorBody,
-    runs::{Assignment, HandIn},
+    runs::{Assignment, ConversationPart, HandIn, Kept},
 };
 use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
@@ -42,7 +42,7 @@ pub enum CoreError {
 }
 
 impl CoreError {
-    const fn can_go_away(&self) -> bool {
+    pub(crate) const fn can_go_away(&self) -> bool {
         match self {
             Self::Silent(_) | Self::Broken(_) => true,
             Self::Token(_) | Self::Start(_) | Self::Unreadable { .. } | Self::Refused { .. } => {
@@ -68,6 +68,14 @@ impl Core {
 
     pub(crate) async fn assignment(&self) -> Result<Assignment, CoreError> {
         let answer = self.call("run", |to| self.http.get(to)).await?;
+        answer.read()
+    }
+
+    /// Keeps a part of the conversation. The same part can come twice.
+    pub(crate) async fn keep(&self, part: &ConversationPart) -> Result<Kept, CoreError> {
+        let answer = self
+            .call("run/conversation", |to| self.http.post(to).json(part))
+            .await?;
         answer.read()
     }
 

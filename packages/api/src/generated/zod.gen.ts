@@ -61,6 +61,34 @@ export const zCheckKind = z.enum(['new', 'guard']);
 export const zCommitHash = z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/);
 
 /**
+ * The texts of a file, one after the other, are that file as the harness wrote it, except that
+ * `[token]` stands for each token of the run, and U+FFFD for what is no text.
+ */
+export const zConversationPiece = z.union([
+    z.object({
+        file: z.string(),
+        kind: z.enum(['text']),
+        text: z.string()
+    }),
+    z.object({
+        kind: z.enum(['end'])
+    })
+]);
+
+export const zConversationPage = z.object({
+    items: z.array(zConversationPiece),
+    next: z.string()
+});
+
+/**
+ * What `geo` sends while an agent works. Sending it again changes nothing.
+ */
+export const zConversationPart = z.object({
+    pieces: z.array(zConversationPiece),
+    position: z.int()
+});
+
+/**
  * A criterion or a promise, in the words that it has now.
  */
 export const zCover = z.object({
@@ -107,6 +135,7 @@ export const zErrorCode = z.enum([
     'decision_not_found',
     'run_not_found',
     'map_not_found',
+    'conversation_not_found',
     'unknown_token',
     'not_allowed',
     'outdated',
@@ -114,6 +143,7 @@ export const zErrorCode = z.enum([
     'on_hold',
     'not_ready',
     'run_ended',
+    'conversation_full',
     'internal'
 ]);
 
@@ -183,6 +213,10 @@ export const zJob = z.enum([
     'land',
     'live_check'
 ]);
+
+export const zKept = z.object({
+    next: z.int()
+});
 
 /**
  * One difference between two maps of a product. A person approves the whole list.
@@ -441,6 +475,27 @@ export const zAgent = z.object({
     role: zRole
 });
 
+/**
+ * What core kept of the conversation of an agent.
+ */
+export const zRunConversation = z.union([
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['complete'])
+    }),
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['incomplete'])
+    }),
+    z.object({
+        bytes: z.int(),
+        state: z.enum(['hidden'])
+    }),
+    z.object({
+        state: z.enum(['missing'])
+    })
+]);
+
 export const zRunIssue = z.object({
     attempt: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
@@ -571,6 +626,7 @@ export const zProductMap = z.object({
  */
 export const zRun = z.object({
     agent: zAgent.nullable(),
+    conversation: zRunConversation.nullable(),
     cost_micro_usd: z.int().nullable(),
     created_at: zTimestamp,
     id: z.uuid(),
@@ -909,9 +965,24 @@ export const zGetMapResponse = zProductMap;
 
 export const zGetAssignmentResponse = zAssignment;
 
+export const zAddToConversationBody = zConversationPart;
+
+export const zAddToConversationResponse = zKept;
+
 export const zHandInBody = zHandIn;
 
 export const zHandInResponse = z.union([
     z.unknown(),
     z.void()
 ]);
+
+export const zGetRunConversationPath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunConversationQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetRunConversationResponse = zConversationPage;

@@ -3,6 +3,7 @@
 mod ask;
 mod assignment;
 mod columns;
+mod conversation;
 mod details;
 mod hand_in;
 mod messages;
@@ -24,7 +25,8 @@ use uuid::Uuid;
 
 use self::store::Extended;
 pub(crate) use self::{
-    details::{About, details},
+    conversation::{PeopleContract, people_routes},
+    details::{About, DetailsError, details},
     results::Said,
     routes::{Contract, NotOpen, Own, routes},
     service::{ask, end, renew, save_images, start},
