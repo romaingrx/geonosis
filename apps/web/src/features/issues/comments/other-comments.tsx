@@ -1,6 +1,7 @@
 import type { Comment, CommentPart } from "@geonosis/logic/issues";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
+import { cn } from "@geonosis/ui/lib/utils";
 import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -86,7 +87,10 @@ function PartSection({
 	if (shown.length === 0 && !unsent?.length) return null;
 	return (
 		<Section title={title}>
-			<ul aria-label={title} className="flex flex-col gap-3">
+			<ul
+				aria-label={title}
+				className={cn("flex flex-col gap-3", textVariants())}
+			>
 				{shown.map((comment) => (
 					<li key={comment.id} className="group/fact">
 						<div className="text-muted-foreground">
