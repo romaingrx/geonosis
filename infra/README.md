@@ -64,9 +64,10 @@ The address of the command must open in your browser on port 4004. A virtual
 machine from before that port was in [lima.yaml](machine/lima.yaml) gets it with
 `limactl edit`. For another machine, forward it with `ssh -L 4004:127.0.0.1:4004`.
 
-Only the account that made the app can install it. For an app that you made by
-hand, write `GEONOSIS_GITHUB_APP=<id>` to `/etc/geonosis/loop.env` and its private
-key to `/etc/geonosis/github.pem`.
+Only the account that made the app can install it, so make one by hand for an
+organization, with [these rights](../crates/server/src/github/rights.rs). Write
+`GEONOSIS_GITHUB_APP=<id>` to `/etc/geonosis/loop.env`, and paste its private key:
+`sudo install -D --mode 600 /dev/stdin /etc/geonosis/github.pem`
 
 When a later version needs another right, core does not start, and its error links
 to the page where you add or accept it. Core waits for the checks that main

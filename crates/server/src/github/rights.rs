@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, fmt};
 
-use serde::{Serialize, Serializer, ser::SerializeMap as _};
+use serde::{Serialize, Serializer};
 
 const RIGHTS: [Right; 3] = [
     Right {
@@ -68,10 +68,6 @@ pub(super) struct Rights;
 
 impl Serialize for Rights {
     fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-        let mut rights = to.serialize_map(Some(RIGHTS.len()))?;
-        for Right { name, access } in RIGHTS {
-            rights.serialize_entry(name, access.name())?;
-        }
-        rights.end()
+        to.collect_map(RIGHTS.map(|Right { name, access }| (name, access.name())))
     }
 }

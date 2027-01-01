@@ -19,14 +19,11 @@ pub(super) struct App {
     permissions: BTreeMap<String, String>,
 }
 
+/// An enterprise has neither.
 #[derive(Deserialize)]
-#[serde(tag = "type")]
-enum Owner {
-    Organization {
-        login: String,
-    },
-    #[serde(other)]
-    Person,
+struct Owner {
+    login: Option<String>,
+    r#type: Option<String>,
 }
 
 impl App {
@@ -39,9 +36,10 @@ impl App {
         let Some(right) = missing(&self.permissions) else {
             return Ok(());
         };
-        let of_owner = match &self.owner {
-            Owner::Organization { login } => format!("/organizations/{login}"),
-            Owner::Person => String::new(),
+        let Owner { login, r#type } = &self.owner;
+        let of_owner = match (login, r#type.as_deref()) {
+            (Some(login), Some("Organization")) => format!("/organizations/{login}"),
+            _ => String::new(),
         };
         let page = format!("{WEB}{of_owner}/settings/apps/{}/permissions", self.slug);
         Err(GitHubError::AppLacks { right, page })

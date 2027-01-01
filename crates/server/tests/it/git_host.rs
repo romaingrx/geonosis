@@ -37,7 +37,11 @@ use kernel::{
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{
+    net::TcpListener,
+    task::JoinHandle,
+    time::{Duration, sleep},
+};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "token-of-the-installation";
@@ -55,7 +59,7 @@ struct Site {
     root: PathBuf,
     address: String,
     key: DecodingKey,
-    private_key: String,
+    new_key: Option<String>,
     calls: usize,
     trouble: Trouble,
     pulls: Vec<Value>,
@@ -78,10 +82,10 @@ pub(crate) enum Trouble {
     Blocked,
     /// The same, and these are the check suites of each commit, with their newest check runs.
     Checks(Value),
-    /// The app does not have this right.
-    AppLacks(String),
-    /// Nobody accepted this right.
-    NotAccepted(String),
+    /// What GitHub says about the app itself.
+    App(Value),
+    /// The rights that somebody accepted for it.
+    Accepted(Value),
     /// The app lost its access to every repo.
     Hidden,
     RateLimit,
@@ -135,7 +139,7 @@ impl GitHost {
             root,
             address: address.clone(),
             key: DecodingKey::from_rsa_pem(&public).unwrap(),
-            private_key: key.to_owned(),
+            new_key: Some(key.to_owned()),
             calls: 0,
             trouble: Trouble::None,
             pulls: Vec::new(),
@@ -414,8 +418,8 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
         | Trouble::Overtaken(_)
         | Trouble::Blocked
         | Trouble::Checks(_)
-        | Trouble::AppLacks(_)
-        | Trouble::NotAccepted(_)
+        | Trouble::App(_)
+        | Trouble::Accepted(_)
         | Trouble::Git(_)
         | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
@@ -455,10 +459,10 @@ async fn installation(
 ) -> Answer {
     check_app(&shared, &headers)?;
     folder(&shared, &owner, &name)?;
-    let permissions = if let Trouble::NotAccepted(right) = &lock(&shared).trouble {
-        rights_without(right)
+    let permissions = if let Trouble::Accepted(rights) = &lock(&shared).trouble {
+        rights.clone()
     } else {
-        rights_without("")
+        rights()
     };
     let page = "https://github.com/settings/installations/7";
     Ok(Json(
@@ -466,20 +470,20 @@ async fn installation(
     ))
 }
 
-fn rights_without(missing: &str) -> Value {
-    let mut rights = json!({"checks": "read", "contents": "write", "pull_requests": "write"});
-    rights.as_object_mut().unwrap().remove(missing);
-    rights
+fn rights() -> Value {
+    json!({"checks": "read", "contents": "write", "pull_requests": "write"})
 }
 
-/// What GitHub gives for the code of a new app.
+/// Of a new app. GitHub takes it once.
 pub(crate) const CODE: &str = "code-of-the-app";
 
+/// How long GitHub takes for it.
+pub(crate) const CONVERSION: Duration = Duration::from_millis(300);
+
 async fn conversion(State(shared): State<Shared>, UrlPath(code): UrlPath<String>) -> Answer {
-    if code != CODE {
-        return Err(missing());
-    }
-    let pem = lock(&shared).private_key.clone();
+    let pem = lock(&shared).new_key.take_if(|_| code == CODE);
+    let pem = pem.ok_or_else(missing)?;
+    sleep(CONVERSION).await;
     Ok(Json(json!({
         "id": 4242,
         // The person changed the name on GitHub.
@@ -501,15 +505,13 @@ async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answe
 
 async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
     check_app(&shared, &headers)?;
-    let permissions = if let Trouble::AppLacks(right) = &lock(&shared).trouble {
-        rights_without(right)
+    let app = if let Trouble::App(app) = &lock(&shared).trouble {
+        app.clone()
     } else {
-        rights_without("")
+        let owner = json!({"login": "ada", "type": "User"});
+        json!({"slug": "geonosis", "owner": owner, "permissions": rights()})
     };
-    let owner = json!({"login": "ada", "type": "User"});
-    Ok(Json(
-        json!({"slug": "geonosis", "owner": owner, "permissions": permissions}),
-    ))
+    Ok(Json(app))
 }
 
 fn users() -> [Value; 2] {
@@ -836,8 +838,8 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
-        | Trouble::AppLacks(_)
-        | Trouble::NotAccepted(_)
+        | Trouble::App(_)
+        | Trouble::Accepted(_)
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent

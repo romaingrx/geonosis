@@ -13,6 +13,6 @@ key=/etc/geonosis/github.pem
 id geonosis >/dev/null 2>&1 || fail 'run setup.sh first'
 
 # The page has the same port on every machine that forwards it, see lima.yaml.
-geonosis create-app "$1" --listen 127.0.0.1:4004 --settings /etc/geonosis/loop.env --key "$key"
+geonosis create-app "$1" --port 4004 --settings /etc/geonosis/loop.env --key "$key"
 chown geonosis "$key"
 chmod 400 "$key"

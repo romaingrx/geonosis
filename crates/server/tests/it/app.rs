@@ -10,15 +10,16 @@ use std::{
 use kernel::repos::Repo;
 use reqwest::{Client, Response, StatusCode, header::LOCATION, redirect::Policy};
 use serde_json::{Value, json};
-use server::github::GitHub;
+use server::github::{GitHub, GitHubError};
 use tokio::{
     io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader},
+    join,
     process::{Child, ChildStdout, Command},
 };
 use uuid::Uuid;
 
 use crate::{
-    git_host::{CODE, GitHost, Trouble},
+    git_host::{CODE, CONVERSION, GitHost, Trouble},
     github::KEY,
 };
 
@@ -47,7 +48,7 @@ impl Settings {
     fn command(&self, api: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_geonosis"));
         command
-            .args(["create-app", "geonosis-ada", "--listen", "127.0.0.1:0"])
+            .args(["create-app", "geonosis-ada", "--port", "0"])
             .arg("--settings")
             .arg(self.settings())
             .arg("--key")
@@ -106,16 +107,19 @@ impl Started {
         (serde_json::from_str(&manifest).unwrap(), state)
     }
 
-    async fn come_back(&self, code: &str, state: &str) -> Response {
+    /// Where GitHub sends the browser.
+    async fn way_back(&self, code: &str, state: &str) -> String {
         let (manifest, _) = self.manifest().await;
         let back = manifest.pointer("/redirect_url").unwrap().as_str().unwrap();
-        self.get(&format!("{back}?code={code}&state={state}")).await
+        format!("{back}?code={code}&state={state}")
+    }
+
+    async fn come_back(&self, code: &str, state: &str) -> Response {
+        self.get(&self.way_back(code, state).await).await
     }
 
     /// The rest of the output, and the errors.
     async fn end(mut self) -> (bool, String, String) {
-        // It would keep the connection open.
-        drop(self.browser);
         let (mut output, mut errors) = (String::new(), String::new());
         self.output.read_to_string(&mut output).await.unwrap();
         let mut stderr = self.program.stderr.take().unwrap();
@@ -188,6 +192,33 @@ async fn a_person_can_try_again_when_github_does_not_take_the_code() {
 }
 
 #[tokio::test]
+async fn the_key_is_saved_when_the_browser_leaves_early() {
+    let (host, settings) = (host().await, Settings::new());
+    let started = Started::new(&settings, &host.address).await;
+    let (_, state) = started.manifest().await;
+    let back = started.way_back(CODE, &state).await;
+    let request = started.browser.get(back).timeout(CONVERSION / 2);
+    assert!(request.send().await.unwrap_err().is_timeout());
+    let (succeeded, _, errors) = started.end().await;
+    assert!(succeeded, "{errors}");
+    assert_eq!(fs::read_to_string(settings.key()).unwrap(), *KEY);
+}
+
+#[tokio::test]
+async fn a_browser_that_asks_twice_makes_one_app() {
+    let (host, settings) = (host().await, Settings::new());
+    let started = Started::new(&settings, &host.address).await;
+    let (_, state) = started.manifest().await;
+    let back = started.way_back(CODE, &state).await;
+    let (one, two) = join!(started.get(&back), started.get(&back));
+    let mut answers = [one.status(), two.status()];
+    answers.sort();
+    assert_eq!(answers, [StatusCode::SEE_OTHER, StatusCode::GONE]);
+    assert!(started.end().await.0);
+    assert_eq!(fs::read_to_string(settings.key()).unwrap(), *KEY);
+}
+
+#[tokio::test]
 async fn an_app_that_is_set_already_stays() {
     for (file, text) in [
         ("loop.env", "GEONOSIS_GITHUB_APP=1\n"),
@@ -248,22 +279,49 @@ async fn core_names_each_right_that_the_app_was_made_with_and_does_not_have() {
         json!(rights),
         json!({"checks": "read", "contents": "write", "pull_requests": "write"})
     );
+    let without = |name: &str, lower: Option<&str>| {
+        let mut granted = rights.clone();
+        granted.remove(name);
+        granted.extend(lower.map(|access| (name.to_owned(), json!(access))));
+        json!(granted)
+    };
     for (name, access) in rights {
-        let right = format!("`{name}: {}`", access.as_str().unwrap());
-        for (trouble, page) in [
-            (
-                Trouble::AppLacks(name.clone()),
-                "https://github.com/settings/apps/geonosis/permissions",
-            ),
-            (
-                Trouble::NotAccepted(name.clone()),
-                "https://github.com/settings/installations/7",
-            ),
-        ] {
-            host.set(trouble);
-            let github = GitHub::connect(&host.address, 42, &KEY, [repo()].into()).await;
-            let error = github.unwrap_err().to_string();
-            assert!(error.contains(&right) && error.ends_with(page), "{error}");
+        let access = access.as_str().unwrap();
+        let lower = (access == "write").then_some("read");
+        for granted in [without(name, None), without(name, lower)] {
+            for (trouble, page) in [
+                (
+                    Trouble::App(app_of("User", &granted)),
+                    "settings/apps/geonosis/permissions",
+                ),
+                (
+                    Trouble::App(app_of("Organization", &granted)),
+                    "organizations/ada/settings/apps/geonosis/permissions",
+                ),
+                (
+                    Trouble::Accepted(granted.clone()),
+                    "settings/installations/7",
+                ),
+            ] {
+                host.set(trouble);
+                let error = connect(&host).await.unwrap_err().to_string();
+                let right = format!("`{name}: {access}`");
+                let page = format!(" https://github.com/{page}");
+                assert!(error.contains(&right) && error.ends_with(&page), "{error}");
+            }
         }
     }
+    let of_enterprise =
+        json!({"slug": "geonosis", "owner": {"slug": "ada"}, "permissions": rights});
+    host.set(Trouble::App(of_enterprise));
+    connect(&host).await.unwrap();
+}
+
+fn app_of(kind: &str, rights: &Value) -> Value {
+    let owner = json!({"login": "ada", "type": kind});
+    json!({"slug": "geonosis", "owner": owner, "permissions": rights})
+}
+
+async fn connect(host: &GitHost) -> Result<GitHub, GitHubError> {
+    GitHub::connect(&host.address, 42, &KEY, [repo()].into()).await
 }

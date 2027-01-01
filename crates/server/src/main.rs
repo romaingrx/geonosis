@@ -4,7 +4,7 @@ use std::{
     fs,
     future::pending,
     io::{self, Write as _},
-    net::SocketAddr,
+    net::Ipv4Addr,
     num::NonZeroU32,
     path::{Path, PathBuf},
     process::ExitCode,
@@ -46,7 +46,7 @@ const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
 const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
 const GITHUB_KEY_FILE: &str = "GEONOSIS_GITHUB_KEY_FILE";
-/// Only for another GitHub than the public one.
+/// Only for a stand-in, because the links that a person gets are those of the public one.
 const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
 const PUBLIC_GITHUB: &str = "https://api.github.com";
 /// With one of these, core works by itself and needs the others too.
@@ -90,9 +90,9 @@ enum Command {
 struct CreateApp {
     /// It is new on GitHub, where you can still change it
     name: AppName,
-    /// Where the page for your browser is
+    /// Of this machine, for the page in your browser
     #[arg(long)]
-    listen: SocketAddr,
+    port: u16,
     /// The file of settings that gets the id
     #[arg(long)]
     settings: PathBuf,
@@ -161,9 +161,9 @@ enum CommandError {
     GitHub(#[from] GitHubError),
     #[error(transparent)]
     AppFiles(#[from] AppFilesError),
-    #[error("cannot show the page on {address}: {cause}")]
+    #[error("cannot show the page on port {port}: {cause}")]
     Page {
-        address: SocketAddr,
+        port: u16,
         #[source]
         cause: io::Error,
     },
@@ -376,18 +376,16 @@ async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener
 async fn create_app(command: CreateApp) -> Result<(), CommandError> {
     let CreateApp {
         name,
-        listen,
+        port,
         settings,
         key,
     } = command;
     let files = AppFiles::open(settings, key)?;
-    let page = |cause| CommandError::Page {
-        address: listen,
-        cause,
-    };
-    let listener = TcpListener::bind(listen).await.map_err(page)?;
-    let address = listener.local_addr().map_err(page)?;
-    let registration = Registration::new(&github_api()?, name, address)?;
+    let page = |cause| CommandError::Page { port, cause };
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await;
+    let listener = listener.map_err(page)?;
+    let free = listener.local_addr().map_err(page)?.port();
+    let registration = Registration::new(&github_api()?, name, free)?;
     print(&format!("Open {}", registration.page()))?;
     let install = register(listener, registration, files).await?;
     print(&format!("Saved. Install the app on your repos: {install}"))

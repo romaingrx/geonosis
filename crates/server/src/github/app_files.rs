@@ -1,9 +1,9 @@
 //! Where the server reads which app it is.
 
 use std::{
-    fs::{self, File, OpenOptions, Permissions},
+    fs::{self, File, OpenOptions},
     io::{self, ErrorKind, Write as _},
-    os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _},
+    os::unix::fs::OpenOptionsExt as _,
     path::{Path, PathBuf},
 };
 
@@ -63,17 +63,17 @@ impl AppFiles {
         if text.lines().any(sets_id) {
             return Err(AppFilesError::HasId(settings));
         }
+        match fs::metadata(&key) {
+            Ok(found) if found.len() > 0 => return Err(AppFilesError::HasKey(key)),
+            Ok(_) => fs::remove_file(&key).map_err(at(&key))?,
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(cause) => return Err(at(&key)(cause)),
+        }
         let open_key = OpenOptions::new()
-            .append(true)
-            .create(true)
+            .write(true)
+            .create_new(true)
             .mode(ONLY_OWNER)
             .open(&key)
-            .map_err(at(&key))?;
-        if open_key.metadata().map_err(at(&key))?.len() > 0 {
-            return Err(AppFilesError::HasKey(key));
-        }
-        open_key
-            .set_permissions(Permissions::from_mode(ONLY_OWNER))
             .map_err(at(&key))?;
         Ok(Self {
             settings,

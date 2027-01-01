@@ -1,7 +1,7 @@
 //! How a person gets their own app: GitHub makes it from a manifest, and gives its id and key
 //! for a code.
 
-use std::{fmt, net::SocketAddr, str::FromStr};
+use std::{fmt, str::FromStr};
 
 use octocrab::Octocrab;
 use serde::{Deserialize, Serialize};
@@ -37,7 +37,7 @@ impl FromStr for AppName {
 pub struct Registration {
     client: Octocrab,
     name: AppName,
-    address: SocketAddr,
+    port: u16,
     /// Only who reads the output of the command knows it. GitHub gives it back with the code.
     secret: String,
 }
@@ -69,12 +69,12 @@ impl NewApp {
 }
 
 impl Registration {
-    /// `api` is the address of the API of GitHub, and `address` is where the page is.
+    /// `api` is the address of the API of GitHub, and `port` of this machine is where the page is.
     ///
     /// # Errors
     ///
     /// Returns an error when `api` is not an address.
-    pub fn new(api: &str, name: AppName, address: SocketAddr) -> Result<Self, GitHubError> {
+    pub fn new(api: &str, name: AppName, port: u16) -> Result<Self, GitHubError> {
         let client = Octocrab::builder()
             .base_uri(api)?
             .set_connect_timeout(Some(SILENCE))
@@ -83,7 +83,7 @@ impl Registration {
         Ok(Self {
             client,
             name,
-            address,
+            port,
             secret: Uuid::new_v4().simple().to_string(),
         })
     }
@@ -91,7 +91,7 @@ impl Registration {
     /// Where the person begins.
     #[must_use]
     pub fn page(&self) -> String {
-        format!("http://{}/{}", self.address, self.secret)
+        format!("http://127.0.0.1:{}/{}", self.port, self.secret)
     }
 
     pub(super) fn is_ours(&self, secret: &str) -> bool {
@@ -102,7 +102,7 @@ impl Registration {
         let manifest = serde_json::to_string(&Manifest {
             name: &self.name.0,
             url: HOMEPAGE,
-            redirect_url: format!("http://{}/created", self.address),
+            redirect_url: format!("http://127.0.0.1:{}/created", self.port),
             public: false,
             default_permissions: Rights,
         })?;
