@@ -20,6 +20,7 @@
 	// that extends this file gets them too.
 	"jsPlugins": [
 		"./packages/ui/oxlint-plugins/assertions.ts",
+		"./packages/ui/oxlint-plugins/comments.ts",
 		"./packages/ui/oxlint-plugins/composition.ts",
 		"./packages/ui/oxlint-plugins/data-layer.ts",
 		"./packages/ui/oxlint-plugins/design-tokens.ts",
@@ -305,6 +306,8 @@
 		"design-tokens/no-brand-value": "error",
 		"design-tokens/control-size": "error",
 		"design-tokens/no-arbitrary-spacing": "error",
+		// A warning until the long comments of today are gone.
+		"comments/max-lines": "warn",
 		"composition/no-fake-empty-value": "error",
 		"composition/no-local-date-format": "error",
 		"dom/no-element-search": "error",

@@ -5,8 +5,10 @@ description: Writes and reviews code comments and published API text. Use for co
 
 # Code comments
 
-Write the code first.
-A comment must add information beyond the name and signature.
+Write the code first. Most code needs no comment.
+A comment gives a reason that the code cannot show, in as few words as possible.
+One line is normal, and three lines of text are the limit.
+If the reason needs more, first make the code or its names clearer.
 
 ## Useful reasons
 
@@ -15,7 +17,7 @@ A comment must add information beyond the name and signature.
 - A concrete hazard that a later edit can introduce.
 - A measured cost with its relevant context.
 
-Do not remove a useful explanation merely because it is long.
+Shorten a long explanation to its reason. Do not delete the reason with it.
 Do not narrate a change with "previously", "renamed", or "moved from".
 Keep change history in commits and PRs.
 
@@ -37,10 +39,10 @@ They describe product behavior for an API consumer.
 Use Markdown and clear endpoint behavior. Avoid Rust module names and unexplained implementation details.
 Run `just generate` after changing them and include the generated changes.
 
-The `# Errors` section that Clippy asks for says when a public function fails, not how.
+Write no `# Errors` section that only repeats the error type.
 
 ## Review
 
 Check that the reason remains true without the diff or conversation.
-Remove a comment that only repeats the next line.
-Do not replace judgment about meaning with a broad text rule or a suppression.
+Remove a comment that repeats the code, the name, the types or another comment.
+The lints check only the length, so judge the meaning yourself.

@@ -8,9 +8,10 @@ use serde::Serialize;
 use thiserror::Error;
 use time::OffsetDateTime;
 
-/// A short name from outside, such as a login, a branch or an id. A stranger can choose
-/// it, so an agent must read it as data and never as an instruction. Without spaces and
-/// special characters, it cannot hold a message or hidden text.
+/// A short name from outside, such as a login, a branch or an id.
+///
+/// A stranger can choose it, so an agent reads it as data, never as an instruction.
+/// Without spaces and special characters, it cannot hold a message or hidden text.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(transparent)]
 pub struct Name(String);

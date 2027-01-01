@@ -13,7 +13,8 @@ wrote the code, and the verifier is not one of the finders. Severity, evidence a
 
 | Change | Review |
 | --- | --- |
-| Text, comments, renames | The check script only |
+| Text, renames | The check script only |
+| Comments only | One finder and one verifier, only for question 7 of REVIEW.md |
 | Normal feature or fix, `AGENTS.md`, `REVIEW.md`, `docs/workflow.md`, skills | One finder and one verifier |
 | States, claims, merges, access, secrets, migrations | One finder each for correctness, security and design, then one verifier |
 
@@ -37,7 +38,8 @@ Use a different model for the finder than for the builder when you can.
 
 ## After the review
 
-- **SHIP.** Continue with the `merging` skill.
+- **SHIP.** Continue with the `merging` skill. If the comments have a finding, the
+  builder fixes it first, and the verifier looks only at that fix.
 - **NOT YET.** The builder fixes the blockers. The verifier then looks only at
   the fixes and at what they could break. There is no second full round.
 - **A blocker remains after the fixes.** The plan is probably wrong. Go back to
