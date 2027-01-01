@@ -48,6 +48,7 @@ const RUN: Run = {
 	place: { kind: "pod" },
 	status: "broken",
 	agent: null,
+	conversation: null,
 	model_answered: null,
 	cost_micro_usd: null,
 	summary: null,
@@ -135,7 +136,7 @@ describe("an answer on the page of an issue", () => {
 		await user.tab();
 		expect(option("Yes")).toHaveFocus();
 		await user.keyboard("{Enter}");
-		expect(await screen.findByText("Yes: It works")).toBeVisible();
+		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(sent).toEqual([
 			{
 				id: MERGE.id,
@@ -144,7 +145,6 @@ describe("an answer on the page of an issue", () => {
 				reason: "It works",
 			},
 		]);
-		expect(screen.queryByRole("form")).toBeNull();
 		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 
@@ -203,8 +203,7 @@ describe("an answer on the page of an issue", () => {
 		await openQuestion(MERGE);
 		if (typed) await writeReason(typed);
 		await userEvent.click(option("Yes"));
-		const decisions = await screen.findByRole("list", { name: "Decisions" });
-		expect(within(decisions).getByText("Yes")).toBeVisible();
+		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(sent).toEqual([
 			expect.objectContaining({ option: "yes", reason: null }),
 		]);
@@ -246,7 +245,7 @@ describe("an answer on the page of an issue", () => {
 		await openQuestion(MERGE);
 		await writeReason("Not like this");
 		await userEvent.click(option("No"));
-		expect(await screen.findByText("Yes: Bob likes it")).toBeVisible();
+		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(screen.getByRole("status")).toHaveTextContent(
 			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
 		);
@@ -526,7 +525,7 @@ describe("a question on the page of an issue", () => {
 		});
 		await writeReason("Fine");
 		await userEvent.click(option("Yes"));
-		await screen.findByText("Yes: Fine");
+		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(
 			screen.getByRole("heading", { name: title, level: 2 }),
 		).toBeVisible();
@@ -614,14 +613,12 @@ describe("a question on the page of an issue", () => {
 		startFakeClock();
 		const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 		await openQuestion(MERGE);
+		const second = { id: GOAL.id, version: "2", question: "And this one?" };
 		show({
-			decisions: [
-				answered(MERGE, "It works"),
-				{ ...MERGE, id: GOAL.id, version: "the second commit" },
-			],
+			decisions: [answered(MERGE, "It works"), { ...MERGE, ...second }],
 		});
 		await vi.advanceTimersByTimeAsync(5000);
-		await screen.findByText("Yes: It works");
+		await screen.findByRole("form", { name: second.question });
 		await user.click(option("Yes"));
 		expect(await screen.findByRole("alertdialog")).toBeVisible();
 	});
@@ -710,28 +707,5 @@ describe("a failed hidden check", () => {
 				expect.objectContaining({ option: "the checks are wrong" }),
 			]),
 		);
-	});
-
-	it("says that the reason stays hidden", async () => {
-		const { state } = answered(FAILED, "");
-		if (state.kind !== "answered") throw new Error("it is not answered");
-		const answer = { ...state.answer, option: "the change is wrong" };
-		show({
-			decisions: [
-				{
-					...FAILED,
-					state: {
-						...state,
-						answer: { ...answer, reason: { kind: "hidden" } },
-					},
-				},
-			],
-		});
-		openApp("/issues/7");
-		expect(
-			await screen.findByText(
-				"The change is wrong: The reason stays hidden until the issue is closed.",
-			),
-		).toBeVisible();
 	});
 });

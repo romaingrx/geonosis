@@ -49,7 +49,7 @@ function MapRoute() {
 	const { data } = useSuspenseInfiniteQuery(mapListQueryOptions(client));
 	const product = shownProduct(asked, data);
 	return (
-		<Page title={t`Map`} root="/map" place={product} width="full">
+		<Page title={t`Map`} place={product} width="full">
 			<MapBrowser
 				client={client}
 				product={product}
@@ -67,7 +67,7 @@ function MapPending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page title={title} root="/map" width="full">
+		<Page title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
 				<Skeleton className="h-96 w-full" />

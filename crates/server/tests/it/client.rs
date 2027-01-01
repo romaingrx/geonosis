@@ -13,7 +13,7 @@ use server::people::{self, Account, Login, System};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
-use crate::contract;
+use crate::{contract, conversations::conversations};
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     let ada = enroll(pool, "ada").await;
@@ -75,6 +75,11 @@ pub(crate) async fn send<T: DeserializeOwned>(
     (status, serde_json::from_value(body).unwrap())
 }
 
+/// The side for people, as this person sees it.
+pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
+    server::people_app(pool, person, conversations())
+}
+
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
     get_as(pool, ada(pool).await, path).await
 }
@@ -84,7 +89,7 @@ pub(crate) async fn get_as<T: DeserializeOwned>(
     person: PersonId,
     path: &str,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), person);
+    let app = people_app(pool.clone(), person);
     send(app, Request::get(path).body(Body::empty()).unwrap()).await
 }
 
@@ -103,7 +108,7 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = server::people_app(pool.clone(), ada(pool).await);
+    let app = people_app(pool.clone(), ada(pool).await);
     send(app, json_post(path, body)).await
 }
 

@@ -2,7 +2,10 @@
 
 use std::slice;
 
-use api::changes::{ChangeDetails, ChangeProof, Cover, Covered};
+use api::{
+    changes::{ChangeDetails, ChangeProof, Cover, Covered},
+    decisions::OpenDecision,
+};
 use kernel::{
     gates::wanted,
     ids::PersonId,
@@ -19,6 +22,8 @@ use super::{
     store,
 };
 use crate::{
+    context::Reader,
+    conversations::Conversations,
     decisions::{self, Needed},
     goals::{self, Goal},
     numbers::IssueNumber,
@@ -26,7 +31,7 @@ use crate::{
 };
 
 /// What is saved about the change of an issue.
-struct Loaded {
+pub(super) struct Loaded {
     issue: Issue,
     plan: store::Planned,
     goal: Option<Goal>,
@@ -36,7 +41,11 @@ struct Loaded {
 }
 
 impl Issues {
-    pub(super) async fn change(&self, number: IssueNumber) -> Result<ChangeDetails, IssueError> {
+    pub(super) async fn change(
+        &self,
+        number: IssueNumber,
+        conversations: &Conversations,
+    ) -> Result<ChangeDetails, IssueError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
         let issue = store::find(&mut *db, reader, number)
@@ -54,7 +63,7 @@ impl Issues {
         let about = loaded.about();
         let decisions =
             decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
-        let runs = runs::details(&mut *db, &loaded.runs, &about).await?;
+        let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
 
         Ok(ChangeDetails {
             covers: loaded.covers(proof.as_ref()),
@@ -62,7 +71,7 @@ impl Issues {
                 code: wire::code(&proof.change.head()),
                 map,
             }),
-            goal: loaded.goal.map(Into::into),
+            goal: loaded.goal.map(TryInto::try_into).transpose()?,
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
@@ -71,7 +80,7 @@ impl Issues {
 }
 
 impl Loaded {
-    async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
+    pub(super) async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
         let plan = store::planned(&mut *db, issue.id).await?;
         let goal = match plan.goal {
             Some(goal) => goals::read(&mut *db, goal.into()).await?,
@@ -84,6 +93,18 @@ impl Loaded {
             plan,
             goal,
         })
+    }
+
+    /// What it still asks the reader, from old to new.
+    pub(super) async fn open_decisions(
+        self,
+        db: &mut PgConnection,
+        reader: Reader,
+    ) -> sqlx::Result<Vec<OpenDecision>> {
+        let needed = self.needed()?;
+        let goal = self.goal.as_ref().map(|goal| goal.id);
+        let id = self.issue.id;
+        decisions::open(db, reader, id, goal, &needed, &self.issue.into()).await
     }
 
     fn proof(&self) -> Option<Proof<'_>> {

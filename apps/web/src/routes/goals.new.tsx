@@ -30,7 +30,7 @@ function NewGoalRoute() {
 	const { client } = Route.useRouteContext();
 	const { t } = useLingui();
 	return (
-		<Page root="/goals/new" title={t`New goal`} width="full">
+		<Page title={t`New goal`} width="full">
 			<NewGoalForm client={client} />
 		</Page>
 	);
@@ -40,7 +40,7 @@ function NewGoalPending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page root="/goals/new" title={title} width="full">
+		<Page title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<SectionsSkeleton sections={4} />
 		</Page>

@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, io};
 
 use api::{
     changes::Covered,
@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use geo::{
     core::CoreError,
-    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
+    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task},
     token::TokenFile,
     work::{WorkError, work},
 };
@@ -63,6 +63,10 @@ impl Harness for Script {
             cost_micro_usd: Some(12),
         })
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 struct Stuck;
@@ -80,6 +84,10 @@ impl Harness for Stuck {
     ) -> Result<Finished, HarnessError> {
         forever().await;
         Err(HarnessError::Broken("late".to_owned()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -102,6 +110,10 @@ impl Harness for BreaksOff {
     ) -> Result<Finished, HarnessError> {
         shell(&task.folder, &self.script);
         Err(HarnessError::Broken(self.reason.clone()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -192,6 +204,10 @@ impl Harness for TwoParts {
             model: None,
             cost_micro_usd: None,
         })
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 
@@ -419,7 +435,7 @@ async fn a_harness_that_breaks_off_says_why_without_a_token() {
     let world = World::new("harness_broke_off").await;
     let agent = BreaksOff {
         script: "true".to_owned(),
-        reason: "no credit for eyJ.first-\0token, an older eyJ.token-7 and eyJ.gateway_token"
+        reason: "no credit for eyJ.eyJ.first-\0token, an older eyJ.eyJ.token-7 and eyJ.eyJ.gateway_token"
             .to_owned(),
     };
     let result = do_run(&world, &agent).await;
@@ -551,6 +567,10 @@ impl Harness for Outage<'_> {
         self.0.go_silent_for(2);
         finished
     }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
 }
 
 #[tokio::test]
@@ -571,7 +591,7 @@ async fn a_refusal_of_the_git_server_ends_the_work_at_once() {
     let script = format!(
         "{COMMIT}
         hook={}
-        printf '#!/bin/sh\\necho no room for eyJ.first-token >&2\\nexit 1\\n' > $hook
+        printf '#!/bin/sh\\necho no room for eyJ.eyJ.first-token >&2\\nexit 1\\n' > $hook
         chmod +x $hook",
         world.path("core/ada/poggle/hooks/pre-receive").display()
     );

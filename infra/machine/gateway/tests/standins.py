@@ -147,6 +147,7 @@ class Core:
     assignment: dict[str, Any] = field(default_factory=dict)
     handed_in: list[dict[str, Any]] = field(default_factory=list)
     asked: list[dict[str, Any]] = field(default_factory=list)
+    heard: list[dict[str, str]] = field(default_factory=list)
 
     def answer(self, exchange: Exchange, body: bytes) -> None:
         path = urlsplit(exchange.path).path
@@ -161,6 +162,10 @@ class Core:
         elif path == "/api/run/question":
             self.asked.append(json.loads(body))
             exchange.send(204, {}, b"")
+        elif path == "/api/run/conversation":
+            part = json.loads(body)
+            self.heard[part["position"] :] = part["pieces"]
+            exchange.reply(200, {"next": len(self.heard)})
         elif path == "/api/run/result":
             self.handed_in.append(json.loads(body))
             exchange.reply(200, {})

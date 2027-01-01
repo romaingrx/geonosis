@@ -670,6 +670,8 @@ function SidebarMenuButton({
 				{shortcut != null && (
 					<span
 						data-slot="sidebar-menu-button-shortcut"
+						// The keys are no part of the name of the row.
+						aria-hidden
 						className="hidden group-hover/menu-button:flex group-focus-visible/menu-button:flex"
 					>
 						{shortcut}

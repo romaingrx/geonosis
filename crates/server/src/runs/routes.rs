@@ -1,7 +1,7 @@
 use api::{
     decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
-    runs::{Assignment, HandIn},
+    runs::{Assignment, ConversationPart, HandIn, Kept},
 };
 use axum::{
     Router,
@@ -22,22 +22,25 @@ use super::{
     HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
 };
 use crate::{
+    conversations::AppendError,
     decisions::{InvalidQuestion, RunQuestion, RunQuestionError},
     http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
+    keys::Key as _,
     moments,
     products::Product,
     state::{Depends, Pods},
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(get_assignment, ask, hand_in))]
+#[openapi(paths(get_assignment, ask, add_to_conversation, hand_in))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<Pods> {
     Router::new()
         .route("/run", get(get_assignment))
         .route("/run/question", post(ask))
+        .route("/run/conversation", post(add_to_conversation))
         .route("/run/result", post(hand_in))
         .layer(middleware::from_fn(http::finish))
 }
@@ -145,6 +148,52 @@ async fn ask(own: Own, Json(question): Json<NewQuestion>) -> Result<StatusCode, 
     let product = &own.product.name;
     own.runs.ask(product, own.run, &question, now).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Add to what core keeps of the agent's words. No pod can read them.
+#[utoipa::path(
+    post,
+    path = "/run/conversation",
+    tag = "runs",
+    request_body = ConversationPart,
+    responses(
+        (status = OK, body = Kept),
+        (status = UNAUTHORIZED, body = ErrorBody),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn add_to_conversation(
+    State(pods): State<Pods>,
+    own: Own,
+    Json(part): Json<ConversationPart>,
+) -> Result<Json<Kept>, Failure> {
+    own.open(moments::now()?).await?;
+    let _permit = own.open_requests.admit(own.run)?;
+    let next = pods
+        .conversations
+        .append(own.run, part.position, &part.pieces)
+        .await
+        .map_err(|error| refusal(own.run, &error))?;
+    Ok(Json(Kept { next }))
+}
+
+#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+fn refusal(run: RunId, error: &AppendError) -> Failure {
+    let code = match error {
+        AppendError::Gap { .. }
+        | AppendError::Other(_)
+        | AppendError::Ended
+        | AppendError::LongText => ErrorCode::InvalidRequest,
+        AppendError::LongRun(_) | AppendError::FullDisk { .. } => {
+            eprintln!("run {}: {error}", run.uuid());
+            ErrorCode::ConversationFull
+        }
+        AppendError::Failed(_) => ErrorCode::Internal,
+    };
+    Failure::new(code, error)
 }
 
 /// Hand in the result of the run that asks, which ends it. The same result can come twice.

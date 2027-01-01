@@ -10,13 +10,17 @@ use api::runs::{
 };
 use reqwest::StatusCode;
 use thiserror::Error;
-use tokio::time::{Instant, timeout};
+use tokio::{
+    select,
+    time::{Instant, timeout},
+};
 
 mod check;
+mod conversation;
 mod duty;
 
 pub(crate) use self::duty::schema;
-use self::{check::check, duty::Duty};
+use self::{check::check, conversation::Conversation, duty::Duty};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
@@ -123,7 +127,7 @@ pub async fn work(
     let end = Instant::now().checked_add(left).ok_or(WorkError::Late)?;
     let worked = timeout(
         left,
-        hand_in(settings, harnesses, assignment, end, on_event),
+        hand_in(settings, &core, harnesses, assignment, end, on_event),
     )
     .await
     .or(Err(WorkError::Late))?;
@@ -176,6 +180,7 @@ async fn tell(core: &Core, error: &WorkError) -> Result<(), CoreError> {
 
 async fn hand_in(
     settings: &Settings,
+    core: &Core,
     harnesses: &[&dyn Harness],
     assignment: Assignment,
     end: Instant,
@@ -183,7 +188,18 @@ async fn hand_in(
 ) -> Result<HandIn, WorkError> {
     match &assignment.work {
         Work::Prompt { agent, prompt } => {
-            ask_agent(settings, harnesses, &assignment, (agent, prompt), on_event).await
+            let harness = harnesses
+                .iter()
+                .find(|one| one.name() == agent.harness)
+                .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
+            let mut conversation = Conversation::new(core, *harness);
+            let asked = select! {
+                asked = ask_agent(settings, *harness, &assignment, (agent, prompt), on_event) => asked,
+                never = conversation.follow() => match never {},
+            };
+            let left = end.saturating_duration_since(Instant::now());
+            conversation.finish(left).await;
+            asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
     }
@@ -191,7 +207,7 @@ async fn hand_in(
 
 async fn ask_agent(
     settings: &Settings,
-    harnesses: &[&dyn Harness],
+    harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
     on_event: &mut OnEvent<'_>,
@@ -213,9 +229,6 @@ async fn ask_agent(
             (start, &change.commit, &[][..])
         }
         _ => return Err(WorkError::Repos(code.len())),
-    };
-    let Some(harness) = harnesses.iter().find(|one| one.name() == agent.harness) else {
-        return Err(WorkError::UnknownHarness(agent.harness.clone()));
     };
 
     let fetch = |from, readable| {

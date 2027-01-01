@@ -91,6 +91,23 @@ pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Re
     .await
 }
 
+/// The state of the issue that this run belongs to, if this person can see it.
+pub(crate) async fn state_around(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    run: RunId,
+) -> sqlx::Result<Option<IssueState>> {
+    let state = sqlx::query_scalar!(
+        r#"select state as "state: StateColumn" from issue
+        where id = (select issue_id from run where id = $1) and role_in($2, product) is not null"#,
+        run.uuid(),
+        reader.person().uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(state.map(IssueState::from))
+}
+
 /// From new to old.
 pub(super) async fn list(
     db: impl PgExecutor<'_>,
@@ -113,6 +130,32 @@ pub(super) async fn list(
         slice.after.map(IssueNumber::get),
         slice.rows(),
         reader.person().uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Those of these issues that are open and that the reader may read, from old to new.
+pub(super) async fn open_of(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+    reader: Reader,
+) -> sqlx::Result<Vec<Issue>> {
+    sqlx::query_as!(
+        Issue,
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where state <> 'closed'
+            and role_in($1, issue.product) is not null
+            and issue.id = any($2)
+        order by issue.number"#,
+        reader.person().uuid(),
+        &issues.iter().map(|issue| issue.uuid()).collect::<Vec<_>>(),
     )
     .fetch_all(db)
     .await

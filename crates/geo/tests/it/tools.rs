@@ -2,14 +2,14 @@
 //! the gateway.
 
 use std::{
-    io::{BufRead as _, BufReader, Lines, Write as _},
+    io::{self, BufRead as _, BufReader, Lines, Write as _},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     sync::Mutex,
 };
 
 use api::{decisions::NewQuestion, runs::Job};
 use async_trait::async_trait;
-use geo::harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task, ToolServer};
+use geo::harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task, ToolServer};
 use serde_json::{Value, json};
 
 use crate::{work::do_run, world::World};
@@ -35,6 +35,10 @@ impl Harness for Keeps {
             model: None,
             cost_micro_usd: None,
         })
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
     }
 }
 

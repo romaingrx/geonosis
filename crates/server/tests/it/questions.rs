@@ -249,7 +249,7 @@ async fn the_options_of_an_older_question_stay(pool: PgPool) {
         ]
     );
     sqlx::raw_sql(OLD_OPTIONS).execute(&pool).await.unwrap();
-    let migration = include_str!("../../migrations/0009_say_how_to_answer.sql");
+    let migration = include_str!("../../migrations/0010_say_how_to_answer.sql");
     sqlx::raw_sql(migration).execute(&pool).await.unwrap();
     assert_eq!(inputs().await, before);
     say(&work, "Neither").await.unwrap();

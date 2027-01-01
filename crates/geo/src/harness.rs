@@ -27,6 +27,16 @@ pub trait Harness: Send + Sync {
     /// that the agent started can go on, until its pod ends.
     async fn work(&self, task: &Task, on_event: &mut OnEvent<'_>)
     -> Result<Finished, HarnessError>;
+
+    /// What it saved of the conversation until now, also while it works.
+    async fn session(&self) -> io::Result<Session>;
+}
+
+/// Files to which the harness only adds, as paths inside the folder.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Session {
+    pub folder: PathBuf,
+    pub files: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

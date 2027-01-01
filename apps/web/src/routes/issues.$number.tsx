@@ -15,7 +15,7 @@ import { Page } from "../components/page";
 import { IssuePage } from "../features/issues/issue-page";
 
 export const Route = createFileRoute("/issues/$number")({
-	staticData: { destination: null },
+	staticData: { destination: null, section: "/issues" },
 	params: numberParams(issueNumberSchema),
 	loader: async ({ context: { client, queryClient }, params }) => {
 		// Their sections wait for them, and show their failures.
@@ -45,7 +45,6 @@ function IssueRoute() {
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	return (
 		<Page
-			root="/issues"
 			title={inlineMarkdownText(issue.title)}
 			place={`#${issue.number}`}
 			width="full"
@@ -59,7 +58,7 @@ function IssuePending() {
 	const { t } = useLingui();
 	const title = t`Loading`;
 	return (
-		<Page root="/issues" title={title} width="full">
+		<Page title={title} width="full">
 			<output className="sr-only">{title}</output>
 			<DetailPageSkeleton facts />
 		</Page>

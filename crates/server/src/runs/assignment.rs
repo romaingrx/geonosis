@@ -1,6 +1,6 @@
 use api::{
     maps::version,
-    runs::{Agent, Assignment, RunResult, Work},
+    runs::{Assignment, RunResult, Work},
     times::Timestamp,
 };
 use kernel::{
@@ -23,7 +23,7 @@ use crate::{
     moments::date_time,
     products::Product,
     reconciler::{OutsideError, ProductPods},
-    wire::{code, repo_commit, run_job, run_role},
+    wire::{code, repo_commit, run_agent, run_job},
 };
 
 #[derive(Debug, Error)]
@@ -83,13 +83,7 @@ impl Runs {
                 return Err(AssignmentError::NoWork);
             };
             Work::Prompt {
-                agent: Agent {
-                    role: run_role(role),
-                    harness: agent.harness,
-                    provider: agent.provider,
-                    model: agent.model,
-                    effort: agent.effort,
-                },
+                agent: run_agent(role, agent),
                 prompt: prompt(change.connection(), product, issue, &locked.run).await?,
             }
         };

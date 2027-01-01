@@ -1,6 +1,7 @@
 mod change;
 mod feed;
 mod messages;
+mod open_decisions;
 mod planning;
 mod routes;
 mod saved;
@@ -31,7 +32,7 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, lock},
-    store::{Planned, forget_failures, in_progress, open_owner, planned},
+    store::{Planned, forget_failures, in_progress, open_owner, planned, state_around},
 };
 pub use self::{
     planning::InvalidPlan,

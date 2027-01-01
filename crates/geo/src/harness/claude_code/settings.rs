@@ -20,7 +20,7 @@ pub(super) struct Settings<'a> {
     env: BTreeMap<&'static str, &'a str>,
 }
 
-const ENVIRONMENT: [(&str, &str); 14] = [
+const ENVIRONMENT: [(&str, &str); 15] = [
     // Both would come before the token of the run.
     ("ANTHROPIC_API_KEY", ""),
     ("ANTHROPIC_AUTH_TOKEN", ""),
@@ -37,6 +37,8 @@ const ENVIRONMENT: [(&str, &str); 14] = [
     ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
     // Otherwise more can come after the last message.
     ("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1"),
+    // Otherwise it saves no conversation.
+    ("CLAUDE_CODE_SKIP_PROMPT_HISTORY", ""),
     // The gateway refuses a tool that comes in later.
     ("ENABLE_TOOL_SEARCH", "false"),
 ];

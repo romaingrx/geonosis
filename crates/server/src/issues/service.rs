@@ -21,6 +21,7 @@ use crate::{
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
     products::Product,
+    runs,
 };
 
 /// What a caller can do with issues.
@@ -47,6 +48,8 @@ pub(crate) enum IssueError {
     UnknownGoal(GoalNumber),
     #[error(transparent)]
     NotAllowed(#[from] Denied),
+    #[error(transparent)]
+    Runs(#[from] runs::DetailsError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
