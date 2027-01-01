@@ -4,19 +4,49 @@ use octocrab::Octocrab;
 use serde::Deserialize;
 
 use super::{
-    GitHub,
+    GitHub, WEB,
     api::{GitHubError, Refusal, Repository, Signature},
+    rights::{Rights, missing},
 };
 use crate::people::{Account, Login, System};
 
-/// The login with which the app makes commits.
-pub(super) async fn bot(app: &Octocrab) -> Result<String, GitHubError> {
-    #[derive(Deserialize)]
-    struct AppAnswer {
-        slug: String,
+#[derive(Deserialize)]
+pub(super) struct App {
+    slug: String,
+    owner: Owner,
+    permissions: Rights,
+}
+
+/// An enterprise has neither.
+#[derive(Deserialize)]
+struct Owner {
+    login: Option<String>,
+    r#type: Option<String>,
+}
+
+impl App {
+    /// The app as which this client signs in.
+    pub(super) async fn of(client: &Octocrab) -> Result<Self, GitHubError> {
+        Ok(client.get("/app", None::<&()>).await?)
     }
-    let AppAnswer { slug } = app.get("/app", None::<&()>).await?;
-    Ok(format!("{slug}[bot]"))
+
+    pub(super) fn check_rights(&self) -> Result<(), GitHubError> {
+        let Some(right) = missing(&self.permissions) else {
+            return Ok(());
+        };
+        let Owner { login, r#type } = &self.owner;
+        let of_owner = match (login, r#type.as_deref()) {
+            (Some(login), Some("Organization")) => format!("/organizations/{login}"),
+            _ => String::new(),
+        };
+        let page = format!("{WEB}{of_owner}/settings/apps/{}/permissions", self.slug);
+        Err(GitHubError::AppLacks { right, page })
+    }
+
+    /// The login with which it makes commits.
+    pub(super) fn bot(&self) -> String {
+        format!("{}[bot]", self.slug)
+    }
 }
 
 impl GitHub {

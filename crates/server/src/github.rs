@@ -5,10 +5,14 @@
 
 mod accounts;
 mod api;
+mod app_files;
 mod combining;
 mod git;
 mod landing;
 mod marks;
+mod registration;
+mod rights;
+mod routes;
 mod squashing;
 
 use std::{
@@ -26,11 +30,20 @@ use kernel::{
 use octocrab::Octocrab;
 
 pub(crate) use self::api::CommitWords;
-pub use self::api::{GitHubError, Refusal};
 pub(crate) use self::git::GitService;
 pub(crate) use self::marks::PartNumber;
-use self::{api::Repository, marks::Mark};
+use self::{accounts::App, api::Repository, marks::Mark};
+pub use self::{
+    api::{GitHubError, Refusal},
+    app_files::{APP_ID, AppFiles, AppFilesError},
+    registration::{AppName, InvalidAppName, Registration},
+    rights::Right,
+    routes::{RegisterError, register},
+};
 use crate::reconciler::{CodeHost, OutsideError, Progress};
+
+/// Where people see it.
+const WEB: &str = "https://github.com";
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
@@ -61,7 +74,9 @@ impl GitHub {
             .set_read_timeout(Some(SILENCE))
             .app_from_rsa_pem(app_id.into(), private_key)?
             .build()?;
-        let bot = accounts::bot(&app).await?;
+        let own = App::of(&app).await?;
+        own.check_rights()?;
+        let bot = own.bot();
         let mut repositories = BTreeMap::new();
         for repo in repos {
             let repository = Repository::connect(&app, &bot, &repo)

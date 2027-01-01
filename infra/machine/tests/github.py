@@ -1,6 +1,10 @@
-"""Answers core like GitHub when it starts. Core then reports each repo that has no main here."""
+"""Answers core like GitHub when it starts. Core then reports each repo that has no main here.
+
+It also gives the key on its input for the code of a new app.
+"""
 
 import json
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TOKEN = {
@@ -10,12 +14,18 @@ TOKEN = {
 }
 
 
+KEY = sys.stdin.read()
+RIGHTS = {"checks": "read", "contents": "write", "pull_requests": "write"}
+
+
 class GitHub(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.endswith("/installation"):
-            self.answer(200, {"id": 7, "permissions": {"checks": "read"}})
+            self.answer(200, {"id": 7, "html_url": "", "permissions": RIGHTS})
         elif self.path == "/app":
-            self.answer(200, {"slug": "geonosis"})
+            owner = {"login": "dev", "type": "User"}
+            app = {"slug": "geonosis", "owner": owner, "permissions": RIGHTS}
+            self.answer(200, app)
         elif self.path.startswith("/users/"):
             login = self.path.removeprefix("/users/")
             self.answer(200, {"id": 7, "login": login, "name": None})
@@ -26,7 +36,10 @@ class GitHub(BaseHTTPRequestHandler):
             self.answer(404, {"message": "Not Found"})
 
     def do_POST(self) -> None:
-        self.answer(201, TOKEN)
+        if self.path == "/app-manifests/code/conversions":
+            self.answer(201, {"id": 1, "slug": "geonosis", "pem": KEY})
+        else:
+            self.answer(201, TOKEN)
 
     def answer(self, status: int, body: dict[str, object]) -> None:
         text = json.dumps(body).encode()

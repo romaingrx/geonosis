@@ -13,7 +13,10 @@ use serde_json::{Value, json};
 use thiserror::Error;
 use time::{OffsetDateTime, serde::rfc3339};
 
-use super::SILENCE;
+use super::{
+    SILENCE,
+    rights::{Right, Rights, missing},
+};
 use crate::moments::moment;
 
 const MAIN: &str = "refs/heads/main";
@@ -69,8 +72,10 @@ pub enum GitHubError {
         #[source]
         cause: Box<Self>,
     },
-    #[error("the app needs the right `{0}`")]
-    MissingRight(&'static str),
+    #[error("the app needs the right `{right}`. Add it at {page}")]
+    AppLacks { right: Right, page: String },
+    #[error("nobody accepted that the app has the right `{right}`. Accept it at {page}")]
+    NotAccepted { right: Right, page: String },
     #[error("GitHub does not know the person `{0}`")]
     UnknownPerson(String),
     #[error("core is not connected to any repo")]
@@ -404,12 +409,8 @@ impl Repository {
         #[derive(Deserialize)]
         struct InstallationAnswer {
             id: u64,
-            permissions: Permissions,
-        }
-        #[derive(Deserialize)]
-        struct Permissions {
-            /// `read` or `write`.
-            checks: Option<String>,
+            html_url: String,
+            permissions: Rights,
         }
         #[derive(Deserialize)]
         struct RepositoryAnswer {
@@ -419,8 +420,9 @@ impl Repository {
         let path = format!("/repos/{}", repo.as_str());
         let installation: InstallationAnswer =
             app.get(format!("{path}/installation"), None::<&()>).await?;
-        if installation.permissions.checks.is_none() {
-            return Err(GitHubError::MissingRight("Checks: read"));
+        if let Some(right) = missing(&installation.permissions) {
+            let page = installation.html_url;
+            return Err(GitHubError::NotAccepted { right, page });
         }
         let client = app.installation(installation.id.into())?;
         let RepositoryAnswer { node_id, clone_url } = client.get(path, None::<&()>).await?;

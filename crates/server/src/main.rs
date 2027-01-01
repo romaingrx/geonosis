@@ -4,6 +4,7 @@ use std::{
     fs,
     future::pending,
     io::{self, Write as _},
+    net::Ipv4Addr,
     num::NonZeroU32,
     path::{Path, PathBuf},
     process::ExitCode,
@@ -12,7 +13,7 @@ use std::{
 };
 
 use api::maps::UNTRUE_MAP;
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use kernel::products::ProductName;
 use kube::{
     Client, Config,
@@ -21,7 +22,10 @@ use kube::{
 use server::{
     ForPods, Listeners,
     database::{self, OpenError},
-    github::{GitHub, GitHubError},
+    github::{
+        APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubError, RegisterError, Registration,
+        register,
+    },
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
@@ -41,9 +45,8 @@ const PRODUCTS: &str = "GEONOSIS_PRODUCTS";
 const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
 const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
-const GITHUB_APP: &str = "GEONOSIS_GITHUB_APP";
 const GITHUB_KEY_FILE: &str = "GEONOSIS_GITHUB_KEY_FILE";
-/// Only for another GitHub than the public one.
+/// Only for a stand-in, because the links that a person gets are those of the public one.
 const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
 const PUBLIC_GITHUB: &str = "https://api.github.com";
 /// With one of these, core works by itself and needs the others too.
@@ -52,7 +55,7 @@ const FOR_CORE: [&str; 7] = [
     CORE,
     GATEWAY,
     RUN_LIMIT,
-    GITHUB_APP,
+    APP_ID,
     GITHUB_KEY_FILE,
     GITHUB_API,
 ];
@@ -76,9 +79,26 @@ enum Command {
     Serve,
     /// Print the `OpenAPI` document of the API
     Openapi,
+    /// Make the GitHub App as which core works, and save its id and key for `serve`
+    CreateApp(CreateApp),
     /// Keep the map of a product and its code the same
     #[command(subcommand)]
     Map(MapCommand),
+}
+
+#[derive(Args)]
+struct CreateApp {
+    /// It is new on GitHub, where you can still change it
+    name: AppName,
+    /// Of this machine, for the page in your browser
+    #[arg(long)]
+    port: u16,
+    /// The file of settings that gets the id
+    #[arg(long)]
+    settings: PathBuf,
+    /// The file that gets the private key
+    #[arg(long)]
+    key: PathBuf,
 }
 
 /// Each one reads the repo in the current folder, from its root.
@@ -139,6 +159,16 @@ enum CommandError {
     GitHubKey(#[source] io::Error),
     #[error("cannot connect to GitHub: {0}")]
     GitHub(#[from] GitHubError),
+    #[error(transparent)]
+    AppFiles(#[from] AppFilesError),
+    #[error("cannot show the page on port {port}: {cause}")]
+    Page {
+        port: u16,
+        #[source]
+        cause: io::Error,
+    },
+    #[error(transparent)]
+    Register(#[from] RegisterError),
     #[error("cannot serve: {0}")]
     Serve(io::Error),
     #[error("cannot build the OpenAPI document: {0}")]
@@ -178,6 +208,7 @@ async fn main() -> ExitCode {
     let result = match Cli::parse().command {
         Command::Serve => serve().await,
         Command::Openapi => print_openapi(),
+        Command::CreateApp(command) => create_app(command).await,
         Command::Map(command) => map(command).await,
     };
     match result {
@@ -267,20 +298,13 @@ impl CoreSettings {
             gateway: parsed(GATEWAY, "10.42.0.1:4002")?,
         };
         let run_limit = parsed(RUN_LIMIT, "2")?;
-        let github_app = parsed(GITHUB_APP, "123456")?;
+        let github_app = parsed(APP_ID, "123456")?;
         let github_key = setting(GITHUB_KEY_FILE, "/etc/geonosis/github.pem")?;
-        let api = match env::var(GITHUB_API) {
-            Err(VarError::NotPresent) => PUBLIC_GITHUB.to_owned(),
-            Err(VarError::NotUnicode(_)) => {
-                return Err(CommandError::UnreadableSetting(GITHUB_API));
-            }
-            Ok(address) => address,
-        };
         Ok(Self {
             products: Settings::read(Path::new(&products))?,
             addresses,
             run_limit,
-            github_api: api,
+            github_api: github_api()?,
             github_app,
             github_key: fs::read_to_string(github_key).map_err(CommandError::GitHubKey)?,
         })
@@ -349,6 +373,25 @@ async fn listen(name: &'static str, example: &'static str) -> Result<TcpListener
         })
 }
 
+async fn create_app(command: CreateApp) -> Result<(), CommandError> {
+    let CreateApp {
+        name,
+        port,
+        settings,
+        key,
+    } = command;
+    let page = |cause| CommandError::Page { port, cause };
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await;
+    let listener = listener.map_err(page)?;
+    let free = listener.local_addr().map_err(page)?.port();
+    // Only after the port is ours, because another start may wait with the same files.
+    let files = AppFiles::open(settings, key)?;
+    let registration = Registration::new(&github_api()?, name, free)?;
+    print(&format!("Open {}", registration.page()))?;
+    let install = register(listener, registration, files).await?;
+    print(&format!("Saved. Install the app on your repos: {install}"))
+}
+
 async fn map(command: MapCommand) -> Result<(), CommandError> {
     let root = Path::new(".");
     match command {
@@ -409,7 +452,19 @@ const fn untrue(error: MapError) -> CommandError {
 }
 
 fn print_openapi() -> Result<(), CommandError> {
-    writeln!(io::stdout(), "{}", server::openapi()?).map_err(CommandError::Print)
+    print(&server::openapi()?)
+}
+
+fn print(text: &str) -> Result<(), CommandError> {
+    writeln!(io::stdout(), "{text}").map_err(CommandError::Print)
+}
+
+fn github_api() -> Result<String, CommandError> {
+    match env::var(GITHUB_API) {
+        Err(VarError::NotPresent) => Ok(PUBLIC_GITHUB.to_owned()),
+        Err(VarError::NotUnicode(_)) => Err(CommandError::UnreadableSetting(GITHUB_API)),
+        Ok(address) => Ok(address),
+    }
 }
 
 fn parsed<T>(name: &'static str, example: &'static str) -> Result<T, CommandError>

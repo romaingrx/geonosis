@@ -46,21 +46,32 @@ shows the page. Run `setup.sh` again after you pull new code or write another ke
 
 ### Let core work on issues
 
-Until you do this, core only answers people. It needs a GitHub App that is
-installed on the repos of your products, also on those with the hidden checks,
-and may write contents and pull requests and read checks. Accept the new right
-when you add one to an app that is installed already. Core waits for the checks
-that main requires, and sees only a failed check run, not a failed commit status.
+Until you do this, core only answers people.
 
-1. Write the id of the app: `echo GEONOSIS_GITHUB_APP=<id> | sudo tee /etc/geonosis/loop.env`.
-   A line there also replaces one of the [defaults](machine/core/loop-defaults.env).
-2. Save the private key of the app, and paste it as before:
-   `sudo install --mode 600 /dev/stdin /etc/geonosis/github.pem`
+1. Make a GitHub App, as which core works. The command prints an address. Open it,
+   confirm on GitHub, then choose the repos of your products, also those with the
+   hidden checks:
+   `sudo /opt/geonosis/infra/machine/create-app.sh geonosis-<your GitHub login>`
+2. To replace a [default](machine/core/loop-defaults.env), write it to
+   `/etc/geonosis/loop.env`, where the command saved the id of the app.
 3. Write the settings of each product to `/etc/geonosis/products/<product>/product.toml`,
    like [this one](machine/tests/product.toml). The owner is your GitHub login.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
 5. Run `setup.sh` again. It says when a setting is missing.
+
+The address of the command must open in your browser on port 4004. A virtual
+machine from before that port was in [lima.yaml](machine/lima.yaml) gets it with
+`limactl edit`. For another machine, forward it with `ssh -L 4004:127.0.0.1:4004`.
+
+Only the account that made the app can install it, so make one by hand for an
+organization, with [these rights](../crates/server/src/github/rights.rs). Write
+`GEONOSIS_GITHUB_APP=<id>` to `/etc/geonosis/loop.env`, and paste its private key:
+`sudo install -D --mode 600 /dev/stdin /etc/geonosis/github.pem`
+
+When a later version needs another right, core does not start, and its error links
+to the page where you add or accept it. Core waits for the checks that main
+requires, and sees only a failed check run, not a failed commit status.
 
 ## Make the state bucket, once
 
