@@ -10,8 +10,8 @@ use crate::{
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
     runs::{
-        Intent, Job, Outcome, Output, Place, Purpose, Run, Status, built, of_attempt,
-        reverted_because,
+        Intent, Job, Outcome, Output, Place, Purpose, Run, Status, built, failed_landing,
+        of_attempt, reverted_because,
     },
 };
 
@@ -239,14 +239,10 @@ impl Issue {
         })
     }
 
-    /// The landing of the change that failed in this attempt. Its gap is gone when main moves.
-    pub(crate) fn failed_landing(&self) -> Option<RunId> {
-        let mut runs = self.attempt_runs();
-        let has_failed = |run: &&Run| {
-            run.status == Status::Ended(Outcome::Failed)
-                && matches!(&run.job, Job::Land(landing) if landing.purpose == Purpose::Change)
-        };
-        runs.find(has_failed).map(|run| run.id)
+    /// The failed landing of this attempt that nobody asked to try again.
+    pub(crate) fn failed_landing(&self, purpose: Purpose) -> Option<RunId> {
+        let runs = self.attempt_runs();
+        failed_landing(runs.filter(|run| !self.retried.contains(&run.id)), purpose)
     }
 
     /// Why the change comes out. It stays the same when main moves in between.

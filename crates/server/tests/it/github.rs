@@ -380,7 +380,7 @@ const NOW: &str = "2027-01-01T12:00:00Z";
 
 /// A check run that main requires.
 fn required(name: &str, conclusion: Option<&str>) -> Value {
-    json!({"name": name, "conclusion": conclusion, "isRequired": true, "startedAt": NOW})
+    json!({"name": name, "conclusion": conclusion, "isRequired": true, "completedAt": NOW})
 }
 
 fn suite(runs: &[Value]) -> Value {
@@ -407,15 +407,16 @@ async fn look_at_checks(suites: Value) -> Progress {
 
 #[tokio::test]
 async fn a_landing_fails_at_once_with_the_names_of_the_required_checks_that_failed() {
-    let mut never_started = required("build", Some("STARTUP_FAILURE"));
-    never_started["startedAt"] = Value::Null;
     let suites = json!([
         suite(&[
             required("te\u{202E}st\n", Some("FAILURE")),
             required("docs", Some("SUCCESS")),
             required("slow", None),
         ]),
-        suite(&[required("lint", Some("TIMED_OUT")), never_started]),
+        suite(&[
+            required("lint", Some("TIMED_OUT")),
+            required("build", Some("STARTUP_FAILURE"))
+        ]),
     ]);
     let failed = Progress {
         seen: Seen::Finished(Outcome::Failed),
@@ -436,7 +437,7 @@ async fn a_landing_waits_while_its_required_checks_can_still_pass() {
     let mut optional = required("optional", Some("FAILURE"));
     optional["isRequired"] = json!(false);
     let mut old = required("of an earlier landing", Some("FAILURE"));
-    old["startedAt"] = json!("2027-01-01T11:59:58Z");
+    old["completedAt"] = json!("2027-01-01T11:59:58Z");
     let suites = json!([suite(&[
         optional,
         old,

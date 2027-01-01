@@ -7,7 +7,7 @@ use crate::{
     issues::{Goal, Issue, MapApproval},
     proofs::proof,
     repos::Change,
-    runs::{Run, built, first_landing, of_attempt, reverted_because},
+    runs::{Purpose, Run, built, failed_landing, first_landing, of_attempt, reverted_because},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -71,11 +71,13 @@ pub(crate) fn is_refused(issue: &Issue, unapproved: &Unapproved) -> bool {
     }
 }
 
-/// Until a part is on main, a no stops the change. After a revert there is nothing left
-/// to approve.
+/// Until a part is on main, a no stops the change. After a revert or a failed landing there
+/// is nothing left to approve.
 pub(super) fn can_still_be_refused(runs: &[Run], attempt: u32) -> bool {
-    first_landing(of_attempt(runs, attempt)).is_none()
-        && reverted_because(of_attempt(runs, attempt)).is_none()
+    let ours = || of_attempt(runs, attempt);
+    first_landing(ours()).is_none()
+        && reverted_because(ours()).is_none()
+        && failed_landing(ours(), Purpose::Change).is_none()
 }
 
 /// Each version that this attempt needs a yes to, and everyone who owns it. An answer that

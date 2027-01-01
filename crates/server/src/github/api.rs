@@ -39,7 +39,7 @@ const CHECKS: &str = "query($repository: ID!, $commit: GitObjectID!, $pull: ID!)
                     checkSuites(first: 100) {
                         nodes {
                             checkRuns(first: 100, filterBy: {checkType: LATEST}) {
-                                nodes { name startedAt conclusion isRequired(pullRequestId: $pull) }
+                                nodes { name completedAt conclusion isRequired(pullRequestId: $pull) }
                             }
                         }
                     }
@@ -337,9 +337,9 @@ struct CheckRunNodes {
 #[serde(rename_all = "camelCase")]
 struct CheckRun {
     name: String,
-    /// None when it never started.
+    /// None while it runs.
     #[serde(with = "rfc3339::option")]
-    started_at: Option<OffsetDateTime>,
+    completed_at: Option<OffsetDateTime>,
     /// None while it runs.
     conclusion: Option<Conclusion>,
     is_required: bool,
@@ -363,8 +363,8 @@ impl CheckRun {
     }
 
     fn is_from(&self, since: Moment) -> bool {
-        self.started_at
-            .is_none_or(|started| moment(started).is_ok_and(|started| started >= since))
+        self.completed_at
+            .is_none_or(|completed| moment(completed).is_ok_and(|completed| completed >= since))
     }
 }
 

@@ -18,6 +18,10 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
     let Some(repo) = next_repo(issue, purpose) else {
         return Ok(());
     };
+    // It counts wherever main is now.
+    if let Some(failed) = issue.failed_landing(purpose) {
+        return Err(Gap::Failed(failed));
+    }
     if main.busy.contains(repo) {
         return Err(Gap::Busy(repo.clone()));
     }

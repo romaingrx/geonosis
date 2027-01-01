@@ -1101,6 +1101,37 @@ fn a_person_helps_when_required_checks_stop_a_revert() {
 }
 
 #[test]
+fn a_person_helps_after_a_failed_revert_wherever_main_is_then() {
+    let is_revert = |job: &Job| is_landing(job, Purpose::Revert);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (|job| *job == Job::LiveCheck, Outcome::Failed),
+        (is_revert, Outcome::Failed),
+    ];
+    factory.run_until(is_help);
+    let help = Step::Ask(Question::Help(Gap::Failed(last(&factory, is_revert))));
+    factory.world.main.busy.insert(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.issue.retried.insert(last(&factory, is_revert));
+    goes_back(&mut factory);
+}
+
+#[test]
+fn a_new_owner_is_not_asked_about_a_change_that_failed_to_land() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| is_landing(job, Purpose::Change), Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.issue.owner = PersonId::new(3);
+    assert!(is_back(&factory.next()));
+}
+
+#[test]
 fn failed_required_checks_count_also_when_another_issue_lands_right_after() {
     let is_change = |job: &Job| is_landing(job, Purpose::Change);
     let mut factory = Factory::new(&["poggle"]);

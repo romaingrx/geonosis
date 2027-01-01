@@ -86,7 +86,7 @@ fn checks_failed(names: &BTreeSet<String>) -> Progress {
     }
 }
 
-/// Checks of this commit from before say nothing, because a person can let it land again.
+/// What a check of this commit said before is known already, and a person can let it land again.
 fn asked_at(run: &Run) -> Moment {
     let limit = run.job.facts().time_limit.as_secs();
     Moment(run.expires_at.0.saturating_sub(limit))
