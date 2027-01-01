@@ -21,7 +21,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { saveErrorText } from "../../components/save-error-text";
-import { useMappedProducts } from "../maps/use-mapped-products";
+import { useMappedProducts } from "../maps/embeds";
 import { HORIZONS } from "./horizons";
 
 const EMPTY_CRITERION: NewGoalFields["criteria"][number] = {

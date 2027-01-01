@@ -1,6 +1,6 @@
-import { SurfaceTitle } from "@geonosis/ui/heading";
+import { SurfaceTitle } from "@geonosis/ui/components/heading";
 import type { ReactNode } from "react";
-import { Mark } from "../frame/mark";
+import { Mark } from "./mark";
 
 /** A page without the frame, for who is not signed in. */
 export function StartPage({

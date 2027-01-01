@@ -14,14 +14,11 @@ use kernel::{
     steps::{Blame, Step},
 };
 use serde_json::{Value, json};
-use server::{
-    decisions::{Choice, DecisionError, Decisions, NewAnswer},
-    people,
-};
+use server::decisions::{Choice, DecisionError, Decisions, NewAnswer};
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
-    client::{answer, get, get_as, member},
+    client::{answer, get, get_as, key, member},
     work::{REPO, Work, commit, failed_checks, reason, service},
 };
 

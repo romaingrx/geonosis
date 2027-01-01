@@ -5,10 +5,10 @@ import {
 	type RouterHistory,
 } from "@tanstack/react-router";
 import type { Destination } from "./commands/destination";
+import { CONTENT_ID } from "./components/content";
 import { LoadError } from "./components/load-error";
 import { NotFound } from "./components/not-found";
 import { watchEndOfSession } from "./features/session/end-of-session";
-import { CONTENT_ID } from "./frame/content";
 import type { RouterContext } from "./router-context";
 import { routeTree } from "./routeTree.gen";
 
