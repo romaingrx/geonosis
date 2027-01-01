@@ -71,7 +71,7 @@ const noRelativeEscape = defineRule({
 	},
 	create(context) {
 		const filename = context.filename.replaceAll("\\", "/");
-		const root = PACKAGE.exec(filename)?.groups?.root;
+		const { root } = PACKAGE.exec(filename)?.groups ?? {};
 		if (root === undefined) return {};
 		return moduleSources((source, specifier) => {
 			if (!specifier.startsWith(".")) return;
