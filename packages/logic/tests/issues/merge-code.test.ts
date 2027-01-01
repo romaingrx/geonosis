@@ -19,10 +19,12 @@ const DOCS: PartDifference = { ...SHOP, repo: "ada/docs" };
 const MERGE: DecisionSubject = { kind: "merge", issue: 7, code: [SHOP] };
 const GOAL: DecisionSubject = { kind: "goal", goal: 3 };
 
+const OPEN: Decision["state"] = { kind: "open", asked: "ada" };
+
 const ask = (
 	id: string,
 	subject: DecisionSubject,
-	state: Decision["state"] = { kind: "open", asked: "ada" },
+	state: Decision["state"] = OPEN,
 ): Decision => ({
 	id,
 	product: "shop",

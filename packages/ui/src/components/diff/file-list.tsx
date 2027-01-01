@@ -39,10 +39,11 @@ export function FileList({ folders, current, onOpen }: FileListProps) {
 									className={rowClass}
 								>
 									<FileName
-										name={name}
 										change={file.change}
 										className="flex-1 wrap-anywhere"
-									/>
+									>
+										{visible(name)}
+									</FileName>
 									<LineCounts files={[file]} />
 								</button>
 							</li>

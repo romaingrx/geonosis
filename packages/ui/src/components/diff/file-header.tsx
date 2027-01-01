@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { FileName } from "./file-name";
+import { splitPath } from "./folders";
 import { LineCounts } from "./line-counts";
 import type { DiffFile } from "./types";
 import { visible } from "./visible";
@@ -17,9 +18,16 @@ interface FileHeaderProps {
  *  counts with. */
 export function FileHeader({ file, source }: FileHeaderProps) {
 	const { path, change, added, removed, patch } = file;
+	const [folder, name] = splitPath(path);
 	return (
 		<div className={cn(textVariants(), "flex h-11 items-center gap-2 px-4")}>
-			<FileName name={path} change={change} className="truncate" />
+			<FileName change={change} className="flex">
+				{/* On a narrow screen the folder gives way first. */}
+				<span className="min-w-0 truncate text-muted-foreground">
+					{visible(folder)}
+				</span>
+				<span className="max-w-full shrink-0 truncate">{visible(name)}</span>
+			</FileName>
 			{change.kind === "renamed" ? <OldName path={change.from} /> : null}
 			<span className="flex-1" />
 			{patch === null ? (
