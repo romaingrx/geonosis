@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ResolveCommentErrors, ResolveCommentResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -87,6 +87,101 @@ export function handleAnswerDecision(response?: HandleAnswerDecisionResponse | H
         const body = response?.body;
         if (body !== undefined) {
             return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListVersionsResponse = {
+    body: ListVersionsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/documents/{id}/versions` operation.
+ */
+export function handleListVersions(response?: HandleListVersionsResponse | HttpResponseResolver<{
+    id: string;
+}, never, ListVersionsResponses[200] | ListVersionsErrors[400] | ListVersionsErrors[401] | ListVersionsErrors[404] | ListVersionsErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/documents/:id/versions`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleSaveVersionResponse = {
+    body: SaveVersionResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/documents/{id}/versions` operation.
+ */
+export function handleSaveVersion(response?: HandleSaveVersionResponse | HttpResponseResolver<{
+    id: string;
+}, SaveVersionData['body'], SaveVersionResponses[200] | SaveVersionErrors[400] | SaveVersionErrors[401] | SaveVersionErrors[403] | SaveVersionErrors[404] | SaveVersionErrors[409] | SaveVersionErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, SaveVersionData['body']>(`${options?.baseUrl ?? '*'}/api/documents/:id/versions`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetVersionResponse = {
+    body: GetVersionResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/documents/{id}/versions/{number}` operation.
+ */
+export function handleGetVersion(response?: HandleGetVersionResponse | HttpResponseResolver<{
+    id: string;
+    number: string;
+}, never, GetVersionResponses[200] | GetVersionErrors[400] | GetVersionErrors[401] | GetVersionErrors[404] | GetVersionErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+        number: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/documents/:id/versions/:number`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;
@@ -660,6 +755,18 @@ export type MswHandlerFactories = {
      */
     answerDecision: typeof handleAnswerDecision;
     /**
+     * Handler for the `GET /api/documents/{id}/versions` operation.
+     */
+    listVersions: typeof handleListVersions;
+    /**
+     * Handler for the `POST /api/documents/{id}/versions` operation.
+     */
+    saveVersion: typeof handleSaveVersion;
+    /**
+     * Handler for the `GET /api/documents/{id}/versions/{number}` operation.
+     */
+    getVersion: typeof handleGetVersion;
+    /**
      * Handler for the `POST /api/gateway/run` operation.
      */
     allowModelCall: typeof handleAllowModelCall;
@@ -755,6 +862,9 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         resolveComment: wrap(handleResolveComment),
         listOpenDecisions: wrap(handleListOpenDecisions),
         answerDecision: wrap(handleAnswerDecision),
+        listVersions: wrap(handleListVersions),
+        saveVersion: wrap(handleSaveVersion),
+        getVersion: wrap(handleGetVersion),
         allowModelCall: wrap(handleAllowModelCall),
         createGoal: wrap(handleCreateGoal),
         getGoal: wrap(handleGetGoal),
@@ -785,9 +895,12 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.getVersion, overrides.getVersion),
             invoke(pick.comeBack, overrides.comeBack),
             invoke(pick.resolveComment, overrides.resolveComment),
             invoke(pick.answerDecision, overrides.answerDecision),
+            invoke(pick.listVersions, overrides.listVersions),
+            invoke(pick.saveVersion, overrides.saveVersion),
             invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.writeComment, overrides.writeComment),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),

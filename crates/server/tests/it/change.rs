@@ -70,6 +70,8 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
                 "owner": "ada",
                 "edit": 1,
                 "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+                "document": Uuid::from_u128(work.document().await.get()),
+                "approved": [],
                 "text": goal_text(),
             },
             "covers": [],
@@ -96,6 +98,11 @@ async fn a_change_has_these_names(pool: PgPool) {
             "owner": "ada",
             "edit": 1,
             "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            "document": Uuid::from_u128(work.document().await.get()),
+            "approved": [{
+                "edit": 1,
+                "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            }],
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",

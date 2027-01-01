@@ -1,5 +1,6 @@
 //! Nothing else reads or writes the tables `document` and `document_version`.
 
+use api::documents as wire;
 use kernel::{
     ids::{DocumentId, PersonId},
     products::ProductName,
@@ -16,6 +17,15 @@ use crate::{
 struct Row<T> {
     number: VersionNumber,
     content: Json<T>,
+}
+
+impl<T> From<Row<T>> for Version<T> {
+    fn from(row: Row<T>) -> Self {
+        Self {
+            number: row.number,
+            content: row.content.0,
+        }
+    }
 }
 
 #[expect(
@@ -90,10 +100,7 @@ pub(crate) async fn newest<C: Content>(
     )
     .fetch_one(db)
     .await?;
-    Ok(Version {
-        number: row.number,
-        content: row.content.0,
-    })
+    Ok(row.into())
 }
 
 /// The database refuses a `number` that is not the next one.
@@ -120,6 +127,22 @@ pub(super) async fn append(
     Ok(appended.rows_affected() == 1)
 }
 
+/// Every version, from new to old.
+pub(crate) async fn all<C: Content>(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+) -> sqlx::Result<Vec<Version<C::Saved>>> {
+    let rows = sqlx::query_as!(
+        Row,
+        r#"select number as "number: VersionNumber", content as "content: Json<C::Saved>"
+        from document_version where document_id = $1 order by number desc"#,
+        document.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(Version::from).collect())
+}
+
 pub(super) async fn versions_for(
     db: impl PgExecutor<'_>,
     reader: Reader,
@@ -140,26 +163,31 @@ pub(super) async fn versions_for(
     .await
 }
 
-#[expect(
-    clippy::as_conversions,
-    reason = "sqlx reads this `as` as the type of the parameter"
-)]
-pub(super) async fn version_for<C: Content>(
+pub(super) async fn version_for(
     db: impl PgExecutor<'_>,
     reader: Reader,
     document: DocumentId,
     number: VersionNumber,
-) -> sqlx::Result<Option<C::Saved>> {
-    let content = sqlx::query_scalar!(
-        r#"select content as "content: Json<C::Saved>"
-        from document join document_version on document_id = id
-        where id = $1 and kind = $2 and number = $3 and role_in($4, product) is not null"#,
+) -> sqlx::Result<Option<(Listed, wire::Content)>> {
+    let row = sqlx::query!(
+        r#"select number as "number: VersionNumber", login as "by: LoginColumn", saved_at as at,
+            jsonb_build_object('kind', document.kind, 'content', content) as "content!: Json<wire::Content>"
+        from document
+        join document_version on document_id = document.id
+        join person on person.id = saved_by
+        where document.id = $1 and number = $2 and role_in($3, product) is not null"#,
         document.uuid(),
-        C::KIND as Kind,
         number.get(),
         reader.person().uuid(),
     )
     .fetch_optional(db)
     .await?;
-    Ok(content.map(|content| content.0))
+    Ok(row.map(|row| {
+        let listed = Listed {
+            number: row.number,
+            by: row.by.into(),
+            at: row.at,
+        };
+        (listed, row.content.0)
+    }))
 }

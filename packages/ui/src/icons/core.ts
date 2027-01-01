@@ -22,6 +22,7 @@ export {
 	Download as DownloadIcon,
 	EyeOff as HideColumnIcon,
 	File as FileIcon,
+	History as RestoreIcon,
 	Heading1 as Heading1Icon,
 	Heading2 as Heading2Icon,
 	Heading3 as Heading3Icon,

@@ -51,3 +51,4 @@ export { SubmitButton } from "./submit-button";
 export { SwitchField } from "./switch-field";
 export { TextareaField } from "./textarea-field";
 export { useZodForm } from "./use-zod-form";
+export { WatchedFields } from "./watched-fields";

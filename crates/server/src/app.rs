@@ -20,6 +20,7 @@ use crate::{
     runs, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
+    versions,
 };
 
 const PREFIX: &str = "/api";
@@ -41,6 +42,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
         (issues::routes(), issues::Contract::openapi()),
         (runs::people_routes(), runs::PeopleContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
+        (versions::routes(), versions::Contract::openapi()),
     ]
 }
 

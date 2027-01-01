@@ -2,6 +2,7 @@ import {
 	handleGetGoal,
 	handleListIssues,
 	handleListMaps,
+	handleListVersions,
 } from "@geonosis/api/msw";
 import { makeGoal } from "@geonosis/logic/testing";
 import { setupViewport } from "@geonosis/ui/testing/viewport";
@@ -83,7 +84,10 @@ describe("the frame of the app", () => {
 	});
 
 	it("marks the issues on the page of a goal", async () => {
-		server.use(handleGetGoal({ body: makeGoal({ number: 5 }) }));
+		server.use(
+			handleGetGoal({ body: makeGoal({ number: 5 }) }),
+			handleListVersions({ body: { items: [] } }),
+		);
 		openApp("/goals/5");
 		const nav = await pages();
 		expect(nav.getByRole("link", { name: "Issues" })).toHaveAttribute(

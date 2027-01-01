@@ -10,6 +10,8 @@ import { msg } from "@lingui/core/macro";
 
 const LIST_GROUP: CommandGroup = { id: "list", label: msg`List` };
 
+const EDIT_GROUP: CommandGroup = { id: "edit", label: msg`Edit` };
+
 export const catalog = defineCommands({
 	global: {
 		commands: {
@@ -78,10 +80,26 @@ export const catalog = defineCommands({
 	goalDetail: {
 		extends: "entityDetail",
 		commands: {
+			edit: {
+				keys: ["E"],
+				label: msg`Edit goal`,
+				group: EDIT_GROUP,
+			},
 			newIssue: {
 				keys: [[NEW_PREFIX, "I"]],
 				label: msg`New issue`,
 				group: COMMAND_GROUPS.Create,
+			},
+		},
+	},
+	/** An older version of any document. */
+	documentVersion: {
+		extends: "entityDetail",
+		commands: {
+			restore: {
+				keys: ["R"],
+				label: msg`Restore this version`,
+				group: EDIT_GROUP,
 			},
 		},
 	},

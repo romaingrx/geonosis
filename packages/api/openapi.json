@@ -221,6 +221,252 @@
         }
       }
     },
+    "/api/documents/{id}/versions": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List every version of a document, from new to old.",
+        "operationId": "list_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Versions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Save a new version of a document. The same content again makes none.",
+        "operationId": "save_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}/versions/{number}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Read one version of a document.",
+        "operationId": "get_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gateway/run": {
       "post": {
         "tags": [
@@ -1776,6 +2022,24 @@
           }
         ]
       },
+      "ApprovedEdit": {
+        "type": "object",
+        "required": [
+          "edit",
+          "version"
+        ],
+        "properties": {
+          "edit": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Assignment": {
         "type": "object",
         "description": "What `geo` gets when it asks for the work of its run.",
@@ -2141,6 +2405,29 @@
         "type": "string",
         "description": "The full hash of a git commit.",
         "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+      },
+      "Content": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "content",
+              "kind"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/GoalText"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "goal"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a version holds, with one entry for each kind of document."
       },
       "ConversationPage": {
         "type": "object",
@@ -2655,6 +2942,7 @@
           "goal_not_found",
           "decision_not_found",
           "comment_not_found",
+          "document_not_found",
           "run_not_found",
           "map_not_found",
           "conversation_not_found",
@@ -2758,9 +3046,23 @@
           "owner",
           "edit",
           "version",
+          "document",
+          "approved",
           "text"
         ],
         "properties": {
+          "approved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedEdit"
+            },
+            "description": "The edits whose version has the yes of the owner, from new to old."
+          },
+          "document": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Keeps every edit of the words."
+          },
           "edit": {
             "type": "integer",
             "format": "int32",
@@ -3821,6 +4123,25 @@
         },
         "additionalProperties": false
       },
+      "NewVersion": {
+        "type": "object",
+        "required": [
+          "read",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "read": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number that the caller read. The save is refused when there is a newer one.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "OpenDecision": {
         "type": "object",
         "description": "A question that waits for an answer, and the issue whose page asks it.",
@@ -4608,6 +4929,21 @@
         ],
         "description": "What a run did and why it failed."
       },
+      "SavedVersion": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The one that the caller read, when the content is the same.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
       "Session": {
         "type": "object",
         "description": "Who is signed in on the web page.",
@@ -4857,6 +5193,62 @@
           "failed",
           "broken"
         ]
+      },
+      "Version": {
+        "type": "object",
+        "description": "It never changes.",
+        "required": [
+          "info",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "info": {
+            "$ref": "#/components/schemas/VersionInfo"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VersionInfo": {
+        "type": "object",
+        "required": [
+          "number",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who saved it, or for whom an agent did."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "Versions": {
+        "type": "object",
+        "description": "From new to old.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionInfo"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "Work": {
         "oneOf": [

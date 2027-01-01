@@ -4,6 +4,7 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 } from "@geonosis/api/msw";
+import type { Goal } from "@geonosis/logic/goals";
 import {
 	type ChangeDetails,
 	type Decision,
@@ -625,5 +626,28 @@ describe("a failed hidden check", () => {
 				expect.objectContaining({ option: "the checks are wrong" }),
 			]),
 		);
+	});
+});
+
+const askAboutGoal = async (approved: Goal["approved"]) => {
+	show({ decisions: [GOAL], goal: makeGoal({ edit: 5, approved }) });
+	openApp("/issues/7");
+	await screen.findByRole("form", { name: GOAL.question });
+	return screen.queryByRole("link", {
+		name: "What changed since ada said yes",
+	});
+};
+
+describe("a question about a goal", () => {
+	it("leads to what changed since the newest yes", async () => {
+		const link = await askAboutGoal([
+			{ edit: 3, version: "the third goal" },
+			{ edit: 1, version: "the first goal" },
+		]);
+		expect(link).toHaveAttribute("href", "/goals/3/versions/5?since=3");
+	});
+
+	it("has no such link without an earlier yes", async () => {
+		expect(await askAboutGoal([])).toBeNull();
 	});
 });

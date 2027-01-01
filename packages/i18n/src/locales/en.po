@@ -41,6 +41,11 @@ msgstr "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.}
 msgid "{0} field"
 msgstr "{0} field"
 
+#. placeholder {0}: goal.owner
+#: ../../apps/web/src/features/goals/goal-editor.tsx
+msgid "{0} has to say yes again after this change."
+msgstr "{0} has to say yes again after this change."
+
 #. placeholder {0}: i18n._(THEMES[next].label)
 #: ../ui/src/components/theme/theme-toggle.tsx
 msgid "{0} mode"
@@ -151,6 +156,10 @@ msgstr "{author} sent the issue back: {from} → {to}"
 #: ../../apps/web/src/features/issues/history/lines/run-started.tsx
 msgid "{author} started {job}"
 msgstr "{author} started {job}"
+
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "{by} saved version {number}"
+msgstr "{by} saved version {number}"
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "{columnLabel} options"
@@ -269,7 +278,7 @@ msgstr "Activity"
 msgid "Add a column to the right"
 msgstr "Add a column to the right"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Add a criterion"
 msgstr "Add a criterion"
 
@@ -347,6 +356,10 @@ msgstr "Block quote"
 msgid "Bold"
 msgstr "Bold"
 
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+msgid "Both versions have the same words."
+msgstr "Both versions have the same words."
+
 #: ../ui/src/patterns/page-header/page-header.tsx
 #: ../ui/src/ui/breadcrumb.tsx
 msgid "Breadcrumb"
@@ -365,11 +378,16 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
+#: ../../apps/web/src/features/goals/goal-editor.tsx
 #: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
+
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+msgid "Changed"
+msgstr "Changed"
 
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Changed safeguard"
@@ -493,6 +511,10 @@ msgstr "Comments on what runs said"
 msgid "Commit"
 msgstr "Commit"
 
+#: ../../apps/web/src/features/documents/compare-with.tsx
+msgid "Compare with"
+msgstr "Compare with"
+
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
 msgstr "contains"
@@ -504,6 +526,10 @@ msgstr "Continue"
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "Continue with GitHub"
 msgstr "Continue with GitHub"
+
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "Continue with my words"
+msgstr "Continue with my words"
 
 #: ../ui/src/lib/clipboard.ts
 msgid "Copied to clipboard."
@@ -546,11 +572,12 @@ msgstr "Create"
 msgid "Create new view…"
 msgstr "Create new view…"
 
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 msgid "Criteria of the goal"
 msgstr "Criteria of the goal"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Criterion {position}"
 msgstr "Criterion {position}"
 
@@ -640,6 +667,19 @@ msgstr "Drag to resize, click to collapse"
 #: ../../apps/web/src/features/maps/map-canvas.tsx
 msgid "Drawing of the map"
 msgstr "Drawing of the map"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Edit"
+msgstr "Edit"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Edit goal"
+msgstr "Edit goal"
+
+#. placeholder {0}: goal.number
+#: ../../apps/web/src/features/goals/goal-editor.tsx
+msgid "Edit goal {0}"
+msgstr "Edit goal {0}"
 
 #: ../ui/src/components/format-menu/link-menu.tsx
 msgid "Edit the link"
@@ -759,6 +799,15 @@ msgstr "Goal {0}"
 msgid "Goal {goal}"
 msgstr "Goal {goal}"
 
+#. placeholder {0}: version.info.number
+#: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
+msgid "Goal {number}, version {0}"
+msgstr "Goal {number}, version {0}"
+
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+msgid "Gone"
+msgstr "Gone"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Group by"
@@ -795,7 +844,7 @@ msgstr "Hide all in {label}"
 msgid "Hide column"
 msgstr "Hide column"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "How to check it"
 msgstr "How to check it"
 
@@ -807,11 +856,12 @@ msgstr "Inline code"
 msgid "Insert a block"
 msgstr "Insert a block"
 
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 msgid "Interface"
 msgstr "Interface"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Interface (optional)"
 msgstr "Interface (optional)"
 
@@ -940,6 +990,7 @@ msgstr "Live check"
 msgid "Load more"
 msgstr "Load more"
 
+#: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
@@ -1000,6 +1051,7 @@ msgstr "More"
 msgid "Move"
 msgstr "Move"
 
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/maps/map-box.tsx
 msgid "New"
 msgstr "New"
@@ -1095,6 +1147,10 @@ msgstr "No matching field."
 #: ../ui/src/data-table/filters/kinds/option-combobox.tsx
 msgid "No options match."
 msgstr "No options match."
+
+#: ../../apps/web/src/features/documents/compare-with.tsx
+msgid "No other version"
+msgstr "No other version"
 
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "No results"
@@ -1220,7 +1276,8 @@ msgctxt "keyboard shortcut alternatives"
 msgid "or"
 msgstr "or"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Outcome"
 msgstr "Outcome"
 
@@ -1228,7 +1285,7 @@ msgstr "Outcome"
 msgid "Outside"
 msgstr "Outside"
 
-#: ../../apps/web/src/features/goals/goal-page.tsx
+#: ../../apps/web/src/features/goals/goal-properties.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
@@ -1292,7 +1349,7 @@ msgstr "Previous row"
 msgid "Previous week"
 msgstr "Previous week"
 
-#: ../../apps/web/src/features/goals/goal-page.tsx
+#: ../../apps/web/src/features/goals/goal-properties.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
@@ -1350,7 +1407,7 @@ msgstr "Records"
 msgid "Reload the page to open this view."
 msgstr "Reload the page to open this view."
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Remove criterion {position}"
 msgstr "Remove criterion {position}"
 
@@ -1399,6 +1456,10 @@ msgstr "Resolve"
 msgid "Resolve the comment “{text}”"
 msgstr "Resolve the comment “{text}”"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Restore this version"
+msgstr "Restore this version"
+
 #: ../ui/src/commands/components.tsx
 #: ../ui/src/data-table/views/views-load-error.tsx
 #: ../ui/src/patterns/query-error/query-error.tsx
@@ -1413,8 +1474,9 @@ msgstr "Review"
 msgid "Right"
 msgstr "Right"
 
-#: ../../apps/web/src/features/goals/goal-page.tsx
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+#: ../../apps/web/src/features/goals/goal-properties.tsx
 msgid "Roadmap"
 msgstr "Roadmap"
 
@@ -1438,6 +1500,7 @@ msgstr "Running, {since}"
 msgid "Save"
 msgstr "Save"
 
+#: ../../apps/web/src/features/goals/goal-editor.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Save goal"
 msgstr "Save goal"
@@ -1569,6 +1632,10 @@ msgstr "Show all"
 msgid "Show all in {label}"
 msgstr "Show all in {label}"
 
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Show all versions"
+msgstr "Show all versions"
+
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
 msgid "Show earlier activity"
 msgstr "Show earlier activity"
@@ -1576,6 +1643,10 @@ msgstr "Show earlier activity"
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "Show fewer fields"
 msgstr "Show fewer fields"
+
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Show fewer versions"
+msgstr "Show fewer versions"
 
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
 msgid "Show only the newest"
@@ -1745,6 +1816,14 @@ msgstr "This GitHub account has no access to {app}."
 msgid "this goal"
 msgstr "this goal"
 
+#: ../../apps/web/src/features/documents/version-header.tsx
+msgid "This is an older version, so you can only read it."
+msgstr "This is an older version, so you can only read it."
+
+#: ../../apps/web/src/features/documents/version-header.tsx
+msgid "This is the newest version."
+msgstr "This is the newest version."
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "This is the plan. No code is proven yet."
 msgstr "This is the plan. No code is proven yet."
@@ -1830,6 +1909,20 @@ msgstr "Used by"
 msgid "Uses"
 msgstr "Uses"
 
+#. placeholder {0}: version.number
+#: ../../apps/web/src/features/documents/compare-with.tsx
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Version {0}"
+msgstr "Version {0}"
+
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "Version {number} is new"
+msgstr "Version {number} is new"
+
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Versions"
+msgstr "Versions"
+
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "View actions"
 msgstr "View actions"
@@ -1867,7 +1960,18 @@ msgstr "Waits for an answer"
 msgid "We hit an unexpected problem."
 msgstr "We hit an unexpected problem."
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#. placeholder {0}: before.info.number
+#. placeholder {1}: after.info.number
+#: ../../apps/web/src/features/goals/goal-version-page.tsx
+msgid "What changed from version {0} to version {1}"
+msgstr "What changed from version {0} to version {1}"
+
+#. placeholder {0}: goal.owner
+#: ../../apps/web/src/features/goals/approved-goal-link.tsx
+msgid "What changed since {0} said yes"
+msgstr "What changed since {0} said yes"
+
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "What is true once it is done."
 msgstr "What is true once it is done."
 
@@ -1879,12 +1983,12 @@ msgstr "What it said"
 msgid "What moved on the map"
 msgstr "What moved on the map"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "What must be true"
 msgstr "What must be true"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "What others will call or see, such as a command or a route."
 msgstr "What others will call or see, such as a command or a route."
 
@@ -1892,7 +1996,8 @@ msgstr "What others will call or see, such as a command or a route."
 msgid "What will move on the map"
 msgstr "What will move on the map"
 
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
+#: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Why"
 msgstr "Why"
 
@@ -1930,6 +2035,10 @@ msgstr "You’ll lose anything you’ve entered in this form."
 #: ../logic/src/errors/display.ts
 msgid "Your last change may not be saved. Check your connection, then reload the page before you try again."
 msgstr "Your last change may not be saved. Check your connection, then reload the page before you try again."
+
+#: ../../apps/web/src/features/documents/newer-version.tsx
+msgid "Your words are still here. Read what changed below. If you save, yours replace it."
+msgstr "Your words are still here. Read what changed below. If you save, yours replace it."
 
 #: ../ui/src/components/date-picker/date-text.ts
 msgctxt "date field pattern"

@@ -21,6 +21,7 @@ import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
 import { Route as AppIssuesNumberRouteImport } from './routes/_app/issues.$number'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settings/preferences'
+import { Route as AppGoalsNumberVersionsVersionRouteImport } from './routes/_app/goals.$number_.versions.$version'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -81,6 +82,12 @@ const AppSettingsPreferencesRoute = AppSettingsPreferencesRouteImport.update({
   path: '/settings/preferences',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoalsNumberVersionsVersionRoute =
+  AppGoalsNumberVersionsVersionRouteImport.update({
+    id: '/goals/$number_/versions/$version',
+    path: '/goals/$number/versions/$version',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/issues/': typeof AppIssuesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/issues': typeof AppIssuesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
   '/_app/issues/': typeof AppIssuesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/goals/$number_/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues/'
     | '/settings/'
+    | '/goals/$number/versions/$version'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues'
     | '/settings'
+    | '/goals/$number/versions/$version'
   id:
     | '__root__'
     | '/_app'
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/_app/settings/preferences'
     | '/_app/issues/'
     | '/_app/settings/'
+    | '/_app/goals/$number_/versions/$version'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -257,6 +270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsPreferencesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/goals/$number_/versions/$version': {
+      id: '/_app/goals/$number_/versions/$version'
+      path: '/goals/$number/versions/$version'
+      fullPath: '/goals/$number/versions/$version'
+      preLoaderRoute: typeof AppGoalsNumberVersionsVersionRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -271,6 +291,7 @@ interface AppRouteChildren {
   AppSettingsPreferencesRoute: typeof AppSettingsPreferencesRoute
   AppIssuesIndexRoute: typeof AppIssuesIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppGoalsNumberVersionsVersionRoute: typeof AppGoalsNumberVersionsVersionRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -284,6 +305,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsPreferencesRoute: AppSettingsPreferencesRoute,
   AppIssuesIndexRoute: AppIssuesIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppGoalsNumberVersionsVersionRoute: AppGoalsNumberVersionsVersionRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

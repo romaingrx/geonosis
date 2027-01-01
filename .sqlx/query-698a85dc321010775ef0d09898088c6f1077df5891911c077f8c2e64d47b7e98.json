@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number as \"number: VersionNumber\", content as \"content: Json<C::Saved>\"\n        from document_version where document_id = $1 order by number desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "content: Json<C::Saved>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "698a85dc321010775ef0d09898088c6f1077df5891911c077f8c2e64d47b7e98"
+}

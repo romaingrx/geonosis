@@ -6,7 +6,7 @@ import {
 } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { GoalWords } from "../../goals/embeds";
+import { ApprovedGoalLink, GoalWords } from "../../goals/embeds";
 import { CommentedPart } from "../comments/commented-part";
 import { OtherComments } from "../comments/other-comments";
 import { partKey } from "../comments/part-key";
@@ -76,6 +76,7 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 				issue={issue.number}
 				decisions={decisions}
 				runs={change.runs}
+				goalChange={goal ? <ApprovedGoalLink goal={goal} /> : null}
 				mapChange={mapChange}
 				comments={comments}
 			/>

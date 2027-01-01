@@ -46,6 +46,11 @@ export type Answerer = {
     kind: 'core';
 };
 
+export type ApprovedEdit = {
+    edit: number;
+    version: string;
+};
+
 /**
  * What `geo` gets when it asks for the work of its run.
  */
@@ -196,6 +201,14 @@ export type CommentPart = {
  * The full hash of a git commit.
  */
 export type CommitHash = string;
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export type Content = {
+    content: GoalText;
+    kind: 'goal';
+};
 
 export type ConversationPage = {
     items: Array<ConversationPiece>;
@@ -373,6 +386,7 @@ export const ErrorCode = {
     GOAL_NOT_FOUND: 'goal_not_found',
     DECISION_NOT_FOUND: 'decision_not_found',
     COMMENT_NOT_FOUND: 'comment_not_found',
+    DOCUMENT_NOT_FOUND: 'document_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
     CONVERSATION_NOT_FOUND: 'conversation_not_found',
@@ -418,6 +432,14 @@ export type Fate = {
 };
 
 export type Goal = {
+    /**
+     * The edits whose version has the yes of the owner, from new to old.
+     */
+    approved: Array<ApprovedEdit>;
+    /**
+     * Keeps every edit of the words.
+     */
+    document: string;
     /**
      * Counts the edits, also the small ones. What a person approves is [`version`].
      */
@@ -756,6 +778,14 @@ export type NewIssue = {
     title: string;
 };
 
+export type NewVersion = {
+    content: Content;
+    /**
+     * The number that the caller read. The save is refused when there is a newer one.
+     */
+    read: number;
+};
+
 /**
  * A question that waits for an answer, and the issue whose page asks it.
  */
@@ -1016,6 +1046,13 @@ export type RunSummary = {
     kind: 'hidden';
 };
 
+export type SavedVersion = {
+    /**
+     * The one that the caller read, when the content is the same.
+     */
+    number: number;
+};
+
 /**
  * Who is signed in on the web page.
  */
@@ -1127,6 +1164,30 @@ export const Verdict = {
 } as const;
 
 export type Verdict = typeof Verdict[keyof typeof Verdict];
+
+/**
+ * It never changes.
+ */
+export type Version = {
+    content: Content;
+    info: VersionInfo;
+};
+
+export type VersionInfo = {
+    at: Timestamp;
+    /**
+     * The login of the person who saved it, or for whom an agent did.
+     */
+    by: string;
+    number: number;
+};
+
+/**
+ * From new to old.
+ */
+export type Versions = {
+    items: Array<VersionInfo>;
+};
 
 export type Work = {
     agent: Agent;
@@ -1245,6 +1306,108 @@ export type AnswerDecisionResponses = {
 };
 
 export type AnswerDecisionResponse = AnswerDecisionResponses[keyof AnswerDecisionResponses];
+
+export type ListVersionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions';
+};
+
+export type ListVersionsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListVersionsError = ListVersionsErrors[keyof ListVersionsErrors];
+
+export type ListVersionsResponses = {
+    200: Versions;
+};
+
+export type ListVersionsResponse = ListVersionsResponses[keyof ListVersionsResponses];
+
+export type SaveVersionData = {
+    body: NewVersion;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions';
+};
+
+export type SaveVersionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type SaveVersionError = SaveVersionErrors[keyof SaveVersionErrors];
+
+export type SaveVersionResponses = {
+    200: SavedVersion;
+};
+
+export type SaveVersionResponse = SaveVersionResponses[keyof SaveVersionResponses];
+
+export type GetVersionData = {
+    body?: never;
+    path: {
+        id: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions/{number}';
+};
+
+export type GetVersionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetVersionError = GetVersionErrors[keyof GetVersionErrors];
+
+export type GetVersionResponses = {
+    200: Version;
+};
+
+export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
 
 export type AllowModelCallData = {
     body?: never;

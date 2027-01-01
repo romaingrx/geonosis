@@ -11,6 +11,7 @@ const STATUS: Record<ErrorCode, number> = {
 	unknown_path: 404,
 	issue_not_found: 404,
 	goal_not_found: 404,
+	document_not_found: 404,
 	decision_not_found: 404,
 	comment_not_found: 404,
 	run_not_found: 404,

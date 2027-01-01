@@ -156,6 +156,27 @@ pub(super) async fn answers(
     .await
 }
 
+/// The versions of a goal to which its owner says yes now.
+pub(crate) async fn approved_goals(
+    db: impl PgExecutor<'_>,
+    goal: GoalId,
+    owner: PersonId,
+) -> sqlx::Result<Vec<Version>> {
+    let versions = sqlx::query_scalar!(
+        r#"select version from (
+            select distinct on (version) version, answer from decision
+            where subject = 'goal' and goal_id = $1 and asked_id = $2 and answer is not null
+            order by version, answered_at desc, id desc
+        ) newest
+        where answer = 'yes'"#,
+        goal.uuid(),
+        owner.uuid(),
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(versions.into_iter().map(Version::new).collect())
+}
+
 /// From old to new.
 pub(super) async fn asked(
     db: impl PgExecutor<'_>,

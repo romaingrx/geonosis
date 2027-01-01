@@ -1,4 +1,5 @@
 import type { Goal } from "@geonosis/logic/goals";
+import { EditRegion } from "@geonosis/ui/components/edit-region";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Text } from "@geonosis/ui/components/text";
 import { Section } from "@geonosis/ui/patterns/section";
@@ -10,6 +11,8 @@ import {
 	type FactRowSlots,
 } from "../../components/fact-list";
 
+import type { GoalTextField } from "./goal-fields";
+
 type Criterion = Goal["text"]["criteria"][number];
 
 interface GoalWordsProps extends Pick<Goal, "text"> {
@@ -18,19 +21,27 @@ interface GoalWordsProps extends Pick<Goal, "text"> {
 		criterion: Criterion,
 		row: (slots: FactRowSlots) => ReactNode,
 	) => ReactNode;
+	/** A click on a text starts to edit it. Without it, a person can only read. */
+	onEdit?: (field: GoalTextField) => void;
 }
 
-export function GoalWords({ text, renderCriterion }: GoalWordsProps) {
+export function GoalWords({ text, renderCriterion, onEdit }: GoalWordsProps) {
 	const { t } = useLingui();
+	const editable = (field: GoalTextField, shown: ReactNode) =>
+		onEdit ? (
+			<EditRegion onEdit={() => onEdit(field)}>{shown}</EditRegion>
+		) : (
+			shown
+		);
 	const criteria = t`Criteria of the goal`;
 	return (
 		<div className="flex flex-col gap-6">
-			<MarkdownView source={text.why} />
+			{editable("why", <MarkdownView source={text.why} />)}
 			{text.interface === "" ? (
 				<Section title={t`Interface`} empty />
 			) : (
 				<Section title={t`Interface`} size="group">
-					<MarkdownView source={text.interface} />
+					{editable("interface", <MarkdownView source={text.interface} />)}
 				</Section>
 			)}
 			<Section title={criteria} size="group">
@@ -43,10 +54,16 @@ export function GoalWords({ text, renderCriterion }: GoalWordsProps) {
 										{index + 1}
 									</Text>
 								}
-								detail={<InlineMarkdown source={criterion.check} />}
+								detail={editable(
+									`criteria.${index}.check`,
+									<InlineMarkdown source={criterion.check} />,
+								)}
 								{...slots}
 							>
-								<InlineMarkdown source={criterion.text} />
+								{editable(
+									`criteria.${index}.text`,
+									<InlineMarkdown source={criterion.text} />,
+								)}
 							</FactRow>
 						);
 						return (

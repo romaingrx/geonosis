@@ -1,10 +1,11 @@
+use api::goals as wire;
 use kernel::{
     authorization::{Action, Denied, Resource},
     products::ProductName,
 };
 use thiserror::Error;
 
-use super::{Goal, InvalidRevision, Words, store};
+use super::{Goal, InvalidRevision, Words, details, store};
 use crate::{context::Context, documents, numbers::GoalNumber};
 
 /// What a caller can do with goals.
@@ -30,12 +31,13 @@ impl From<Context> for Goals {
 }
 
 impl Goals {
-    pub(super) async fn get(&self, number: GoalNumber) -> Result<Goal, GoalError> {
+    pub(super) async fn get(&self, number: GoalNumber) -> Result<wire::Goal, GoalError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
-        store::find_for(&mut db, reader, number)
+        let goal = store::find_for(&mut db, reader, number)
             .await?
-            .ok_or(GoalError::NotFound(number))
+            .ok_or(GoalError::NotFound(number))?;
+        Ok(details(&mut db, &goal).await?)
     }
 
     /// Saves a new goal. Whoever creates it owns it, and is asked to approve it later.

@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number as \"number: VersionNumber\", login as \"by: LoginColumn\", saved_at as at,\n            jsonb_build_object('kind', document.kind, 'content', content) as \"content!: Json<wire::Content>\"\n        from document\n        join document_version on document_id = document.id\n        join person on person.id = saved_by\n        where document.id = $1 and number = $2 and role_in($3, product) is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "by: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "saved_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content!: Json<wire::Content>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "0eea029b3cd568f8e75fe1f862482d9470092ba2ae40533548cb34f3d96f6db6"
+}

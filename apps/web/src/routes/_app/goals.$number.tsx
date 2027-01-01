@@ -1,3 +1,8 @@
+import {
+	restoreSearchSchema,
+	versionQueryOptions,
+	versionsQueryOptions,
+} from "@geonosis/logic/documents";
 import { isNotFoundError } from "@geonosis/logic/errors";
 import { goalNumberSchema, goalQueryOptions } from "@geonosis/logic/goals";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
@@ -12,13 +17,27 @@ import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/goals/$number")({
 	staticData: { destination: null, section: "/issues" },
-	params: numberParams(goalNumberSchema),
-	loader: async ({ context: { client, queryClient }, params }) => {
+	params: numberParams({ number: goalNumberSchema }),
+	validateSearch: restoreSearchSchema,
+	loaderDeps: ({ search: { restore } }) => ({ restore }),
+	loader: async ({ context: { client, queryClient }, params, deps }) => {
 		try {
-			await queryClient.query({
+			const { document } = await queryClient.query({
 				...goalQueryOptions(client, params.number),
 				staleTime: "static",
 			});
+			const [, restored] = await Promise.all([
+				queryClient.query({
+					...versionsQueryOptions(client, document),
+					staleTime: "static",
+				}),
+				deps.restore === undefined
+					? undefined
+					: queryClient.query(
+							versionQueryOptions(client, document, deps.restore),
+						),
+			]);
+			return restored;
 		} catch (error) {
 			if (isNotFoundError(error)) throw notFound();
 			throw error;
@@ -31,6 +50,7 @@ export const Route = createFileRoute("/_app/goals/$number")({
 function GoalRoute() {
 	const client = useApiClient();
 	const { number } = Route.useParams();
+	const restored = Route.useLoaderData();
 	const { t } = useLingui();
 	const { data: goal } = useSuspenseQuery(goalQueryOptions(client, number));
 	return (
@@ -39,7 +59,11 @@ function GoalRoute() {
 			place={t`Goal ${goal.number}`}
 			width="full"
 		>
-			<GoalPage goal={goal} />
+			<GoalPage
+				key={`${number} ${restored?.info.number ?? ""}`}
+				goal={goal}
+				restored={restored?.content.content}
+			/>
 		</Page>
 	);
 }

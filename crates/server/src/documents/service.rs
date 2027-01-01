@@ -1,3 +1,4 @@
+use api::documents as wire;
 use kernel::{
     authorization::{Denied, Resource},
     ids::DocumentId,
@@ -127,14 +128,14 @@ impl Documents {
     /// # Errors
     ///
     /// Returns an error when there is no such version, or the caller may not know that there is.
-    pub async fn version<C: Content>(
+    pub async fn version(
         &self,
         document: DocumentId,
         number: VersionNumber,
-    ) -> Result<C::Saved, DocumentError> {
+    ) -> Result<(Listed, wire::Content), DocumentError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
-        store::version_for::<C>(&mut *db, reader, document, number)
+        store::version_for(&mut *db, reader, document, number)
             .await?
             .ok_or(DocumentError::NotFound)
     }

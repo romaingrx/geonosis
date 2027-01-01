@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select version from (\n            select distinct on (version) version, answer from decision\n            where subject = 'goal' and goal_id = $1 and asked_id = $2 and answer is not null\n            order by version, answered_at desc, id desc\n        ) newest\n        where answer = 'yes'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "021c0e9bf8f1450dc820bfa1837a1bcdbeb25479ea10ff1b1c4c5c9ddb79ee3f"
+}

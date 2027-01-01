@@ -8,8 +8,8 @@ const FIELDS: NewGoalFields = {
 	interface: null,
 	horizon: "now",
 	criteria: [
-		{ text: "It folds", check: "Run it" },
-		{ text: "It keeps errors", check: "Read a trace" },
+		{ criterion: null, text: "It folds", check: "Run it" },
+		{ criterion: null, text: "It keeps errors", check: "Read a trace" },
 	],
 };
 

@@ -1,6 +1,6 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
-    goals::{Criterion, GoalText},
+    goals::{Criterion, Goal, GoalText},
 };
 use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
@@ -182,6 +182,8 @@ async fn a_new_goal_can_be_read_again(pool: PgPool) {
             "owner": "ada",
             "edit": 1,
             "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            "document": created["document"],
+            "approved": [],
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",
@@ -236,4 +238,32 @@ async fn versions(pool: &PgPool) -> i64 {
         .fetch_one(pool)
         .await
         .unwrap()
+}
+
+#[sqlx::test]
+async fn a_goal_names_the_edits_that_its_owner_approved(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let path = format!("/api/goals/{}", work.goal);
+    let approved = async || {
+        let (_, goal): (_, Goal) = get(&pool, &path).await;
+        let edits: Vec<_> = goal.approved.iter().map(|one| one.edit).collect();
+        let is_approved = goal.approved.iter().any(|one| one.version == goal.version);
+        (edits, is_approved)
+    };
+    assert_eq!(approved().await, (vec![], false));
+    work.approve_goal().await;
+    assert_eq!(approved().await, (vec![1], true));
+
+    let ada = Caller::Web(work.ada);
+    let reason = with(|text| "Size".clone_into(&mut text.why));
+    edit(&work, ada, 1, reason).await.unwrap();
+    assert_eq!(approved().await, (vec![2, 1], true));
+    for (read, change) in [
+        (2, with(|text| "Sums".clone_into(&mut text.outcome))),
+        (3, with(|text| "fold()".clone_into(&mut text.interface))),
+        (4, with(|text| text.criteria = vec![criterion(5, "Sums")])),
+    ] {
+        edit(&work, ada, read, change).await.unwrap();
+        assert_eq!(approved().await, (vec![2, 1], false));
+    }
 }

@@ -32,6 +32,7 @@ mod serving;
 mod state;
 pub mod steps;
 pub mod tokens;
+mod versions;
 mod wire;
 
 pub use self::{
