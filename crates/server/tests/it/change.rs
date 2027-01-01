@@ -158,7 +158,7 @@ async fn a_change_has_these_names(pool: PgPool) {
                 "asked": "ada",
                 "answer": {
                     "option": "yes",
-                    "reason": "Good",
+                    "reason": {"kind": "shown", "text": "Good"},
                     "by": {"kind": "person", "login": "ada"},
                     "at": decision["state"]["answer"]["at"],
                 },

@@ -23,10 +23,14 @@ export type Answer = {
      * One of the options, or own words for the question of a run.
      */
     option: string;
-    /**
-     * None while it could tell a builder about the hidden checks.
-     */
-    reason: string | null;
+    reason: AnswerReason | null;
+};
+
+export type AnswerReason = {
+    kind: 'shown';
+    text: string;
+} | {
+    kind: 'hidden';
 };
 
 export type Answerer = {
@@ -480,10 +484,7 @@ export type IssueChange = {
      */
     option: string;
     question: string;
-    /**
-     * None while it could tell a builder about the hidden checks.
-     */
-    reason: string | null;
+    reason: AnswerReason | null;
     topic: Topic;
 };
 
@@ -625,7 +626,10 @@ export type MapSystem = {
 
 export type NewAnswer = {
     option: string;
-    reason: string;
+    /**
+     * Only a yes to an approval needs none.
+     */
+    reason: string | null;
     /**
      * The version that the person read. When it changed since, the answer is refused.
      */

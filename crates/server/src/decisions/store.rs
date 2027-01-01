@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use api::{decisions::Topic, runs::RunResult};
+use api::{
+    decisions::{AnswerReason, Topic},
+    runs::RunResult,
+};
 use kernel::{
     approvals::Version,
     gates::Approval,
@@ -35,12 +38,30 @@ pub(super) enum SubjectColumn {
 }
 
 impl SubjectColumn {
+    pub(super) fn needs_reason(self, choice: &Choice) -> bool {
+        match self {
+            Self::Goal | Self::MapChange | Self::Merge | Self::Access | Self::Trust => {
+                *choice != Choice::yes()
+            }
+            Self::Question | Self::FailedCheck | Self::Pause => true,
+        }
+    }
+
     /// The owner is asked to go on right after a hidden check failed too often. That question
     /// names no run.
-    pub(super) fn shows_reason(self, run: Option<KeyColumn>, state: IssueState) -> bool {
+    pub(super) fn shown(
+        self,
+        reason: String,
+        run: Option<KeyColumn>,
+        state: IssueState,
+    ) -> AnswerReason {
         let is_about_checks =
             self == Self::FailedCheck || (self == Self::Question && run.is_none());
-        state.shows_hidden_checks() || !is_about_checks
+        if is_about_checks && !state.shows_hidden_checks() {
+            AnswerReason::Hidden
+        } else {
+            AnswerReason::Shown { text: reason }
+        }
     }
 }
 
@@ -72,8 +93,7 @@ impl From<SubjectColumn> for Topic {
 /// What somebody read, and what they said.
 pub(crate) struct Words {
     pub(crate) question: String,
-    /// The reason is None while nobody may read it.
-    pub(crate) answer: Option<(Choice, Option<String>)>,
+    pub(crate) answer: Option<(Choice, Option<AnswerReason>)>,
 }
 
 /// What an earlier run of the same job asked, and what a person said.
@@ -83,7 +103,7 @@ pub struct Earlier {
     /// What the run that asked had done when it ended. None when core ended it.
     pub summary: Option<String>,
     pub answer: Choice,
-    pub reason: String,
+    pub reason: Option<String>,
 }
 
 /// One question about an issue or its goal, and what somebody said.
@@ -197,12 +217,11 @@ pub(crate) async fn of_issue(
     Ok(rows
         .into_iter()
         .map(|row| {
-            let shows_reason = row.subject.shows_reason(row.run, state);
-            let answer = row.answer.zip(row.reason);
+            let shown = |reason| row.subject.shown(reason, row.run, state);
+            let reason = row.reason.map(shown);
             let words = Words {
                 question: row.question,
-                answer: answer
-                    .map(|(choice, reason)| (Choice::from(choice), shows_reason.then_some(reason))),
+                answer: row.answer.map(|choice| (Choice::from(choice), reason)),
             };
             (row.id.into(), words)
         })
@@ -218,7 +237,7 @@ pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Ea
     sqlx::query_as!(
         Earlier,
         r#"select question, asker.summary, answer as "answer!: ChoiceColumn",
-            reason as "reason!"
+            reason
         from run
         join run asker on asker.issue_id = run.issue_id and asker.job = run.job
             and asker.id < run.id
@@ -379,7 +398,7 @@ pub(super) async fn answer(
     decision: DecisionId,
     person: PersonId,
     choice: &Choice,
-    reason: &Reason,
+    reason: Option<&Reason>,
 ) -> sqlx::Result<bool> {
     let answered = sqlx::query!(
         "update decision set answer = $2, reason = $3, answered_by = $4,
@@ -387,7 +406,7 @@ pub(super) async fn answer(
         where id = $1 and answer is null",
         decision.uuid(),
         choice.as_str(),
-        reason.as_str(),
+        reason.map(Reason::as_str),
         person.uuid(),
     )
     .execute(db)

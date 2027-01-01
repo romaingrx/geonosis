@@ -15,8 +15,8 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
-msgstr "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
+msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
+msgstr "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "(opens a new tab)"
@@ -195,7 +195,7 @@ msgstr "{minimum, plural, one {Enter at least # character.} other {Enter at leas
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} for <0>{0}</0>"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
 msgstr "{proven} of {total}"
 
@@ -245,6 +245,10 @@ msgstr "Add a column to the right"
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Add a criterion"
 msgstr "Add a criterion"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Add a reason"
 
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
@@ -590,10 +594,6 @@ msgstr "Enter a valid value."
 msgid "Enter a whole number."
 msgstr "Enter a whole number."
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Evidence"
-msgstr "Evidence"
-
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
 msgstr "exact value"
@@ -799,7 +799,7 @@ msgstr "Keep editing"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Known cost"
 msgstr "Known cost"
 
@@ -1080,7 +1080,12 @@ msgstr "Nothing is at this address."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Nothing matches “{query}”. Try a different search."
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Nothing runs"
+msgstr "Nothing runs"
+
 #: ../../apps/web/src/features/goals/horizons.ts
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Now"
 
@@ -1211,7 +1216,7 @@ msgid "Prove"
 msgstr "Prove"
 
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Proven"
 msgstr "Proven"
 
@@ -1315,6 +1320,10 @@ msgstr "Run “geonosis map save” in the repo of a product to show its map her
 msgid "Running"
 msgstr "Running"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Running, {since}"
+msgstr "Running, {since}"
+
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Runs"
 msgstr "Runs"
@@ -1358,6 +1367,14 @@ msgstr "Say no to this goal?"
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say why"
 msgstr "Say why"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes"
+msgstr "Say yes"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes to the new version?"
+msgstr "Say yes to the new version?"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
@@ -1475,6 +1492,14 @@ msgstr "Something went wrong."
 msgid "Sort by"
 msgstr "Sort by"
 
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Stage"
+msgstr "Stage"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Step {step} of {total}"
+msgstr "Step {step} of {total}"
+
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Step completed"
 msgstr "Step completed"
@@ -1588,6 +1613,10 @@ msgstr "This is the plan. No code is proven yet."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This question changed while this page was open."
+msgstr "This question changed while this page was open."
+
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Time"
@@ -1669,6 +1698,10 @@ msgstr "View settings"
 msgid "Views"
 msgstr "Views"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waiting, {since}"
+msgstr "Waiting, {since}"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Waits for"
@@ -1676,6 +1709,10 @@ msgstr "Waits for"
 #: ../../apps/web/src/features/issues/change/open-decision.tsx
 msgid "Waits for {asked}"
 msgstr "Waits for {asked}"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waits for an answer"
+msgstr "Waits for an answer"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
@@ -1728,6 +1765,10 @@ msgstr "Wrong check"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Yes"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "You wrote:"
+msgstr "You wrote:"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."

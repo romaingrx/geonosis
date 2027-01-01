@@ -1,3 +1,5 @@
+use std::slice;
+
 use api::{
     changes::ChangeDetails,
     decisions::{Decision, DecisionState, DecisionSubject, FailedChecks},
@@ -27,7 +29,7 @@ fn new(version: &Version, choice: &str) -> NewAnswer {
     NewAnswer {
         version: version.clone(),
         choice: Choice::parse(choice).unwrap(),
-        reason: reason("Good"),
+        reason: Some(reason("Good")),
     }
 }
 
@@ -107,7 +109,10 @@ async fn a_person_answers_on_the_page(pool: PgPool) {
     assert_eq!(answered.version, question.version);
     let state = serde_json::to_value(&answered.state).unwrap();
     assert_eq!(state["answer"]["option"], "yes");
-    assert_eq!(state["answer"]["reason"], "It is\nwhat I want");
+    assert_eq!(
+        state["answer"]["reason"],
+        json!({"kind": "shown", "text": "It is\nwhat I want"})
+    );
     assert_eq!(
         state["answer"]["by"],
         json!({"kind": "person", "login": "ada"})
@@ -148,6 +153,69 @@ async fn an_answer_that_does_not_fit_saves_nothing(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn only_a_yes_to_an_approval_needs_no_reason(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    let goal = open(&work).await.remove(0);
+    let without_reason = |question: &Decision, option: &str| json!({"version": question.version, "option": option, "reason": null});
+    let refused = (StatusCode::BAD_REQUEST, Some(ErrorCode::InvalidRequest));
+    let no = answer(&pool, goal.id, &without_reason(&goal, "no")).await;
+    assert_eq!(no, refused);
+    let left_out = json!({"version": goal.version, "option": "yes"});
+    assert_eq!(answer(&pool, goal.id, &left_out).await, refused);
+    assert_eq!(open(&work).await, slice::from_ref(&goal));
+
+    let yes = answer(&pool, goal.id, &without_reason(&goal, "yes")).await;
+    assert_eq!(yes, (StatusCode::NO_CONTENT, None));
+    let answered = questions(&work).await.remove(0);
+    let DecisionState::Answered { answer: said, .. } = answered.state else {
+        panic!("the question is still open")
+    };
+    assert_eq!((said.option.as_str(), said.reason), ("yes", None));
+
+    for _ in 0..3_u8 {
+        let lost = work.until_running(|job| *job == Job::Plan).await;
+        work.seen.remove(&lost);
+        work.step().await;
+    }
+    work.take().await.unwrap();
+    let question = open(&work).await.remove(0);
+    assert!(matches!(question.subject, DecisionSubject::Question { .. }));
+    for option in &question.options {
+        let other = answer(&pool, question.id, &without_reason(&question, option)).await;
+        assert_eq!(other, refused, "{option}");
+    }
+    assert_eq!(open(&work).await, [question]);
+}
+
+/// Every answer had a reason before migration 7.
+#[sqlx::test]
+async fn answers_from_before_stay_as_they_are(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_asked().await;
+    work.say_yes().await;
+    let before = questions(&work).await;
+    assert!(matches!(before[0].state, DecisionState::Answered { .. }));
+    sqlx::raw_sql(
+        "alter table decision
+            drop constraint only_an_answer_has_a_reason,
+            drop constraint an_answer_is_whole,
+            add constraint an_answer_is_whole check (
+                num_nonnulls(answer, reason, answered_by, answered_by_kind, answered_at) in (0, 5)
+            )",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    sqlx::raw_sql(include_str!("../../migrations/0007_yes_without_reason.sql"))
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(questions(&work).await, before);
+}
+
+#[sqlx::test]
 async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.run_until(|step| *step == Step::Advance(IssueState::Ship))
@@ -176,6 +244,26 @@ async fn a_yes_covers_only_the_commit_that_was_read(pool: PgPool) {
     assert_eq!(new.len(), 1);
     assert!(matches!(new[0].subject, DecisionSubject::Merge { .. }));
     assert_ne!(new[0].version, read.version);
+}
+
+#[sqlx::test]
+async fn a_yes_without_a_reason_is_in_the_history(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.run_until(|step| *step == Step::Advance(IssueState::Ship))
+        .await;
+    work.until_asked().await;
+    let merge = open(&work).await.remove(0);
+    let yes = json!({"version": merge.version, "option": "yes", "reason": null});
+    assert_eq!(
+        answer(&pool, merge.id, &yes).await,
+        (StatusCode::NO_CONTENT, None)
+    );
+    let history = format!("/api/issues/{}/history", work.issue);
+    let (_, page): (_, Value) = get(&pool, &history).await;
+    let change = &page["items"][0]["change"];
+    assert_eq!(change["kind"], "answered", "{page}");
+    assert_eq!(change["option"], "yes");
+    assert_eq!(change["reason"], Value::Null);
 }
 
 #[sqlx::test]
@@ -214,6 +302,7 @@ async fn what_is_said_about_a_failed_check_stays_hidden_while_the_issue_is_open(
         let page = page.to_string();
         assert!(!page.contains("SECRET"), "{page}");
         assert!(page.contains("the checks are wrong"), "{page}");
+        assert!(page.contains(r#""reason":{"kind":"hidden"}"#), "{page}");
     }
     let back = work
         .run_until(|step| matches!(step, Step::Back { .. }))

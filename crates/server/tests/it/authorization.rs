@@ -162,7 +162,7 @@ async fn a_write_to_something_hidden_says_that_it_does_not_exist(pool: PgPool) {
     let answer = NewAnswer {
         version: Version::new("old".to_owned()),
         choice: Choice::yes(),
-        reason: reason("Good"),
+        reason: Some(reason("Good")),
     };
     let decisions: Decisions = service(&pool, web);
     let decision = DecisionId::new(decision.as_u128());

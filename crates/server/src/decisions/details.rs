@@ -96,26 +96,29 @@ impl AskedRow {
         found: Option<FailedChecks>,
         code: Vec<PartDifference>,
     ) -> sqlx::Result<Decision> {
-        let shows_reason = self.subject.shows_reason(self.run, state);
+        let subject = self.subject(found, code)?;
+        let reason = self
+            .reason
+            .map(|reason| self.subject.shown(reason, self.run, state));
         Ok(Decision {
             id: DecisionId::from(self.id).uuid(),
-            subject: self.subject(found, code)?,
+            subject,
             product: product_wire::ProductName(ProductName::from(self.product).as_str().to_owned()),
             version: self.version,
             question: self.question,
             options: self.options.0.into_iter().map(|option| option.0).collect(),
-            state: match (self.answer, self.reason, self.answered_by, self.answered_at) {
-                (Some(option), Some(reason), Some(login), Some(at)) => DecisionState::Answered {
+            state: match (self.answer, self.answered_by, self.answered_at) {
+                (Some(option), Some(login), Some(at)) => DecisionState::Answered {
                     asked: Some(self.asked),
                     answer: Answer {
                         option: Choice::from(option).0,
-                        reason: shows_reason.then_some(reason),
+                        reason,
                         // Postgres lets nobody else answer for a person.
                         by: Answerer::Person { login },
                         at: Timestamp(at),
                     },
                 },
-                (None, None, None, None) => DecisionState::Open { asked: self.asked },
+                (None, None, None) => DecisionState::Open { asked: self.asked },
                 _ => return Err(sqlx::Error::Decode("an answer is not whole".into())),
             },
         })

@@ -3,7 +3,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    decisions::Topic,
+    decisions::{AnswerReason, Topic},
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
     times::Timestamp,
@@ -139,8 +139,8 @@ pub enum IssueChange {
         question: String,
         /// One of the options, or own words for the question of a run.
         option: String,
-        /// None while it could tell a builder about the hidden checks.
+        /// None when a person said yes and gave no reason.
         #[schema(required)]
-        reason: Option<String>,
+        reason: Option<AnswerReason>,
     },
 }

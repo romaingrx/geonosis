@@ -1,6 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import type { Decision, Run } from "@geonosis/logic/issues";
-import { useState } from "react";
+import { HeadingSection } from "@geonosis/ui/components/heading";
+import { type ReactNode, useState } from "react";
 import { AnswerForm } from "./answer-form";
 import { AskedRun } from "./asked-run";
 import { CodeLinks } from "./code-links";
@@ -8,12 +9,15 @@ import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
 import { UnsentDraft } from "./unsent-draft";
 import { useDrafts } from "./use-drafts";
+import { useReplaced } from "./use-replaced";
 
 interface OpenDecisionsProps {
 	client: Client;
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
+	/** What a yes to the change of the map allows. */
+	mapChange: ReactNode;
 }
 
 export function OpenDecisions({
@@ -21,8 +25,10 @@ export function OpenDecisions({
 	issue,
 	decisions,
 	runs,
+	mapChange,
 }: OpenDecisionsProps) {
-	const { drafts, write } = useDrafts();
+	const { drafts, keep, drop } = useDrafts();
+	const isReplacement = useReplaced(decisions);
 	/** Undefined until the person chooses, null when they folded all. */
 	const [chosen, setChosen] = useState<string | null>();
 	const open = decisions.flatMap((decision) =>
@@ -64,13 +70,20 @@ export function OpenDecisions({
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
 								<CodeLinks subject={decision.subject} />
 							</div>
+							{decision.subject.kind === "map_change" ? (
+								<div className="px-3 pt-1 pb-3 sm:pl-7.5">
+									<HeadingSection>{mapChange}</HeadingSection>
+								</div>
+							) : null}
 							<AskedRun decision={decision} runs={runs} />
 							<AnswerForm
 								client={client}
 								issue={issue}
 								decision={decision}
 								draft={draftOf(decision.id)}
-								onDraft={(reason) => write(decision, reason)}
+								isReplacement={isReplacement(decision)}
+								onKeep={(reason) => keep(decision, reason)}
+								onDrop={() => drop(decision)}
 							/>
 						</OpenDecision>
 					))}

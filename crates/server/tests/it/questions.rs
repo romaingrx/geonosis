@@ -157,7 +157,7 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
         question: OPERATORS.to_owned(),
         summary: Some("Done".to_owned()),
         answer: Choice::parse("Both").unwrap(),
-        reason: "Good".to_owned(),
+        reason: Some("Good".to_owned()),
     };
     assert_eq!(earlier(&pool, next).await.unwrap(), [told]);
     let build = work.until_running(is_build).await;

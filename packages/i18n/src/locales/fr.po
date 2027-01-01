@@ -15,8 +15,8 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
-msgstr "« {question} » a reçu une réponse ou a changé pendant que vous écriviez. Cette page montre ce qui est enregistré maintenant. Vous avez écrit :"
+msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
+msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Cette page montre ce qui est enregistré maintenant."
 
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "(opens a new tab)"
@@ -195,7 +195,7 @@ msgstr "{minimum, plural, one {Saisissez au moins # caractère.} other {Saisisse
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} pour <0>{0}</0>"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
 msgstr "{proven} sur {total}"
 
@@ -245,6 +245,10 @@ msgstr "Ajouter une colonne à droite"
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Add a criterion"
 msgstr "Ajouter un critère"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Ajouter une raison"
 
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
@@ -590,10 +594,6 @@ msgstr "Saisissez une valeur valide."
 msgid "Enter a whole number."
 msgstr "Saisissez un nombre entier."
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Evidence"
-msgstr "Preuves"
-
 #: ../ui/src/data-table/filters/kinds/number.tsx
 msgid "exact value"
 msgstr "valeur exacte"
@@ -799,7 +799,7 @@ msgstr "Continuer la saisie"
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Known cost"
 msgstr "Coût connu"
 
@@ -1080,7 +1080,12 @@ msgstr "Il n’y a rien à cette adresse."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Nothing runs"
+msgstr "Rien ne tourne"
+
 #: ../../apps/web/src/features/goals/horizons.ts
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Maintenant"
 
@@ -1211,7 +1216,7 @@ msgid "Prove"
 msgstr "Prouver"
 
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Proven"
 msgstr "Prouvé"
 
@@ -1315,6 +1320,10 @@ msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour voir 
 msgid "Running"
 msgstr "En cours"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Running, {since}"
+msgstr "En cours, {since}"
+
 #: ../../apps/web/src/features/issues/change/run-list.tsx
 msgid "Runs"
 msgstr "Exécutions"
@@ -1358,6 +1367,14 @@ msgstr "Dire non à cet objectif ?"
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say why"
 msgstr "Dites pourquoi"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes"
+msgstr "Dire oui"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes to the new version?"
+msgstr "Dire oui à la nouvelle version ?"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
@@ -1475,6 +1492,14 @@ msgstr "Une erreur est survenue."
 msgid "Sort by"
 msgstr "Trier par"
 
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Stage"
+msgstr "Étape"
+
+#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+msgid "Step {step} of {total}"
+msgstr "Étape {step} sur {total}"
+
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Step completed"
 msgstr "Étape terminée"
@@ -1588,6 +1613,10 @@ msgstr "C’est le plan. Aucun code n’est encore prouvé."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This question changed while this page was open."
+msgstr "Cette question a changé pendant que cette page était ouverte."
+
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
 msgstr "Heure"
@@ -1669,6 +1698,10 @@ msgstr "Paramètres d’affichage"
 msgid "Views"
 msgstr "Vues"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waiting, {since}"
+msgstr "En attente, {since}"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
@@ -1676,6 +1709,10 @@ msgstr "Attend"
 #: ../../apps/web/src/features/issues/change/open-decision.tsx
 msgid "Waits for {asked}"
 msgstr "Attend {asked}"
+
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "Waits for an answer"
+msgstr "Attend une réponse"
 
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
@@ -1728,6 +1765,10 @@ msgstr "Vérification erronée"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Oui"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "You wrote:"
+msgstr "Vous avez écrit :"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."

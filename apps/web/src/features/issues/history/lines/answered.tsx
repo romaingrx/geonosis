@@ -39,7 +39,9 @@ export function AnsweredLine({
 				)
 			}
 		>
-			<MarkdownView source={reasonText(change.reason)} />
+			{change.reason === null ? null : (
+				<MarkdownView source={reasonText(change.reason)} />
+			)}
 		</ActivityNote>
 	);
 }
