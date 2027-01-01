@@ -7,7 +7,7 @@ use std::{
     io::{self, Write as _},
     os::unix::fs::PermissionsExt as _,
     path::PathBuf,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use api::runs::{
@@ -187,7 +187,7 @@ async fn a_token_never_reaches_core() {
                 MAIN,
                 "token, fine\"}\n{\"result\":\"eyJ.eyJ.gateway_token\\n\"}\n",
             ),
-            write(LARGE, "GEONOSIS=eyJ.eyJ.first-token\n\0\n"),
+            write(LARGE, "GEONOSIS=a.b-eyJ.eyJ.first-token\neyJ.eyJ\n\0\n"),
         ],
     };
     agent.run().await.unwrap();
@@ -195,7 +195,21 @@ async fn a_token_never_reaches_core() {
     let main =
         "publicKeyJwk.kty.eyJ\n{\"text\":\"It is [token], fine\"}\n{\"result\":\"[token]\\n\"}\n";
     assert_eq!(files[MAIN], main);
-    assert_eq!(files[LARGE], "GEONOSIS=[token]\n\u{FFFD}\n");
+    assert_eq!(files[LARGE], "GEONOSIS=a.b-[token]\neyJ.eyJ\n\u{FFFD}\n");
+}
+
+#[tokio::test]
+async fn one_long_word_does_not_hold_up_the_work() {
+    let world = World::new("long_word_said").await;
+    let letters = "eyJ".repeat(1_000_000);
+    let agent = Agent {
+        world: &world,
+        acts: vec![write(LARGE, &letters)],
+    };
+    let start = Instant::now();
+    agent.run().await.unwrap();
+    assert!(start.elapsed() < Duration::from_secs(20));
+    assert_eq!(files(&world)[LARGE], letters);
 }
 
 #[tokio::test]

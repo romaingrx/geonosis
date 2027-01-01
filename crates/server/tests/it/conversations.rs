@@ -184,6 +184,12 @@ async fn a_person_reads_a_build_while_it_works_and_after_it(pool: PgPool) {
     let bytes = work.say(run, next, &rest).await;
     let [large, end] = rest;
     assert_eq!(work.heard(run).await, [first, large, end]);
+    let more = ConversationPart {
+        position: bytes,
+        pieces: vec![ConversationPiece::End],
+    };
+    let (status, _) = work.say_in_vain(run, conversations(), &more).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
     let details = work.details(run).await;
     let whole = RunConversation::Complete { bytes };
     assert_eq!(details.conversation, Some(whole));

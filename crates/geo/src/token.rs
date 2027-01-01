@@ -44,26 +44,34 @@ impl TokenFile {
 /// The files hold only the newest ones.
 const START: &str = "eyJ";
 
-/// Code such as `publicKeyJwk` stays as it is.
+/// Code such as `publicKeyJwk` stays as it is. Looks at each word once, because a large result
+/// can be one word.
 pub(crate) fn without_tokens(text: &str) -> String {
     let is_other = |letter: char| !(letter.is_ascii_alphanumeric() || "-_.".contains(letter));
     let mut clean = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once(START) {
-        clean.push_str(before);
-        let (word, later) = after.split_at(after.find(is_other).unwrap_or(after.len()));
-        let mut parts = word.split('.').skip(1);
-        let has_claims = parts.next().is_some_and(|part| part.starts_with(START));
-        if has_claims && parts.next().is_some() {
-            clean.push_str("[token]");
-            rest = later;
-        } else {
-            clean.push_str(START);
-            rest = after;
+    for piece in text.split_inclusive(is_other) {
+        let (word, after) = piece.split_at(piece.find(is_other).unwrap_or(piece.len()));
+        match before_token(word) {
+            Some(before) => clean.extend([before, "[token]"]),
+            None => clean.push_str(word),
         }
+        clean.push_str(after);
     }
-    clean.push_str(rest);
     clean
+}
+
+fn before_token(word: &str) -> Option<&str> {
+    let mut start = 0_usize;
+    let mut parts = word.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let header = part.find(START);
+        let claims = parts.next_if(|next| header.is_some() && next.starts_with(START));
+        if let (Some(header), Some(_), Some(_)) = (header, claims, parts.peek()) {
+            return word.get(..start.saturating_add(header));
+        }
+        start = start.saturating_add(part.len()).saturating_add(1);
+    }
+    None
 }
 
 impl Token {

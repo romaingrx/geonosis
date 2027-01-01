@@ -47,6 +47,8 @@ pub(crate) enum AppendError {
     Gap { position: u64, size: u64 },
     #[error("this part does not continue what core has at {0}")]
     Other(u64),
+    #[error("this conversation has ended")]
+    Ended,
     #[error("a text has at most {} bytes", ConversationPiece::MAX_TEXT_BYTES)]
     LongText,
     #[error("core keeps at most {0} bytes of the conversation of a run")]
@@ -164,6 +166,9 @@ fn append(
     let Some(missing @ [_, ..]) = lines.get(has.len()..) else {
         return Ok(end);
     };
+    if ends(&mut file, size)? {
+        return Err(AppendError::Ended);
+    }
     if end > limits.of_run {
         return Err(AppendError::LongRun(limits.of_run));
     }
@@ -234,12 +239,14 @@ fn extent(path: &Path) -> io::Result<Option<Extent>> {
         return Ok(None);
     };
     let bytes = file.metadata()?.len();
+    let is_complete = ends(&mut file, bytes)?;
+    Ok(Some(Extent { bytes, is_complete }))
+}
+
+fn ends(file: &mut File, size: u64) -> io::Result<bool> {
     let end = u64::try_from(END.len()).map_err(io::Error::other)?;
     let mut last = Vec::new();
-    file.seek(SeekFrom::Start(bytes.saturating_sub(end)))?;
+    file.seek(SeekFrom::Start(size.saturating_sub(end)))?;
     file.take(end).read_to_end(&mut last)?;
-    Ok(Some(Extent {
-        bytes,
-        is_complete: last == END,
-    }))
+    Ok(last == END)
 }

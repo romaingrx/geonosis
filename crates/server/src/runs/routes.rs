@@ -155,9 +155,10 @@ async fn add_to_conversation(
 #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
 fn refusal(run: RunId, error: &AppendError) -> Failure {
     let code = match error {
-        AppendError::Gap { .. } | AppendError::Other(_) | AppendError::LongText => {
-            ErrorCode::InvalidRequest
-        }
+        AppendError::Gap { .. }
+        | AppendError::Other(_)
+        | AppendError::Ended
+        | AppendError::LongText => ErrorCode::InvalidRequest,
         AppendError::LongRun(_) | AppendError::FullDisk { .. } => {
             eprintln!("run {}: {error}", run.uuid());
             ErrorCode::ConversationFull
