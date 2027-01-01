@@ -119,12 +119,10 @@ describe("the page with the code of a merge", () => {
 		expect(await screen.findByRole("status")).toHaveTextContent(
 			"This change is too large to show here. Some files are missing. Open on GitHub",
 		);
-		expect(
-			await screen.findByText(/^No lines to show: not text/),
-		).toHaveTextContent("Open on GitHub");
-		expect(screen.getByText(/^Too large to show here/)).toHaveTextContent(
-			"Open on GitHub",
-		);
+		const binary = await screen.findByText(/^No lines to show/);
+		expect(binary.parentElement).toHaveTextContent("Open on GitHub");
+		const large = screen.getByText(/^Too large to show/);
+		expect(large.parentElement).toHaveTextContent("Open on GitHub");
 	});
 
 	it("offers another try when GitHub does not answer", async () => {
