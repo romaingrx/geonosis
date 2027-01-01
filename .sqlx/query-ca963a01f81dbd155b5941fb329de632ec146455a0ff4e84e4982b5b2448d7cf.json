@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select goal.id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            login as \"login: LoginColumn\", edit as \"edit: EditNumber\"\n        from goal join person on person.id = owner_id\n        where product = $1 and number = $2 for share of goal",
+  "query": "select goal.id as \"id: KeyColumn\", number as \"number: GoalNumber\",\n            product as \"product: ProductColumn\", owner_id as \"owner_id: KeyColumn\",\n            login as \"login: LoginColumn\"\n        from goal join person on person.id = owner_id\n        where product = $1 and number = $2 for share of goal",
   "describe": {
     "columns": [
       {
@@ -57,17 +57,6 @@
             "name": "login"
           }
         }
-      },
-      {
-        "ordinal": 5,
-        "name": "edit: EditNumber",
-        "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "goal",
-            "name": "edit"
-          }
-        }
       }
     ],
     "parameters": {
@@ -81,9 +70,8 @@
       false,
       false,
       false,
-      false,
       false
     ]
   },
-  "hash": "2c1f09c08d59eccf598677bc1255c299c703a91daeb42e0e45d9e7db4bd9cb2a"
+  "hash": "ca963a01f81dbd155b5941fb329de632ec146455a0ff4e84e4982b5b2448d7cf"
 }

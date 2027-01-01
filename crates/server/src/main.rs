@@ -13,6 +13,7 @@ use std::{
 };
 
 use api::maps::UNTRUE_MAP;
+use auth::{ClientSecret, github::GitHubSettingsError};
 use clap::{Args, Parser, Subcommand};
 use kernel::products::ProductName;
 use kube::{
@@ -26,7 +27,7 @@ use server::{
     database::{self, OpenError},
     github::{
         APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubApp, GitHubError, RegisterError,
-        Registration, SignInSettingsError, register,
+        Registration, register,
     },
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
@@ -175,7 +176,7 @@ enum CommandError {
     #[error("the file of {GITHUB_SECRET_FILE} is empty")]
     NoGitHubSecret,
     #[error("nobody can sign in with {GITHUB_WEB}: {0}")]
-    SignIn(#[from] SignInSettingsError),
+    SignIn(#[from] GitHubSettingsError),
     #[error(
         "without {APP_ID} nobody has to sign in, so {PEOPLE_LISTEN} cannot be {0}, which other machines can reach"
     )]
@@ -346,7 +347,7 @@ struct CoreSettings {
     github_app: u64,
     github_key: String,
     github_web: String,
-    github_secret: String,
+    github_secret: ClientSecret,
 }
 
 impl CoreSettings {
@@ -530,13 +531,13 @@ fn print(text: &str) -> Result<(), CommandError> {
 }
 
 /// Without the line break at its end.
-fn read_secret(path: &str) -> Result<String, CommandError> {
+fn read_secret(path: &str) -> Result<ClientSecret, CommandError> {
     let text = fs::read_to_string(path).map_err(CommandError::GitHubSecret)?;
     let secret = text.trim_end();
     if secret.is_empty() {
         return Err(CommandError::NoGitHubSecret);
     }
-    Ok(secret.to_owned())
+    Ok(ClientSecret::new(secret.to_owned()))
 }
 
 fn address_of_github(name: &'static str, public: &str) -> Result<String, CommandError> {

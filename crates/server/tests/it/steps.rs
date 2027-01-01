@@ -11,12 +11,7 @@ use kernel::{
     steps::{Seen, Step},
 };
 use serde_json::json;
-use server::{
-    decisions::Decisions,
-    goals::{EditNumber, Goals, Words},
-    issues::Issues,
-    steps::take,
-};
+use server::{decisions::Decisions, documents::VersionNumber, issues::Issues, steps::take};
 use sqlx::{PgPool, types::Uuid};
 use tokio::task::JoinSet;
 
@@ -323,15 +318,11 @@ async fn the_history_names_both_states_and_none_of_the_words(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
         .await;
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    let new = Words::parse(GoalText {
+    let new = GoalText {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
-    });
-    goals
-        .edit(work.goal, EditNumber::FIRST, new.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, new).await;
     work.step().await;
     let issues: Issues = service(&pool, Caller::Web(work.ada));
     issues
