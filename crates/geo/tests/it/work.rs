@@ -105,7 +105,7 @@ impl Harness for BreaksOff {
     }
 }
 
-async fn do_run(world: &World, agent: &dyn Harness) -> Result<(), WorkError> {
+pub(crate) async fn do_run(world: &World, agent: &dyn Harness) -> Result<(), WorkError> {
     work(&world.settings, &[agent], &mut |_| {}).await
 }
 
@@ -238,9 +238,13 @@ async fn a_build_that_core_refuses_fails_with_the_reason() {
 }
 
 #[tokio::test]
-async fn a_build_without_a_commit_fails() {
+async fn core_judges_a_build_without_a_commit() {
     let world = World::new("no_commit").await;
-    assert_failed(&world, "true", "made no commit").await;
+    let handed_in = run(&world, "true").await;
+    let RunResult::Built { code } = handed_in.result else {
+        panic!("{:?}", handed_in.result);
+    };
+    assert_eq!(code[0].commit.0, world.base);
 }
 
 #[tokio::test]

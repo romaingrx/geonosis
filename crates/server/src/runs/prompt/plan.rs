@@ -1,7 +1,10 @@
 use kernel::{issues::Title, repos::Repo};
 
-use super::{Quoted, goal_sections, join, named};
-use crate::{decisions::MapRefusal, goals::Goal};
+use super::{ASKING, Quoted, earlier_section, goal_sections, join, named};
+use crate::{
+    decisions::{Earlier, MapRefusal},
+    goals::Goal,
+};
 
 pub(in crate::runs) struct PlanBrief<'a> {
     pub(in crate::runs) title: Title,
@@ -10,13 +13,14 @@ pub(in crate::runs) struct PlanBrief<'a> {
     /// The version of the map change in the last plan.
     pub(in crate::runs) planned: Option<String>,
     pub(in crate::runs) refusals: Vec<MapRefusal>,
+    /// From old to new.
+    pub(in crate::runs) earlier: Vec<Earlier>,
 }
 
 const RULES: &str = "\
 Plan the change below for the repo in this folder. Read its code and the map of the product first.
 
 - Change nothing. Somebody else builds it, and gets the goal, your criteria and your change of the map.
-- Nobody can answer a question. Decide yourself, and say what you decided.
 ";
 
 impl PlanBrief<'_> {
@@ -27,8 +31,9 @@ impl PlanBrief<'_> {
             ("The criteria of the goal", self.criteria()),
             ("The repos of the product", self.repos()),
             ("Changes of the map that a person refused", self.refusals()),
+            earlier_section(&self.earlier),
         ]);
-        join(RULES, sections)
+        join(&format!("{RULES}{ASKING}"), sections)
     }
 
     fn criteria(&self) -> String {

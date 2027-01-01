@@ -1,4 +1,5 @@
 use api::{
+    decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
     runs::{Assignment, HandIn},
 };
@@ -21,6 +22,7 @@ use super::{
     HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
 };
 use crate::{
+    decisions::{InvalidQuestion, RunQuestion, RunQuestionError},
     http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
     moments,
@@ -29,12 +31,13 @@ use crate::{
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(get_assignment, hand_in))]
+#[openapi(paths(get_assignment, ask, hand_in))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<Pods> {
     Router::new()
         .route("/run", get(get_assignment))
+        .route("/run/question", post(ask))
         .route("/run/result", post(hand_in))
         .layer(middleware::from_fn(http::finish))
 }
@@ -119,6 +122,31 @@ async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assig
     Ok(Json(assignment))
 }
 
+/// Ask the owner of the issue something. The run goes on, and the next run of the same job gets
+/// the answer. The same question can come twice.
+#[utoipa::path(
+    post,
+    path = "/run/question",
+    tag = "runs",
+    request_body = NewQuestion,
+    responses(
+        (status = NO_CONTENT, description = "It is saved"),
+        (status = UNAUTHORIZED, body = ErrorBody),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn ask(own: Own, Json(question): Json<NewQuestion>) -> Result<StatusCode, Failure> {
+    let question = RunQuestion::try_from(question)?;
+    let _permit = own.open_requests.admit(own.run)?;
+    let now = moments::now()?;
+    let product = &own.product.name;
+    own.runs.ask(product, own.run, &question, now).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Hand in the result of the run that asks, which ends it. The same result can come twice.
 #[utoipa::path(
     post,
@@ -164,6 +192,12 @@ impl From<InvalidHandIn> for Failure {
     }
 }
 
+impl From<InvalidQuestion> for Failure {
+    fn from(error: InvalidQuestion) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
+    }
+}
+
 impl HandInError {
     const fn code(&self) -> ErrorCode {
         match self {
@@ -178,6 +212,7 @@ impl HandInError {
             | Self::NotPushed(_)
             | Self::OtherHistory(_)
             | Self::OtherParts
+            | Self::Question(RunQuestionError::TooMany)
             | Self::InvalidPlan(
                 InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)
@@ -193,6 +228,7 @@ impl HandInError {
             | Self::NoAuthor
             | Self::NotSquashed
             | Self::InvalidPlan(InvalidPlan::Database(_))
+            | Self::Question(RunQuestionError::Database(_))
             | Self::Database(_)
             | Self::GitHub(_)
             | Self::Silent(_) => ErrorCode::Internal,

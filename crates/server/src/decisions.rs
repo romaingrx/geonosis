@@ -28,8 +28,8 @@ pub(crate) use self::{
     store::{MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, of_issue},
 };
 pub use self::{
-    questions::{EmptyQuestion, RunQuestion},
-    service::{DecisionError, Decisions},
+    questions::{InvalidQuestion, RunQuestion},
+    service::{DecisionError, Decisions, RunQuestionError},
     store::{Earlier, earlier},
 };
 use crate::{
@@ -37,7 +37,10 @@ use crate::{
     keys::Key as _,
 };
 
-/// One of the options of a question, or own words for the question of a run.
+const YES: &str = "yes";
+const NO: &str = "no";
+
+/// One of the options of a question, or own words.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(try_from = "String")]
 pub struct Choice(String);
@@ -64,12 +67,12 @@ impl Choice {
 
     #[must_use]
     pub fn yes() -> Self {
-        Self("yes".to_owned())
+        Self(YES.to_owned())
     }
 
     #[must_use]
     pub fn no() -> Self {
-        Self("no".to_owned())
+        Self(NO.to_owned())
     }
 
     #[must_use]

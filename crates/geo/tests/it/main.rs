@@ -7,5 +7,6 @@ mod check;
 mod claude_code;
 mod issues;
 mod product;
+mod tools;
 mod work;
 mod world;

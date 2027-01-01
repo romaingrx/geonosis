@@ -6,7 +6,7 @@ use api::{
 use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
-    runs::{Job, Moment, Start},
+    runs::{Job, Moment, Run, Start},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -90,7 +90,7 @@ impl Runs {
                     model: agent.model,
                     effort: agent.effort,
                 },
-                prompt: prompt(change.connection(), product, issue, &locked.run.job).await?,
+                prompt: prompt(change.connection(), product, issue, &locked.run).await?,
             }
         };
         Ok(Assignment {
@@ -109,7 +109,7 @@ async fn prompt(
     db: &mut PgConnection,
     product: &Product,
     issue: IssueId,
-    job: &Job,
+    run: &Run,
 ) -> Result<String, AssignmentError> {
     let planned = issues::planned(&mut *db, issue).await?;
     let saved = issues::lock(&mut *db, product, planned.number)
@@ -118,24 +118,27 @@ async fn prompt(
     if !saved.issue.has_approved_goal() {
         return Err(AssignmentError::Unapproved);
     }
-    match job {
+    match &run.job {
         Job::Plan => {
             let brief = PlanBrief {
                 title: planned.title,
                 goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
                 repos: &product.repos,
                 planned: version(&planned.map_change.map_or_default(|map| map.0))?,
-                refusals: decisions::map_refusals(db, issue).await?,
+                refusals: decisions::map_refusals(&mut *db, issue).await?,
+                earlier: decisions::earlier(db, run.id).await?,
             };
             Ok(brief.prompt())
         }
-        Job::Build { .. } => {
-            let messages = messages(db, &saved).await?;
+        Job::Build { base, start } => {
+            let messages = messages(&mut *db, &saved).await?;
             let brief = BuildBrief {
                 wanted: Wanted {
                     planned,
                     goal: saved.goal,
                 },
+                goes_on_from: (start != base).then(|| base.clone()),
+                earlier: decisions::earlier(db, run.id).await?,
                 messages,
             };
             Ok(brief.prompt()?)

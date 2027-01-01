@@ -20,7 +20,7 @@ export type Answer = {
     at: Timestamp;
     by: Answerer;
     /**
-     * One of the options, or own words for the question of a run.
+     * One of the options, or own words where the question takes them.
      */
     option: string;
     /**
@@ -41,6 +41,10 @@ export type Answerer = {
 } | {
     kind: 'core';
 };
+
+export const Asker = { RUN: 'run', CORE: 'core' } as const;
+
+export type Asker = typeof Asker[keyof typeof Asker];
 
 /**
  * What `geo` gets when it asks for the work of its run.
@@ -208,10 +212,7 @@ export type Criterion = {
  */
 export type Decision = {
     id: string;
-    /**
-     * `yes` and `no` for each approval. The question of a run can have none.
-     */
-    options: Array<string>;
+    input: Input;
     product: ProductName;
     question: string;
     state: DecisionState;
@@ -254,6 +255,7 @@ export type DecisionSubject = {
     kind: 'access';
     run: string;
 } | {
+    asker: Asker;
     issue: number | null;
     kind: 'question';
     /**
@@ -389,6 +391,18 @@ export const Horizon = {
  * The place on the roadmap.
  */
 export type Horizon = typeof Horizon[keyof typeof Horizon];
+
+/**
+ * How a person can answer. The server saves it and the page draws it, so another way to answer
+ * is one more kind.
+ */
+export type Input = {
+    kind: 'pick';
+    options: Array<string>;
+} | {
+    kind: 'write';
+    suggestions: Array<string>;
+};
 
 export type Issue = {
     /**
@@ -647,6 +661,21 @@ export type NewIssue = {
      * One line of text. Spaces around it are dropped.
      */
     title: string;
+};
+
+/**
+ * What a run asks the owner of its issue, and what an agent writes to ask it.
+ */
+export type NewQuestion = {
+    /**
+     * What you have to know, in words that are clear without the code. At most 2000 characters.
+     */
+    question: string;
+    /**
+     * Answers to pick from, if there are any, each with at most 200 characters. The person can
+     * also answer in own words.
+     */
+    suggestions?: Array<string>;
 };
 
 /**
@@ -1324,6 +1353,39 @@ export type GetAssignmentResponses = {
 };
 
 export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
+
+export type AskData = {
+    body: NewQuestion;
+    path?: never;
+    query?: never;
+    url: '/api/run/question';
+};
+
+export type AskErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AskError = AskErrors[keyof AskErrors];
+
+export type AskResponses = {
+    /**
+     * It is saved
+     */
+    204: void;
+};
+
+export type AskResponse = AskResponses[keyof AskResponses];
 
 export type HandInData = {
     body: HandIn;

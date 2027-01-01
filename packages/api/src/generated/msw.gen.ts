@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
+import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskData, AskErrors, AskResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -357,6 +357,33 @@ export function handleGetAssignment(response?: HandleGetAssignmentResponse | Htt
     }, options);
 }
 
+export type HandleAskResponse = {
+    body: AskResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/run/question` operation.
+ */
+export function handleAsk(response?: HandleAskResponse | HttpResponseResolver<never, AskData['body'], null | AskErrors[400] | AskErrors[401] | AskErrors[403] | AskErrors[404] | AskErrors[409] | AskErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, AskData['body']>(`${options?.baseUrl ?? '*'}/api/run/question`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleHandInResponse = {
     body: HandInResponses[202];
     status?: 202;
@@ -441,6 +468,10 @@ export type MswHandlerFactories = {
      */
     getAssignment: typeof handleGetAssignment;
     /**
+     * Handler for the `POST /api/run/question` operation.
+     */
+    ask: typeof handleAsk;
+    /**
      * Handler for the `POST /api/run/result` operation.
      */
     handIn: typeof handleHandIn;
@@ -473,6 +504,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listMaps: wrap(handleListMaps),
         getMap: wrap(handleGetMap),
         getAssignment: wrap(handleGetAssignment),
+        ask: wrap(handleAsk),
         handIn: wrap(handleHandIn)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
@@ -489,6 +521,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.allowModelCall, overrides.allowModelCall),
+            invoke(pick.ask, overrides.ask),
             invoke(pick.handIn, overrides.handIn),
             invoke(pick.getGoal, overrides.getGoal),
             invoke(pick.getIssue, overrides.getIssue),

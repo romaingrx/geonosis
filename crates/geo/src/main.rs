@@ -13,6 +13,7 @@ use geo::{
     issues,
     product::{self, BUILD_LIMIT, QUESTION_LIMIT, StandIn},
     reason::reason,
+    tools,
     work::{self, Settings},
 };
 use tokio::net::TcpListener;
@@ -30,6 +31,8 @@ enum Command {
     Show,
     /// Do the run of this pod, in the current folder
     Work,
+    /// Offer the tools for an agent over standard input and output
+    ServeTools,
     /// Build the code that the pod with the checks sends, and run it when asked
     ServeProduct {
         /// What builds the product, for `sh`
@@ -72,6 +75,7 @@ async fn run(command: Command) -> Result<ExitCode, Box<dyn Error>> {
             })
             .await?;
         }
+        Command::ServeTools => tools::serve().await?,
         Command::ServeProduct {
             build,
             program,

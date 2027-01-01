@@ -1,6 +1,6 @@
 //! A run asks a person something, and the answer starts its job again once the run is over.
 
-use api::runs::RunResult;
+use api::{decisions::NewQuestion, runs::RunResult};
 use kernel::{
     actors::Caller,
     gates::Gap,
@@ -10,12 +10,12 @@ use kernel::{
     runs::{Intent, Job, Moment, NotAccepted},
     steps::{Launch, Question, Step},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use server::{
     claims::Claims,
     decisions::{
-        Choice, DecisionError, Decisions, Earlier, EmptyChoice, EmptyQuestion, NewAnswer,
-        RunQuestion, earlier,
+        Choice, DecisionError, Decisions, Earlier, EmptyChoice, InvalidQuestion, NewAnswer,
+        RunQuestion, RunQuestionError, earlier,
     },
     issues::Issues,
     runs::HandInError,
@@ -130,10 +130,45 @@ fn nobody_can_ask_or_answer_nothing() {
     for blank in ["", " \n"] {
         assert_eq!(Choice::parse(blank), Err(EmptyChoice));
         serde_json::from_value::<Choice>(json!(blank)).unwrap_err();
-        assert_eq!(RunQuestion::parse(blank, &[]), Err(EmptyQuestion));
-        let option = RunQuestion::parse(OPERATORS, &[blank.to_owned()]);
-        assert_eq!(option, Err(EmptyQuestion));
+        assert_eq!(parsed(blank, &[]), Err(InvalidQuestion::Empty));
+        assert_eq!(parsed(OPERATORS, &[blank]), Err(InvalidQuestion::Empty));
     }
+}
+
+fn parsed(question: &str, suggestions: &[&str]) -> Result<RunQuestion, InvalidQuestion> {
+    NewQuestion {
+        question: question.to_owned(),
+        suggestions: suggestions.iter().map(|&one| one.to_owned()).collect(),
+    }
+    .try_into()
+}
+
+#[test]
+fn a_question_is_short_enough_to_read() {
+    // In characters, not in bytes.
+    let (longest, longest_suggestion) = ("é".repeat(2_000), "é".repeat(200));
+    parsed(&longest, &[&longest_suggestion]).unwrap();
+    let long = parsed(&format!("{longest}?"), &[]);
+    assert_eq!(long, Err(InvalidQuestion::Long));
+    let long_suggestion = parsed(OPERATORS, &[&format!("{longest_suggestion}!")]);
+    assert_eq!(long_suggestion, Err(InvalidQuestion::LongSuggestion));
+    let twice = parsed(OPERATORS, &["Both", "Both"]);
+    assert_eq!(twice, Err(InvalidQuestion::Repeated));
+}
+
+#[sqlx::test]
+async fn a_run_asks_five_questions_at_most(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    for question in ["1?", "2?", "3?", "4?", "5?", "5?"] {
+        work.ask(Caller::Run(run), run, question).await.unwrap();
+    }
+    let sixth = work.ask(Caller::Run(run), run, "6?").await;
+    assert!(
+        matches!(sixth, Err(HandInError::Question(RunQuestionError::TooMany))),
+        "{sixth:?}"
+    );
+    assert_eq!(work.number(QUESTIONS).await, 5);
 }
 
 #[sqlx::test]
@@ -166,6 +201,37 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
         [],
         "another job asked it"
     );
+}
+
+/// What the version before the migration wrote.
+const OLD_OPTIONS: &str = "
+    alter table decision drop constraint an_input_has_a_kind;
+    alter table decision alter column input type jsonb
+        using coalesce(input -> 'options', input -> 'suggestions');
+    alter table decision rename column input to options;
+    alter table decision add constraint decision_options_check check (jsonb_typeof(options) = 'array')";
+
+#[sqlx::test]
+async fn the_options_of_an_older_question_stay(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    planned_and_asked(&mut work, OPERATORS).await;
+    let inputs = async || -> Vec<Value> {
+        let inputs = sqlx::query_scalar("select input from decision order by id");
+        inputs.fetch_all(&pool).await.unwrap()
+    };
+    let before = inputs().await;
+    assert_eq!(
+        before,
+        [
+            json!({"kind": "pick", "options": ["yes", "no"]}),
+            json!({"kind": "write", "suggestions": ["Both", "Only sums"]}),
+        ]
+    );
+    sqlx::raw_sql(OLD_OPTIONS).execute(&pool).await.unwrap();
+    let migration = include_str!("../../migrations/0008_say_how_to_answer.sql");
+    sqlx::raw_sql(migration).execute(&pool).await.unwrap();
+    assert_eq!(inputs().await, before);
+    say(&work, "Neither").await.unwrap();
 }
 
 #[sqlx::test]

@@ -24,6 +24,7 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
+export { choicesOf } from "./input";
 export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,

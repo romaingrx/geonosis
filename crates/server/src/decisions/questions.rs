@@ -1,5 +1,8 @@
 //! What core asks, in words for a person.
 
+use std::collections::BTreeSet;
+
+use api::decisions::{Input, NewQuestion as Wire};
 use kernel::{
     approvals::Version,
     gates::{Approval, Gap, Unapproved},
@@ -10,7 +13,7 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{Choice, EmptyChoice, store::SubjectColumn};
+use super::{Choice, NO, YES, store::SubjectColumn};
 use crate::{issues::Saved, keys::Key as _};
 
 pub(super) struct NewQuestion<'a> {
@@ -18,7 +21,7 @@ pub(super) struct NewQuestion<'a> {
     pub(super) about: About,
     pub(super) version: Version,
     pub(super) text: &'a str,
-    pub(super) choices: Vec<Choice>,
+    pub(super) input: Input,
 }
 
 #[derive(Clone, Copy)]
@@ -48,26 +51,65 @@ pub(super) enum Asker {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunQuestion {
     text: String,
-    options: Vec<Choice>,
+    suggestions: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
-#[error("a question and its options cannot be empty")]
-pub struct EmptyQuestion;
+/// In characters.
+const QUESTION_LIMIT: usize = 2_000;
+const SUGGESTION_LIMIT: usize = 200;
 
-impl RunQuestion {
-    /// # Errors
-    ///
-    /// Returns an error when the text or an option is blank.
-    pub fn parse(text: &str, options: &[String]) -> Result<Self, EmptyQuestion> {
-        if text.trim().is_empty() {
-            return Err(EmptyQuestion);
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum InvalidQuestion {
+    #[error("a question and its suggestions cannot be empty")]
+    Empty,
+    #[error("a question can have at most {QUESTION_LIMIT} characters")]
+    Long,
+    #[error("a suggestion can have at most {SUGGESTION_LIMIT} characters")]
+    LongSuggestion,
+    #[error("the same suggestion comes twice")]
+    Repeated,
+}
+
+impl TryFrom<Wire> for RunQuestion {
+    type Error = InvalidQuestion;
+
+    fn try_from(asked: Wire) -> Result<Self, InvalidQuestion> {
+        let Wire {
+            question,
+            suggestions,
+        } = asked;
+        if question.trim().is_empty() || suggestions.iter().any(|one| one.trim().is_empty()) {
+            return Err(InvalidQuestion::Empty);
         }
-        let options: Result<_, _> = options.iter().map(|option| Choice::parse(option)).collect();
+        if question.chars().count() > QUESTION_LIMIT {
+            return Err(InvalidQuestion::Long);
+        }
+        if suggestions
+            .iter()
+            .any(|one| one.chars().count() > SUGGESTION_LIMIT)
+        {
+            return Err(InvalidQuestion::LongSuggestion);
+        }
+        if suggestions.iter().collect::<BTreeSet<_>>().len() < suggestions.len() {
+            return Err(InvalidQuestion::Repeated);
+        }
         Ok(Self {
-            text: text.to_owned(),
-            options: options.map_err(|EmptyChoice| EmptyQuestion)?,
+            text: question,
+            suggestions,
         })
+    }
+}
+
+fn pick(options: &[&str]) -> Input {
+    Input::Pick {
+        options: options.iter().map(|&option| option.to_owned()).collect(),
+    }
+}
+
+pub(super) fn takes(input: &Input, choice: &Choice) -> bool {
+    match input {
+        Input::Pick { options } => options.iter().any(|option| option == choice.as_str()),
+        Input::Write { .. } => true,
     }
 }
 
@@ -155,7 +197,7 @@ impl<'a> NewQuestion<'a> {
             about: About::Pause,
             version: Version::new("pause".to_owned()),
             text: "Should all new work and merges of this product stop?",
-            choices: vec![Choice::yes(), Choice::no()],
+            input: pick(&[YES, NO]),
         }
     }
 
@@ -173,7 +215,9 @@ impl<'a> NewQuestion<'a> {
             },
             version: Version::new(run.uuid().to_string()),
             text: &asked.text,
-            choices: asked.options.clone(),
+            input: Input::Write {
+                suggestions: asked.suggestions.clone(),
+            },
         }
     }
 
@@ -195,7 +239,7 @@ impl<'a> NewQuestion<'a> {
             about,
             version: unapproved.version.clone(),
             text,
-            choices: vec![Choice::yes(), Choice::no()],
+            input: pick(&[YES, NO]),
         })
     }
 
@@ -208,7 +252,7 @@ impl<'a> NewQuestion<'a> {
             },
             version: Version::new(run.uuid().to_string()),
             text: "A hidden check failed. Who was wrong?",
-            choices: FAULTS.map(|(option, _)| Choice(option.to_owned())).to_vec(),
+            input: pick(&FAULTS.map(|(option, _)| option)),
         }
     }
 
@@ -242,7 +286,7 @@ impl<'a> NewQuestion<'a> {
             },
             version: Version::new(version),
             text,
-            choices: vec![Choice(choice.to_owned())],
+            input: pick(&[choice]),
         }
     }
 }

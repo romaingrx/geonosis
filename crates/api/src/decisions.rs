@@ -14,9 +14,31 @@ pub struct Decision {
     /// Names exactly what the answer covers, such as a commit.
     pub version: String,
     pub question: String,
-    /// `yes` and `no` for each approval. The question of a run can have none.
-    pub options: Vec<String>,
+    pub input: Input,
     pub state: DecisionState,
+}
+
+/// How a person can answer. The server saves it and the page draws it, so another way to answer
+/// is one more kind.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Input {
+    /// Only one of these.
+    Pick { options: Vec<String> },
+    /// One of these, or own words.
+    Write { suggestions: Vec<String> },
+}
+
+/// What a run asks the owner of its issue, and what an agent writes to ask it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewQuestion {
+    /// What you have to know, in words that are clear without the code. At most 2000 characters.
+    pub question: String,
+    /// Answers to pick from, if there are any, each with at most 200 characters. The person can
+    /// also answer in own words.
+    #[serde(default)]
+    pub suggestions: Vec<String>,
 }
 
 /// What the decision is about. Goals and issues are named by their number.
@@ -41,6 +63,7 @@ pub enum DecisionSubject {
     Question {
         #[schema(required)]
         issue: Option<i32>,
+        asker: Asker,
         /// The run that asked, or that got nowhere. The answer lets its job try again.
         #[schema(required)]
         run: Option<Uuid>,
@@ -57,6 +80,13 @@ pub enum DecisionSubject {
     Pause,
     /// Whether a product merges alone.
     Trust,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Asker {
+    Run,
+    Core,
 }
 
 /// What a person reads before they say who was wrong.
@@ -100,7 +130,7 @@ pub enum DecisionState {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Answer {
-    /// One of the options, or own words for the question of a run.
+    /// One of the options, or own words where the question takes them.
     pub option: String,
     /// None while it could tell a builder about the hidden checks.
     #[schema(required)]

@@ -27,7 +27,7 @@ const MERGE: Decision = {
 	subject: { kind: "merge", issue: 7, code: [] },
 	version: "the first commit",
 	question: "Do you want to merge this?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 
@@ -136,8 +136,8 @@ describe("an answer on the page of an issue", () => {
 	it("is one of the options of the question", async () => {
 		await openQuestion({
 			...MERGE,
-			subject: { kind: "question", issue: 7, run: null },
-			options: ["Try again", "Stop"],
+			subject: { kind: "question", issue: 7, asker: "core", run: null },
+			input: { kind: "pick", options: ["Try again", "Stop"] },
 		});
 		const buttons = within(screen.getByRole("form")).getAllByRole("button");
 		expect(buttons.map((button) => button.textContent)).toEqual([
@@ -154,7 +154,10 @@ describe("an answer on the page of an issue", () => {
 		async (summary, words) => {
 			show({
 				decisions: [
-					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
+					{
+						...MERGE,
+						subject: { kind: "question", issue: 7, asker: "core", run: RUN.id },
+					},
 				],
 				runs: [
 					{ ...RUN, id: GOAL.id, summary: { kind: "shown", text: "Earlier" } },
@@ -389,7 +392,10 @@ describe("a failed hidden check", () => {
 			found: { names: ["folds constants"], summary: "It kept 1 + 1" },
 		},
 		question: "A hidden check failed. Who was wrong?",
-		options: ["the change is wrong", "the checks are wrong"],
+		input: {
+			kind: "pick",
+			options: ["the change is wrong", "the checks are wrong"],
+		},
 	};
 
 	it("shows what failed and sends who was wrong", async () => {

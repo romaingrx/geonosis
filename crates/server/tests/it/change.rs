@@ -152,7 +152,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "subject": {"kind": "goal", "goal": work.goal.get()},
             "version": decision["version"],
             "question": decision["question"],
-            "options": ["yes", "no"],
+            "input": {"kind": "pick", "options": ["yes", "no"]},
             "state": {
                 "kind": "answered",
                 "asked": "ada",
@@ -327,6 +327,7 @@ async fn an_open_question_names_who_has_to_answer(pool: PgPool) {
         json!({
             "kind": "question",
             "issue": work.issue.get(),
+            "asker": "core",
             "run": details.runs.last().unwrap().id,
         })
     );

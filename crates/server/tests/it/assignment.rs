@@ -5,6 +5,7 @@ use std::{iter, mem, time::Duration};
 use api::{
     changes::Covered,
     commits::{CommitHash, RepoCommit},
+    decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
     goals::{Criterion, GoalText},
     maps::MapDifference,
@@ -40,13 +41,15 @@ use crate::{
     questions::say,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
-        REPO, Work, built, checks_repo, commit, covers, criterion, failed_checks, goal_text,
-        handed_in, part, planned, repo, service,
+        REPO, Work, asking, built, checks_repo, commit, covers, criterion, failed_checks,
+        goal_text, handed_in, part, planned, repo, service,
     },
 };
 
 const WORK: &str = "/api/run";
 const RESULT: &str = "/api/run/result";
+const NOT_A_RESULT: &str =
+    "this is not a result of this kind of run, or a part of it changes nothing";
 
 const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
@@ -74,6 +77,10 @@ fn ask() -> Request<Body> {
 
 fn give(handed_in: &HandIn) -> Request<Body> {
     json_post(RESULT, &serde_json::to_value(handed_in).unwrap())
+}
+
+fn question_of(asked: &NewQuestion) -> Request<Body> {
+    json_post("/api/run/question", &serde_json::to_value(asked).unwrap())
 }
 
 fn saying(result: RunResult, summary: &str) -> HandIn {
@@ -110,10 +117,15 @@ impl Work {
         prompt
     }
 
-    async fn give(&self, run: RunId, handed_in: &HandIn) {
-        let request = with_token(give(handed_in), OF_CORE);
+    async fn call(&self, run: RunId, request: Request<Body>) -> StatusCode {
+        let request = with_token(request, OF_CORE);
         let Ok(response) = self.pods(Known::of(run)).oneshot(request).await;
-        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        response.status()
+    }
+
+    async fn give(&self, run: RunId, handed_in: &HandIn) {
+        let status = self.call(run, give(handed_in)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
     }
 
     /// The prompt of the next build, after the first job like this ended so.
@@ -195,13 +207,15 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
 Build the change below in the repo in this folder, and follow the instructions of the repo.
 
 - Commit everything on the current branch. What is not committed is lost.
-- Nobody can answer a question. Decide yourself, and say what you decided.
 - Checks that you do not see test the change afterwards. They know only what is written below.
 - The change lands as one pull request, unless you name its parts. Then each part becomes a pull
   request with one commit, in your order. Name parts only when each one makes sense alone and
   keeps the checks of the repo green, because main is at that state between them.
 - A part ends at one of your commits, and the next part starts there. The last part ends at your
   last commit.
+- Decide yourself what you can, and say what you decided. When only a person can know it, such as
+  what they want, ask them with the tool `ask`. No answer comes while you work. Do what does not
+  depend on it, then end as usual. The answer starts this job again.
 
 # The change
 
@@ -263,7 +277,9 @@ async fn a_planner_gets_its_whole_work(pool: PgPool) {
 Plan the change below for the repo in this folder. Read its code and the map of the product first.
 
 - Change nothing. Somebody else builds it, and gets the goal, your criteria and your change of the map.
-- Nobody can answer a question. Decide yourself, and say what you decided.
+- Decide yourself what you can, and say what you decided. When only a person can know it, such as
+  what they want, ask them with the tool `ask`. No answer comes while you work. Do what does not
+  depend on it, then end as usual. The answer starts this job again.
 
 # The change
 
@@ -702,9 +718,9 @@ async fn the_next_build_reads_why_a_person_said_no_to_the_last_one(pool: PgPool)
     let bob = enroll(&pool, "bob").await;
     sqlx::query(
         "insert into decision
-            (product, subject, issue_id, version, question, options, asked_id,
+            (product, subject, issue_id, version, question, input, asked_id,
              answer, reason, answered_by, answered_by_kind, answered_at)
-        select product, subject, issue_id, version, question, options, $1,
+        select product, subject, issue_id, version, question, input, $1,
             answer, 'Late', $1, answered_by_kind, now() + interval '1 minute'
         from decision where reason = 'Too slow for me'",
     )
@@ -855,14 +871,8 @@ async fn a_result_that_does_not_fit_changes_nothing(pool: PgPool) {
         code: vec![part(&checks_repo(), &commit(9), None)],
     };
     for (wrong, message) in [
-        (
-            handed_in(RunResult::Passed),
-            "this is not a result of this kind of run",
-        ),
-        (
-            handed_in(elsewhere),
-            "this is not a result of this kind of run",
-        ),
+        (handed_in(RunResult::Passed), NOT_A_RESULT),
+        (handed_in(elsewhere), NOT_A_RESULT),
         (saying(built(200), ""), "a result needs a summary"),
     ] {
         let (status, error) = work.refusal(run, give(&wrong)).await;
@@ -914,7 +924,94 @@ async fn an_answer_lets_the_build_start_from_what_it_made(pool: PgPool) {
         repo: RepoName(REPO.to_owned()),
         commit: CommitHash(commit(200).as_str().to_owned()),
     };
-    assert_eq!(work.assignment(next).await.code, [made]);
+    let assignment = work.assignment(next).await;
+    assert_eq!(assignment.code, [made]);
+    let (_, prompt) = agent_and_prompt(assignment.work);
+    let goes_on = format!(
+        "# Where you start
+
+The branch holds what an earlier run built on top of `{}`. Go on from there and keep its commits. \
+         A part can end at one of them. When nothing is left to change, add no commit.
+
+# What a person answered
+
+An earlier run asked:
+
+> Which operators?
+
+What that run did:
+
+> Done
+
+A person answered:
+
+> Both
+
+Their reason:
+
+> Good
+",
+        commit(1).as_str()
+    );
+    assert!(prompt.ends_with(&goes_on), "{prompt}");
+}
+
+#[sqlx::test]
+async fn the_next_planner_reads_each_answer(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    for question in ["Which operators?", "# Also on floats?"] {
+        let asked = work.call(run, question_of(&asking(question))).await;
+        assert_eq!(asked, StatusCode::NO_CONTENT);
+    }
+    work.give(run, &handed_in(planned())).await;
+    say(&work, "Both").await.unwrap();
+    say(&work, "Yes,\n# and on strings").await.unwrap();
+    let next = work.until_running(is_plan).await;
+    let prompt = work.prompt(next).await;
+    for said in [
+        "> Which operators?",
+        "> Both",
+        "> # Also on floats?",
+        "> Yes,\n> # and on strings",
+    ] {
+        assert!(prompt.contains(said), "{prompt}");
+    }
+}
+
+#[sqlx::test]
+async fn only_a_plan_and_a_build_ask(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let jobs: [fn(&Job) -> bool; 4] = [is_plan, is_writing, is_build, is_review];
+    for (job, may_ask) in jobs.into_iter().zip([true, false, true, false]) {
+        let run = work.until_running(job).await;
+        let prompt = work.prompt(run).await;
+        assert_eq!(prompt.contains("the tool `ask`"), may_ask, "{prompt}");
+        if !may_ask {
+            let refused = work.refused(run, question_of(&asking("Which?"))).await;
+            assert_eq!(refused, (StatusCode::FORBIDDEN, ErrorCode::NotAllowed));
+        }
+    }
+}
+
+#[sqlx::test]
+async fn a_pod_asks_only_for_its_own_run_at_work(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    let question = || question_of(&asking("Which operators?"));
+    let mut long = asking("Which operators?");
+    long.question = "?".repeat(2_001);
+    let (status, error) = work.refusal(run, question_of(&long)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(error.message, "a question can have at most 2000 characters");
+    // No path and no field names a run, so the token alone decides.
+    assert_eq!(work.call(run, question()).await, StatusCode::NO_CONTENT);
+    let of_run = "select count(*) from decision join run on run.id = run_id where job = 'plan'";
+    assert_eq!(work.number(of_run).await, 1);
+
+    work.give(run, &handed_in(planned())).await;
+    let ended = work.refused(run, question()).await;
+    assert_eq!(ended, (StatusCode::CONFLICT, ErrorCode::RunEnded));
 }
 
 #[sqlx::test]

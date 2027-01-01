@@ -35,7 +35,7 @@ const MERGE: Decision = {
 	},
 	version: HEAD,
 	question: "Do you want to merge this?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 

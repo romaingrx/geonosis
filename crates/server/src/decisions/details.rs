@@ -2,7 +2,7 @@
 
 use api::{
     commits::PartDifference,
-    decisions::{Answer, Answerer, Decision, DecisionState, DecisionSubject, FailedChecks},
+    decisions::{Answer, Answerer, Asker, Decision, DecisionState, DecisionSubject, FailedChecks},
     products as product_wire,
     runs::{RunResult, Verdict},
     times::Timestamp,
@@ -103,7 +103,7 @@ impl AskedRow {
             product: product_wire::ProductName(ProductName::from(self.product).as_str().to_owned()),
             version: self.version,
             question: self.question,
-            options: self.options.0.into_iter().map(|option| option.0).collect(),
+            input: self.input.0,
             state: match (self.answer, self.reason, self.answered_by, self.answered_at) {
                 (Some(option), Some(reason), Some(login), Some(at)) => DecisionState::Answered {
                     asked: Some(self.asked),
@@ -141,6 +141,11 @@ impl AskedRow {
             SubjectColumn::Access => DecisionSubject::Access { run: named(run)? },
             SubjectColumn::Question => DecisionSubject::Question {
                 issue: self.issue,
+                asker: if self.from_run {
+                    Asker::Run
+                } else {
+                    Asker::Core
+                },
                 run,
             },
             SubjectColumn::FailedCheck => DecisionSubject::FailedCheck {

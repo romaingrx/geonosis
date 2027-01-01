@@ -18,7 +18,7 @@ pub(super) use self::{
     review::ReviewBrief,
     wanted::Wanted,
 };
-use crate::goals::Goal;
+use crate::{decisions::Earlier, goals::Goal};
 
 type Section = (&'static str, String);
 
@@ -28,6 +28,37 @@ fn goal_sections(goal: &Goal) -> [Section; 3] {
         ("Why", goal.text.why.clone()),
         ("What others can call or see", goal.text.interface.clone()),
     ]
+}
+
+/// Only for a job that has the tool, see `Duty` in `geo`.
+const ASKING: &str = "\
+- Decide yourself what you can, and say what you decided. When only a person can know it, such as
+  what they want, ask them with the tool `ask`. No answer comes while you work. Do what does not
+  depend on it, then end as usual. The answer starts this job again.
+";
+
+fn earlier_section(earlier: &[Earlier]) -> Section {
+    let told = earlier.iter().map(|one| {
+        let Earlier {
+            question,
+            summary,
+            answer,
+            reason,
+        } = one;
+        let done = summary.as_ref().map_or_else(String::new, |summary| {
+            format!("What that run did:\n\n{}\n\n", Quoted(summary))
+        });
+        format!(
+            "An earlier run asked:\n\n{}\n\n{done}A person answered:\n\n{}\n\nTheir reason:\n\n{}",
+            Quoted(question),
+            Quoted(answer.as_str()),
+            Quoted(reason),
+        )
+    });
+    (
+        "What a person answered",
+        told.collect::<Vec<_>>().join("\n\n"),
+    )
 }
 
 fn named(criterion: &Criterion) -> String {

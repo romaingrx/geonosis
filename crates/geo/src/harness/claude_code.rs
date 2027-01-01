@@ -4,6 +4,7 @@ mod settings;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
+use serde_json::json;
 use tokio::process::Command;
 
 use self::{output::Output, settings::Settings};
@@ -11,6 +12,9 @@ use super::{Finished, Harness, HarnessError, OnEvent, Task, program::run};
 
 /// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
+
+/// An agent sees it in the name of each tool.
+const SERVER: &str = "geonosis";
 
 /// Runs without a person, see <https://code.claude.com/docs/en/headless>.
 #[derive(Clone, Debug)]
@@ -34,6 +38,15 @@ impl ClaudeCode {
             .args(["--permission-mode", "bypassPermissions"])
             .args(["--settings", &serde_json::to_string(&settings)?])
             .args(["--json-schema", &task.schema.to_string()]);
+        if let Some(server) = &task.tools {
+            let servers = json!({"mcpServers": {SERVER: {
+                "type": "stdio",
+                "command": server.program,
+                "args": server.arguments,
+                "env": server.environment,
+            }}});
+            command.args(["--mcp-config", &servers.to_string()]);
+        }
         if let Some(effort) = &task.model.effort {
             command.args(["--effort", effort]);
         }

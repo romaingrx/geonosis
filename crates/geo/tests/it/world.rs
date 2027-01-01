@@ -8,6 +8,7 @@ use std::{
 
 use api::{
     commits::{CommitHash, RepoCommit},
+    decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
     repos::RepoName,
     runs::{Agent, Assignment, HandIn, Job, Role, Work},
@@ -51,6 +52,7 @@ struct Said {
     answers: Vec<StatusCode>,
     calls: Vec<String>,
     handed_in: Vec<HandIn>,
+    asked: Vec<NewQuestion>,
 }
 
 impl World {
@@ -89,6 +91,7 @@ impl World {
                 answers: Vec::new(),
                 calls: Vec::new(),
                 handed_in: Vec::new(),
+                asked: Vec::new(),
             }),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -105,6 +108,7 @@ impl World {
                     token: TokenFile::new(gateway_token),
                 },
                 folder: pod,
+                program: env!("CARGO_BIN_EXE_geo").into(),
             },
             base,
             folder,
@@ -114,6 +118,16 @@ impl World {
 
     pub(crate) fn assign(&self, change: impl FnOnce(&mut Assignment)) {
         change(&mut self.core.said.lock().unwrap().assignment);
+    }
+
+    pub(crate) fn assignment(&self) -> Assignment {
+        self.core.said.lock().unwrap().assignment.clone()
+    }
+
+    /// For another run in the same pod.
+    pub(crate) fn clear(&self) {
+        fs::remove_dir_all(&self.settings.folder).unwrap();
+        fs::create_dir_all(&self.settings.folder).unwrap();
     }
 
     pub(crate) fn go_silent_for(&self, calls: usize) {
@@ -139,6 +153,10 @@ impl World {
 
     pub(crate) fn handed_in(&self) -> Vec<HandIn> {
         self.core.said.lock().unwrap().handed_in.clone()
+    }
+
+    pub(crate) fn asked(&self) -> Vec<NewQuestion> {
+        self.core.said.lock().unwrap().asked.clone()
     }
 
     pub(crate) fn branches(&self) -> String {
@@ -195,6 +213,12 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         .unwrap()
         .calls
         .push(format!("{} {path}", parts.method));
+    let body = body::to_bytes(body, usize::MAX).await.unwrap();
+    // An outage can also begin after core saved the question.
+    if path == "/api/run/question" {
+        let asked = serde_json::from_slice(&body).unwrap();
+        core.said.lock().unwrap().asked.push(asked);
+    }
     if let Some(broken) = outage(&core) {
         return broken;
     }
@@ -205,7 +229,6 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
         };
         return (StatusCode::FORBIDDEN, Json(error)).into_response();
     }
-    let body = body::to_bytes(body, usize::MAX).await.unwrap();
     match path.as_str() {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
         "/api/run/result" => {
@@ -222,6 +245,14 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
             };
             (status, Json(error)).into_response()
         }
+        "/api/run/question" if core.said.lock().unwrap().asked.len() > 5 => {
+            let error = ErrorBody {
+                code: ErrorCode::InvalidRequest,
+                message: "a run can ask at most 5 questions".to_owned(),
+            };
+            (StatusCode::BAD_REQUEST, Json(error)).into_response()
+        }
+        "/api/run/question" => StatusCode::NO_CONTENT.into_response(),
         _ => {
             let query = parts.uri.query().unwrap_or_default();
             let method = parts.method.as_str();

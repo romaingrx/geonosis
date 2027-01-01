@@ -154,6 +154,18 @@ def test_builds_a_change(pod: Pod, provider: Provider, core: Core) -> None:
     assert pod.gateway_token.read_text() not in environment
 
 
+def test_asks_a_person_and_goes_on(pod: Pod, provider: Provider, core: Core) -> None:
+    question = {"question": "Which operators?", "suggestions": ["Only sums"]}
+    provider.asks = [("mcp__geonosis__ask", question), EMPTY_COMMIT, ANSWER]
+    assert "toolu_2 mcp__geonosis__ask started\ntoolu_2 completed\n" in end(pod.start())
+    assert core.asked == [question]
+    assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
+    [answer] = [
+        block for block in provider.received[-1].body["messages"][2]["content"] if block["type"] == "tool_result"
+    ]
+    assert "no answer comes in this run" in json.dumps(answer)
+
+
 def test_goes_on_with_a_new_token(pod: Pod, provider: Provider, core: Core) -> None:
     provider.asks = [EMPTY_COMMIT, ANSWER]
     call = core.calls.pop(pod.gateway_token.read_text())

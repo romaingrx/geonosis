@@ -20,6 +20,8 @@ export const zAnswerer = z.union([
     })
 ]);
 
+export const zAsker = z.enum(['run', 'core']);
+
 export const zAuthor = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -154,6 +156,21 @@ export const zGoalText = z.object({
     why: z.string().min(1)
 });
 
+/**
+ * How a person can answer. The server saves it and the page draws it, so another way to answer
+ * is one more kind.
+ */
+export const zInput = z.union([
+    z.object({
+        kind: z.enum(['pick']),
+        options: z.array(z.string())
+    }),
+    z.object({
+        kind: z.enum(['write']),
+        suggestions: z.array(z.string())
+    })
+]);
+
 export const zIssueState = z.enum([
     'plan',
     'build',
@@ -246,6 +263,14 @@ export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1),
     version: z.string()
+});
+
+/**
+ * What a run asks the owner of its issue, and what an agent writes to ask it.
+ */
+export const zNewQuestion = z.object({
+    question: z.string(),
+    suggestions: z.array(z.string()).optional()
 });
 
 /**
@@ -377,6 +402,7 @@ export const zDecisionSubject = z.union([
         run: z.uuid()
     }),
     z.object({
+        asker: zAsker,
         issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
         kind: z.enum(['question']),
         run: z.uuid().nullable()
@@ -521,7 +547,7 @@ export const zDecisionState = z.union([
  */
 export const zDecision = z.object({
     id: z.uuid(),
-    options: z.array(z.string()),
+    input: zInput,
     product: zProductName,
     question: z.string(),
     state: zDecisionState,
@@ -876,6 +902,13 @@ export const zGetMapPath = z.object({
 export const zGetMapResponse = zProductMap;
 
 export const zGetAssignmentResponse = zAssignment;
+
+export const zAskBody = zNewQuestion;
+
+/**
+ * It is saved
+ */
+export const zAskResponse = z.void();
 
 export const zHandInBody = zHandIn;
 

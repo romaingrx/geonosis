@@ -222,8 +222,18 @@ impl Pod {
                 token: TokenFile::new(token),
             },
             folder: self.folder.clone(),
+            program: "geo".into(),
         };
         work(&settings, &[harness], &mut |_| {}).await
+    }
+
+    /// How the run ended, and what it said.
+    async fn ended(&self) -> String {
+        sqlx::query_scalar(ENDED)
+            .bind(Uuid::from_u128(self.run.get()))
+            .fetch_one(&self.work.pool)
+            .await
+            .unwrap()
     }
 
     fn remote(&self, repo: &Repo) -> String {
@@ -947,10 +957,10 @@ async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgP
     assert_eq!(landed.await, checked);
 }
 
-#[sqlx::test]
-async fn a_build_after_an_answer_is_one_commit_on_the_same_base(pool: PgPool) {
+/// A build that goes on, and the commit that it starts from.
+async fn after_an_answer(pool: PgPool) -> (Pod, CommitHash) {
     let mut half = None;
-    let mut pod = Pod::after(pool, async |host, work, base| {
+    let pod = Pod::after(pool, async |host, work, base| {
         let first = work.until_running(is_build).await;
         let caller = Caller::Run(first);
         work.ask(caller, first, "Which operators?").await.unwrap();
@@ -963,12 +973,18 @@ async fn a_build_after_an_answer_is_one_commit_on_the_same_base(pool: PgPool) {
         work.until_running(is_build).await
     })
     .await;
+    (pod, half.unwrap())
+}
+
+#[sqlx::test]
+async fn a_build_after_an_answer_is_one_commit_on_the_same_base(pool: PgPool) {
+    let (mut pod, half) = after_an_answer(pool).await;
     let without = pod.push_on_github(&[&pod.base]);
     let (status, answer) = pod.hand_in(&without).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(answer.contains("or the start of this run"), "{answer}");
 
-    let newest = pod.push_on_github(&[&half.unwrap()]);
+    let newest = pod.push_on_github(&[&half]);
     assert_eq!(pod.hand_in(&newest).await, TAKEN);
 
     let Step::Start(Job::Check { change, .. }) = pod.work.run_until(of_checks).await else {
@@ -1244,6 +1260,50 @@ impl Harness for Agent {
             cost_micro_usd: None,
         })
     }
+}
+
+/// Changes nothing.
+struct Idle;
+
+#[async_trait]
+impl Harness for Idle {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        _task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        Ok(Finished {
+            ending: Ending::Answered(json!({"summary": "Kept it", "parts": []}).to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+const ENDED: &str = "select outcome::text || ': ' || summary from run where id = $1";
+
+#[sqlx::test]
+async fn an_answer_can_leave_nothing_to_change(pool: PgPool) {
+    let (pod, half) = after_an_answer(pool).await;
+    pod.let_geo_work(&Idle).await.unwrap();
+    assert_eq!(pod.pushed(), half.as_str());
+    assert_eq!(pod.ended().await, "passed: Kept it");
+}
+
+#[sqlx::test]
+async fn a_build_that_adds_nothing_to_main_fails(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    pod.let_geo_work(&Idle).await.unwrap();
+    let ended = pod.ended().await;
+    assert!(
+        ended.starts_with("failed: Core refused this build: ")
+            && ended.ends_with("a part of it changes nothing\n\nKept it"),
+        "{ended}"
+    );
 }
 
 #[sqlx::test]

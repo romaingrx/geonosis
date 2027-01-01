@@ -103,7 +103,7 @@ pub enum Cause {
 pub enum NotAccepted {
     #[error("this run is over")]
     Ended,
-    #[error("this is not a result of this kind of run")]
+    #[error("this is not a result of this kind of run, or a part of it changes nothing")]
     WrongResult,
     #[error("this kind of run cannot ask a person")]
     MayNotAsk,

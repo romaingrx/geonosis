@@ -2,6 +2,7 @@ import type { Client } from "@geonosis/api/client";
 import {
 	answerDecisionMutation,
 	answerReasonSchema,
+	choicesOf,
 	type Decision,
 } from "@geonosis/logic/issues";
 import { Button } from "@geonosis/ui/button";
@@ -24,7 +25,7 @@ interface AnswerFormProps {
 export function AnswerForm({
 	client,
 	issue,
-	decision: { id, subject, version, question, options },
+	decision: { id, subject, version, question, input },
 	draft,
 	onDraft,
 }: AnswerFormProps) {
@@ -70,7 +71,7 @@ export function AnswerForm({
 				/>
 				{error === null ? null : <ErrorText>{saveErrorText(error)}</ErrorText>}
 				<div className="flex flex-wrap gap-2">
-					{options.map((option, index) => (
+					{choicesOf(input).map((option, index) => (
 						<Button
 							key={option}
 							type="button"

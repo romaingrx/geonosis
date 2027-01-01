@@ -15,7 +15,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use self::claude_code::ClaudeCode;
-use crate::token::TokenFile;
+use crate::{token::TokenFile, tools::ToolServer};
 
 #[async_trait]
 pub trait Harness: Send + Sync {
@@ -35,6 +35,8 @@ pub struct Task {
     /// The JSON Schema of the answer.
     pub schema: Value,
     pub model: Model,
+    /// Its tools come on top of those of the harness.
+    pub tools: Option<ToolServer>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

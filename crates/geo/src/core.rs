@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use api::{
+    decisions::NewQuestion,
     errors::ErrorBody,
     runs::{Assignment, HandIn},
 };
@@ -69,6 +70,12 @@ impl Core {
     pub(crate) async fn assignment(&self) -> Result<Assignment, CoreError> {
         let answer = self.call("run", |to| self.http.get(to)).await?;
         answer.read()
+    }
+
+    pub(crate) async fn ask(&self, question: &NewQuestion) -> Result<(), CoreError> {
+        self.call("run/question", |to| self.http.post(to).json(question))
+            .await?;
+        Ok(())
     }
 
     pub(crate) async fn hand_in(&self, handed_in: &HandIn) -> Result<(), CoreError> {

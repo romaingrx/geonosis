@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use api::{decisions::Topic, runs::RunResult};
+use api::{
+    decisions::{Input, Topic},
+    runs::RunResult,
+};
 use kernel::{
     approvals::Version,
     gates::Approval,
@@ -103,11 +106,12 @@ pub(super) struct AskedRow {
     pub(super) goal: Option<i32>,
     pub(super) issue: Option<i32>,
     pub(super) run: Option<KeyColumn>,
+    pub(super) from_run: bool,
     pub(super) report: Option<Json<RunResult>>,
     pub(super) summary: Option<String>,
     pub(super) version: String,
     pub(super) question: String,
-    pub(super) options: Json<Vec<Choice>>,
+    pub(super) input: Json<Input>,
     pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
     pub(super) answer: Option<ChoiceColumn>,
@@ -122,7 +126,7 @@ pub(super) struct Asked {
     pub(super) subject: SubjectColumn,
     pub(super) issue: Option<IssueId>,
     pub(super) version: Version,
-    pub(super) choices: Vec<Choice>,
+    pub(super) input: Input,
     pub(super) is_open: bool,
     /// A run asked it, not core.
     pub(super) is_from_run: bool,
@@ -158,8 +162,8 @@ pub(super) async fn asked(
         r#"select decision.id as "id: KeyColumn", decision.product as "product: ProductColumn",
             subject as "subject: SubjectColumn", goal.number as "goal?",
             issue.number as "issue?", run_id as "run: KeyColumn",
-            run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
-            options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
+            from_run, run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
+            decision.input as "input: Json<Input>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
             answer as "answer: ChoiceColumn", reason, answerer.login as "answered_by?", answered_at
         from decision
         join person asked on asked.id = asked_id
@@ -229,6 +233,14 @@ pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Ea
     )
     .fetch_all(db)
     .await
+}
+
+pub(super) async fn count_from_run(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<i64> {
+    let count = sqlx::query_scalar!(
+        r#"select count(*) as "count!" from decision where run_id = $1 and from_run"#,
+        run.uuid(),
+    );
+    count.fetch_one(db).await
 }
 
 /// Why somebody said no to the merge of this version.
@@ -311,7 +323,7 @@ pub(super) async fn insert(
 ) -> sqlx::Result<Option<DecisionId>> {
     let id = sqlx::query_scalar!(
         "insert into decision
-            (product, subject, goal_id, issue_id, run_id, from_run, version, question, options,
+            (product, subject, goal_id, issue_id, run_id, from_run, version, question, input,
             asked_id)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         on conflict do nothing
@@ -324,7 +336,7 @@ pub(super) async fn insert(
         new.about.is_from_run(),
         new.version.as_str(),
         new.text,
-        Json(&new.choices) as Json<&Vec<Choice>>,
+        Json(&new.input) as Json<&Input>,
         asked.uuid(),
     )
     .fetch_optional(db)
@@ -355,7 +367,7 @@ pub(super) async fn lock(
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
             issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
-            options as "options: Json<Vec<Choice>>", answer is null as "is_open!", from_run
+            input as "input: Json<Input>", answer is null as "is_open!", from_run
         from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
@@ -367,7 +379,7 @@ pub(super) async fn lock(
         subject: row.subject,
         issue: row.issue.map(IssueId::from),
         version: Version::new(row.version),
-        choices: row.options.0,
+        input: row.input.0,
         is_open: row.is_open,
         is_from_run: row.from_run,
     }))
