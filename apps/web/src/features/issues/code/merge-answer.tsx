@@ -26,7 +26,7 @@ export function MergeAnswer({ client, issue, shown }: MergeAnswerProps) {
 	const { draftOf, keep, drop } = useDrafts(issue);
 	const optionLabel = useOptionLabel();
 	const decision = data?.decisions.find(({ id }) => id === shown);
-	if (decision === undefined) return null;
+	if (data === undefined || decision === undefined) return null;
 	if (decision.state.kind === "answered") {
 		const { by, option } = decision.state.answer;
 		const name = answererName(by);
@@ -63,6 +63,7 @@ export function MergeAnswer({ client, issue, shown }: MergeAnswerProps) {
 					issue={issue}
 					decision={decision}
 					draft={draftOf(decision.id)}
+					openComments={data.comments.length}
 					// This question names the code on the page, so there is no other one in mind.
 					isReplacement={false}
 					onKeep={(reason) => keep(decision, reason)}

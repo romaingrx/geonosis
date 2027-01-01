@@ -1,9 +1,22 @@
 import type { Client } from "@geonosis/api/client";
-import { answerDecision, createIssue } from "@geonosis/api/sdk";
-import type { Issue, NewAnswer, NewIssue } from "@geonosis/api/types";
+import {
+	answerDecision,
+	createIssue,
+	resolveComment,
+	writeComment,
+} from "@geonosis/api/sdk";
+import type {
+	Comment,
+	Issue,
+	NewAnswer,
+	NewComment,
+	NewIssue,
+} from "@geonosis/api/types";
 import {
 	zAnswerDecisionResponse,
 	zCreateIssueResponse,
+	zResolveCommentResponse,
+	zWriteCommentResponse,
 } from "@geonosis/api/zod";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
@@ -44,5 +57,38 @@ export function answerDecisionMutation(
 				queryKey: issueKeys.openDecisions(),
 			});
 		},
+	});
+}
+
+/** Reloads after a failure too: the part may have changed. */
+export function writeCommentMutation(
+	client: Client,
+	queryClient: QueryClient,
+	issue: number,
+) {
+	return mutationOptions<Comment, RequestError, NewComment>({
+		mutationFn: (body) =>
+			unwrapSdk(
+				writeComment({ client, path: { number: issue }, body }),
+				zWriteCommentResponse,
+			),
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
+	});
+}
+
+export function resolveCommentMutation(
+	client: Client,
+	queryClient: QueryClient,
+	issue: number,
+) {
+	return mutationOptions<void, RequestError, string>({
+		mutationFn: (id) =>
+			unwrapSdk(
+				resolveComment({ client, path: { id } }),
+				zResolveCommentResponse,
+			),
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
 	});
 }

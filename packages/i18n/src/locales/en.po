@@ -14,6 +14,10 @@ msgstr ""
 "Plural-Forms: \n"
 "X-Generator: @lingui/cli\n"
 
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "“{name}” changed while you wrote a comment on it. You wrote:"
+msgstr "“{name}” changed while you wrote a comment on it. You wrote:"
+
 #: ../../apps/web/src/features/issues/answers/unsent-drafts.tsx
 msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 msgstr "“{question}” was answered or changed meanwhile. This page shows what is saved now."
@@ -94,6 +98,10 @@ msgstr "{author} changed the plan"
 msgid "{author} closed the issue without a change: {from} → {to}"
 msgstr "{author} closed the issue without a change: {from} → {to}"
 
+#: ../../apps/web/src/features/issues/history/lines/commented.tsx
+msgid "{author} commented on “{part}”"
+msgstr "{author} commented on “{part}”"
+
 #: ../../apps/web/src/features/issues/history/lines/created.tsx
 msgid "{author} created the issue"
 msgstr "{author} created the issue"
@@ -133,6 +141,10 @@ msgstr "{author} passed a question on: {from} → {to}: {question}"
 #: ../../apps/web/src/features/issues/history/lines/answered.tsx
 msgid "{author} refused {approval}"
 msgstr "{author} refused {approval}"
+
+#: ../../apps/web/src/features/issues/history/lines/comment-resolved.tsx
+msgid "{author} resolved the comment of {writer}: {text}"
+msgstr "{author} resolved the comment of {writer}: {text}"
 
 #: ../../apps/web/src/features/issues/history/lines/went-back.tsx
 msgid "{author} sent the issue back after a failure: {from} → {to}"
@@ -207,6 +219,10 @@ msgstr "{name} for <0>{0}</0>"
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "{name} refused {goal}, {time}"
 msgstr "{name} refused {goal}, {time}"
+
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+msgid "{openComments, plural, one {# open comment} other {# open comments}}"
+msgstr "{openComments, plural, one {# open comment} other {# open comments}}"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
@@ -363,6 +379,7 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -465,6 +482,32 @@ msgstr "Code of {title}"
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Combine"
 msgstr "Combine"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+msgid "Comment"
+msgstr "Comment"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+msgid "Comment for the next agent"
+msgstr "Comment for the next agent"
+
+#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+msgid "Comment on “{name}”"
+msgstr "Comment on “{name}”"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Comments"
+msgstr "Comments"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on an earlier version"
+msgstr "Comments on an earlier version"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on the goal"
+msgstr "Comments on the goal"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 msgid "Commit"
@@ -1397,6 +1440,14 @@ msgstr "Request failed (HTTP {0})."
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "required checks of the repo failed"
 msgstr "required checks of the repo failed"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Resolve"
+msgstr "Resolve"
+
+#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+msgid "Resolve the comment “{text}”"
+msgstr "Resolve the comment “{text}”"
 
 #: ../ui/src/commands/components.tsx
 #: ../ui/src/data-table/views/views-load-error.tsx

@@ -6,6 +6,8 @@ export type {
 	ChangeDetails,
 	ChangedCode,
 	ChangedFile,
+	Comment,
+	CommentPart,
 	Covered,
 	Answerer,
 	Decision,
@@ -18,6 +20,7 @@ export type {
 	IssueState,
 	Job,
 	NewAnswer,
+	NewComment,
 	NewIssue,
 	OpenDecision,
 	Outcome,
@@ -32,7 +35,12 @@ export type {
 export { answererName } from "./answerer-name";
 export { codeOf, gitHubUrl, isSameCode, openMerge } from "./merge-code";
 export { needsReason } from "./needs-reason";
-export { answerDecisionMutation, openIssueMutation } from "./mutations";
+export {
+	answerDecisionMutation,
+	openIssueMutation,
+	resolveCommentMutation,
+	writeCommentMutation,
+} from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueCodeQueryOptions,
@@ -45,6 +53,7 @@ export {
 	answerReasonSchema,
 	codeSearchSchema,
 	decisionIdSchema,
+	commentTextSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

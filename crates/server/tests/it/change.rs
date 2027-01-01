@@ -80,6 +80,7 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
             "proof": null,
             "decisions": [],
             "runs": [],
+            "comments": [],
         })
     );
 }
@@ -109,7 +110,12 @@ async fn a_change_has_these_names(pool: PgPool) {
     );
     assert_eq!(
         details["covers"],
-        json!([{"id": "folds", "text": "It folds", "check": "Run it", "is_proven": true}])
+        json!([{
+            "covered": {"kind": "criterion", "id": "folds", "revision": 1},
+            "text": "It folds",
+            "check": "Run it",
+            "is_proven": true,
+        }])
     );
     let head: String = sqlx::query_scalar(
         "select input -> 'head' ->> $1 from run where job = 'check' order by id limit 1",

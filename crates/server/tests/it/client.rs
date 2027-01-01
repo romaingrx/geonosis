@@ -111,7 +111,16 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = people_app(pool.clone(), ada(pool).await);
+    post_as(pool, ada(pool).await, path, body).await
+}
+
+pub(crate) async fn post_as<T: DeserializeOwned>(
+    pool: &PgPool,
+    person: PersonId,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, T) {
+    let app = people_app(pool.clone(), person);
     send(app, json_post(path, body)).await
 }
 

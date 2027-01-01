@@ -1,11 +1,12 @@
 use std::fmt;
 
-use super::{Quoted, Wanted, join};
+use super::{Quoted, Section, Wanted, join};
 use crate::runs::messages::Message;
 
 /// Everything that a builder gets to know. What the hidden checks found has no place here.
 pub(in crate::runs) struct BuildBrief {
     pub(in crate::runs) wanted: Wanted,
+    pub(in crate::runs) comments: Section,
     /// From old to new.
     pub(in crate::runs) messages: Vec<Message>,
 }
@@ -26,6 +27,7 @@ Build the change below in the repo in this folder, and follow the instructions o
 impl BuildBrief {
     pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
         let mut sections = self.wanted.sections()?;
+        sections.push(self.comments.clone());
         let messages: Vec<_> = self.messages.iter().map(ToString::to_string).collect();
         sections.push((
             "Why the last attempt was not good enough",

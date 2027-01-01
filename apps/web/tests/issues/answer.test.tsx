@@ -10,7 +10,12 @@ import {
 	issueChangeQueryOptions,
 	type Run,
 } from "@geonosis/logic/issues";
-import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeCover,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -359,12 +364,13 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal,
 			decisions: [GOAL],
-			covers: [first, second].map(({ id, text, check }) => ({
-				id,
-				text,
-				check,
-				is_proven: false,
-			})),
+			covers: [first, second].map(({ id, revision, text, check }) =>
+				makeCover({
+					covered: { kind: "criterion", id, revision },
+					text,
+					check,
+				}),
+			),
 		});
 		openApp("/issues/7");
 		const criteria = await screen.findByRole("list", {
@@ -434,7 +440,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal: makeGoal(),
 			decisions: [GOAL, MERGE],
-			covers: [{ id: "1", text: "It folds", check: null, is_proven: false }],
+			covers: [makeCover()],
 		});
 		openApp("/issues/7");
 		expect(await screen.findByText("Not proven")).toBeVisible();

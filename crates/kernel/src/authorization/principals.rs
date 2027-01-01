@@ -52,6 +52,8 @@ impl Principal {
                 | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
+                | Action::WriteComment
+                | Action::ResolveComment
                 | Action::PauseProduct
                 | Action::ResumeProduct
                 | Action::ReleaseClaim { .. }
@@ -65,6 +67,8 @@ impl Principal {
                 | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
+                | Action::WriteComment
+                | Action::ResolveComment
                 | Action::PauseProduct
                 | Action::ResumeProduct
                 | Action::ClaimIssue
@@ -86,6 +90,8 @@ const fn is_for_geo(action: Action) -> bool {
         | Action::HandInRun => true,
         Action::RewordGoal
         | Action::DropIssue
+        | Action::WriteComment
+        | Action::ResolveComment
         | Action::PauseProduct
         | Action::ResumeProduct
         | Action::AnswerDecision { .. } => false,

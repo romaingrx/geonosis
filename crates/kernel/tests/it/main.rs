@@ -1,6 +1,7 @@
 mod actors;
 mod approvals;
 mod authorization;
+mod comments;
 mod commits;
 mod criteria;
 mod factory;

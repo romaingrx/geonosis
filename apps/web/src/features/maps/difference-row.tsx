@@ -1,7 +1,7 @@
 import type { MapDifference } from "@geonosis/logic/maps";
 import { CreateIcon, EditIcon, MinusIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
-import { FactRow } from "../../components/fact-list";
+import { FactRow, type FactRowSlots } from "../../components/fact-list";
 import { type DescribedDifference, describeDifference } from "./difference";
 
 const SIGNS: Record<DescribedDifference["sign"], typeof CreateIcon> = {
@@ -14,7 +14,8 @@ const SIGNS: Record<DescribedDifference["sign"], typeof CreateIcon> = {
 export function DifferenceRow({
 	difference,
 	note,
-}: {
+	...slots
+}: FactRowSlots & {
 	difference: MapDifference;
 	note: string | null;
 }) {
@@ -34,6 +35,7 @@ export function DifferenceRow({
 			}
 			detail={note}
 			meta={i18n._(label)}
+			{...slots}
 		>
 			{text}
 		</FactRow>
