@@ -313,13 +313,13 @@ describe("a question on the page of an issue", () => {
 			question: "Can this issue change the map?",
 		} as const;
 		const planned: ChangeDetails["planned_map"] = [
-			{ kind: "interface_changed", part: "poggle" },
+			{ kind: "library_added", part: "poggle", library: "rich" },
 		];
 		const title = "What will move on the map";
 		show({ decisions: [question], planned_map: planned });
 		openApp("/issues/7");
 		const list = await screen.findByRole("list", { name: title });
-		expect(list).toHaveTextContent("poggleChanged interface");
+		expect(list).toHaveTextContent("poggle: richNew library");
 		expect(
 			screen.getByRole("heading", { name: title, level: 3 }),
 		).toBeVisible();
