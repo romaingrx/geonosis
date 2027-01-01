@@ -268,7 +268,7 @@ fn assistant(raw: &Object) -> Option<AssistantLine> {
                     ..AtifAction::default()
                 });
             }
-            block_read => content.push(content_of(block_read.ok(), block)?),
+            block_read => content.push(to_content(block_read.ok(), block)?),
         }
     }
     // The harness writes an answer of its own when the provider gave none.
@@ -316,7 +316,7 @@ fn user(raw: &Object) -> Option<UserLine> {
                         errored: is_error,
                         output: output(content)?,
                     }),
-                    block_read => said.push(content_of(block_read.ok(), block)?),
+                    block_read => said.push(to_content(block_read.ok(), block)?),
                 }
             }
         }
@@ -372,14 +372,14 @@ fn output(content: Content) -> Option<Vec<AtifContent>> {
         Content::Text(text) => Some(vec![AtifContent::Text(text)]),
         Content::Blocks(blocks) => blocks
             .into_iter()
-            .map(|block| content_of(Block::deserialize(&block).ok(), block))
+            .map(|block| to_content(Block::deserialize(&block).ok(), block))
             .collect(),
         Content::Nothing => Some(Vec::new()),
     }
 }
 
 /// None when the block is not even an object.
-fn content_of(block: Option<Block>, raw: Value) -> Option<AtifContent> {
+fn to_content(block: Option<Block>, raw: Value) -> Option<AtifContent> {
     let content = match block {
         Some(Block::Text { text }) => AtifContent::Text(text),
         Some(Block::Thinking {
