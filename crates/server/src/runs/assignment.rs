@@ -22,8 +22,7 @@ use super::{
 use crate::{
     comments::{self, Parts},
     decisions,
-    goals::Goal,
-    issues::{self, Planned},
+    issues::{self, Planned, Saved},
     keys::Key as _,
     moments::date_time,
     products::Product,
@@ -118,7 +117,7 @@ async fn prompt(
     if !saved.issue.has_approved_goal() {
         return Err(AssignmentError::Unapproved);
     }
-    let comments = said(&mut *db, issue, &planned, saved.goal.as_ref(), role).await?;
+    let comments = said(&mut *db, &planned, &saved, role).await?;
     match job {
         Job::Plan => {
             let brief = PlanBrief {
@@ -177,16 +176,16 @@ async fn prompt(
 /// The open comments that this agent may read.
 async fn said(
     db: &mut PgConnection,
-    issue: IssueId,
     planned: &Planned,
-    goal: Option<&Goal>,
+    saved: &Saved,
     role: Role,
 ) -> Result<Section, AssignmentError> {
+    let (goal, runs) = (saved.goal.as_ref(), &saved.issue.runs);
     let parts = match role {
-        Role::Planner => Parts::of_issue(planned, goal),
-        Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal),
+        Role::Planner => Parts::of_issue(planned, goal, runs),
+        Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal, runs),
     };
-    let mut comments = comments::open(db, issue).await?;
+    let mut comments = comments::open(db, saved.id).await?;
     comments.retain(|comment| comment.part().is_read_by(role));
     Ok(comments_section(&comments, &parts))
 }

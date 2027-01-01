@@ -460,6 +460,7 @@ msgstr "Combine"
 
 #: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../../apps/web/src/features/issues/comments/commented-part.tsx
+#: ../../apps/web/src/features/issues/comments/commented-words.tsx
 msgid "Comment"
 msgstr "Comment"
 
@@ -483,6 +484,10 @@ msgstr "Comments on an earlier version"
 #: ../../apps/web/src/features/issues/comments/other-comments.tsx
 msgid "Comments on the goal"
 msgstr "Comments on the goal"
+
+#: ../../apps/web/src/features/issues/comments/other-comments.tsx
+msgid "Comments on what runs said"
+msgstr "Comments on what runs said"
 
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 msgid "Commit"

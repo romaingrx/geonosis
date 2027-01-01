@@ -1,5 +1,7 @@
 use api::{changes::Covered, comments::CommentPart};
 
+use kernel::characters::is_hidden_in_prose;
+
 use super::{Quoted, Section};
 use crate::comments::{Comment, Parts};
 
@@ -26,6 +28,7 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
             cover: Covered::Promise { .. },
         } => "promise",
         CommentPart::MapChange { .. } => "change of the map",
+        CommentPart::RunPassage { .. } => "passage of what an earlier run said",
     };
     let about = if parts.has(&comment.about) {
         format!("About this {kind}:")
@@ -34,9 +37,11 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
     } else {
         format!("About a {kind} that is not in this change:")
     };
+    // A person saw the words of a run without these, and agreed to no more.
+    let words = comment.words.replace(is_hidden_in_prose, "");
     format!(
         "{about}\n\n{}\n\nThe comment:\n\n{}",
-        Quoted(&comment.words),
+        Quoted(&words),
         Quoted(&comment.text)
     )
 }

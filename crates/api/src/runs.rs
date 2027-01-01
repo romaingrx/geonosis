@@ -103,6 +103,8 @@ pub enum Place {
 pub enum RunSummary {
     Shown {
         text: String,
+        /// Whether a person can comment on some words of it.
+        can_be_quoted: bool,
     },
     /// Until the issue is closed, because it could tell something about the hidden checks.
     Hidden,

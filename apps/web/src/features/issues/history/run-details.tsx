@@ -4,6 +4,7 @@ import { MoneyValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
+import type { Comments } from "../comments/use-comments";
 
 export const hasDetails = (run: Run) =>
 	run.summary !== null ||
@@ -11,13 +12,19 @@ export const hasDetails = (run: Run) =>
 	run.cost_micro_usd !== null;
 
 /** What a run said, and what it took. */
-export function RunDetails({ run }: { run: Run }) {
+export function RunDetails({
+	run,
+	comments,
+}: {
+	run: Run;
+	comments: Comments | undefined;
+}) {
 	const { t } = useLingui();
 	return (
 		<>
 			{run.summary === null ? null : (
 				<ActivityDetailText label={t`What it said`}>
-					<RunWords run={run} />
+					<RunWords run={run} comments={comments} />
 				</ActivityDetailText>
 			)}
 			{run.model_answered === null ? null : (

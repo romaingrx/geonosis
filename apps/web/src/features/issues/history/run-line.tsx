@@ -6,6 +6,7 @@ import {
 } from "@geonosis/ui/components/activity";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
+import type { Comments } from "../comments/use-comments";
 import { AuthorName } from "./author-name";
 import type { EventOf, RunKind, RunStep } from "./lines/line";
 import { runAsked } from "./lines/run-asked";
@@ -27,6 +28,8 @@ interface RunLineProps<Kind extends RunKind> {
 	earlier: ReadonlyArray<EventOf<RunKind>>;
 	/** Undefined until the runs are loaded. */
 	run: Run | undefined;
+	/** Undefined where nobody can comment. */
+	comments: Comments | undefined;
 	onRead: () => void;
 }
 
@@ -35,13 +38,17 @@ export function RunLine<Kind extends RunKind>({
 	event,
 	earlier,
 	run,
+	comments,
 	onRead,
 }: RunLineProps<Kind>) {
 	const { change, at } = event;
 	const { stage }: RunStep<Kind> = STEPS[change.kind];
 	const bullet = <StatusGlyph stage={stage(change)} decorative />;
 	const sentence = <StepSentence event={event} />;
-	const details = run && hasDetails(run) ? <RunDetails run={run} /> : null;
+	const details =
+		run && hasDetails(run) ? (
+			<RunDetails run={run} comments={comments} />
+		) : null;
 	if (earlier.length === 0 && details === null) {
 		return (
 			<ActivityEvent bullet={bullet} time={at}>

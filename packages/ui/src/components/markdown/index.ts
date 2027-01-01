@@ -1,3 +1,4 @@
+export { AnnotatedMarkdown } from "./annotated-markdown";
 export { InlineMarkdown } from "./inline-markdown";
 export { inlineMarkdownText } from "./inline-tokens";
 export { LazyMarkdownEditor } from "./lazy-markdown-editor";

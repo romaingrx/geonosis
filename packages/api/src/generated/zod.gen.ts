@@ -262,20 +262,6 @@ export const zMapDifference = z.union([
     })
 ]);
 
-/**
- * Exactly what the person read. When it changes, the comment still names the earlier one.
- */
-export const zCommentPart = z.union([
-    z.object({
-        cover: zCovered,
-        kind: z.enum(['cover'])
-    }),
-    z.object({
-        difference: zMapDifference,
-        kind: z.enum(['map_change'])
-    })
-]);
-
 export const zMapPromise = z.object({
     check: z.string().nullable(),
     id: z.string(),
@@ -305,11 +291,6 @@ export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1).nullable(),
     version: z.string()
-});
-
-export const zNewComment = z.object({
-    about: zCommentPart,
-    text: z.string().min(1).max(10000)
 });
 
 /**
@@ -536,6 +517,7 @@ export const zRunStatus = z.enum([
  */
 export const zRunSummary = z.union([
     z.object({
+        can_be_quoted: z.boolean(),
         kind: z.enum(['shown']),
         text: z.string()
     }),
@@ -577,6 +559,40 @@ export const zSetback = z.union([
         version: z.string()
     })
 ]);
+
+/**
+ * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+ * them again when they come more than once.
+ */
+export const zTextQuote = z.object({
+    exact: z.string().min(1).max(10000),
+    prefix: z.string().max(100),
+    suffix: z.string().max(100)
+});
+
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export const zCommentPart = z.union([
+    z.object({
+        cover: zCovered,
+        kind: z.enum(['cover'])
+    }),
+    z.object({
+        difference: zMapDifference,
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        kind: z.enum(['run_passage']),
+        quote: zTextQuote,
+        run: z.uuid()
+    })
+]);
+
+export const zNewComment = z.object({
+    about: zCommentPart,
+    text: z.string().min(1).max(10000)
+});
 
 /**
  * An exact moment, with its offset from UTC.

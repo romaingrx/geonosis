@@ -11,7 +11,8 @@ import { GoalWords } from "../../goals/goal-words";
 import { CommentedPart } from "../comments/commented-part";
 import { OtherComments } from "../comments/other-comments";
 import { partKey } from "../comments/part-key";
-import { useComments } from "../comments/use-comments";
+import type { Comments } from "../comments/use-comments";
+import { askedRunIds } from "./asked-run-of";
 import { CoverList } from "./cover-list";
 import { GoalAnswers } from "./goal-answers";
 import { MapChange } from "./map-change";
@@ -32,9 +33,15 @@ interface IssueChangeProps {
 	client: Client;
 	issue: Issue;
 	change: ChangeDetails;
+	comments: Comments;
 }
 
-export function IssueChange({ client, issue, change }: IssueChangeProps) {
+export function IssueChange({
+	client,
+	issue,
+	change,
+	comments,
+}: IssueChangeProps) {
 	const { goal, decisions } = change;
 	const isGoalAsked = decisions.some(
 		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
@@ -43,11 +50,6 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 		({ subject, state }) =>
 			subject.kind === "map_change" && state.kind === "open",
 	);
-	const comments = useComments({
-		client,
-		issue: issue.number,
-		open: change.comments,
-	});
 	const criteria = (goal?.text.criteria ?? []).map((one) =>
 		aboutCriterion(one),
 	);
@@ -59,6 +61,12 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 			(difference) => ({ kind: "map_change", difference }) as const,
 		),
 	];
+	const askedRuns = askedRunIds(decisions, change.runs);
+	const passages = comments.open
+		.map(({ about }) => about)
+		.filter(
+			(about) => about.kind === "run_passage" && askedRuns.has(about.run),
+		);
 	const plannedKeys = new Set(planned.map((part) => partKey(part)));
 	const mapChange = (
 		<MapChange
@@ -78,7 +86,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				decisions={decisions}
 				runs={change.runs}
 				mapChange={mapChange}
-				openComments={change.comments.length}
+				comments={comments}
 			/>
 			{goal ? (
 				<Section
@@ -116,7 +124,7 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 			{isMapAsked ? null : mapChange}
 			<OtherComments
 				comments={comments}
-				shown={isGoalAsked ? [...planned, ...criteria] : planned}
+				shown={[...planned, ...passages, ...(isGoalAsked ? criteria : [])]}
 				current={[...planned, ...criteria]}
 			/>
 		</>

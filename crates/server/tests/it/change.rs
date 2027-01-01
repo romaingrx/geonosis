@@ -57,6 +57,7 @@ fn words(details: &ChangeDetails, job: WireJob) -> Vec<(RunSummary, Option<&str>
 fn done() -> RunSummary {
     RunSummary::Shown {
         text: "Done".to_owned(),
+        can_be_quoted: true,
     }
 }
 
@@ -152,7 +153,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             },
             "model_answered": "some-model",
             "cost_micro_usd": 12,
-            "summary": {"kind": "shown", "text": "Done"},
+            "summary": {"kind": "shown", "text": "Done", "can_be_quoted": true},
             "conversation": {"state": "missing"},
             "created_at": run["created_at"],
         })
@@ -325,7 +326,11 @@ async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(words(&closed, WireJob::WriteChecks), [(done(), model)]);
+    let shown = RunSummary::Shown {
+        text: "Done".to_owned(),
+        can_be_quoted: false,
+    };
+    assert_eq!(words(&closed, WireJob::WriteChecks), [(shown, model)]);
 }
 
 #[sqlx::test]
