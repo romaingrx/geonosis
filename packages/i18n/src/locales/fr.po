@@ -320,10 +320,6 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #: ../../apps/web/src/features/maps/difference.ts
-msgid "Changed interface"
-msgstr "Interface modifiée"
-
-#: ../../apps/web/src/features/maps/difference.ts
 msgid "Changed safeguard"
 msgstr "Protection modifiée"
 

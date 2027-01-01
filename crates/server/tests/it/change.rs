@@ -8,7 +8,7 @@ use api::{
     goals::GoalText,
     maps::MapDifference,
     repos::RepoName,
-    runs::{Job as WireJob, RunStatus, RunSummary},
+    runs::{Job as WireJob, RunResult, RunStatus, RunSummary},
 };
 use axum::http::StatusCode;
 use kernel::{
@@ -30,7 +30,7 @@ use sqlx::{
 
 use crate::{
     client::{enroll, get, get_as, lose_access, member},
-    work::{REPO, Work, commit, criterion, goal_text, part, reason, repo, service},
+    work::{REPO, Work, commit, criterion, goal_text, part, planned, reason, repo, service},
 };
 
 fn path(work: &Work) -> String {
@@ -228,6 +228,72 @@ async fn the_planned_and_the_found_map_are_there(pool: PgPool) {
     let after = change(&work).await;
     assert_eq!(after.planned_map, link("pay"));
     assert_eq!(after.proof.unwrap().map, link("bank"));
+}
+
+fn subjects(details: &ChangeDetails) -> Vec<Value> {
+    let decisions = details.decisions.iter();
+    decisions
+        .map(|decision| {
+            let subject = serde_json::to_value(&decision.subject).unwrap();
+            subject.get("kind").unwrap().clone()
+        })
+        .collect()
+}
+
+/// A person approves the interface with the goal.
+#[sqlx::test]
+async fn a_change_without_a_change_of_the_map_asks_only_about_its_goal(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_running(|job| matches!(job, Job::Review { .. }))
+        .await;
+    assert_eq!(subjects(&change(&work).await), ["goal"]);
+}
+
+/// A plan could name this difference before migration 6.
+#[sqlx::test]
+async fn an_issue_that_planned_a_change_of_an_interface_goes_on(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let planner = work.until_running(|job| *job == Job::Plan).await;
+    let added = MapDifference::PartAdded {
+        part: "folder".to_owned(),
+    };
+    let mut plan = planned();
+    if let RunResult::Planned { map_change, .. } = &mut plan {
+        map_change.push(added);
+    }
+    work.hand_in(Caller::Run(planner), planner, plan)
+        .await
+        .unwrap();
+    work.until_running(|job| matches!(job, Job::Build { .. }))
+        .await;
+    sqlx::raw_sql(
+        r#"alter table run disable trigger a_result_is_final;
+        update run set report = replace(report::text, 'part_added', 'interface_changed')::jsonb;
+        alter table run enable trigger a_result_is_final;
+        update issue set map_change = '[{"kind": "interface_changed", "part": "folder"}]'"#,
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    sqlx::raw_sql(include_str!(
+        "../../migrations/0006_drop_interface_changes.sql"
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let before = change(&work).await;
+    assert_eq!(before.planned_map, []);
+    assert_eq!(subjects(&before), ["goal", "map_change"]);
+    work.until_running(|job| matches!(job, Job::Review { .. }))
+        .await;
+    let builds = work.jobs.values();
+    let builds = builds.filter(|job| matches!(job, Job::Build { .. }));
+    assert_eq!(builds.count(), 1);
+    assert_eq!(change(&work).await.decisions, before.decisions);
+    let (status, _) = get::<Value>(&pool, &format!("/api/issues/{}/history", work.issue)).await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 /// The words of these runs can tell a builder about the hidden checks.

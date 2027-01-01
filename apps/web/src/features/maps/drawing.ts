@@ -68,7 +68,6 @@ function moveOf(
 			return { from: difference.from, to: difference.to, mark: "added" };
 		case "link_removed":
 			return { from: difference.from, to: difference.to, mark: "removed" };
-		case "interface_changed":
 		case "library_added":
 		case "library_removed":
 		case "promise_changed":
