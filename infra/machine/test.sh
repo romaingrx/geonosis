@@ -61,10 +61,14 @@ refusal=$(as_core env KUBECONFIG=/etc/geonosis/kubeconfig k3s kubectl get --name
   fail 'core can read secrets'
 [[ $refusal == *Forbidden* ]] || fail "$refusal"
 as_core cat /etc/geonosis/gateway/anthropic >/dev/null 2>&1 && fail 'core can read the key of the provider'
-as_core cat /etc/geonosis/github.pem >/dev/null || fail 'core cannot read the key of the GitHub App'
+for secret in /etc/geonosis/github.{pem,secret}; do
+  as_core cat "$secret" >/dev/null || fail "core cannot read $secret"
+done
 for user in "$(stat --format %u /etc/geonosis/gateway/anthropic)" "$(id --user nobody)"; do
-  setpriv --reuid "$user" --clear-groups cat /etc/geonosis/github.pem >/dev/null 2>&1 &&
-    fail "user $user can read the key of the GitHub App"
+  for secret in /etc/geonosis/github.{pem,secret}; do
+    setpriv --reuid "$user" --clear-groups cat "$secret" >/dev/null 2>&1 &&
+      fail "user $user can read $secret"
+  done
 done
 
 conversations=/var/lib/geonosis/conversations

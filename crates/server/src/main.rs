@@ -4,7 +4,7 @@ use std::{
     fs,
     future::pending,
     io::{self, Write as _},
-    net::Ipv4Addr,
+    net::{Ipv4Addr, SocketAddr},
     num::NonZeroU32,
     path::{Path, PathBuf},
     process::ExitCode,
@@ -21,11 +21,12 @@ use kube::{
 };
 use server::{
     ForPods, Listeners,
+    authentication::SignIn,
     conversations::{Conversations, Limits},
     database::{self, OpenError},
     github::{
-        APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubError, RegisterError, Registration,
-        register,
+        APP_ID, AppFiles, AppFilesError, AppName, GitHub, GitHubApp, GitHubError, RegisterError,
+        Registration, SignInSettingsError, register,
     },
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
@@ -38,6 +39,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::net::TcpListener;
 
+const PEOPLE_LISTEN: &str = "GEONOSIS_LISTEN";
 const CONVERSATIONS: &str = "GEONOSIS_CONVERSATIONS";
 const PODS_LISTEN: &str = "GEONOSIS_PODS_LISTEN";
 const KUBECONFIG: &str = "GEONOSIS_KUBECONFIG";
@@ -48,18 +50,24 @@ const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
 const RUN_LIMIT: &str = "GEONOSIS_RUN_LIMIT";
 const GITHUB_KEY_FILE: &str = "GEONOSIS_GITHUB_KEY_FILE";
+/// With this secret of the app, people sign in.
+const GITHUB_SECRET_FILE: &str = "GEONOSIS_GITHUB_SECRET_FILE";
 /// Only for a stand-in, because the links that a person gets are those of the public one.
 const GITHUB_API: &str = "GEONOSIS_GITHUB_API";
-const PUBLIC_GITHUB: &str = "https://api.github.com";
+const PUBLIC_GITHUB_API: &str = "https://api.github.com";
+const GITHUB_WEB: &str = "GEONOSIS_GITHUB_WEB";
+const PUBLIC_GITHUB_WEB: &str = "https://github.com";
 /// With one of these, core works by itself and needs the others too.
-const FOR_CORE: [&str; 7] = [
+const FOR_CORE: [&str; 9] = [
     PRODUCTS,
     CORE,
     GATEWAY,
     RUN_LIMIT,
     APP_ID,
     GITHUB_KEY_FILE,
+    GITHUB_SECRET_FILE,
     GITHUB_API,
+    GITHUB_WEB,
 ];
 
 const POD_SIZE: PodSize = PodSize {
@@ -101,6 +109,9 @@ struct CreateApp {
     /// The file that gets the private key
     #[arg(long)]
     key: PathBuf,
+    /// The file that gets the secret with which people sign in
+    #[arg(long)]
+    client_secret: PathBuf,
 }
 
 /// Each one reads the repo in the current folder, from its root.
@@ -159,6 +170,16 @@ enum CommandError {
     // Without the path, because somebody may have set the key itself.
     #[error("cannot read the file of GEONOSIS_GITHUB_KEY_FILE: {0}")]
     GitHubKey(#[source] io::Error),
+    #[error("cannot read the file of {GITHUB_SECRET_FILE}: {0}")]
+    GitHubSecret(#[source] io::Error),
+    #[error("the file of {GITHUB_SECRET_FILE} is empty")]
+    NoGitHubSecret,
+    #[error("nobody can sign in with {GITHUB_WEB}: {0}")]
+    SignIn(#[from] SignInSettingsError),
+    #[error(
+        "without {APP_ID} nobody has to sign in, so {PEOPLE_LISTEN} cannot be {0}, which other machines can reach"
+    )]
+    OpenToAll(SocketAddr),
     #[error("cannot connect to GitHub: {0}")]
     GitHub(#[from] GitHubError),
     #[error(transparent)]
@@ -229,8 +250,9 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let people = listen("GEONOSIS_LISTEN", "127.0.0.1:4000").await?;
+    let people = listen(PEOPLE_LISTEN, "127.0.0.1:4000").await?;
     let work = Work::read().await?;
+    work.check_reach(&people)?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
     let folder = PathBuf::from(setting(CONVERSATIONS, "/var/lib/geonosis")?);
@@ -238,22 +260,30 @@ async fn serve() -> Result<(), CommandError> {
         Conversations::open(folder, Limits::default()).map_err(CommandError::Conversations)?;
 
     let pool = database::open(&database).await?;
-    let (person, pods, core) = match work {
-        Work::People => (people::enroll(&pool, &login).await?, None, None),
-        Work::Pods(cluster) => (
-            people::enroll(&pool, &login).await?,
-            Some(cluster.for_pods(Products::default(), GitHub::default())),
-            None,
-        ),
+    let (person, sign_in, pods, core) = match work {
+        Work::People => {
+            let person = people::enroll(&pool, &login).await?;
+            (person, SignIn::Off(person), None, None)
+        }
+        Work::Pods(cluster) => {
+            let person = people::enroll(&pool, &login).await?;
+            let pods = cluster.for_pods(Products::default(), GitHub::default());
+            (person, SignIn::Off(person), Some(pods), None)
+        }
         Work::Core(cluster, core) => {
-            let github = core.github().await?;
+            let app = core.app().await?;
+            let sign_in = SignIn::GitHub(Arc::new(
+                app.sign_in(&core.github_web, core.github_secret.clone())?,
+            ));
+            let github = core.github(&app).await?;
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;
             let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
-            (person, Some(cluster.for_pods(products, github)), Some(core))
+            let pods = cluster.for_pods(products, github);
+            (person, sign_in, Some(pods), Some(core))
         }
     };
-    people::make_admin(&pool, person).await?;
+    people::make_only_admin(&pool, person).await?;
     let core = Box::pin(async {
         match core {
             Some(core) => core.run().await,
@@ -263,7 +293,7 @@ async fn serve() -> Result<(), CommandError> {
     server::serve(
         Listeners { people, pods },
         pool,
-        person,
+        sign_in,
         conversations,
         core,
     )
@@ -281,6 +311,20 @@ enum Work {
 }
 
 impl Work {
+    /// Without core, nobody has to sign in.
+    fn check_reach(&self, people: &TcpListener) -> Result<(), CommandError> {
+        match self {
+            Self::People | Self::Pods(_) => {
+                let address = people.local_addr().map_err(CommandError::Serve)?;
+                let is_ours = address.ip().is_loopback();
+                is_ours
+                    .then_some(())
+                    .ok_or(CommandError::OpenToAll(address))
+            }
+            Self::Core(..) => Ok(()),
+        }
+    }
+
     async fn read() -> Result<Self, CommandError> {
         let is_set = |name: &&str| env::var_os(name).is_some();
         if FOR_CORE.iter().any(is_set) {
@@ -301,6 +345,8 @@ struct CoreSettings {
     github_api: String,
     github_app: u64,
     github_key: String,
+    github_web: String,
+    github_secret: String,
 }
 
 impl CoreSettings {
@@ -313,19 +359,25 @@ impl CoreSettings {
         let run_limit = parsed(RUN_LIMIT, "2")?;
         let github_app = parsed(APP_ID, "123456")?;
         let github_key = setting(GITHUB_KEY_FILE, "/etc/geonosis/github.pem")?;
+        let github_secret = setting(GITHUB_SECRET_FILE, "/etc/geonosis/github.secret")?;
         Ok(Self {
             products: Settings::read(Path::new(&products))?,
             addresses,
             run_limit,
-            github_api: github_api()?,
+            github_api: address_of_github(GITHUB_API, PUBLIC_GITHUB_API)?,
             github_app,
             github_key: fs::read_to_string(github_key).map_err(CommandError::GitHubKey)?,
+            github_web: address_of_github(GITHUB_WEB, PUBLIC_GITHUB_WEB)?,
+            github_secret: read_secret(&github_secret)?,
         })
     }
 
-    async fn github(&self) -> Result<GitHub, GitHubError> {
-        let repos = self.products.repos().cloned().collect();
-        GitHub::connect(&self.github_api, self.github_app, &self.github_key, repos).await
+    async fn app(&self) -> Result<GitHubApp, GitHubError> {
+        GitHubApp::connect(&self.github_api, self.github_app, &self.github_key).await
+    }
+
+    async fn github(&self, app: &GitHubApp) -> Result<GitHub, GitHubError> {
+        GitHub::connect(app, self.products.repos().cloned().collect()).await
     }
 
     async fn connect(
@@ -392,14 +444,19 @@ async fn create_app(command: CreateApp) -> Result<(), CommandError> {
         port,
         settings,
         key,
+        client_secret,
     } = command;
     let page = |cause| CommandError::Page { port, cause };
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await;
     let listener = listener.map_err(page)?;
     let free = listener.local_addr().map_err(page)?.port();
     // Only after the port is ours, because another start may wait with the same files.
-    let files = AppFiles::open(settings, key)?;
-    let registration = Registration::new(&github_api()?, name, free)?;
+    let files = AppFiles::open(settings, key, client_secret)?;
+    let registration = Registration::new(
+        &address_of_github(GITHUB_API, PUBLIC_GITHUB_API)?,
+        name,
+        free,
+    )?;
     print(&format!("Open {}", registration.page()))?;
     let install = register(listener, registration, files).await?;
     print(&format!("Saved. Install the app on your repos: {install}"))
@@ -472,10 +529,20 @@ fn print(text: &str) -> Result<(), CommandError> {
     writeln!(io::stdout(), "{text}").map_err(CommandError::Print)
 }
 
-fn github_api() -> Result<String, CommandError> {
-    match env::var(GITHUB_API) {
-        Err(VarError::NotPresent) => Ok(PUBLIC_GITHUB.to_owned()),
-        Err(VarError::NotUnicode(_)) => Err(CommandError::UnreadableSetting(GITHUB_API)),
+/// Without the line break at its end.
+fn read_secret(path: &str) -> Result<String, CommandError> {
+    let text = fs::read_to_string(path).map_err(CommandError::GitHubSecret)?;
+    let secret = text.trim_end();
+    if secret.is_empty() {
+        return Err(CommandError::NoGitHubSecret);
+    }
+    Ok(secret.to_owned())
+}
+
+fn address_of_github(name: &'static str, public: &str) -> Result<String, CommandError> {
+    match env::var(name) {
+        Err(VarError::NotPresent) => Ok(public.to_owned()),
+        Err(VarError::NotUnicode(_)) => Err(CommandError::UnreadableSetting(name)),
         Ok(address) => Ok(address),
     }
 }

@@ -33,6 +33,7 @@ export const catalog = defineCommands({
 				keys: [[NAV_PREFIX, "P"]],
 				group: COMMAND_GROUPS.Navigation,
 			},
+			signOut: {},
 			newGoal: {
 				keys: [[NEW_PREFIX, "G"]],
 				group: COMMAND_GROUPS.Create,

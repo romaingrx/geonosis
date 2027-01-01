@@ -1,3 +1,4 @@
+import type { Session } from "@geonosis/logic/session";
 import {
 	PALETTE_COMMAND_ID,
 	SHORTCUTS_SHEET_COMMAND_ID,
@@ -20,12 +21,13 @@ import { ChevronLeftIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Mark } from "./mark";
+import { Mark } from "../components/mark";
+import { AccountRow } from "./account-row";
 import { APP_PAGES, SETTINGS, SETTINGS_PAGES } from "./navigation";
 import { SidebarPage } from "./sidebar-page";
 import { useCloseDrawer } from "./use-close-drawer";
 
-export function AppSidebar() {
+export function AppSidebar({ session }: { session: Session }) {
 	const { t } = useLingui();
 	const isInSettings = useMatchRoute()({ to: SETTINGS, fuzzy: true }) !== false;
 	useCloseDrawer();
@@ -62,6 +64,7 @@ export function AppSidebar() {
 						<SidebarMenuCommandButton commandId={SHORTCUTS_SHEET_COMMAND_ID} />
 					</SidebarMenuItem>
 					{!isInSettings && <SidebarPage to={SETTINGS} />}
+					{session.way !== "nothing" && <AccountRow session={session} />}
 				</SidebarMenu>
 			</SidebarFooter>
 			<SidebarRail />

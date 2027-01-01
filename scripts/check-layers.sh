@@ -52,7 +52,7 @@ refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().'
 mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./people/service.rs ! -path ./saved_maps/service.rs ! -path ./history/changes.rs)
 refuse 'by_core' 'Only the steps of core, adding a person at the start, and the command that saves a map need no role. Ask with authorize().' "${others[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*')
-refuse '\b(enroll|enroll_account|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
+refuse '\b(enroll|enroll_account|make_only_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
 refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./documents/store.rs)

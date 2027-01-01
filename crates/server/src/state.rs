@@ -1,7 +1,8 @@
-use std::{convert::Infallible, future, sync::Arc};
+use std::sync::Arc;
 
 use api::errors::ErrorCode;
 use axum::{extract::FromRequestParts, http::request::Parts};
+use axum_extra::extract::CookieJar;
 use kernel::{
     actors::Caller,
     ids::{PersonId, RunId},
@@ -10,10 +11,11 @@ use sqlx::PgPool;
 use thiserror::Error;
 
 use crate::{
+    authentication::{Sessions, SignIn},
     context::Context,
     conversations::Conversations,
     github::GitHub,
-    http::{Bearer, Failure, OpenRequests},
+    http::{Bearer, Failure, OpenRequests, cookies},
     products::Products,
     reconciler::{OutsideError, ProductPods},
     tokens::{Audience, Tokens},
@@ -23,9 +25,25 @@ use crate::{
 #[derive(Clone, Debug)]
 pub(crate) struct People {
     pub(crate) pool: PgPool,
-    /// Until there is a sign-in, everyone who reaches this listener is this person.
-    pub(crate) person: PersonId,
+    pub(crate) sign_in: SignIn,
     pub(crate) conversations: Conversations,
+}
+
+#[derive(Debug, Error)]
+#[error("sign in first")]
+struct NotSignedIn;
+
+impl People {
+    async fn person(&self, jar: &CookieJar) -> Result<PersonId, Failure> {
+        let found = match &self.sign_in {
+            SignIn::Off(person) => Some(*person),
+            SignIn::GitHub(_) => match cookies::session(jar) {
+                Some(token) => Sessions::new(self.pool.clone()).person(&token).await?,
+                None => None,
+            },
+        };
+        found.ok_or_else(|| Failure::new(ErrorCode::NotSignedIn, &NotSignedIn))
+    }
 }
 
 /// What the listener for the pods of runs keeps as long as it runs.
@@ -85,13 +103,13 @@ where
 }
 
 impl FromRequestParts<People> for Context {
-    type Rejection = Infallible;
+    type Rejection = Failure;
 
-    fn from_request_parts(
-        _parts: &mut Parts,
-        state: &People,
-    ) -> impl Future<Output = Result<Self, Infallible>> {
-        future::ready(Ok(Self::new(state.pool.clone(), Caller::Web(state.person))))
+    async fn from_request_parts(parts: &mut Parts, state: &People) -> Result<Self, Failure> {
+        let person = state
+            .person(&CookieJar::from_headers(&parts.headers))
+            .await?;
+        Ok(Self::new(state.pool.clone(), Caller::Web(person)))
     }
 }
 

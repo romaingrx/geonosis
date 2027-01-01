@@ -1,4 +1,4 @@
--- Takes migration 10 back, to run it on what the program saved.
+-- Takes migration 11 back, to run it on what the program saved.
 create type horizon as enum ('now', 'next', 'later');
 create table goal_edit (
     goal_id uuid not null references goal,

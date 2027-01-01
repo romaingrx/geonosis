@@ -5,12 +5,12 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { catalog } from "../commands/catalog";
-import { Page } from "../components/page";
-import { WaitingCount } from "../features/waiting/waiting-count";
-import { WaitingList } from "../features/waiting/waiting-list";
+import { catalog } from "../../commands/catalog";
+import { Page } from "../../components/page";
+import { WaitingCount } from "../../features/waiting/waiting-count";
+import { WaitingList } from "../../features/waiting/waiting-list";
 
-export const Route = createFileRoute("/waiting")({
+export const Route = createFileRoute("/_app/waiting")({
 	staticData: {
 		destination: {
 			title: msg`Waiting for you`,

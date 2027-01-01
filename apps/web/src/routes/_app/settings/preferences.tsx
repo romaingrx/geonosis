@@ -9,11 +9,11 @@ import { TitledPageHeader } from "@geonosis/ui/patterns/titled-page-header";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { createFileRoute } from "@tanstack/react-router";
-import { catalog } from "../../commands/catalog";
-import { Page } from "../../components/page";
-import { LanguageControl } from "../../features/preferences/language-control";
+import { catalog } from "../../../commands/catalog";
+import { Page } from "../../../components/page";
+import { LanguageControl } from "../../../features/preferences/language-control";
 
-export const Route = createFileRoute("/settings/preferences")({
+export const Route = createFileRoute("/_app/settings/preferences")({
 	staticData: {
 		destination: {
 			title: msg`Preferences`,

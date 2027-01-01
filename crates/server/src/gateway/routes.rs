@@ -52,7 +52,6 @@ enum Refused {
             ("geonosis-provider"),
             ("geonosis-model"),
         )),
-        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         UsualErrors,
     ),

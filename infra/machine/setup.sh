@@ -10,7 +10,7 @@ fail() {
 
 person=${1:-}
 key=/etc/geonosis/gateway/anthropic
-app_key=/etc/geonosis/github.pem
+app_secrets=(/etc/geonosis/github.pem /etc/geonosis/github.secret)
 [[ -n $person ]] || fail 'give your GitHub login'
 [[ $EUID == 0 ]] || fail 'run this with sudo'
 [[ -s $key ]] || fail "write the key of Anthropic to $key"
@@ -50,10 +50,11 @@ chown geonosis /etc/geonosis/kubeconfig
 echo "GEONOSIS_PERSON=$person" >/etc/geonosis/core.env
 # Without the settings of a person, core only answers people and pods.
 [[ ! -e /etc/geonosis/loop.env ]] || cat infra/machine/core/loop-defaults.env >>/etc/geonosis/core.env
-if [[ -e $app_key ]]; then
-  chown geonosis "$app_key"
-  chmod 400 "$app_key"
-fi
+for secret in "${app_secrets[@]}"; do
+  [[ -e $secret ]] || continue
+  chown geonosis "$secret"
+  chmod 400 "$secret"
+done
 install --mode 644 infra/machine/core/geonosis.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --quiet geonosis
@@ -71,7 +72,8 @@ docker run --detach --name geonosis-gateway --network host --restart unless-stop
 answers() {
   curl --silent --show-error --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$@"
 }
-answers --fail http://127.0.0.1:4000/api/issues || {
+# The way to sign in is open to everyone.
+answers --fail http://127.0.0.1:4000/api/session/github || {
   journalctl --sync
   journalctl --unit geonosis --identifier geonosis --lines 5 --output cat >&2
   fail 'core does not answer, see journalctl --unit geonosis'

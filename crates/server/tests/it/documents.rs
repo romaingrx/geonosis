@@ -279,7 +279,7 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
 
     for script in [
         include_str!("before_documents.sql"),
-        include_str!("../../migrations/0010_create_document.sql"),
+        include_str!("../../migrations/0011_create_document.sql"),
     ] {
         sqlx::raw_sql(script).execute(&pool).await.unwrap();
     }
