@@ -8,7 +8,7 @@ import { setupViewport } from "@geonosis/ui/testing/viewport";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CONTENT_ID } from "../../src/frame/content";
+import { CONTENT_ID } from "../../src/components/content";
 import {
 	APP_PAGES,
 	SETTINGS,

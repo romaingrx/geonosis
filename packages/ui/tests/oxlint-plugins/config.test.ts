@@ -9,10 +9,12 @@ import { z } from "zod";
 const UI = resolve(import.meta.dirname, "../..");
 const ROOT = resolve(UI, "../..");
 
-function oxlint(...args: string[]) {
+const WEB = join(ROOT, "apps/web");
+
+function oxlint(cwd: string, ...args: string[]) {
 	const bin = join(ROOT, "node_modules/.bin/oxlint");
 	const { status, stdout, stderr, error } = spawnSync(bin, args, {
-		cwd: UI,
+		cwd,
 		encoding: "utf8",
 	});
 	if (error) throw error;
@@ -48,21 +50,22 @@ afterEach(() => {
 	for (const folder of planted.splice(0)) rmSync(folder, { recursive: true });
 });
 
-/** Lints `code` as a new source file in the folder `parent` of `src/`. */
-function lint(code: string, parent = "components/app-sheet") {
-	const folder = mkdtempSync(join(UI, "src", parent, "planted-"));
+/** Lints `code` as a new file in the folder `parent`, as `pnpm run lint` does. */
+function lint(code: string, parent = "packages/ui/src/components/app-sheet") {
+	const folder = mkdtempSync(join(ROOT, parent, "planted-"));
 	planted.push(folder);
 	writeFileSync(join(folder, "planted.tsx"), code);
-	return oxlint("--type-aware", "--format=unix", folder);
+	return oxlint(ROOT, "--type-aware", "--format=unix", folder);
 }
 
 describe("the oxlint config", () => {
 	// oxlint drops a rule without an error when its plugin is not in `plugins`.
-	it("runs each rule that it names", () => {
-		const resolved = ruleNames(JSON.parse(oxlint("--print-config").output));
+	it.each([UI, WEB])("runs each rule that it names in %s", (folder) => {
+		const { output } = oxlint(folder, "--print-config");
+		const resolved = ruleNames(JSON.parse(output));
 		const declared = [
 			...declaredRules(join(ROOT, ".oxlintrc.jsonc")),
-			...declaredRules(join(UI, ".oxlintrc.jsonc")),
+			...declaredRules(join(folder, ".oxlintrc.jsonc")),
 		];
 
 		expect(declared.filter((rule) => !resolved.has(rule))).toEqual([]);
@@ -111,6 +114,55 @@ describe("the oxlint config", () => {
 		},
 	])("refuses $mistake", ({ code, error }) => {
 		expect(lint(code).output).toContain(error);
+	});
+
+	it.each([
+		{
+			mistake: "React in logic",
+			parent: "packages/logic/src",
+			code: 'export { useState } from "react";\n',
+			error: "must not import `react`",
+		},
+		{
+			mistake: "React in i18n",
+			parent: "packages/i18n/src",
+			code: 'export { useState } from "react";\n',
+			error: "must not import `react`",
+		},
+		{
+			mistake: "a feature in a shared component",
+			parent: "apps/web/src/components",
+			code: 'export { GoalWords } from "../../features/goals/goal-words";\n',
+			error: "must not import `features`",
+		},
+		{
+			mistake: "a file of another feature",
+			parent: "apps/web/src/features/goals",
+			code: 'export { drawMap } from "../../maps/drawing";\n',
+			error: "only through its `embeds.ts`",
+		},
+		...[
+			"alert-dialog",
+			"context-menu",
+			"dialog",
+			"drawer",
+			"dropdown-menu",
+			"heading",
+			"sheet",
+		].map((name) => ({
+			mistake: `the raw ${name} in a page`,
+			parent: "apps/web/src/components",
+			code: `export * from "@geonosis/ui/${name}";\n`,
+			error: `'@geonosis/ui/${name}' import is restricted`,
+		})),
+		...["msw", "msw/http"].map((name) => ({
+			mistake: `a URL written by hand with ${name} in a test`,
+			parent: "apps/web/tests",
+			code: `export { http } from "${name}";\n`,
+			error: `'http' import from '${name}' is restricted`,
+		})),
+	])("refuses $mistake", ({ parent, code, error }) => {
+		expect(lint(code, parent).output).toContain(error);
 	});
 
 	it("accepts a clean file", () => {
