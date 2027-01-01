@@ -1,11 +1,18 @@
-import { ActivityEvent, ActivityFold } from "@geonosis/ui/components/activity";
+import type { Run } from "@geonosis/logic/issues";
+import {
+	ActivityDetailRow,
+	ActivityDisclosure,
+	ActivityEvent,
+} from "@geonosis/ui/components/activity";
 import { StatusGlyph } from "@geonosis/ui/components/status";
+import { Time } from "@geonosis/ui/components/timezone";
 import { AuthorName } from "./author-name";
 import type { EventOf, RunKind, RunStep } from "./lines/line";
 import { runAsked } from "./lines/run-asked";
 import { runEnded } from "./lines/run-ended";
 import { runRenewed } from "./lines/run-renewed";
 import { runStarted } from "./lines/run-started";
+import { hasDetails, RunDetails } from "./run-details";
 
 const STEPS: { readonly [Kind in RunKind]: RunStep<Kind> } = {
 	run_asked: runAsked,
@@ -18,19 +25,24 @@ interface RunLineProps<Kind extends RunKind> {
 	event: EventOf<Kind>;
 	/** The steps of the same run before it, from new to old. */
 	earlier: ReadonlyArray<EventOf<RunKind>>;
+	/** Undefined until the runs are loaded. */
+	run: Run | undefined;
+	onRead: () => void;
 }
 
-/** A step of a run, which opens on the steps before it. */
+/** The newest step of a run, which opens on what the run said and on the steps before it. */
 export function RunLine<Kind extends RunKind>({
-	event: { change, at, by },
+	event,
 	earlier,
+	run,
+	onRead,
 }: RunLineProps<Kind>) {
-	const { stage, Sentence }: RunStep<Kind> = STEPS[change.kind];
+	const { change, at } = event;
+	const { stage }: RunStep<Kind> = STEPS[change.kind];
 	const bullet = <StatusGlyph stage={stage(change)} decorative />;
-	const sentence = (
-		<Sentence author={<AuthorName author={by} />} change={change} />
-	);
-	if (earlier.length === 0) {
+	const sentence = <StepSentence event={event} />;
+	const details = run && hasDetails(run) ? <RunDetails run={run} /> : null;
+	if (earlier.length === 0 && details === null) {
 		return (
 			<ActivityEvent bullet={bullet} time={at}>
 				{sentence}
@@ -38,10 +50,32 @@ export function RunLine<Kind extends RunKind>({
 		);
 	}
 	return (
-		<ActivityFold bullet={bullet} time={at} summary={sentence}>
+		<ActivityDisclosure
+			bullet={bullet}
+			time={at}
+			summary={sentence}
+			onOpenChange={(isOpen) => {
+				if (isOpen) onRead();
+			}}
+		>
+			{details}
 			{earlier.map((step) => (
-				<RunLine key={step.id} event={step} earlier={[]} />
+				<ActivityDetailRow
+					key={step.id}
+					meta={<Time date={step.at} format="compact" />}
+				>
+					<StepSentence event={step} />
+				</ActivityDetailRow>
 			))}
-		</ActivityFold>
+		</ActivityDisclosure>
 	);
+}
+
+function StepSentence<Kind extends RunKind>({
+	event: { change, by },
+}: {
+	event: EventOf<Kind>;
+}) {
+	const { Sentence }: RunStep<Kind> = STEPS[change.kind];
+	return <Sentence author={<AuthorName author={by} />} change={change} />;
 }

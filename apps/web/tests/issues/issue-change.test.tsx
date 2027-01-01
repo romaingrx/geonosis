@@ -5,7 +5,12 @@ import {
 	handleGetMap,
 } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
-import type { ChangeDetails, Decision, Run } from "@geonosis/logic/issues";
+import type {
+	ChangeDetails,
+	Decision,
+	IssueEvent,
+	Run,
+} from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -72,10 +77,11 @@ const RUN: Run = {
 	created_at: AT,
 };
 
-const CHANGE: ChangeDetails = {
+const CHANGE = {
 	goal: makeGoal({
 		number: 1,
 		product: "shop",
+		version: GOAL.version,
 		text: {
 			...makeGoal().text,
 			outcome: "People see the date",
@@ -90,10 +96,28 @@ const CHANGE: ChangeDetails = {
 	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
-};
+} satisfies ChangeDetails;
+
+function ended({ id, job, status }: Run): IssueEvent[] {
+	if (status === "asked" || status === "started") return [];
+	return [
+		{
+			id,
+			at: AT,
+			by: { kind: "app", name: "Geonosis", person: null },
+			change: { kind: "run_ended", run: id, job, outcome: status, cause: null },
+		},
+	];
+}
 
 async function openChange(change: Partial<ChangeDetails> = {}) {
-	server.use(handleGetIssueChange({ body: { ...CHANGE, ...change } }));
+	const body = { ...CHANGE, ...change };
+	server.use(
+		handleGetIssueChange({ body }),
+		handleGetIssueHistory({
+			body: { items: body.runs.flatMap(ended), next: null },
+		}),
+	);
 	const app = openApp("/issues/7");
 	await screen.findByRole("heading", { name: "What must be true" });
 	return app;
@@ -101,6 +125,13 @@ async function openChange(change: Partial<ChangeDetails> = {}) {
 
 const rows = (name: string) =>
 	within(screen.getByRole("list", { name })).getAllByRole("listitem");
+
+const goalAt = (version: string) => ({ ...CHANGE.goal, version });
+
+const answersToGoal = () =>
+	screen
+		.getAllByText(/^ada (approved|refused)/)
+		.map((line) => line.textContent.split(",")[0]);
 
 beforeEach(() => {
 	server.use(
@@ -130,9 +161,9 @@ describe("the change on the page of an issue", () => {
 				name: "Do you want to merge this? Waits for ada",
 			}),
 		).toBeVisible();
-		expect(rows("Decisions").map((row) => row.textContent)).toEqual([
-			expect.stringContaining("Yes: Good"),
-		]);
+		expect(screen.getByText(/ada approved this goal/)).toHaveTextContent(
+			/: Good$/,
+		);
 		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
 		expect(await findFact("Proven")).toHaveTextContent("1 of 2");
 		expect(await findFact("Known cost")).toHaveTextContent("$0.41");
@@ -153,6 +184,34 @@ describe("the change on the page of an issue", () => {
 			})),
 		});
 		expect(await findFact("Now")).toHaveTextContent(words);
+	});
+
+	it("says when an answer was about other words of the goal", async () => {
+		const answer = (version: string, option: string, id: string): Decision => {
+			if (GOAL.state.kind !== "answered") throw new Error("it is not answered");
+			const answered = { ...GOAL.state.answer, option, reason: null };
+			return {
+				...GOAL,
+				id,
+				version,
+				state: { ...GOAL.state, answer: answered },
+			};
+		};
+		const first = answer("1", "no", RUN.id);
+		const second = answer("2", "yes", GOAL.id);
+		const merged = { ...first, id: MERGE.id, subject: MERGE.subject };
+		const decisions = [first, second, merged];
+		const { unmount } = await openChange({ decisions, goal: goalAt("2") });
+		expect(answersToGoal()).toEqual([
+			"ada approved this goal",
+			"ada refused another version of this goal",
+		]);
+		unmount();
+		await openChange({ decisions, goal: goalAt("3") });
+		expect(answersToGoal()).toEqual([
+			"ada approved another version of this goal",
+			"ada refused another version of this goal",
+		]);
 	});
 
 	it("names a question before the run that goes on", async () => {
@@ -202,8 +261,9 @@ describe("the change on the page of an issue", () => {
 		expect(rows("What must be true").map((row) => row.textContent)).toEqual([
 			"shop date shows a dateRun shop dateNot proven",
 		]);
-		await user.click(screen.getByRole("button", { name: /^Runs/ }));
-		await user.click(screen.getByRole("button", { name: /^Build/ }));
+		await user.click(
+			await screen.findByRole("button", { name: /ended Build/ }),
+		);
 		expect((await screen.findByText("Command:")).tagName).toBe("STRONG");
 		expect(screen.getByText("check").tagName).toBe("CODE");
 		expect(screen.queryByRole("img", { name: "x" })).not.toBeInTheDocument();
@@ -216,8 +276,9 @@ describe("the change on the page of an issue", () => {
 		await openChange({
 			runs: [{ ...RUN, job: "check", summary: { kind: "shown", text } }],
 		});
-		await user.click(screen.getByRole("button", { name: /^Runs/ }));
-		await user.click(screen.getByRole("button", { name: /^Check/ }));
+		await user.click(
+			await screen.findByRole("button", { name: /ended Check/ }),
+		);
 		expect(screen.getByText(/__init__/).textContent).toBe(text);
 	});
 
@@ -281,21 +342,30 @@ describe("the change on the page of an issue", () => {
 
 	it("shows the cost of a run whose summary is not told yet", async () => {
 		await openChange({ runs: [{ ...RUN, summary: null }] });
-		await userEvent.click(screen.getByRole("button", { name: /Runs/ }));
 		await userEvent.click(
-			await screen.findByRole("button", { name: /Build: Passed/ }),
+			await screen.findByRole("button", { name: /ended Build/ }),
 		);
 		expect(screen.getByText("Cost")).toBeVisible();
 		expect(screen.queryByText("What it said")).toBeNull();
 	});
 
-	it("shows what a run said", async () => {
-		await openChange();
-		await userEvent.click(screen.getByRole("button", { name: /Runs/ }));
+	it("shows what a run said and its model", async () => {
+		await openChange({
+			runs: [{ ...RUN, model_answered: "claude-sonnet-5-6" }],
+		});
 		await userEvent.click(
-			await screen.findByRole("button", { name: /Build: Passed/ }),
+			await screen.findByRole("button", { name: /ended Build/ }),
 		);
 		expect(screen.getByText("Added the part delivery.")).toBeVisible();
+		expect(screen.getByText("claude-sonnet-5-6")).toBeVisible();
+	});
+
+	it("does not open a run that has nothing to show", async () => {
+		await openChange({
+			runs: [{ ...RUN, summary: null, cost_micro_usd: null }],
+		});
+		expect(await screen.findByText(/ended/)).toBeVisible();
+		expect(screen.queryByRole("button", { name: /ended Build/ })).toBeNull();
 	});
 
 	it("says that nothing is planned yet", async () => {

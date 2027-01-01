@@ -1,6 +1,9 @@
 import { ActivityNote } from "@geonosis/ui/components/activity";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { CodeLinks } from "../../change/code-links";
+import { codeOf } from "../../change/code-of";
+import { useOptionLabel } from "../../change/use-option-label";
 import { useReasonText } from "../../use-reason-text";
 import { APPROVALS } from "../labels";
 import { AuthorBullet } from "./author-bullet";
@@ -11,14 +14,19 @@ export function AnsweredLine({
 	at,
 	by,
 	change,
+	decisions,
 }: LineProps<"answered">) {
 	const { i18n } = useLingui();
+	const optionLabel = useOptionLabel();
 	const reasonText = useReasonText();
 	const { topic } = change;
-	const option = <strong>{change.option}</strong>;
+	const option = <strong>{optionLabel(change.option)}</strong>;
 	const question = <InlineMarkdown source={change.question} />;
 	const label = APPROVALS[topic];
 	const approval = label === null ? null : i18n._(label);
+	const subject = decisions.find(({ id }) => id === change.decision)?.subject;
+	const hasBody =
+		change.reason !== null || (subject && codeOf(subject).length > 0);
 	return (
 		<ActivityNote
 			bullet={<AuthorBullet name={by.name} />}
@@ -39,9 +47,14 @@ export function AnsweredLine({
 				)
 			}
 		>
-			{change.reason === null ? null : (
-				<MarkdownView source={reasonText(change.reason)} />
-			)}
+			{hasBody ? (
+				<div className="flex flex-col gap-2">
+					{change.reason === null ? null : (
+						<MarkdownView source={reasonText(change.reason)} />
+					)}
+					{subject ? <CodeLinks subject={subject} /> : null}
+				</div>
+			) : null}
 		</ActivityNote>
 	);
 }
