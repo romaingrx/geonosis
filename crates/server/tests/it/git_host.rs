@@ -75,6 +75,10 @@ pub(crate) enum Trouble {
     Move(Value),
     /// A rule of main refuses it, for example because a check still runs.
     Blocked,
+    /// The same, and these are the check suites of each commit, with their newest check runs.
+    Checks(Value),
+    /// The app may not read checks.
+    NoChecksRight,
     /// The app lost its access to every repo.
     Hidden,
     RateLimit,
@@ -404,6 +408,8 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
         | Trouble::After(_)
         | Trouble::Overtaken(_)
         | Trouble::Blocked
+        | Trouble::Checks(_)
+        | Trouble::NoChecksRight
         | Trouble::Git(_)
         | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
@@ -443,7 +449,12 @@ async fn installation(
 ) -> Answer {
     check_app(&shared, &headers)?;
     folder(&shared, &owner, &name)?;
-    Ok(Json(json!({"id": 7})))
+    let permissions = if matches!(lock(&shared).trouble, Trouble::NoChecksRight) {
+        json!({"contents": "write"})
+    } else {
+        json!({"contents": "write", "checks": "read"})
+    };
+    Ok(Json(json!({"id": 7, "permissions": permissions})))
 }
 
 async fn access_token(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
@@ -721,22 +732,40 @@ async fn graph(
     Json(body): Json<Value>,
 ) -> Answer {
     check_token(&headers)?;
-    if string(&body, "query").starts_with("query") {
+    let query = string(&body, "query");
+    if query.contains("checkSuites") {
+        return Ok(check_suites(&shared, &body["variables"]));
+    }
+    if query.starts_with("query") {
         return Ok(pull_state(&shared, &body["variables"]["branch"]));
     }
     move_main(&shared, &body)
 }
 
+fn check_suites(shared: &Shared, variables: &Value) -> Json<Value> {
+    let site = lock(shared);
+    let asked = (&variables["pull"], &variables["commit"]);
+    let mut pulls = site.pulls.iter();
+    assert!(pulls.any(|pull| (&pull["head"], &pull["sha"]) == asked));
+    let suites = if let Trouble::Checks(suites) = &site.trouble {
+        suites.clone()
+    } else {
+        json!([])
+    };
+    let commit = json!({"checkSuites": {"nodes": suites}});
+    Json(json!({"data": {"repository": {"commit": commit}}}))
+}
+
 fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {
     let site = lock(shared);
-    let state = if matches!(site.trouble, Trouble::Blocked) {
+    let state = if matches!(site.trouble, Trouble::Blocked | Trouble::Checks(_)) {
         "BLOCKED"
     } else {
         "CLEAN"
     };
     let of_branch = site.pulls.iter().filter(|pull| pull["head"] == *branch);
     let nodes: Vec<_> = of_branch
-        .map(|_| json!({"mergeStateStatus": state}))
+        .map(|pull| json!({"id": pull["head"], "mergeStateStatus": state}))
         .collect();
     Json(json!({"data": {"repository": {"pullRequests": {"nodes": nodes}}}}))
 }
@@ -759,13 +788,14 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
     };
     match site.trouble.clone() {
         Trouble::Move(answer) => return Ok(Json(answer)),
-        Trouble::Blocked => return refused("UNPROCESSABLE"),
+        Trouble::Blocked | Trouble::Checks(_) => return refused("UNPROCESSABLE"),
         Trouble::Overtaken(commit) => {
             git(&folder, &["update-ref", name, commit.as_str()], b"").unwrap();
         }
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
+        | Trouble::NoChecksRight
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent

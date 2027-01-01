@@ -157,4 +157,11 @@ impl Saved {
         changed(store::go_back(db, self.id, self.issue.state, to, blame).await?)?;
         self.entry(&IssueFact::went_back(self.issue.state, to, blame))
     }
+
+    /// What the next builder has to know about the attempt that is over.
+    pub(crate) fn set_back(&self) -> sqlx::Result<Vec<Entry>> {
+        let setbacks = self.issue.setbacks();
+        let facts = setbacks.iter().map(IssueFact::set_back);
+        facts.map(|fact| self.entry(&fact)).collect()
+    }
 }

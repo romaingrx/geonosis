@@ -8,7 +8,7 @@ use thiserror::Error;
 pub use self::service::{EnrollError, enroll, enroll_account, find, make_admin};
 pub(crate) use self::store::{account, names};
 use crate::{
-    history::{FromTo, Subject},
+    history::{FromTo, Message, Subject},
     keys::Key as _,
 };
 
@@ -81,5 +81,14 @@ impl Subject for PersonId {
 
     fn id(self) -> String {
         self.uuid().to_string()
+    }
+
+    fn told(fact: &PersonFact) -> Option<Message> {
+        match fact {
+            PersonFact::Added
+            | PersonFact::Linked { .. }
+            | PersonFact::Renamed
+            | PersonFact::Promoted { .. } => None,
+        }
     }
 }

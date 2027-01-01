@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use kernel::{
     gates::Main,
     ids::{IssueId, RunId},
+    issues::IssueState,
     repos::Commits,
     runs::{Moment, Place, Start},
     steps::{Seen, Step, World, next_step},
@@ -19,7 +20,7 @@ use crate::{
     issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
-    runs::{self, NewRun},
+    runs::{self, NewRun, Said},
 };
 
 /// What core saw outside, before the step.
@@ -30,6 +31,8 @@ pub struct Sight {
     pub main: Commits,
     /// A run in a pod ends well only through its result, never here.
     pub seen: BTreeMap<RunId, Seen>,
+    /// What the code host said about the end of a run.
+    pub summaries: BTreeMap<RunId, String>,
     /// Whether one more run may work in a pod.
     pub has_room: bool,
 }
@@ -74,7 +77,7 @@ pub async fn take(
     {
         return Ok(Step::Wait);
     }
-    Ok(save(change, product, &saved, step, &world).await?)
+    Ok(save(change, product, &saved, step, &world, &sight.summaries).await?)
 }
 
 /// None while the code host does not answer for one of the repos.
@@ -97,6 +100,7 @@ async fn save(
     saved: &Saved,
     step: Step,
     world: &World,
+    summaries: &BTreeMap<RunId, String>,
 ) -> sqlx::Result<Step> {
     let db = change.connection();
     let recorded = match &step {
@@ -124,7 +128,8 @@ async fn save(
             change.record(started)
         }
         Step::End(run, outcome) => {
-            let ended = runs::end(db, &product.name, *run, outcome, None).await?;
+            let summary = summaries.get(run).map(|summary| Said::Seen(summary));
+            let ended = runs::end(db, &product.name, *run, outcome, summary).await?;
             change.record(ended)
         }
         Step::Ask(question) => {
@@ -148,7 +153,15 @@ async fn save(
         }
         Step::Back { to, blame } => {
             let went = saved.go_back(db, *to, *blame).await?;
-            change.record(went)
+            let setbacks = match to {
+                IssueState::Build => saved.set_back()?,
+                IssueState::Plan | IssueState::Prove | IssueState::Ship | IssueState::Closed => {
+                    Vec::new()
+                }
+            };
+            setbacks
+                .into_iter()
+                .fold(change.record(went), Recorded::and)
         }
     };
     recorded.save().await?;

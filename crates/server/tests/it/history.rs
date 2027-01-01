@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use server::{
     events::{Detail, Event, InvalidName, Name},
-    history::{Change, Entry, Saved, Subject},
+    history::{Change, Entry, Message, Saved, Subject},
     numbers::{GoalNumber, IssueNumber},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -38,6 +38,10 @@ impl Subject for Stone {
 
     fn id(self) -> String {
         self.0.to_string()
+    }
+
+    fn told(StoneFact::Moved { .. }: &StoneFact) -> Option<Message> {
+        None
     }
 }
 

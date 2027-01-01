@@ -9,6 +9,7 @@ import type { EventOf, LineProps, OtherKind } from "./lines/line";
 import { PlannedLine } from "./lines/planned";
 import { QuestionReassignedLine } from "./lines/question-reassigned";
 import { ReassignedLine } from "./lines/reassigned";
+import { SetBackLine } from "./lines/set-back";
 import { WentBackLine } from "./lines/went-back";
 
 type Line<Kind extends OtherKind> = (props: LineProps<Kind>) => ReactNode;
@@ -20,6 +21,7 @@ const LINES: {
 	created: CreatedLine,
 	advanced: AdvancedLine,
 	went_back: WentBackLine,
+	set_back: SetBackLine,
 	reassigned: ReassignedLine,
 	dropped: DroppedLine,
 	planned: PlannedLine,

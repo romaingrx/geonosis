@@ -14,7 +14,7 @@ use uuid::Uuid;
 use super::{IssueFact, Issues, service::IssueError, store};
 use crate::{
     decisions::{self, DecisionFact, Words},
-    history::{self, Past, Subject as _},
+    history::{self, Message, Past, Subject as _},
     keys::Key as _,
     numbers::IssueNumber,
     pages::Slice,
@@ -30,13 +30,13 @@ pub(super) struct Happened {
 }
 
 #[derive(Clone, Copy)]
-enum About {
+pub(super) enum About {
     Issue,
     Run(RunId, Job),
     Decision(DecisionId),
 }
 
-enum Fact {
+pub(super) enum Fact {
     Issue(IssueFact),
     Run(RunId, Job, RunFact),
     Decision(DecisionId, DecisionFact),
@@ -71,7 +71,7 @@ impl Issues {
             decisions.keys().copied(),
         );
         let wanted: Vec<_> = subjects.keys().cloned().collect();
-        let page = history::page(&mut *db, &wanted, slice)
+        let page = history::page(&mut *db, &wanted, slice.after, Some(slice.rows()))
             .await?
             .into_iter()
             .map(|past| {
@@ -104,7 +104,7 @@ impl Issues {
 }
 
 /// By the names that the history gives them.
-fn subjects(
+pub(super) fn subjects(
     issue: IssueNumber,
     runs: impl Iterator<Item = (RunId, Job)>,
     decisions: impl Iterator<Item = DecisionId>,
@@ -118,7 +118,7 @@ fn subjects(
 }
 
 impl About {
-    fn fact(self, past: &Past) -> sqlx::Result<Fact> {
+    pub(super) fn fact(self, past: &Past) -> sqlx::Result<Fact> {
         Ok(match self {
             Self::Issue => Fact::Issue(past.fact::<IssueNumber>()?),
             Self::Run(run, job) => Fact::Run(run, job, past.fact::<RunId>()?),
@@ -128,6 +128,14 @@ impl About {
 }
 
 impl Fact {
+    pub(super) fn told(&self) -> Option<Message> {
+        match self {
+            Self::Issue(fact) => IssueNumber::told(fact),
+            Self::Run(_, _, fact) => RunId::told(fact),
+            Self::Decision(_, fact) => DecisionId::told(fact),
+        }
+    }
+
     fn people(&self) -> Vec<Uuid> {
         match self {
             Self::Issue(fact) => fact.people(),
@@ -157,6 +165,9 @@ impl Named {
                 from: state.from,
                 to: state.to,
                 failed: *failed,
+            },
+            IssueFact::SetBack { because } => IssueChange::SetBack {
+                because: because.clone(),
             },
             IssueFact::Reassigned { owner } => IssueChange::Reassigned {
                 from: self.person(owner.from)?,
@@ -231,7 +242,7 @@ fn of_run(id: RunId, job: Job, fact: &RunFact) -> IssueChange {
     }
 }
 
-fn missing() -> sqlx::Error {
+pub(super) fn missing() -> sqlx::Error {
     sqlx::Error::Decode("the history names something that is not there".into())
 }
 

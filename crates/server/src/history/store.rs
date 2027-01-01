@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{Entry, Past, Saved, facts::SavedFact};
-use crate::{columns::json, events::Event, keys::Key as _, pages::Slice};
+use crate::{columns::json, events::Event, keys::Key as _};
 
 /// What Geonosis itself writes has this source.
 const OWN: &str = "geonosis";
@@ -162,7 +162,8 @@ pub(super) async fn insert(db: impl PgExecutor<'_>, row: &Row) -> sqlx::Result<S
 pub(crate) async fn page(
     db: impl PgExecutor<'_>,
     subjects: &[String],
-    slice: &Slice<i64>,
+    before: Option<i64>,
+    limit: Option<i64>,
 ) -> sqlx::Result<Vec<Past>> {
     let rows = sqlx::query!(
         r#"select seq, event.id::uuid as "id!", time, event.subject, version, type as "name", data,
@@ -175,8 +176,8 @@ pub(crate) async fn page(
         limit $4"#,
         OWN,
         subjects as &[String],
-        slice.after,
-        slice.rows(),
+        before,
+        limit,
     )
     .fetch_all(db)
     .await?;

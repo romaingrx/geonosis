@@ -1,5 +1,6 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
+    feed::Setback,
     issues::{Issue, IssueState},
     pages::Page,
 };
@@ -7,7 +8,12 @@ use axum::http::StatusCode;
 use kernel::{actors::Caller, products::ProductName};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use server::goals::{Goals, Words};
+use server::{
+    goals::{Goals, Words},
+    history::Subject as _,
+    issues::IssueFact,
+    numbers::IssueNumber,
+};
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
@@ -305,4 +311,36 @@ async fn a_person_with_a_new_login_keeps_their_issues_and_history(pool: PgPool) 
     .await
     .unwrap();
     assert_eq!(theirs, 1);
+}
+
+/// A new kind does not compile before it is here.
+const fn has_words(because: &Setback) -> bool {
+    match because {
+        Setback::Build { .. }
+        | Setback::Review { .. }
+        | Setback::RequiredChecks { .. }
+        | Setback::Refused { .. } => true,
+        Setback::HiddenChecks | Setback::LiveCheck | Setback::Conflict | Setback::SameMap => false,
+    }
+}
+
+#[test]
+fn an_agent_reads_about_every_setback_and_no_words_of_a_hidden_check() {
+    let run = Uuid::nil();
+    for because in [
+        Setback::Build { run },
+        Setback::Review { run },
+        Setback::RequiredChecks { run },
+        Setback::HiddenChecks,
+        Setback::LiveCheck,
+        Setback::Conflict,
+        Setback::SameMap,
+        Setback::Refused {
+            version: "1".to_owned(),
+        },
+    ] {
+        let has_words = has_words(&because);
+        let told = IssueNumber::told(&IssueFact::SetBack { because }).unwrap();
+        assert_eq!(told.quote.is_some(), has_words, "{told:?}");
+    }
 }

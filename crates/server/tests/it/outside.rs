@@ -3,7 +3,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
     future::pending,
-    io, iter,
+    io, iter, mem,
     num::NonZeroU32,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -21,7 +21,7 @@ use kernel::{
 use server::{
     decisions::Decisions,
     products::Product,
-    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, PodsOfRun, Reconciler},
+    reconciler::{CodeHost, OutsideError, Pace, PodState, Pods, PodsOfRun, Progress, Reconciler},
     runs::HandInError,
 };
 use sqlx::PgPool;
@@ -56,6 +56,8 @@ pub(crate) struct World {
     /// How often core asked which pods there are.
     pub(crate) looks: usize,
     pub(crate) next_commit: u8,
+    /// Required checks fail for the next landing.
+    pub(crate) fails_checks: bool,
     pub(crate) trouble: Trouble,
     /// Where core stopped already.
     stops: BTreeSet<(Call, Option<RunId>, When)>,
@@ -114,6 +116,7 @@ impl Outside {
                 landed: Vec::new(),
                 looks: 0,
                 next_commit: 200,
+                fails_checks: false,
                 trouble,
                 stops: BTreeSet::new(),
             })),
@@ -212,6 +215,7 @@ impl World {
             }
             let outcome = if let Some(landing) = landing {
                 match self.main.get_mut(&landing.repo) {
+                    _ if mem::take(&mut self.fails_checks) => Outcome::Failed,
                     Some(main) if *main == landing.base => {
                         main.clone_from(&landing.head);
                         self.landed.push(*run);
@@ -313,7 +317,7 @@ impl CodeHost for Outside {
         Ok(commit)
     }
 
-    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Seen>, OutsideError> {
+    async fn carry_on(&self, run: &Run, _now: Moment) -> Result<Option<Progress>, OutsideError> {
         self.pass(Call::CarryOn, Some(run.id), When::Before).await;
         let trouble = self.world().trouble.clone();
         if let Trouble::PauseBeforeLanding(pool, person, product) = trouble
@@ -338,7 +342,10 @@ impl CodeHost for Outside {
             seen
         };
         self.pass(Call::CarryOn, Some(run.id), When::After).await;
-        Ok(seen)
+        Ok(seen.map(|seen| Progress {
+            summary: (seen == Seen::Finished(Outcome::Failed)).then(|| "test".to_owned()),
+            seen,
+        }))
     }
 
     async fn combine(

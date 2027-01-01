@@ -36,6 +36,33 @@ pub enum Author {
     },
 }
 
+/// What speaks against a build.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Setback {
+    /// The build gave up.
+    Build {
+        run: Uuid,
+    },
+    Review {
+        run: Uuid,
+    },
+    /// Checks that main of the repo requires.
+    RequiredChecks {
+        run: Uuid,
+    },
+    HiddenChecks,
+    LiveCheck,
+    /// It did not fit together with main.
+    Conflict,
+    /// The plan changes the map, and the build did not.
+    SameMap,
+    /// A person refused to merge this version.
+    Refused {
+        version: String,
+    },
+}
+
 /// What was different after it. `from` is the value before, and `to` the one after.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -50,6 +77,10 @@ pub enum IssueChange {
         to: IssueState,
         /// Whether it counts as a failure of the builder.
         failed: bool,
+    },
+    /// One reason why it went back to its builder.
+    SetBack {
+        because: Setback,
     },
     /// It has another owner.
     Reassigned {

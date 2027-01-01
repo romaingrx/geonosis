@@ -175,11 +175,9 @@ impl Job {
 
     pub(super) fn can_end_with(&self, outcome: &Outcome) -> bool {
         match outcome {
-            Outcome::Broken(_) => true,
+            Outcome::Broken(_) | Outcome::Failed => true,
             // Only core stops work that is not wanted any more, and it asks nobody.
             Outcome::Stopped => false,
-            // The code host lands a change or refuses it.
-            Outcome::Failed => !matches!(self, Self::Land(_)),
             Outcome::WrongCheck => matches!(self, Self::Check { .. }),
             Outcome::Passed(output) => self.can_leave(output),
         }

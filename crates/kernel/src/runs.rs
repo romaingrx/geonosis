@@ -242,6 +242,17 @@ pub(crate) fn first_landing<'run>(
     })
 }
 
+pub(crate) fn failed_landing<'run>(
+    mut runs: impl Iterator<Item = &'run Run>,
+    purpose: Purpose,
+) -> Option<RunId> {
+    let has_failed = |run: &&Run| {
+        run.status == Status::Ended(Outcome::Failed)
+            && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose)
+    };
+    runs.find(has_failed).map(|run| run.id)
+}
+
 /// The run that made the change come out again.
 pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) -> Option<RunId> {
     runs.find_map(|run| match &run.job {

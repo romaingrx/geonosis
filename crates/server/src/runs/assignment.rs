@@ -6,14 +6,14 @@ use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
     runs::{Job, Moment, Start},
-    steps::Setback,
 };
 use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
     HandInError, Runs,
-    prompt::{BuildBrief, ChecksBrief, PlanBrief, Reason, ReviewBrief, Wanted, Weak},
+    messages::messages,
+    prompt::{BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Wanted, Weak},
     results, store,
 };
 use crate::{
@@ -129,16 +129,13 @@ async fn prompt(
             Ok(brief.prompt())
         }
         Job::Build { .. } => {
-            let setback = match saved.issue.setback() {
-                Some(setback) => Some(reason(db, issue, setback).await?),
-                None => None,
-            };
+            let messages = messages(db, &saved).await?;
             let brief = BuildBrief {
                 wanted: Wanted {
                     planned,
                     goal: saved.goal,
                 },
-                setback,
+                messages,
             };
             Ok(brief.prompt()?)
         }
@@ -187,19 +184,4 @@ async fn weak(db: &mut PgConnection, issue: IssueId) -> Result<Option<Weak>, Ass
         weaknesses: weaknesses(&written.covers, &trial),
         checks: trial.checks,
     }))
-}
-
-/// Adds what the reviewer, the builder before or a person said.
-async fn reason(db: &mut PgConnection, issue: IssueId, setback: Setback) -> sqlx::Result<Reason> {
-    Ok(match setback {
-        Setback::Build(run) => Reason::Build(store::summary(db, run).await?),
-        Setback::Review(run) => Reason::Review(store::summary(db, run).await?),
-        Setback::Refused(version) => {
-            Reason::Refused(decisions::merge_refusal(db, issue, &version).await?)
-        }
-        Setback::HiddenChecks => Reason::HiddenChecks,
-        Setback::LiveCheck => Reason::LiveCheck,
-        Setback::Conflict => Reason::Conflict,
-        Setback::SameMap => Reason::SameMap,
-    })
 }

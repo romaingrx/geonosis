@@ -23,7 +23,7 @@ use sqlx::PgPool;
 use thiserror::Error;
 use tokio::time::sleep;
 
-pub use self::outside::{CodeHost, OutsideError, PodState, Pods, PodsOfRun, ProductPods};
+pub use self::outside::{CodeHost, OutsideError, PodState, Pods, PodsOfRun, ProductPods, Progress};
 use self::{
     leader::{Leader, LeaderError},
     outside::Outside,
@@ -176,8 +176,10 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         main: &Commits,
     ) -> Result<bool, RoundError> {
         let now = moments::now()?;
+        let (seen, summaries) = self.carry_on_runs(id, pods, now).await?;
         let sight = Sight {
-            seen: self.carry_on_runs(id, pods, now).await?,
+            seen,
+            summaries,
             main: main.clone(),
             now,
             has_room: runs::open_in_pods(&self.pool, &self.products).await?
@@ -212,18 +214,20 @@ impl<P: Pods, C: CodeHost> Reconciler<P, C> {
         issue: IssueId,
         pods: &BTreeMap<RunId, Seen>,
         now: Moment,
-    ) -> Result<BTreeMap<RunId, Seen>, RoundError> {
+    ) -> Result<(BTreeMap<RunId, Seen>, BTreeMap<RunId, String>), RoundError> {
         let mut seen = pods.clone();
+        let mut summaries = BTreeMap::new();
         let runs = runs::of_issue(&self.pool, issue).await?;
         for run in runs
             .iter()
             .filter(|run| run.is_open() && run.place == Place::Core)
         {
             if let Some(found) = self.outside.carry_on(run, now).await? {
-                seen.insert(run.id, found);
+                seen.insert(run.id, found.seen);
+                summaries.extend(found.summary.map(|summary| (run.id, summary)));
             }
         }
-        Ok(seen)
+        Ok((seen, summaries))
     }
 }
 

@@ -10,8 +10,8 @@ use crate::{
     ids::{IssueId, PersonId, RunId},
     repos::{Change, Combination, Repo},
     runs::{
-        Intent, Job, Outcome, Output, Place, Purpose, Run, Status, built, of_attempt,
-        reverted_because,
+        Intent, Job, Outcome, Output, Place, Purpose, Run, Status, built, failed_landing,
+        of_attempt, reverted_because,
     },
 };
 
@@ -237,6 +237,12 @@ impl Issue {
             run.output().is_some()
                 && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose && landing.repo == *repo)
         })
+    }
+
+    /// The failed landing of this attempt that nobody asked to try again.
+    pub(crate) fn failed_landing(&self, purpose: Purpose) -> Option<RunId> {
+        let runs = self.attempt_runs();
+        failed_landing(runs.filter(|run| !self.retried.contains(&run.id)), purpose)
     }
 
     /// Why the change comes out. It stays the same when main moves in between.

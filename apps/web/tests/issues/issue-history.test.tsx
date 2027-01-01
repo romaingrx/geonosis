@@ -95,6 +95,13 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		event({ kind: "went_back", from: "prove", to: "build", failed: true }),
 	],
 	[
+		"Reason: required checks of the repo failed",
+		event({
+			kind: "set_back",
+			because: { kind: "required_checks", run: RUN },
+		}),
+	],
+	[
 		"Geonosis changed the owner: bob → ada",
 		event({ kind: "reassigned", from: "bob", to: "ada" }),
 	],

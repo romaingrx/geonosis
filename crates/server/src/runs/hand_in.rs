@@ -15,7 +15,7 @@ use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
 use super::{
-    results::{self, HandedIn, InvalidResult},
+    results::{self, HandedIn, InvalidResult, Said},
     service::end,
     store::{self, Locked},
 };
@@ -219,7 +219,14 @@ impl Runs {
             }
             _ => None,
         };
-        let ended = end(db, &product.name, run, &outcome, Some(handed_in)).await?;
+        let ended = end(
+            db,
+            &product.name,
+            run,
+            &outcome,
+            Some(Said::HandedIn(handed_in)),
+        )
+        .await?;
         let recorded = change.in_run(run).record(ended);
         planned
             .into_iter()

@@ -17,7 +17,7 @@ use super::{
         CauseColumn, EndColumns, JobColumn, JobColumns, OutcomeColumn, PlaceColumn, PurposeColumn,
         Row, StatusColumn, main_column,
     },
-    results::{HandedIn, Written, plan},
+    results::{HandedIn, Said, Written, plan},
 };
 use crate::{
     columns::{CommitColumn, ProductColumn, RepoColumn},
@@ -485,9 +485,10 @@ pub(super) async fn end(
     db: impl PgExecutor<'_>,
     run: RunId,
     outcome: &Outcome,
-    handed_in: Option<&HandedIn>,
+    words: Option<Said<'_>>,
 ) -> sqlx::Result<bool> {
     let end = EndColumns::new(outcome)?;
+    let handed_in = words.and_then(Said::handed_in);
     let ended = sqlx::query!(
         "update run set status = 'ended', ended_at = clock_timestamp(), outcome = $2, cause = $3,
             output = $4, landed_commit = $5, report = $6, summary = $7, model_answered = $8,
@@ -499,7 +500,7 @@ pub(super) async fn end(
         end.output,
         end.landed.map(CommitHash::as_str),
         handed_in.map(|handed_in| Json(handed_in.result())) as Option<Json<&RunResult>>,
-        handed_in.map(HandedIn::summary),
+        words.map(Said::summary),
         handed_in.and_then(HandedIn::model),
         handed_in.and_then(HandedIn::cost_micro_usd),
     )

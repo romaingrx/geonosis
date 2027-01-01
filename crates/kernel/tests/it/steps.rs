@@ -915,23 +915,24 @@ fn a_combination_leaves_out_what_landed_already() {
     assert_eq!(factory.issue.combination(revert), Some(api));
 }
 
-/// Goes on until the next attempt builds.
-fn builds_again(factory: &mut Factory) -> Option<Setback> {
+/// Goes on until the attempt is over, and says what sends it back.
+fn goes_back(factory: &mut Factory) -> Vec<Setback> {
     let back = factory.run_until(is_back);
+    let setbacks = factory.issue.setbacks();
     factory.carry_out(back);
-    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
-    factory.issue.setback()
+    setbacks
 }
 
-fn setback_after(surprises: Vec<Surprise>) -> Option<Setback> {
+fn setbacks_after(surprises: Vec<Surprise>) -> Vec<Setback> {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises = surprises;
-    builds_again(&mut factory)
+    goes_back(&mut factory)
 }
 
-fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> Option<RunId> {
+#[expect(clippy::unwrap_used, reason = "a job that never ran fails the test")]
+fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> RunId {
     let mut runs = factory.issue.runs.iter().rev();
-    runs.find(|run| is_meant(&run.job)).map(|run| run.id)
+    runs.find(|run| is_meant(&run.job)).unwrap().id
 }
 
 const fn is_build(job: &Job) -> bool {
@@ -948,20 +949,19 @@ fn refuse_merge(factory: &mut Factory) {
 }
 
 #[test]
-fn a_first_build_has_no_setback() {
-    let mut factory = Factory::new(&["poggle"]);
-    factory.run_until(|step| matches!(step, Step::Start(Job::Build { .. })));
-    assert_eq!(factory.issue.setback(), None);
+fn an_attempt_that_goes_well_has_no_setback() {
+    let factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Ship);
+    assert_eq!(factory.issue.setbacks(), []);
 }
 
 #[test]
 fn a_setback_names_the_run_that_says_why() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises = vec![(is_build, Outcome::Failed), (is_review, Outcome::Failed)];
-    let first = builds_again(&mut factory);
-    assert_eq!(first, last(&factory, is_build).map(Setback::Build));
-    let second = builds_again(&mut factory);
-    assert_eq!(second, last(&factory, is_review).map(Setback::Review));
+    let first = goes_back(&mut factory);
+    assert_eq!(first, [Setback::Build(last(&factory, is_build))]);
+    let second = goes_back(&mut factory);
+    assert_eq!(second, [Setback::Review(last(&factory, is_review))]);
     for run in &factory.issue.runs {
         // The next build reads what these said.
         let is_read = is_build(&run.job) || is_review(&run.job);
@@ -972,20 +972,20 @@ fn a_setback_names_the_run_that_says_why() {
 #[test]
 fn a_setback_names_no_run_of_the_hidden_checks() {
     assert_eq!(
-        setback_after(vec![(is_check, Outcome::Failed)]),
-        Some(Setback::HiddenChecks)
+        setbacks_after(vec![(is_check, Outcome::Failed)]),
+        [Setback::HiddenChecks]
     );
     assert_eq!(
-        setback_after(vec![(|job| *job == Job::LiveCheck, Outcome::Failed)]),
-        Some(Setback::LiveCheck)
+        setbacks_after(vec![(|job| *job == Job::LiveCheck, Outcome::Failed)]),
+        [Setback::LiveCheck]
     );
 }
 
 #[test]
 fn a_build_without_the_planned_map_change_is_told_so() {
     assert_eq!(
-        setback_after(vec![(is_check, Outcome::Passed(Output::Map(None)))]),
-        Some(Setback::SameMap)
+        setbacks_after(vec![(is_check, Outcome::Passed(Output::Map(None)))]),
+        [Setback::SameMap]
     );
 }
 
@@ -994,7 +994,7 @@ fn a_wrong_check_is_no_setback_for_the_builder() {
     let mut factory = Factory::new(&["poggle"]);
     factory.surprises.push((is_check, Outcome::Failed));
     factory.fault = Fault::Checks;
-    assert_eq!(builds_again(&mut factory), None);
+    assert_eq!(goes_back(&mut factory), []);
 }
 
 #[test]
@@ -1004,7 +1004,7 @@ fn a_conflict_is_a_setback() {
     factory
         .surprises
         .push((|job| matches!(job, Job::Combine { .. }), Outcome::Failed));
-    assert_eq!(builds_again(&mut factory), Some(Setback::Conflict));
+    assert_eq!(goes_back(&mut factory), [Setback::Conflict]);
 }
 
 #[test]
@@ -1014,10 +1014,10 @@ fn a_no_is_a_setback_only_for_the_change_that_it_refused() {
     factory.carry_out(question);
     refuse_merge(&mut factory);
     let version = factory.issue.built().unwrap().version();
-    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
+    assert_eq!(goes_back(&mut factory), [Setback::Refused(version)]);
 
     factory.surprises.push((is_check, Outcome::WrongCheck));
-    assert_eq!(builds_again(&mut factory), None);
+    assert_eq!(goes_back(&mut factory), []);
 }
 
 #[test]
@@ -1031,7 +1031,7 @@ fn the_next_owner_can_refuse_what_was_combined_with_a_newer_main() {
     factory.carry_out(question);
     refuse_merge(&mut factory);
     let version = factory.issue.built().unwrap().version();
-    assert_eq!(builds_again(&mut factory), Some(Setback::Refused(version)));
+    assert_eq!(goes_back(&mut factory), [Setback::Refused(version)]);
 }
 
 #[test]
@@ -1040,6 +1040,123 @@ fn a_run_that_a_person_let_try_again_is_no_setback() {
     factory.surprises = vec![(is_review, Outcome::Failed), (is_check, Outcome::Failed)];
     factory.run_until(is_back);
     let review = last(&factory, is_review);
-    factory.issue.retried.extend(review);
-    assert_eq!(builds_again(&mut factory), Some(Setback::HiddenChecks));
+    factory.issue.retried.insert(review);
+    assert_eq!(goes_back(&mut factory), [Setback::HiddenChecks]);
+}
+
+#[test]
+fn every_reason_is_named_from_old_to_new() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_check, Outcome::Failed), (is_review, Outcome::Failed)];
+    let setbacks = goes_back(&mut factory);
+    let review = Setback::Review(last(&factory, is_review));
+    assert_eq!(setbacks, [Setback::HiddenChecks, review]);
+}
+
+#[test]
+fn failed_required_checks_go_back_to_the_builder_and_count() {
+    let is_change = |job: &Job| is_landing(job, Purpose::Change);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![(is_change, Outcome::Failed); 3];
+    let main = factory.world.main.clone();
+    for failures in 1..3 {
+        let setbacks = goes_back(&mut factory);
+        let landing = last(&factory, is_change);
+        assert_eq!(setbacks, [Setback::RequiredChecks(landing)]);
+        assert_eq!(factory.issue.state, IssueState::Build);
+        assert_eq!(factory.issue.failures, failures);
+        assert_eq!(factory.world.main, main);
+    }
+    let question = factory.run_until(|step| matches!(step, Step::Ask(Question::Help(_))));
+    assert_eq!(question, Step::Ask(Question::Help(Gap::TooManyAttempts)));
+}
+
+#[test]
+fn a_part_that_landed_comes_out_when_required_checks_fail_in_the_next_repo() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.surprises.push((
+        |job| matches!(job, Job::Land(landing) if landing.repo == repo("web")),
+        Outcome::Failed,
+    ));
+    let setbacks = goes_back(&mut factory);
+    let failed = last(&factory, |job| is_landing(job, Purpose::Change));
+    assert_eq!(setbacks, [Setback::RequiredChecks(failed)]);
+    let last = factory.landings().pop().unwrap();
+    assert_eq!((last.purpose, last.repo), (Purpose::Revert, repo("api")));
+}
+
+#[test]
+fn a_person_helps_when_required_checks_stop_a_revert() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (|job| *job == Job::LiveCheck, Outcome::Failed),
+        (|job| is_landing(job, Purpose::Revert), Outcome::Failed),
+    ];
+    factory.run_until(is_help);
+    let landing = last(&factory, |job| is_landing(job, Purpose::Revert));
+    assert_eq!(
+        factory.next(),
+        Step::Ask(Question::Help(Gap::Failed(landing)))
+    );
+}
+
+#[test]
+fn a_person_helps_after_a_failed_revert_wherever_main_is_then() {
+    let is_revert = |job: &Job| is_landing(job, Purpose::Revert);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises = vec![
+        (|job| *job == Job::LiveCheck, Outcome::Failed),
+        (is_revert, Outcome::Failed),
+    ];
+    factory.run_until(is_help);
+    let help = Step::Ask(Question::Help(Gap::Failed(last(&factory, is_revert))));
+    factory.world.main.busy.insert(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    assert_eq!(factory.next(), help);
+    factory.issue.retried.insert(last(&factory, is_revert));
+    goes_back(&mut factory);
+}
+
+#[test]
+fn a_new_owner_is_not_asked_about_a_change_that_failed_to_land() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory
+        .surprises
+        .push((|job| is_landing(job, Purpose::Change), Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.issue.owner = PersonId::new(3);
+    assert!(is_back(&factory.next()));
+}
+
+#[test]
+fn failed_required_checks_count_also_when_another_issue_lands_right_after() {
+    let is_change = |job: &Job| is_landing(job, Purpose::Change);
+    let mut factory = Factory::new(&["poggle"]);
+    factory.surprises.push((is_change, Outcome::Failed));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.world.main.busy.insert(repo("poggle"));
+    assert!(is_back(&factory.next()));
+    factory.world.main.busy.clear();
+    factory.move_main(repo("poggle"));
+    let landing = last(&factory, is_change);
+    assert_eq!(goes_back(&mut factory), [Setback::RequiredChecks(landing)]);
+}
+
+#[test]
+fn a_part_comes_out_also_when_main_of_the_failed_repo_moves() {
+    let mut factory = Factory::new(&["api", "web"]);
+    factory.surprises.push((
+        |job| matches!(job, Job::Land(landing) if landing.repo == repo("web")),
+        Outcome::Failed,
+    ));
+    let end = factory.run_until(|step| matches!(step, Step::End(_, Outcome::Failed)));
+    factory.carry_out(end);
+    factory.move_main(repo("web"));
+    goes_back(&mut factory);
+    let last = factory.landings().pop().unwrap();
+    assert_eq!((last.purpose, last.repo), (Purpose::Revert, repo("api")));
 }

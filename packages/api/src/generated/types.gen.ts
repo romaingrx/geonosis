@@ -411,6 +411,9 @@ export type IssueChange = {
     kind: 'went_back';
     to: IssueState;
 } | {
+    because: Setback;
+    kind: 'set_back';
+} | {
     from: string;
     kind: 'reassigned';
     to: string;
@@ -848,6 +851,31 @@ export type RunSummary = {
     text: string;
 } | {
     kind: 'hidden';
+};
+
+/**
+ * What speaks against a build.
+ */
+export type Setback = {
+    kind: 'build';
+    run: string;
+} | {
+    kind: 'review';
+    run: string;
+} | {
+    kind: 'required_checks';
+    run: string;
+} | {
+    kind: 'hidden_checks';
+} | {
+    kind: 'live_check';
+} | {
+    kind: 'conflict';
+} | {
+    kind: 'same_map';
+} | {
+    kind: 'refused';
+    version: string;
 };
 
 /**

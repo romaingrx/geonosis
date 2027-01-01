@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use api::{
     changes as changes_wire,
     commits::{CommitHash as WireCommit, RepoCommit, RepoDifference},
-    issues as wire,
+    feed, issues as wire,
     repos::RepoName,
     runs as runs_wire,
 };
@@ -16,8 +16,11 @@ use kernel::{
     issues::IssueState,
     repos::{Change, Commits, Difference, InvalidRepo, Repo},
     runs::{Cause, Job, Outcome, Role},
+    steps::Setback,
 };
 use thiserror::Error;
+
+use crate::keys::Key as _;
 
 #[derive(Debug, Error)]
 pub enum InvalidCommits {
@@ -36,6 +39,21 @@ pub(crate) const fn issue_state(state: IssueState) -> wire::IssueState {
         IssueState::Prove => wire::IssueState::Prove,
         IssueState::Ship => wire::IssueState::Ship,
         IssueState::Closed => wire::IssueState::Closed,
+    }
+}
+
+pub(crate) fn setback(setback: &Setback) -> feed::Setback {
+    match setback {
+        Setback::Build(run) => feed::Setback::Build { run: run.uuid() },
+        Setback::Review(run) => feed::Setback::Review { run: run.uuid() },
+        Setback::RequiredChecks(run) => feed::Setback::RequiredChecks { run: run.uuid() },
+        Setback::HiddenChecks => feed::Setback::HiddenChecks,
+        Setback::LiveCheck => feed::Setback::LiveCheck,
+        Setback::Conflict => feed::Setback::Conflict,
+        Setback::SameMap => feed::Setback::SameMap,
+        Setback::Refused(version) => feed::Setback::Refused {
+            version: version.as_str().to_owned(),
+        },
     }
 }
 

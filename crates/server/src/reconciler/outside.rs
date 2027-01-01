@@ -62,6 +62,23 @@ pub trait ProductPods: Debug + Send + Sync {
     async fn address(&self, run: RunId) -> Result<Option<SocketAddr>, OutsideError>;
 }
 
+/// How a run stands that core sent to the code host.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Progress {
+    pub seen: Seen,
+    /// What a person and the next builder can read about its end. Never empty.
+    pub summary: Option<String>,
+}
+
+impl From<Seen> for Progress {
+    fn from(seen: Seen) -> Self {
+        Self {
+            seen,
+            summary: None,
+        }
+    }
+}
+
 /// Where the code is. It combines commits and moves main.
 ///
 /// Core can stop waiting for any call, and then make it again.
@@ -75,7 +92,7 @@ pub trait CodeHost: Send + Sync {
     /// None only when nothing can come from this run any more, unless it is sent again. Core
     /// may then give it up. Any other run comes to an end without being sent again. Core does
     /// not end a landing that is seen as running, so the code host does at its time limit.
-    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError>;
+    async fn carry_on(&self, run: &Run, now: Moment) -> Result<Option<Progress>, OutsideError>;
 
     /// Makes one commit for each edit, on top of the commit in `base`. A repo without an edit
     /// keeps its commit of `base`. When one edit does not fit, the run ends as
@@ -122,7 +139,7 @@ impl<P: Pods, C: CodeHost> Outside<P, C> {
         &self,
         run: &Run,
         now: Moment,
-    ) -> Result<Option<Seen>, OutsideError> {
+    ) -> Result<Option<Progress>, OutsideError> {
         timeout(self.limit, self.code_host.carry_on(run, now)).await?
     }
 

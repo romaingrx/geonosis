@@ -379,3 +379,19 @@ async fn the_history_names_both_states_and_none_of_the_words(pool: PgPool) {
         assert!(!history.contains(words), "{words}");
     }
 }
+
+#[sqlx::test]
+async fn another_issue_lands_in_the_repo_after_failed_checks(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let other = work.another_issue().await;
+    work.fail_landing("test").await;
+    let failed = mem::replace(&mut work.issue, other);
+    work.run_until(|step| *step == CLOSED).await;
+
+    work.issue = failed;
+    work.main.insert(repo(), commit(99));
+    work.run_until(|step| matches!(step, Step::Back { .. }))
+        .await;
+    let counts = "select count(*) from issue where state = 'build' and failures = 1";
+    assert_eq!(work.number(counts).await, 1);
+}

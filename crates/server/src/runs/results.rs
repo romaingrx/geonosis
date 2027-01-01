@@ -89,6 +89,30 @@ impl HandedIn {
     }
 }
 
+/// What is known about a run that ended, next to its outcome.
+#[derive(Clone, Copy)]
+pub(crate) enum Said<'a> {
+    HandedIn(&'a HandedIn),
+    /// The code host said it.
+    Seen(&'a str),
+}
+
+impl<'a> Said<'a> {
+    pub(super) fn summary(self) -> &'a str {
+        match self {
+            Self::HandedIn(handed_in) => handed_in.summary(),
+            Self::Seen(summary) => summary,
+        }
+    }
+
+    pub(super) const fn handed_in(self) -> Option<&'a HandedIn> {
+        match self {
+            Self::HandedIn(handed_in) => Some(handed_in),
+            Self::Seen(_) => None,
+        }
+    }
+}
+
 /// What the hidden checks have to prove, and the checks that were written for it.
 pub(super) struct Written {
     pub(super) covers: BTreeSet<Covered>,

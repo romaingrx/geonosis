@@ -25,6 +25,9 @@ const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main o
 const NO_STRANGER: &str = "core starts nothing for an owner without access";
 const LANDS_ONCE: &str = "nothing lands twice";
 const ASKS_FIRST: &str = "after a failed check nothing starts, and a person says who was wrong";
+const SAYS_WHY: &str = "an issue that goes back to its builder says why";
+const STAYS_FAILED: &str = "nothing lands in an attempt whose required checks failed";
+const LEAVES_MAIN: &str = "a new attempt starts without the old change on main";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
 #[derive(Clone, Copy)]
@@ -209,6 +212,15 @@ impl Model for Orders {
             Property::<Self>::always(ASKS_FIRST, |model, state| {
                 state.asks_who_was_wrong(&model.rules)
             }),
+            Property::<Self>::always(SAYS_WHY, |model, state| {
+                let step = state.next_step(&model.rules);
+                let to = IssueState::Build;
+                !matches!(step, Step::Back { to: next, .. } if next == to)
+                    || !state.factory.issue.setbacks().is_empty()
+            }),
+            Property::<Self>::always(STAYS_FAILED, |model, state| {
+                !state.has_failed_landing() || state.takes_it_out_or_goes_back(&model.rules)
+            }),
             Property::<Self>::always("one worker builds at a time", |_, state| {
                 let is_building =
                     |run: &&Run| run.is_open() && matches!(run.job, Job::Build { .. });
@@ -220,16 +232,13 @@ impl Model for Orders {
                     !state.factory.issue.paused || state.starts_nothing_new(&model.rules)
                 },
             ),
-            Property::<Self>::always(
-                "a new attempt starts without the old change on main",
-                |_, state| {
-                    let attempt = Some(state.factory.issue.attempt);
-                    state
-                        .on_main()
-                        .iter()
-                        .all(|(run, _)| run.attempt == attempt)
-                },
-            ),
+            Property::<Self>::always(LEAVES_MAIN, |_, state| {
+                let attempt = Some(state.factory.issue.attempt);
+                state
+                    .on_main()
+                    .iter()
+                    .all(|(run, _)| run.attempt == attempt)
+            }),
             Property::<Self>::always(
                 "a closed issue passed its live check after all of it landed",
                 |_, state| state.factory.issue.state != IssueState::Closed || state.is_live(),
@@ -243,6 +252,10 @@ impl Model for Orders {
             Property::<Self>::sometimes(
                 "an issue closes after main moved under a landing",
                 |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
+            ),
+            Property::<Self>::sometimes(
+                "an issue closes after required checks failed",
+                |_, state| state.closed_after(is_failed_landing),
             ),
             Property::<Self>::sometimes("an issue closes for its new owner", |_, state| {
                 state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
@@ -474,6 +487,30 @@ impl State {
         !goes_on && (is_answered || !matches!(next, Step::Back { .. }))
     }
 
+    fn has_failed_landing(&self) -> bool {
+        let issue = &self.factory.issue;
+        issue
+            .runs
+            .iter()
+            .any(|run| run.attempt == Some(issue.attempt) && is_failed_landing(run))
+    }
+
+    fn takes_it_out_or_goes_back(&self, rules: &Rules) -> bool {
+        let is_revert = |job: Job| match job {
+            Job::Combine { intent, .. } => intent.purpose() == Purpose::Revert,
+            Job::Land(landing) => landing.purpose == Purpose::Revert,
+            Job::Plan
+            | Job::WriteChecks { .. }
+            | Job::TryChecks { .. }
+            | Job::Build { .. }
+            | Job::Check { .. }
+            | Job::Review { .. }
+            | Job::LiveCheck => false,
+        };
+        self.next_job(rules).is_none_or(is_revert)
+            && !matches!(self.next_step(rules), Step::Advance(_))
+    }
+
     fn is_live(&self) -> bool {
         let Factory { issue, .. } = &self.factory;
         let on_main = self.on_main();
@@ -551,6 +588,11 @@ const fn landing(run: &Run) -> Option<&Landing> {
     }
 }
 
+fn is_failed_landing(run: &Run) -> bool {
+    run.status == Status::Ended(Outcome::Failed)
+        && landing(run).is_some_and(|landing| landing.purpose == Purpose::Change)
+}
+
 const fn ended(cause: Cause) -> Status {
     Status::Ended(Outcome::Broken(cause))
 }
@@ -583,7 +625,11 @@ fn the_rules_hold_for_two_repos_and_any_trouble() {
 
 /// The checker has to find a planted mistake through the rule that it breaks.
 fn finds(mistake: Rules, rule: &'static str) {
-    explore(mistake, &["poggle"], 2)
+    finds_with(mistake, rule, &["poggle"], 2);
+}
+
+fn finds_with(mistake: Rules, rule: &'static str, repos: &'static [&'static str], troubles: u8) {
+    explore(mistake, repos, troubles)
         .finish_when(HasDiscoveries::AnyOf([rule].into()))
         .spawn_bfs()
         .join()
@@ -634,12 +680,54 @@ fn an_issue_that_goes_back_without_an_answer_is_found() {
             step
         }
     };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds(mistake, ASKS_FIRST);
+    finds(mistake, SAYS_WHY);
+}
+
+#[test]
+fn an_issue_that_goes_back_with_a_part_on_main_is_found() {
+    // Required checks send it back at once, wherever the rest of it is.
+    let next_step = |issue: &Issue, world: &World| {
+        let has_failed = |run: &Run| run.attempt == Some(issue.attempt) && is_failed_landing(run);
+        if issue.runs.iter().any(has_failed) {
+            Step::Back {
+                to: IssueState::Build,
+                blame: Blame::Build,
+            }
+        } else {
+            next_step(issue, world)
+        }
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_with(mistake, LEAVES_MAIN, &["api", "web"], 1);
+}
+
+#[test]
+fn failed_required_checks_that_are_forgotten_are_found() {
+    // Only the newest main counts, and the landing was for an older one.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        issue.runs.retain(|run| {
+            !is_failed_landing(run)
+                || landing(run).is_some_and(|landing| {
+                    world.main.commits.get(&landing.repo) == Some(&landing.base)
+                })
+        });
+        next_step(&issue, world)
+    };
     finds(
         Rules {
             next_step,
             ..KERNEL
         },
-        ASKS_FIRST,
+        STAYS_FAILED,
     );
 }
 

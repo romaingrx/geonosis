@@ -28,7 +28,7 @@ pub(crate) use self::{
     store::{MapRefusal, Words, checks_refusals, is_paused, map_refusals, merge_refusal, of_issue},
 };
 use crate::{
-    history::{FromTo, Subject},
+    history::{FromTo, Message, Subject},
     keys::Key as _,
 };
 
@@ -110,5 +110,13 @@ impl Subject for DecisionId {
 
     fn id(self) -> String {
         self.uuid().to_string()
+    }
+
+    fn told(fact: &DecisionFact) -> Option<Message> {
+        match fact {
+            DecisionFact::Asked { .. }
+            | DecisionFact::Reassigned { .. }
+            | DecisionFact::Answered { .. } => None,
+        }
     }
 }

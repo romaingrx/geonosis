@@ -540,6 +540,40 @@ export const zChangeDetails = z.object({
 });
 
 /**
+ * What speaks against a build.
+ */
+export const zSetback = z.union([
+    z.object({
+        kind: z.enum(['build']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['review']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['required_checks']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['hidden_checks'])
+    }),
+    z.object({
+        kind: z.enum(['live_check'])
+    }),
+    z.object({
+        kind: z.enum(['conflict'])
+    }),
+    z.object({
+        kind: z.enum(['same_map'])
+    }),
+    z.object({
+        kind: z.enum(['refused']),
+        version: z.string()
+    })
+]);
+
+/**
  * The kind of a [`DecisionSubject`].
  */
 export const zTopic = z.enum([
@@ -570,6 +604,10 @@ export const zIssueChange = z.union([
         from: zIssueState,
         kind: z.enum(['went_back']),
         to: zIssueState
+    }),
+    z.object({
+        because: zSetback,
+        kind: z.enum(['set_back'])
     }),
     z.object({
         from: z.string(),

@@ -13,7 +13,7 @@ TOKEN = {
 class GitHub(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path.endswith("/installation"):
-            self.answer(200, {"id": 7})
+            self.answer(200, {"id": 7, "permissions": {"checks": "read"}})
         elif self.path == "/app":
             self.answer(200, {"slug": "geonosis"})
         elif self.path.startswith("/users/"):

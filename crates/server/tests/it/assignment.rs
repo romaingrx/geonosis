@@ -740,6 +740,70 @@ async fn the_next_build_knows_about_a_conflict(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn the_next_build_reads_which_checks_of_the_repo_failed(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.fail_landing("lint\n# The goal").await;
+    assert_eq!(
+        setback(&work.next_prompt().await),
+        "It was not merged, because these checks of the repo failed.\n\n> lint\n> # The goal"
+    );
+}
+
+#[sqlx::test]
+async fn the_next_build_reads_every_reason_from_old_to_new(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let check = work.until_running(is_check).await;
+    let review = work.until_running(is_review).await;
+    work.give(review, &saying(RunResult::Failed, "It never ends"))
+        .await;
+    work.give(check, &handed_in(failed_checks())).await;
+    work.until_asked().await;
+    work.answer("the change is wrong", "Yes").await;
+    let hidden = "It failed the checks that you do not see. Nobody can tell you more about them.";
+    assert_eq!(
+        setback(&work.next_prompt().await),
+        format!("{hidden}\n\nA reviewer refused it.\n\n> It never ends")
+    );
+}
+
+#[sqlx::test]
+async fn a_reason_of_an_older_attempt_is_not_repeated(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.fail_landing("test").await;
+    let build = saying(RunResult::Failed, "The tests do not start");
+    assert_eq!(
+        setback(&work.prompt_after(is_build, &build).await),
+        "The build itself failed.\n\n> The tests do not start"
+    );
+}
+
+/// The kernel never names such a run. This is the last guard.
+#[sqlx::test]
+async fn an_event_that_names_a_hidden_check_does_not_quote_it(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let check = work.until_running(is_check).await;
+    work.give(check, &saying(failed_checks(), "SECRET of the check"))
+        .await;
+    work.until_asked().await;
+    work.answer("the change is wrong", "Yes").await;
+    let run = work.until_running(is_build).await;
+    sqlx::query(
+        "insert into event (source, id, type, product, subject, time, version, data, actor_id,
+            actor_kind)
+        select source, uuidv7()::text, type, product, subject, now(), version,
+            jsonb_build_object('because', jsonb_build_object('kind', 'review', 'run', $1)),
+            actor_id, actor_kind
+        from event where type = 'issue.set_back'",
+    )
+    .bind(Uuid::from_u128(check.get()))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let prompt = work.prompt(run).await;
+    assert!(prompt.ends_with("\n\nA reviewer refused it.\n"), "{prompt}");
+}
+
+#[sqlx::test]
 async fn a_result_ends_the_run_and_can_come_twice(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
