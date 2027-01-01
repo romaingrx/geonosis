@@ -38,6 +38,12 @@ impl<K: FromStr> TryFrom<PageQuery> for Slice<K> {
     }
 }
 
+impl<K> Slice<K> {
+    pub(crate) const fn limit(&self) -> u16 {
+        self.limit
+    }
+}
+
 impl<K: ToString> Slice<K> {
     /// How many rows to ask for. One more than the page shows if there is a next one.
     pub(crate) fn rows(&self) -> i64 {

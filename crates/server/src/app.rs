@@ -8,7 +8,9 @@ use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
-    comments, decisions, gateway, git,
+    comments,
+    conversations::Conversations,
+    decisions, gateway, git,
     github::GitHub,
     goals,
     http::{self, OpenRequests},
@@ -33,6 +35,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
         (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
+        (runs::people_routes(), runs::PeopleContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
     ]
 }
@@ -46,9 +49,13 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
 }
 
 /// The API for the web page and for `geo` on a person's own machine.
-pub fn people_app(pool: PgPool, person: PersonId) -> Router {
+pub fn people_app(pool: PgPool, person: PersonId, conversations: Conversations) -> Router {
     nest(subjects())
-        .with_state(People { pool, person })
+        .with_state(People {
+            pool,
+            person,
+            conversations,
+        })
         .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 
@@ -60,6 +67,7 @@ pub fn pods_app(
     product_pods: Arc<dyn ProductPods>,
     products: Products,
     github: GitHub,
+    conversations: Conversations,
 ) -> Router {
     // git has no place in the contract, and limits of its own.
     let git = Router::new().nest(PREFIX, git::routes());
@@ -70,6 +78,7 @@ pub fn pods_app(
         products,
         open_requests: OpenRequests::default(),
         github,
+        conversations,
     })
 }
 

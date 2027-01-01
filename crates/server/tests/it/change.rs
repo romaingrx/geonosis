@@ -143,10 +143,17 @@ async fn a_change_has_these_names(pool: PgPool) {
             "job": "plan",
             "place": {"kind": "pod"},
             "status": "passed",
-            "agent": null,
+            "agent": {
+                "role": "planner",
+                "harness": "claude-code",
+                "provider": "anthropic",
+                "model": "claude-planner",
+                "effort": null,
+            },
             "model_answered": "some-model",
             "cost_micro_usd": 12,
             "summary": {"kind": "shown", "text": "Done"},
+            "conversation": {"state": "missing"},
             "created_at": run["created_at"],
         })
     );

@@ -23,6 +23,7 @@ use tokio::{net::TcpListener, process::Command};
 use uuid::Uuid;
 
 use crate::{
+    conversations::conversations,
     git_host::GitHost,
     github::KEY,
     tokens::{Known, OF_CORE, ProductAt},
@@ -139,6 +140,7 @@ pub(crate) async fn geo_works(
         Arc::new(ProductAt(Some(product))),
         Products::from_iter([work.product.clone()]),
         github.unwrap(),
+        conversations(),
     ));
 
     let geo = geo();

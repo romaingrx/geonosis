@@ -65,6 +65,7 @@ pub(super) struct Words {
     pub(super) attempt: i32,
     /// The login of the person for whom it works.
     pub(super) person: String,
+    pub(super) agent: Option<Agent>,
     pub(super) model_answered: Option<String>,
     pub(super) cost_micro_usd: Option<i64>,
     pub(super) summary: Option<String>,
@@ -140,8 +141,8 @@ pub(super) async fn words(
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<RunId, Words>> {
     let rows = sqlx::query!(
-        r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, model_answered,
-            cost_micro_usd, summary, created_at
+        r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, harness, provider, model_asked,
+            effort, model_answered, cost_micro_usd, summary, created_at
         from run join person on person.id = person_id
         where issue_id = $1"#,
         issue.uuid(),
@@ -154,6 +155,7 @@ pub(super) async fn words(
             let words = Words {
                 attempt: row.attempt,
                 person: row.login,
+                agent: agent(row.harness, row.provider, row.model_asked, row.effort),
                 model_answered: row.model_answered,
                 cost_micro_usd: row.cost_micro_usd,
                 summary: row.summary,
@@ -233,17 +235,23 @@ pub(crate) async fn lock(
         issue: row.issue.map(IssueId::from),
         report: row.report.map(|report| report.0),
         summary: row.summary,
-        agent: match (row.harness, row.provider, row.model_asked) {
-            (Some(harness), Some(provider), Some(model)) => Some(Agent {
-                harness,
-                provider,
-                model,
-                effort: row.effort,
-            }),
-            _ => None,
-        },
+        agent: agent(row.harness, row.provider, row.model_asked, row.effort),
         image: row.image,
     }))
+}
+
+fn agent(
+    harness: Option<String>,
+    provider: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
+) -> Option<Agent> {
+    Some(Agent {
+        harness: harness?,
+        provider: provider?,
+        model: model?,
+        effort,
+    })
 }
 
 /// The run whose plan the issue has now.

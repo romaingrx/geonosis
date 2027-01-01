@@ -30,14 +30,28 @@ export interface DataListGroup<TData> {
 	field?: string;
 }
 
-export interface DataListProps<TData extends RowData> {
-	/** The same instance a `DataTable` reads: the row model, the row ids,
-	 *  and the row menu in `meta.rowActions`. */
-	table: DataTableInstance<TData>;
+type SplitRows<TData> = (
+	rows: ReadonlyArray<TData>,
+) => ReadonlyArray<DataListGroup<TData>>;
+
+interface GroupedRows<TData> {
 	/** Splits the rows of the page into groups. Each row must be in
 	 *  exactly one group, or the list throws. The rows keep the order this
 	 *  returns. */
-	groups: (rows: ReadonlyArray<TData>) => ReadonlyArray<DataListGroup<TData>>;
+	groups: SplitRows<TData>;
+	label?: never;
+}
+
+interface FlatRows {
+	groups?: never;
+	/** The name of a list without groups. */
+	label: string;
+}
+
+interface DataListBaseProps<TData extends RowData> {
+	/** The same instance a `DataTable` reads: the row model, the row ids,
+	 *  and the row menu in `meta.rowActions`. */
+	table: DataTableInstance<TData>;
 	/** See `DataTable`'s `rowLink`. */
 	rowLink?: RowLinkRenderer<TData>;
 	/** See `DataTable`'s `highlight`. */
@@ -47,9 +61,12 @@ export interface DataListProps<TData extends RowData> {
 	className?: string;
 }
 
+export type DataListProps<TData extends RowData> = DataListBaseProps<TData> &
+	(GroupedRows<TData> | FlatRows);
+
 /**
- * The rows of a table instance as a list without column headers: one
- * collapsible group header with the name and the count over each group.
+ * The rows of a table instance as a list without column headers. With
+ * `groups`, a collapsible header with the name and the count is over each.
  * Each row shows the `list` slots of `meta.fields`, so the view settings
  * that hide a column hide its value here too. The pointer, the focus,
  * and `highlight.move` set the highlighted row, as in `DataTable`. The
@@ -58,6 +75,7 @@ export interface DataListProps<TData extends RowData> {
 export function DataList<TData extends RowData>({
 	table,
 	groups,
+	label,
 	rowLink,
 	highlight,
 	empty,
@@ -76,8 +94,22 @@ export function DataList<TData extends RowData>({
 		);
 	}
 
-	const rowGroups = groupRows(rows, groups);
 	const shown = listFields(table);
+	const rowsOf = (
+		members: ReadonlyArray<TableRow<TData>>,
+		fields: ReadonlyArray<ListField<TData>>,
+	) =>
+		members.map((row) => (
+			<ListRow
+				key={row.id}
+				row={row}
+				fields={fields}
+				rowLink={rowLink}
+				highlight={highlight}
+				onPointerMove={onPointerMove}
+				actions={rowControls(table, row)}
+			/>
+		));
 	return (
 		<div
 			ref={highlight?.containerRef}
@@ -85,9 +117,12 @@ export function DataList<TData extends RowData>({
 			className={cn("w-full min-w-0", className)}
 		>
 			<RowMenus table={table} container={GroupStack}>
-				{rowGroups.map(({ group, rows: members }) => {
-					const rowFields = groupFields(shown, table, group);
-					return (
+				{groups === undefined ? (
+					<EntityListRows aria-label={label}>
+						{rowsOf(rows, shown)}
+					</EntityListRows>
+				) : (
+					groupRows(rows, groups).map(({ group, rows: members }) => (
 						<ListGroup
 							key={group.id}
 							headingId={`${listId}-${group.id}`}
@@ -97,21 +132,11 @@ export function DataList<TData extends RowData>({
 							defaultOpen={group.defaultOpen}
 						>
 							<EntityListRows aria-labelledby={`${listId}-${group.id}`}>
-								{members.map((row) => (
-									<ListRow
-										key={row.id}
-										row={row}
-										fields={rowFields}
-										rowLink={rowLink}
-										highlight={highlight}
-										onPointerMove={onPointerMove}
-										actions={rowControls(table, row)}
-									/>
-								))}
+								{rowsOf(members, groupFields(shown, table, group))}
 							</EntityListRows>
 						</ListGroup>
-					);
-				})}
+					))
+				)}
 			</RowMenus>
 		</div>
 	);
@@ -127,7 +152,7 @@ type TableRow<TData extends RowData> = Row<DataTableFeatures, TData>;
  *  vanish from the list or show twice, so it throws. */
 function groupRows<TData extends RowData>(
 	rows: ReadonlyArray<TableRow<TData>>,
-	groups: DataListProps<TData>["groups"],
+	groups: SplitRows<TData>,
 ): Array<{ group: DataListGroup<TData>; rows: TableRow<TData>[] }> {
 	const rowOf = new Map(rows.map((row) => [row.original, row]));
 	const placed = new Set<TData>();

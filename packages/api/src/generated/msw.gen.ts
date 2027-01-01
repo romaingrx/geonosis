@@ -2,7 +2,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ResolveCommentErrors, ResolveCommentResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, ClientOptions, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunConversationErrors, GetRunConversationResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ResolveCommentErrors, ResolveCommentResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -29,6 +29,33 @@ export function handleResolveComment(response?: HandleResolveCommentResponse | H
         const body = response?.body;
         if (body !== undefined) {
             return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListOpenDecisionsResponse = {
+    body: ListOpenDecisionsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/decisions` operation.
+ */
+export function handleListOpenDecisions(response?: HandleListOpenDecisionsResponse | HttpResponseResolver<never, never, ListOpenDecisionsResponses[200] | ListOpenDecisionsErrors[400] | ListOpenDecisionsErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/decisions`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;
@@ -419,6 +446,33 @@ export function handleGetAssignment(response?: HandleGetAssignmentResponse | Htt
     }, options);
 }
 
+export type HandleAddToConversationResponse = {
+    body: AddToConversationResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/run/conversation` operation.
+ */
+export function handleAddToConversation(response?: HandleAddToConversationResponse | HttpResponseResolver<never, AddToConversationData['body'], AddToConversationResponses[200] | AddToConversationErrors[400] | AddToConversationErrors[401] | AddToConversationErrors[403] | AddToConversationErrors[404] | AddToConversationErrors[409] | AddToConversationErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, AddToConversationData['body']>(`${options?.baseUrl ?? '*'}/api/run/conversation`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleHandInResponse = {
     body: HandInResponses[202];
     status?: 202;
@@ -453,11 +507,46 @@ export function handleHandIn(response?: HandleHandInResponse | ToResponseUnion<H
     }, options);
 }
 
+export type HandleGetRunConversationResponse = {
+    body: GetRunConversationResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/runs/{id}/conversation` operation.
+ */
+export function handleGetRunConversation(response?: HandleGetRunConversationResponse | HttpResponseResolver<{
+    id: string;
+}, never, GetRunConversationResponses[200] | GetRunConversationErrors[400] | GetRunConversationErrors[404] | GetRunConversationErrors[409] | GetRunConversationErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/runs/:id/conversation`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `POST /api/comments/{id}/resolve` operation.
      */
     resolveComment: typeof handleResolveComment;
+    /**
+     * Handler for the `GET /api/decisions` operation.
+     */
+    listOpenDecisions: typeof handleListOpenDecisions;
     /**
      * Handler for the `POST /api/decisions/{id}/answer` operation.
      */
@@ -511,9 +600,17 @@ export type MswHandlerFactories = {
      */
     getAssignment: typeof handleGetAssignment;
     /**
+     * Handler for the `POST /api/run/conversation` operation.
+     */
+    addToConversation: typeof handleAddToConversation;
+    /**
      * Handler for the `POST /api/run/result` operation.
      */
     handIn: typeof handleHandIn;
+    /**
+     * Handler for the `GET /api/runs/{id}/conversation` operation.
+     */
+    getRunConversation: typeof handleGetRunConversation;
 };
 
 export type CreateMswHandlersResult = {
@@ -532,6 +629,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
     }
     const pick: CreateMswHandlersResult['pick'] = {
         resolveComment: wrap(handleResolveComment),
+        listOpenDecisions: wrap(handleListOpenDecisions),
         answerDecision: wrap(handleAnswerDecision),
         allowModelCall: wrap(handleAllowModelCall),
         createGoal: wrap(handleCreateGoal),
@@ -545,7 +643,9 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listMaps: wrap(handleListMaps),
         getMap: wrap(handleGetMap),
         getAssignment: wrap(handleGetAssignment),
-        handIn: wrap(handleHandIn)
+        addToConversation: wrap(handleAddToConversation),
+        handIn: wrap(handleHandIn),
+        getRunConversation: wrap(handleGetRunConversation)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -562,11 +662,14 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getIssueChange, overrides.getIssueChange),
             invoke(pick.writeComment, overrides.writeComment),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
+            invoke(pick.getRunConversation, overrides.getRunConversation),
             invoke(pick.allowModelCall, overrides.allowModelCall),
+            invoke(pick.addToConversation, overrides.addToConversation),
             invoke(pick.handIn, overrides.handIn),
             invoke(pick.getGoal, overrides.getGoal),
             invoke(pick.getIssue, overrides.getIssue),
             invoke(pick.getMap, overrides.getMap),
+            invoke(pick.listOpenDecisions, overrides.listOpenDecisions),
             invoke(pick.createGoal, overrides.createGoal),
             invoke(pick.listIssues, overrides.listIssues),
             invoke(pick.createIssue, overrides.createIssue),

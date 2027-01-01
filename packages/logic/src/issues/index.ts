@@ -20,6 +20,7 @@ export type {
 	NewAnswer,
 	NewComment,
 	NewIssue,
+	OpenDecision,
 	Outcome,
 	PartDifference,
 	Run,
@@ -40,6 +41,7 @@ export {
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
+	openDecisionsQueryOptions,
 } from "./queries";
 export {
 	answerReasonSchema,

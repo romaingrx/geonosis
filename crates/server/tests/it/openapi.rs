@@ -1,10 +1,10 @@
 use axum::{body::Body, http::Request};
 use kernel::{comments::Remark, issues::Title, products::ProductName};
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{PgPool, types::Uuid};
 
 use crate::{
-    client::{ada, send},
+    client::{ada, people_app, send},
     contract::contract,
     tokens::pods_app,
 };
@@ -73,14 +73,17 @@ fn endpoints(contract: &Value) -> Vec<(String, String)> {
 async fn the_server_has_every_endpoint_of_the_contract(pool: PgPool) {
     for (path, method) in endpoints(&contract()) {
         let sides = [
-            server::people_app(pool.clone(), ada(&pool).await),
+            people_app(pool.clone(), ada(&pool).await),
             pods_app(pool.clone()),
         ];
         let mut is_served = false;
         for app in sides {
             let request = Request::builder()
                 .method(method.to_uppercase().as_str())
-                .uri(path.replace("{number}", "1"))
+                .uri(
+                    path.replace("{number}", "1")
+                        .replace("{id}", &Uuid::nil().to_string()),
+                )
                 .body(Body::empty())
                 .unwrap();
             let (_, body): (_, Value) = send(app, request).await;

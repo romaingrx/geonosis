@@ -193,6 +193,40 @@ export type CommentPart = {
  */
 export type CommitHash = string;
 
+export type ConversationPage = {
+    items: Array<ConversationPiece>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
+};
+
+/**
+ * What `geo` sends while an agent works. Sending it again changes nothing.
+ */
+export type ConversationPart = {
+    pieces: Array<ConversationPiece>;
+    /**
+     * The `next` of the part before, or 0.
+     */
+    position: number;
+};
+
+/**
+ * The texts of a file, one after the other, are that file as the harness wrote it, except that
+ * `[token]` stands for each token of the run, and U+FFFD for what is no text.
+ */
+export type ConversationPiece = {
+    /**
+     * Its path in the folder of the harness.
+     */
+    file: string;
+    kind: 'text';
+    text: string;
+} | {
+    kind: 'end';
+};
+
 /**
  * A criterion or a promise, in the words that it has now.
  */
@@ -337,6 +371,7 @@ export const ErrorCode = {
     COMMENT_NOT_FOUND: 'comment_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
+    CONVERSATION_NOT_FOUND: 'conversation_not_found',
     UNKNOWN_TOKEN: 'unknown_token',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
@@ -344,6 +379,7 @@ export const ErrorCode = {
     ON_HOLD: 'on_hold',
     NOT_READY: 'not_ready',
     RUN_ENDED: 'run_ended',
+    CONVERSATION_FULL: 'conversation_full',
     INTERNAL: 'internal'
 } as const;
 
@@ -586,6 +622,13 @@ export const Job = {
 
 export type Job = typeof Job[keyof typeof Job];
 
+export type Kept = {
+    /**
+     * Where the next part starts.
+     */
+    next: number;
+};
+
 /**
  * One difference between two maps of a product. A person approves the whole list.
  */
@@ -706,6 +749,28 @@ export type NewIssue = {
      * One line of text. Spaces around it are dropped.
      */
     title: string;
+};
+
+/**
+ * A question that waits for an answer, and the issue whose page asks it.
+ */
+export type OpenDecision = {
+    asked_at: Timestamp;
+    /**
+     * The goal, when the question is about one. The answer then serves all of its issues.
+     */
+    goal: number | null;
+    id: string;
+    issue: Issue;
+    question: string;
+    topic: Topic;
+};
+
+/**
+ * The questions that wait for one person, from old to new.
+ */
+export type OpenDecisions = {
+    items: Array<OpenDecision>;
 };
 
 /**
@@ -832,6 +897,7 @@ export type Role = typeof Role[keyof typeof Role];
  */
 export type Run = {
     agent: Agent | null;
+    conversation: RunConversation | null;
     /**
      * In millionths of a US dollar.
      */
@@ -848,6 +914,22 @@ export type Run = {
     product: ProductName;
     status: RunStatus;
     summary: RunSummary | null;
+};
+
+/**
+ * What core kept of the conversation of an agent.
+ */
+export type RunConversation = {
+    bytes: number;
+    state: 'complete';
+} | {
+    bytes: number;
+    state: 'incomplete';
+} | {
+    bytes: number;
+    state: 'hidden';
+} | {
+    state: 'missing';
 };
 
 export type RunIssue = {
@@ -1042,6 +1124,32 @@ export type ResolveCommentResponses = {
 };
 
 export type ResolveCommentResponse = ResolveCommentResponses[keyof ResolveCommentResponses];
+
+export type ListOpenDecisionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/decisions';
+};
+
+export type ListOpenDecisionsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListOpenDecisionsError = ListOpenDecisionsErrors[keyof ListOpenDecisionsErrors];
+
+export type ListOpenDecisionsResponses = {
+    200: OpenDecisions;
+};
+
+export type ListOpenDecisionsResponse = ListOpenDecisionsResponses[keyof ListOpenDecisionsResponses];
 
 export type AnswerDecisionData = {
     body: NewAnswer;
@@ -1445,6 +1553,36 @@ export type GetAssignmentResponses = {
 
 export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
 
+export type AddToConversationData = {
+    body: ConversationPart;
+    path?: never;
+    query?: never;
+    url: '/api/run/conversation';
+};
+
+export type AddToConversationErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AddToConversationError = AddToConversationErrors[keyof AddToConversationErrors];
+
+export type AddToConversationResponses = {
+    200: Kept;
+};
+
+export type AddToConversationResponse = AddToConversationResponses[keyof AddToConversationResponses];
+
 export type HandInData = {
     body: HandIn;
     path?: never;
@@ -1481,3 +1619,42 @@ export type HandInResponses = {
 };
 
 export type HandInResponse = HandInResponses[keyof HandInResponses];
+
+export type GetRunConversationData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/conversation';
+};
+
+export type GetRunConversationErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunConversationError = GetRunConversationErrors[keyof GetRunConversationErrors];
+
+export type GetRunConversationResponses = {
+    200: ConversationPage;
+};
+
+export type GetRunConversationResponse = GetRunConversationResponses[keyof GetRunConversationResponses];

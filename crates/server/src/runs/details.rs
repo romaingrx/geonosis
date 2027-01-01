@@ -1,5 +1,7 @@
 //! The runs of an issue, as people see them.
 
+use std::io;
+
 use api::{products::ProductName as WireProduct, runs as wire, times::Timestamp};
 use kernel::{
     ids::IssueId,
@@ -8,9 +10,18 @@ use kernel::{
     runs::{Outcome, Place, Run, Status},
 };
 use sqlx::PgExecutor;
+use thiserror::Error;
 
-use super::store::{self, Words};
-use crate::{keys::Key as _, numbers::IssueNumber, wire::run_job};
+use super::{
+    conversation,
+    store::{self, Words},
+};
+use crate::{
+    conversations::{Conversations, Extent},
+    keys::Key as _,
+    numbers::IssueNumber,
+    wire::{run_agent, run_job},
+};
 
 /// The issue that the runs belong to.
 pub(crate) struct About<'a> {
@@ -20,26 +31,37 @@ pub(crate) struct About<'a> {
     pub(crate) state: IssueState,
 }
 
+#[derive(Debug, Error)]
+pub(crate) enum DetailsError {
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+    #[error("cannot read the conversations: {0}")]
+    Conversations(#[from] io::Error),
+}
+
 /// In the order of `runs`.
 pub(crate) async fn details(
     db: impl PgExecutor<'_>,
+    conversations: &Conversations,
     runs: &[Run],
     about: &About<'_>,
-) -> sqlx::Result<Vec<wire::Run>> {
+) -> Result<Vec<wire::Run>, DetailsError> {
     let mut words = store::words(db, about.issue).await?;
-    runs.iter()
-        .map(|run| {
-            let words = words
-                .remove(&run.id)
-                .ok_or_else(|| sqlx::Error::Decode("a run is gone".into()))?;
-            Ok(about.run(run, words))
-        })
-        .collect()
+    let mut details = Vec::new();
+    for run in runs {
+        let words = words
+            .remove(&run.id)
+            .ok_or_else(|| sqlx::Error::Decode("a run is gone".into()))?;
+        let extent = conversations.extent(run.id).await?;
+        details.push(about.run(run, words, extent));
+    }
+    Ok(details)
 }
 
 impl About<'_> {
-    fn run(&self, run: &Run, words: Words) -> wire::Run {
+    fn run(&self, run: &Run, words: Words, extent: Option<Extent>) -> wire::Run {
         let is_shown = self.state.shows_words_of(&run.job);
+        let role = run.job.facts().role;
         wire::Run {
             id: run.id.uuid(),
             product: WireProduct(self.product.as_str().to_owned()),
@@ -56,8 +78,9 @@ impl About<'_> {
                 },
             },
             status: status(&run.status),
-            // No run saves its agent yet.
-            agent: None,
+            agent: role
+                .zip(words.agent)
+                .map(|(role, agent)| run_agent(role, agent)),
             model_answered: words.model_answered.filter(|_| is_shown),
             cost_micro_usd: words.cost_micro_usd,
             summary: words.summary.map(|text| {
@@ -67,6 +90,7 @@ impl About<'_> {
                     wire::RunSummary::Hidden
                 }
             }),
+            conversation: role.map(|_| conversation::summary(extent, is_shown)),
             created_at: Timestamp(words.created_at),
         }
     }

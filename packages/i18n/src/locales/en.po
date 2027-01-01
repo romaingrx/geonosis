@@ -246,6 +246,10 @@ msgstr "a person refused the merge"
 msgid "a reviewer refused the change"
 msgstr "a reviewer refused the change"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "About"
+msgstr "About"
+
 #: ../ui/src/commands/palette-dialog.tsx
 #: ../ui/src/commands/palette-hints.tsx
 #: ../ui/src/components/action-menu/action-sheet.tsx
@@ -298,9 +302,25 @@ msgstr "another version of this goal"
 msgid "Ascending"
 msgstr "Ascending"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Asked"
+msgstr "Asked"
+
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "Auto"
+msgstr "Auto"
+
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Auto follows your browser."
+msgstr "Auto follows your browser."
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Back"
 msgstr "Back"
+
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Back to the app"
+msgstr "Back to the app"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Back to the list"
@@ -718,6 +738,10 @@ msgstr "Goal"
 msgid "Goal {0}"
 msgstr "Goal {0}"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Goal {goal}"
+msgstr "Goal {goal}"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Group by"
 msgstr "Group by"
@@ -853,6 +877,11 @@ msgstr "Known cost"
 msgid "Land"
 msgstr "Land"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Language"
+msgstr "Language"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 msgid "Later"
 msgstr "Later"
@@ -899,6 +928,7 @@ msgstr "Load more"
 #: ../../apps/web/src/routes/issues.$number.tsx
 #: ../../apps/web/src/routes/issues.index.tsx
 #: ../../apps/web/src/routes/map.tsx
+#: ../../apps/web/src/routes/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"
@@ -1126,6 +1156,10 @@ msgstr "Nothing matches “{query}”. Try a different search."
 msgid "Nothing runs"
 msgstr "Nothing runs"
 
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Nothing waits for you"
+msgstr "Nothing waits for you"
+
 #: ../../apps/web/src/features/goals/horizons.ts
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
@@ -1192,6 +1226,10 @@ msgstr "Page {page} is empty ({total} {label})"
 msgid "Page not found"
 msgstr "Page not found"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+msgid "Pages"
+msgstr "Pages"
+
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Part"
@@ -1221,6 +1259,10 @@ msgstr "Plan"
 msgid "Planned, but not in the code"
 msgstr "Planned, but not in the code"
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Preferences"
+msgstr "Preferences"
+
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
 msgstr "Previous page"
@@ -1238,6 +1280,7 @@ msgstr "Previous week"
 #: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Product"
 msgstr "Product"
 
@@ -1265,6 +1308,10 @@ msgstr "Proven"
 #: ../ui/src/lib/calendar-day.ts
 msgid "Q{quarter} {year}"
 msgstr "Q{quarter} {year}"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "Question"
+msgstr "Question"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Reason"
@@ -1390,6 +1437,10 @@ msgstr "Save to this view"
 msgid "Saved"
 msgstr "Saved"
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
+msgid "Saved in this browser only."
+msgstr "Saved in this browser only."
+
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "Saved views"
 msgstr "Saved views"
@@ -1480,6 +1531,11 @@ msgstr "Select row"
 msgid "Selection"
 msgstr "Selection"
 
+#: ../../apps/web/src/frame/app-sidebar.tsx
+#: ../../apps/web/src/routes/settings/index.tsx
+msgid "Settings"
+msgstr "Settings"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
 msgstr "Ship"
@@ -1537,6 +1593,10 @@ msgstr "Sort by"
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Stage"
 msgstr "Stage"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+msgid "State"
+msgstr "State"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
@@ -1611,6 +1671,10 @@ msgstr "the goal"
 msgid "the hidden checks failed"
 msgstr "the hidden checks failed"
 
+#: ../../apps/web/src/features/preferences/language-control.tsx
+msgid "The language did not load. Check your connection, then try again."
+msgstr "The language did not load. Check your connection, then try again."
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "the merge"
@@ -1635,6 +1699,7 @@ msgstr "The record search failed. Type again to retry."
 msgid "The server did not answer."
 msgstr "The server did not answer."
 
+#: ../../apps/web/src/routes/settings/preferences.tsx
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Theme"
@@ -1743,6 +1808,11 @@ msgstr "View settings"
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "Views"
 msgstr "Views"
+
+#: ../../apps/web/src/features/waiting/waiting-list.tsx
+#: ../../apps/web/src/routes/waiting.tsx
+msgid "Waiting for you"
+msgstr "Waiting for you"
 
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Waiting, {since}"

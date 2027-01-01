@@ -12,7 +12,7 @@ use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
 use crate::{
-    client::{ada, key, send},
+    client::{ada, key, people_app, send},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::Work,
 };
@@ -156,7 +156,7 @@ async fn a_cluster_that_is_down_does_not_make_a_token_wrong(pool: PgPool) {
 #[sqlx::test]
 async fn it_does_not_exist_for_people(pool: PgPool) {
     let person = ada(&pool).await;
-    let app = server::people_app(pool, person);
+    let app = people_app(pool, person);
     let (status, error): (_, ErrorBody) = send(app, question(OF_THE_GATEWAY)).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(error.code, ErrorCode::UnknownPath);

@@ -53,6 +53,7 @@ const RUN: Run = {
 	place: { kind: "pod" },
 	status: "broken",
 	agent: null,
+	conversation: null,
 	model_answered: null,
 	cost_micro_usd: null,
 	summary: null,
