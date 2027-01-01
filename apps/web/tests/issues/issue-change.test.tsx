@@ -169,7 +169,7 @@ describe("the change on the page of an issue", () => {
 		openApp("/issues/7");
 		expect(await findFact("Stage")).toHaveTextContent("Ship");
 		const labels = ["Now", "Proven", "Known cost"];
-		const facts = await Promise.all(labels.map(findFact));
+		const facts = await Promise.all(labels.map((label) => findFact(label)));
 		expect(facts.map((fact) => fact.textContent)).toEqual(labels);
 		answer.resolve(Response.json(CHANGE));
 		await waitFor(async () =>
