@@ -661,6 +661,12 @@
 								"message": "Only src/tanstack-router knows the router.",
 							},
 						],
+						"patterns": [
+							{
+								"group": ["**/tanstack-router", "**/tanstack-router/**"],
+								"message": "Only src/tanstack-router knows the router.",
+							},
+						],
 					},
 				],
 			},

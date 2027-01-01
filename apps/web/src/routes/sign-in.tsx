@@ -6,10 +6,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { StartError } from "../components/start-error";
 import { StartPage } from "../components/start-page";
 
+const HOME = "/";
+
 export const Route = createFileRoute("/sign-in")({
 	staticData: { destination: null },
 	validateSearch: signInSearchSchema,
-	beforeLoad: requireNobody,
+	beforeLoad: requireNobody(HOME),
 	component: SignInRoute,
 	errorComponent: StartError,
 });
@@ -19,7 +21,11 @@ function SignInRoute() {
 	const { return_to, problem } = Route.useSearch();
 	return (
 		<StartPage title={t`Sign in`}>
-			<SignInWithGitHub app="Geonosis" returnTo={return_to} problem={problem} />
+			<SignInWithGitHub
+				app="Geonosis"
+				returnTo={return_to ?? HOME}
+				problem={problem}
+			/>
 		</StartPage>
 	);
 }

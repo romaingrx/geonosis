@@ -28,6 +28,8 @@ import {
 
 const client = createClient({ baseUrl: "http://other.test" });
 
+const HOME = "/desk";
+
 /** The smallest app that signs people in, with one page. */
 function createOtherRouter(queryClient: QueryClient, path: string) {
 	const context = { client, queryClient };
@@ -36,7 +38,7 @@ function createOtherRouter(queryClient: QueryClient, path: string) {
 		getParentRoute: () => root,
 		path: "/sign-in",
 		validateSearch: signInSearchSchema,
-		beforeLoad: ({ search }) => requireNobody({ context, search }),
+		beforeLoad: ({ search }) => requireNobody(HOME)({ context, search }),
 		component: SignIn,
 	});
 	const desk = createRoute({
@@ -60,7 +62,11 @@ declare module "@tanstack/react-router" {
 function SignIn() {
 	const { return_to, problem } = useSearch({ from: "/sign-in" });
 	return (
-		<SignInWithGitHub app="Other" returnTo={return_to} problem={problem} />
+		<SignInWithGitHub
+			app="Other"
+			returnTo={return_to ?? HOME}
+			problem={problem}
+		/>
 	);
 }
 

@@ -32,9 +32,13 @@ describe("the guards", () => {
 		);
 	});
 
-	it("send who is signed in away from the sign-in page", async () => {
-		openApp("/sign-in?return_to=%2Fdesk");
+	it.each([
+		["/sign-in?return_to=%2Fdesk%3Ftab%3D2", "/desk?tab=2"],
+		["/sign-in", "/desk"],
+	])("send who is signed in from %s to %s", async (from, to) => {
+		const { router } = openApp(from);
 		expect(await screen.findByText("Sign out ada")).toBeVisible();
+		expect(router.state.location.href).toBe(to);
 	});
 });
 

@@ -6,7 +6,8 @@ import { useLingui } from "@lingui/react/macro";
 interface SignInWithGitHubProps {
 	/** The name that people know the app by. */
 	app: string;
-	returnTo?: string;
+	/** The page to open afterwards. */
+	returnTo: string;
 	problem?: SignInProblem;
 }
 

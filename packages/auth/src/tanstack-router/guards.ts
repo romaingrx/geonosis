@@ -29,15 +29,17 @@ export async function requireSession({
 	return { session };
 }
 
-/** The `beforeLoad` of the sign-in page. */
-export async function requireNobody({
-	context: { client, queryClient },
-	search,
-}: {
-	context: GuardContext;
-	search: { return_to?: string };
-}): Promise<void> {
-	if ((await findSession(client, queryClient)) !== null) {
-		throw redirect({ href: search.return_to ?? "/", replace: true });
-	}
+/** The `beforeLoad` of the sign-in page. Who is signed in goes on, to `home` by default. */
+export function requireNobody(home: string) {
+	return async ({
+		context: { client, queryClient },
+		search,
+	}: {
+		context: GuardContext;
+		search: { return_to?: string };
+	}): Promise<void> => {
+		if ((await findSession(client, queryClient)) !== null) {
+			throw redirect({ href: search.return_to ?? home, replace: true });
+		}
+	};
 }
