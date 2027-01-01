@@ -20,7 +20,7 @@ use std::{
 };
 
 use axum::{
-    Json, Router,
+    Form, Json, Router,
     body::{Body, Bytes, to_bytes},
     extract::{DefaultBodyLimit, Path as UrlPath, Request, State},
     http::{
@@ -31,17 +31,24 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{any, get, post},
 };
-use base64ct::{Base64, Encoding as _};
+use base64ct::{Base64, Base64UrlUnpadded, Encoding as _};
 use kernel::{
     commits::CommitHash,
     repos::{Commits, Repo},
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use reqwest::Url;
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 use tokio::{net::TcpListener, task::JoinHandle, time::sleep};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "token-of-the-installation";
+
+pub(crate) const CLIENT_ID: &str = "Iv1.geonosis";
+pub(crate) const CLIENT_SECRET: &str = "secret-of-the-client";
+/// The start of each token with which the app can ask about a person.
+pub(crate) const USER_TOKEN: &str = "token-of-user-";
 
 /// GitHub for one test. It stops with the test.
 pub(crate) struct GitHost {
@@ -63,6 +70,15 @@ struct Site {
     moves: usize,
     merge_branches: Vec<String>,
     git_calls: Vec<Vec<u8>>,
+    /// By their code. GitHub takes each one once.
+    grants: BTreeMap<String, Grant>,
+}
+
+/// What a person allowed on the page of GitHub.
+struct Grant {
+    user: u64,
+    callback: String,
+    challenge: String,
 }
 
 #[derive(Clone)]
@@ -146,12 +162,15 @@ impl GitHost {
             moves: 0,
             merge_branches: Vec::new(),
             git_calls: Vec::new(),
+            grants: BTreeMap::new(),
         }));
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
             .route("/app/installations/7/access_tokens", post(access_token))
             .route("/app-manifests/{code}/conversions", post(conversion))
             .route("/app", get(the_app))
+            .route("/login/oauth/access_token", post(user_token))
+            .route("/user", get(own_user))
             .route("/users/{login}", get(user_with_login))
             .route("/user/{id}", get(user_with_id))
             .route("/repos/{owner}/{name}", get(repository))
@@ -169,6 +188,33 @@ impl GitHost {
             shared,
             server,
         }
+    }
+
+    /// The person with this id says yes on the page to which core sent them. Returns where
+    /// GitHub sends their browser.
+    pub(crate) fn allow(&self, page: &str, user: u64) -> Url {
+        let page = Url::parse(page).unwrap();
+        assert!(
+            page.as_str()
+                .starts_with(&format!("{}/login/oauth/authorize?", self.address))
+        );
+        let asked: BTreeMap<_, _> = page.query_pairs().into_owned().collect();
+        assert_eq!(asked["client_id"], CLIENT_ID);
+        assert_eq!(asked["response_type"], "code");
+        assert_eq!(asked["code_challenge_method"], "S256");
+        let mut callback = Url::parse(&asked["redirect_uri"]).unwrap();
+        let code = Uuid::new_v4().to_string();
+        let grant = Grant {
+            user,
+            callback: callback.to_string(),
+            challenge: asked["code_challenge"].clone(),
+        };
+        lock(&self.shared).grants.insert(code.clone(), grant);
+        callback
+            .query_pairs_mut()
+            .append_pair("code", &code)
+            .append_pair("state", &asked["state"]);
+        callback
     }
 
     /// Begins to count again.
@@ -500,7 +546,7 @@ async fn conversion(State(shared): State<Shared>, UrlPath(code): UrlPath<String>
         // The person changed the name on GitHub.
         "slug": "another-name",
         "pem": pem,
-        "client_secret": "secret-of-the-client",
+        "client_secret": CLIENT_SECRET,
         "webhook_secret": null,
     })))
 }
@@ -520,9 +566,38 @@ async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
         app.clone()
     } else {
         let owner = json!({"login": "ada", "type": "User"});
-        json!({"slug": "geonosis", "owner": owner, "permissions": rights()})
+        json!({"slug": "geonosis", "client_id": CLIENT_ID, "owner": owner, "permissions": rights()})
     };
     Ok(Json(app))
+}
+
+/// GitHub answers 200 also when it refuses.
+async fn user_token(
+    State(shared): State<Shared>,
+    Form(sent): Form<BTreeMap<String, String>>,
+) -> Json<Value> {
+    let refuse = |error: &str| Json(json!({"error": error, "error_description": "No."}));
+    if sent["client_id"] != CLIENT_ID || sent["client_secret"] != CLIENT_SECRET {
+        return refuse("incorrect_client_credentials");
+    }
+    let Some(grant) = lock(&shared).grants.remove(&sent["code"]) else {
+        return refuse("bad_verification_code");
+    };
+    let challenge = Base64UrlUnpadded::encode_string(&Sha256::digest(&sent["code_verifier"]));
+    if challenge != grant.challenge || sent["redirect_uri"] != grant.callback {
+        return refuse("bad_verification_code");
+    }
+    let token = format!("{USER_TOKEN}{}", grant.user);
+    Json(json!({"access_token": token, "token_type": "bearer", "scope": ""}))
+}
+
+async fn own_user(headers: HeaderMap) -> Answer {
+    let (_, id) = authorization(&headers)
+        .split_once(USER_TOKEN)
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "Bad credentials"))?;
+    Ok(Json(
+        json!({"id": id.parse::<u64>().unwrap(), "login": "anything", "name": null}),
+    ))
 }
 
 fn users() -> [Value; 2] {

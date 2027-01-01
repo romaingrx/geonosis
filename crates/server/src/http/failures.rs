@@ -1,4 +1,4 @@
-use std::{error::Error, time::SystemTimeError};
+use std::{error::Error, fmt::Display, time::SystemTimeError};
 
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
@@ -16,9 +16,17 @@ pub(crate) enum UsualErrors {
     /// The request does not match the contract.
     #[response(status = BAD_REQUEST)]
     BadRequest(ErrorBody),
+    /// Nobody is signed in, or the token belongs to no run.
+    #[response(status = UNAUTHORIZED)]
+    Unauthorized(ErrorBody),
     /// The server failed.
     #[response(status = INTERNAL_SERVER_ERROR)]
     Internal(ErrorBody),
+}
+
+#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+pub(crate) fn report(error: &(impl Display + ?Sized)) {
+    eprintln!("{error}");
 }
 
 /// An error on its way to the caller.
@@ -27,10 +35,9 @@ pub(crate) struct Failure(ErrorBody);
 impl Failure {
     /// The caller gets the text of the error, except when the server failed. Then
     /// only the operator does.
-    #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
     pub(crate) fn new(code: ErrorCode, error: &dyn Error) -> Self {
         let message = if code == ErrorCode::Internal {
-            eprintln!("{error}");
+            report(error);
             "the server failed".to_owned()
         } else {
             error.to_string()
@@ -45,7 +52,7 @@ impl IntoResponse for Failure {
             ErrorCode::InvalidRequest | ErrorCode::InvalidTitle | ErrorCode::InvalidProduct => {
                 StatusCode::BAD_REQUEST
             }
-            ErrorCode::UnknownToken => StatusCode::UNAUTHORIZED,
+            ErrorCode::UnknownToken | ErrorCode::NotSignedIn => StatusCode::UNAUTHORIZED,
             ErrorCode::NotAllowed => StatusCode::FORBIDDEN,
             ErrorCode::UnknownPath
             | ErrorCode::IssueNotFound
@@ -95,6 +102,12 @@ impl From<QueryRejection> for Failure {
 impl From<InvalidProductName> for Failure {
     fn from(error: InvalidProductName) -> Self {
         Self::new(ErrorCode::InvalidProduct, &error)
+    }
+}
+
+impl From<sqlx::Error> for Failure {
+    fn from(error: sqlx::Error) -> Self {
+        Self::new(ErrorCode::Internal, &error)
     }
 }
 

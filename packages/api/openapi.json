@@ -40,6 +40,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "403": {
             "content": {
               "application/json": {
@@ -98,6 +108,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -143,6 +163,16 @@
           "204": {},
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -231,6 +261,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -298,6 +329,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "403": {
             "content": {
               "application/json": {
@@ -351,6 +392,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -431,6 +482,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -471,6 +532,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -549,6 +620,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -602,6 +683,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -673,6 +764,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -781,6 +882,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -853,6 +964,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -895,6 +1016,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -953,6 +1084,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1039,6 +1171,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1122,6 +1255,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1229,6 +1363,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1249,6 +1393,199 @@
           },
           "500": {
             "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get who is signed in.",
+        "operationId": "get_session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Sign out on this browser.",
+        "operationId": "end_session",
+        "responses": {
+          "204": {
+            "description": "The session ended"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/github": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Begin to sign in: the browser goes to GitHub, which sends it back.",
+        "operationId": "ask_github",
+        "parameters": [
+          {
+            "name": "return_to",
+            "in": "query",
+            "description": "The page to open afterwards, such as `/issues/1`. Without it, the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To GitHub, or to the page when there is no sign-in"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/github/callback": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Come back from GitHub. It signs the person in, or says on the sign-in page what went wrong.",
+        "operationId": "come_back",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To the page that the person wanted, or to the sign-in page"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
             "content": {
               "application/json": {
                 "schema": {
@@ -2322,6 +2659,7 @@
           "map_not_found",
           "conversation_not_found",
           "unknown_token",
+          "not_signed_in",
           "not_allowed",
           "outdated",
           "already_claimed",
@@ -4270,6 +4608,23 @@
         ],
         "description": "What a run did and why it failed."
       },
+      "Session": {
+        "type": "object",
+        "description": "Who is signed in on the web page.",
+        "required": [
+          "login",
+          "way"
+        ],
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "way": {
+            "$ref": "#/components/schemas/SignInWay"
+          }
+        },
+        "additionalProperties": false
+      },
       "Setback": {
         "oneOf": [
           {
@@ -4410,6 +4765,24 @@
           }
         ],
         "description": "What speaks against a build."
+      },
+      "SignInProblem": {
+        "type": "string",
+        "description": "Why nobody is signed in after a visit to GitHub.",
+        "enum": [
+          "no_access",
+          "cancelled",
+          "expired",
+          "github_failed"
+        ]
+      },
+      "SignInWay": {
+        "type": "string",
+        "description": "How this person proved who they are.",
+        "enum": [
+          "nothing",
+          "github"
+        ]
       },
       "TextQuote": {
         "type": "object",

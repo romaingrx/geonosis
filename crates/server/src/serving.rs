@@ -2,7 +2,6 @@
 
 use std::{convert::Infallible, io, sync::Arc};
 
-use kernel::ids::PersonId;
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
@@ -14,6 +13,7 @@ use tokio::{
 
 use crate::{
     app::{people_app, pods_app},
+    authentication::SignIn,
     conversations::Conversations,
     github::GitHub,
     http::REQUEST_LIMIT,
@@ -48,11 +48,11 @@ pub struct ForPods {
 pub async fn serve(
     listeners: Listeners,
     pool: PgPool,
-    person: PersonId,
+    sign_in: SignIn,
     conversations: Conversations,
     core: impl Future<Output = Infallible>,
 ) -> io::Result<()> {
-    let for_people = people_app(pool.clone(), person, conversations.clone());
+    let for_people = people_app(pool.clone(), sign_in, conversations.clone());
     let people = axum::serve(listeners.people, for_people).with_graceful_shutdown(stop_signal()?);
     let stop_pods = stop_signal()?;
     let pods = async {

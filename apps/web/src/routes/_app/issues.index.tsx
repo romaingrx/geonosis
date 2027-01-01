@@ -5,11 +5,11 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { catalog } from "../commands/catalog";
-import { Page } from "../components/page";
-import { IssueList } from "../features/issues/issue-list";
+import { catalog } from "../../commands/catalog";
+import { Page } from "../../components/page";
+import { IssueList } from "../../features/issues/issue-list";
 
-export const Route = createFileRoute("/issues/")({
+export const Route = createFileRoute("/_app/issues/")({
 	staticData: {
 		destination: {
 			title: msg`Issues`,

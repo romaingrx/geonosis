@@ -105,7 +105,6 @@ impl FromRequestParts<Pods> for Own {
     tag = "runs",
     responses(
         (status = OK, body = Assignment),
-        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
         (status = CONFLICT, body = ErrorBody),
@@ -177,7 +176,6 @@ fn refusal(run: RunId, error: &AppendError) -> Failure {
     responses(
         (status = NO_CONTENT, description = "It is saved"),
         (status = ACCEPTED, description = "Core is not done with all parts, so hand it in again"),
-        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
         (status = CONFLICT, body = ErrorBody),

@@ -9,12 +9,14 @@ use thiserror::Error;
 use uuid::Uuid;
 
 use super::{
-    SILENCE, WEB,
+    SILENCE, WAY_BACK, WEB,
     api::GitHubError,
     rights::{Rights, needed},
 };
 
 const HOMEPAGE: &str = "https://github.com/romaingrx/geonosis";
+/// Where `just web` serves the page.
+const PAGE_PORT: u16 = 5173;
 const NAME_LIMIT: usize = 34;
 
 /// It needs no escaping on a page.
@@ -51,6 +53,7 @@ struct Manifest<'a> {
     name: &'a str,
     url: &'a str,
     redirect_url: String,
+    callback_urls: [String; 1],
     public: bool,
     default_permissions: Rights,
 }
@@ -60,6 +63,7 @@ pub(super) struct NewApp {
     pub(super) id: u64,
     slug: String,
     pub(super) pem: String,
+    pub(super) client_secret: String,
 }
 
 impl NewApp {
@@ -107,6 +111,7 @@ impl Registration {
             name: &self.name.0,
             url: HOMEPAGE,
             redirect_url: format!("http://127.0.0.1:{}/created", self.port),
+            callback_urls: [format!("http://127.0.0.1:{PAGE_PORT}{WAY_BACK}")],
             public: false,
             default_permissions: needed(),
         })?;

@@ -9,7 +9,10 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people::{self, Account, Login, System};
+use server::{
+    authentication::SignIn,
+    people::{self, Account, Login, System},
+};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -17,7 +20,7 @@ use crate::{contract, conversations::conversations};
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     let ada = enroll(pool, "ada").await;
-    people::make_admin(pool, ada).await.unwrap();
+    people::make_only_admin(pool, ada).await.unwrap();
     ada
 }
 
@@ -77,7 +80,7 @@ pub(crate) async fn send<T: DeserializeOwned>(
 
 /// The side for people, as this person sees it.
 pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
-    server::people_app(pool, person, conversations())
+    server::people_app(pool, SignIn::Off(person), conversations())
 }
 
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {

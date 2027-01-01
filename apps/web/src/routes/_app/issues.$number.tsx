@@ -10,11 +10,11 @@ import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { numberParams } from "../components/number-params";
-import { Page } from "../components/page";
-import { IssuePage } from "../features/issues/issue-page";
+import { numberParams } from "../../components/number-params";
+import { Page } from "../../components/page";
+import { IssuePage } from "../../features/issues/issue-page";
 
-export const Route = createFileRoute("/issues/$number")({
+export const Route = createFileRoute("/_app/issues/$number")({
 	staticData: { destination: null, section: "/issues" },
 	params: numberParams(issueNumberSchema),
 	loader: async ({ context: { client, queryClient }, params }) => {

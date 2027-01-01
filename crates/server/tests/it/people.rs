@@ -26,6 +26,28 @@ async fn a_person_and_their_rights_are_in_the_history_once(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn only_the_newest_person_of_the_settings_is_an_admin(pool: PgPool) {
+    let before = ada(&pool).await;
+    let now = enroll(&pool, "bob").await;
+    // The server does this at each start.
+    for _ in 0..2 {
+        people::make_only_admin(&pool, now).await.unwrap();
+    }
+    let admins: Vec<String> = sqlx::query_scalar("select login from person where is_admin")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(admins, ["bob"]);
+    let history = facts(&pool, &format!("person/{}", key(before))).await;
+    let change = json!({"is_admin": {"from": true, "to": false}});
+    let demoted = history.iter().filter(|(kind, _)| kind == "person.demoted");
+    assert_eq!(
+        demoted.collect::<Vec<_>>(),
+        [&("person.demoted".to_owned(), change)]
+    );
+}
+
+#[sqlx::test]
 async fn a_person_is_not_saved_when_their_history_is_not(pool: PgPool) {
     let login = Login::parse("bob").unwrap();
     let bob = people::enroll(&pool, &login).await.unwrap();
@@ -33,7 +55,7 @@ async fn a_person_is_not_saved_when_their_history_is_not(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    people::make_admin(&pool, bob).await.unwrap_err();
+    people::make_only_admin(&pool, bob).await.unwrap_err();
     let eve = Login::parse("eve").unwrap();
     people::enroll(&pool, &eve).await.unwrap_err();
     let saved: Vec<(String, bool)> = sqlx::query_as("select login, is_admin from person")

@@ -9,12 +9,12 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { catalog } from "../commands/catalog";
-import { Page } from "../components/page";
-import { MapBrowser } from "../features/maps/map-browser";
-import { shownProduct } from "../features/maps/shown-product";
+import { catalog } from "../../commands/catalog";
+import { Page } from "../../components/page";
+import { MapBrowser } from "../../features/maps/map-browser";
+import { shownProduct } from "../../features/maps/shown-product";
 
-export const Route = createFileRoute("/map")({
+export const Route = createFileRoute("/_app/map")({
 	staticData: {
 		destination: {
 			title: msg`Map`,

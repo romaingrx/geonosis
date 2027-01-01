@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use axum::{Router, middleware};
-use kernel::ids::PersonId;
 use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
+    authentication::{self, SignIn},
     comments,
     conversations::Conversations,
     decisions, gateway, git,
@@ -31,6 +31,10 @@ struct Contract;
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
+        (
+            authentication::routes(),
+            authentication::Contract::openapi(),
+        ),
         (comments::routes(), comments::Contract::openapi()),
         (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
@@ -49,13 +53,14 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
 }
 
 /// The API for the web page and for `geo` on a person's own machine.
-pub fn people_app(pool: PgPool, person: PersonId, conversations: Conversations) -> Router {
+pub fn people_app(pool: PgPool, sign_in: SignIn, conversations: Conversations) -> Router {
     nest(subjects())
         .with_state(People {
             pool,
-            person,
+            sign_in,
             conversations,
         })
+        .layer(http::refuse_foreign_pages())
         .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 

@@ -30,6 +30,7 @@ export {
 	Italic as ItalicIcon,
 	LoaderCircle as LoaderCircleIcon,
 	List as BulletListIcon,
+	LogOut as SignOutIcon,
 	ListOrdered as NumberedListIcon,
 	MessageSquare as CommentIcon,
 	Minus as MinusIcon,

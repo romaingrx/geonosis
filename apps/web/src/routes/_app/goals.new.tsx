@@ -4,11 +4,11 @@ import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { createFileRoute } from "@tanstack/react-router";
-import { catalog } from "../commands/catalog";
-import { Page } from "../components/page";
-import { NewGoalForm } from "../features/goals/new-goal-form";
+import { catalog } from "../../commands/catalog";
+import { Page } from "../../components/page";
+import { NewGoalForm } from "../../features/goals/new-goal-form";
 
-export const Route = createFileRoute("/goals/new")({
+export const Route = createFileRoute("/_app/goals/new")({
 	staticData: {
 		destination: {
 			title: msg`New goal`,
