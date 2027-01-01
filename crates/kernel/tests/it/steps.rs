@@ -5,12 +5,14 @@ use kernel::{
     gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
     issues::{Builder, Fault, IssueState, OwnerAccess},
-    repos::{Change, Combination, Commits},
+    repos::{Change, Difference, Edit},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::{Blame, NotClaimed, Question, Seen, Setback, Step, can_be_dropped, claim},
 };
 
-use crate::factory::{ADA, BOB, Factory, Surprise, commit, criterion, lost, repo, version, yes};
+use crate::factory::{
+    ADA, BOB, Factory, Surprise, commit, criterion, lost, part, repo, version, yes,
+};
 
 const fn is_back(step: &Step) -> bool {
     matches!(step, Step::Back { .. })
@@ -107,19 +109,50 @@ fn nothing_starts_twice_when_core_stops_after_any_step() {
     assert_eq!(factory.launched.len(), factory.issue.runs.len());
 }
 
+fn checks(factory: &Factory) -> usize {
+    let launched = factory.launched.iter();
+    launched.filter(|job| is_check(job)).count()
+}
+
 #[test]
-fn several_repos_land_in_order_and_each_is_checked_on_the_newest_main() {
-    let mut factory = Factory::new(&["api", "web"]);
+fn the_parts_land_in_order_as_they_were_checked() {
+    let mut factory = Factory::new(&["api", "web", "api"]);
     closed(&mut factory);
-    let changes: Vec<_> = factory
+    let built = factory.issue.built().unwrap();
+    let landed: Vec<_> = factory
         .landings()
         .into_iter()
-        .filter(|landing| landing.purpose == Purpose::Change)
+        .map(|landing| part(landing.repo, landing.head))
         .collect();
-    let repos: Vec<_> = changes.iter().map(|landing| landing.repo.clone()).collect();
-    assert_eq!(repos, [repo("api"), repo("web")]);
-    let proofs: BTreeSet<_> = changes.iter().map(|landing| landing.proof).collect();
-    assert_eq!(proofs.len(), 2);
+    assert_eq!(landed, built.parts);
+    assert_eq!(factory.world.main.commits, built.head());
+    assert_eq!(checks(&factory), 1, "only the change itself moved main");
+    let merges = factory.asked.iter().filter(|question| {
+        matches!(question, Question::Approve(wanted) if wanted.approval == Approval::Merge)
+    });
+    assert_eq!(merges.count(), 1, "one yes covers all parts");
+}
+
+#[test]
+fn the_parts_that_are_left_are_made_and_checked_again_when_another_issue_lands() {
+    let mut factory = Factory::new(&["api", "api", "web"]);
+    land_first(&mut factory);
+    factory.move_main(repo("api"));
+    let moved = factory.world.main.commits.clone();
+    closed(&mut factory);
+    let landings = factory.landings();
+    let repos: Vec<_> = landings.iter().map(|landing| &landing.repo).collect();
+    assert_eq!(repos, [&repo("api"), &repo("api"), &repo("web")]);
+    assert_eq!(moved.get(&repo("api")), Some(&landings[1].base));
+    assert_eq!(landings[1].proof, landings[2].proof);
+    assert_eq!(checks(&factory), 2);
+}
+
+/// Stops when the first part is on main and core knows it.
+fn land_first(factory: &mut Factory) {
+    let landed =
+        factory.run_until(|step| matches!(step, Step::End(_, Outcome::Passed(Output::Landed(_)))));
+    factory.carry_out(landed);
 }
 
 #[test]
@@ -138,7 +171,7 @@ fn a_change_that_was_built_on_the_newest_main_lands_as_it_is() {
     let factory = with_sent_landing();
     let landing = factory.landings().remove(0);
     let built = factory.issue.built().unwrap();
-    assert_eq!(built.head.get(&landing.repo), Some(&landing.head));
+    assert_eq!(built.head().get(&landing.repo), Some(&landing.head));
 }
 
 #[test]
@@ -257,7 +290,8 @@ fn a_part_comes_out_while_paused_even_when_main_moves() {
         )
     };
     let mut factory = Factory::new(&["api", "web"]);
-    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    land_first(&mut factory);
+    factory.move_main(repo("web"));
     factory.surprises.push((is_check, Outcome::Failed));
     let revert = factory.run_until(is_revert);
     factory.carry_out(revert);
@@ -325,7 +359,8 @@ fn a_red_live_check_takes_the_change_out_even_when_paused() {
 #[test]
 fn a_part_that_landed_comes_out_when_the_rest_fails() {
     let mut factory = Factory::new(&["api", "web"]);
-    factory.run_until(|step| matches!(step, Step::Start(job) if is_landing(job, Purpose::Change)));
+    land_first(&mut factory);
+    factory.move_main(repo("web"));
     factory.surprises.push((is_check, Outcome::Failed));
     factory.run_until(is_back);
     let landed: Vec<_> = factory
@@ -548,13 +583,16 @@ fn on_hold_only_live_checks_and_reverts_start() {
         factory.issue.paused = true;
         factory.next()
     };
-    for job in [Job::LiveCheck, combine(Intent::Revert { because })] {
-        assert!(matches!(start(job), Step::Launch(_)));
+    assert!(matches!(start(Job::LiveCheck), Step::Launch(_)));
+    for job in [
+        combine(Intent::Revert { because }),
+        landing(Purpose::Revert),
+    ] {
+        assert!(job.runs_while_held());
     }
-    assert!(landing(Purpose::Revert).runs_while_held());
     let change = Change {
         base: [(repo("poggle"), commit(1))].into(),
-        head: [(repo("poggle"), commit(2))].into(),
+        parts: vec![part(repo("poggle"), commit(2))],
     };
     for job in [
         Job::Plan,
@@ -859,60 +897,61 @@ fn without_an_owner_only_core_goes_on_with_a_revert() {
 }
 
 #[test]
-fn a_combination_names_the_commits_that_it_needs() {
-    let mut factory = Factory::new(&["poggle"]);
+fn what_is_left_shrinks_with_each_landing_and_comes_out_backwards() {
+    let mut factory = Factory::new(&["api", "web", "api"]);
     factory
         .surprises
         .push((|job| *job == Job::LiveCheck, Outcome::Failed));
-    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
-    let built = factory.issue.built().unwrap();
-    let add = factory.issue.combination(Intent::Change);
-    assert_eq!(add, Some(Combination::Add(built.clone())));
-
-    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    let because = RunId::new(1);
-    let take_out = factory.issue.combination(Intent::Revert { because });
-    assert_eq!(take_out, Some(Combination::TakeOut(built)));
-    let is_reverted = |step: &Step| matches!(step, Step::Back { .. });
-    factory.run_until(is_reverted);
-    let after = factory.issue.combination(Intent::Revert { because });
-    assert_eq!(after, Some(Combination::TakeOut(Change::default())));
-}
-
-#[test]
-fn a_combination_leaves_out_what_landed_already() {
-    let mut factory = Factory::new(&["api", "web"]);
-    factory
-        .surprises
-        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
-    let lands = |purpose, name| {
-        move |step: &Step| {
-            matches!(step, Step::Start(Job::Land(landing))
-                if landing.purpose == purpose && landing.repo == repo(name))
-        }
-    };
-    let only = |change: &Change, name| Change {
-        base: Commits::from([(repo(name), change.base[&repo(name)].clone())]),
-        head: Commits::from([(repo(name), change.head[&repo(name)].clone())]),
-    };
     let revert = Intent::Revert {
         because: RunId::new(1),
     };
-    factory.run_until(lands(Purpose::Change, "web"));
-    let built = factory.issue.built().unwrap();
-    let web = Combination::Add(only(&built, "web"));
-    assert_eq!(factory.issue.combination(Intent::Change), Some(web));
-    let api = Combination::TakeOut(only(&built, "api"));
-    assert_eq!(factory.issue.combination(revert), Some(api.clone()));
+    assert_eq!(factory.issue.edits(Intent::Change), []);
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    let parts = factory.issue.built().unwrap().differences();
+    let apply = |left: &[Difference]| -> Vec<_> { left.iter().cloned().map(Edit::Apply).collect() };
+    let take_out = |landed: &[Difference]| -> Vec<_> {
+        landed.iter().rev().cloned().map(Edit::Revert).collect()
+    };
+    assert_eq!(factory.issue.edits(Intent::Change), apply(&parts));
+    assert_eq!(factory.issue.edits(revert), []);
+
+    land_first(&mut factory);
+    assert_eq!(factory.issue.edits(Intent::Change), apply(&parts[1..]));
+    assert_eq!(factory.issue.edits(revert), take_out(&parts[..1]));
 
     factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
-    let both = Combination::TakeOut(Change {
-        base: built.base,
-        head: factory.world.main.commits.clone(),
-    });
-    assert_eq!(factory.issue.combination(revert), Some(both));
-    factory.run_until(lands(Purpose::Revert, "api"));
-    assert_eq!(factory.issue.combination(revert), Some(api));
+    assert_eq!(factory.issue.edits(Intent::Change), []);
+    assert_eq!(factory.issue.edits(revert), take_out(&parts));
+
+    factory.run_until(|step| matches!(step, Step::Start(Job::Land(_))));
+    land_first(&mut factory);
+    assert!(factory.issue.has_landed());
+    assert_eq!(factory.issue.edits(revert), take_out(&parts[..2]));
+    factory.run_until(is_back);
+    assert_eq!(factory.issue.edits(revert), []);
+}
+
+#[test]
+fn a_part_comes_out_alone_when_another_issue_landed_after_it() {
+    let mut factory = Factory::new(&["poggle", "poggle"]);
+    land_first(&mut factory);
+    factory.move_main(repo("poggle"));
+    factory
+        .surprises
+        .push((|job| *job == Job::LiveCheck, Outcome::Failed));
+    factory.run_until(|step| *step == Step::Start(Job::LiveCheck));
+    let landed = factory.landings().into_iter().rev();
+    let landed = landed.map(|landing| (landing.base, landing.head));
+    let revert = Intent::Revert {
+        because: RunId::new(1),
+    };
+    let edits = factory.issue.edits(revert).into_iter();
+    let edits: Vec<_> = edits
+        .map(|edit| edit.difference().clone())
+        .map(|part| (part.base, part.head))
+        .collect();
+    assert_eq!(edits, landed.collect::<Vec<_>>());
+    assert_ne!(edits[0].0, edits[1].1, "what the other issue changed stays");
 }
 
 /// Goes on until the attempt is over, and says what sends it back.

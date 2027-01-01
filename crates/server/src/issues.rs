@@ -60,11 +60,11 @@ impl Planned {
         self.owner.into()
     }
 
-    /// For the one commit that lands.
-    pub(crate) fn commit_message(&self) -> String {
+    /// For the commit of a part. One without a title has that of the issue.
+    pub(crate) fn commit_message(&self, part: Option<&Title>) -> String {
         format!(
             "{}\n\nGeonosis issue {}\n",
-            self.title.as_str(),
+            part.unwrap_or(&self.title).as_str(),
             self.number
         )
     }

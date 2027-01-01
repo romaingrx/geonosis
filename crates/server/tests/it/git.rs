@@ -11,11 +11,7 @@ use std::{
     time::Duration,
 };
 
-use api::{
-    commits::{CommitHash as WireCommit, RepoCommit},
-    repos::RepoName,
-    runs::RunResult,
-};
+use api::{commits::CommitHash as WireCommit, runs::RunResult};
 use async_trait::async_trait;
 use axum::{
     Router,
@@ -33,7 +29,7 @@ use kernel::{
     commits::CommitHash,
     ids::RunId,
     issues::IssueState,
-    repos::{Commits, Repo},
+    repos::{Commits, Part, Repo},
     runs::Job,
     steps::Step,
 };
@@ -59,7 +55,7 @@ use crate::{
     git_host::{GitHost, TOKEN, Trouble},
     github::{KEY, site},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
-    work::{REPO, Real, Work, checks_repo, handed_in, repo},
+    work::{REPO, Real, Work, built_at, checks_repo, handed_in, part, repo},
 };
 
 const NONE: &str = "0000000000000000000000000000000000000000";
@@ -67,15 +63,6 @@ const REPORT: &str = "report-status side-band-64k";
 
 const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
-}
-
-fn built(commit: &CommitHash) -> RunResult {
-    RunResult::Built {
-        code: vec![RepoCommit {
-            repo: RepoName(REPO.to_owned()),
-            commit: WireCommit(commit.as_str().to_owned()),
-        }],
-    }
 }
 
 struct Pod {
@@ -139,7 +126,7 @@ impl Pod {
             let commit = host.commit(&repo(), &[base], "Built", &files);
             let branch = ["update-ref", &branch_of(build), commit.as_str()];
             host.git(&repo(), &branch);
-            let result = built(&commit);
+            let result = built_at(&commit);
             work.hand_in(Caller::Run(build), build, result)
                 .await
                 .unwrap();
@@ -342,7 +329,7 @@ impl Pod {
     }
 
     async fn hand_in(&self, commit: &CommitHash) -> (StatusCode, String) {
-        self.hand_in_result(built(commit)).await
+        self.hand_in_result(built_at(commit)).await
     }
 
     async fn hand_in_result(&self, result: RunResult) -> (StatusCode, String) {
@@ -857,7 +844,7 @@ async fn a_build_that_is_not_on_github_is_refused(pool: PgPool) {
     let assert_refused = async |commit: &CommitHash, reason: &str| {
         let (status, answer) = pod.hand_in(commit).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
-        let message = format!("the commit of ada/poggle {reason}");
+        let message = format!("commit of ada/poggle {reason}");
         assert!(answer.contains(&message), "{answer}");
         assert_eq!(pod.open_builds().await, 1);
     };
@@ -866,7 +853,7 @@ async fn a_build_that_is_not_on_github_is_refused(pool: PgPool) {
     assert_refused(&not_pushed, not_newest).await;
 
     let alone = pod.push_on_github(&[]);
-    let other_history = "does not contain the one that this run started from";
+    let other_history = "does not contain the part before it, or the start of this run";
     assert_refused(&alone, other_history).await;
 
     let older = pod.push_on_github(&[&pod.base]);
@@ -930,7 +917,7 @@ async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgP
         let Job::Check { change, .. } = job else {
             return None;
         };
-        change.head.get(&repo()).cloned()
+        change.head().remove(&repo())
     });
     let checked = checked.await;
     let content = format!("{}:a", checked.as_str());
@@ -959,6 +946,165 @@ async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgP
     assert_eq!(landed.await, checked);
 }
 
+/// Commits with the content of a file, each on top of the one before.
+fn push_messy(pod: &Pod, contents: &[&[u8]]) -> Vec<CommitHash> {
+    let mut newest = pod.base.clone();
+    let commits = contents.iter().map(|content| {
+        let files = [("a", *content)];
+        newest = pod.host.commit(&repo(), &[&newest], "Half", &files);
+        newest.clone()
+    });
+    let commits: Vec<_> = commits.collect();
+    let branch = ["update-ref", &pod.branch(), newest.as_str()];
+    pod.host.git(&repo(), &branch);
+    commits
+}
+
+const fn of_checks(step: &Step) -> bool {
+    matches!(step, Step::Start(Job::Check { .. }))
+}
+
+#[sqlx::test]
+async fn three_parts_land_one_by_one_as_they_were_checked(pool: PgPool) {
+    let mut pod = Pod::new(pool).await;
+    let pushed = push_messy(&pod, &[b"1\n", b"2\n", b"3\n", b"4\n", b"5\n"]);
+    let code = [(1, Some("Parse")), (2, None), (4, Some("Fold"))];
+    let code = code.map(|(at, title)| part(&repo(), &pushed[at], title));
+    let result = RunResult::Built { code: code.into() };
+    assert_eq!(pod.hand_in_result(result).await, TAKEN);
+
+    let Step::Start(Job::Check { change, .. }) = pod.work.run_until(of_checks).await else {
+        panic!("the checks did not start");
+    };
+    let issue = pod.work.issue.get();
+    let mut parent = pod.base.clone();
+    let expected = [("Parse", "2"), ("Fold constants", "3"), ("Fold", "5")];
+    assert_eq!(change.parts.len(), expected.len());
+    for (Part { commit, .. }, (title, content)) in change.parts.iter().zip(expected) {
+        let show = |what: &[&str]| pod.host.git(&repo(), &[&["show"], what].concat());
+        let message = show(&["--no-patch", "--format=%P|%B", commit.as_str()]);
+        let parent_of = parent.as_str();
+        assert_eq!(
+            message,
+            format!("{parent_of}|{title}\n\nGeonosis issue {issue}")
+        );
+        assert_eq!(show(&[&format!("{}:a", commit.as_str())]), content);
+        let author = pod.host.signatures(&repo(), commit);
+        assert!(author.starts_with("Ada Lovelace <7+ada@"), "{author}");
+        parent = commit.clone();
+    }
+
+    for Part { commit, .. } in &change.parts {
+        let landing = pod.head_of_next(|job| {
+            let Job::Land(landing) = job else {
+                return None;
+            };
+            Some(landing.head.clone())
+        });
+        assert_eq!(landing.await, *commit);
+    }
+    for job in ["check", "review"] {
+        let runs = format!("select count(*) from run where job = '{job}'");
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(runs))
+            .fetch_one(&pod.work.pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 1, "{job}");
+    }
+}
+
+#[sqlx::test]
+async fn parts_that_do_not_follow_each_other_are_refused(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let pushed = push_messy(&pod, &[b"1\n", b"2\n", b"3\n"]);
+    let hand_in = async |parts: &[(usize, Option<&str>)]| {
+        let code = parts
+            .iter()
+            .map(|(at, title)| part(&repo(), &pushed[*at], *title));
+        let code = code.collect();
+        pod.hand_in_result(RunResult::Built { code }).await
+    };
+    let long = "a".repeat(201);
+    for (parts, reason) in [
+        (
+            &[(1, None), (0, None), (2, None)][..],
+            "does not contain the part before it",
+        ),
+        (
+            &[(0, None), (1, None)],
+            "is not the newest one on the branch",
+        ),
+        (
+            &[(0, Some(&*long)), (2, None)],
+            "a title has at most 200 characters",
+        ),
+        (
+            &[(0, Some(" ")), (2, None)],
+            "a title needs at least one visible character",
+        ),
+    ] {
+        let (status, answer) = hand_in(parts).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(answer.contains(reason), "{answer}");
+        assert_eq!(pod.open_builds().await, 1);
+    }
+}
+
+#[sqlx::test]
+async fn a_build_that_comes_twice_names_the_same_parts(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let pushed = push_messy(&pod, &[b"1\n", b"2\n", b"3\n"]);
+    let hand_in = async |parts: &[(usize, &str)]| {
+        let code = parts
+            .iter()
+            .map(|(at, title)| part(&repo(), &pushed[*at], Some(title)));
+        let code = code.collect();
+        pod.hand_in_result(RunResult::Built { code }).await
+    };
+    sqlx::query("alter table event rename to another")
+        .execute(&pod.work.pool)
+        .await
+        .unwrap();
+    let (not_saved, _) = hand_in(&[(0, "Parse"), (2, "Fold")]).await;
+    assert_eq!(not_saved, StatusCode::INTERNAL_SERVER_ERROR);
+    sqlx::query("alter table another rename to event")
+        .execute(&pod.work.pool)
+        .await
+        .unwrap();
+
+    for other in [
+        &[(0, "Parse"), (2, "Another")][..],
+        &[(1, "Parse"), (2, "Fold")],
+        &[(2, "Parse")],
+        &[(0, "Parse"), (1, "More"), (2, "Fold")],
+    ] {
+        let (status, answer) = hand_in(other).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(answer.contains("handed in other parts before"), "{answer}");
+    }
+    assert_eq!(hand_in(&[(0, "Parse"), (2, "Fold")]).await, TAKEN);
+}
+
+#[sqlx::test]
+async fn a_build_with_many_parts_takes_several_requests(pool: PgPool) {
+    let pod = Pod::new(pool).await;
+    let pushed = push_messy(&pod, &[b"1\n", b"2\n", b"3\n", b"4\n", b"5\n"]);
+    let code: Vec<_> = pushed.iter().map(|one| part(&repo(), one, None)).collect();
+    pod.host.set(Trouble::Slow(Duration::from_millis(250)));
+    let hand_in = || pod.hand_in_result(RunResult::Built { code: code.clone() });
+    let not_done = (StatusCode::ACCEPTED, String::new());
+    assert_eq!(hand_in().await, not_done);
+    assert_eq!(pod.open_builds().await, 1);
+    let mut answer = hand_in().await;
+    for _ in 0..3_u8 {
+        if answer == not_done {
+            answer = hand_in().await;
+        }
+    }
+    assert_eq!(answer, TAKEN);
+    assert_eq!(pod.open_builds().await, 0);
+}
+
 #[sqlx::test]
 async fn a_build_in_two_repos_is_one_commit_in_each(pool: PgPool) {
     let start = [("a", &b"one\n"[..])];
@@ -984,10 +1130,7 @@ async fn a_build_in_two_repos_is_one_commit_in_each(pool: PgPool) {
         let built = pod.host.commit(repo, &[&half], "Built", &[("a", b"2\n")]);
         pod.host
             .git(repo, &["update-ref", &pod.branch(), built.as_str()]);
-        code.push(RepoCommit {
-            repo: RepoName(repo.as_str().to_owned()),
-            commit: WireCommit(built.as_str().to_owned()),
-        });
+        code.push(part(repo, &built, None));
     }
     assert_eq!(pod.hand_in_result(RunResult::Built { code }).await, TAKEN);
 
@@ -999,7 +1142,7 @@ async fn a_build_in_two_repos_is_one_commit_in_each(pool: PgPool) {
         panic!("{step:?}");
     };
     for (repo, base) in &bases {
-        let parent = format!("{}^", change.head[repo].as_str());
+        let parent = format!("{}^", change.head()[repo].as_str());
         assert_eq!(pod.host.git(repo, &["rev-parse", &parent]), base.as_str());
     }
 }
@@ -1014,7 +1157,10 @@ async fn a_build_that_comes_twice_is_one_commit(pool: PgPool) {
         .unwrap();
     let (not_saved, _) = pod.hand_in(&commit).await;
     assert_eq!(not_saved, StatusCode::INTERNAL_SERVER_ERROR);
-    let made = format!("refs/geonosis/{}/combined", Uuid::from_u128(pod.run.get()));
+    let made = format!(
+        "refs/geonosis/{}/made/1-of-1",
+        Uuid::from_u128(pod.run.get())
+    );
     let first = pod.host.git(&repo(), &["rev-parse", &made]);
 
     sqlx::query("alter table another rename to event")
@@ -1057,7 +1203,7 @@ impl Harness for Agent {
     ) -> Result<Finished, HarnessError> {
         commit_file(&task.folder, "built").await;
         Ok(Finished {
-            ending: Ending::Answered("Folded them".to_owned()),
+            ending: Ending::Answered(json!({"summary": "Folded them", "parts": []}).to_string()),
             model: None,
             cost_micro_usd: None,
         })
@@ -1227,8 +1373,14 @@ impl Harness for Planner {
     ) -> Result<Finished, HarnessError> {
         assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
         assert!(task.prompt.contains("- `folds`, revision 1: It folds\n"));
-        let schema = task.schema.as_ref().unwrap();
-        let fields: Vec<_> = schema["properties"].as_object().unwrap().keys().collect();
+        let fields: Vec<_> = task
+            .schema
+            .pointer("/properties")
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect();
         assert_eq!(fields, ["criteria", "map_change", "repos", "summary"]);
         let answer = json!({
             "summary": "Folds them early",

@@ -2,12 +2,13 @@ use std::fs;
 
 use api::{
     changes::Covered,
-    commits::{CommitHash, RepoCommit},
+    commits::{BuiltPart, CommitHash, RepoCommit},
     maps::MapDifference,
     repos::RepoName,
     runs::{HandIn, Job, REFUSED, RunResult, Work},
 };
 use async_trait::async_trait;
+use axum::http::StatusCode;
 use geo::{
     core::CoreError,
     harness::{Ending, Finished, Harness, HarnessError, OnEvent, Task},
@@ -20,6 +21,11 @@ use crate::world::{RUN, World, forever, in_seconds, shell};
 
 const COMMIT: &str = "echo 5 > folded; git add .; git commit --quiet --message folded";
 
+/// A build without parts.
+fn answered(summary: &str) -> Ending {
+    Ending::Answered(json!({"summary": summary, "parts": []}).to_string())
+}
+
 struct Script {
     script: String,
     ending: Ending,
@@ -29,7 +35,7 @@ impl Script {
     fn new(script: &str) -> Self {
         Self {
             script: script.to_owned(),
-            ending: Ending::Answered("Folded them".to_owned()),
+            ending: answered("Folded them"),
         }
     }
 }
@@ -45,13 +51,11 @@ impl Harness for Script {
         task: &Task,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
-        if let Some(schema) = &task.schema {
-            let schema = schema.to_string();
-            assert!(!schema.contains("$ref"));
-            let objects = schema.matches(r#""properties":"#).count();
-            let closed = schema.matches(r#""additionalProperties":false"#).count();
-            assert_eq!(objects, closed);
-        }
+        let schema = task.schema.to_string();
+        assert!(!schema.contains("$ref"));
+        let objects = schema.matches(r#""properties":"#).count();
+        let closed = schema.matches(r#""additionalProperties":false"#).count();
+        assert_eq!(objects, closed);
         shell(&task.folder, &self.script);
         Ok(Finished {
             ending: self.ending.clone(),
@@ -140,7 +144,14 @@ async fn a_build_starts_from_its_commit_and_hands_in_what_it_pushed() {
     let RunResult::Built { code } = handed_in.result else {
         panic!("{:?}", handed_in.result);
     };
-    let [RepoCommit { repo, commit }] = code.as_slice() else {
+    let [
+        BuiltPart {
+            repo,
+            commit,
+            title: None,
+        },
+    ] = code.as_slice()
+    else {
         panic!("{code:?}");
     };
     assert_eq!(*repo, RepoName("ada/poggle".to_owned()));
@@ -154,6 +165,76 @@ async fn a_build_starts_from_its_commit_and_hands_in_what_it_pushed() {
     let calls = world.calls();
     let at = |call: &str| calls.iter().position(|one| one == call).unwrap();
     assert!(at("POST /api/git/ada/poggle/git-receive-pack") < at("POST /api/run/result"));
+}
+
+/// Names each of its two commits as a part.
+struct TwoParts;
+
+#[async_trait]
+impl Harness for TwoParts {
+    fn name(&self) -> &'static str {
+        "script"
+    }
+
+    async fn work(
+        &self,
+        task: &Task,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        let part = |title: &str| {
+            shell(&task.folder, &format!("echo {title} > folded; git add ."));
+            shell(&task.folder, "git commit --quiet --message folded");
+            json!({"title": title, "commit": shell(&task.folder, "git rev-parse HEAD")})
+        };
+        let answer = json!({"summary": "Folded them", "parts": [part("Parse"), part("Fold")]});
+        Ok(Finished {
+            ending: Ending::Answered(answer.to_string()),
+            model: None,
+            cost_micro_usd: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_build_hands_in_its_parts_in_their_order() {
+    let world = World::new("two_parts").await;
+    do_run(&world, &TwoParts).await.unwrap();
+    let [handed_in] = world.handed_in().try_into().unwrap();
+    let RunResult::Built { code } = handed_in.result else {
+        panic!("{:?}", handed_in.result);
+    };
+    let titles: Vec<_> = code.iter().map(|part| part.title.as_deref()).collect();
+    assert_eq!(titles, [Some("Parse"), Some("Fold")]);
+    let pushed = format!("refs/heads/runs/{RUN} {}", code[1].commit.0);
+    assert!(world.branches().lines().any(|branch| branch == pushed));
+    let first = format!("git rev-parse {}^", pushed.rsplit(' ').next().unwrap());
+    assert_eq!(
+        shell(&world.path("core/ada/poggle"), &first),
+        code[0].commit.0
+    );
+}
+
+#[tokio::test]
+async fn a_build_comes_again_until_core_is_done_with_it() {
+    let world = World::new("unfinished").await;
+    world.answer_results_with(&[StatusCode::ACCEPTED, StatusCode::ACCEPTED]);
+    do_run(&world, &Script::new(COMMIT)).await.unwrap();
+    let handed_in = world.handed_in();
+    assert_eq!(handed_in.len(), 3);
+    assert!(handed_in.iter().all(|one| *one == handed_in[0]));
+}
+
+#[tokio::test]
+async fn a_build_that_core_refuses_fails_with_the_reason() {
+    let world = World::new("refused_build").await;
+    world.answer_results_with(&[StatusCode::BAD_REQUEST]);
+    do_run(&world, &Script::new(COMMIT)).await.unwrap();
+    let [built, failed] = world.handed_in().try_into().unwrap();
+    assert!(matches!(built.result, RunResult::Built { .. }));
+    assert_eq!(failed.result, RunResult::Failed);
+    let summary = "Core refused this build: a part is wrong\n\nFolded them";
+    assert_eq!(failed.summary, summary);
+    assert_eq!(failed.cost_micro_usd, Some(12));
 }
 
 #[tokio::test]
@@ -243,7 +324,7 @@ async fn an_agent_that_says_nothing_keeps_its_work() {
     let world = World::new("silent_agent").await;
     let agent = Script {
         // Core cannot save this character.
-        ending: Ending::Answered("\0".to_owned()),
+        ending: answered("\0"),
         ..Script::new(COMMIT)
     };
     do_run(&world, &agent).await.unwrap();

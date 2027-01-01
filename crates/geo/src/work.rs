@@ -8,6 +8,7 @@ use std::{
 use api::runs::{
     ADDRESS, Agent, Assignment, GATEWAY, GATEWAY_TOKEN_FILE, HandIn, RunResult, TOKEN_FILE, Work,
 };
+use reqwest::StatusCode;
 use thiserror::Error;
 use tokio::time::{Instant, timeout};
 
@@ -123,7 +124,7 @@ pub async fn work(
     .await
     .or(Err(WorkError::Late))?;
     match worked {
-        Ok(handed_in) => Ok(core.hand_in(&handed_in).await?),
+        Ok(handed_in) => Ok(deliver(&core, &handed_in).await?),
         Err(error) => Err(match tell(&core, &error).await {
             Ok(()) => error,
             Err(source) => WorkError::Untold {
@@ -131,6 +132,31 @@ pub async fn work(
                 source,
             },
         }),
+    }
+}
+
+/// The next builder has to read why core did not take a build.
+async fn deliver(core: &Core, handed_in: &HandIn) -> Result<(), CoreError> {
+    match (core.hand_in(handed_in).await, &handed_in.result) {
+        (
+            Err(CoreError::Refused {
+                status: StatusCode::BAD_REQUEST,
+                message,
+            }),
+            RunResult::Built { .. },
+        ) => {
+            let summary = format!(
+                "Core refused this build: {message}\n\n{}",
+                handed_in.summary
+            );
+            core.hand_in(&HandIn {
+                result: RunResult::Failed,
+                summary,
+                ..handed_in.clone()
+            })
+            .await
+        }
+        (delivered, _) => delivered,
     }
 }
 

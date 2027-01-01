@@ -107,7 +107,7 @@ impl FromRequestParts<Pods> for Code {
 }
 
 impl Code {
-    fn readable(&self) -> Result<&CommitHash, GitCallError> {
+    fn readable(&self) -> Result<CommitHash, GitCallError> {
         self.run
             .may_read(&self.repo, &self.own.product.checks_repo)
             .ok_or(GitCallError::NotAllowed)
@@ -153,11 +153,11 @@ async fn announce(code: Code, Query(Asked { service }): Query<Asked>) -> Result<
         }
         GitService::ReceivePack => {
             let branch = code.writable()?;
-            let start = code.readable()?.as_str();
+            let start = code.readable()?;
             match code.github.tip(&code.repo, &branch).await {
                 Ok(tip) => {
                     // git sends only what is not under one of these.
-                    let start = packet(&format!("{start} .have\0{REPORT}\n"));
+                    let start = packet(&format!("{} .have\0{REPORT}\n", start.as_str()));
                     let name = full_name(&branch);
                     let tip = tip.map(|tip| packet(&format!("{} {name}\n", tip.as_str())));
                     [start, tip.unwrap_or_default()].concat()
@@ -174,14 +174,14 @@ async fn announce(code: Code, Query(Asked { service }): Query<Asked>) -> Result<
 
 /// Gives the commit that the run starts from, whatever the pod asks for.
 async fn fetch(code: Code) -> Result<Response, Failure> {
-    let start = code.readable()?.as_str();
+    let start = code.readable()?;
     let question = [
         &packet("command=fetch\n"),
         &packet("object-format=sha1\n"),
         DELIMITER,
         &packet("no-progress\n"),
         &packet("ofs-delta\n"),
-        &packet(&format!("want {start}\n")),
+        &packet(&format!("want {}\n", start.as_str())),
         &packet("done\n"),
         FLUSH,
     ]

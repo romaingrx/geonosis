@@ -329,7 +329,7 @@ msgstr "Interface modifiée"
 msgid "Changed safeguard"
 msgstr "Protection modifiée"
 
-#. placeholder {0}: difference.repo
+#. placeholder {0}: part.repo
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "Changes in {0}"
 msgstr "Modifications dans {0}"

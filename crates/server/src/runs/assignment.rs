@@ -62,9 +62,9 @@ impl Runs {
         let mut start = code(start);
         start.retain(|one| one.repo.0 != checks_repo.as_str());
         let checks = locked.run.may_read(checks_repo, checks_repo);
-        let checks = checks.map(|commit| repo_commit(checks_repo, commit));
+        let checks = checks.map(|commit| repo_commit(checks_repo, &commit));
         let to_read = match locked.run.job.start() {
-            Start::BaseOf(built) => code(&built.head),
+            Start::BaseOf(built) => code(&built.head()),
             Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
         };
         let work = if let Some(tried) = locked.run.job.checks() {

@@ -286,6 +286,24 @@ pub(super) async fn written(
     }
 }
 
+/// The titles of the parts that a build handed in, in order.
+pub(crate) async fn titles_of_build(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Vec<Option<String>>> {
+    let report = sqlx::query_scalar!(
+        r#"select report as "report!: Json<RunResult>" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    if let RunResult::Built { code } = report.0 {
+        Ok(code.into_iter().map(|part| part.title).collect())
+    } else {
+        Err(sqlx::Error::Decode("this run built nothing".into()))
+    }
+}
+
 pub(super) struct WeakTrial {
     pub(super) checks: CommitHash,
     pub(super) report: RunResult,

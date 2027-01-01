@@ -16,6 +16,7 @@ use std::{
     process::{Command, Stdio},
     str,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use axum::{
@@ -37,7 +38,7 @@ use kernel::{
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, task::JoinHandle};
+use tokio::{net::TcpListener, task::JoinHandle, time::sleep};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "token-of-the-installation";
@@ -59,6 +60,7 @@ struct Site {
     trouble: Trouble,
     pulls: Vec<Value>,
     moves: usize,
+    merge_branches: Vec<String>,
     git_calls: Vec<Vec<u8>>,
 }
 
@@ -83,6 +85,8 @@ pub(crate) enum Trouble {
     Hidden,
     RateLimit,
     Silent,
+    /// Every answer takes this long.
+    Slow(Duration),
     Git(StatusCode),
     /// GitHub takes the start of a push, and then nothing more.
     Stuck,
@@ -136,6 +140,7 @@ impl GitHost {
             trouble: Trouble::None,
             pulls: Vec::new(),
             moves: 0,
+            merge_branches: Vec::new(),
             git_calls: Vec::new(),
         }));
         let app = Router::new()
@@ -166,6 +171,7 @@ impl GitHost {
         let mut site = lock(&self.shared);
         site.calls = 0;
         site.moves = 0;
+        site.merge_branches.clear();
         site.pulls.clear();
         site.git_calls.clear();
         site.trouble = trouble;
@@ -179,6 +185,11 @@ impl GitHost {
     /// How often main moved through the API since then.
     pub(crate) fn moves(&self) -> usize {
         lock(&self.shared).moves
+    }
+
+    /// Where each merge through the API went since then.
+    pub(crate) fn merge_branches(&self) -> Vec<String> {
+        lock(&self.shared).merge_branches.clone()
     }
 
     /// The title and the commit of each pull request since then.
@@ -403,6 +414,10 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
             refuse(StatusCode::FORBIDDEN, message).into_response()
         }
         Trouble::Silent => pending().await,
+        Trouble::Slow(time) => {
+            sleep(time).await;
+            next.run(request).await
+        }
         Trouble::None
         | Trouble::Before(_)
         | Trouble::After(_)
@@ -588,7 +603,11 @@ async fn repo_call(
         }
         ("GET", "commits", hash) => commit_answer(&folder, hash),
         ("POST", "commits", _) => create_commit(&folder, &body),
-        ("POST", "merges", _) => return merge(&folder, &body),
+        ("POST", "merges", _) => {
+            let branch = string(&body, "base").to_owned();
+            lock(&shared).merge_branches.push(branch);
+            return merge(&folder, &body);
+        }
         ("GET", "compare", range) => compare(&folder, range),
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
         _ => Err(missing()),
@@ -799,6 +818,7 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent
+        | Trouble::Slow(_)
         | Trouble::Git(_)
         | Trouble::Stuck => {}
     }

@@ -182,7 +182,7 @@ fn a_landed_change_keeps_the_proof_of_the_whole_change() {
     assert!(
         found
             .change
-            .head
+            .head()
             .keys()
             .eq(&BTreeSet::from_iter(factory.issue.repos.clone()))
     );

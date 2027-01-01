@@ -3,7 +3,7 @@ use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::{commits::RepoDifference, products::ProductName};
+use crate::{commits::PartDifference, products::ProductName};
 
 /// A question for one person, or something that an agent decided alone.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -32,8 +32,8 @@ pub enum DecisionSubject {
     },
     Merge {
         issue: i32,
-        /// The code that the answer covers. Leaves out a repo that stays the same.
-        code: Vec<RepoDifference>,
+        /// The parts that the answer covers, in the order in which they land.
+        code: Vec<PartDifference>,
     },
     /// Lets one run use something that its profile does not allow.
     Access {

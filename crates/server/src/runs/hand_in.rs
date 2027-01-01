@@ -1,13 +1,12 @@
 use std::time::Duration;
 
 use api::runs::{RunResult, branch};
-use futures_util::future::try_join_all;
 use kernel::{
     authorization::{Action, Denied, Resource},
     commits::CommitHash,
     ids::RunId,
     products::ProductName,
-    repos::{Commits, Difference, Repo},
+    repos::{Change as CodeChange, Part, Repo},
     runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Run},
 };
 use sqlx::PgConnection;
@@ -17,6 +16,7 @@ use tokio::time::{error::Elapsed, timeout};
 use super::{
     results::{self, HandedIn, InvalidResult, Said},
     service::end,
+    squashing::{Squashed, squash},
     store::{self, Locked},
 };
 use crate::{
@@ -52,14 +52,16 @@ pub enum HandInError {
     UnknownImage,
     #[error("the commit of {} is not the newest one on the branch of this run", .0.as_str())]
     NotPushed(Repo),
-    #[error("the commit of {} does not contain the one that this run started from", .0.as_str())]
+    #[error("a commit of {} does not contain the part before it, or the start of this run", .0.as_str())]
     OtherHistory(Repo),
     #[error(transparent)]
     GitHub(#[from] GitHubError),
     #[error("core does not know the account of the owner of this issue on the code host")]
     NoAuthor,
-    #[error("the commits of this build are not one commit in each repo")]
+    #[error("the commits of this build are not one commit for each part")]
     NotSquashed,
+    #[error("this run handed in other parts before")]
+    OtherParts,
     #[error("GitHub did not answer in time")]
     Silent(#[from] Elapsed),
     #[error("the database failed: {0}")]
@@ -120,7 +122,7 @@ impl Runs {
     /// Core does not believe a pod. It asks GitHub without a lock, so that a slow answer holds up
     /// nobody.
     ///
-    /// Returns one commit in each repo for a build, so that what lands was checked and approved.
+    /// Makes the commits of a build, so that what lands was checked and approved.
     pub(super) async fn check_code(
         &self,
         github: &GitHub,
@@ -128,44 +130,43 @@ impl Runs {
         run: RunId,
         handed_in: &HandedIn,
         now: Moment,
-    ) -> Result<Option<Commits>, HandInError> {
+    ) -> Result<Squashed, HandInError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
         if self.is_saved(&locked, handed_in, now)? {
-            return Ok(None);
+            return Ok(Squashed::Nothing);
         }
         let db = change.connection();
         let Outcome::Passed(output) = judge(db, &locked, handed_in.result()).await? else {
-            return Ok(None);
+            return Ok(Squashed::Nothing);
         };
-        let checks_repo = &product.checks_repo;
         match (output, locked.issue) {
-            (Output::Built(heads), Some(issue)) => {
+            (Output::Built(parts), Some(issue)) => {
                 let issue = issues::planned(&mut *db, issue).await?;
                 let account = people::account(db, issue.owner(), GitHub::SYSTEM).await?;
                 let account = account.ok_or(HandInError::NoAuthor)?;
                 drop(change);
-                let message = issue.commit_message();
-                let squashed = async {
+                let base = locked.run.start_commits().cloned().unwrap_or_default();
+                let built = CodeChange { base, parts };
+                let titles = results::titles(handed_in.result())?;
+                timeout(GITHUB_LIMIT, async {
                     let author = github.author(&account).await?;
-                    let words = CommitWords { message, author };
-                    let squashed = heads.into_iter().map(async |(repo, head)| {
-                        let pushed = check_pushed(github, &locked.run, checks_repo, &repo, head);
-                        let commit = github.squash(run, &repo, &pushed.await?, &words).await?;
-                        Ok::<_, HandInError>((repo, commit))
+                    let words = titles.iter().map(|title| CommitWords {
+                        message: issue.commit_message(title.as_ref()),
+                        author: author.clone(),
                     });
-                    try_join_all(squashed).await
-                };
-                let squashed = timeout(GITHUB_LIMIT, squashed).await??;
-                Ok(Some(squashed.into_iter().collect()))
+                    squash(github, run, &built, &words.collect::<Vec<_>>()).await
+                })
+                .await?
             }
             (Output::Checks(commit), _) => {
                 drop(change);
-                let checked = check_pushed(github, &locked.run, checks_repo, checks_repo, commit);
+                let checks_repo = &product.checks_repo;
+                let checked = check_pushed(github, &locked.run, checks_repo, &commit);
                 timeout(GITHUB_LIMIT, checked).await??;
-                Ok(None)
+                Ok(Squashed::Nothing)
             }
             (Output::Built(_) | Output::Nothing | Output::Map(_) | Output::Landed(_), _) => {
-                Ok(None)
+                Ok(Squashed::Nothing)
             }
         }
     }
@@ -195,7 +196,7 @@ impl Runs {
         product: &Product,
         run: RunId,
         handed_in: &HandedIn,
-        squashed: Option<Commits>,
+        squashed: Option<Vec<Part>>,
         now: Moment,
     ) -> Result<(), HandInError> {
         let (mut change, locked) = self.lock(&product.name, run).await?;
@@ -208,7 +209,9 @@ impl Runs {
         }
 
         let outcome = match (judge(db, &locked, handed_in.result()).await?, squashed) {
-            (Outcome::Passed(Output::Built(_)), Some(head)) => Outcome::Passed(Output::Built(head)),
+            (Outcome::Passed(Output::Built(_)), Some(parts)) => {
+                Outcome::Passed(Output::Built(parts))
+            }
             (Outcome::Passed(Output::Built(_)), None) => return Err(HandInError::NotSquashed),
             (outcome, _) => outcome,
         };
@@ -237,20 +240,40 @@ impl Runs {
     }
 }
 
+/// Whether the hidden checks are on the branch of this run, on top of those that it started from.
 async fn check_pushed(
     github: &GitHub,
     run: &Run,
     checks_repo: &Repo,
+    head: &CommitHash,
+) -> Result<(), HandInError> {
+    require_newest(github, run.id, checks_repo, head).await?;
+    let base = run.may_read(checks_repo, checks_repo);
+    let base = base.ok_or_else(|| HandInError::OtherHistory(checks_repo.clone()))?;
+    require_on_top(github, checks_repo, head, &base).await
+}
+
+pub(super) async fn require_newest(
+    github: &GitHub,
+    run: RunId,
     repo: &Repo,
-    head: CommitHash,
-) -> Result<Difference, HandInError> {
-    if github.tip(repo, &branch(run.id.uuid())).await?.as_ref() != Some(&head) {
-        return Err(HandInError::NotPushed(repo.clone()));
+    head: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.tip(repo, &branch(run.uuid())).await?.as_ref() == Some(head) {
+        Ok(())
+    } else {
+        Err(HandInError::NotPushed(repo.clone()))
     }
-    let base = run.may_read(repo, checks_repo).cloned();
-    let base = base.ok_or_else(|| HandInError::OtherHistory(repo.clone()))?;
-    if github.contains(repo, &head, &base).await? {
-        Ok(Difference { base, head })
+}
+
+pub(super) async fn require_on_top(
+    github: &GitHub,
+    repo: &Repo,
+    head: &CommitHash,
+    base: &CommitHash,
+) -> Result<(), HandInError> {
+    if github.contains(repo, head, base).await? {
+        Ok(())
     } else {
         Err(HandInError::OtherHistory(repo.clone()))
     }

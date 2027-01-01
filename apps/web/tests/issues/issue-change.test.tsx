@@ -31,7 +31,7 @@ const MERGE: Decision = {
 	subject: {
 		kind: "merge",
 		issue: 7,
-		code: [{ repo: "ada/shop", base: BASE, head: HEAD }],
+		code: [{ repo: "ada/shop", base: BASE, head: HEAD, title: null }],
 	},
 	version: HEAD,
 	question: "Do you want to merge this?",

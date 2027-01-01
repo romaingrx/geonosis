@@ -376,6 +376,15 @@ export const zProductMap = z.object({
 export const zRepoName = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/);
 
 /**
+ * A part of a build, which lands as its own pull request.
+ */
+export const zBuiltPart = z.object({
+    commit: zCommitHash,
+    repo: zRepoName,
+    title: z.string().nullish()
+});
+
+/**
  * The details that a planner gave an issue.
  */
 export const zIssuePlan = z.object({
@@ -386,28 +395,13 @@ export const zIssuePlan = z.object({
 });
 
 /**
- * One commit in one repo.
+ * What one part of a change does in its repo, from `base` to `head`.
  */
-export const zRepoCommit = z.object({
-    commit: zCommitHash,
-    repo: zRepoName
-});
-
-/**
- * What passed the hidden checks.
- */
-export const zChangeProof = z.object({
-    code: z.array(zRepoCommit),
-    map: z.array(zMapDifference)
-});
-
-/**
- * What one repo changes, from `base` to `head`.
- */
-export const zRepoDifference = z.object({
+export const zPartDifference = z.object({
     base: zCommitHash,
     head: zCommitHash,
-    repo: zRepoName
+    repo: zRepoName,
+    title: z.string().nullable()
 });
 
 /**
@@ -423,7 +417,7 @@ export const zDecisionSubject = z.union([
         kind: z.enum(['map_change'])
     }),
     z.object({
-        code: z.array(zRepoDifference),
+        code: z.array(zPartDifference),
         issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
         kind: z.enum(['merge'])
     }),
@@ -461,6 +455,22 @@ export const zDecision = z.object({
     state: zDecisionState,
     subject: zDecisionSubject,
     version: z.string()
+});
+
+/**
+ * One commit in one repo.
+ */
+export const zRepoCommit = z.object({
+    commit: zCommitHash,
+    repo: zRepoName
+});
+
+/**
+ * What passed the hidden checks.
+ */
+export const zChangeProof = z.object({
+    code: z.array(zRepoCommit),
+    map: z.array(zMapDifference)
 });
 
 export const zRole = z.enum([
@@ -752,7 +762,7 @@ export const zRunResult = z.union([
         repos: z.array(zRepoName)
     }),
     z.object({
-        code: z.array(zRepoCommit),
+        code: z.array(zBuiltPart),
         kind: z.enum(['built'])
     }),
     z.object({
@@ -868,7 +878,7 @@ export const zGetAssignmentResponse = zAssignment;
 
 export const zHandInBody = zHandIn;
 
-/**
- * It is saved
- */
-export const zHandInResponse = z.void();
+export const zHandInResponse = z.union([
+    z.unknown(),
+    z.void()
+]);

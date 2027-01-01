@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use api::{
     changes::Covered,
     checks::FilePath,
-    commits::{CommitHash as WireCommit, RepoCommit},
+    commits::{BuiltPart, CommitHash as WireCommit},
     goals::{Criterion, GoalText, Horizon},
     issues::Issue,
     repos::RepoName,
@@ -21,7 +21,7 @@ use kernel::{
     ids::{DecisionId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
-    repos::{Commits, Repo},
+    repos::{Commits, Part, Repo},
     runs::{Job, Moment, Outcome, Output, Place},
     steps::{Seen, Step},
 };
@@ -121,12 +121,17 @@ pub(crate) fn built(number: u8) -> RunResult {
     built_at(&commit(number))
 }
 
-fn built_at(commit: &CommitHash) -> RunResult {
+pub(crate) fn built_at(commit: &CommitHash) -> RunResult {
     RunResult::Built {
-        code: vec![RepoCommit {
-            repo: RepoName(REPO.to_owned()),
-            commit: WireCommit(commit.as_str().to_owned()),
-        }],
+        code: vec![part(&repo(), commit, None)],
+    }
+}
+
+pub(crate) fn part(repo: &Repo, commit: &CommitHash, title: Option<&str>) -> BuiltPart {
+    BuiltPart {
+        repo: RepoName(repo.as_str().to_owned()),
+        commit: WireCommit(commit.as_str().to_owned()),
+        title: title.map(ToOwned::to_owned),
     }
 }
 
@@ -367,11 +372,11 @@ impl Work {
     ) -> Result<(), HandInError> {
         // As if each build already were one commit.
         let squashed = if let RunResult::Built { code } = &result {
-            let commit = |one: &RepoCommit| {
-                let repo = Repo::parse(&one.repo.0).unwrap();
-                (repo, CommitHash::parse(&one.commit.0).unwrap())
+            let part = |one: &BuiltPart| Part {
+                repo: Repo::parse(&one.repo.0).unwrap(),
+                commit: CommitHash::parse(&one.commit.0).unwrap(),
             };
-            Some(code.iter().map(commit).collect())
+            Some(code.iter().map(part).collect())
         } else {
             None
         };
@@ -445,7 +450,10 @@ impl Work {
             self.main.insert(landing.repo.clone(), landing.head.clone());
             Output::Landed(landing.head.clone())
         } else {
-            Output::Built(Commits::from([(repo(), self.head())]))
+            Output::Built(vec![Part {
+                repo: repo(),
+                commit: self.head(),
+            }])
         }
     }
 

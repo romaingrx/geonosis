@@ -17,7 +17,9 @@ use thiserror::Error;
 use tokio::task::JoinError;
 use utoipa::OpenApi;
 
-use super::{HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError};
+use super::{
+    HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
+};
 use crate::{
     http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
@@ -125,6 +127,7 @@ async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assig
     request_body = HandIn,
     responses(
         (status = NO_CONTENT, description = "It is saved"),
+        (status = ACCEPTED, description = "Core is not done with all parts, so hand it in again"),
         (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
@@ -145,6 +148,11 @@ async fn hand_in(
     let squashed = runs
         .check_code(&pods.github, product, *run, &handed_in, moments::now()?)
         .await?;
+    let squashed = match squashed {
+        Squashed::Nothing => None,
+        Squashed::Parts(parts) => Some(parts),
+        Squashed::Unfinished => return Ok(StatusCode::ACCEPTED),
+    };
     runs.hand_in(product, *run, &handed_in, squashed, moments::now()?)
         .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -166,6 +174,7 @@ impl HandInError {
             | Self::InvalidResult(_)
             | Self::NotPushed(_)
             | Self::OtherHistory(_)
+            | Self::OtherParts
             | Self::InvalidPlan(
                 InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)

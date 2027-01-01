@@ -32,8 +32,8 @@ pub trait Harness: Send + Sync {
 pub struct Task {
     pub prompt: String,
     pub folder: PathBuf,
-    /// The JSON Schema of the answer. None for words.
-    pub schema: Option<Value>,
+    /// The JSON Schema of the answer.
+    pub schema: Value,
     pub model: Model,
 }
 
@@ -90,7 +90,7 @@ pub struct Finished {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ending {
-    /// The last message of the agent, which can be empty. With a schema it is JSON that fits.
+    /// JSON in the shape of the schema.
     Answered(String),
     Refused,
 }

@@ -6,7 +6,7 @@ import {
 import {
 	type Decision,
 	issueChangeQueryOptions,
-	type RepoDifference,
+	type PartDifference,
 } from "@geonosis/logic/issues";
 import { makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -22,7 +22,7 @@ const A = "a".repeat(40);
 const B = "b".repeat(40);
 const C = "c".repeat(40);
 
-const merge = (id: number, code: RepoDifference[]): Decision => ({
+const merge = (id: number, code: PartDifference[]): Decision => ({
 	id: `01a2c1ba-0000-7000-8000-00000000000${id}`,
 	product: "shop",
 	subject: { kind: "merge", issue: 7, code },
@@ -32,8 +32,8 @@ const merge = (id: number, code: RepoDifference[]): Decision => ({
 	state: { kind: "open", asked: "ada" },
 });
 
-const SHOP = { repo: "ada/shop", base: A, head: B };
-const DOCS = { repo: "ada/docs", base: B, head: C };
+const SHOP = { repo: "ada/shop", base: A, head: B, title: null };
+const DOCS = { repo: "ada/docs", base: B, head: C, title: null };
 
 const show = (decision: Decision) =>
 	server.use(
@@ -71,6 +71,25 @@ describe("the links to the code of a merge", () => {
 				name: "Changes in ada/shop (opens a new tab)",
 			}),
 		).toHaveAttribute("target", "_blank");
+		await expectNoAxeViolations(container);
+	});
+
+	it("lists the parts in the order in which they land", async () => {
+		const { container } = await openQuestion(
+			merge(1, [
+				{ ...SHOP, title: "Parse the date" },
+				DOCS,
+				{ ...SHOP, base: B, head: C, title: "Show the date" },
+			]),
+		);
+		const names = screen
+			.getAllByRole("link", { name: /opens a new tab/ })
+			.map((link) => link.closest("li")?.textContent);
+		expect(names).toEqual([
+			"ada/shop: Parse the date (opens a new tab)",
+			"Changes in ada/docs (opens a new tab)",
+			"ada/shop: Show the date (opens a new tab)",
+		]);
 		await expectNoAxeViolations(container);
 	});
 

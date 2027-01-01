@@ -9,6 +9,7 @@ mod combining;
 mod git;
 mod landing;
 mod marks;
+mod squashing;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -27,6 +28,7 @@ use octocrab::Octocrab;
 pub(crate) use self::api::CommitWords;
 pub use self::api::{GitHubError, Refusal};
 pub(crate) use self::git::GitService;
+pub(crate) use self::marks::PartNumber;
 use self::{api::Repository, marks::Mark};
 use crate::reconciler::{CodeHost, OutsideError, Progress};
 
@@ -113,7 +115,7 @@ impl CodeHost for GitHub {
     async fn combine(
         &self,
         run: RunId,
-        edits: &BTreeMap<Repo, Edit>,
+        edits: &[Edit],
         base: &Commits,
     ) -> Result<(), OutsideError> {
         Ok(combining::combine(self, run, edits, base).await?)
@@ -123,7 +125,7 @@ impl CodeHost for GitHub {
     /// after a stop.
     async fn start_landing(&self, run: RunId, landing: &Landing) -> Result<(), OutsideError> {
         let repository = self.repository(&landing.repo)?;
-        if Mark::find(repository, run).await?.is_none() {
+        if Mark::all(repository, run).await?.is_empty() {
             Mark::Landing.leave(repository, run, &landing.head).await?;
         }
         Ok(())

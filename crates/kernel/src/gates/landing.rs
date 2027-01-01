@@ -1,82 +1,74 @@
 use crate::{
-    gates::{
-        Gap, Main,
-        build::{base, built},
-        done,
-        evidence::Evidence,
-        prove::checked,
-    },
+    gates::{Gap, Main, build::base, done, evidence::Evidence, prove::checked},
     issues::Issue,
-    repos::{Change, Commits, Repo},
-    runs::{Intent, Job, Landing, Purpose},
+    repos::{Change, Commits, Difference},
+    runs::{Intent, Job, Landing, Run},
 };
 
-/// Lands one repo after the other. Each time main moves, the commits are made and
-/// checked again on top of it.
+/// Lands one part after the other. When something else moves main, the parts that are left
+/// are made and checked again on top of it.
 pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()> {
     let purpose = intent.purpose();
-    let Some(repo) = next_repo(issue, purpose) else {
+    let left = issue.edits(intent);
+    let Some(next) = left.first() else {
         return Ok(());
     };
     // It counts wherever main is now.
     if let Some(failed) = issue.failed_landing(purpose) {
         return Err(Gap::Failed(failed));
     }
-    if main.busy.contains(repo) {
-        return Err(Gap::Busy(repo.clone()));
+    let next_repo = &next.difference().repo;
+    if main.busy.contains(next_repo) {
+        return Err(Gap::Busy(next_repo.clone()));
     }
-    let base = base(issue, main)?;
+    let main = base(issue, main)?;
     // A request that was sent counts with the main that it was made for.
     if let Some(open) = issue.attempt_runs().find(|run| {
         run.is_open() && matches!(&run.job, Job::Land(landing) if landing.purpose == purpose)
     }) {
         return Err(Gap::Open(open.id));
     }
-    let change = combined(issue, intent, base, main)?;
+    let (change, Difference { repo, base, head }) = made(issue, intent, left.len(), main)?;
     let proof = match intent {
         Intent::Revert { because } => because,
         Intent::Change => checked(issue, &change)?,
-    };
-    // Never missing: `base` names every repo of the issue, and a run is accepted only with
-    // a head for each repo of its base.
-    let (Some(from), Some(to)) = (change.base.get(repo), change.head.get(repo)) else {
-        return Err(Gap::UnknownMain(repo.clone()));
     };
     let run = done(
         issue,
         &Job::Land(Landing {
             purpose,
-            repo: repo.clone(),
-            base: from.clone(),
-            head: to.clone(),
+            repo,
+            base,
+            head,
             proof,
         }),
     )?;
-    // Never reached: `next_repo` leaves out each repo with a landing that passed.
+    // Never reached: a landing that passed is not left.
     Err(Gap::Failed(run.id))
 }
 
-fn combined(issue: &Issue, intent: Intent, base: Commits, main: &Main) -> Evidence<Change> {
-    if intent == Intent::Change {
-        let change = built(issue, main)?;
-        if change.base == base {
-            return Ok(change);
-        }
+/// The commits for main as it is now, and the part that lands next.
+fn made(
+    issue: &Issue,
+    intent: Intent,
+    left: usize,
+    main: Commits,
+) -> Evidence<(Change, Difference)> {
+    let next = |change: Change| {
+        let landed = change.parts.len().checked_sub(left)?;
+        let part = change.differences().into_iter().nth(landed)?;
+        (change.after(landed) == main).then_some((change, part))
+    };
+    let combined = issue
+        .attempt_runs()
+        .rev()
+        .filter(|run| matches!(run.job, Job::Combine { intent: other, .. } if other == intent))
+        .filter_map(Run::change);
+    let built = issue.built().filter(|_| intent == Intent::Change);
+    if let Some(found) = combined.chain(built).find_map(next) {
+        return Ok(found);
     }
-    let run = done(issue, &Job::Combine { intent, base })?;
-    run.change().ok_or(Gap::Failed(run.id))
-}
-
-/// A revert goes through the repos backwards, and only through those that landed.
-fn next_repo(issue: &Issue, purpose: Purpose) -> Option<&Repo> {
-    let is_open = |repo: &&Repo| !issue.is_landed(purpose, repo);
-    match purpose {
-        Purpose::Change => issue.repos.iter().find(is_open),
-        Purpose::Revert => issue
-            .repos
-            .iter()
-            .rev()
-            .filter(|repo| issue.is_landed(Purpose::Change, repo))
-            .find(is_open),
-    }
+    let run = done(issue, &Job::Combine { intent, base: main })?;
+    // It has another number of parts than what it was made from.
+    Err(Gap::Failed(run.id))
 }

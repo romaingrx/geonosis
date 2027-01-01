@@ -15,7 +15,7 @@ mod checks;
 mod plan;
 mod review;
 
-use self::{build::build, checks::Checks, plan::Plan, review::Review};
+use self::{build::Build, checks::Checks, plan::Plan, review::Review};
 
 #[derive(Clone, Copy)]
 pub(super) enum Duty {
@@ -52,12 +52,12 @@ impl Duty {
         }
     }
 
-    pub(super) fn schema(self) -> serde_json::Result<Option<Value>> {
+    pub(super) fn schema(self) -> serde_json::Result<Value> {
         match self {
-            Self::Plan => schema::<Plan>().map(Some),
-            Self::WriteChecks => schema::<Checks>().map(Some),
-            Self::Review => schema::<Review>().map(Some),
-            Self::Build => Ok(None),
+            Self::Plan => schema::<Plan>(),
+            Self::WriteChecks => schema::<Checks>(),
+            Self::Build => schema::<Build>(),
+            Self::Review => schema::<Review>(),
         }
     }
 
@@ -70,7 +70,7 @@ impl Duty {
         match self {
             Self::Plan => Ok(read::<Plan>(answer)?.finish()),
             Self::WriteChecks => read::<Checks>(answer)?.finish(checkout).await,
-            Self::Build => build(checkout, repo, answer).await,
+            Self::Build => read::<Build>(answer)?.finish(checkout, repo).await,
             Self::Review => Ok(read::<Review>(answer)?.finish()),
         }
     }

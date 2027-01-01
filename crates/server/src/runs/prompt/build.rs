@@ -16,7 +16,11 @@ Build the change below in the repo in this folder, and follow the instructions o
 - Commit everything on the current branch. What is not committed is lost.
 - Nobody can answer a question. Decide yourself, and say what you decided.
 - Checks that you do not see test the change afterwards. They know only what is written below.
-- End with a short message that says what you did.
+- The change lands as one pull request, unless you name its parts. Then each part becomes a pull
+  request with one commit, in your order. Name parts only when each one makes sense alone and
+  keeps the checks of the repo green, because main is at that state between them.
+- A part ends at one of your commits, and the next part starts there. The last part ends at your
+  last commit.
 ";
 
 impl BuildBrief {
