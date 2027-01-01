@@ -18,7 +18,7 @@ export function KeyFacts({ children }: KeyFactsProps) {
 	return (
 		<dl
 			data-slot="key-facts"
-			className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-4 detail-wide:auto-cols-auto detail-wide:grid-flow-col detail-wide:grid-cols-none"
+			className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-4 detail-wide:auto-cols-fr detail-wide:grid-flow-col detail-wide:grid-cols-none"
 		>
 			{children}
 		</dl>
