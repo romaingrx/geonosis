@@ -149,6 +149,24 @@ describe("MarkdownContent", () => {
 		expect(decodeEntities(text)).toBe(decodeHtmlEntities(text));
 	});
 
+	it.each(["[](https://a.test)", "[ ](https://a.test)"])(
+		"keeps %j, a link without words, as text",
+		(source) => {
+			const { container } = render(<MarkdownContent source={source} />);
+			expect(container).toHaveTextContent(source);
+		},
+	);
+
+	it("shows an image in a link as the words of that link", () => {
+		render(
+			<MarkdownContent source="[![ci](https://a.test/x.png)](https://a.test/ci)" />,
+		);
+		expect(screen.getByRole("link")).toHaveAttribute(
+			"href",
+			"https://a.test/ci",
+		);
+	});
+
 	it("opens allowed links in a new tab and keeps disallowed URLs as raw text", () => {
 		render(
 			<MarkdownContent source="Visit [Geonosis](https://example.com) and [bad](javascript:alert(1))" />,

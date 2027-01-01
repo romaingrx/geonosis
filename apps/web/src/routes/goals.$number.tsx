@@ -1,5 +1,6 @@
 import { isNotFoundError } from "@geonosis/logic/errors";
 import { goalNumberSchema, goalQueryOptions } from "@geonosis/logic/goals";
+import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -34,7 +35,7 @@ function GoalRoute() {
 	return (
 		<Page
 			root="/issues"
-			title={goal.text.outcome}
+			title={inlineMarkdownText(goal.text.outcome)}
 			place={t`Goal ${goal.number}`}
 			width="full"
 		>

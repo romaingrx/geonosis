@@ -33,7 +33,7 @@ pub(crate) struct Checkout {
 pub enum Unfinished {
     #[error("the agent made no commit")]
     NoCommit,
-    #[error("the agent left files that are not committed:\n{0}")]
+    #[error("the agent left files that are not committed:\n\n```\n{0}\n```")]
     NotCommitted(String),
     #[error("the commit of the agent does not contain the one that it started from")]
     OtherHistory,

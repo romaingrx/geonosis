@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
-use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 
-use crate::{commits::CommitHash, products::ProductName};
+use crate::{commits::CommitHash, products::ProductName, times::Timestamp};
 
 /// The exit code of `geonosis map diff` when the later map is not true.
 pub const UNTRUE_MAP: u8 = 3;
@@ -16,8 +15,7 @@ pub struct ProductMap {
     pub product: ProductName,
     /// The commit that it was read from.
     pub commit: CommitHash,
-    #[serde(with = "rfc3339")]
-    pub saved_at: OffsetDateTime,
+    pub saved_at: Timestamp,
     pub shape: MapShape,
 }
 
@@ -26,8 +24,7 @@ pub struct ProductMap {
 #[serde(deny_unknown_fields)]
 pub struct MapSummary {
     pub product: ProductName,
-    #[serde(with = "rfc3339")]
-    pub saved_at: OffsetDateTime,
+    pub saved_at: Timestamp,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
@@ -86,10 +83,6 @@ pub enum MapDifference {
     LinkRemoved {
         from: String,
         to: String,
-    },
-    /// What others can call or see of this part.
-    InterfaceChanged {
-        part: String,
     },
     LibraryAdded {
         part: String,

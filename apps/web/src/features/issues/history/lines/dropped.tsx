@@ -1,4 +1,5 @@
 import { ActivityNote } from "@geonosis/ui/components/activity";
+import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans } from "@lingui/react/macro";
 import { AuthorBullet } from "./author-bullet";
 import type { LineProps } from "./line";
@@ -17,7 +18,7 @@ export function DroppedLine({ author, at, by, change }: LineProps<"dropped">) {
 				</Trans>
 			}
 		>
-			{change.reason}
+			<MarkdownView source={change.reason} />
 		</ActivityNote>
 	);
 }

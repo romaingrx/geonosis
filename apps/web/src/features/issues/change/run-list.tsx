@@ -67,7 +67,7 @@ function RunItem({ run }: { run: Run }) {
 		<ActivityDisclosure bullet={bullet} time={run.created_at} summary={line}>
 			{run.summary === null ? null : (
 				<ActivityDetailText label={t`What it said`}>
-					<RunWords summary={run.summary} />
+					<RunWords run={run} />
 				</ActivityDetailText>
 			)}
 			{run.model_answered === null ? null : (

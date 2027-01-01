@@ -1,4 +1,5 @@
 import type { Issue } from "@geonosis/logic/issues";
+import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusChip } from "@geonosis/ui/components/status";
 import { DetailHeader } from "@geonosis/ui/patterns/detail-layout";
 import { useLingui } from "@lingui/react/macro";
@@ -19,7 +20,7 @@ export function IssueDetail({ issue }: { issue: Issue }) {
 	const { label, stage } = ISSUE_STATES[issue.state];
 	return (
 		<DetailHeader
-			title={issue.title}
+			title={<InlineMarkdown source={issue.title} />}
 			badges={<StatusChip stage={stage}>{i18n._(label)}</StatusChip>}
 		/>
 	);

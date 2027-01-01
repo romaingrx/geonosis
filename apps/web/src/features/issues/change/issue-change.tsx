@@ -1,8 +1,8 @@
 import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails, Issue } from "@geonosis/logic/issues";
+import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { ProseValue } from "@geonosis/ui/value";
 import { GoalWords } from "../../goals/goal-words";
 import { AnsweredDecisions } from "./answered-decisions";
 import { CoverList } from "./cover-list";
@@ -45,13 +45,16 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 			/>
 			<div className="flex flex-col gap-5 empty:hidden">
 				{goal ? (
-					<Section title={goal.text.outcome} className="gap-1.5">
+					<Section
+						title={<InlineMarkdown source={goal.text.outcome} />}
+						className="gap-1.5"
+					>
 						{isGoalAsked ? (
 							<GoalWords text={goal.text} />
 						) : (
-							<ProseValue
-								text={goal.text.why}
-								className={textVariants({ tone: "muted", leading: "prose" })}
+							<MarkdownView
+								source={goal.text.why}
+								className={textVariants({ tone: "muted" })}
 							/>
 						)}
 					</Section>
