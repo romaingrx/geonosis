@@ -64,7 +64,7 @@ impl Issues {
                 code: wire::code(&proof.change.head()),
                 map,
             }),
-            goal: loaded.goal.map(Into::into),
+            goal: loaded.goal.map(TryInto::try_into).transpose()?,
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,

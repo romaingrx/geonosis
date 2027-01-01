@@ -371,7 +371,7 @@ describe("a comment on a part of an issue", () => {
 			}),
 		);
 		await open();
-		const history = await screen.findByRole("list", { name: "History" });
+		const history = await screen.findByRole("list", { name: "Activity" });
 		const lines = within(history).getAllByRole("listitem");
 		expect(lines[0]).toHaveTextContent(
 			"ada resolved the comment of bob: Ours or theirs?",

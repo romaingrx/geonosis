@@ -19,8 +19,8 @@ msgid "“{name}” changed while you wrote a comment on it. You wrote:"
 msgstr "« {name} » a changé pendant que vous écriviez un commentaire. Vous avez écrit :"
 
 #: ../../apps/web/src/features/issues/change/unsent-draft.tsx
-msgid "“{question}” was answered or changed while you wrote. This page shows what is saved now. You wrote:"
-msgstr "« {question} » a reçu une réponse ou a changé pendant que vous écriviez. Cette page montre ce qui est enregistré maintenant. Vous avez écrit :"
+msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
+msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Cette page montre ce qui est enregistré maintenant."
 
 #: ../../apps/web/src/features/issues/change/code-links.tsx
 msgid "(opens a new tab)"
@@ -30,11 +30,6 @@ msgstr "(ouvre un nouvel onglet)"
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
 msgstr "{0, plural, one {# filtre actif} other {# filtres actifs}}"
-
-#. placeholder {0}: runs.length
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "{0, plural, one {# run} other {# runs}}"
-msgstr "{0, plural, one {# exécution} other {# exécutions}}"
 
 #. placeholder {0}: Number(decimals)
 #: src/zod.ts
@@ -202,10 +197,18 @@ msgstr "{minimum, plural, one {Choisissez au moins # valeur.} other {Choisissez 
 msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 msgstr "{minimum, plural, one {Saisissez au moins # caractère.} other {Saisissez au moins # caractères.}}"
 
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "{name} approved {goal}, {time}"
+msgstr "{name} a approuvé {goal}, {time}"
+
 #. placeholder {0}: author.person
 #: ../../apps/web/src/features/issues/history/author-name.tsx
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} pour <0>{0}</0>"
+
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "{name} refused {goal}, {time}"
+msgstr "{name} a refusé {goal}, {time}"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
@@ -254,6 +257,10 @@ msgstr "Actions"
 msgid "Actions for {label}"
 msgstr "Actions pour {label}"
 
+#: ../../apps/web/src/features/issues/history/issue-history.tsx
+msgid "Activity"
+msgstr "Activité"
+
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a column to the right"
 msgstr "Ajouter une colonne à droite"
@@ -261,6 +268,10 @@ msgstr "Ajouter une colonne à droite"
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "Add a criterion"
 msgstr "Ajouter un critère"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Add a reason"
+msgstr "Ajouter une raison"
 
 #: ../ui/src/components/format-menu/table-menu.tsx
 msgid "Add a row below"
@@ -277,6 +288,10 @@ msgstr "Après"
 #: ../../apps/web/src/features/maps/product-map.tsx
 msgid "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
 msgstr "Une flèche veut dire « utilise ». Une personne a déclaré celles en pointillés, car le code ne peut pas les montrer."
+
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "another version of this goal"
+msgstr "une autre version de cet objectif"
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
@@ -474,7 +489,7 @@ msgstr "Copié."
 msgid "Copy {0}"
 msgstr "Copier {0}"
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Cost"
 msgstr "Coût"
 
@@ -535,10 +550,6 @@ msgstr "Jour de la semaine"
 msgctxt "date field pattern"
 msgid "dd"
 msgstr "jj"
-
-#: ../../apps/web/src/features/issues/change/answered-decisions.tsx
-msgid "Decisions"
-msgstr "Décisions"
 
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Default"
@@ -743,10 +754,6 @@ msgstr "Tout masquer dans {label}"
 msgid "Hide column"
 msgstr "Masquer la colonne"
 
-#: ../../apps/web/src/features/issues/history/issue-history.tsx
-msgid "History"
-msgstr "Historique"
-
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 msgid "How to check it"
 msgstr "Comment le vérifier"
@@ -934,7 +941,7 @@ msgctxt "date field pattern"
 msgid "mm"
 msgstr "mm"
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Model"
 msgstr "Modèle"
 
@@ -1102,10 +1109,6 @@ msgstr "Non prouvé"
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
 msgstr "Non enregistré"
-
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Not started"
-msgstr "Pas commencé"
 
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Nothing"
@@ -1363,17 +1366,9 @@ msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour le ch
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour voir sa carte ici."
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Running"
-msgstr "En cours"
-
 #: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Running, {since}"
 msgstr "En cours, {since}"
-
-#: ../../apps/web/src/features/issues/change/run-list.tsx
-msgid "Runs"
-msgstr "Exécutions"
 
 #: ../ui/src/data-table/filters/filter-save-actions.tsx
 msgid "Save"
@@ -1414,6 +1409,14 @@ msgstr "Dire non à cet objectif ?"
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Say why"
 msgstr "Dites pourquoi"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes"
+msgstr "Dire oui"
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "Say yes to the new version?"
+msgstr "Dire oui à la nouvelle version ?"
 
 #: ../ui/src/commands/chrome-commands.ts
 #: ../ui/src/commands/palette-dialog.tsx
@@ -1494,8 +1497,8 @@ msgid "Show all in {label}"
 msgstr "Tout afficher dans {label}"
 
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
-msgid "Show earlier history"
-msgstr "Afficher l’historique antérieur"
+msgid "Show earlier activity"
+msgstr "Voir l’activité plus ancienne"
 
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "Show fewer fields"
@@ -1644,6 +1647,10 @@ msgstr "cette colonne"
 msgid "This field is required."
 msgstr "Ce champ est obligatoire."
 
+#: ../../apps/web/src/features/issues/change/goal-answers.tsx
+msgid "this goal"
+msgstr "cet objectif"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "This is the plan. No code is proven yet."
 msgstr "C’est le plan. Aucun code n’est encore prouvé."
@@ -1651,6 +1658,10 @@ msgstr "C’est le plan. Aucun code n’est encore prouvé."
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
+
+#: ../../apps/web/src/features/issues/change/answer-form.tsx
+msgid "This question changed while this page was open."
+msgstr "Cette question a changé pendant que cette page était ouverte."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1757,7 +1768,7 @@ msgstr "Nous avons rencontré un problème inattendu."
 msgid "What is true once it is done."
 msgstr "Ce qui est vrai une fois que c’est fait."
 
-#: ../../apps/web/src/features/issues/change/run-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"
 msgstr "Ce qu’elle a dit"
 
@@ -1800,6 +1811,10 @@ msgstr "Vérification erronée"
 #: ../ui/src/value/bool-value.tsx
 msgid "Yes"
 msgstr "Oui"
+
+#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+msgid "You wrote:"
+msgstr "Vous avez écrit :"
 
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."

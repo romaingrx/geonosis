@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::{
     comments::Comment,
-    decisions::Topic,
+    decisions::{AnswerReason, Topic},
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
     times::Timestamp,
@@ -140,9 +140,9 @@ pub enum IssueChange {
         question: String,
         /// One of the options.
         option: String,
-        /// None while it could tell a builder about the hidden checks.
+        /// None when a person said yes and gave no reason.
         #[schema(required)]
-        reason: Option<String>,
+        reason: Option<AnswerReason>,
     },
     Commented {
         comment: Comment,

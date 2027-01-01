@@ -213,7 +213,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 53] = [
+const REFUSED: [(&str, &str); 54] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -317,6 +317,10 @@ const REFUSED: [(&str, &str); 53] = [
         "an_answer_is_whole",
         "update decision set answer = 'a', reason = 'b', answered_by_kind = 'person',
             answered_at = now()",
+    ),
+    (
+        "only_an_answer_has_a_reason",
+        "update decision set reason = 'b'",
     ),
     (
         "an_approval_asks_a_person",

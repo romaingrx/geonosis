@@ -12,8 +12,7 @@ interface AskedRunProps {
 
 /** What the run said that a question is about. */
 export function AskedRun({ decision: { subject }, runs }: AskedRunProps) {
-	if (subject.kind !== "question") return null;
-	const run = runs.find(({ id }) => id === subject.run);
+	const run = askedRun(subject, runs);
 	if (!run?.summary) return null;
 	return (
 		<div
@@ -30,4 +29,16 @@ export function AskedRun({ decision: { subject }, runs }: AskedRunProps) {
 			<RunWords run={run} />
 		</div>
 	);
+}
+
+function askedRun(subject: Decision["subject"], runs: ReadonlyArray<Run>) {
+	if (subject.kind === "question") {
+		return runs.find(({ id }) => id === subject.run);
+	}
+	if (subject.kind === "map_change") {
+		return runs.findLast(
+			({ job, status }) => job === "plan" && status === "passed",
+		);
+	}
+	return undefined;
 }

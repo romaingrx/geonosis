@@ -6,6 +6,7 @@ export function makeGoal(fields: Partial<Goal> = {}): Goal {
 		product: "poggle",
 		owner: "ada",
 		edit: 1,
+		version: "the goal",
 		text: {
 			outcome: "Constants are folded",
 			why: "Programs start faster",

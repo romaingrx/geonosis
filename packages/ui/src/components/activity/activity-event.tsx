@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import type { DateInput } from "../../lib/date";
 import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
@@ -108,7 +108,7 @@ interface ActivityNoteProps {
 	/** Controls before the time, such as a menu trigger. The time stays
 	 *  in the column of the times of the other events. */
 	actions?: ReactNode;
-	/** The text that a person wrote. */
+	/** The text that a person wrote. Without one there is only the line above. */
 	children: ReactNode;
 }
 
@@ -128,14 +128,16 @@ export function ActivityNote({
 					{actions ? <div className={NOTE_ACTIONS}>{actions}</div> : null}
 					<Time date={time} format="compact" className={TIME} />
 				</div>
-				<div
-					className={cn(
-						WRITTEN_TEXT,
-						"rounded-lg border bg-card px-3 py-2.5 text-card-foreground",
-					)}
-				>
-					{children}
-				</div>
+				{children ? (
+					<div
+						className={cn(
+							WRITTEN_TEXT,
+							"rounded-lg border bg-card px-3 py-2.5 text-card-foreground",
+						)}
+					>
+						{children}
+					</div>
+				) : null}
 			</div>
 		</TimelineItem>
 	);
@@ -148,6 +150,7 @@ interface ActivityDisclosureProps {
 	summary: ReactNode;
 	/** The rows of the event: {@link ActivityDetailRow} items. */
 	children: ReactNode;
+	onOpenChange?: (isOpen: boolean) => void;
 }
 
 /** One line that opens on the parts of the event: the messages of a
@@ -157,10 +160,11 @@ export function ActivityDisclosure({
 	time,
 	summary,
 	children,
+	onOpenChange,
 }: ActivityDisclosureProps) {
 	return (
 		<TimelineItem bullet={bullet} data-slot="activity-disclosure">
-			<Collapsible>
+			<Collapsible onOpenChange={onOpenChange}>
 				<EventLine time={time}>
 					<CollapsibleTrigger className={TRIGGER}>
 						<TriggerLabel summary={summary} />
@@ -176,45 +180,6 @@ export function ActivityDisclosure({
 	);
 }
 
-interface ActivityFoldProps {
-	bullet: ReactNode;
-	/** The time of the last event of the run. */
-	time: DateInput;
-	/** The one line that stands for the run, such as "Sophie made 4
-	 *  changes". */
-	summary: ReactNode;
-	/** The events of the run: timeline items, which show under the line
-	 *  once the reader opens it. */
-	children: ReactNode;
-}
-
-/** One line that stands for a run of events, until the reader opens it. */
-export function ActivityFold({
-	bullet,
-	time,
-	summary,
-	children,
-}: ActivityFoldProps) {
-	const [open, setOpen] = useState(false);
-	return (
-		<>
-			<TimelineItem bullet={bullet} data-slot="activity-fold">
-				<EventLine time={time}>
-					<button
-						type="button"
-						aria-expanded={open}
-						onClick={() => setOpen((current) => !current)}
-						className={TRIGGER}
-					>
-						<TriggerLabel summary={summary} />
-					</button>
-				</EventLine>
-			</TimelineItem>
-			{open ? children : null}
-		</>
-	);
-}
-
 interface ActivityDetailRowProps {
 	/** A 16 px icon or mark before the text. */
 	leading?: ReactNode;
@@ -223,7 +188,7 @@ interface ActivityDetailRowProps {
 	meta?: ReactNode;
 }
 
-/** One 36 px row inside an {@link ActivityDisclosure}. */
+/** One row inside an {@link ActivityDisclosure}. */
 export function ActivityDetailRow({
 	leading,
 	children,
@@ -239,7 +204,7 @@ export function ActivityDetailRow({
 			)}
 		>
 			{leading}
-			<span className="min-w-0 flex-1 truncate">{children}</span>
+			<span className="min-w-0 flex-1 wrap-break-word">{children}</span>
 			{meta ? (
 				<span
 					className={cn(

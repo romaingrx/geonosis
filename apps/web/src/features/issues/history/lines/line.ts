@@ -1,4 +1,4 @@
-import type { Author, IssueEvent } from "@geonosis/logic/issues";
+import type { Author, Decision, IssueEvent } from "@geonosis/logic/issues";
 import type { StatusStage } from "@geonosis/ui/components/status";
 import type { ReactNode } from "react";
 
@@ -25,6 +25,8 @@ export interface SentenceProps<Kind extends ChangeKind> {
 export interface LineProps<Kind extends OtherKind> extends SentenceProps<Kind> {
 	at: string;
 	by: Author;
+	/** The questions of the issue, as they are now. */
+	decisions: ReadonlyArray<Decision>;
 }
 
 /** What one kind of step says. The line of a run draws it, and folds the steps before it. */

@@ -4,15 +4,17 @@ import { ExternalIcon } from "@geonosis/ui/icons";
 import { inlineLinkClass, textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Trans } from "@lingui/react/macro";
+import { codeOf } from "./code-of";
 
 /** What a merge changes, on GitHub: its parts in the order in which they land. */
 export function CodeLinks({ subject }: { subject: DecisionSubject }) {
-	if (subject.kind !== "merge" || subject.code.length === 0) return null;
-	const [first, ...others] = subject.code;
-	if (first && others.length === 0) return <CodeLink part={first} />;
+	const code = codeOf(subject);
+	const [first, ...others] = code;
+	if (first === undefined) return null;
+	if (others.length === 0) return <CodeLink part={first} />;
 	return (
 		<ol className="flex list-decimal flex-col gap-2 pl-5 pointer-coarse:gap-6">
-			{subject.code.map((part) => (
+			{code.map((part) => (
 				<li key={`${part.repo} ${part.head}`} className={textVariants()}>
 					<CodeLink part={part} />
 				</li>

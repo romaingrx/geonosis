@@ -1,3 +1,4 @@
+import type { Decision } from "@geonosis/logic/issues";
 import type { ReactNode } from "react";
 import { AuthorName } from "./author-name";
 import { AdvancedLine } from "./lines/advanced";
@@ -37,11 +38,19 @@ const LINES: {
 /** One event on the timeline that is not a step of a run. */
 export function HistoryLine<Kind extends OtherKind>({
 	event: { change, at, by },
+	decisions,
 }: {
 	event: EventOf<Kind>;
+	decisions: ReadonlyArray<Decision>;
 }) {
 	const Line: Line<Kind> = LINES[change.kind];
 	return (
-		<Line change={change} at={at} by={by} author={<AuthorName author={by} />} />
+		<Line
+			change={change}
+			at={at}
+			by={by}
+			decisions={decisions}
+			author={<AuthorName author={by} />}
+		/>
 	);
 }

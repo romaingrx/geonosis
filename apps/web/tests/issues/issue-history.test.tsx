@@ -52,7 +52,7 @@ async function openHistory() {
 }
 
 async function findLines() {
-	const history = await screen.findByRole("list", { name: "History" });
+	const history = await screen.findByRole("list", { name: "Activity" });
 	return within(history).getAllByRole("listitem");
 }
 
@@ -77,7 +77,7 @@ const answered = {
 	kind: "answered",
 	decision: DECISION,
 	question: "Which color?",
-	reason: "Because",
+	reason: { kind: "shown", text: "Because" },
 } as const;
 
 const LINES: ReadonlyArray<[string, IssueEvent]> = [
@@ -118,6 +118,18 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 	[
 		"ada closed the issue without a change: Plan → Closed",
 		event({ kind: "dropped", from: "plan", reason: "Because" }, ADA),
+	],
+	[
+		"ada answered The checks are wrong: Who was wrong?",
+		event(
+			{
+				...answered,
+				topic: "failed_check",
+				question: "Who was wrong?",
+				option: "the checks are wrong",
+			},
+			ADA,
+		),
 	],
 	[
 		"Factory for ada made the same plan again",
@@ -192,7 +204,7 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 				...answered,
 				topic: "failed_check",
 				option: "the change is wrong",
-				reason: null,
+				reason: { kind: "hidden" },
 			},
 			ADA,
 		),
@@ -206,7 +218,7 @@ describe("the history of an issue", () => {
 				...answered,
 				topic: "merge",
 				option: "yes",
-				reason: "It is **fast**",
+				reason: { kind: "shown", text: "It is **fast**" },
 			},
 			ADA,
 		),
@@ -221,6 +233,21 @@ describe("the history of an issue", () => {
 		server.use(answer(line));
 		await openHistory();
 		expect(await findLine()).toHaveTextContent(sentence);
+	});
+
+	it("leaves out the reason that a yes does not have", async () => {
+		server.use(
+			answer(
+				event(
+					{ ...answered, topic: "merge", option: "yes", reason: null },
+					ADA,
+				),
+			),
+		);
+		await openHistory();
+		const line = await findLine();
+		expect(line).toHaveTextContent("ada approved the merge");
+		expect(line).not.toHaveTextContent(/stays hidden|Because/);
 	});
 
 	it("shows the end of a run before and after it moved", async () => {
@@ -329,6 +356,30 @@ describe("the history of an issue", () => {
 		expect(screen.getByText(/asked for/)).toBeVisible();
 	});
 
+	it("keeps an open run in the list when newer events arrive", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		onTestFinished(() => void vi.useRealTimers());
+		const steps = [
+			event({ kind: "run_started", run: RUN, job: "build" }),
+			event({ kind: "run_asked", run: RUN, job: "build" }),
+		];
+		server.use(answer(...steps));
+		await openHistory();
+		const run = await screen.findByRole("button", { name: /started Build/ });
+		await userEvent.click(run);
+		const newer = Array.from({ length: 6 }, () =>
+			event({ kind: "reassigned", from: "bob", to: "ada" }),
+		);
+		server.use(answer(...newer, ...steps));
+		await vi.advanceTimersByTimeAsync(5000);
+		await waitFor(() =>
+			expect(screen.getAllByText(/changed the owner/)).toHaveLength(6),
+		);
+		expect(run).toHaveAttribute("aria-expanded", "true");
+		await userEvent.click(run);
+		expect(run).toHaveFocus();
+	});
+
 	it("loads older events, and keeps the others when that fails", async () => {
 		const newest = event({ kind: "advanced", from: "plan", to: "build" });
 		server.use(handleGetIssueHistory({ body: { items: [newest], next: "5" } }));
@@ -371,10 +422,33 @@ describe("the history of an issue", () => {
 		expect(await findLines()).toHaveLength(5);
 		expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
 		await userEvent.click(
-			screen.getByRole("button", { name: "Show earlier history" }),
+			screen.getByRole("button", { name: "Show earlier activity" }),
 		);
 		expect(await findLines()).toHaveLength(6);
 		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
+	});
+
+	it("folds again after its oldest run was open", async () => {
+		server.use(
+			answer(
+				...Array.from({ length: 6 }, () =>
+					event({ kind: "reassigned", from: "bob", to: "ada" }),
+				),
+				event({ kind: "run_started", run: RUN, job: "build" }),
+				event({ kind: "run_asked", run: RUN, job: "build" }),
+			),
+		);
+		await openHistory();
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Show earlier activity" }),
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: /started Build/ }),
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show only the newest" }),
+		);
+		expect(await findLines()).toHaveLength(5);
 	});
 
 	it("shows everything that a person asks for", async () => {

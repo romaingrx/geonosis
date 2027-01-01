@@ -1,4 +1,5 @@
 export type {
+	AnswerReason,
 	Answer as DecisionAnswer,
 	Author,
 	Cause,
@@ -27,6 +28,7 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
+export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,
 	openIssueMutation,

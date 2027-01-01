@@ -2,6 +2,16 @@
 
 import * as z from 'zod';
 
+export const zAnswerReason = z.union([
+    z.object({
+        kind: z.enum(['shown']),
+        text: z.string()
+    }),
+    z.object({
+        kind: z.enum(['hidden'])
+    })
+]);
+
 export const zAnswerer = z.union([
     z.object({
         kind: z.enum(['person']),
@@ -259,7 +269,7 @@ export const zMapShape = z.object({
 
 export const zNewAnswer = z.object({
     option: z.string(),
-    reason: z.string().min(1),
+    reason: z.string().min(1).nullable(),
     version: z.string()
 });
 
@@ -310,7 +320,8 @@ export const zGoal = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     owner: z.string(),
     product: zProductName,
-    text: zGoalText
+    text: zGoalText,
+    version: z.string()
 });
 
 export const zIssue = z.object({
@@ -521,7 +532,7 @@ export const zAnswer = z.object({
     at: zTimestamp,
     by: zAnswerer,
     option: z.string(),
-    reason: z.string().nullable()
+    reason: zAnswerReason.nullable()
 });
 
 /**
@@ -711,7 +722,7 @@ export const zIssueChange = z.union([
         kind: z.enum(['answered']),
         option: z.string(),
         question: z.string(),
-        reason: z.string().nullable(),
+        reason: zAnswerReason.nullable(),
         topic: zTopic
     }),
     z.object({

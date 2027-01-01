@@ -12,11 +12,10 @@ import { CommentedPart } from "../comments/commented-part";
 import { OtherComments } from "../comments/other-comments";
 import { partKey } from "../comments/part-key";
 import { useComments } from "../comments/use-comments";
-import { AnsweredDecisions } from "./answered-decisions";
 import { CoverList } from "./cover-list";
+import { GoalAnswers } from "./goal-answers";
 import { MapChange } from "./map-change";
 import { OpenDecisions } from "./open-decisions";
-import { RunList } from "./run-list";
 
 const aboutCriterion = ({
 	id,
@@ -81,40 +80,38 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				mapChange={mapChange}
 				openComments={change.comments.length}
 			/>
-			<div className="flex flex-col gap-5 empty:hidden">
-				{goal ? (
-					<Section
-						title={<InlineMarkdown source={goal.text.outcome} />}
-						className="gap-1.5"
-					>
-						{isGoalAsked ? (
-							<GoalWords
-								text={goal.text}
-								renderCriterion={(criterion, row) => {
-									const about = aboutCriterion(criterion);
-									// The row under "What must be true" has its comments.
-									if (plannedKeys.has(partKey(about))) return row({});
-									return (
-										<CommentedPart
-											comments={comments}
-											about={about}
-											name={inlineMarkdownText(criterion.text)}
-										>
-											{row}
-										</CommentedPart>
-									);
-								}}
-							/>
-						) : (
-							<MarkdownView
-								source={goal.text.why}
-								className={textVariants({ tone: "muted" })}
-							/>
-						)}
-					</Section>
-				) : null}
-				<AnsweredDecisions decisions={decisions} />
-			</div>
+			{goal ? (
+				<Section
+					title={<InlineMarkdown source={goal.text.outcome} />}
+					className="gap-1.5"
+				>
+					{isGoalAsked ? (
+						<GoalWords
+							text={goal.text}
+							renderCriterion={(criterion, row) => {
+								const about = aboutCriterion(criterion);
+								// The row under "What must be true" has its comments.
+								if (plannedKeys.has(partKey(about))) return row({});
+								return (
+									<CommentedPart
+										comments={comments}
+										about={about}
+										name={inlineMarkdownText(criterion.text)}
+									>
+										{row}
+									</CommentedPart>
+								);
+							}}
+						/>
+					) : (
+						<MarkdownView
+							source={goal.text.why}
+							className={textVariants({ tone: "muted" })}
+						/>
+					)}
+					<GoalAnswers goal={goal} decisions={decisions} />
+				</Section>
+			) : null}
 			<CoverList covers={change.covers} comments={comments} />
 			{isMapAsked ? null : mapChange}
 			<OtherComments
@@ -122,7 +119,6 @@ export function IssueChange({ client, issue, change }: IssueChangeProps) {
 				shown={isGoalAsked ? [...planned, ...criteria] : planned}
 				current={[...planned, ...criteria]}
 			/>
-			<RunList runs={change.runs} />
 		</>
 	);
 }

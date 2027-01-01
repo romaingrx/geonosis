@@ -10,7 +10,7 @@ import {
 } from "@geonosis/logic/issues";
 import { makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
@@ -93,11 +93,11 @@ describe("the links to the code of a merge", () => {
 		await expectNoAxeViolations(container);
 	});
 
-	it("comes before the reason with the keyboard", async () => {
+	it("comes before the answers with the keyboard", async () => {
 		await openQuestion(merge(1, [SHOP]));
 		screen.getByRole("link", { name: /ada\/shop/ }).focus();
 		await userEvent.tab();
-		expect(screen.getByRole("textbox", { name: "Reason" })).toHaveFocus();
+		expect(screen.getByRole("button", { name: "Yes" })).toHaveFocus();
 	});
 
 	it("shows only the newest code beside a new question", async () => {
@@ -113,26 +113,53 @@ describe("the links to the code of a merge", () => {
 		);
 	});
 
-	it("stays after the answer, also when the issue is closed", async () => {
-		server.use(handleGetIssue({ body: makeIssue({ state: "closed" }) }));
-		show({
-			...merge(1, [SHOP]),
-			state: {
-				kind: "answered",
-				asked: "ada",
-				answer: {
-					option: "yes",
-					reason: "Good",
-					by: { kind: "person", login: "ada" },
-					at: "2026-12-31T10:00:00Z",
+	it.each([{ kind: "shown", text: "Good" } as const, null])(
+		"stays after the answer, also when the issue is closed: %o",
+		async (reason) => {
+			const decision = merge(1, [SHOP]);
+			const at = "2026-12-31T10:00:00Z";
+			show({
+				...decision,
+				state: {
+					kind: "answered",
+					asked: "ada",
+					answer: {
+						option: "yes",
+						reason,
+						by: { kind: "person", login: "ada" },
+						at,
+					},
 				},
-			},
-		});
-		openApp("/issues/7");
-		const decisions = await screen.findByRole("list", { name: "Decisions" });
-		expect(within(decisions).getByText(/Yes: Good/)).toBeVisible();
-		expect(addresses()).toHaveLength(1);
-	});
+			});
+			server.use(
+				handleGetIssue({ body: makeIssue({ state: "closed" }) }),
+				handleGetIssueHistory({
+					body: {
+						items: [
+							{
+								id: "01a2c1ba-0000-7000-8000-000000000009",
+								at,
+								by: { kind: "person", name: "ada" },
+								change: {
+									kind: "answered",
+									decision: decision.id,
+									topic: "merge",
+									question: decision.question,
+									option: "yes",
+									reason,
+								},
+							},
+						],
+						next: null,
+					},
+				}),
+			);
+			openApp("/issues/7");
+			const activity = await screen.findByRole("list", { name: "Activity" });
+			expect(activity).toHaveTextContent("ada approved the merge");
+			await waitFor(() => expect(addresses()).toHaveLength(1));
+		},
+	);
 
 	it("leaves a question about something else alone", async () => {
 		await openQuestion({ ...merge(1, []), subject: { kind: "goal", goal: 3 } });
