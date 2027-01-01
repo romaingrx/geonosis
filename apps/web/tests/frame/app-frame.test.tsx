@@ -1,4 +1,9 @@
-import { handleListIssues, handleListMaps } from "@geonosis/api/msw";
+import {
+	handleGetGoal,
+	handleListIssues,
+	handleListMaps,
+} from "@geonosis/api/msw";
+import { makeGoal } from "@geonosis/logic/testing";
 import { setupViewport } from "@geonosis/ui/testing/viewport";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +16,7 @@ import {
 } from "../../src/frame/navigation";
 import { useSidebarStore } from "../../src/frame/sidebar-store";
 import { setupApp } from "../app";
+import { reloadStore } from "../reload-store";
 
 const { server, openApp } = setupApp();
 const viewport = setupViewport();
@@ -72,8 +78,32 @@ describe("the frame of the app", () => {
 		await screen.findByRole("navigation", { name: "Pages" });
 		await user.keyboard("{Control>}b{/Control}");
 		expect(useSidebarStore.getState().isOpen).toBe(false);
-		await useSidebarStore.persist.rehydrate();
+		await reloadStore(useSidebarStore);
 		expect(useSidebarStore.getState().isOpen).toBe(false);
+	});
+
+	it("marks the issues on the page of a goal", async () => {
+		server.use(handleGetGoal({ body: makeGoal({ number: 5 }) }));
+		openApp("/goals/5");
+		const nav = await pages();
+		expect(nav.getByRole("link", { name: "Issues" })).toHaveAttribute(
+			"data-active",
+			"true",
+		);
+	});
+
+	it("gives the keys that scroll to a page that opens", async () => {
+		const user = userEvent.setup();
+		openApp("/settings/preferences");
+		await screen.findByRole("heading", { name: "Preferences" });
+		const content = document.activeElement;
+		expect(content).toHaveAttribute("id", CONTENT_ID);
+		await user.click(screen.getByRole("link", { name: "Back to the app" }));
+		await pages();
+		await waitFor(() =>
+			expect(document.activeElement).toHaveAttribute("id", CONTENT_ID),
+		);
+		expect(document.activeElement).not.toBe(content);
 	});
 
 	it("moves the focus past the sidebar", async () => {

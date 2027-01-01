@@ -20,6 +20,7 @@ export const Route = createFileRoute("/settings/preferences")({
 			icon: PreferencesIcon,
 			command: catalog.commands.global.goToPreferences,
 		},
+		section: "/settings",
 	},
 	component: PreferencesRoute,
 });
@@ -29,7 +30,7 @@ function PreferencesRoute() {
 	const { setTheme } = useTheme();
 	const title = t`Preferences`;
 	return (
-		<Page title={title} root="/settings" place={title}>
+		<Page title={title} place={title}>
 			<TitledPageHeader
 				title={title}
 				description={t`Saved in this browser only.`}

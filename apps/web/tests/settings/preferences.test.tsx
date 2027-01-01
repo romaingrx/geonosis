@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
+import { reloadStore } from "../reload-store";
 
 const { openApp } = setupApp();
 
@@ -24,7 +25,7 @@ describe("the preferences", () => {
 		openApp("/settings/preferences");
 		await user.click(await screen.findByRole("radio", { name: "Dark" }));
 		expect(document.documentElement).toHaveClass("dark");
-		await usePreferences.persist.rehydrate();
+		await reloadStore(usePreferences);
 		expect(usePreferences.getState().theme).toBe("dark");
 	});
 
@@ -37,7 +38,7 @@ describe("the preferences", () => {
 		).toBeVisible();
 		expect(screen.getByRole("radio", { name: "Sombre" })).toBeVisible();
 		expect(document.documentElement).toHaveAttribute("lang", "fr");
-		await usePreferences.persist.rehydrate();
+		await reloadStore(usePreferences);
 		expect(usePreferences.getState().locale).toBe("fr");
 	});
 

@@ -1,5 +1,9 @@
 import { INTENT_PRELOAD_DELAY_MS } from "@geonosis/ui/constants";
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import {
+	createRouter,
+	type LinkProps,
+	type RouterHistory,
+} from "@tanstack/react-router";
 import type { Destination } from "./commands/destination";
 import { LoadError } from "./components/load-error";
 import { CONTENT_ID } from "./frame/content";
@@ -46,5 +50,7 @@ declare module "@tanstack/react-router" {
 	interface StaticDataRouteOption {
 		/** Required, so that no page is missing from the palette by accident. */
 		destination: Destination | null;
+		/** The destination that the page belongs to, when it is not the page. */
+		section?: LinkProps["to"];
 	}
 }

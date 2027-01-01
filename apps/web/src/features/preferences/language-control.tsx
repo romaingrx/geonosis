@@ -26,6 +26,8 @@ export function LanguageControl() {
 			await activateLocale(resolveInitialLocale(next));
 			setLocale(next);
 		},
+		// One after the other, so the last choice stays.
+		scope: { id: "language" },
 		// The default waits for a connection and shows no error meanwhile.
 		networkMode: "always",
 	});

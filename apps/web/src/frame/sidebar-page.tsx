@@ -4,7 +4,12 @@ import {
 	SidebarMenuItem,
 } from "@geonosis/ui/components/sidebar";
 import { useLingui } from "@lingui/react/macro";
-import { Link, type LinkProps, useMatchRoute } from "@tanstack/react-router";
+import {
+	Link,
+	type LinkProps,
+	useMatches,
+	useMatchRoute,
+} from "@tanstack/react-router";
 import { catalog } from "../commands/catalog";
 import { useDestination } from "../commands/use-destinations";
 
@@ -12,6 +17,9 @@ import { useDestination } from "../commands/use-destinations";
 export function SidebarPage({ to }: { to: NonNullable<LinkProps["to"]> }) {
 	const { i18n } = useLingui();
 	const { title, icon: Icon, command } = useDestination(to);
+	const isSection = useMatches({
+		select: (matches) => matches.at(-1)?.staticData.section === to,
+	});
 	const isHere = useMatchRoute()({ to, fuzzy: true }) !== false;
 	const label = i18n._(title);
 	return (
@@ -19,7 +27,7 @@ export function SidebarPage({ to }: { to: NonNullable<LinkProps["to"]> }) {
 			<SidebarMenuButton
 				render={<Link to={to} />}
 				tooltip={label}
-				isActive={isHere}
+				isActive={isHere || isSection}
 				shortcut={
 					<CommandShortcut commandId={commandId(catalog.global, command)} />
 				}
