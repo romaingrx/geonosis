@@ -15,6 +15,7 @@ const PLUGIN_FILE = "packages/ui/oxlint-plugins/layers.ts";
 const LEVELS: ReadonlyMap<string, number> = new Map([
 	["router-context", 1],
 	["query-client", 1],
+	["use-api-client", 1],
 	["styles.css", 1],
 	["commands", 2],
 	["components", 3],

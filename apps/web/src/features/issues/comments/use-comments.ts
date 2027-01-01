@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { Comment, CommentPart } from "@geonosis/logic/issues";
 import { useState } from "react";
 import { partKey } from "./part-key";
@@ -14,7 +13,6 @@ export interface CommentDraft {
 
 /** The open comments of an issue, and those that a person writes now. */
 export interface Comments {
-	client: Client;
 	issue: number;
 	/** From old to new. */
 	open: ReadonlyArray<Comment>;
@@ -24,10 +22,9 @@ export interface Comments {
 }
 
 export function useComments({
-	client,
 	issue,
 	open,
-}: Pick<Comments, "client" | "issue" | "open">): Comments {
+}: Pick<Comments, "issue" | "open">): Comments {
 	const [drafts, setDrafts] = useState<ReadonlyArray<CommentDraft>>([]);
 	const without = (
 		all: ReadonlyArray<CommentDraft>,
@@ -35,7 +32,6 @@ export function useComments({
 	): ReadonlyArray<CommentDraft> =>
 		all.filter((draft) => partKey(draft.about) !== partKey(about));
 	return {
-		client,
 		issue,
 		open,
 		drafts,

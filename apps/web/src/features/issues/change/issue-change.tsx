@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import type { ChangeDetails, CommentPart, Issue } from "@geonosis/logic/issues";
 import {
 	InlineMarkdown,
@@ -30,18 +29,12 @@ const aboutCriterion = ({
 });
 
 interface IssueChangeProps {
-	client: Client;
 	issue: Issue;
 	change: ChangeDetails;
 	comments: Comments;
 }
 
-export function IssueChange({
-	client,
-	issue,
-	change,
-	comments,
-}: IssueChangeProps) {
+export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 	const { goal, decisions } = change;
 	const isGoalAsked = decisions.some(
 		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
@@ -70,7 +63,6 @@ export function IssueChange({
 	const plannedKeys = new Set(planned.map((part) => partKey(part)));
 	const mapChange = (
 		<MapChange
-			client={client}
 			product={issue.product}
 			planned={change.planned_map}
 			proof={change.proof}
@@ -81,7 +73,6 @@ export function IssueChange({
 	return (
 		<>
 			<OpenDecisions
-				client={client}
 				issue={issue.number}
 				decisions={decisions}
 				runs={change.runs}
