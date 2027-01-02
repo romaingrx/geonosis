@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use api::{
     errors::ErrorBody,
-    runs::{Assignment, ConversationPart, HandIn, Kept},
+    runs::{Assignment, HandIn, Kept},
 };
 use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
@@ -12,6 +12,7 @@ use thiserror::Error;
 use crate::{
     patience::PATIENCE,
     token::{TokenError, TokenFile},
+    work::Part,
 };
 
 const CALL_LIMIT: Duration = Duration::from_secs(30);
@@ -71,10 +72,10 @@ impl Core {
         answer.read()
     }
 
-    /// Keeps a part of the conversation. The same part can come twice.
-    pub(crate) async fn keep(&self, part: &ConversationPart) -> Result<Kept, CoreError> {
+    /// The same part can come twice.
+    pub(crate) async fn keep<P: Part>(&self, part: &P) -> Result<Kept, CoreError> {
         let answer = self
-            .call("run/conversation", |to| self.http.post(to).json(part))
+            .call(P::PATH, |to| self.http.post(to).json(part))
             .await?;
         answer.read()
     }

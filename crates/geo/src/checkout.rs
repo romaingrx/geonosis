@@ -18,6 +18,10 @@ use crate::{
     token::{Token, TokenError, TokenFile},
 };
 
+mod comparison;
+
+pub(crate) use self::comparison::Comparison;
+
 /// Every repo has it, see `git hash-object -t tree /dev/null`.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
@@ -244,12 +248,15 @@ fn sign_in(command: &mut Command, remote: &str, token: &Token) {
     }
 }
 
-async fn output(mut command: Command, arguments: &[&str]) -> Result<String, GitError> {
+async fn output(command: Command, arguments: &[&str]) -> Result<String, GitError> {
+    let bytes = bytes(command, arguments).await?;
+    Ok(String::from_utf8_lossy(&bytes).trim_end().to_owned())
+}
+
+async fn bytes(mut command: Command, arguments: &[&str]) -> Result<Vec<u8>, GitError> {
     let output = command.output().await?;
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout)
-            .trim_end()
-            .to_owned())
+        Ok(output.stdout)
     } else {
         Err(GitError::Failed {
             command: arguments.first().copied().unwrap_or_default().to_owned(),

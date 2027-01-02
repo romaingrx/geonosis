@@ -7,6 +7,7 @@ use std::{
 };
 
 use api::{
+    code::{CodePart, CodePiece},
     commits::{CommitHash, RepoCommit},
     errors::{ErrorBody, ErrorCode},
     repos::RepoName,
@@ -53,9 +54,11 @@ struct Said {
     handed_in: Vec<HandIn>,
     heard: Vec<ConversationPiece>,
     conversation: Conversations,
+    code: Vec<CodePiece>,
+    code_parts: usize,
 }
 
-/// What core does with each part.
+/// What core does with each part of the conversation and of the code.
 #[derive(Clone, Copy, Default)]
 pub(crate) enum Conversations {
     #[default]
@@ -102,6 +105,8 @@ impl World {
                 handed_in: Vec::new(),
                 heard: Vec::new(),
                 conversation: Conversations::default(),
+                code: Vec::new(),
+                code_parts: 0,
             }),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -123,6 +128,28 @@ impl World {
             folder,
             core,
         }
+    }
+
+    /// Gives the first commit of the run what this script commits.
+    pub(crate) fn start_from(&self, script: &str) {
+        let folder = self.path("start");
+        fs::create_dir(&folder).unwrap();
+        let commit = shell(
+            &folder,
+            &format!(
+                "git init --quiet . && git pull --quiet {0} main
+                git config user.name Ada; git config user.email ada@example.com
+                {script}
+                git push --quiet {0} HEAD:refs/heads/main
+                git rev-parse HEAD",
+                self.core.repos.join(REPO).display()
+            ),
+        );
+        self.assign(|assignment| {
+            for start in &mut assignment.code {
+                start.commit = CommitHash(commit.clone());
+            }
+        });
     }
 
     pub(crate) fn assign(&self, change: impl FnOnce(&mut Assignment)) {
@@ -156,6 +183,14 @@ impl World {
 
     pub(crate) fn heard(&self) -> Vec<ConversationPiece> {
         self.core.said.lock().unwrap().heard.clone()
+    }
+
+    pub(crate) fn code(&self) -> Vec<CodePiece> {
+        self.core.said.lock().unwrap().code.clone()
+    }
+
+    pub(crate) fn code_parts(&self) -> usize {
+        self.core.said.lock().unwrap().code_parts
     }
 
     pub(crate) fn treat_conversations(&self, like: Conversations) {
@@ -229,7 +264,19 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
     let body = body::to_bytes(body, usize::MAX).await.unwrap();
     match path.as_str() {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
-        "/api/run/conversation" => keep(&core, &body).await,
+        "/api/run/conversation" => {
+            let part: ConversationPart = serde_json::from_slice(&body).unwrap();
+            let heard = |said: &mut Said| append(&mut said.heard, part.position, part.pieces);
+            keep(&core, heard).await
+        }
+        "/api/run/code" => {
+            let part: CodePart = serde_json::from_slice(&body).unwrap();
+            let heard = |said: &mut Said| {
+                said.code_parts = said.code_parts.saturating_add(1);
+                append(&mut said.code, part.position, part.pieces)
+            };
+            keep(&core, heard).await
+        }
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
             let mut said = core.said.lock().unwrap();
@@ -260,17 +307,19 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
 }
 
 /// A position counts the pieces here. `geo` must not care.
-async fn keep(core: &Core, body: &[u8]) -> Response {
-    let part: ConversationPart = serde_json::from_slice(body).unwrap();
+fn append<P>(heard: &mut Vec<P>, position: u64, pieces: Vec<P>) -> u64 {
+    let position = usize::try_from(position).unwrap();
+    assert!(position <= heard.len(), "there is a gap");
+    heard.truncate(position);
+    heard.extend(pieces);
+    heard.len().try_into().unwrap()
+}
+
+async fn keep(core: &Core, heard: impl FnOnce(&mut Said) -> u64) -> Response {
     let like = core.said.lock().unwrap().conversation;
     match like {
         Conversations::Kept => {
-            let heard = &mut core.said.lock().unwrap().heard;
-            let position = usize::try_from(part.position).unwrap();
-            assert!(position <= heard.len(), "there is a gap");
-            heard.truncate(position);
-            heard.extend(part.pieces);
-            let next = heard.len().try_into().unwrap();
+            let next = heard(&mut core.said.lock().unwrap());
             Json(Kept { next }).into_response()
         }
         Conversations::Refused => {
