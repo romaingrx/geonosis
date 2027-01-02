@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { createRef, type ReactNode, useRef, useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markerTops } from "../../src/components/text-notes/marker-tops";
+import { holdExitAnimations } from "../fixtures/overlays";
 
 beforeEach(() => {
 	// jsdom has no layout.
@@ -55,6 +56,9 @@ function Markdown({ source = SOURCE, notes }: ShownProps) {
 
 const marker = (words: string) =>
 	screen.findByRole("button", { name: `About ${words}` });
+
+const focused = () =>
+	document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 const marked = () =>
 	[...document.querySelectorAll("mark")].map((one) => one.textContent);
@@ -130,6 +134,21 @@ describe("a note on some words of a Markdown text", () => {
 		expect(screen.queryByRole("button", { name: "Then" })).toBeNull();
 		await userEvent.click(screen.getByText("Then", { selector: "mark" }));
 		expect(await screen.findByRole("dialog")).toBeVisible();
+	});
+
+	it("keeps the focus in a note that opens while another one fades out", async () => {
+		const { finish } = holdExitAnimations();
+		render(<Markdown notes={[note("Then"), note("again")]} />);
+		await userEvent.click(await marker("Then"));
+		await screen.findByText("Resolve Then");
+		const other = await marker("again");
+		act(() => other.focus());
+		await userEvent.keyboard("{Enter}");
+		const next = await screen.findByRole("dialog", { name: "About again" });
+		await waitFor(() => expect(next).toContainElement(focused()));
+		finish();
+		await waitFor(() => expect(screen.queryByText("Resolve Then")).toBeNull());
+		expect(next).toContainElement(focused());
 	});
 
 	it("lets a selection start at the edge of its words", async () => {

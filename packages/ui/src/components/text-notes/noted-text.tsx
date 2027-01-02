@@ -69,6 +69,8 @@ export function NotedText({
 	);
 	const wordsOf = (note: string) => firstWords.current.get(note)?.words ?? null;
 	const giveFocusBack = (note: string) => {
+		// The note that opened in its place has the focus.
+		if (opened !== null && opened !== note) return false;
 		const control =
 			opener.current?.note === note
 				? opener.current.from
