@@ -6,7 +6,12 @@ import {
 	type RowData,
 	useRecordTable,
 } from "@geonosis/ui/data-table";
-import { Link, type LinkProps, useNavigate } from "@tanstack/react-router";
+import {
+	Link,
+	type LinkProps,
+	useNavigate,
+	useRouter,
+} from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { ListContexts } from "../commands/catalog";
 import { useListHighlight } from "../commands/list-highlights";
@@ -37,13 +42,21 @@ export function EntityList<TRecord extends RowData & { id: string }>({
 	empty,
 }: EntityListProps<TRecord>) {
 	const navigate = useNavigate();
-	const cursor = useListHighlight(scope);
+	const router = useRouter();
+	const linkOf = (id: string) => {
+		const record = records.find((one) => one.id === id);
+		return record && rowLink(record);
+	};
+	const cursor = useListHighlight(scope, (id) => {
+		const link = linkOf(id);
+		return link && router.buildLocation(link).pathname;
+	});
 	useListCommands(scope, {
 		hasRows: records.length > 0,
 		cursor,
 		open: (id) => {
-			const record = records.find((one) => one.id === id);
-			if (record) void navigate(rowLink(record));
+			const link = linkOf(id);
+			if (link) void navigate(link);
 		},
 	});
 	const table = useRecordTable<TRecord>({ specs, records, rowTitle });

@@ -1,6 +1,8 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
-    goals::{Criterion, Goal, GoalText},
+    goals::{Criterion, Goal, GoalSummary, GoalText, Horizon},
+    issues::Issue,
+    pages::Page,
 };
 use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
@@ -220,6 +222,55 @@ async fn a_product_without_a_role_shows_no_goal_and_takes_none(pool: PgPool) {
     let (refused, _): (_, ErrorBody) = send(app, json_post("/api/goals", &new_goal())).await;
     assert_eq!(refused, StatusCode::FORBIDDEN);
     assert_eq!(versions(&pool).await, 1);
+}
+
+#[sqlx::test]
+async fn a_list_says_how_far_each_goal_is(pool: PgPool) {
+    let work = Work::new(pool).await;
+    work.another_issue().await;
+    sqlx::query("update issue set state = 'closed', dropped_because = 'Fixed' where number = $1")
+        .bind(work.issue.get())
+        .execute(&work.pool)
+        .await
+        .unwrap();
+    let edited = with(|text| text.horizon = Horizon::Later);
+    edit(&work, Caller::Web(work.ada), 1, edited).await.unwrap();
+    let (_, _): (_, Value) = post(&work.pool, "/api/goals", &new_goal()).await;
+
+    let (status, first): (_, Page<GoalSummary>) = get(&work.pool, "/api/goals?limit=1").await;
+    assert_eq!(status, StatusCode::OK);
+    let counts = |page: &Page<GoalSummary>| -> Vec<_> {
+        let goals = page.items.iter();
+        goals
+            .map(|goal| (goal.number, goal.horizon, goal.issues, goal.closed))
+            .collect()
+    };
+    assert_eq!(counts(&first), [(2, goal_text().horizon, 0, 0)]);
+    let path = format!("/api/goals?limit=1&cursor={}", first.next.unwrap());
+    let (_, second): (_, Page<GoalSummary>) = get(&work.pool, &path).await;
+    assert_eq!(counts(&second), [(1, Horizon::Later, 2, 1)]);
+    assert_eq!(second.next, None);
+
+    let bob = enroll(&work.pool, "bob").await;
+    let (_, hidden): (_, Page<GoalSummary>) = get_as(&work.pool, bob, "/api/goals").await;
+    assert_eq!(hidden.items, []);
+}
+
+#[sqlx::test]
+async fn the_issues_of_one_goal_come_in_pages_too(pool: PgPool) {
+    let work = Work::new(pool).await;
+    work.issue_of("poggle").await;
+    let newest = work.another_issue().await;
+    let (_, first): (_, Page<Issue>) = get(&work.pool, "/api/issues?goal=1&limit=1").await;
+    let path = format!("/api/issues?goal=1&limit=1&cursor={}", first.next.unwrap());
+    let (_, second): (_, Page<Issue>) = get(&work.pool, &path).await;
+    let numbers = [first.items, second.items].concat();
+    let numbers: Vec<_> = numbers.iter().map(|issue| issue.number).collect();
+    assert_eq!(numbers, [newest.get(), work.issue.get()]);
+    assert_eq!(second.next, None);
+
+    let (status, unknown): (_, Page<Issue>) = get(&work.pool, "/api/issues?goal=9").await;
+    assert_eq!((status, unknown.items), (StatusCode::OK, vec![]));
 }
 
 async fn versions(pool: &PgPool) -> i64 {

@@ -30,6 +30,7 @@ export {
 	FilePlus as FileAddedIcon,
 	FileSymlink as FileRenamedIcon,
 	History as RestoreIcon,
+	Goal as GoalIcon,
 	Heading1 as Heading1Icon,
 	Heading2 as Heading2Icon,
 	Heading3 as Heading3Icon,

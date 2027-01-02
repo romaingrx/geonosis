@@ -4,6 +4,7 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleListDocumentComments,
+	handleListIssues,
 	handleListVersions,
 	handleSaveVersion,
 	handleWriteDocumentComment,
@@ -137,6 +138,7 @@ beforeEach(() => {
 		handleGetIssue({ body: makeIssue() }),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleListVersions({ body: { items: [] } }),
+		handleListIssues({ body: { items: [], next: null } }),
 	);
 });
 
@@ -334,7 +336,7 @@ describe("a comment on words of a goal", () => {
 		await userEvent.click(screen.getByRole("button", { name: /^Edit/ }));
 		await screen.findByRole("button", { name: /^Cancel/ });
 		await userEvent.click(
-			within(screen.getByRole("main")).getByRole("link", { name: "Issues" }),
+			within(screen.getByRole("main")).getByRole("link", { name: "Goals" }),
 		);
 		expect(await screen.findByRole("alertdialog")).toBeVisible();
 	});

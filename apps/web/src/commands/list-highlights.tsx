@@ -12,6 +12,7 @@ import {
 	type ReactNode,
 	useContext,
 	useEffect,
+	useEffectEvent,
 	useState,
 } from "react";
 import type { ListContexts } from "./catalog";
@@ -31,28 +32,34 @@ export function ListHighlights({ children }: { children: ReactNode }) {
 	);
 }
 
-export function useListHighlight(scope: Scope<ListContexts>): HighlightCursor {
+/** The highlight of a list. A person who comes back from the page of the
+ *  highlighted row finds the focus on that row. */
+export function useListHighlight(
+	scope: Scope<ListContexts>,
+	pageOf: (id: string) => string | undefined,
+): HighlightCursor {
 	const highlightOf = useContext(ListHighlightsContext);
 	if (highlightOf === null) {
 		throw new Error("useListHighlight needs <ListHighlights> above it.");
 	}
 	const cursor = useHighlightCursor(highlightOf(scope));
-	const { container, focusHighlighted } = cursor;
 	const router = useRouter();
+	const comeBack = useEffectEvent((from: string) => {
+		const { id } = cursor.store.getState();
+		const page = id === undefined ? undefined : pageOf(id);
+		const isCovered = overlayStack.getState().layers.length > 0;
+		if (page === undefined || isCovered) return;
+		if (`${from}/`.startsWith(`${page}/`)) cursor.focusHighlighted();
+	});
 	// oxlint-disable-next-line effects/no-direct-effect -- the focus lives outside React.
-	useEffect(() => {
-		if (container === null) return;
-		const focusRow = () => {
-			const isCovered = overlayStack.getState().layers.length > 0;
-			if (!isCovered) focusHighlighted();
-		};
-		focusRow();
-		// The router scrolls a new page to its top after this effect.
-		return router.subscribe("onRendered", ({ pathChanged }) => {
-			if (pathChanged) focusRow();
-		});
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- the focus moves once, when the list appears.
-	}, [container]);
+	useEffect(
+		// The router scrolls a new page to its top before it says so.
+		() =>
+			router.subscribe("onRendered", ({ fromLocation, pathChanged }) => {
+				if (fromLocation && pathChanged) comeBack(fromLocation.pathname);
+			}),
+		[router],
+	);
 	return cursor;
 }
 

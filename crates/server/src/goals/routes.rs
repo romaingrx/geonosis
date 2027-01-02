@@ -1,30 +1,46 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
     goals as wire,
+    pages::{Page, PageQuery},
+    products as product_wire,
 };
-use axum::{
-    Router,
-    http::StatusCode,
-    routing::{get, post},
-};
+use axum::{Router, http::StatusCode, routing::get};
 use kernel::products::ProductName;
 use utoipa::OpenApi;
 
-use super::{GoalError, Goals, InvalidWords, Words};
+use super::{GoalError, Goals, InvalidWords, Summary, Words};
 use crate::{
-    http::{Failure, Json, Path, UsualErrors},
+    http::{Failure, Json, Path, Query, UsualErrors},
     numbers::GoalNumber,
+    pages::Slice,
     state::{Depends, People},
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(create_goal, get_goal))]
+#[openapi(paths(list_goals, create_goal, get_goal))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<People> {
     Router::new()
-        .route("/goals", post(create_goal))
+        .route("/goals", get(list_goals).post(create_goal))
         .route("/goals/{number}", get(get_goal))
+}
+
+/// List the goals, from new to old.
+#[utoipa::path(
+    get,
+    path = "/goals",
+    tag = "goals",
+    params(PageQuery),
+    responses((status = OK, body = Page<wire::GoalSummary>), UsualErrors),
+)]
+async fn list_goals(
+    Depends(goals): Depends<Goals>,
+    Query(query): Query<PageQuery>,
+) -> Result<Json<Page<wire::GoalSummary>>, Failure> {
+    let slice = Slice::try_from(query)?;
+    let rows = goals.list(&slice).await?;
+    Ok(Json(slice.page(rows, |goal| goal.number)))
 }
 
 /// Save a new goal. The caller owns it, and is asked to approve it later.
@@ -66,6 +82,20 @@ async fn get_goal(
     Path(number): Path<GoalNumber>,
 ) -> Result<Json<wire::Goal>, Failure> {
     Ok(Json(goals.get(number).await?))
+}
+
+impl From<Summary> for wire::GoalSummary {
+    fn from(goal: Summary) -> Self {
+        Self {
+            number: goal.number.get(),
+            product: product_wire::ProductName(goal.product.as_str().to_owned()),
+            owner: goal.owner.as_str().to_owned(),
+            outcome: goal.text.outcome,
+            horizon: goal.text.horizon,
+            issues: goal.issues,
+            closed: goal.closed,
+        }
+    }
 }
 
 impl From<GoalError> for Failure {

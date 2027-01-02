@@ -19,6 +19,10 @@ export const catalog = defineCommands({
 				keys: [[NAV_PREFIX, "I"]],
 				group: COMMAND_GROUPS.Navigation,
 			},
+			goToGoals: {
+				keys: [[NAV_PREFIX, "G"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
 			goToWaiting: {
 				keys: [[NAV_PREFIX, "W"]],
 				group: COMMAND_GROUPS.Navigation,
@@ -66,8 +70,9 @@ export const catalog = defineCommands({
 			},
 		},
 	},
+	/** A page of a record can list others, so the keys of a list work there too. */
 	entityDetail: {
-		extends: "global",
+		extends: "entityList",
 		commands: {
 			back: {
 				keys: ["Escape"],

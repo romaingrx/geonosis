@@ -109,7 +109,10 @@ describe("the page that writes a goal", () => {
 
 	it("saves only the goal when a person wants no issue yet", async () => {
 		const user = userEvent.setup();
-		server.use(maps("poggle", "shop"));
+		server.use(
+			maps("poggle", "shop"),
+			handleListIssues({ body: { items: [], next: null } }),
+		);
 		const sent = takeGoals(() =>
 			HttpResponse.json(makeGoal({ number: 3 }), { status: 201 }),
 		);

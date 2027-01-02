@@ -3,6 +3,7 @@ import {
 	handleGetGoal,
 	handleGetIssueChange,
 	handleGetIssueHistory,
+	handleListGoals,
 	handleListIssues,
 	handleListVersions,
 } from "@geonosis/api/msw";
@@ -21,7 +22,12 @@ const { server, openApp } = setupApp();
 
 const GOAL = makeGoal();
 
-beforeEach(() => server.use(handleListVersions({ body: { items: [] } })));
+beforeEach(() =>
+	server.use(
+		handleListVersions({ body: { items: [] } }),
+		handleListIssues({ body: { items: [], next: null } }),
+	),
+);
 
 /** The server opens issue 8, and `sent` holds what the page asked for. */
 function takeIssues() {
@@ -50,7 +56,7 @@ describe("the page of a goal", () => {
 		).toBeVisible();
 		expect(screen.getByText("Goal 3")).toBeVisible();
 		const bar = await screen.findByRole("navigation", { name: "Breadcrumb" });
-		expect(bar).toHaveTextContent("IssuesGoal 3 Constants are folded");
+		expect(bar).toHaveTextContent("GoalsGoal 3 Constants are folded");
 		const content = document.getElementById(CONTENT_ID);
 		for (const name of [/^Edit goal/, /^New issue/])
 			expect(content).not.toContainElement(
@@ -152,15 +158,15 @@ describe("the page of a goal", () => {
 		expect(sent).toEqual([]);
 	});
 
-	it("goes back to the issues with Escape", async () => {
+	it("goes back to the goals with Escape", async () => {
 		const user = userEvent.setup();
 		server.use(
 			handleGetGoal({ body: GOAL }),
-			handleListIssues({ body: { items: [], next: null } }),
+			handleListGoals({ body: { items: [], next: null } }),
 		);
 		const { router } = openApp("/goals/3");
 		await screen.findByRole("heading", { name: "Constants are folded" });
 		await user.keyboard("{Escape}");
-		await waitFor(() => expect(router.state.location.pathname).toBe("/issues"));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/goals"));
 	});
 });

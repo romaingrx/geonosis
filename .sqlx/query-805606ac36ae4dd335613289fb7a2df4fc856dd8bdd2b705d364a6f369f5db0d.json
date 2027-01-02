@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select issue.id as \"id: KeyColumn\", issue.number as \"number: IssueNumber\",\n            issue.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where ($1::integer is null or issue.number < $1)\n            and role_in($3, issue.product) is not null\n        order by issue.number desc\n        limit $2",
+  "query": "select issue.id as \"id: KeyColumn\", issue.number as \"number: IssueNumber\",\n            issue.product as \"product: ProductColumn\", title as \"title: TitleColumn\",\n            state as \"state: StateColumn\", login as \"owner: LoginColumn\",\n            goal.number as \"goal?: GoalNumber\"\n        from issue\n        join person on person.id = issue.owner_id\n        left join goal on goal.id = goal_id\n        where ($1::integer is null or issue.number < $1)\n            and role_in($3, issue.product) is not null\n            and ($4::integer is null or goal.number = $4)\n        order by issue.number desc\n        limit $2",
   "describe": {
     "columns": [
       {
@@ -98,7 +98,8 @@
       "Left": [
         "Int4",
         "Int8",
-        "Uuid"
+        "Uuid",
+        "Int4"
       ]
     },
     "nullable": [
@@ -111,5 +112,5 @@
       false
     ]
   },
-  "hash": "98c04d2ff2fa1416ee6c73004fca17b52f3fb93681f4a9d4f4b8c579b3116675"
+  "hash": "805606ac36ae4dd335613289fb7a2df4fc856dd8bdd2b705d364a6f369f5db0d"
 }

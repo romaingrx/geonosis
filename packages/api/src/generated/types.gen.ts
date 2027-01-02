@@ -829,6 +829,25 @@ export type Goal = {
     version: string;
 };
 
+/**
+ * A goal in a list, and how far it is.
+ */
+export type GoalSummary = {
+    closed: number;
+    horizon: Horizon;
+    /**
+     * How many issues it has, with the closed ones.
+     */
+    issues: number;
+    number: number;
+    outcome: string;
+    /**
+     * The login of the person who approves it.
+     */
+    owner: string;
+    product: ProductName;
+};
+
 export type GoalText = {
     criteria: Array<Criterion>;
     horizon: Horizon;
@@ -1418,6 +1437,17 @@ export const Outcome = {
  * How a run ended.
  */
 export type Outcome = typeof Outcome[keyof typeof Outcome];
+
+/**
+ * One part of a list.
+ */
+export type PageGoalSummary = {
+    items: Array<GoalSummary>;
+    /**
+     * The cursor of the next page. The last page has none.
+     */
+    next: string | null;
+};
 
 /**
  * One part of a list.
@@ -2244,6 +2274,45 @@ export type AllowModelCallResponses = {
 
 export type AllowModelCallResponse = AllowModelCallResponses[keyof AllowModelCallResponses];
 
+export type ListGoalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/goals';
+};
+
+export type ListGoalsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListGoalsError = ListGoalsErrors[keyof ListGoalsErrors];
+
+export type ListGoalsResponses = {
+    200: PageGoalSummary;
+};
+
+export type ListGoalsResponse = ListGoalsResponses[keyof ListGoalsResponses];
+
 export type CreateGoalData = {
     body: NewGoal;
     path?: never;
@@ -2320,6 +2389,10 @@ export type ListIssuesData = {
          * How many items to return. Without it, 50.
          */
         limit?: number;
+        /**
+         * The number of their goal.
+         */
+        goal?: number;
     };
     url: '/api/issues';
 };

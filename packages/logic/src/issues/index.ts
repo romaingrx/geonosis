@@ -54,7 +54,9 @@ export {
 	openIssueMutation,
 	openIssueWithGoalMutation,
 } from "./mutations";
+export { goalOf } from "./goal-of";
 export {
+	goalIssuesQueryOptions,
 	issueChangeQueryOptions,
 	issueCodeQueryOptions,
 	issueHistoryQueryOptions,
