@@ -58,6 +58,7 @@ const RUN: Run = {
 	model_answered: null,
 	cost_micro_usd: null,
 	description: null,
+	setup: null,
 	summary: null,
 	created_at: "2026-12-31T10:00:00Z",
 };

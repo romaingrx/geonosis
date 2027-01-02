@@ -29,7 +29,7 @@ use crate::{
     code::Reading,
     git_host::Trouble,
     github::Files,
-    work::{Real, commit, goal_text, repo, service},
+    work::{Real, commit, goal_text, repo, service, setup},
 };
 
 impl Reading {
@@ -164,6 +164,7 @@ async fn a_person_sees_only_the_commit_of_an_issue_that_they_may_not_see(pool: P
     let (_, secret): (_, Issue) = post(&pool, "/api/issues", &body).await;
     reading.work.issue = IssueNumber::new(secret.number);
     reading.work.product.name = shop;
+    reading.work.save_setup(&setup()).await;
     reading.build(&[SECOND]).await;
     reading.close().await;
 

@@ -20,7 +20,7 @@ use crate::{
     issues::{self, Saved},
     numbers::IssueNumber,
     products::Product,
-    runs::{self, NewRun, Said},
+    runs::{self, AgentOf, NewRun, Said},
 };
 
 /// What core saw outside, before the step.
@@ -110,10 +110,17 @@ async fn save(
                 return Ok(Step::Wait);
             };
             let facts = job.facts();
+            let setup = match facts.role {
+                Some(role) => Some((saved.setup(&mut *db).await?, role)),
+                None => None,
+            };
             let new = NewRun {
                 job,
                 place: job.place(),
-                agent: facts.role.map(|role| product.agents.of(role)),
+                agent: setup.as_ref().map(|(setup, role)| AgentOf {
+                    setup: setup.number,
+                    agent: &setup.content.agents.of(*role).agent,
+                }),
                 expires_at: world.now.plus(facts.time_limit),
                 main,
             };

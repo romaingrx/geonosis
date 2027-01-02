@@ -9,5 +9,6 @@ export const NO_CHANGE: ChangeDetails = {
 	decisions: [],
 	runs: [],
 	comments: [],
+	setup: null,
 	description: makeDescription(),
 };

@@ -23,6 +23,7 @@ export const hasDetails = (run: Run) =>
 	hasConversation(run) ||
 	hasCode(run) ||
 	run.summary !== null ||
+	run.setup !== null ||
 	run.model_answered !== null ||
 	run.cost_micro_usd !== null ||
 	run.description !== null;
@@ -50,6 +51,13 @@ export function RunDetails({
 					</LiveCodeLink>
 				</ActivityDetailText>
 			) : null}
+			{run.setup === null ? null : (
+				<ActivityDetailText label={t`Agent`}>
+					<Trans>
+						{run.setup.agent}, setup version {run.setup.version}
+					</Trans>
+				</ActivityDetailText>
+			)}
 			{run.model_answered === null ? null : (
 				<ActivityDetailText label={t`Model`}>
 					{run.model_answered}

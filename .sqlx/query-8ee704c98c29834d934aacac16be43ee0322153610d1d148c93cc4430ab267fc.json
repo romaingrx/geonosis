@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number as \"number: VersionNumber\", content as \"content: Json<Setup>\"\n        from setup_version where product = $1 order by number desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "setup_version",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "content: Json<Setup>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "setup_version",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8ee704c98c29834d934aacac16be43ee0322153610d1d148c93cc4430ab267fc"
+}

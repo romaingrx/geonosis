@@ -17,6 +17,7 @@ const makeRun = (fields: Partial<Run> = {}): Run => ({
 	model_answered: null,
 	cost_micro_usd: null,
 	description: null,
+	setup: null,
 	conversation: { state: "missing" },
 	summary: null,
 	created_at: "2026-12-29T10:00:00Z",

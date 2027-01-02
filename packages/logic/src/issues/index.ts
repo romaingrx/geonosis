@@ -16,6 +16,7 @@ export type {
 	IssueChange,
 	IssueEvent,
 	IssuePlan,
+	IssueSetup,
 	IssueState,
 	Job,
 	LastBuild,
@@ -51,6 +52,7 @@ export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,
+	moveSetupMutation,
 	openIssueMutation,
 	openIssueWithGoalMutation,
 } from "./mutations";

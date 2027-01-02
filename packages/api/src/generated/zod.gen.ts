@@ -392,6 +392,14 @@ export const zInput = z.union([
     })
 ]);
 
+/**
+ * Which version of the setup of its product the agents of an issue come from.
+ */
+export const zIssueSetup = z.object({
+    newer: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zIssueState = z.enum([
     'plan',
     'build',
@@ -847,6 +855,11 @@ export const zRunIssue = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+export const zRunSetup = z.object({
+    agent: z.string(),
+    version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zRunStatus = z.enum([
     'asked',
     'started',
@@ -1281,6 +1294,7 @@ export const zRun = z.object({
     model_answered: z.string().nullable(),
     place: zPlace,
     product: zProductName,
+    setup: zRunSetup.nullable(),
     status: zRunStatus,
     summary: zRunSummary.nullable()
 });
@@ -1296,7 +1310,8 @@ export const zChangeDetails = z.object({
     goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
-    runs: z.array(zRun)
+    runs: z.array(zRun),
+    setup: zIssueSetup.nullable()
 });
 
 /**
@@ -1347,6 +1362,11 @@ export const zIssueChange = z.union([
         from: z.string(),
         kind: z.enum(['reassigned']),
         to: z.string()
+    }),
+    z.object({
+        from: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        kind: z.enum(['setup_moved']),
+        to: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
     }),
     z.object({
         from: zIssueState,
@@ -1752,6 +1772,12 @@ export const zGetIssueHistoryQuery = z.object({
 });
 
 export const zGetIssueHistoryResponse = zPageIssueEvent;
+
+export const zMoveIssueSetupPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zMoveIssueSetupResponse = zIssueSetup;
 
 export const zListMapsQuery = z.object({
     cursor: z.string().optional(),

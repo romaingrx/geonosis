@@ -33,6 +33,7 @@ const RUN: Run = {
 	model_answered: null,
 	cost_micro_usd: null,
 	description: null,
+	setup: null,
 	conversation: { state: "missing" },
 	summary: {
 		kind: "shown",

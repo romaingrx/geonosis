@@ -1,0 +1,4 @@
+role = "builder"
+harness = "claude-code"
+provider = "anthropic"
+model = "test"

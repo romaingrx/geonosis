@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at,\n             harness, provider, model_asked, effort, main_commits,\n             description_version)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,\n            $18, $19, $20, $21)\n        on conflict do nothing\n        returning id",
+  "query": "insert into run\n            (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,\n             repo, base_commit, head_commit, proof_id, core_version, expires_at,\n             harness, provider, model_asked, effort, main_commits,\n             description_version, setup_version)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,\n            $18, $19, $20, $21, $22)\n        on conflict do nothing\n        returning id",
   "describe": {
     "columns": [
       {
@@ -75,6 +75,7 @@
         "Text",
         "Text",
         "Jsonb",
+        "Int4",
         "Int4"
       ]
     },
@@ -82,5 +83,5 @@
       false
     ]
   },
-  "hash": "de955cd92db8f45a21eb3a429b27d0d69a5fca58f774240f774f5c3965810313"
+  "hash": "5324fc41022ec2ddeb853e2287931a5059e20c50e51e9d173335295a678eb2c8"
 }

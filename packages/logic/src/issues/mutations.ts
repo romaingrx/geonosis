@@ -3,9 +3,11 @@ import {
 	answerDecision,
 	createIssue,
 	createIssueWithGoal,
+	moveIssueSetup,
 } from "@geonosis/api/sdk";
 import type {
 	Issue,
+	IssueSetup,
 	NewAnswer,
 	NewIssue,
 	NewIssueWithGoal,
@@ -14,6 +16,7 @@ import {
 	zAnswerDecisionResponse,
 	zCreateIssueResponse,
 	zCreateIssueWithGoalResponse,
+	zMoveIssueSetupResponse,
 } from "@geonosis/api/zod";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
@@ -47,6 +50,22 @@ export function openIssueWithGoalMutation(
 				zCreateIssueWithGoalResponse,
 			),
 		...showsOpened(queryClient),
+	});
+}
+
+/** Gives the next runs of an issue the newest version. */
+export function moveSetupMutation(
+	client: Client,
+	queryClient: QueryClient,
+	issue: number,
+) {
+	return buildEntityMutation<IssueSetup, void>(queryClient, {
+		mutationFn: () =>
+			unwrapSdk(
+				moveIssueSetup({ client, path: { number: issue } }),
+				zMoveIssueSetupResponse,
+			),
+		invalidateKeys: [issueKeys.detail(issue)],
 	});
 }
 

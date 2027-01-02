@@ -31,6 +31,17 @@ pub struct IssueFilter {
     pub goal: Option<i32>,
 }
 
+/// Which version of the setup of its product the agents of an issue come from.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct IssueSetup {
+    #[schema(minimum = 1)]
+    pub version: i32,
+    /// The newest one, when it has other agents and the reader may move the issue to it.
+    #[schema(required, minimum = 1)]
+    pub newer: Option<i32>,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IssueState {

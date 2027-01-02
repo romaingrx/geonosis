@@ -1,0 +1,4 @@
+role = "planner"
+harness = "claude-code"
+provider = "anthropic"
+model = "test"

@@ -1,0 +1,5 @@
+[agents]
+planner = "planner"
+checker = "checker"
+builder = "builder"
+reviewer = "reviewer"

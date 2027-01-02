@@ -79,4 +79,10 @@ answers --fail http://127.0.0.1:4000/api/session/github || {
   fail 'core does not answer, see journalctl --unit geonosis'
 }
 answers http://127.0.0.1:4002 || fail 'the gateway does not answer, see docker logs geonosis-gateway'
+# Core also works without files that have a mistake. They must not look applied.
+journalctl --sync
+this_start=(journalctl "_SYSTEMD_INVOCATION_ID=$(systemctl show --property InvocationID --value geonosis)" --output cat)
+if "${this_start[@]}" --grep '^(core goes on with|one more mistake)' >/dev/null; then
+  "${this_start[@]}" >&2
+fi
 echo 'setup ok'

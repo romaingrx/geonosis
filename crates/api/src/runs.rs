@@ -47,6 +47,10 @@ pub struct Run {
     /// None for a step without an agent.
     #[schema(required)]
     pub agent: Option<Agent>,
+    /// Where the agent comes from. None without one, when a person chose it, and for a run from
+    /// before there were versions.
+    #[schema(required)]
+    pub setup: Option<RunSetup>,
     /// Differs from the model of the agent when the provider answered with another one.
     #[schema(required)]
     pub model_answered: Option<String>,
@@ -63,6 +67,16 @@ pub struct Run {
     #[schema(required, minimum = 1)]
     pub description: Option<i32>,
     pub created_at: Timestamp,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RunSetup {
+    /// The version of the setup of its product.
+    #[schema(minimum = 1)]
+    pub version: i32,
+    /// The name of its agent in that version.
+    pub agent: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]

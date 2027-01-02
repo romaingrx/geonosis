@@ -9,6 +9,7 @@ mod planning;
 mod routes;
 mod saved;
 mod service;
+mod setup;
 mod store;
 
 use api::{feed::Setback, issues as wire};
@@ -23,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
+    documents::VersionNumber,
     history::{Entry, FromTo, Message, Quote, Subject},
     keys::Key as _,
     numbers::{GoalNumber, IssueNumber},
@@ -106,6 +108,9 @@ pub enum IssueFact {
     SetBack { because: Setback },
     #[serde(rename = "issue.reassigned")]
     Reassigned { owner: FromTo<Uuid> },
+    /// Its agents come from another version of the setup.
+    #[serde(rename = "issue.setup_moved")]
+    SetupMoved { version: FromTo<i32> },
     #[serde(rename = "issue.dropped")]
     Dropped { state: FromTo<wire::IssueState> },
     /// Names the run that handed in the plan. Its report keeps the plan.
@@ -142,6 +147,15 @@ impl IssueFact {
         }
     }
 
+    const fn setup_moved(from: VersionNumber, to: VersionNumber) -> Self {
+        Self::SetupMoved {
+            version: FromTo {
+                from: from.get(),
+                to: to.get(),
+            },
+        }
+    }
+
     const fn dropped(from: IssueState) -> Self {
         Self::Dropped {
             state: states(from, IssueState::Closed),
@@ -164,6 +178,7 @@ impl IssueFact {
             | Self::Advanced { .. }
             | Self::WentBack { .. }
             | Self::SetBack { .. }
+            | Self::SetupMoved { .. }
             | Self::Dropped { .. }
             | Self::Planned { .. } => Vec::new(),
         }
@@ -194,6 +209,7 @@ impl Subject for IssueNumber {
             | IssueFact::Advanced { .. }
             | IssueFact::WentBack { .. }
             | IssueFact::Reassigned { .. }
+            | IssueFact::SetupMoved { .. }
             | IssueFact::Dropped { .. }
             | IssueFact::Planned { .. } => None,
         }

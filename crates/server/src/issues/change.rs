@@ -20,7 +20,7 @@ use super::{
     description::{description, document},
     saved::{count, current_covers, goal_approval, map_approval},
     service::IssueError,
-    store,
+    setup, store,
 };
 use crate::{
     comments,
@@ -76,7 +76,12 @@ impl Issues {
 
         let description = description(&mut *db, loaded.issue.id).await?;
 
+        let owner = PersonId::from(loaded.plan.owner);
+        let setup = setup::details(&mut db, reader, &loaded.issue, owner, loaded.plan.setup);
+        let setup = setup.await?;
+
         Ok(ChangeDetails {
+            setup,
             description: Description {
                 document: document(loaded.issue.id).uuid(),
                 number: description.number.get(),

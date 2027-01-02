@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select number as \"number: IssueNumber\", title as \"title: TitleColumn\", attempt,\n            owner_id as \"owner: KeyColumn\", goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\",\n            map_owners as \"map_owners: Vec<KeyColumn>\"\n        from issue where id = $1",
+  "query": "select number as \"number: IssueNumber\", title as \"title: TitleColumn\", attempt,\n            owner_id as \"owner: KeyColumn\", goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\",\n            map_owners as \"map_owners: Vec<KeyColumn>\",\n            setup_version as \"setup: VersionNumber\"\n        from issue where id = $1",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "map_owners"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "setup: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "setup_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -105,8 +116,9 @@
       true,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ee435eb0651d8300b864395bc7d4bafbfb47839a44f907bb3ea71077b6c461ab"
+  "hash": "b47b9e6f129a22f349427c53346aedc808fcb176137541942d9f71df06ecf758"
 }

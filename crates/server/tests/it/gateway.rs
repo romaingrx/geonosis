@@ -14,7 +14,7 @@ use tower::ServiceExt as _;
 use crate::{
     client::{ada, key, people_app, send},
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
-    work::Work,
+    work::{Work, setup},
 };
 
 fn question(token: &str) -> Request<Body> {
@@ -110,7 +110,9 @@ async fn a_run_that_does_not_exist_gets_the_answer_of_one_that_ended(pool: PgPoo
 async fn a_run_keeps_the_agent_that_it_was_asked_with(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let plan = work.until_running(|job| *job == Job::Plan).await;
-    "claude-newer".clone_into(&mut work.product.agents.planner.model);
+    let mut newer = setup();
+    "claude-newer".clone_into(&mut newer.agents.planner.agent.model);
+    work.save_setup(&newer).await;
     let [_, _, model] = allowed(&pool, Uuid::from_u128(plan.get())).await;
     assert_eq!(model, "claude-planner");
 }

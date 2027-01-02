@@ -1,0 +1,4 @@
+role = "checker"
+harness = "claude-code"
+provider = "anthropic"
+model = "test"

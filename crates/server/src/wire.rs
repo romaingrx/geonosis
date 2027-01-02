@@ -21,7 +21,7 @@ use kernel::{
 };
 use thiserror::Error;
 
-use crate::{keys::Key as _, products::Agent};
+use crate::{keys::Key as _, setups::Agent};
 
 #[derive(Debug, Error)]
 pub enum InvalidCommits {
@@ -70,7 +70,7 @@ pub(crate) const fn run_job(job: &Job) -> runs_wire::Job {
     }
 }
 
-const fn run_role(role: Role) -> runs_wire::Role {
+pub(crate) const fn run_role(role: Role) -> runs_wire::Role {
     match role {
         Role::Planner => runs_wire::Role::Planner,
         Role::Checker => runs_wire::Role::Checker,

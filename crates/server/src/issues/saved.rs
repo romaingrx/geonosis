@@ -19,6 +19,7 @@ use super::store;
 use crate::{
     authorization::has_role,
     decisions,
+    documents::VersionNumber,
     goals::{self, Goal},
     keys::KeyColumn,
     numbers::IssueNumber,
@@ -32,6 +33,8 @@ pub(crate) struct Saved {
     pub(crate) product: ProductName,
     pub(crate) goal: Option<Goal>,
     pub(crate) issue: issues::Issue,
+    /// See [`Self::setup`].
+    pub(super) setup: Option<VersionNumber>,
 }
 
 /// Reads the issue and keeps everybody else from changing it until the end of the
@@ -87,6 +90,7 @@ pub(crate) async fn lock(
         product: product.name.clone(),
         goal,
         issue,
+        setup: row.setup,
     }))
 }
 

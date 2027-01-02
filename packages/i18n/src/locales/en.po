@@ -62,6 +62,12 @@ msgstr "{0} operator"
 msgid "{0} value"
 msgstr "{0} value"
 
+#. placeholder {0}: run.setup.agent
+#. placeholder {1}: run.setup.version
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "{0}, setup version {1}"
+msgstr "{0}, setup version {1}"
+
 #: ../ui/src/components/inline-edit/inline-edit.tsx
 msgid "{ariaLabel}: {shown}"
 msgstr "{ariaLabel}: {shown}"
@@ -93,6 +99,10 @@ msgstr "{author} changed the owner: {from} → {to}"
 #: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} changed the plan"
 msgstr "{author} changed the plan"
+
+#: ../../apps/web/src/features/issues/history/lines/setup-moved.tsx
+msgid "{author} changed the setup of the agents: version {from} → version {to}"
+msgstr "{author} changed the setup of the agents: version {from} → version {to}"
 
 #: ../../apps/web/src/features/issues/history/lines/dropped.tsx
 msgid "{author} closed the issue without a change: {from} → {to}"
@@ -395,6 +405,10 @@ msgstr "after"
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "After"
 msgstr "After"
+
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "Agent"
+msgstr "Agent"
 
 #: ../../apps/web/src/features/maps/product-map.tsx
 msgid "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
@@ -2046,6 +2060,10 @@ msgstr "sent, read after this step"
 msgid "Settings"
 msgstr "Settings"
 
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Setup of the agents"
+msgstr "Setup of the agents"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
 msgstr "Ship"
@@ -2441,6 +2459,10 @@ msgstr "Unsaved changes"
 msgid "Use them"
 msgstr "Use them"
 
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Use version {newer}"
+msgstr "Use version {newer}"
+
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Used {tool}"
 msgstr "Used {tool}"
@@ -2471,6 +2493,10 @@ msgstr "Version {number} is new"
 #: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "version {version}"
 msgstr "version {version}"
+
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Version {version}"
+msgstr "Version {version}"
 
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Versions"

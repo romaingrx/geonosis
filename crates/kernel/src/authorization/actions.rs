@@ -13,6 +13,10 @@ pub enum Action {
     WriteMessage {
         issue_owner: PersonId,
     },
+    /// Gives the next runs of an issue the newest agents.
+    MoveSetup {
+        issue_owner: PersonId,
+    },
     PauseProduct,
     ResumeProduct,
     ClaimIssue,
@@ -37,7 +41,9 @@ impl Action {
                 holder,
                 issue_owner,
             } => holder.is_none_or(|holder| holder == person) || issue_owner == person,
-            Self::WriteMessage { issue_owner } => issue_owner == person,
+            Self::WriteMessage { issue_owner } | Self::MoveSetup { issue_owner } => {
+                issue_owner == person
+            }
             Self::AnswerDecision { asked } => asked.is_none_or(|asked| asked == person),
             Self::WriteGoal
             | Self::WriteIssue

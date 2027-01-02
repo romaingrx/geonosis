@@ -83,6 +83,7 @@ const RUN: Run = {
 	model_answered: null,
 	cost_micro_usd: 410_000,
 	description: null,
+	setup: null,
 	summary: {
 		kind: "shown",
 		can_be_quoted: true,
@@ -115,6 +116,7 @@ const CHANGE = {
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
 	comments: [],
+	setup: null,
 	description: makeDescription(),
 } satisfies ChangeDetails;
 
@@ -405,6 +407,16 @@ describe("the change on the page of an issue", () => {
 		);
 		expect(screen.getByText("Cost")).toBeVisible();
 		expect(screen.queryByText("What it said")).toBeNull();
+	});
+
+	it("names the agent of a run and its version of the setup", async () => {
+		await openChange({
+			runs: [{ ...RUN, setup: { agent: "careful-builder", version: 2 } }],
+		});
+		await userEvent.click(
+			await screen.findByRole("button", { name: /ended Build/ }),
+		);
+		expect(screen.getByText("careful-builder, setup version 2")).toBeVisible();
 	});
 
 	it("shows what a run said and its model", async () => {

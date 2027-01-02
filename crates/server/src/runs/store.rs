@@ -25,7 +25,8 @@ use crate::{
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::date_time,
-    products::{Agent, Products},
+    products::Products,
+    setups::{Agent, Agents, Setup},
 };
 
 const CORE_VERSION: &str = env!("GEONOSIS_COMMIT");
@@ -34,9 +35,15 @@ pub(crate) struct NewRun<'a> {
     pub(crate) job: &'a Job,
     pub(crate) place: Place,
     /// None without an agent, or when a person chooses it on their own machine.
-    pub(crate) agent: Option<&'a Agent>,
+    pub(crate) agent: Option<AgentOf<'a>>,
     pub(crate) expires_at: Moment,
     pub(crate) main: Commits,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct AgentOf<'a> {
+    pub(crate) setup: VersionNumber,
+    pub(crate) agent: &'a Agent,
 }
 
 /// The app that does the work, and the person for whom it does it.
@@ -67,6 +74,9 @@ pub(super) struct Words {
     /// The login of the person for whom it works.
     pub(super) person: String,
     pub(super) agent: Option<Agent>,
+    pub(super) setup: Option<VersionNumber>,
+    /// What the setup calls its agents.
+    pub(super) agents: Option<Agents>,
     pub(super) model_answered: Option<String>,
     pub(super) cost_micro_usd: Option<i64>,
     pub(super) summary: Option<String>,
@@ -174,8 +184,10 @@ pub(super) async fn words(
     let rows = sqlx::query!(
         r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, harness, provider, model_asked,
             effort, model_answered, cost_micro_usd, summary, created_at,
-            description_version as "description: VersionNumber"
+            description_version as "description: VersionNumber",
+            setup_version as "setup: VersionNumber", content as "content?: Json<Setup>"
         from run join person on person.id = person_id
+        left join setup_version on setup_version.product = run.product and number = setup_version
         where issue_id = $1"#,
         issue.uuid(),
     )
@@ -188,6 +200,8 @@ pub(super) async fn words(
                 attempt: row.attempt,
                 person: row.login,
                 agent: agent(row.harness, row.provider, row.model_asked, row.effort),
+                setup: row.setup,
+                agents: row.content.map(|content| content.0.agents),
                 model_answered: row.model_answered,
                 cost_micro_usd: row.cost_micro_usd,
                 summary: row.summary,
@@ -463,14 +477,15 @@ pub(super) async fn insert(
     let job = JobColumns::new(new.job)?;
     let attempt =
         i32::try_from(about.issue.attempt).map_err(|error| sqlx::Error::Encode(error.into()))?;
+    let agent = new.agent.map(|new| new.agent);
     let id = sqlx::query_scalar!(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
              harness, provider, model_asked, effort, main_commits,
-             description_version)
+             description_version, setup_version)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19, $20, $21)
+            $18, $19, $20, $21, $22)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -488,12 +503,13 @@ pub(super) async fn insert(
         job.proof.map(RunId::uuid),
         CORE_VERSION,
         date_time(new.expires_at)?,
-        new.agent.map(|agent| agent.harness.as_str()),
-        new.agent.map(|agent| agent.provider.as_str()),
-        new.agent.map(|agent| agent.model.as_str()),
-        new.agent.and_then(|agent| agent.effort.as_deref()),
+        agent.map(|agent| agent.harness.as_str()),
+        agent.map(|agent| agent.provider.as_str()),
+        agent.map(|agent| agent.model.as_str()),
+        agent.and_then(|agent| agent.effort.as_deref()),
         main_column(&new.main)?,
         description.map(VersionNumber::get),
+        new.agent.map(|new| new.setup.get()),
     )
     .fetch_optional(db)
     .await?;

@@ -26,6 +26,7 @@ use super::{
     Issue,
     code::CodeError,
     service::{IssueError, Issues},
+    setup::MoveSetupError,
 };
 use crate::{
     github::GitHubError,
@@ -48,7 +49,8 @@ use crate::{
     get_issue_change,
     get_issue_code,
     get_issue_code_origins,
-    get_issue_history
+    get_issue_history,
+    move_issue_setup
 ))]
 pub(crate) struct Contract;
 
@@ -62,6 +64,7 @@ pub(crate) fn routes() -> Router<People> {
         .route("/issues/{number}/code", get(get_issue_code))
         .route("/issues/{number}/code/origins", get(get_issue_code_origins))
         .route("/issues/{number}/history", get(get_issue_history))
+        .route("/issues/{number}/setup", post(move_issue_setup))
 }
 
 /// List the questions that wait for the caller, from old to new.
@@ -184,6 +187,28 @@ async fn get_issue_change(
     Ok(Json(change))
 }
 
+/// Let the next runs of an issue use the agents of the newest setup of its product. Only the
+/// owner of the issue may.
+#[utoipa::path(
+    post,
+    path = "/issues/{number}/setup",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1)),
+    responses(
+        (status = OK, body = wire::IssueSetup),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn move_issue_setup(
+    Depends(issues): Depends<Issues>,
+    Path(number): Path<IssueNumber>,
+) -> Result<Json<wire::IssueSetup>, Failure> {
+    Ok(Json(issues.move_setup(number).await?))
+}
+
 /// Get the code that a question about the merge of an issue covers.
 #[utoipa::path(
     get,
@@ -289,6 +314,18 @@ impl From<CodeError> for Failure {
             }
             CodeError::GitHub(cause) if cause.is_lasting() => ErrorCode::CodeNotFound,
             CodeError::GitHub(_) | CodeError::Late(_) => ErrorCode::CodeHostFailed,
+        };
+        Self::new(code, &error)
+    }
+}
+
+impl From<MoveSetupError> for Failure {
+    fn from(error: MoveSetupError) -> Self {
+        let code = match error {
+            MoveSetupError::NotFound(_) => ErrorCode::IssueNotFound,
+            MoveSetupError::NotAllowed(_) => ErrorCode::NotAllowed,
+            MoveSetupError::NotStarted | MoveSetupError::Closed => ErrorCode::NotReady,
+            MoveSetupError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
     }

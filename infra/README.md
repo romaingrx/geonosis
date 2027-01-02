@@ -55,8 +55,12 @@ Until you do this, core only answers people.
    From then on you sign in to the page with the GitHub account that made it.
 2. To replace a [default](machine/core/loop-defaults.env), write it to
    `/etc/geonosis/loop.env`, where the command saved the id of the app.
-3. Write the settings of each product to `/etc/geonosis/products/<product>/product.toml`,
-   like [this one](machine/tests/product.toml). The owner is your GitHub login.
+3. Write the agents, the workflow and each product to `/etc/geonosis/factory`, like
+   [this folder](machine/tests/factory). The owner is your GitHub login. A product can
+   replace an agent of its workflow: `agents = { builder = "<name>" }`. Core reads the
+   folder when it starts. An issue keeps the version that it began with, until its
+   owner moves it on the page. On a machine that has `/etc/geonosis/products`, first
+   copy those values unchanged and start core once, because open issues go on with them.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
 5. Run `setup.sh` again. It says when a setting is missing.

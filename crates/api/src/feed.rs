@@ -87,6 +87,11 @@ pub enum IssueChange {
         from: String,
         to: String,
     },
+    /// Its next runs get the agents of another version of the setup.
+    SetupMoved {
+        from: i32,
+        to: i32,
+    },
     /// Closed without a change to the product.
     Dropped {
         from: IssueState,
