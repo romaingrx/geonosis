@@ -1,6 +1,7 @@
 //! The runs of every issue, and what they hand in.
 
 mod assignment;
+mod code;
 mod columns;
 mod conversation;
 mod details;
@@ -24,6 +25,7 @@ use uuid::Uuid;
 
 use self::store::Extended;
 pub(crate) use self::{
+    code::{PeopleContract as CodeContract, people_routes as code_routes},
     conversation::{PeopleContract, people_routes},
     details::{About, DetailsError, details},
     results::Said,

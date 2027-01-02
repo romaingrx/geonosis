@@ -10,10 +10,11 @@ use std::{
 use api::{atif::AtifRecord, runs::KeptPiece};
 
 use super::super::{
-    Limits, free_disk,
+    Pieces,
     harness::{Harness, Translator},
-    open, read, records, starts_line,
+    records,
 };
+use crate::journal::{Limits, free_disk, lines, open, starts_line};
 
 /// An agent can make a short line that becomes a long record. Nothing that a harness writes gets
 /// this much longer.
@@ -121,7 +122,8 @@ impl Progress {
             self.add(&[records::meta(harness)])?;
         }
         loop {
-            let pieces = read(raw, self.read, u16::MAX).map_err(io::Error::other)?;
+            let lines = lines(raw, self.read, u16::MAX).map_err(io::Error::other)?;
+            let pieces = Pieces::from(lines);
             if pieces.items.is_empty() {
                 return Ok(false);
             }

@@ -8,14 +8,15 @@ use api::{
     atif::AtifPage,
     runs::{ConversationPage, RunConversation},
 };
-use kernel::{authorization::Denied, ids::RunId};
+use kernel::{authorization::Denied, ids::RunId, runs::Run};
 use thiserror::Error;
 
 pub(crate) use self::routes::{PeopleContract, people_routes};
 use super::{Runs, store};
 use crate::{
-    conversations::{self, Conversations, Cursor, Extent, Harness, Pieces, Records, Writer},
+    conversations::{Conversations, Cursor, Harness, Pieces, Records, Writer},
     issues,
+    journal::{Extent, ReadError},
     keys::Key as _,
     pages::Slice,
 };
@@ -31,7 +32,7 @@ pub(crate) enum ConversationError {
     #[error("core cannot translate what the harness of this run writes")]
     UnknownHarness,
     #[error(transparent)]
-    Unread(#[from] conversations::ReadError),
+    Unread(#[from] ReadError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }
@@ -80,12 +81,12 @@ impl Runs {
         let mut db = self.0.snapshot().await?;
         let (name, is_over) = store::harness(&mut *db, run)
             .await?
-            .ok_or(conversations::ReadError::Missing)?;
+            .ok_or(ReadError::Missing)?;
         let harness = Harness::find(&name).ok_or(ConversationError::UnknownHarness)?;
         Ok(Writer { harness, is_over })
     }
 
-    async fn may_read(&self, run: RunId) -> Result<(), ConversationError> {
+    pub(super) async fn may_read(&self, run: RunId) -> Result<Run, ConversationError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
         let found = store::find(&mut *db, run).await?;
@@ -95,7 +96,7 @@ impl Runs {
         if !state.shows_words_of(&found.job) {
             return Err(ConversationError::Hidden);
         }
-        Ok(())
+        Ok(found)
     }
 }
 
@@ -106,7 +107,10 @@ pub(super) fn log_behind(run: RunId, error: &impl Display) {
 
 /// What a person sees of it next to the run.
 pub(super) const fn summary(extent: Option<Extent>, is_shown: bool) -> RunConversation {
-    let Some(Extent { bytes, is_complete }) = extent else {
+    let Some(Extent {
+        bytes, is_complete, ..
+    }) = extent
+    else {
         return RunConversation::Missing;
     };
     if !is_shown {
