@@ -18,6 +18,7 @@ interface ReplyFormProps {
 	onWrite: (text: string | null) => void;
 	onClose: () => void;
 	onResolved: () => void;
+	onReopened: (() => void) | undefined;
 }
 
 export function ReplyForm({
@@ -28,6 +29,7 @@ export function ReplyForm({
 	onWrite,
 	onClose,
 	onResolved,
+	onReopened,
 }: ReplyFormProps) {
 	const client = useApiClient();
 	const { t } = useLingui();
@@ -39,6 +41,7 @@ export function ReplyForm({
 		onSuccess: (_, { resolve }) => {
 			onClose();
 			if (resolve) onResolved();
+			else if (resolved) onReopened?.();
 		},
 	});
 	const line = markdownLine(comment);

@@ -40,6 +40,12 @@ export const catalog = defineCommands({
 				group: COMMAND_GROUPS.Navigation,
 			},
 			signOut: {},
+			/** On the words that a person selected, on any page. */
+			comment: {
+				keys: ["Mod+Alt+M"],
+				label: msg`Comment`,
+				group: EDIT_GROUP,
+			},
 			newGoal: {
 				keys: [[NEW_PREFIX, "G"]],
 				group: COMMAND_GROUPS.Create,

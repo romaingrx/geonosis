@@ -26,8 +26,11 @@ interface CommentThreadProps {
 	comments: Comments;
 	comment: Comment;
 	place: ThreadPlace;
+	isBare: boolean;
 	/** The thread can be folded then, so the focus needs another place. */
 	onResolved: () => void;
+	/** Runs also after a reply, which opens the thread again. */
+	onReopened?: () => void;
 }
 
 /** A comment with its replies, which a person can answer, resolve and reopen. */
@@ -35,7 +38,9 @@ export function CommentThread({
 	comments,
 	comment,
 	place,
+	isBare,
 	onResolved,
+	onReopened,
 }: CommentThreadProps) {
 	const { id, by, text, at, replies, resolved } = comment;
 	const client = useApiClient();
@@ -49,12 +54,14 @@ export function CommentThread({
 		...settleCommentMutation(client, useQueryClient(), comments.shownBy),
 		onSuccess: (_, { isResolved }) => {
 			if (isResolved) onResolved();
+			else onReopened?.();
 		},
 	});
 	const line = markdownLine(text);
 	const writer = <strong>{resolved?.by}</strong>;
 	return (
 		<Thread
+			isBare={isBare}
 			resolved={
 				resolved ? (
 					<Trans>
@@ -95,12 +102,13 @@ export function CommentThread({
 								settleButton.current?.focus();
 							}}
 							onResolved={onResolved}
+							onReopened={onReopened}
 						/>
 					) : (
 						<Button
 							variant="ghost"
 							size="sm"
-							className="-my-1 -ml-2.5 w-fit text-muted-foreground"
+							className="-mx-2.5 -my-1 justify-start text-muted-foreground"
 							disabled={isSending}
 							aria-label={
 								draft?.text
@@ -112,7 +120,7 @@ export function CommentThread({
 							{draft?.text ? (
 								<Trans>Continue your reply</Trans>
 							) : (
-								<Trans>Reply</Trans>
+								<Trans>Reply…</Trans>
 							)}
 						</Button>
 					)}

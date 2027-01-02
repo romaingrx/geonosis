@@ -98,11 +98,9 @@ function SheetContent({
 				// another property, such as the outline when the focus leaves at
 				// close, would show the popup again after the slide-out.
 				className={cn(
-					"overlay-dim fixed z-50 flex flex-col gap-4 bg-background outline-hidden transition-[translate,scale] duration-240 ease-out data-ending-style:duration-160 covered-by-sheet:scale-96",
+					"overlay-dim fixed z-50 flex flex-col gap-4 surface-floating outline-hidden transition-[translate,scale] duration-240 ease-out data-ending-style:duration-160 covered-by-sheet:scale-96",
 					COVERED_SHIFT_CLASS[side],
-					effectiveVariant === "edge" && "shadow-float",
-					effectiveVariant === "floating" &&
-						"rounded-xl shadow-float ring-1 ring-border/60",
+					effectiveVariant === "floating" && "rounded-xl ring-1 ring-border/60",
 					side === "right" &&
 						effectiveVariant === "edge" &&
 						"inset-y-0 right-0 h-full w-3/4 border-l data-ending-style:translate-x-full data-starting-style:translate-x-full sm:max-w-sm",
@@ -116,9 +114,9 @@ function SheetContent({
 						effectiveVariant === "floating" &&
 						"inset-y-2 left-2 h-[calc(100vh-1rem)] w-[calc(100vw-1rem)] data-ending-style:-translate-x-[calc(100%+(--spacing(2)))] data-starting-style:-translate-x-[calc(100%+(--spacing(2)))] sm:max-w-sm",
 					side === "top" &&
-						"inset-x-0 top-0 h-auto border-b shadow-float data-ending-style:-translate-y-full data-starting-style:-translate-y-full",
+						"inset-x-0 top-0 h-auto border-b data-ending-style:-translate-y-full data-starting-style:-translate-y-full",
 					side === "bottom" &&
-						"inset-x-0 bottom-0 h-auto border-t shadow-float data-ending-style:translate-y-full data-starting-style:translate-y-full",
+						"inset-x-0 bottom-0 h-auto border-t data-ending-style:translate-y-full data-starting-style:translate-y-full",
 					className,
 				)}
 				onKeyDown={(event) => {

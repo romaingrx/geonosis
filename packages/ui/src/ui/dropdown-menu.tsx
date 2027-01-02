@@ -74,7 +74,7 @@ function DropdownMenuContent({
 					data-slot="dropdown-menu-content"
 					className={cn(
 						POPUP_MOTION,
-						"z-50 max-h-(--available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-float outline-hidden",
+						"z-50 max-h-(--available-height) min-w-32 overflow-x-hidden overflow-y-auto rounded-xl border surface-floating p-1 outline-hidden",
 						className,
 					)}
 					{...props}
@@ -303,7 +303,7 @@ function DropdownMenuSubContent({
 					data-slot="dropdown-menu-sub-content"
 					className={cn(
 						POPUP_MOTION,
-						"z-50 min-w-32 overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-float outline-hidden",
+						"z-50 min-w-32 overflow-hidden rounded-xl border surface-floating p-1 outline-hidden",
 						className,
 					)}
 					{...props}

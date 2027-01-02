@@ -116,7 +116,9 @@
 		/* The surface under a table. A pinned cell paints it to cover the
 		 * cells that scroll under it. `Card` sets its own. */
 		--table-surface: var(--background);
-		--popover: var(--brand-surface);
+		--popover: var(--brand-floating);
+		--popover-hover: var(--brand-floating-hover);
+		--popover-border: var(--brand-floating-border);
 		--popover-foreground: var(--brand-text);
 		--primary: var(--brand-accent);
 		--primary-fill: var(--brand-accent-fill);

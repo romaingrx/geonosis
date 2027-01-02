@@ -6,6 +6,8 @@ import {
 	handleListDocumentComments,
 	handleListIssues,
 	handleListVersions,
+	handleReopenComment,
+	handleResolveComment,
 	handleSaveVersion,
 	handleWriteDocumentComment,
 } from "@geonosis/api/msw";
@@ -20,12 +22,14 @@ import {
 	makeIssue,
 } from "@geonosis/logic/testing";
 import type { TextQuote } from "@geonosis/ui/components/text-notes";
+import { noop } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
+import { marker, openThread, showHidden } from "./open-thread";
 
 const { server, openApp } = setupApp();
 
@@ -143,14 +147,15 @@ beforeEach(() => {
 });
 
 describe("a comment on words of a description", () => {
-	it("holds the version that the person read, and stands under the words", async () => {
+	it("holds the version that the person read, and closes into a marker", async () => {
 		const sent = record((comment) => showIssue({ comments: [comment] }));
 		showIssue({});
 		openApp("/issues/7");
 		await commentOnWords("all", "Products too?");
 		await send();
 
-		expect(await screen.findByText("Products too?")).toBeVisible();
+		expect(await marker("all")).toBeVisible();
+		expect(screen.queryByText("Products too?")).toBeNull();
 		expect(sent).toEqual([
 			{
 				document: DESCRIPTION.document,
@@ -161,13 +166,16 @@ describe("a comment on words of a description", () => {
 			},
 		]);
 		expect(screen.getByText("all", { selector: "mark" })).toBeVisible();
-		expect(screen.queryByRole("textbox")).toBeNull();
+		const thread = await openThread("all");
+		expect(thread.getByText("Products too?")).toBeVisible();
+		expect(thread.queryByRole("textbox")).toBeNull();
 	});
 
 	it("stays on its words when the text around them changed", async () => {
 		showIssue({ comments: [commentOn(inDescription(1), "sums")] });
 		openApp("/issues/7");
-		expect(await screen.findByText("About sums")).toBeVisible();
+		const thread = await openThread("sums");
+		expect(thread.getByText("About sums")).toBeVisible();
 		expect(screen.getByText("sums", { selector: "mark" })).toBeVisible();
 		expect(screen.queryByText(/These words were in/)).toBeNull();
 	});
@@ -180,6 +188,7 @@ describe("a comment on words of a description", () => {
 				comments: [commentOn(inDescription(2), "products")],
 			});
 			openApp("/issues/7");
+			await showHidden("1 comment on earlier words");
 			expect(await screen.findByText("About products")).toBeVisible();
 			expect(screen.getByText(/These words were in/)).toBeVisible();
 			expect(screen.getByRole("link", { name: "version 2" })).toHaveAttribute(
@@ -197,7 +206,7 @@ describe("a comment on words of a description", () => {
 	])("finds its words in “%s”", async (text, exact, prefix, suffix) => {
 		showQuote(text, { exact, prefix, suffix });
 		openApp("/issues/7");
-		expect(await screen.findByText(`About ${exact}`)).toBeVisible();
+		expect(await marker(exact)).toBeVisible();
 		expect(screen.getByText(exact, { selector: "mark" })).toBeVisible();
 	});
 
@@ -206,6 +215,7 @@ describe("a comment on words of a description", () => {
 		async (text) => {
 			showQuote(text, { exact: "cat", prefix: "Feed the ", suffix: " daily." });
 			openApp("/issues/7");
+			await showHidden("1 comment on earlier words");
 			expect(await screen.findByText("About cat")).toBeVisible();
 			expect(screen.getByText(/These words were in/)).toBeVisible();
 		},
@@ -219,8 +229,8 @@ describe("a comment on words of a description", () => {
 			],
 		});
 		openApp("/issues/7");
-		expect(await screen.findAllByText("About sums")).toHaveLength(2);
-		expect(screen.getAllByText("sums", { selector: "q" })).toHaveLength(1);
+		const thread = await openThread("sums");
+		expect(thread.getAllByText("About sums")).toHaveLength(2);
 	});
 
 	it("is sent once, also when its form goes away meanwhile", async () => {
@@ -233,6 +243,7 @@ describe("a comment on words of a description", () => {
 			screen.getByRole("button", { name: /^Edit description/ }),
 		);
 		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+		await openThread("all");
 		const form = within(await screen.findByRole("form"));
 		expect(form.getByRole("button", { name: /^Comment/ })).toHaveAttribute(
 			"aria-disabled",
@@ -259,10 +270,163 @@ describe("a comment on words of a description", () => {
 	it("does not start to edit the text when a person clicks on it", async () => {
 		showIssue({ comments: [commentOn(inDescription(4), "sums")] });
 		openApp("/issues/7");
-		await userEvent.click(await screen.findByText("About sums"));
+		const thread = await openThread("sums");
+		await userEvent.click(thread.getByText("About sums"));
 		expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+		await userEvent.keyboard("{Escape}");
 		await userEvent.click(screen.getByText("all"));
 		expect(screen.getByRole("button", { name: "Done" })).toBeVisible();
+	});
+});
+
+describe("a thread beside its words", () => {
+	it("keeps an unsent reply when it closes and another one opens", async () => {
+		showIssue({
+			comments: [
+				commentOn(inDescription(4), "Fold"),
+				commentOn(inDescription(4), "sums"),
+			],
+		});
+		openApp("/issues/7");
+		const first = await openThread("Fold");
+		await userEvent.click(first.getByRole("button", { name: /^Reply to/ }));
+		await userEvent.type(await first.findByRole("textbox"), "Yes");
+		await userEvent.keyboard("{Escape}");
+		const second = await openThread("sums");
+		expect(second.getByText("About sums")).toBeVisible();
+		expect(screen.queryByText("About Fold")).toBeNull();
+		const again = await openThread("Fold");
+		expect(await again.findByRole("textbox")).toHaveTextContent("Yes");
+	});
+
+	it("leaves nothing behind when a person writes nothing", async () => {
+		showIssue({});
+		openApp("/issues/7");
+		await commentOnWords("all", "{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.queryByText("all", { selector: "mark" })).toBeNull();
+	});
+
+	it("gives the focus to the text then, and not to another comment", async () => {
+		showIssue({ comments: [commentOn(inDescription(4), "sums")] });
+		openApp("/issues/7");
+		await marker("sums");
+		await commentOnWords("all", "{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() =>
+			expect(document.activeElement).toHaveTextContent("Fold all sums."),
+		);
+	});
+
+	it("keeps a thread open when the answer for another one comes late", async () => {
+		let answer: () => void = noop;
+		const settled = commentOn(inDescription(4), "sums");
+		const other = commentOn(inDescription(4), "Fold");
+		server.use(
+			handleResolveComment(async () => {
+				await new Promise<void>((resolve) => {
+					answer = resolve;
+				});
+				const resolved = { by: "ada", at: "2026-12-29T10:00:00Z" };
+				showIssue({ comments: [{ ...settled, resolved }, other] });
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		showIssue({ comments: [settled, other] });
+		openApp("/issues/7");
+		const first = await openThread("sums");
+		await userEvent.click(first.getByRole("button", { name: /^Resolve/ }));
+		await userEvent.keyboard("{Escape}");
+		const second = await openThread("Fold");
+		await userEvent.click(second.getByRole("button", { name: /^Reply/ }));
+		const box = await second.findByRole("textbox");
+		await waitFor(() => expect(box).toHaveFocus());
+		answer();
+		expect(await screen.findByText("1 resolved comment")).toBeInTheDocument();
+		expect(box).toBeVisible();
+		expect(box).toHaveFocus();
+	});
+
+	it("opens a reopened comment also after one whose words are gone", async () => {
+		const resolved = { by: "ada", at: "2026-12-29T10:00:00Z" };
+		const lost = commentOn(inDescription(1), "gone");
+		const here = commentOn(inDescription(4), "sums");
+		showIssue({
+			comments: [
+				{ ...lost, resolved },
+				{ ...here, resolved },
+			],
+		});
+		server.use(
+			handleReopenComment(({ params }) => {
+				showIssue({
+					comments: [
+						lost,
+						params.id === lost.id ? { ...here, resolved } : here,
+					],
+				});
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		openApp("/issues/7");
+		await showHidden("2 resolved comments");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Reopen the comment “About gone”" }),
+		);
+		await screen.findByText("1 comment on earlier words", { exact: false });
+		await userEvent.click(
+			screen.getByRole("button", { name: "Reopen the comment “About sums”" }),
+		);
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(dialog.getByText("About sums")).toBeVisible();
+	});
+
+	it("counts each comment on words that are gone", async () => {
+		showIssue({
+			comments: [
+				commentOn(inDescription(1), "gone"),
+				commentOn(inDescription(1), "gone"),
+			],
+		});
+		openApp("/issues/7");
+		await showHidden("2 comments on earlier words");
+		expect(screen.getAllByText("About gone")).toHaveLength(2);
+	});
+
+	it("opens with Ctrl+Alt+M on the selected words", async () => {
+		showIssue({});
+		openApp("/issues/7");
+		select(await screen.findByText("all", { selector: "strong" }));
+		await userEvent.keyboard("{Control>}{Alt>}m{/Alt}{/Control}");
+		expect(await screen.findByRole("form")).toHaveAccessibleName(
+			"Comment on “all”",
+		);
+		expect(screen.queryByRole("toolbar")).toBeNull();
+	});
+
+	it("leaves the text when it is resolved, and opens when it is reopened", async () => {
+		const comment = commentOn(inDescription(4), "sums");
+		const resolved = { by: "ada", at: "2026-12-29T10:00:00Z" };
+		server.use(
+			handleResolveComment(() => {
+				showIssue({ comments: [{ ...comment, resolved }] });
+				return new HttpResponse(null, { status: 204 });
+			}),
+			handleReopenComment(() => {
+				showIssue({ comments: [comment] });
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		showIssue({ comments: [comment] });
+		openApp("/issues/7");
+		const thread = await openThread("sums");
+		await userEvent.click(thread.getByRole("button", { name: /^Resolve/ }));
+		await showHidden("1 resolved comment");
+		expect(screen.queryByText("sums", { selector: "mark" })).toBeNull();
+		expect(screen.queryByText(/These words were in/)).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: /^Reopen/ }));
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(dialog.getByText("About sums")).toBeVisible();
 	});
 });
 
@@ -274,7 +438,8 @@ describe("a comment on words of a goal", () => {
 		openApp("/goals/3");
 		await commentOnWords(why, "Which ones?");
 		await send();
-		expect(await screen.findByText("Which ones?")).toBeVisible();
+		const thread = await openThread(why);
+		expect(thread.getByText("Which ones?")).toBeVisible();
 		expect(sent).toEqual([
 			{
 				document: GOAL.document,
@@ -292,6 +457,12 @@ describe("a comment on words of a goal", () => {
 			commentOn(inGoal("interface"), "poggle run"),
 		]);
 		openApp("/goals/3");
+		const [why, interfaceLine] = await screen.findAllByRole("button", {
+			name: "1 comment on earlier words",
+		});
+		if (!why || !interfaceLine) throw new Error("a text has no line");
+		await userEvent.click(why);
+		await userEvent.click(interfaceLine);
 		expect(await screen.findByText("About slow")).toBeVisible();
 		expect(screen.getByText("About poggle run")).toBeVisible();
 		for (const link of screen.getAllByRole("link", { name: "version 3" }))
@@ -326,7 +497,8 @@ describe("a comment on words of a goal", () => {
 		await userEvent.click(
 			await screen.findByRole("button", { name: /^Cancel/ }),
 		);
-		expect(await screen.findByText("Which ones?")).toBeVisible();
+		const thread = await openThread("Programs start faster");
+		expect(await thread.findByRole("textbox")).toHaveTextContent("Which ones?");
 	});
 
 	it("asks before a person leaves the editor of the goal with an unsent one", async () => {

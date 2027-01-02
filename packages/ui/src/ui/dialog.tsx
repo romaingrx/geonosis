@@ -49,7 +49,7 @@ function DialogOverlay({
 }
 
 const dialogContentVariants = cva(
-	"overlay-dim relative m-auto w-full rounded-xl border bg-background shadow-float outline-hidden",
+	"overlay-dim relative m-auto w-full rounded-xl border surface-floating outline-hidden",
 	{
 		variants: {
 			size: {

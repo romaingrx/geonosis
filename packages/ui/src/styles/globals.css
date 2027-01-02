@@ -140,6 +140,23 @@
 	}
 }
 
+/* The surface of every floating window: a menu, a popover, a toolbar, a
+ * dialog. It is the top level, over the frame, the sheet and a card, so
+ * what stands in it takes its fills and lines from here. */
+@utility surface-floating {
+	@apply bg-popover text-popover-foreground shadow-float;
+	--background: var(--popover);
+	--card: var(--popover);
+	--table-surface: var(--popover);
+	--secondary: var(--popover-hover);
+	--muted: var(--popover-hover);
+	--accent: var(--popover-hover);
+	--well: var(--popover-hover);
+	--divider: var(--popover-hover);
+	--border: var(--popover-border);
+	--input: var(--popover-border);
+}
+
 /* The popup of a modal layer dims while another modal layer covers it
  * (`data-covered`). It fades with the backdrop of that layer. The z-index
  * stays in the stacking context of the popup and covers content with a

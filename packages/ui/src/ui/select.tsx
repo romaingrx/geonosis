@@ -87,7 +87,7 @@ function SelectContent({
 					data-slot="select-content"
 					className={cn(
 						POPUP_MOTION,
-						"relative z-50 max-h-(--available-height) min-w-[max(8rem,var(--anchor-width))] overflow-x-hidden overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-float outline-hidden",
+						"relative z-50 max-h-(--available-height) min-w-[max(8rem,var(--anchor-width))] overflow-x-hidden overflow-y-auto rounded-xl border surface-floating outline-hidden",
 						className,
 					)}
 					{...props}

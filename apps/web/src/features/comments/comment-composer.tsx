@@ -39,7 +39,7 @@ export function CommentComposer({
 			<form
 				noValidate
 				aria-label={name}
-				className="flex flex-col gap-2"
+				className="flex flex-col gap-2 md:markdown-small"
 				onSubmit={(event) => {
 					const action =
 						event.nativeEvent.submitter?.getAttribute("value") ?? null;

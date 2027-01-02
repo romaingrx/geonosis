@@ -28,7 +28,7 @@ export function SkipLink({ targetId }: SkipLinkProps) {
 			onClick={skip}
 			className={cn(
 				textVariants({ weight: "medium" }),
-				"sr-only rounded-md bg-background shadow-float outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring",
+				"sr-only rounded-md surface-floating outline-none focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring",
 			)}
 		>
 			{t`Skip to content`}

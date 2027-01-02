@@ -1,26 +1,43 @@
 import type { ReactNode } from "react";
 import { findQuote, type TextQuote } from "./quote";
 
-/** Something that stands under the words that it is about. */
+/** Something about some words of a text. */
 export interface TextNote {
 	key: string;
 	quote: TextQuote;
-	content: ReactNode;
-	/** Shown when the words are not in the text. */
-	whenLost?: ReactNode;
+	/** Null for a note that the text does not show, such as a settled one. */
+	beside: NoteBeside | null;
 }
 
+/** What stands beside the words of a note. */
+interface NoteBeside {
+	/** Names the note for a screen reader. */
+	label: string;
+	/** Stands at the edge of the text, in the line of the words. */
+	marker: ReactNode;
+	/** Opens from the marker and from the words. */
+	content: ReactNode;
+}
+
+export type ShownNote = TextNote & { beside: NoteBeside };
+
 export interface Place {
-	note: TextNote;
+	note: ShownNote;
 	start: number;
 	end: number;
 }
 
-interface Placed {
+/** A note that the text does not show. */
+export interface HiddenNote {
+	key: string;
+	/** Whether its words are not in the text. */
+	isLost: boolean;
+}
+
+export interface Placed {
 	/** In the order of the text. */
 	places: ReadonlyArray<Place>;
-	/** Those whose words are not in the text. */
-	lost: ReadonlyArray<TextNote>;
+	hidden: ReadonlyArray<HiddenNote>;
 }
 
 export function placeNotes(
@@ -28,20 +45,43 @@ export function placeNotes(
 	notes: ReadonlyArray<TextNote>,
 ): Placed {
 	const places: Place[] = [];
-	const lost: TextNote[] = [];
-	for (const note of notes) {
-		const found = findQuote(text, note.quote);
-		if (found) places.push({ note, ...found });
-		else lost.push(note);
+	const hidden: HiddenNote[] = [];
+	for (const { key, quote, beside } of notes) {
+		const found = findQuote(text, quote);
+		if (found && beside)
+			places.push({ note: { key, quote, beside }, ...found });
+		else hidden.push({ key, isLost: !found });
 	}
-	return { places: places.toSorted((a, b) => a.start - b.start), lost };
+	// Of two that start together, the shorter one comes last.
+	places.sort((a, b) => a.start - b.start || b.end - a.end);
+	return { places, hidden };
+}
+
+/** What some words of the text belong to. */
+export interface WordsOfNotes {
+	/** The note that they lead to: of several, the one that starts last. */
+	opens: string;
+	/** The notes whose first words these are. */
+	starts: ReadonlyArray<string>;
+}
+
+export function notesAt(
+	start: number,
+	end: number,
+	places: ReadonlyArray<Place>,
+): WordsOfNotes | null {
+	const here = places.filter((one) => one.start < end && one.end > start);
+	const last = here.at(-1);
+	if (!last) return null;
+	const starts = here.filter((one) => one.start >= start);
+	return { opens: last.note.key, starts: starts.map(({ note }) => note.key) };
 }
 
 interface Piece {
 	/** Where it starts in the whole text. */
 	start: number;
 	text: string;
-	isNoted: boolean;
+	words: WordsOfNotes | null;
 }
 
 /** Splits a part of the text where a note starts or ends. */
@@ -55,9 +95,12 @@ export function splitText(
 		.flatMap((place) => [place.start, place.end])
 		.filter((cut) => cut > offset && cut < end);
 	const starts = [...new Set([offset, ...cuts])].toSorted((a, b) => a - b);
-	return starts.map((start, index) => ({
-		start,
-		text: text.slice(start - offset, (starts[index + 1] ?? end) - offset),
-		isNoted: places.some((place) => place.start <= start && start < place.end),
-	}));
+	return starts.map((start, index) => {
+		const until = starts[index + 1] ?? end;
+		return {
+			start,
+			text: text.slice(start - offset, until - offset),
+			words: notesAt(start, until, places),
+		};
+	});
 }

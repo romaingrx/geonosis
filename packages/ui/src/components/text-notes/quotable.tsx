@@ -6,20 +6,22 @@ import {
 	shift,
 } from "@floating-ui/dom";
 import { type ReactNode, type Ref, useCallback, useState } from "react";
-import { Button } from "../../ui/button";
+import { useIsMobile } from "../../hooks/use-mobile";
+import { FloatingToolbar } from "../floating-toolbar";
 import type { TextQuote } from "./quote";
 import { NOT_TEXT, type SelectedQuote, selectedQuote } from "./selected-quote";
 
 interface QuotableProps {
-	/** Says what happens with the selected words. */
-	action: ReactNode;
-	/** Null while the text takes no quotes. */
-	onQuote: ((quote: TextQuote) => void) | null;
+	/** Names the toolbar for a screen reader. */
+	label: string;
+	/** The buttons for the selected words. `clear` ends the selection. Null
+	 *  while the text takes no quotes. */
+	renderTools: ((quote: TextQuote, clear: () => void) => ReactNode) | null;
 	children: ReactNode;
 }
 
-/** Shows a button next to the words that a person selects in a text. */
-export function Quotable({ action, onQuote, children }: QuotableProps) {
+/** Shows a toolbar over the words that a person selects in a text. */
+export function Quotable({ label, renderTools, children }: QuotableProps) {
 	const [selected, setSelected] = useState<SelectedQuote | null>(null);
 	const follow: Ref<HTMLDivElement> = useCallback(
 		(root: HTMLDivElement | null) => {
@@ -33,35 +35,29 @@ export function Quotable({ action, onQuote, children }: QuotableProps) {
 	return (
 		<div ref={follow}>
 			{children}
-			{selected && onQuote && (
-				<FloatingNextTo range={selected.range}>
-					<Button
-						variant="outline"
-						size="sm"
-						className="shadow-float"
-						// A press would end the selection before the click.
-						onMouseDown={(event) => event.preventDefault()}
-						onClick={() => {
-							document.getSelection()?.removeAllRanges();
-							onQuote(selected.quote);
-						}}
-					>
-						{action}
-					</Button>
-				</FloatingNextTo>
+			{selected && renderTools && (
+				<FloatingOver range={selected.range}>
+					<FloatingToolbar label={label}>
+						{renderTools(selected.quote, clearSelection)}
+					</FloatingToolbar>
+				</FloatingOver>
 			)}
 		</div>
 	);
 }
 
+const clearSelection = () => document.getSelection()?.removeAllRanges();
+
 /** Stays in the page after the text, so that the next Tab reaches it. */
-function FloatingNextTo({
+function FloatingOver({
 	range,
 	children,
 }: {
 	range: Range;
 	children: ReactNode;
 }) {
+	// A phone shows its own menu over the words.
+	const placement = useIsMobile() ? "bottom" : "top";
 	const float: Ref<HTMLDivElement> = useCallback(
 		(element: HTMLDivElement | null) => {
 			if (!element) return;
@@ -72,14 +68,14 @@ function FloatingNextTo({
 			const place = async () => {
 				const { x, y } = await computePosition(words, element, {
 					strategy: "fixed",
-					placement: "bottom-end",
+					placement,
 					middleware: [offset(6), flip(), shift({ padding: 8 })],
 				});
 				element.style.translate = `${x}px ${y}px`;
 			};
 			return autoUpdate(words, element, () => void place());
 		},
-		[range],
+		[range, placement],
 	);
 	return (
 		<div
