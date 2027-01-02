@@ -24,6 +24,11 @@ describe("InlineMarkdown", () => {
 		["![alt](https://a.test/x.png)", "![alt](https://a.test/x.png)"],
 		["<img src=x onerror=y>", "&lt;img src=x onerror=y&gt;"],
 		["Ann &amp; Bob", "Ann &amp; Bob"],
+		[
+			"Which?&#917601;&#xE006C; **&#8203;**",
+			"Which?&amp;#917601;&amp;#xE006C; <strong>&amp;#8203;</strong>",
+		],
+		["&#65;&#x1F600;&#128;", "A😀€"],
 		["[](https://a.test)", "[](https://a.test)"],
 	])("shows %j", (source, html) => {
 		const { container } = render(<InlineMarkdown source={source} />);

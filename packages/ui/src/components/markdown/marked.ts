@@ -65,6 +65,23 @@ function widened(row: string, cell: string, count: number): string {
 	return `${open}${`|${cell}`.repeat(count)}|`;
 }
 
+const INVISIBLE =
+	/^[\p{Cc}\p{Default_Ignorable_Code_Point}\u2028\u2029\uFFF9-\uFFFB]$/u;
+
+/** An entity of an invisible character stays text, because an agent reads it
+ *  and a person would not see it. */
+const INVISIBLE_ENTITY: TokenizerAndRendererExtension = {
+	name: "invisibleEntity",
+	level: "inline",
+	start: (src) => /&#/.exec(src)?.index,
+	tokenizer(src) {
+		const raw = /^&#(?:\d+|x[\da-f]+);/i.exec(src)?.[0];
+		return raw !== undefined && INVISIBLE.test(decodeEntities(raw))
+			? { type: "text", raw, text: `&amp;${raw.slice(1)}` }
+			: undefined;
+	},
+};
+
 /**
  * Raw HTML and link definitions stay literal text. An image
  * gives no image, so a text loads nothing: its `!` stays text before the link.
@@ -74,7 +91,7 @@ export function createMarked(): Marked {
 	return new Marked({
 		gfm: true,
 		breaks: true,
-		extensions: [MARK_TAG, BREAK_TAG],
+		extensions: [MARK_TAG, BREAK_TAG, INVISIBLE_ENTITY],
 		tokenizer: {
 			html: () => undefined,
 			tag: () => undefined,
