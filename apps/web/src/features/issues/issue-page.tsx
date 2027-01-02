@@ -24,7 +24,7 @@ export function IssuePage({ issue }: IssuePageProps) {
 	);
 	const comments = useComments({
 		issue: issue.number,
-		open: data?.comments ?? [],
+		all: data?.comments ?? [],
 	});
 	return (
 		<DetailBody

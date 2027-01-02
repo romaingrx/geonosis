@@ -136,6 +136,14 @@ msgstr "{author} passed a question on: {from} → {to}: {question}"
 msgid "{author} refused {approval}"
 msgstr "{author} refused {approval}"
 
+#: ../../apps/web/src/features/issues/history/lines/comment-reopened.tsx
+msgid "{author} reopened the comment of {writer}: {text}"
+msgstr "{author} reopened the comment of {writer}: {text}"
+
+#: ../../apps/web/src/features/issues/history/lines/comment-replied.tsx
+msgid "{author} replied to the comment of {writer}: {text}"
+msgstr "{author} replied to the comment of {writer}: {text}"
+
 #: ../../apps/web/src/features/issues/history/lines/comment-resolved.tsx
 msgid "{author} resolved the comment of {writer}: {text}"
 msgstr "{author} resolved the comment of {writer}: {text}"
@@ -222,9 +230,21 @@ msgstr "{openComments, plural, one {# open comment} other {# open comments}}"
 msgid "{proven} of {total}"
 msgstr "{proven} of {total}"
 
+#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+msgid "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
+msgstr "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
+
+#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+msgid "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
+msgstr "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
+
 #: ../ui/src/value/truncated-labels.tsx
 msgid "{shown} +{overflow} more"
 msgstr "{shown} +{overflow} more"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "{writer} resolved this <0/>"
+msgstr "{writer} resolved this <0/>"
 
 #: ../ui/src/data-table/filters/filter-readout.tsx
 msgid "+{hidden} more"
@@ -374,7 +394,7 @@ msgid "Bulleted list"
 msgstr "Bulleted list"
 
 #: ../../apps/web/src/features/documents/document-editor.tsx
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/comment-composer.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -486,7 +506,7 @@ msgstr "Comment for the next agent"
 msgid "Comment on “{name}”"
 msgstr "Comment on “{name}”"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+#: ../../apps/web/src/features/issues/comments/comment-threads.tsx
 msgid "Comments"
 msgstr "Comments"
 
@@ -1427,6 +1447,32 @@ msgstr "Removed part or system"
 msgid "Removed promise"
 msgstr "Removed promise"
 
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Reopen"
+msgstr "Reopen"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Reopen the comment “{line}”"
+msgstr "Reopen the comment “{line}”"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply"
+msgstr "Reply"
+
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply and reopen"
+msgstr "Reply and reopen"
+
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply and resolve"
+msgstr "Reply and resolve"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply to “{line}”"
+msgstr "Reply to “{line}”"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"
 msgstr "Repos"
@@ -1440,13 +1486,13 @@ msgstr "Request failed (HTTP {0})."
 msgid "required checks of the repo failed"
 msgstr "required checks of the repo failed"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
 msgid "Resolve"
 msgstr "Resolve"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
-msgid "Resolve the comment “{text}”"
-msgstr "Resolve the comment “{text}”"
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Resolve the comment “{line}”"
+msgstr "Resolve the comment “{line}”"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Restore this version"

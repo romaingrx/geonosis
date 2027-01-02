@@ -1,4 +1,10 @@
-import type { ChangeDetails, CommentPart, Issue } from "@geonosis/logic/issues";
+import {
+	askedRunIds,
+	type ChangeDetails,
+	type CommentPart,
+	type Issue,
+	partKey,
+} from "@geonosis/logic/issues";
 import {
 	InlineMarkdown,
 	inlineMarkdownText,
@@ -9,9 +15,7 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { ApprovedGoalLink, GoalWords } from "../../goals/embeds";
 import { CommentedPart } from "../comments/commented-part";
 import { OtherComments } from "../comments/other-comments";
-import { partKey } from "../comments/part-key";
 import type { Comments } from "../comments/use-comments";
-import { askedRunIds } from "./asked-run-of";
 import { CoverList } from "./cover-list";
 import { GoalAnswers } from "./goal-answers";
 import { MapChange } from "./map-change";
@@ -55,10 +59,10 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 		),
 	];
 	const askedRuns = askedRunIds(decisions, change.runs);
-	const passages = comments.open
+	const passages = comments.all
 		.map(({ about }) => about)
 		.filter(
-			(about) => about.kind === "run_passage" && askedRuns.has(about.run),
+			(about) => about.kind === "passage" && askedRuns.has(about.source.run),
 		);
 	const plannedKeys = new Set(planned.map((part) => partKey(part)));
 	const mapChange = (

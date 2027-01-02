@@ -1,9 +1,13 @@
-import type { ComponentProps, ReactNode } from "react";
+import {
+	matchesKeyboardEvent,
+	type RegisterableHotkeyChord,
+} from "@tanstack/hotkeys";
+import { type ComponentProps, type ReactNode, useCallback } from "react";
 import { formatShortcutChips } from "../lib/shortcut-format";
 import { Button } from "../ui/button";
 import { KbdSequence } from "../ui/kbd";
 
-const SUBMIT_HOTKEY_CHIPS = formatShortcutChips("Mod+Enter");
+const SUBMIT_HOTKEY = "Mod+Enter";
 
 export interface SubmitButtonProps extends Omit<
 	ComponentProps<typeof Button>,
@@ -15,17 +19,17 @@ export interface SubmitButtonProps extends Omit<
 	 */
 	pending?: boolean;
 	/**
-	 * Whether Cmd/Ctrl+Enter submits the closest `<form>` and the chip
-	 * renders on the button. Defaults to `true`. Set `false` for forms
+	 * The keys that submit the closest `<form>` with this button. Its chip
+	 * renders on the button. Defaults to Cmd/Ctrl+Enter. Set `false` for forms
 	 * where the hotkey would conflict (e.g. an embedded code editor).
 	 */
-	hotkey?: boolean;
+	hotkey?: RegisterableHotkeyChord | false;
 	children: ReactNode;
 }
 
 /**
  * `<button type="submit">` with a leading spinner, a trailing `⌘↵`
- * chip, and a form-level Cmd/Ctrl+Enter listener that submits the
+ * chip, and a form-level listener for its keys that submits the
  * closest form regardless of which child has focus. Chip and listener
  * live on the same component so they can't drift — you can't ship the
  * affordance without the behaviour, or vice versa.
@@ -37,13 +41,18 @@ export interface SubmitButtonProps extends Omit<
  */
 export function SubmitButton({
 	pending = false,
-	hotkey = true,
+	hotkey = SUBMIT_HOTKEY,
 	children,
 	...props
 }: SubmitButtonProps) {
+	const submitOnHotkey = useCallback(
+		(button: HTMLButtonElement | null) =>
+			hotkey === false ? undefined : listen(button, hotkey),
+		[hotkey],
+	);
 	return (
 		<Button
-			ref={hotkey ? submitOnModEnter : undefined}
+			ref={submitOnHotkey}
 			type="submit"
 			data-slot="submit-button"
 			loading={pending}
@@ -51,20 +60,22 @@ export function SubmitButton({
 			{...props}
 		>
 			{children}
-			{hotkey && <KbdSequence chips={SUBMIT_HOTKEY_CHIPS} />}
+			{hotkey === false ? null : (
+				<KbdSequence chips={formatShortcutChips(hotkey)} />
+			)}
 		</Button>
 	);
 }
 
-function submitOnModEnter(
+function listen(
 	button: HTMLButtonElement | null,
+	hotkey: RegisterableHotkeyChord,
 ): (() => void) | undefined {
 	const form = button?.form;
 	if (!button || !form) return undefined;
 	const onKeyDown = (e: KeyboardEvent) => {
 		if (e.defaultPrevented || e.isComposing) return;
-		if (e.key !== "Enter") return;
-		if (!(e.metaKey || e.ctrlKey)) return;
+		if (!matchesKeyboardEvent(e, hotkey)) return;
 		if (button.disabled || button.getAttribute("aria-disabled") === "true")
 			return;
 		e.preventDefault();

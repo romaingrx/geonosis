@@ -2,19 +2,25 @@ import type { Client } from "@geonosis/api/client";
 import {
 	answerDecision,
 	createIssue,
+	reopenComment,
+	replyToComment,
 	resolveComment,
 	writeComment,
 } from "@geonosis/api/sdk";
 import type {
 	Comment,
+	CommentReply,
 	Issue,
 	NewAnswer,
 	NewComment,
 	NewIssue,
+	NewReply,
 } from "@geonosis/api/types";
 import {
 	zAnswerDecisionResponse,
 	zCreateIssueResponse,
+	zReopenCommentResponse,
+	zReplyToCommentResponse,
 	zResolveCommentResponse,
 	zWriteCommentResponse,
 } from "@geonosis/api/zod";
@@ -77,17 +83,49 @@ export function writeCommentMutation(
 	});
 }
 
-export function resolveCommentMutation(
+export interface ReplyToComment {
+	comment: string;
+	reply: NewReply;
+}
+
+export function replyToCommentMutation(
 	client: Client,
 	queryClient: QueryClient,
 	issue: number,
 ) {
-	return mutationOptions<void, RequestError, string>({
-		mutationFn: (id) =>
+	return mutationOptions<CommentReply, RequestError, ReplyToComment>({
+		mutationFn: ({ comment, reply }) =>
 			unwrapSdk(
-				resolveComment({ client, path: { id } }),
-				zResolveCommentResponse,
+				replyToComment({ client, path: { id: comment }, body: reply }),
+				zReplyToCommentResponse,
 			),
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
+	});
+}
+
+export interface SettleComment {
+	comment: string;
+	/** False opens it again. */
+	isResolved: boolean;
+}
+
+export function settleCommentMutation(
+	client: Client,
+	queryClient: QueryClient,
+	issue: number,
+) {
+	return mutationOptions<void, RequestError, SettleComment>({
+		mutationFn: ({ comment: id, isResolved }) =>
+			isResolved
+				? unwrapSdk(
+						resolveComment({ client, path: { id } }),
+						zResolveCommentResponse,
+					)
+				: unwrapSdk(
+						reopenComment({ client, path: { id } }),
+						zReopenCommentResponse,
+					),
 		onSettled: () =>
 			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
 	});

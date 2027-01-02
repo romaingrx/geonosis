@@ -1,4 +1,8 @@
-import type { Comment, CommentPart } from "@geonosis/logic/issues";
+import {
+	type Comment,
+	type CommentPart,
+	partKey,
+} from "@geonosis/logic/issues";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
@@ -6,10 +10,11 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CommentForm } from "./comment-form";
-import { CommentList } from "./comment-list";
-import { partKey } from "./part-key";
+import { CommentThreads } from "./comment-threads";
+import { FoldButton } from "./fold-button";
 import { PartWords } from "./part-words";
 import type { CommentDraft, Comments } from "./use-comments";
+import { useFold } from "./use-fold";
 
 interface OtherCommentsProps {
 	comments: Comments;
@@ -28,35 +33,37 @@ export function OtherComments({
 	const { t } = useLingui();
 	const shownKeys = new Set(shown.map((part) => partKey(part)));
 	const currentKeys = new Set(current.map((part) => partKey(part)));
-	const unshown = comments.open.filter(
+	const unshown = comments.all.filter(
 		({ about }) => !shownKeys.has(partKey(about)),
 	);
-	// The text of a run can be folded, or on a later page of the activity.
-	const onRuns = unshown.filter(({ about }) => about.kind === "run_passage");
-	const others = unshown.filter(({ about }) => about.kind !== "run_passage");
+	// The text of a run can be folded, or on a later page of the activity. What
+	// is resolved stays there.
+	const onRuns = unshown.filter(
+		({ about, resolved }) => about.kind === "passage" && !resolved,
+	);
+	const others = unshown.filter(({ about }) => about.kind !== "passage");
 	const isCurrent = ({ about }: Pick<Comment, "about">) =>
 		currentKeys.has(partKey(about));
 	const unsent = comments.drafts.filter(
-		({ about }) =>
-			about.kind !== "run_passage" && !shownKeys.has(partKey(about)),
+		({ about }) => about.kind !== "passage" && !shownKeys.has(partKey(about)),
 	);
 	return (
 		<>
 			<PartSection
 				title={t`Comments on the goal`}
 				comments={comments}
-				shown={others.filter((one) => isCurrent(one))}
+				all={others.filter((one) => isCurrent(one))}
 				unsent={unsent.filter((one) => one.text !== null && isCurrent(one))}
 			/>
 			<PartSection
 				title={t`Comments on what runs said`}
 				comments={comments}
-				shown={onRuns}
+				all={onRuns}
 			/>
 			<PartSection
 				title={t`Comments on an earlier version`}
 				comments={comments}
-				shown={others.filter((one) => !isCurrent(one))}
+				all={others.filter((one) => !isCurrent(one))}
 			/>
 			{comments.drafts.length === 0 ? null : (
 				<output className="flex flex-col gap-3 empty:hidden">
@@ -85,27 +92,28 @@ export function OtherComments({
 function PartSection({
 	title,
 	comments,
-	shown,
+	all,
 	unsent,
 }: {
 	title: string;
 	comments: Comments;
-	shown: ReadonlyArray<Comment>;
+	all: ReadonlyArray<Comment>;
 	unsent?: ReadonlyArray<CommentDraft>;
 }) {
-	if (shown.length === 0 && !unsent?.length) return null;
+	const fold = useFold(comments, all);
+	if (all.length === 0 && !unsent?.length) return null;
 	return (
 		<Section title={title}>
 			<ul
 				aria-label={title}
 				className={cn("flex flex-col gap-3", textVariants())}
 			>
-				{shown.map((comment) => (
+				{fold.shown.map((comment) => (
 					<li key={comment.id} className="group/fact">
 						<div className="text-muted-foreground">
 							<PartWords comment={comment} />
 						</div>
-						<CommentList comments={comments} shown={[comment]} />
+						<CommentThreads comments={comments} shown={[comment]} />
 					</li>
 				))}
 				{unsent?.map((draft) => (
@@ -119,6 +127,7 @@ function PartSection({
 					</li>
 				))}
 			</ul>
+			<FoldButton fold={fold} />
 		</Section>
 	);
 }

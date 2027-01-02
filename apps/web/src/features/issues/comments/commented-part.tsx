@@ -1,12 +1,13 @@
-import type { CommentPart } from "@geonosis/logic/issues";
+import { type CommentPart, partKey } from "@geonosis/logic/issues";
 import { IconButton } from "@geonosis/ui/components/icon-button";
 import { CommentIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { type ReactNode, useRef } from "react";
 import type { FactRowSlots } from "../../../components/fact-list";
+import { FoldButton } from "./fold-button";
 import { PartComments } from "./part-comments";
-import { partKey } from "./part-key";
 import type { Comments } from "./use-comments";
+import { useFold } from "./use-fold";
 
 interface CommentedPartProps {
 	comments: Comments;
@@ -27,6 +28,10 @@ export function CommentedPart({
 	const button = useRef<HTMLButtonElement>(null);
 	const key = partKey(about);
 	const draft = comments.drafts.find((one) => partKey(one.about) === key);
+	const fold = useFold(
+		comments,
+		comments.all.filter((one) => partKey(one.about) === key),
+	);
 	return children({
 		action: (
 			<IconButton
@@ -42,11 +47,15 @@ export function CommentedPart({
 			</IconButton>
 		),
 		below: (
-			<PartComments
-				comments={comments}
-				about={about}
-				onDone={() => button.current?.focus()}
-			/>
+			<>
+				<PartComments
+					comments={comments}
+					about={about}
+					shown={fold.shown}
+					onDone={() => button.current?.focus()}
+				/>
+				<FoldButton fold={fold} />
+			</>
 		),
 	});
 }

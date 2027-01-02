@@ -258,11 +258,6 @@ export interface FormDialogProps<
 	/** Pass `mutation.isPending` — disables both Cancel and Submit and
 	 *  shows a leading spinner on Submit. */
 	pending?: boolean;
-	/** Whether the Submit button binds Cmd/Ctrl+Enter and shows the
-	 *  shortcut chip. Default `true` — kept on the same primitive so
-	 *  the affordance and behaviour can't drift apart. Disable when the
-	 *  body hosts an embedded editor that needs the hotkey. */
-	submitHotkey?: boolean;
 	size?: FormDialogSize;
 	/** Modal dialog (default) or a side sheet. Longer forms read better
 	 *  in a sheet — the body scrolls and the footer stays pinned. A
@@ -363,7 +358,6 @@ export function FormDialog<
 	cancelLabel = t`Cancel`,
 	submitDisabled = false,
 	pending = false,
-	submitHotkey = true,
 	size = "default",
 	surface = "dialog",
 	confirmDiscardOnDirty = true,
@@ -416,7 +410,6 @@ export function FormDialog<
 					form={formId}
 					pending={pending}
 					disabled={submitDisabled || pending}
-					hotkey={submitHotkey}
 				>
 					{submitLabel}
 				</SubmitButton>

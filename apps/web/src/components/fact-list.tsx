@@ -87,7 +87,7 @@ export function FactRow({
 }
 
 /** Quiet until the row has the pointer or the focus. */
-export function RowAction({ children }: { children: ReactNode }) {
+function RowAction({ children }: { children: ReactNode }) {
 	return (
 		<span className="-my-1 flex shrink-0 opacity-0 transition-opacity group-focus-within/fact:opacity-100 group-hover/fact:opacity-100 pointer-coarse:opacity-100">
 			{children}

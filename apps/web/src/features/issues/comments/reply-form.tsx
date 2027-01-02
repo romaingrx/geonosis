@@ -1,0 +1,71 @@
+import { type Comment, replyToCommentMutation } from "@geonosis/logic/issues";
+import { markdownLine } from "@geonosis/ui/components/markdown";
+import { SubmitButton } from "@geonosis/ui/forms";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useApiClient } from "../../../use-api-client";
+import { CommentComposer } from "./comment-composer";
+import type { Comments } from "./use-comments";
+
+const RESOLVE = "resolve";
+
+interface ReplyFormProps {
+	comments: Comments;
+	comment: Comment;
+	onClose: () => void;
+	onResolved: () => void;
+}
+
+export function ReplyForm({
+	comments: { issue, replies, writeReply },
+	comment: { id, text: comment, resolved },
+	onClose,
+	onResolved,
+}: ReplyFormProps) {
+	const client = useApiClient();
+	const { t } = useLingui();
+	const { mutate, error, isPending, variables } = useMutation({
+		...replyToCommentMutation(client, useQueryClient(), issue),
+		onSuccess: (_, { reply: { resolve } }) => {
+			onClose();
+			if (resolve) onResolved();
+		},
+	});
+	const line = markdownLine(comment);
+	const isResolving = variables?.reply.resolve === true;
+	return (
+		<CommentComposer
+			name={t`Reply to “${line}”`}
+			label={t`Reply`}
+			text={replies.get(id) ?? null}
+			isSent={isPending}
+			error={error}
+			onWrite={(text) => writeReply(id, text)}
+			onSend={(text, action) =>
+				mutate({ comment: id, reply: { text, resolve: action === RESOLVE } })
+			}
+			onClose={onClose}
+		>
+			<SubmitButton
+				variant="outline"
+				size="sm"
+				pending={isPending && !isResolving}
+				disabled={isPending}
+			>
+				{resolved ? <Trans>Reply and reopen</Trans> : <Trans>Reply</Trans>}
+			</SubmitButton>
+			{resolved ? null : (
+				<SubmitButton
+					value={RESOLVE}
+					variant="outline"
+					size="sm"
+					hotkey="Mod+Alt+Enter"
+					pending={isPending && isResolving}
+					disabled={isPending}
+				>
+					<Trans>Reply and resolve</Trans>
+				</SubmitButton>
+			)}
+		</CommentComposer>
+	);
+}

@@ -1,4 +1,4 @@
-import type { ChangeDetails } from "@geonosis/logic/issues";
+import { type ChangeDetails, partKey } from "@geonosis/logic/issues";
 import {
 	InlineMarkdown,
 	inlineMarkdownText,
@@ -8,7 +8,6 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../../components/fact-list";
 import { CommentedPart } from "../comments/commented-part";
-import { partKey } from "../comments/part-key";
 import type { Comments } from "../comments/use-comments";
 
 /** What the issue makes true, and whether the newest commits prove it. */

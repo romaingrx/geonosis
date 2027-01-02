@@ -4,6 +4,8 @@ import { AuthorName } from "./author-name";
 import { AdvancedLine } from "./lines/advanced";
 import { AnsweredLine } from "./lines/answered";
 import { AskedLine } from "./lines/asked";
+import { CommentReopenedLine } from "./lines/comment-reopened";
+import { CommentRepliedLine } from "./lines/comment-replied";
 import { CommentResolvedLine } from "./lines/comment-resolved";
 import { CommentedLine } from "./lines/commented";
 import { CreatedLine } from "./lines/created";
@@ -32,7 +34,9 @@ const LINES: {
 	question_reassigned: QuestionReassignedLine,
 	answered: AnsweredLine,
 	commented: CommentedLine,
+	comment_replied: CommentRepliedLine,
 	comment_resolved: CommentResolvedLine,
+	comment_reopened: CommentReopenedLine,
 };
 
 /** One event on the timeline that is not a step of a run. */

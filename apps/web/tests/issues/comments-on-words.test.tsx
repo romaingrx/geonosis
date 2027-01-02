@@ -5,14 +5,9 @@ import {
 	handleGetMap,
 	handleWriteComment,
 } from "@geonosis/api/msw";
-import type {
-	ChangeDetails,
-	Comment,
-	IssueEvent,
-	Run,
-} from "@geonosis/logic/issues";
-import { errorResponse, makeIssue } from "@geonosis/logic/testing";
-import { act, screen, within } from "@testing-library/react";
+import type { ChangeDetails, IssueEvent, Run } from "@geonosis/logic/issues";
+import { errorResponse, makeComment, makeIssue } from "@geonosis/logic/testing";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -42,18 +37,17 @@ const RUN: Run = {
 	created_at: AT,
 };
 
-const COMMENT: Comment = {
+const COMMENT = makeComment({
 	id: "01a2c1ba-0000-7000-8000-200000000001",
 	about: {
-		kind: "run_passage",
-		run: RUN.id,
+		kind: "passage",
+		source: { kind: "run", run: RUN.id },
 		quote: { exact: "date", prefix: "The ", suffix: " comes from checkout." },
 	},
 	words: "date",
 	text: "Ours or theirs?",
 	by: "ada",
-	at: AT,
-};
+});
 
 const ENDED: IssueEvent = {
 	id: RUN.id,
@@ -111,7 +105,9 @@ describe("a comment on words that a run said", () => {
 		select(await openRun(RUN, "The date comes from checkout."), 4, 8);
 		await userEvent.click(screen.getByRole("button", { name: "Comment" }));
 		const form = within(screen.getByRole("form"));
-		expect(form.getByRole("textbox")).toHaveFocus();
+		await waitFor(async () =>
+			expect(await form.findByRole("textbox")).toHaveFocus(),
+		);
 		await userEvent.keyboard("Ours or theirs?{Control>}{Enter}{/Control}");
 
 		expect(await screen.findAllByText("Ours or theirs?")).toHaveLength(2);
@@ -132,19 +128,26 @@ describe("a comment on words that a run said", () => {
 			await userEvent.click(screen.getByRole("button", { name: "Comment" }));
 		};
 		await start(4, 7);
+		await waitFor(async () =>
+			expect(await screen.findByRole("textbox")).toHaveFocus(),
+		);
 		await userEvent.keyboard("Why?");
 		const word = screen.getByText("two", { selector: "mark" });
 		select(word, 0, 3);
 		await userEvent.click(
 			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
 		);
-		expect(screen.getByRole("textbox")).toHaveValue("Why?");
+		expect(screen.getByRole("textbox")).toHaveTextContent("Why?");
 		select(text, 0, 3);
 		await userEvent.click(
 			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
 		);
-		expect(screen.getAllByRole("textbox")).toHaveLength(2);
-		expect(screen.getByDisplayValue("Why?")).not.toHaveFocus();
+		await waitFor(() => expect(screen.getAllByRole("textbox")).toHaveLength(2));
+		const first = screen
+			.getAllByRole("textbox")
+			.find((one) => one.textContent === "Why?");
+		expect(first).toBeVisible();
+		expect(first).not.toHaveFocus();
 	});
 
 	it("has its place also when the activity does not load", async () => {
@@ -154,7 +157,21 @@ describe("a comment on words that a run said", () => {
 		const list = await screen.findByRole("list", {
 			name: "Comments on what runs said",
 		});
-		expect(list).toHaveTextContent("dateada Ours or theirs?");
+		expect(list).toHaveTextContent(/^date.*ada.*Ours or theirs\?/);
+	});
+
+	it("leaves its words without a mark when it is resolved, until a person asks", async () => {
+		const resolved = { by: "ada", at: AT };
+		show({ runs: [RUN], comments: [{ ...COMMENT, resolved }] });
+		openApp("/issues/7");
+		await userEvent.click(await screen.findByRole("button", { name: /Plan/ }));
+		await screen.findByText("The date comes from checkout.");
+		expect(screen.queryByText("Comments on what runs said")).toBeNull();
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show 1 resolved comment" }),
+		);
+		expect(screen.getByText("date", { selector: "mark" })).toBeVisible();
+		expect(await screen.findByText("Ours or theirs?")).toBeVisible();
 	});
 
 	it("is not offered where the server would refuse it", async () => {

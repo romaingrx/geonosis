@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with written as (\n            insert into comment (issue_id, about, goal_id, goal_version, text, written_by)\n            values ($1, $2, $3, $4, $5, $6)\n            returning *\n        )\n        select written.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            content_of(goal_id, goal_version) -> 'criteria' as \"criteria: Json<Vec<Criterion>>\", text, login as \"by: LoginColumn\",\n            written_at as at, resolved_at is null as \"is_open!\"\n        from written\n        join person on person.id = written_by",
+  "query": "select comment.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            content_of(goal_id, goal_version) -> 'criteria' as \"criteria: Json<Vec<Criterion>>\",\n            text, author.login as \"by: LoginColumn\", written_at as at,\n            resolver.login as \"resolved_by?: LoginColumn\", resolved_at\n        from comment\n        join person author on author.id = written_by\n        left join person resolver on resolver.id = resolved_by\n        where issue_id = $1",
   "describe": {
     "columns": [
       {
@@ -66,18 +66,29 @@
       },
       {
         "ordinal": 6,
-        "name": "is_open!",
-        "type_info": "Bool",
-        "origin": "Expression"
+        "name": "resolved_by?: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "resolved_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "comment",
+            "name": "resolved_at"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Jsonb",
-        "Uuid",
-        "Int4",
-        "Text",
         "Uuid"
       ]
     },
@@ -88,8 +99,9 @@
       false,
       false,
       false,
-      null
+      true,
+      true
     ]
   },
-  "hash": "28c0845aaba66326fa0774925a12042c7bc615de59e3e8090354d26a42f5637f"
+  "hash": "6fc88c739181305428d446f694949c5a0f6ca4b8bae3b4ce917dbd59ec7402aa"
 }

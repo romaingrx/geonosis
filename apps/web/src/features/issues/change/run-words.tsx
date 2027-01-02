@@ -21,7 +21,7 @@ export function RunWords({
 		return (
 			<CommentedWords
 				comments={comments}
-				run={id}
+				source={{ kind: "run", run: id }}
 				text={summary.text}
 				isMarkdown={model !== null}
 			/>

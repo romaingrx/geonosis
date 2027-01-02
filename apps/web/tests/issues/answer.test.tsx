@@ -579,6 +579,19 @@ describe("a question on the page of an issue", () => {
 		expect(reason()).toHaveValue("New");
 	});
 
+	it("that comes back is not lost without a question", async () => {
+		const { router, queryClient } = await openQuestion(MERGE);
+		await writeReason("It works");
+		show({});
+		await queryClient.invalidateQueries();
+		await screen.findByText(/You wrote/);
+		show({ decisions: [MERGE] });
+		await queryClient.invalidateQueries();
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+		void router.navigate({ to: "/issues" });
+		expect(await screen.findByText("Discard changes?")).toBeVisible();
+	});
+
 	it("keeps its draft away from another issue", async () => {
 		record(() => {
 			show({});

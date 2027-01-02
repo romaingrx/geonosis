@@ -1,5 +1,5 @@
 import { ActivityNote } from "@geonosis/ui/components/activity";
-import { InlineMarkdown } from "@geonosis/ui/components/markdown";
+import { MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans } from "@lingui/react/macro";
 import { PartWords } from "../../comments/part-words";
 import { AuthorBullet } from "./author-bullet";
@@ -22,9 +22,7 @@ export function CommentedLine({
 				</Trans>
 			}
 		>
-			<div className="whitespace-pre-wrap">
-				<InlineMarkdown source={comment.text} />
-			</div>
+			<MarkdownView source={comment.text} />
 		</ActivityNote>
 	);
 }

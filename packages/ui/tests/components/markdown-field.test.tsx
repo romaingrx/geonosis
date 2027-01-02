@@ -79,6 +79,60 @@ describe("MarkdownField", () => {
 		expect(editor).toHaveTextContent("Hello");
 	});
 
+	it.each([
+		["{Control>}{Enter}{/Control}", "Save"],
+		["{Control>}{Alt>}{Enter}{/Alt}{/Control}", "Save and close"],
+	])("submits with the button whose keys are %s", async (keys, name) => {
+		const submit = vi.fn((event: SubmitEvent) => {
+			event.preventDefault();
+			return event.submitter?.getAttribute("value");
+		});
+		render(
+			<form onSubmit={(event) => submit(event.nativeEvent)}>
+				<Harness initial="Hello" onValue={() => {}} />
+				<SubmitButton value="Save">Save</SubmitButton>
+				<SubmitButton value="Save and close" hotkey="Mod+Alt+Enter">
+					Save and close
+				</SubmitButton>
+			</form>,
+		);
+		await userEvent.click(await screen.findByRole("textbox", { name: "Text" }));
+
+		await userEvent.keyboard(keys);
+
+		expect(submit).toHaveBeenCalledOnce();
+		expect(submit).toHaveReturnedWith(name);
+	});
+
+	it("reports what a person writes, and keeps the focus when it becomes read-only", async () => {
+		const onValueChange = vi.fn();
+		function Draft({ readOnly }: { readOnly: boolean }) {
+			return (
+				<Form {...useForm<Values>({ defaultValues: { content: null } })}>
+					<MarkdownField<Values>
+						name="content"
+						label="Text"
+						readOnly={readOnly}
+						onValueChange={onValueChange}
+					/>
+				</Form>
+			);
+		}
+		const { rerender } = render(<Draft readOnly={false} />);
+		const editor = await screen.findByRole("textbox", { name: "Text" });
+		await userEvent.click(editor);
+		await userEvent.keyboard("Hi");
+		expect(onValueChange).toHaveBeenLastCalledWith("Hi");
+
+		rerender(<Draft readOnly />);
+
+		await waitFor(() =>
+			expect(editor).toHaveAttribute("contenteditable", "false"),
+		);
+		expect(editor).toHaveAttribute("aria-readonly", "true");
+		expect(editor).toHaveFocus();
+	});
+
 	it("names the editor from its label and its description", async () => {
 		render(<Harness initial="Hello" onValue={() => {}} />);
 

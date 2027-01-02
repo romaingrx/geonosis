@@ -3,6 +3,8 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleGetMap,
+	handleReopenComment,
+	handleReplyToComment,
 	handleResolveComment,
 	handleWriteComment,
 } from "@geonosis/api/msw";
@@ -17,9 +19,11 @@ import {
 import type { MapDifference } from "@geonosis/logic/maps";
 import {
 	errorResponse,
+	makeComment as commentOf,
 	makeCover,
 	makeGoal,
 	makeIssue,
+	makeReply,
 } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -69,15 +73,10 @@ let count = 0;
 
 function makeComment(fields: Partial<Comment> = {}): Comment {
 	count += 1;
-	return {
+	return commentOf({
 		id: `01a2c1ba-0000-7000-8000-2${String(count).padStart(11, "0")}`,
-		about: criterion(2),
-		words: "It shows a date",
-		text: "Ours or theirs?",
-		by: "bob",
-		at: AT,
 		...fields,
-	};
+	});
 }
 
 const show = (change: Partial<ChangeDetails> = {}) =>
@@ -94,7 +93,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 const submit = () =>
 	within(screen.getByRole("form")).getByRole("button", { name: /^Comment/ });
 const field = () =>
-	screen.getByRole("textbox", { name: "Comment for the next agent" });
+	screen.findByRole("textbox", { name: "Comment for the next agent" });
 const row = (text: string) => {
 	const item = screen.getByText(text).closest("li");
 	if (item === null) throw new Error(`${text} has no row`);
@@ -141,7 +140,7 @@ describe("a comment on a part of an issue", () => {
 		const user = userEvent.setup();
 		button("Comment on “It shows a date”").focus();
 		await user.keyboard("{Enter}");
-		expect(field()).toHaveFocus();
+		await waitFor(async () => expect(await field()).toHaveFocus());
 		await expectNoAxeViolations(container);
 		await user.keyboard("Use the local time");
 		await user.tab();
@@ -154,23 +153,6 @@ describe("a comment on a part of an issue", () => {
 		expect(screen.queryByRole("textbox")).toBeNull();
 		expect(button("Comment on “It shows a date”")).toHaveFocus();
 		await expectNoAxeViolations(container);
-
-		const resolved: unknown[] = [];
-		server.use(
-			handleResolveComment(({ params }) => {
-				resolved.push(params.id);
-				show();
-				return new HttpResponse(null, { status: 204 });
-			}),
-		);
-		await user.tab();
-		expect(button("Resolve the comment “Use the local time”")).toHaveFocus();
-		await user.keyboard("{Enter}");
-		await waitFor(() =>
-			expect(screen.queryByText(/Use the local time/)).toBeNull(),
-		);
-		expect(resolved).toEqual([comment.id]);
-		expect(button("Comment on “It shows a date”")).toHaveFocus();
 	});
 
 	it("can be about a planned change of the map, and not about another one", async () => {
@@ -183,7 +165,7 @@ describe("a comment on a part of an issue", () => {
 			screen.queryByRole("button", { name: "Comment on “parcels”" }),
 		).toBeNull();
 		await userEvent.click(button("Comment on “delivery: date-fns”"));
-		await userEvent.type(field(), "Is it needed?");
+		await userEvent.type(await field(), "Is it needed?");
 		await userEvent.click(submit());
 		await waitFor(() =>
 			expect(sent).toEqual([
@@ -212,7 +194,7 @@ describe("a comment on a part of an issue", () => {
 		});
 		expect(screen.getAllByText(/Ours or theirs/)).toHaveLength(1);
 		await userEvent.click(button("Comment on “It shows a date”"));
-		expect(field()).toHaveFocus();
+		await waitFor(async () => expect(await field()).toHaveFocus());
 	});
 
 	it("can still be sent when the goal gets its yes meanwhile", async () => {
@@ -226,13 +208,13 @@ describe("a comment on a part of an issue", () => {
 			decisions: [GOAL_QUESTION],
 		});
 		await userEvent.click(button("Comment on “It shows a date”"));
-		await userEvent.type(field(), "Why?");
+		await userEvent.type(await field(), "Why?");
 		show({ ...NO_CHANGE, goal });
 		await queryClient.invalidateQueries();
 		expect(
 			await screen.findByRole("list", { name: "Comments on the goal" }),
 		).toHaveTextContent("It shows a date");
-		expect(field()).toHaveValue("Why?");
+		expect(await field()).toHaveTextContent("Why?");
 		await userEvent.click(submit());
 		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
 		expect(sent).toEqual([{ about: criterion(2), text: "Why?" }]);
@@ -258,7 +240,7 @@ describe("a comment on a part of an issue", () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));
 		await open();
 		await userEvent.click(button("Comment on “It shows a date”"));
-		await userEvent.type(field(), " ");
+		await userEvent.type(await field(), " ");
 		await userEvent.click(submit());
 		expect(await screen.findByText("This field is required.")).toBeVisible();
 		await userEvent.click(button("Cancel"));
@@ -271,12 +253,12 @@ describe("a comment on a part of an issue", () => {
 		record(() => HttpResponse.error());
 		await open();
 		await userEvent.click(button("Comment on “It shows a date”"));
-		await userEvent.type(field(), "Why?");
+		await userEvent.type(await field(), "Why?");
 		await userEvent.click(submit());
 		expect(
 			await screen.findByText(/It may still have saved this/),
 		).toBeVisible();
-		expect(field()).toHaveValue("Why?");
+		expect(await field()).toHaveTextContent("Why?");
 		expect(submit()).toBeEnabled();
 	});
 
@@ -287,7 +269,7 @@ describe("a comment on a part of an issue", () => {
 		});
 		await open();
 		await userEvent.click(button("Comment on “It shows a date”"));
-		await userEvent.type(field(), "Why?");
+		await userEvent.type(await field(), "Why?");
 		await userEvent.click(submit());
 		const status = await screen.findByText(/changed while you wrote/);
 		expect(status.closest("output")).toHaveTextContent(
@@ -316,7 +298,7 @@ describe("a comment on a part of an issue", () => {
 			name: "Comments on an earlier version",
 		});
 		expect(list).toHaveTextContent(
-			/^It shows a daybob Which day\?.*delivery: luxon \(New library\)bob No second one/,
+			/^It shows a day.*bob.*Which day\?.*delivery: luxon \(New library\).*bob.*No second one/,
 		);
 		expect(list).not.toHaveTextContent("Ours or theirs");
 		expect(row("It shows a date").getByText(/Ours or theirs/)).toBeVisible();
@@ -383,11 +365,232 @@ describe("a comment on a part of an issue", () => {
 	it("that arrives meanwhile does not touch what a person writes", async () => {
 		const { router, queryClient } = await open();
 		await userEvent.click(button("Comment on “It shows a date”"));
-		await userEvent.type(field(), "Why?");
+		await userEvent.type(await field(), "Why?");
 		show({ comments: [makeComment()] });
 		const { client } = router.options.context;
 		await queryClient.refetchQueries(issueChangeQueryOptions(client, 7));
 		expect(await screen.findByText(/Ours or theirs/)).toBeVisible();
-		expect(field()).toHaveValue("Why?");
+		expect(await field()).toHaveTextContent("Why?");
+	});
+});
+
+const RESOLVED = { by: "ada", at: AT };
+
+/** A server that keeps one comment. */
+function serve(comment: Comment) {
+	const sent: unknown[] = [];
+	let kept = comment;
+	const settle = (resolved: Comment["resolved"]) => {
+		kept = { ...kept, resolved };
+		show({ comments: [kept] });
+	};
+	server.use(
+		handleResolveComment(() => {
+			sent.push("resolve");
+			settle(RESOLVED);
+			return new HttpResponse(null, { status: 204 });
+		}),
+		handleReopenComment(() => {
+			sent.push("reopen");
+			settle(null);
+			return new HttpResponse(null, { status: 204 });
+		}),
+		handleReplyToComment(async ({ request }) => {
+			const body = await request.json();
+			sent.push(body);
+			const reply = makeReply({ text: body.text });
+			kept = { ...kept, replies: [...kept.replies, reply] };
+			settle(body.resolve ? RESOLVED : null);
+			return HttpResponse.json(reply, { status: 201 });
+		}),
+	);
+	return sent;
+}
+
+const replyField = () => screen.findByRole("textbox", { name: "Reply" });
+
+describe("the thread of a comment", () => {
+	it("is resolved, found and reopened by keyboard alone", async () => {
+		const sent = serve(makeComment());
+		const { container } = await open({ comments: [makeComment()] });
+		const user = userEvent.setup();
+		button("Resolve the comment “Ours or theirs?”").focus();
+		await user.keyboard("{Enter}");
+		const found = await screen.findByRole("button", {
+			name: "Show 1 resolved comment",
+		});
+		expect(screen.queryByText("Ours or theirs?")).toBeNull();
+		expect(button("Comment on “It shows a date”")).toHaveFocus();
+		await user.tab();
+		expect(found).toHaveFocus();
+		await user.keyboard("{Enter}");
+		expect(
+			await row("It shows a date").findByText("Ours or theirs?"),
+		).toBeVisible();
+		expect(screen.getByText(/resolved this/)).toHaveTextContent(
+			/^ada resolved this/,
+		);
+		await expectNoAxeViolations(container);
+		const reopen = button("Reopen the comment “Ours or theirs?”");
+		reopen.focus();
+		await user.keyboard("{Enter}");
+		await screen.findByRole("button", {
+			name: "Resolve the comment “Ours or theirs?”",
+		});
+		expect(screen.queryByText(/resolved this/)).toBeNull();
+		expect(sent).toEqual(["resolve", "reopen"]);
+	});
+
+	it("takes a reply and stays open", async () => {
+		const comment = makeComment();
+		const sent = serve(comment);
+		const { container } = await open({ comments: [comment] });
+		const user = userEvent.setup();
+		await user.click(button("Reply to “Ours or theirs?”"));
+		await waitFor(async () => expect(await replyField()).toHaveFocus());
+		await expectNoAxeViolations(container);
+		await user.keyboard("Ours{Control>}{Enter}{/Control}");
+		expect(await row("It shows a date").findByText("Ours")).toBeVisible();
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(button("Resolve the comment “Ours or theirs?”")).toHaveFocus();
+		expect(sent).toEqual([{ text: "Ours", resolve: false }]);
+	});
+
+	it.each([
+		["with the button", "Ours{Tab}{Tab}{Enter}"],
+		["with its keys", "Ours{Control>}{Alt>}{Enter}{/Alt}{/Control}"],
+	])("is resolved together with a reply, %s", async (_, keys) => {
+		const comment = makeComment();
+		const sent = serve(comment);
+		await open({ comments: [comment] });
+		const user = userEvent.setup();
+		await user.click(button("Reply to “Ours or theirs?”"));
+		await waitFor(async () => expect(await replyField()).toHaveFocus());
+		await user.keyboard(keys);
+		await user.click(
+			await screen.findByRole("button", { name: "Show 1 resolved comment" }),
+		);
+		expect(await screen.findByText("Ours")).toBeVisible();
+		expect(sent).toEqual([{ text: "Ours", resolve: true }]);
+	});
+
+	it("opens again with a reply to a resolved comment", async () => {
+		const comment = makeComment({ resolved: RESOLVED });
+		const sent = serve(comment);
+		await open({ comments: [comment] });
+		await userEvent.click(button("Show 1 resolved comment"));
+		await userEvent.click(button("Reply to “Ours or theirs?”"));
+		await userEvent.type(await replyField(), "Not yet");
+		expect(screen.queryByRole("button", { name: /and resolve/ })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: /and reopen/ }));
+		expect(
+			await screen.findByRole("button", {
+				name: "Resolve the comment “Ours or theirs?”",
+			}),
+		).toBeVisible();
+		expect(sent).toEqual([{ text: "Not yet", resolve: false }]);
+	});
+
+	it("keeps a reply that does not arrive, also when another person resolves it", async () => {
+		const comment = makeComment();
+		server.use(handleReplyToComment(() => HttpResponse.error()));
+		const { queryClient } = await open({ comments: [comment] });
+		await userEvent.click(button("Reply to “Ours or theirs?”"));
+		await userEvent.type(await replyField(), "Ours");
+		await userEvent.keyboard("{Control>}{Enter}{/Control}");
+		expect(
+			await screen.findByText(/It may still have saved this/),
+		).toBeVisible();
+		show({ comments: [{ ...comment, resolved: RESOLVED }] });
+		await queryClient.invalidateQueries();
+		expect(await screen.findByText(/resolved this/)).toBeVisible();
+		expect(await replyField()).toHaveTextContent("Ours");
+	});
+
+	it("says when it could not be resolved", async () => {
+		server.use(handleResolveComment(() => errorResponse("internal")));
+		await open({ comments: [makeComment()] });
+		const resolve = button("Resolve the comment “Ours or theirs?”");
+		await userEvent.click(resolve);
+		await waitFor(() => expect(resolve).toBeEnabled());
+		expect(resolve.closest("[data-slot=thread]")).toHaveTextContent(
+			"We hit an unexpected problem.",
+		);
+	});
+
+	it("shows Markdown, and only its words in a name", async () => {
+		await open({
+			comments: [
+				makeComment({
+					text: "Use **local** time",
+					replies: [makeReply({ text: "- one\n- two" })],
+				}),
+			],
+		});
+		expect(button("Reply to “Use local time”")).toBeVisible();
+		expect(
+			await screen.findByText("local", { selector: "strong" }),
+		).toBeVisible();
+		expect(await screen.findByText("two", { selector: "li *" })).toBeVisible();
+	});
+
+	it("is not counted beside a question once it is resolved", async () => {
+		await open({
+			decisions: [GOAL_QUESTION],
+			comments: [makeComment(), makeComment({ resolved: RESOLVED })],
+		});
+		expect(screen.getByText("1 open comment")).toBeVisible();
+	});
+
+	it("keeps its place on an earlier version when it is resolved", async () => {
+		await open({
+			comments: [
+				makeComment({
+					about: criterion(1),
+					words: "It shows a day",
+					resolved: RESOLVED,
+				}),
+			],
+		});
+		expect(screen.queryByText("It shows a day")).toBeNull();
+		await userEvent.click(button("Show 1 resolved comment"));
+		expect(
+			screen.getByRole("list", { name: "Comments on an earlier version" }),
+		).toHaveTextContent(/It shows a day.*Ours or theirs/);
+	});
+
+	it("is in the history with its replies", async () => {
+		const comment = makeComment();
+		const by = { kind: "person", name: "ada" } as const;
+		server.use(
+			handleGetIssueHistory({
+				body: {
+					items: [
+						{
+							id: makeComment().id,
+							at: AT,
+							by,
+							change: { kind: "comment_reopened", comment },
+						},
+						{
+							id: makeComment().id,
+							at: AT,
+							by,
+							change: { kind: "comment_replied", comment, reply: makeReply() },
+						},
+					],
+					next: null,
+				},
+			}),
+		);
+		await open();
+		const history = await screen.findByRole("list", { name: "Activity" });
+		const lines = within(history).getAllByRole("listitem");
+		expect(lines[0]).toHaveTextContent(
+			"ada reopened the comment of bob: Ours or theirs?",
+		);
+		expect(lines[1]).toHaveTextContent(
+			/ada replied to the comment of bob: Ours or theirs\?.*Ours$/,
+		);
 	});
 });
