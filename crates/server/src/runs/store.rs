@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use api::{issues::IssuePlan, maps::MapDifference, runs::RunResult};
 use kernel::{
     commits::CommitHash,
-    ids::{AppId, IssueId, PersonId, RunId},
+    ids::{AppId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     repos::{Commits, Repo},
     runs::{Job, Moment, Outcome, Place, Run},
@@ -44,6 +44,15 @@ pub(crate) struct NewRun<'a> {
 pub(crate) struct AgentOf<'a> {
     pub(crate) setup: VersionNumber,
     pub(crate) agent: &'a Agent,
+}
+
+/// The texts that an agent gets, which people can change later.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Texts {
+    /// None for an agent that must not read it.
+    pub(crate) description: Option<VersionNumber>,
+    /// None for work without a goal.
+    pub(crate) goal: Option<(GoalId, VersionNumber)>,
 }
 
 /// The app that does the work, and the person for whom it does it.
@@ -129,6 +138,25 @@ pub(super) async fn description(
     )
     .fetch_one(db)
     .await
+}
+
+/// What the newest planner of the issue got. None before the first one.
+pub(crate) async fn texts_of_plan(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Option<Texts>> {
+    let row = sqlx::query!(
+        r#"select description_version as "description: VersionNumber",
+            goal_id as "goal: KeyColumn", goal_version as "goal_version: VersionNumber"
+        from run where issue_id = $1 and job = 'plan' order by id desc limit 1"#,
+        issue.uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| Texts {
+        description: row.description,
+        goal: row.goal.map(GoalId::from).zip(row.goal_version),
+    }))
 }
 
 /// What the run said about its work. None when nothing was handed in.
@@ -227,7 +255,7 @@ pub(super) async fn harness(
     Ok(found.map(|row| (row.harness, row.is_over)))
 }
 
-/// What a run of the hidden checks found in the code of the change.
+/// The map that a check or a comparison found in the code of the change.
 pub(crate) async fn found_map(
     db: impl PgExecutor<'_>,
     run: RunId,
@@ -238,7 +266,7 @@ pub(crate) async fn found_map(
     )
     .fetch_one(db)
     .await?;
-    if let RunResult::Checked { map, .. } = report.0 {
+    if let RunResult::Checked { map, .. } | RunResult::Compared { map } = report.0 {
         Ok(map)
     } else {
         Err(sqlx::Error::Decode("this run compared no maps".into()))
@@ -472,7 +500,7 @@ pub(super) async fn insert(
     about: &Saved,
     new: &NewRun<'_>,
     worker: &Worker,
-    description: Option<VersionNumber>,
+    texts: Texts,
 ) -> sqlx::Result<Option<RunId>> {
     let job = JobColumns::new(new.job)?;
     let attempt =
@@ -483,9 +511,9 @@ pub(super) async fn insert(
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
              harness, provider, model_asked, effort, main_commits,
-             description_version, setup_version)
+             description_version, goal_id, goal_version, setup_version)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19, $20, $21, $22)
+            $18, $19, $20, $21, $22, $23, $24)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -508,7 +536,9 @@ pub(super) async fn insert(
         agent.map(|agent| agent.model.as_str()),
         agent.and_then(|agent| agent.effort.as_deref()),
         main_column(&new.main)?,
-        description.map(VersionNumber::get),
+        texts.description.map(VersionNumber::get),
+        texts.goal.map(|(goal, _)| goal.uuid()),
+        texts.goal.map(|(_, version)| version.get()),
         new.agent.map(|new| new.setup.get()),
     )
     .fetch_optional(db)

@@ -150,7 +150,7 @@ impl Work {
 fn agent_and_prompt(task: Task) -> (Agent, String) {
     match task {
         Task::Prompt { agent, prompt } => (agent, prompt),
-        Task::Check { .. } => panic!("a build got the hidden checks"),
+        Task::Check { .. } | Task::Compare => panic!("no agent works on this"),
     }
 }
 
@@ -212,13 +212,13 @@ async fn a_build_gets_its_whole_work(pool: PgPool) {
 Build the change below in the repo in this folder, and follow the instructions of the repo.
 
 - Commit everything on the current branch. What is not committed is lost.
-- Checks that you do not see test the change afterwards. They know only what is written below.
-  Never ask a person about them.
 - The change lands as one pull request, unless you name its parts. Then each part becomes a pull
   request with one commit, in your order. Name parts only when each one makes sense alone and
   keeps the checks of the repo green, because main is at that state between them.
 - A part ends at one of your commits, and the next part starts there. The last part ends at your
   last commit.
+- Checks that you do not see test the change afterwards. They know only what is written below.
+  Never ask a person about them.
 - Decide yourself what you can, and say what you decided. When only a person can know it, such as
   what they want, ask them with the tool `ask`. No answer comes while you work. Do what does not
   depend on it, then end as usual. The answer starts this job again.

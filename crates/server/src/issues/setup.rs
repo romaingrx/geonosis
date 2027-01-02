@@ -5,6 +5,7 @@ use kernel::{
     authorization::{Action, Denied, Resource},
     ids::PersonId,
     issues::IssueState,
+    products::ProductName,
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -16,7 +17,7 @@ use crate::{
     documents::{Version, VersionNumber},
     history::{Entry, changed},
     numbers::IssueNumber,
-    setups::{self, Setup},
+    setups::{self, Newer, ProofKind, Setup},
 };
 
 #[derive(Debug, Error)]
@@ -27,6 +28,8 @@ pub(crate) enum MoveSetupError {
     NotAllowed(#[from] Denied),
     #[error("no agent worked on this issue yet, so it gets the newest setup anyway")]
     NotStarted,
+    #[error("the newest setup proves changes in another way, and an issue keeps its own")]
+    OtherProof,
     #[error("this issue is closed")]
     Closed,
     #[error("the database failed: {0}")]
@@ -45,6 +48,22 @@ impl Saved {
         changed(store::set_setup(db, self.id, None, setup.number).await?)?;
         Ok(setup)
     }
+}
+
+/// An issue that no agent worked on yet goes with the newest setup of its product. Before
+/// there were versions, every product had hidden checks.
+pub(super) async fn proof_of(
+    db: &mut PgConnection,
+    product: &ProductName,
+    setup: Option<VersionNumber>,
+) -> sqlx::Result<ProofKind> {
+    let setup = match setup {
+        Some(number) => Some(setups::at(db, product, number).await?),
+        None => setups::newest(db, product)
+            .await?
+            .map(|newest| newest.content),
+    };
+    Ok(setup.map_or_default(|setup| setup.settings.proof.kind()))
 }
 
 impl Issues {
@@ -70,8 +89,10 @@ impl Issues {
         }
         let from = found.setup.ok_or(MoveSetupError::NotStarted)?;
         let db = change.connection();
-        let Some(to) = setups::newer(&mut *db, &product, from).await? else {
-            return Ok(wire(from, None));
+        let to = match setups::newer(&mut *db, &product, from).await? {
+            Newer::Version(to) => to,
+            Newer::Nothing => return Ok(wire(from, None)),
+            Newer::OtherProof => return Err(MoveSetupError::OtherProof),
         };
         changed(store::set_setup(db, id, Some(from), to).await?)?;
         let moved = Entry::new(&product, number, &IssueFact::setup_moved(from, to))?;
@@ -98,7 +119,11 @@ pub(super) async fn details(
     let newer = if can_move {
         setups::newer(db, &issue.product, number).await?
     } else {
-        None
+        Newer::Nothing
+    };
+    let newer = match newer {
+        Newer::Version(newer) => Some(newer),
+        Newer::Nothing | Newer::OtherProof => None,
     };
     Ok(Some(wire(number, newer)))
 }

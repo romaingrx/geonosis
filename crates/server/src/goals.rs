@@ -28,7 +28,7 @@ pub(crate) use self::{
     details::details,
     routes::{Contract, routes},
     service::create,
-    store::{find, find_by_number, read},
+    store::{find, find_by_number, interface_at, read},
 };
 pub use self::{
     revisions::InvalidRevision,

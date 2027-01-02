@@ -213,7 +213,7 @@ impl Model for Orders {
     }
 
     fn properties(&self) -> Vec<Property<Self>> {
-        vec![
+        [
             Property::<Self>::always(LOST_CLAIM, |_, state| !state.wrote_late),
             Property::<Self>::always(CHECKED_COMMIT, |_, state| {
                 state
@@ -281,44 +281,52 @@ impl Model for Orders {
             Property::<Self>::always("an issue never waits for nothing", |model, state| {
                 !state.is_stuck(&model.rules)
             }),
-            Property::<Self>::sometimes("an issue closes after a lost build", |_, state| {
-                state.closed_after(|run| {
-                    matches!(run.job, Job::Build { .. })
-                        && (run.status == ended(Cause::TimedOut)
-                            || run.status == ended(Cause::Lost))
-                })
-            }),
-            Property::<Self>::sometimes(
-                "an issue closes after main moved under a landing",
-                |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
-            ),
-            Property::<Self>::sometimes("an issue closes after a question", |_, state| {
-                state.closed_after(|run| state.unfinished(run).is_some())
-            }),
-            Property::<Self>::sometimes(
-                "an issue closes after required checks failed",
-                |_, state| state.closed_after(is_failed_landing),
-            ),
-            Property::<Self>::sometimes("an issue closes for its new owner", |_, state| {
-                state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
-            }),
-            Property::<Self>::sometimes("an issue closes after wrong checks", |model, state| {
-                if !model.has_hidden_checks {
-                    return true;
-                }
-                let faults = &state.factory.issue.faults;
-                state.closed_after(|run| faults.get(&run.id) == Some(&Fault::Checks))
-            }),
-            Property::<Self>::sometimes("an issue closes after a new meaning", |_, state| {
-                state.closed_after(|run| Some(run.id) == state.last_before_new_meaning)
-            }),
-            Property::<Self>::sometimes("an issue closes after a revert", |_, state| {
-                state.closed_after(|run| {
-                    landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
-                })
-            }),
         ]
+        .into_iter()
+        .chain(endings())
+        .collect()
     }
+}
+
+/// What the model has to reach, or its rules prove nothing.
+fn endings() -> [Property<Orders>; 8] {
+    [
+        Property::<Orders>::sometimes("an issue closes after a lost build", |_, state| {
+            state.closed_after(|run| {
+                matches!(run.job, Job::Build { .. })
+                    && (run.status == ended(Cause::TimedOut) || run.status == ended(Cause::Lost))
+            })
+        }),
+        Property::<Orders>::sometimes(
+            "an issue closes after main moved under a landing",
+            |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
+        ),
+        Property::<Orders>::sometimes("an issue closes after a question", |_, state| {
+            state.closed_after(|run| state.unfinished(run).is_some())
+        }),
+        Property::<Orders>::sometimes(
+            "an issue closes after required checks failed",
+            |_, state| state.closed_after(is_failed_landing),
+        ),
+        Property::<Orders>::sometimes("an issue closes for its new owner", |_, state| {
+            state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
+        }),
+        Property::<Orders>::sometimes("an issue closes after wrong checks", |model, state| {
+            if !model.has_hidden_checks {
+                return true;
+            }
+            let faults = &state.factory.issue.faults;
+            state.closed_after(|run| faults.get(&run.id) == Some(&Fault::Checks))
+        }),
+        Property::<Orders>::sometimes("an issue closes after a new meaning", |_, state| {
+            state.closed_after(|run| Some(run.id) == state.last_before_new_meaning)
+        }),
+        Property::<Orders>::sometimes("an issue closes after a revert", |_, state| {
+            state.closed_after(|run| {
+                landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
+            })
+        }),
+    ]
 }
 
 impl State {
@@ -490,7 +498,7 @@ impl State {
                     checked.push(change);
                 }
                 (Job::Compare { change }, Status::Ended(Outcome::Passed(_))) => {
-                    checked.push(change)
+                    checked.push(change);
                 }
                 _ => {}
             }
@@ -516,9 +524,11 @@ impl State {
         let Core::Looked(world) = &self.core else {
             return None;
         };
-        match (rules.next_step)(&self.factory.issue, world) {
-            Step::Launch(Launch::Land { landing, .. }) => Some((landing, world)),
-            _ => None,
+        let step = (rules.next_step)(&self.factory.issue, world);
+        if let Step::Launch(Launch::Land { landing, .. }) = step {
+            Some((landing, world))
+        } else {
+            None
         }
     }
 

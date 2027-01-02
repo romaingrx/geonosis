@@ -29,7 +29,7 @@ pub fn claim(issue: &Issue, main: &Main) -> Result<Job, NotClaimed> {
         return Err(NotClaimed::NotReady);
     }
     match gaps(issue, main).into_iter().next() {
-        Some(Gap::Missing(job @ Job::Build { .. })) => Ok(job),
+        Some(Gap::Missing(job)) if matches!(*job, Job::Build { .. }) => Ok(*job),
         Some(Gap::Open(_)) => Err(NotClaimed::Taken),
         Some(
             Gap::Missing(_)

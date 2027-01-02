@@ -109,11 +109,9 @@ fn prove_needs_a_check_and_a_review_of_this_change() {
     });
     assert!(
         matches!(
-            *gaps,
-            [
-                Gap::Missing(Job::Check { .. }),
-                Gap::Missing(Job::Review { .. })
-            ]
+            &*gaps,
+            [Gap::Missing(first), Gap::Missing(second)]
+                if matches!(**first, Job::Check { .. }) && matches!(**second, Job::Review { .. })
         ),
         "{gaps:?}"
     );
@@ -222,7 +220,7 @@ fn a_third_broken_run_needs_a_person() {
             );
         })
     };
-    assert_eq!(broken(2), [Gap::Missing(Job::Plan)]);
+    assert_eq!(broken(2), [Gap::Missing(Job::Plan.into())]);
     assert!(matches!(*broken(3), [Gap::Stuck(_)]));
 }
 
@@ -236,7 +234,7 @@ fn a_person_can_let_a_broken_run_try_again() {
             }
         }
     });
-    assert_eq!(gaps, [Gap::Missing(Job::Plan)]);
+    assert_eq!(gaps, [Gap::Missing(Job::Plan.into())]);
 }
 
 #[test]

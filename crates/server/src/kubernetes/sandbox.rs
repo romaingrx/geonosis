@@ -11,6 +11,7 @@ use k8s_openapi::{
 };
 
 use kernel::runs::{self, Facts};
+use thiserror::Error;
 
 use super::{
     geo::{self, Addresses},
@@ -27,13 +28,21 @@ pub struct PodSize {
     pub disk_mb: u32,
 }
 
+#[derive(Debug, Error)]
+pub(super) enum SandboxError {
+    #[error("the settings name no program for hidden checks")]
+    NoProgram,
+    #[error("the time limit is too long: {0}")]
+    TimeLimit(#[from] TryFromIntError),
+}
+
 pub(super) fn sandbox(
     identity: &Identity,
     product: &Product,
     size: PodSize,
     addresses: Addresses,
     facts: &Facts,
-) -> Result<Pod, TryFromIntError> {
+) -> Result<Pod, SandboxError> {
     let container = Container {
         name: names::component(identity.pod).to_owned(),
         image: Some(product.image.clone()),
@@ -54,10 +63,14 @@ pub(super) fn sandbox(
             geo::with_geo(container, addresses),
             geo::volumes(facts.role.is_some()),
         ),
-        runs::Pod::Product => (
-            geo::with_product(container, &product.program, addresses),
-            vec![geo::work_volume()],
-        ),
+        runs::Pod::Product => {
+            let hidden = product.hidden_checks.as_ref();
+            let program = &hidden.ok_or(SandboxError::NoProgram)?.program;
+            (
+                geo::with_product(container, program, addresses),
+                vec![geo::work_volume()],
+            )
+        }
     };
     let spec = PodSpec {
         containers: vec![container],

@@ -414,6 +414,7 @@ export const zJob = z.enum([
     'try_checks',
     'build',
     'check',
+    'compare',
     'review',
     'combine',
     'land',
@@ -707,6 +708,11 @@ export const zPageIssue = z.object({
 });
 
 /**
+ * What shows that the change of an issue is right.
+ */
+export const zProofKind = z.enum(['hidden_checks', 'repo_checks']);
+
+/**
  * A repo on the code host, as `owner/name`.
  */
 export const zRepoName = z.string().regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/);
@@ -803,7 +809,7 @@ export const zRepoCommit = z.object({
 });
 
 /**
- * What passed the hidden checks.
+ * What passed the hidden checks, or what the comparison of the map saw.
  */
 export const zChangeProof = z.object({
     code: z.array(zRepoCommit),
@@ -902,6 +908,10 @@ export const zSetback = z.union([
     }),
     z.object({
         kind: z.enum(['required_checks']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['map']),
         run: z.uuid()
     }),
     z.object({
@@ -1310,6 +1320,7 @@ export const zChangeDetails = z.object({
     goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
+    proof_kind: zProofKind,
     runs: z.array(zRun),
     setup: zIssueSetup.nullable()
 });
@@ -1541,6 +1552,9 @@ export const zWork = z.union([
         address: z.string(),
         kind: z.enum(['check']),
         names: z.array(z.string())
+    }),
+    z.object({
+        kind: z.enum(['compare'])
     })
 ]);
 
@@ -1592,6 +1606,10 @@ export const zRunResult = z.union([
         kind: z.enum(['checked']),
         map: z.array(zMapDifference),
         results: z.array(zCheckResult)
+    }),
+    z.object({
+        kind: z.enum(['compared']),
+        map: z.array(zMapDifference)
     }),
     z.object({
         kind: z.enum(['failed'])

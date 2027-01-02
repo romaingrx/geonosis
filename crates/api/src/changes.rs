@@ -18,11 +18,12 @@ pub struct ChangeDetails {
     /// None for work that restores a promise.
     #[schema(required)]
     pub goal: Option<Goal>,
+    pub proof_kind: ProofKind,
     /// What the issue has to make true.
     pub covers: Vec<Cover>,
     /// Empty when the shape of the product should stay the same.
     pub planned_map: Vec<MapDifference>,
-    /// None until the hidden checks passed on the newest commits.
+    /// None until the hidden checks passed on the newest commits, or only their map was compared.
     #[schema(required)]
     pub proof: Option<ChangeProof>,
     /// Also those about its goal and its runs, from old to new.
@@ -55,11 +56,20 @@ pub struct Cover {
     /// How to see that it is true. None for a promise, which names its test on the map.
     #[schema(required)]
     pub check: Option<String>,
-    /// Whether the newest commits passed the hidden checks for this meaning.
+    /// Whether the newest commits passed the hidden checks for this meaning. Nothing else counts.
     pub is_proven: bool,
 }
 
-/// What passed the hidden checks.
+/// What shows that the change of an issue is right.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ProofKind {
+    HiddenChecks,
+    /// A review, and the checks that main of the repo requires before it lands.
+    RepoChecks,
+}
+
+/// What passed the hidden checks, or what the comparison of the map saw.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeProof {

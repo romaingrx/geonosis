@@ -1,11 +1,5 @@
 //! An issue whose change is proven by the checks of its own repo.
 
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "a missing value fails the test"
-)]
-
 use std::collections::BTreeSet;
 
 use kernel::{
@@ -38,7 +32,7 @@ fn gaps_after(state: IssueState, change: impl FnOnce(&mut Factory)) -> Vec<Gap> 
     gaps(&factory.issue, &factory.world.main)
 }
 
-fn unapproved(gaps: &[Gap]) -> Option<Approval> {
+const fn unapproved(gaps: &[Gap]) -> Option<Approval> {
     match gaps {
         [Gap::Unapproved(Unapproved { approval, .. })] => Some(*approval),
         _ => None,

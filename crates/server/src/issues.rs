@@ -226,6 +226,7 @@ fn told(because: &Setback) -> Message {
             "It was not merged, because these checks of the repo failed.",
             run,
         ),
+        Setback::Map { run } => quoting("The map in the code is not true for it.", run),
         Setback::HiddenChecks => Message::new(
             "It failed the checks that you do not see. Nobody can tell you more about them.",
         ),

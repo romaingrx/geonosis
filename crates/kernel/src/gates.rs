@@ -1,4 +1,4 @@
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeSet, vec::Vec};
 
 use crate::{
     ids::{IssueId, RunId},
@@ -40,7 +40,7 @@ pub enum Gap {
     /// What the issue covers changed after its checks were written, or after its plan.
     Outdated,
     /// This job has not been done yet.
-    Missing(Job),
+    Missing(Box<Job>),
     Open(RunId),
     Failed(RunId),
     /// Three runs of the same job in a row broke.

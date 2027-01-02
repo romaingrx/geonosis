@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use api::{
     issues::IssuePlan,
-    maps,
+    maps::{self, MapDifference},
     runs::{self as wire, HandIn, RunResult, WrittenCheck},
 };
 use kernel::{
@@ -179,21 +179,21 @@ pub(super) fn outcome(
             let written = written.ok_or(NotAccepted::WrongResult)?;
             return Ok(trial(checks, mistakes, written)?.outcome(&written.covers));
         }
+        (Job::Compare { .. }, RunResult::Compared { map }) => Output::Map(map_version(map)?),
         (Job::Check { .. }, RunResult::Checked { results, map }) => {
             let written = written.ok_or(NotAccepted::WrongResult)?;
             let names = written.checks.iter().map(|check| check.name.clone());
             let results = by_name(results, |check| (&check.name, verdict(check.verdict)))?;
-            check_names(map).map_err(InvalidResult::from)?;
-            let map = maps::version(map).map_err(InvalidResult::from)?;
-            return Ok(check_outcome(
-                &names.collect(),
-                &results,
-                map.map(Version::new),
-            ));
+            return Ok(check_outcome(&names.collect(), &results, map_version(map)?));
         }
         _ => return Err(NotAccepted::WrongResult.into()),
     };
     Ok(Outcome::Passed(passed))
+}
+
+fn map_version(map: &[MapDifference]) -> Result<Option<Version>, InvalidResult> {
+    check_names(map)?;
+    Ok(maps::version(map)?.map(Version::new))
 }
 
 /// What a trial of these checks found.

@@ -3,7 +3,7 @@
 use std::slice;
 
 use api::{
-    changes::{ChangeDetails, ChangeProof, Cover, Covered, Description},
+    changes::{self, ChangeDetails, ChangeProof, Cover, Covered, Description},
     decisions::OpenDecision,
 };
 use kernel::{
@@ -30,7 +30,9 @@ use crate::{
     goals::{self, Goal},
     keys::Key as _,
     numbers::IssueNumber,
-    runs, wire,
+    runs,
+    setups::ProofKind,
+    wire,
 };
 
 /// What is saved about the change of an issue.
@@ -77,10 +79,16 @@ impl Issues {
         let description = description(&mut *db, loaded.issue.id).await?;
 
         let owner = PersonId::from(loaded.plan.owner);
+        let product = &loaded.issue.product;
+        let proof_kind = setup::proof_of(&mut db, product, loaded.plan.setup).await?;
         let setup = setup::details(&mut db, reader, &loaded.issue, owner, loaded.plan.setup);
         let setup = setup.await?;
 
         Ok(ChangeDetails {
+            proof_kind: match proof_kind {
+                ProofKind::HiddenChecks => changes::ProofKind::HiddenChecks,
+                ProofKind::RepoChecks => changes::ProofKind::RepoChecks,
+            },
             setup,
             description: Description {
                 document: document(loaded.issue.id).uuid(),
@@ -166,7 +174,9 @@ impl Loaded {
     fn covers(&self, proof: Option<&Proof<'_>>) -> Vec<Cover> {
         let is_proven = |covered: &Covered| {
             proof.is_some_and(|proof| {
-                wire::covered(slice::from_ref(covered)).is_subset(proof.covers)
+                proof
+                    .covers
+                    .is_some_and(|proven| wire::covered(slice::from_ref(covered)).is_subset(proven))
             })
         };
         let goal = self.goal.as_ref();

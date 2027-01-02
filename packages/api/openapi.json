@@ -4450,6 +4450,7 @@
           "setup",
           "description",
           "goal",
+          "proof_kind",
           "covers",
           "planned_map",
           "proof",
@@ -4504,12 +4505,15 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ChangeProof",
-                "description": "None until the hidden checks passed on the newest commits."
+                "description": "None until the hidden checks passed on the newest commits, or only their map was compared."
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "proof_kind": {
+            "$ref": "#/components/schemas/ProofKind"
           },
           "runs": {
             "type": "array",
@@ -4534,7 +4538,7 @@
       },
       "ChangeProof": {
         "type": "object",
-        "description": "What passed the hidden checks.",
+        "description": "What passed the hidden checks, or what the comparison of the map saw.",
         "required": [
           "code",
           "map"
@@ -5068,7 +5072,7 @@
           },
           "is_proven": {
             "type": "boolean",
-            "description": "Whether the newest commits passed the hidden checks for this meaning."
+            "description": "Whether the newest commits passed the hidden checks for this meaning. Nothing else counts."
           },
           "text": {
             "type": "string"
@@ -6523,6 +6527,7 @@
           "try_checks",
           "build",
           "check",
+          "compare",
           "review",
           "combine",
           "land",
@@ -7888,6 +7893,14 @@
         "minLength": 1,
         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
       },
+      "ProofKind": {
+        "type": "string",
+        "description": "What shows that the change of an issue is right.",
+        "enum": [
+          "hidden_checks",
+          "repo_checks"
+        ]
+      },
       "RepoCommit": {
         "type": "object",
         "description": "One commit in one repo.",
@@ -8336,6 +8349,29 @@
           },
           {
             "type": "object",
+            "description": "What the run of a comparison found.",
+            "required": [
+              "map",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compared"
+                ]
+              },
+              "map": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MapDifference"
+                },
+                "description": "The difference between the map in the code and the one of its base."
+              }
+            }
+          },
+          {
+            "type": "object",
             "required": [
               "kind"
             ],
@@ -8555,6 +8591,26 @@
                 "type": "string",
                 "enum": [
                   "required_checks"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The map in the code is not true, or nobody can compare it.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "map"
                 ]
               },
               "run": {
@@ -8949,6 +9005,21 @@
                 "items": {
                   "type": "string"
                 }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Compares the map of the change with the one of its base. No agent works.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compare"
+                ]
               }
             }
           }

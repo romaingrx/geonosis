@@ -51,6 +51,10 @@ pub enum Setback {
     RequiredChecks {
         run: Uuid,
     },
+    /// The map in the code is not true, or nobody can compare it.
+    Map {
+        run: Uuid,
+    },
     HiddenChecks,
     LiveCheck,
     /// It did not fit together with main.

@@ -46,9 +46,12 @@ impl Duty {
             Job::WriteChecks => Ok(Self::WriteChecks),
             Job::Build => Ok(Self::Build),
             Job::Review => Ok(Self::Review),
-            Job::TryChecks | Job::Check | Job::Combine | Job::Land | Job::LiveCheck => {
-                Err(WorkError::OtherJob)
-            }
+            Job::TryChecks
+            | Job::Check
+            | Job::Compare
+            | Job::Combine
+            | Job::Land
+            | Job::LiveCheck => Err(WorkError::OtherJob),
         }
     }
 

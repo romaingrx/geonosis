@@ -97,6 +97,8 @@ pub enum Job {
     TryChecks,
     Build,
     Check,
+    /// Compares the map of a change that has no hidden checks.
+    Compare,
     Review,
     Combine,
     Land,
@@ -303,6 +305,8 @@ pub enum Work {
         address: String,
         names: Vec<String>,
     },
+    /// Compares the map of the change with the one of its base. No agent works.
+    Compare,
 }
 
 /// What `geo` sends at the end of a run. Sending it again changes nothing.
@@ -347,6 +351,11 @@ pub enum RunResult {
     /// What each hidden check said about the change. Core decides if it passed.
     Checked {
         results: Vec<CheckResult>,
+        /// The difference between the map in the code and the one of its base.
+        map: Vec<MapDifference>,
+    },
+    /// What the run of a comparison found.
+    Compared {
         /// The difference between the map in the code and the one of its base.
         map: Vec<MapDifference>,
     },

@@ -324,7 +324,9 @@ impl From<MoveSetupError> for Failure {
         let code = match error {
             MoveSetupError::NotFound(_) => ErrorCode::IssueNotFound,
             MoveSetupError::NotAllowed(_) => ErrorCode::NotAllowed,
-            MoveSetupError::NotStarted | MoveSetupError::Closed => ErrorCode::NotReady,
+            MoveSetupError::NotStarted | MoveSetupError::OtherProof | MoveSetupError::Closed => {
+                ErrorCode::NotReady
+            }
             MoveSetupError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)

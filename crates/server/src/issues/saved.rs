@@ -9,13 +9,16 @@ use api::{
 use kernel::{
     approvals::{Answered, Owners, Version},
     ids::{IssueId, PersonId},
-    issues::{self, OwnerAccess},
+    issues::{self, Basis, OwnerAccess, Proving},
     products::ProductName,
     repos::Repo,
 };
 use sqlx::PgConnection;
 
-use super::store;
+use super::{
+    setup::proof_of,
+    store::{self, Row},
+};
 use crate::{
     authorization::has_role,
     decisions,
@@ -24,7 +27,9 @@ use crate::{
     keys::KeyColumn,
     numbers::IssueNumber,
     products::Product,
-    runs, wire,
+    runs,
+    setups::ProofKind,
+    wire,
 };
 
 pub(crate) struct Saved {
@@ -77,6 +82,7 @@ pub(crate) async fn lock(
             .transpose()?,
         merge_answers: answers.merge,
         builder: row.builder.into(),
+        proving: proving(&mut *db, product, &row, id).await?,
         deployed: product.live_address.is_some(),
         paused: decisions::is_paused(&mut *db, &product.name).await?,
         undecided: answers.undecided,
@@ -92,6 +98,32 @@ pub(crate) async fn lock(
         issue,
         setup: row.setup,
     }))
+}
+
+/// What the plan covers is saved with the meaning that it had then.
+async fn proving(
+    db: &mut PgConnection,
+    product: &Product,
+    row: &Row,
+    issue: IssueId,
+) -> sqlx::Result<Proving> {
+    match proof_of(&mut *db, &product.name, row.setup).await? {
+        ProofKind::HiddenChecks => return Ok(Proving::HiddenChecks),
+        ProofKind::RepoChecks => {}
+    }
+    let Some(texts) = runs::texts_of_plan(&mut *db, issue).await? else {
+        return Ok(Proving::RepoChecks { planned_for: None });
+    };
+    let interface = match texts.goal {
+        Some((goal, version)) => Some(goals::interface_at(db, goal, version).await?),
+        None => None,
+    };
+    Ok(Proving::RepoChecks {
+        planned_for: Some(Basis {
+            covers: wire::covered(&row.covers),
+            interface: interface.map(Version::new),
+        }),
+    })
 }
 
 /// The roles stay as they are until the end of the transaction, so no run starts for a

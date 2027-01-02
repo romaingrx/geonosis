@@ -12,7 +12,7 @@ use kernel::{ids::PersonId, products::ProductName, repos::Repo, runs::Role};
 use serde::{Deserialize, de::DeserializeOwned};
 use sqlx::PgPool;
 use thiserror::Error;
-use toml::de;
+use toml::{Value, de};
 
 use super::{Product, Products};
 use crate::{
@@ -20,7 +20,8 @@ use crate::{
     documents::Version,
     people::{EnrollError, Login, System},
     setups::{
-        self, Agent, Agents, InvalidSetup, NamedAgent, Owner, OwnerName, Program, RepoName, Setup,
+        self, Agent, Agents, HiddenChecks, InvalidProof, InvalidSetup, NamedAgent, Owner,
+        OwnerName, Program, Proof, RepoName, SavedProof, Setup,
     },
     wire::run_role,
 };
@@ -53,12 +54,45 @@ enum Mistake {
         is: &'static str,
         wanted: &'static str,
     },
+    #[error("`proof` is wrong: {0}")]
+    ProofKind(de::Error),
+    #[error(transparent)]
+    Proof(#[from] InvalidProof),
+    #[error("hidden checks need a `checker`, and `{0}` names none")]
+    NoChecker(String),
+    #[error("`proof = \"repo-checks\"` goes without a `checker`, and `{0}` names one")]
+    UselessChecker(String),
+    #[error("open issues started with hidden checks. Start core once with the old settings first")]
+    OlderIssues,
     #[error(transparent)]
     Invalid(#[from] InvalidSetup),
     #[error("cannot look for the owner: {0}")]
     Owner(#[from] EnrollError),
     #[error("cannot read or save its versions: {0}")]
     Versions(#[from] sqlx::Error),
+}
+
+impl SettingsError {
+    /// Nobody may guess how a product proves its changes, so no older version helps.
+    fn is_about_proof(&self) -> bool {
+        match &*self.mistake {
+            Mistake::ProofKind(_)
+            | Mistake::Proof(_)
+            | Mistake::NoChecker(_)
+            | Mistake::UselessChecker(_)
+            | Mistake::OlderIssues => true,
+            Mistake::Unreadable(_)
+            | Mistake::Empty
+            | Mistake::Name
+            | Mistake::Toml(_)
+            | Mistake::NoWorkflow(_)
+            | Mistake::NoAgent(_)
+            | Mistake::OtherRole { .. }
+            | Mistake::Invalid(_)
+            | Mistake::Owner(_)
+            | Mistake::Versions(_) => false,
+        }
+    }
 }
 
 /// A mistake that core works without.
@@ -105,6 +139,8 @@ struct ChosenProduct {
     path: PathBuf,
     name: ProductName,
     setup: Setup,
+    /// Those of the setup, or what an open issue started with.
+    hidden_checks: Option<HiddenChecks>,
     owner: Owner,
     /// It is a saved version, in place of files with a mistake.
     is_fallback: bool,
@@ -119,9 +155,11 @@ struct ProductFile {
     agents: ReplacedAgents,
     owner: OwnerName,
     repos: Vec<RepoName>,
-    checks_repo: RepoName,
+    /// Read later, so that an unknown one counts as a mistake about the proof.
+    proof: Option<Value>,
+    checks_repo: Option<RepoName>,
     image: Text,
-    program: ProgramTable,
+    program: Option<ProgramTable>,
     live_address: Option<Text>,
 }
 
@@ -137,8 +175,8 @@ struct ReplacedAgents {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProgramTable {
-    build: Text,
-    path: FilePath,
+    build: Option<Text>,
+    path: Option<FilePath>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -151,7 +189,7 @@ struct WorkflowFile {
 #[serde(deny_unknown_fields)]
 struct WorkflowAgents {
     planner: Text,
-    checker: Text,
+    checker: Option<Text>,
     builder: Text,
     reviewer: Text,
 }
@@ -246,7 +284,8 @@ impl Factory {
                 .ok_or_else(|| wrong(&path, Mistake::Name))?;
             let path = path.join("product.toml");
             let file = read_toml::<ProductFile>(&path);
-            let checks_repo = file.as_ref().ok().map(|file| file.checks_repo.0.clone());
+            let checks_repo = file.as_ref().ok().and_then(|file| file.checks_repo.clone());
+            let checks_repo = checks_repo.map(|repo| repo.0);
             let setup = file.and_then(|file| setup(&path, file, &workflows, &agents));
             products.push(Found {
                 path,
@@ -295,10 +334,25 @@ impl Factory {
                 let checked = content.check(pool, starting, code_host).await;
                 checked.map_err(|error| wrong(&path, error))
             };
+            let hidden_checks = async |content: &Setup| match &content.settings.proof {
+                Proof::HiddenChecks(hidden) => Ok(Some(hidden.clone())),
+                Proof::RepoChecks => {
+                    let left = setups::left_checks(pool, &name).await;
+                    left.map_err(|error| wrong(&path, error))
+                }
+            };
+            let last = setups::newest(pool, &name).await;
+            let last = last.map_err(|error| wrong(&path, error))?;
             let mistake = match setup {
                 Ok(setup) => match check(&setup).await? {
                     Ok(owner) => {
+                        let is_new = last.is_none() && setup.settings.proof == Proof::RepoChecks;
+                        let has_older = setups::has_older_issues(pool, &name).await;
+                        if is_new && has_older.map_err(|error| wrong(&path, error))? {
+                            return Err(wrong(&path, Mistake::OlderIssues));
+                        }
                         products.push(ChosenProduct {
+                            hidden_checks: hidden_checks(&setup).await?,
                             path,
                             name,
                             setup,
@@ -311,8 +365,7 @@ impl Factory {
                 },
                 Err(mistake) => mistake,
             };
-            let last = setups::newest(pool, &name).await;
-            let Some(last) = last.map_err(|error| wrong(&path, error))? else {
+            let (false, Some(last)) = (mistake.is_about_proof(), last) else {
                 return Err(mistake);
             };
             let Version { number, content } = last;
@@ -326,6 +379,7 @@ impl Factory {
                 mistake,
             });
             products.push(ChosenProduct {
+                hidden_checks: hidden_checks(&content).await?,
                 path,
                 name,
                 setup: content,
@@ -346,7 +400,14 @@ impl Chosen {
 
     pub fn repos(&self) -> impl Iterator<Item = &Repo> {
         let products = self.products.iter();
-        products.flat_map(|product| product.setup.settings.every_repo())
+        products.flat_map(|product| {
+            let hidden = product
+                .hidden_checks
+                .iter()
+                .map(|hidden| &hidden.checks_repo);
+            let repos = product.setup.settings.repos.iter().chain(hidden);
+            repos.map(|repo| &repo.0)
+        })
     }
 
     /// Saves what is new as the next version of its product.
@@ -358,7 +419,8 @@ impl Chosen {
     pub async fn save(self, pool: &PgPool, starting: PersonId) -> Result<Products, SettingsError> {
         for ChosenProduct { path, setup, .. } in &self.products {
             let products = self.products.iter();
-            let hidden = products.map(|one| &one.setup.settings.checks_repo.0);
+            let hidden = products.filter_map(|one| one.hidden_checks.as_ref());
+            let hidden = hidden.map(|hidden| &hidden.checks_repo.0);
             let checked = setup.settings.check_repos(hidden);
             checked.map_err(|mistake| wrong(path, mistake))?;
         }
@@ -367,6 +429,7 @@ impl Chosen {
             path,
             name,
             setup,
+            hidden_checks,
             owner,
             is_fallback,
         } in self.products
@@ -383,9 +446,8 @@ impl Chosen {
                     Owner::Known(person) => person,
                 },
                 repos: settings.repos.into_iter().map(|repo| repo.0).collect(),
-                checks_repo: settings.checks_repo.0,
+                hidden_checks,
                 image: settings.image,
-                program: settings.program,
                 live_address: settings.live_address,
             });
         }
@@ -438,10 +500,41 @@ fn setup(
         Some(own) => agents.find(path, role, &own.0),
         None => agents.find(&shared.path, role, &usual.0),
     };
+    let program = match file.program {
+        Some(ProgramTable {
+            build: Some(build),
+            path: Some(program),
+        }) => Some(Program {
+            build: build.0,
+            path: program,
+        }),
+        Some(_) => return Err(wrong(path, InvalidProof::Partial)),
+        None => None,
+    };
+    let kind = file.proof.map(Value::try_into).transpose();
+    let proof = Proof::try_from(SavedProof {
+        proof: kind
+            .map_err(|error| wrong(path, Mistake::ProofKind(error)))?
+            .unwrap_or_default(),
+        checks_repo: file.checks_repo,
+        program,
+    });
+    let proof = proof.map_err(|mistake| wrong(path, mistake))?;
+    let checker = match (&proof, &replaced.checker, &workflow.checker) {
+        (Proof::HiddenChecks(_), Some(own), _) => Some(agents.find(path, Role::Checker, &own.0)?),
+        (Proof::HiddenChecks(_), None, Some(usual)) => {
+            Some(agents.find(&shared.path, Role::Checker, &usual.0)?)
+        }
+        (Proof::HiddenChecks(_), None, None) => {
+            return Err(wrong(path, Mistake::NoChecker(name)));
+        }
+        (Proof::RepoChecks, None, None) => None,
+        (Proof::RepoChecks, _, _) => return Err(wrong(path, Mistake::UselessChecker(name))),
+    };
     Ok(Setup {
         agents: Agents {
             planner: agent(Role::Planner, &replaced.planner, &workflow.planner)?,
-            checker: agent(Role::Checker, &replaced.checker, &workflow.checker)?,
+            checker,
             builder: agent(Role::Builder, &replaced.builder, &workflow.builder)?,
             reviewer: agent(Role::Reviewer, &replaced.reviewer, &workflow.reviewer)?,
         },
@@ -449,12 +542,8 @@ fn setup(
         settings: setups::Settings {
             owner: file.owner,
             repos: file.repos,
-            checks_repo: file.checks_repo,
+            proof,
             image: file.image.0,
-            program: Program {
-                build: file.program.build.0,
-                path: file.program.path,
-            },
             live_address: file.live_address.map(|address| address.0),
         },
     })

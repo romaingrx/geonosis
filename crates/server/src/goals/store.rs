@@ -3,13 +3,13 @@ use kernel::{
     ids::{DocumentId, GoalId, PersonId},
     products::ProductName,
 };
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 
 use super::{Goal, Summary, Words, document};
 use crate::{
     columns::{LoginColumn, ProductColumn},
     context::Reader,
-    documents::{self, Version},
+    documents::{self, Version, VersionNumber},
     keys::{Key as _, KeyColumn},
     numbers::GoalNumber,
     pages::Slice,
@@ -193,4 +193,14 @@ pub(super) async fn insert(
     .await?;
     let words = documents::newest::<Words>(db, document).await?;
     Ok(row.with(words))
+}
+
+/// The interface that this version of the goal named.
+pub(crate) async fn interface_at(
+    db: impl PgExecutor<'_>,
+    goal: GoalId,
+    version: VersionNumber,
+) -> sqlx::Result<String> {
+    let text = documents::at::<Words>(db, document(goal), version).await?;
+    Ok(text.interface)
 }

@@ -2,6 +2,7 @@
 //! as it was saved, so that an issue can keep its own. Nothing here knows of files.
 
 mod check;
+mod proof;
 mod service;
 mod store;
 
@@ -14,11 +15,17 @@ use kernel::{
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
-pub(crate) use self::check::{InvalidSetup, Owner};
-pub use self::service::save;
-pub(crate) use self::store::{at, newest};
+pub(crate) use self::{
+    check::{InvalidSetup, Owner},
+    proof::{InvalidProof, ProofKind, SavedProof},
+    store::{at, has_older_issues, left_checks, newest},
+};
+pub use self::{
+    proof::{HiddenChecks, Proof},
+    service::save,
+};
 use crate::{
-    documents::VersionNumber,
+    documents::{Version, VersionNumber},
     history::{FromTo, Message, Subject},
     people::{InvalidLogin, Login},
 };
@@ -52,19 +59,20 @@ pub struct NamedAgent {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct Agents {
     pub planner: NamedAgent,
-    pub checker: NamedAgent,
+    /// Only for a product with hidden checks.
+    pub checker: Option<NamedAgent>,
     pub builder: NamedAgent,
     pub reviewer: NamedAgent,
 }
 
 impl Agents {
     #[must_use]
-    pub const fn of(&self, role: Role) -> &NamedAgent {
+    pub const fn of(&self, role: Role) -> Option<&NamedAgent> {
         match role {
-            Role::Planner => &self.planner,
-            Role::Checker => &self.checker,
-            Role::Builder => &self.builder,
-            Role::Reviewer => &self.reviewer,
+            Role::Planner => Some(&self.planner),
+            Role::Checker => self.checker.as_ref(),
+            Role::Builder => Some(&self.builder),
+            Role::Reviewer => Some(&self.reviewer),
         }
     }
 }
@@ -74,18 +82,10 @@ impl Agents {
 pub struct Settings {
     pub owner: OwnerName,
     pub repos: Vec<RepoName>,
-    pub checks_repo: RepoName,
+    #[serde(flatten)]
+    pub proof: Proof,
     pub image: String,
-    pub program: Program,
     pub live_address: Option<String>,
-}
-
-impl Settings {
-    /// Also the one with the hidden checks.
-    pub(crate) fn every_repo(&self) -> impl Iterator<Item = &Repo> {
-        let repos = self.repos.iter().chain([&self.checks_repo]);
-        repos.map(|repo| &repo.0)
-    }
 }
 
 /// What a user of the product runs, and what the hidden checks try.
@@ -160,14 +160,28 @@ impl Subject for &ProductName {
     }
 }
 
-/// The newest version, when its agents are not those of this one.
+/// What an issue can move to.
+pub(crate) enum Newer {
+    Version(VersionNumber),
+    /// It has the newest agents already.
+    Nothing,
+    /// The newest one proves a change in another way, and an issue keeps its own.
+    OtherProof,
+}
+
 pub(crate) async fn newer(
     db: &mut PgConnection,
     product: &ProductName,
     than: VersionNumber,
-) -> sqlx::Result<Option<VersionNumber>> {
-    let agents = at(&mut *db, product, than).await?.agents;
-    let newer = newest(db, product).await?;
-    let newer = newer.filter(|newest| newest.content.agents != agents);
-    Ok(newer.map(|newer| newer.number))
+) -> sqlx::Result<Newer> {
+    let old = at(&mut *db, product, than).await?;
+    Ok(match newest(db, product).await? {
+        Some(Version { content: new, .. })
+            if new.settings.proof.kind() != old.settings.proof.kind() =>
+        {
+            Newer::OtherProof
+        }
+        Some(Version { number, content }) if content.agents != old.agents => Newer::Version(number),
+        Some(_) | None => Newer::Nothing,
+    })
 }

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select content as \"content: Json<Setup>\" from setup_version\n        where product = $1 and exists(select from issue\n            where issue.product = $1 and issue.setup_version = setup_version.number\n                and state <> 'closed')\n        order by number desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content: Json<Setup>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "setup_version",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "da6747a589b11f2bdca8cfb3659f216d0e62b1802c2462df83fa3b7cca2b0f2c"
+}

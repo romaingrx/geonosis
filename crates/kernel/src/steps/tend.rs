@@ -57,7 +57,7 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
         Place::Pod | Place::Core if issue.failed_check().is_some() => end(Outcome::Stopped),
         Place::Pod | Place::Core => match job {
             Job::Land(landing) => match gaps(&without(issue, run), &world.main).as_slice() {
-                [Gap::Missing(wanted)] if wanted == job => launch(Launch::Land {
+                [Gap::Missing(wanted)] if **wanted == *job => launch(Launch::Land {
                     run: run.id,
                     landing: landing.clone(),
                 }),

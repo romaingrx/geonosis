@@ -22,8 +22,11 @@ use crate::reconciler::Progress;
 ///
 /// Main never goes back. So once it left the base without the head, this landing can not
 /// happen any more, not even through a request that is still on its way.
+///
+/// Main of each repo in `checked` has to require a check. Nobody asks that while checks run.
 pub(super) async fn carry_on(
     repository: &Repository,
+    checked: &[&Repository],
     run: &Run,
     landing: &Landing,
     now: Moment,
@@ -36,20 +39,28 @@ pub(super) async fn carry_on(
             return Ok(None);
         }
         let can_wait = !run.is_expired(now);
-        match repository.pull_request(&landing_branch(run.id)).await? {
-            // GitHub limits how often it is asked to change something.
-            Some(pull) if pull.state == PullRequestState::Blocked && can_wait => {
-                let failed = repository
-                    .failed_checks(&pull, &landing.head, asked_at(run))
-                    .await?;
-                return Ok(Some(if failed.is_empty() {
-                    Seen::Running.into()
-                } else {
-                    checks_failed(&failed)
-                }));
+        let pull = repository.pull_request(&landing_branch(run.id)).await?;
+        // GitHub limits how often it is asked to change something.
+        if let Some(pull) = &pull
+            && pull.state == PullRequestState::Blocked
+        {
+            if !can_wait {
+                return Ok(Some(refused(Some("Its checks did not finish in time."))));
             }
-            Some(_) => {}
-            None => open_pull_request(repository, run.id, &landing.head).await?,
+            let failed = repository
+                .failed_checks(pull, &landing.head, asked_at(run))
+                .await?;
+            return Ok(Some(if failed.is_empty() {
+                Seen::Running.into()
+            } else {
+                checks_failed(&failed)
+            }));
+        }
+        if let Some(reason) = unchecked(checked).await? {
+            return Ok(Some(refused(Some(&reason))));
+        }
+        if pull.is_none() {
+            open_pull_request(repository, run.id, &landing.head).await?;
         }
         match repository.move_main(&landing.base, &landing.head).await? {
             Moved::Done => return Ok(Some(landed(&landing.head))),
@@ -62,12 +73,39 @@ pub(super) async fn carry_on(
     if repository.main_contains(&landing.head).await? {
         Ok(Some(landed(&landing.head)))
     } else {
-        Ok(is_sent.then(refused))
+        Ok(is_sent.then(|| refused(None)))
     }
 }
 
-fn refused() -> Progress {
-    Seen::Finished(Outcome::Broken(Cause::Refused)).into()
+/// Why nothing would prove a change in these repos. None when main of each requires a check.
+async fn unchecked(repositories: &[&Repository]) -> Result<Option<String>, GitHubError> {
+    for repository in repositories {
+        let name = repository.name();
+        match repository.main_requires_a_check().await {
+            Ok(true) => {}
+            Ok(false) => {
+                return Ok(Some(format!(
+                    "Main of `{name}` requires no check, so nothing would prove the change. Add a \
+                     rule on GitHub that requires one."
+                )));
+            }
+            // A landing that only waits would never end.
+            Err(error) if error.is_lasting() => {
+                return Ok(Some(format!(
+                    "GitHub does not say if main of `{name}` requires a check. {error}"
+                )));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
+
+fn refused(reason: Option<&str>) -> Progress {
+    Progress {
+        seen: Seen::Finished(Outcome::Broken(Cause::Refused)),
+        summary: reason.map(str::to_owned),
+    }
 }
 
 fn landed(head: &CommitHash) -> Progress {

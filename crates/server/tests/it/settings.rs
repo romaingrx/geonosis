@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::{
     client::{enroll, on_github},
-    work::program,
+    work::hidden_checks,
 };
 
 pub(crate) const PRODUCT: &str = r#"
@@ -28,7 +28,7 @@ image = "geonosis.test/poggle"
 program = { build = "make", path = "out/poggle" }
 "#;
 
-const WORKFLOW: &str = r#"
+pub(crate) const WORKFLOW: &str = r#"
 [agents]
 planner = "planner"
 checker = "checker"
@@ -54,7 +54,7 @@ impl Folder {
         folder
     }
 
-    fn write(&self, file: &str, text: &str) {
+    pub(crate) fn write(&self, file: &str, text: &str) {
         let path = self.0.join(file);
         create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
@@ -68,7 +68,10 @@ impl Folder {
     }
 
     /// Starts core with these files, and returns what it said about them.
-    async fn start(&self, pool: &PgPool) -> Result<(Products, Vec<String>), SettingsError> {
+    pub(crate) async fn start(
+        &self,
+        pool: &PgPool,
+    ) -> Result<(Products, Vec<String>), SettingsError> {
         let ada = Login::parse("ada").unwrap();
         let chosen = Factory::read(&self.0)?
             .choose(pool, &ada, GitHub::SYSTEM)
@@ -80,7 +83,7 @@ impl Folder {
         Ok((chosen.save(pool, person).await?, ignored))
     }
 
-    async fn error(&self, pool: &PgPool) -> String {
+    pub(crate) async fn error(&self, pool: &PgPool) -> String {
         self.start(pool).await.unwrap_err().to_string()
     }
 }
@@ -98,18 +101,18 @@ fn agent(role: &str, model: &str) -> String {
     )
 }
 
-fn changed(text: &str, from: &str, to: &str) -> String {
+pub(crate) fn changed(text: &str, from: &str, to: &str) -> String {
     assert!(text.contains(from), "{from}");
     text.replacen(from, to, 1)
 }
 
-fn assert_names(error: &str, file: &Path, mistake: &str) {
+pub(crate) fn assert_names(error: &str, file: &Path, mistake: &str) {
     assert!(error.starts_with(&file.display().to_string()), "{error}");
     assert!(error.contains(mistake), "{error}");
 }
 
 /// Every version of the product, from old to new.
-async fn versions(pool: &PgPool, product: &str) -> Vec<Setup> {
+pub(crate) async fn versions(pool: &PgPool, product: &str) -> Vec<Setup> {
     let rows: Vec<Json<Setup>> =
         sqlx::query_scalar("select content from setup_version where product = $1 order by number")
             .bind(product)
@@ -136,7 +139,7 @@ async fn every_product_of_the_folder_is_read(pool: PgPool) {
     assert_eq!(poggle.owner, enroll(&pool, "ada").await);
     let repos = ["ada/poggle", "ada/site"].map(|repo| Repo::parse(repo).unwrap());
     assert_eq!(poggle.repos, repos);
-    assert_eq!(poggle.program, program());
+    assert_eq!(poggle.hidden_checks, Some(hidden_checks()));
     assert_eq!(poggle.live_address, None);
 }
 
@@ -149,7 +152,7 @@ async fn products_share_a_workflow_and_replace_its_agents(pool: PgPool) {
 
     let poggle = newest(&pool, "poggle").await;
     let shop = newest(&pool, "shop").await;
-    let builder = poggle.agents.of(Role::Builder);
+    let builder = poggle.agents.of(Role::Builder).unwrap();
     assert_eq!(builder.name, "builder");
     let expected = Agent {
         harness: "claude-code".to_owned(),
@@ -158,8 +161,9 @@ async fn products_share_a_workflow_and_replace_its_agents(pool: PgPool) {
         effort: Some("high".to_owned()),
     };
     assert_eq!(builder.agent, expected);
-    assert_eq!(shop.agents.of(Role::Builder).name, "fast");
-    assert_eq!(shop.agents.of(Role::Builder).agent.model, "claude-fast");
+    let fast = shop.agents.of(Role::Builder).unwrap();
+    assert_eq!(fast.name, "fast");
+    assert_eq!(fast.agent.model, "claude-fast");
     for role in [Role::Planner, Role::Checker, Role::Reviewer] {
         assert_eq!(poggle.agents.of(role), shop.agents.of(role));
     }
