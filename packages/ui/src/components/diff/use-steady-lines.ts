@@ -31,25 +31,31 @@ export function useSteadyLines(
 }
 
 /** The library gives the header of a file, or only a position, when no line is
- *  at the top. Then it is the first line of that file. */
+ *  at the top. Then it is the first line below. */
 function topLine(view: View): ScrollAnchor | undefined {
 	const top = view.captureScrollAnchor();
 	const viewer = view.getInstance();
 	if (!viewer || !top || top.type === "line") return top;
 	const files = viewer.getRenderedItems();
-	const file =
-		top.type === "item" ? files.find(({ id }) => id === top.id) : files[0];
-	const line =
-		file?.type === "diff" ? file.instance.getNumericScrollAnchor(0) : undefined;
-	const start = file && viewer.getTopForItem(file.id);
-	if (!file || !line || start === undefined) return top;
-	return {
-		type: "line",
-		id: file.id,
-		lineNumber: line.lineNumber,
-		side: line.side,
-		viewportOffset: start + line.top - viewer.getScrollTop(),
-	};
+	const first =
+		top.type === "item" ? files.findIndex(({ id }) => id === top.id) : 0;
+	for (const file of files.slice(Math.max(first, 0))) {
+		const line =
+			file.type === "diff"
+				? file.instance.getNumericScrollAnchor(0)
+				: undefined;
+		const start = viewer.getTopForItem(file.id);
+		if (line && start !== undefined) {
+			return {
+				type: "line",
+				id: file.id,
+				lineNumber: line.lineNumber,
+				side: line.side,
+				viewportOffset: start + line.top - viewer.getScrollTop(),
+			};
+		}
+	}
+	return top;
 }
 
 function topAfter(

@@ -27,6 +27,14 @@ const TEXT: DiffFile = {
 	patch: "@@ -1 +1 @@\n-const day = 1;\n+const day = 2;",
 };
 
+const PICTURE: DiffFile = {
+	path: "logo.png",
+	change: { kind: "added" },
+	added: 0,
+	removed: 0,
+	patch: null,
+};
+
 const FILES: ReadonlyArray<DiffFile> = [
 	TEXT,
 	{
@@ -36,13 +44,7 @@ const FILES: ReadonlyArray<DiffFile> = [
 		removed: 0,
 		patch: "@@ -1 +1,2 @@\n const a = 1;\n+const b = 2;",
 	},
-	{
-		path: "logo.png",
-		change: { kind: "added" },
-		added: 0,
-		removed: 0,
-		patch: null,
-	},
+	PICTURE,
 ];
 
 /** Each line is as high as any element here. */
@@ -253,26 +255,27 @@ const lines = (from: number, count: number): DiffFile => ({
 });
 
 describe("the lines in view", () => {
-	it.each([0, 400])(
-		"stay when lines come in above, from %i px",
-		async (top) => {
-			giveElementsSize();
-			const { container, rerender } = render(browser([lines(0, 200)]));
-			await waitFor(() =>
-				expect(drawn(container)[0]?.textContent).toContain("line 1"),
-			);
-			const scroller = screen.getByRole("region", { name: "Differences" });
-			// jsdom does not scroll.
-			scroller.scrollTo = (to?: ScrollToOptions | number) => {
-				if (typeof to === "object") scroller.scrollTop = to.top ?? 0;
-			};
-			scroller.scrollTop = top;
-			fireEvent.scroll(scroller);
-			await nextFrame();
-			rerender(browser([lines(-10, 210)]));
-			await waitFor(() =>
-				expect(scroller.scrollTop).toBe(top + 10 * LINE_HEIGHT),
-			);
-		},
-	);
+	it.each([
+		["at the start", 0, []],
+		["further down", 400, []],
+		["below a file without lines", 0, [PICTURE]],
+	])("stay when lines come in above, %s", async (_, top, before) => {
+		giveElementsSize();
+		const { container, rerender } = render(browser([...before, lines(0, 200)]));
+		await waitFor(() =>
+			expect(drawn(container)[before.length]?.textContent).toContain("line 1"),
+		);
+		const scroller = screen.getByRole("region", { name: "Differences" });
+		// jsdom does not scroll.
+		scroller.scrollTo = (to?: ScrollToOptions | number) => {
+			if (typeof to === "object") scroller.scrollTop = to.top ?? 0;
+		};
+		scroller.scrollTop = top;
+		fireEvent.scroll(scroller);
+		await nextFrame();
+		rerender(browser([...before, lines(-10, 210)]));
+		await waitFor(() =>
+			expect(scroller.scrollTop).toBe(top + 10 * LINE_HEIGHT),
+		);
+	});
 });

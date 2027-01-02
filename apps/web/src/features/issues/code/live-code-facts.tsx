@@ -18,8 +18,8 @@ interface LiveCodeFactsProps {
 	code: LiveCode;
 }
 
-/** What a person must know about the code below. It stays in one line, so that
- *  the code does not move when this changes. */
+/** What a person must know about the code below. While the agent works it stays
+ *  short, because a second line would move the code. */
 export function LiveCodeFacts({
 	issue,
 	change,
@@ -34,7 +34,7 @@ export function LiveCodeFacts({
 			: t`The run has ended, its last changes may be missing`
 		: code.isCurrent
 			? t`The agent is at work`
-			: t`This may be older than what the agent has now`;
+			: t`This may be out of date`;
 	return (
 		<MetaRow>
 			{code.files[0]?.repo}

@@ -2051,8 +2051,8 @@ msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 
 #: ../../apps/web/src/features/issues/code/live-code-facts.tsx
-msgid "This may be older than what the agent has now"
-msgstr "This may be older than what the agent has now"
+msgid "This may be out of date"
+msgstr "This may be out of date"
 
 #: ../../apps/web/src/features/documents/saved-text.tsx
 msgid "This page keeps trying. Leave it open."

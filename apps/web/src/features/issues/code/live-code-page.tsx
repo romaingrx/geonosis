@@ -33,7 +33,8 @@ export function LiveCodePage({ issue, change, run }: LiveCodePageProps) {
 	const layout = usePreferences((state) => state.diffLayout);
 	useCodeCommands(issue.number);
 	if (data) {
-		const code = error ? { ...data, isCurrent: false } : data;
+		const code =
+			error && !data.isComplete ? { ...data, isCurrent: false } : data;
 		return (
 			<>
 				<CodeHeader

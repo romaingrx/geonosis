@@ -90,7 +90,7 @@ describe("the page with the code of a build at work", () => {
 	it("says when the code may be older", async () => {
 		keep([changed(file("date.ts", 1))], false);
 		openApp(PAGE);
-		expect(await screen.findByText(/^This may be older/)).toBeVisible();
+		expect(await screen.findByText("This may be out of date")).toBeVisible();
 	});
 
 	it("says when it cannot ask for newer code", async () => {
@@ -102,7 +102,7 @@ describe("the page with the code of a build at work", () => {
 
 		server.use(handleGetRunCode(() => errorResponse("internal")));
 		await act(() => vi.advanceTimersByTimeAsync(30_000));
-		expect(screen.getByText(/^This may be older/)).toBeVisible();
+		expect(screen.getByText("This may be out of date")).toBeVisible();
 		expect(await fileNames()).toEqual(["date.ts+1"]);
 	});
 
@@ -165,6 +165,25 @@ describe("the page with the code of a build that ended", () => {
 		).toBeVisible();
 		expect(screen.queryByText(/may be missing/)).toBeNull();
 		expect(screen.queryByRole("link", { name: /may land/ })).toBeNull();
+	});
+
+	it("stays the last state when a refresh fails", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		onTestFinished(() => void vi.useRealTimers());
+		show(ended);
+		keep([changed(file("date.ts", 1)), { kind: "end" }]);
+		openApp(PAGE);
+		await screen.findByText("The run has ended, this is its last state");
+
+		server.use(handleGetRunCode(() => errorResponse("internal")));
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(60_000);
+			window.dispatchEvent(new Event("visibilitychange"));
+			await vi.advanceTimersByTimeAsync(30_000);
+		});
+		expect(
+			screen.getByText("The run has ended, this is its last state"),
+		).toBeVisible();
 	});
 
 	it("says when its end is missing", async () => {
