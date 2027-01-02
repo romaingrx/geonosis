@@ -144,33 +144,41 @@ it("has no stream after it stops", async () => {
 it.each([
 	["fails before", false],
 	["fails after", true],
-])("leaves the error of a next page that %s the signal", async (_, isFirst) => {
-	const { signals, queryClient } = await setup();
-	const read = vi.fn(({ pageParam }: { pageParam: number }) =>
-		pageParam === 0
-			? Promise.resolve("page")
-			: new Promise<string>((_resolve, reject) => {
-					setTimeout(
-						reject,
-						1.5 * QUERY_REFRESH_WINDOW_MS,
-						new Error("no answer"),
-					);
-				}),
-	);
-	const pages = new InfiniteQueryObserver(queryClient, {
-		queryKey: ["pages"],
-		queryFn: read,
-		initialPageParam: 0,
-		getNextPageParam: () => 1,
-		meta: { changesWith: [{ kind: "saved" }] },
-	});
-	onTestFinished(pages.subscribe(() => {}));
-	await wait(0);
-	if (isFirst) signals.send({ kind: "saved" });
-	void pages.fetchNextPage();
-	await wait(2 * QUERY_REFRESH_WINDOW_MS);
-	if (!isFirst) signals.send({ kind: "saved" });
-	await wait(3 * QUERY_REFRESH_WINDOW_MS);
-	expect(read).toHaveBeenCalledTimes(2);
-	expect(pages.getCurrentResult().isFetchNextPageError).toBe(true);
-});
+])(
+	"reads again only when a person retried a next page that %s the signal",
+	async (_, isFirst) => {
+		const { signals, queryClient } = await setup();
+		const read = vi.fn(({ pageParam }: { pageParam: number }) =>
+			pageParam === 0
+				? Promise.resolve("page")
+				: new Promise<string>((_resolve, reject) => {
+						setTimeout(
+							reject,
+							1.5 * QUERY_REFRESH_WINDOW_MS,
+							new Error("no answer"),
+						);
+					}),
+		);
+		const pages = new InfiniteQueryObserver(queryClient, {
+			queryKey: ["pages"],
+			queryFn: read,
+			initialPageParam: 0,
+			getNextPageParam: () => 1,
+			meta: { changesWith: [{ kind: "saved" }] },
+		});
+		onTestFinished(pages.subscribe(() => {}));
+		await wait(0);
+		if (isFirst) signals.send({ kind: "saved" });
+		void pages.fetchNextPage();
+		await wait(2 * QUERY_REFRESH_WINDOW_MS);
+		if (!isFirst) signals.send({ kind: "saved" });
+		await wait(3 * QUERY_REFRESH_WINDOW_MS);
+		expect(read).toHaveBeenCalledTimes(2);
+		expect(pages.getCurrentResult().isFetchNextPageError).toBe(true);
+
+		read.mockImplementation(() => Promise.resolve("new"));
+		void pages.fetchNextPage();
+		await wait(QUERY_REFRESH_WINDOW_MS);
+		expect(pages.getCurrentResult().data?.pages).toEqual(["new", "new"]);
+	},
+);

@@ -3,6 +3,7 @@ import {
 	type Query,
 	type QueryClient,
 } from "@tanstack/react-query";
+import { isNextPageFailed } from "../clients";
 import { sleep } from "../lib/sleep";
 
 /** The requests inside this window refetch each query once. */
@@ -14,12 +15,13 @@ export const QUERY_REFRESH_MAX_WAIT_MS = 10_000;
 type QueryPredicate = (query: Query) => boolean;
 
 /**
- * Resolves when *done* is true, or after the maximum wait. It checks *done*
- * again at each change that *subscribe* reports.
+ * Resolves when *done* is true, or after *longest*. It checks *done* again at
+ * each change that *subscribe* reports.
  */
 function until(
 	subscribe: (listener: () => void) => () => void,
 	done: () => boolean,
+	longest?: number,
 ): Promise<void> {
 	if (done()) return Promise.resolve();
 	return new Promise((resolve) => {
@@ -31,7 +33,8 @@ function until(
 		const unsubscribe = subscribe(() => {
 			if (done()) settle();
 		});
-		const timeout = setTimeout(settle, QUERY_REFRESH_MAX_WAIT_MS);
+		const timeout =
+			longest === undefined ? undefined : setTimeout(settle, longest);
 	});
 }
 
@@ -46,7 +49,9 @@ function until(
  *    read the rows before the change, and its result clears an
  *    invalidation. An invalidation also cancels a refetch in flight, so a
  *    steady stream of requests would restart a slow query.
- * 3. It invalidates the query. A visible tab refetches an active one. A
+ * 3. A refetch would clear the error of a failed next page before a person
+ *    reads it, so the query waits until that error is over.
+ * 4. It invalidates the query. A visible tab refetches an active one. A
  *    hidden tab only marks it stale, so it sends no request.
  *
  * The wait of step 2 stops after {@link QUERY_REFRESH_MAX_WAIT_MS}, so a
@@ -56,7 +61,7 @@ function until(
 class QueryRefresh {
 	readonly #queryClient: QueryClient;
 	#requests: QueryPredicate[] = [];
-	readonly #waiting = new Map<Query, QueryPredicate[]>();
+	readonly #waiting = new Set<Query>();
 
 	constructor(queryClient: QueryClient) {
 		this.#queryClient = queryClient;
@@ -74,23 +79,20 @@ class QueryRefresh {
 		for (const query of this.#queryClient.getQueryCache().findAll({
 			predicate: (one) => requests.some((matches) => matches(one)),
 		})) {
-			void this.#refresh(query, [...requests]);
+			void this.#refresh(query);
 		}
 	}
 
-	async #refresh(query: Query, requests: QueryPredicate[]): Promise<void> {
+	async #refresh(query: Query): Promise<void> {
 		// A refresh that still waits covers this change too.
-		const waiting = this.#waiting.get(query);
-		if (waiting !== undefined) {
-			waiting.push(...requests);
-			return;
-		}
-		this.#waiting.set(query, requests);
+		if (this.#waiting.has(query)) return;
+		this.#waiting.add(query);
 		const queryClient = this.#queryClient;
+		const cache = queryClient.getQueryCache();
 		await until(
 			(listener) => {
 				const mutations = queryClient.getMutationCache().subscribe(listener);
-				const queries = queryClient.getQueryCache().subscribe(listener);
+				const queries = cache.subscribe(listener);
 				return () => {
 					mutations();
 					queries();
@@ -99,10 +101,14 @@ class QueryRefresh {
 			() =>
 				queryClient.isMutating() === 0 &&
 				query.state.fetchStatus !== "fetching",
+			QUERY_REFRESH_MAX_WAIT_MS,
+		);
+		await until(
+			(listener) => cache.subscribe(listener),
+			() =>
+				!isNextPageFailed(query.state) || cache.get(query.queryHash) !== query,
 		);
 		this.#waiting.delete(query);
-		// The fetch that it waited for can have changed the answer.
-		if (!requests.some((matches) => matches(query))) return;
 		void queryClient.invalidateQueries({
 			predicate: (one) => one === query,
 			refetchType: focusManager.isFocused() ? "active" : "none",

@@ -79,5 +79,10 @@ export function setupApp() {
 			handleListDocumentComments({ body: { items: [] } }),
 		],
 	});
-	return { server, openApp, tell };
+	const openAlive = (...args: Parameters<typeof openApp>) => {
+		const signsOfLife = setInterval(signals.sendSignOfLife, 15_000);
+		onTestFinished(() => clearInterval(signsOfLife));
+		return openApp(...args);
+	};
+	return { server, openApp: openAlive, tell };
 }

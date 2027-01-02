@@ -8,7 +8,6 @@ import {
 	type Query,
 	type QueryClient,
 } from "@tanstack/react-query";
-import { isNextPageFailed } from "../clients";
 import { sleep } from "../lib/sleep";
 import { refreshQueries } from "./query-refresh";
 
@@ -23,13 +22,10 @@ const ANYTHING: Signal = { kind: "anything" };
 /** Which queries the signal makes old. */
 function changedBy(signal: Signal) {
 	const hash = hashKey([signal]);
-	return ({ meta, state }: Query) =>
-		// A refresh would clear the error before a person reads it.
-		!isNextPageFailed(state) &&
-		(meta?.changesWith?.some(
+	return ({ meta }: Query) =>
+		meta?.changesWith?.some(
 			(one) => signal.kind === "anything" || hashKey([one]) === hash,
-		) ??
-			false);
+		) ?? false;
 }
 
 /** Follows one stream to its end. False when it failed. */
