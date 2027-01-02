@@ -615,7 +615,7 @@ async fn an_account_belongs_to_one_person_who_has_no_other_there(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_comment_is_only_ever_resolved(pool: PgPool) {
+async fn a_comment_keeps_its_words_and_names_who_resolved_it(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     let person = key(ada(&pool).await);
     let comment: Uuid = sqlx::query_scalar(
@@ -640,10 +640,17 @@ async fn a_comment_is_only_ever_resolved(pool: PgPool) {
             "delete from comment where id = $1 returning id",
             "a_comment_is_final",
         ),
+        (
+            "update comment set resolved_at = now() where id = $1 returning id",
+            "who_resolved_it_is_named",
+        ),
     ] {
         assert_eq!(rule(change(sql).await), refused_by);
     }
-    let resolve = "update comment set resolved_at = now() where id = $1 returning id";
-    assert_eq!(change(resolve).await.unwrap(), comment);
-    assert_eq!(rule(change(resolve).await), "a_resolved_comment_is_final");
+    for change_of_state in [
+        "update comment set resolved_at = now(), resolved_by = written_by where id = $1 returning id",
+        "update comment set resolved_at = null, resolved_by = null where id = $1 returning id",
+    ] {
+        assert_eq!(change(change_of_state).await.unwrap(), comment);
+    }
 }
