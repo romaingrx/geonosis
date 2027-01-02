@@ -64,6 +64,9 @@ pub(super) struct SystemLine {
     pub(super) compaction: AtifCompaction,
 }
 
+/// Each one becomes records of its own, so a short line could become a lot of them.
+const MOST_RESULTS: usize = 1000;
+
 /// Several records repeat one, so a long one is no id.
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
@@ -322,7 +325,8 @@ fn user(raw: &Object) -> Option<UserLine> {
         }
         Content::Nothing => return None,
     }
-    if results.is_empty() && said.is_empty() {
+    let is_empty = results.is_empty() && said.is_empty();
+    if is_empty || results.len() > MOST_RESULTS {
         return None;
     }
     let words = match said.as_slice() {

@@ -5,6 +5,7 @@
 use std::{
     collections::BTreeSet,
     fs,
+    io::Write as _,
     path::{Path, PathBuf},
     slice,
     time::{Duration, Instant},
@@ -21,7 +22,10 @@ use axum::{
 };
 use kernel::{ids::RunId, steps::Step};
 use serde_json::{Value, json};
-use server::{authentication::SignIn, conversations::Limits};
+use server::{
+    authentication::SignIn,
+    conversations::{Conversations, Limits},
+};
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::sleep;
 
@@ -155,6 +159,16 @@ impl Work {
     async fn page(&self, run: RunId, query: &str) -> AtifPage {
         let path = format!("{}?{query}", path_of(run));
         let (status, page) = get(&self.pool, &path).await;
+        assert_eq!(status, StatusCode::OK);
+        page
+    }
+
+    /// As [`Self::page`], from a core that goes on where it was.
+    async fn page_of(&self, core: Conversations, run: RunId) -> AtifPage {
+        let person = ada(&self.pool).await;
+        let app = server::people_app(self.pool.clone(), SignIn::Off(person), core);
+        let ask = Request::get(path_of(run)).body(Body::empty()).unwrap();
+        let (status, page) = send(app, ask).await;
         assert_eq!(status, StatusCode::OK);
         page
     }
@@ -497,6 +511,51 @@ async fn what_waited_is_there_when_a_run_breaks_off(pool: PgPool) {
     assert!(others.iter().any(|data| data["text"] == "other"));
 }
 
+/// Core can still be writing the last part when the run ends.
+#[sqlx::test]
+async fn a_part_that_lands_after_the_run_is_over_has_its_place(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let pieces = recording("large-result");
+    let is_result = |piece: &ConversationPiece| matches!(piece, ConversationPiece::Text { file, .. } if !is_lines(file.as_str()));
+    let (results, mut lines): (Vec<_>, Vec<_>) = pieces.into_iter().partition(is_result);
+    let end = lines.pop().unwrap();
+    work.say_all(
+        run,
+        &[&results, lines.as_slice(), slice::from_ref(&end)].concat(),
+    )
+    .await;
+    let expected = output_of(&work.translated(run).await, "toolu_11");
+    Work::forget(run);
+
+    // The last line comes in two halves.
+    let Some(ConversationPiece::Text { file, text: last }) = lines.pop() else {
+        panic!("no last line");
+    };
+    let (start, rest) = last.split_at(20);
+    lines.push(text(file.as_str(), start));
+    let late = [results.as_slice(), &[text(file.as_str(), rest), end]].concat();
+    let core = conversations();
+    work.say_to(core.clone(), run, 0, &lines).await;
+    work.now = work.now.plus(Duration::from_hours(24));
+    work.run_until(|step| matches!(step, Step::End(..))).await;
+    assert!(work.page_of(core.clone(), run).await.is_current);
+    let mut raw = fs::OpenOptions::new()
+        .append(true)
+        .open(file_of(run))
+        .unwrap();
+    for piece in &late {
+        writeln!(raw, "{}", serde_json::to_string(piece).unwrap()).unwrap();
+    }
+    assert!(work.page_of(core, run).await.is_current);
+    let kept = fs::read_to_string(atif_of(run)).unwrap();
+    let records = work.translated(run).await;
+    assert_eq!(output_of(&records, "toolu_11"), expected);
+    fs::remove_file(atif_of(run)).unwrap();
+    work.translated(run).await;
+    assert_eq!(fs::read_to_string(atif_of(run)).unwrap(), kept);
+}
+
 /// An agent can send parts too, because it can read the token of its run.
 #[sqlx::test]
 async fn short_lines_cannot_become_a_huge_file(pool: PgPool) {
@@ -510,11 +569,7 @@ async fn short_lines_cannot_become_a_huge_file(pool: PgPool) {
     };
     let core = conversations::limited(limits);
     work.say_to(core.clone(), run, 0, &pieces).await;
-    let person = ada(&work.pool).await;
-    let app = server::people_app(work.pool.clone(), SignIn::Off(person), core);
-    let ask = Request::get(path_of(run)).body(Body::empty()).unwrap();
-    let (status, page): (_, AtifPage) = send(app, ask).await;
-    assert_eq!((status, page.is_current), (StatusCode::OK, false));
+    assert!(!work.page_of(core, run).await.is_current);
     assert!(fs::metadata(atif_of(run)).unwrap().len() <= 3_000_000);
 }
 
@@ -530,12 +585,21 @@ async fn a_line_that_is_hard_to_read_stays_as_a_text(pool: PgPool) {
         "timestamp": "2027-01-01T10:00:00Z",
         "message": {"content": "Hi"},
     });
-    let pieces = [text("-pod/session.jsonl", &format!("{deep}\n{long}\n"))];
+    let result = json!({"type": "tool_result", "tool_use_id": "toolu_1", "content": "x"});
+    let many = json!({
+        "type": "user",
+        "uuid": "many",
+        "timestamp": "2027-01-01T10:00:00Z",
+        "message": {"content": vec![result; 1001]},
+    });
+    let lines = format!("{deep}\n{long}\n{many}\n");
+    let pieces = [text("-pod/session.jsonl", &lines)];
     work.say_all(run, &pieces).await;
     let unknown = untranslated(&work.translated(run).await, "unknown");
-    assert_eq!(unknown.len(), 2);
+    assert_eq!(unknown.len(), 3);
     assert_eq!(unknown[0]["text"], format!("{deep}\n"));
     assert_eq!(unknown[1]["line"], long);
+    assert_eq!(unknown[2]["line"], many);
 }
 
 #[sqlx::test]

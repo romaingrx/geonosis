@@ -30,6 +30,9 @@ pub(super) struct Progress {
     made: u64,
     /// What is not in the file yet.
     batch: Vec<u8>,
+    /// How long the raw file was when its run was over without an end. The translator has given
+    /// up what waited, so it cannot go on when a last part still comes.
+    finished_at: Option<u64>,
     limits: Limits,
     folder: PathBuf,
     target: Target,
@@ -63,13 +66,15 @@ pub(super) fn catch_up(
         harness,
         is_over,
     } = source;
-    if open(raw)?.is_none() {
+    let Some(file) = open(raw)? else {
         return Ok(None);
-    }
+    };
+    let size = file.metadata()?.len();
     let mut now = match before {
-        Some(now) => now,
-        None if is_from(atif, *harness)? && ends(atif)? => return Ok(None),
-        None => Progress::start(atif, *harness, folder, limits)?,
+        Some(now) if now.finished_at == Some(size) => return Ok(Some(now)),
+        Some(now) if now.finished_at.is_none() => now,
+        _ if is_from(atif, *harness)? && ends(atif)? => return Ok(None),
+        _ => Progress::start(atif, *harness, folder, limits)?,
     };
     // Another core can still be at work on it, while this one takes its place.
     now.target.file.lock()?;
@@ -77,6 +82,7 @@ pub(super) fn catch_up(
     if *is_over && !has_ended {
         let rest = now.translator.finish();
         now.add(&rest)?;
+        now.finished_at = Some(size);
     }
     now.write()?;
     now.target.file.sync_data()?;
@@ -102,6 +108,7 @@ impl Progress {
             read: 0,
             made: 0,
             batch: Vec::new(),
+            finished_at: None,
             limits,
             folder: folder.to_owned(),
             target: Target { file, new },
