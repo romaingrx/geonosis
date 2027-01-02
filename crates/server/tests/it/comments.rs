@@ -27,10 +27,12 @@ use crate::{
         edit_criterion, is_build, is_check, is_plan, is_review, is_writing, link, planned_with,
     },
     client::{enroll, get, member, post, post_as},
+    questions::say,
     work::{Work, covers, criterion, goal_text, handed_in},
 };
 
 const SECTION: &str = "\n# What people said about its parts\n\n";
+const QUESTION: &str = "First. The web asks the server?";
 const RULE: &str = "Keep these comments in mind. The goal, the criteria and the approved change of the map win over them.";
 
 fn folds(revision: u32) -> CommentPart {
@@ -58,10 +60,18 @@ fn about_the_promise() -> CommentPart {
 }
 
 fn words_of(run: RunId) -> CommentPart {
+    passage(PassageSource::Run {
+        run: Uuid::from_u128(run.get()),
+    })
+}
+
+fn words_of_question(decision: Uuid) -> CommentPart {
+    passage(PassageSource::Question { decision })
+}
+
+fn passage(source: PassageSource) -> CommentPart {
     CommentPart::Passage {
-        source: PassageSource::Run {
-            run: Uuid::from_u128(run.get()),
-        },
+        source,
         quote: TextQuote {
             exact: "The web asks".to_owned(),
             prefix: "First. ".to_owned(),
@@ -403,6 +413,40 @@ async fn nobody_quotes_hidden_work_or_another_issue(pool: PgPool) {
     assert_eq!(refused(&work, &blank).await, invalid);
 }
 
+/// The one that its run asked last.
+async fn the_question(work: &Work) -> Uuid {
+    let asked = "select id from decision where from_run order by id desc limit 1";
+    sqlx::query_scalar(asked)
+        .fetch_one(&work.pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn only_what_a_run_of_the_issue_asked_takes_a_comment(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_plan).await;
+    work.ask(Caller::Run(run), run, QUESTION).await.unwrap();
+    let asked = words_of_question(the_question(&work).await);
+    let quoted = comment(&work, &asked, "Why?").await;
+    assert_eq!((&*quoted.words, &quoted.about), ("The web asks", &asked));
+
+    let of_core: Uuid = sqlx::query_scalar(
+        "insert into decision (subject, product, issue_id, version, question, input, asked_id)
+        select 'question', product, issue_id, 'now', question, input, asked_id
+        from decision where from_run returning id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let outdated = (StatusCode::CONFLICT, ErrorCode::Outdated);
+    let body = saying(&words_of_question(of_core), "Why?");
+    assert_eq!(refused(&work, &body).await, outdated);
+
+    work.issue = work.another_issue().await;
+    assert_eq!(refused(&work, &saying(&asked, "Why?")).await, outdated);
+}
+
 #[sqlx::test]
 async fn who_has_no_access_learns_nothing(pool: PgPool) {
     let work = Work::new(pool.clone()).await;
@@ -575,6 +619,32 @@ async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) 
     let to_review = prompt_with_the_promise(&mut work, is_review).await;
     assert_eq!(read_as(&to_review), Some(&*to_all));
     assert!(!to_review.contains("The web asks"), "{to_review}");
+}
+
+#[sqlx::test]
+async fn who_plans_or_builds_reads_what_is_said_about_a_question(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    work.ask(Caller::Run(run), run, QUESTION).await.unwrap();
+    let asked = words_of_question(the_question(&work).await);
+    comment(&work, &asked, "Not the web").await;
+    work.give(run, &handed_in(planned_with(link()))).await;
+    say(&work, "Both").await.unwrap();
+
+    let plan = work.until_running(is_plan).await;
+    let said = about(
+        "About this passage of what an earlier run asked",
+        "The web asks",
+        "Not the web",
+    );
+    assert_eq!(read_as(&work.prompt(plan).await), Some(&*said));
+    work.give(plan, &handed_in(planned_with(link()))).await;
+    let writing = work.until_running(is_writing).await;
+    assert_eq!(read_as(&work.prompt(writing).await), None);
+    let build = work.until_running(is_build).await;
+    assert_eq!(read_as(&work.prompt(build).await), Some(&*said));
+    let review = work.until_running(is_review).await;
+    assert_eq!(read_as(&work.prompt(review).await), None);
 }
 
 async fn prompt_with_the_promise(work: &mut Work, job: fn(&Job) -> bool) -> String {

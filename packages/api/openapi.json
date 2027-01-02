@@ -7585,6 +7585,26 @@
           },
           {
             "type": "object",
+            "description": "What a run asked a person.",
+            "required": [
+              "decision",
+              "kind"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "question"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "A text that people edit, as it was in this version.",
             "required": [
               "document",

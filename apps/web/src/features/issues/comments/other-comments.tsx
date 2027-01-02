@@ -32,7 +32,10 @@ interface OtherCommentsProps {
 }
 
 const isOfRun = (about: CommentPart) =>
-	about.kind === "passage" && about.source.kind === "run";
+	about.kind === "passage" && about.source.kind !== "document";
+
+const isOfQuestion = (about: CommentPart) =>
+	about.kind === "passage" && about.source.kind === "question";
 
 /** The comments, and the unsent ones, on parts without a place on the page. */
 export function OtherComments({
@@ -44,9 +47,7 @@ export function OtherComments({
 	const { t } = useLingui();
 	const unshown = comments.all.filter(({ about }) => !isShown(about));
 	const others = unshown.filter(({ about }) => !isOfRun(about));
-	const unsent = comments.drafts.filter(
-		({ about }) => !isOfRun(about) && !isShown(about),
-	);
+	const unsent = comments.drafts.filter(({ about }) => !isShown(about));
 	return (
 		<>
 			<PartSection
@@ -55,14 +56,19 @@ export function OtherComments({
 				comments={comments}
 				all={others.filter(({ about }) => isCurrent(about))}
 				unsent={unsent.filter(
-					(one) => one.text !== null && isCurrent(one.about),
+					({ about, text }) =>
+						text !== null && !isOfRun(about) && isCurrent(about),
 				)}
 			/>
-			{/* The text can be folded, or on a later page. */}
+			{/* What a run said can be folded, or on a later page. It holds its
+			    unsent comments there, and a question that was answered does not. */}
 			<PartSection
 				title={t`Comments on what runs said`}
 				comments={comments}
 				all={unshown.filter(({ about }) => isOfRun(about))}
+				unsent={unsent.filter(
+					({ about, text }) => text !== null && isOfQuestion(about),
+				)}
 			/>
 			<PartSection
 				title={t`Comments on an earlier version`}

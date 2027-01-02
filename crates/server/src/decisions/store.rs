@@ -283,6 +283,19 @@ pub(super) async fn count_from_run(db: impl PgExecutor<'_>, run: RunId) -> sqlx:
     count.fetch_one(db).await
 }
 
+/// What the runs of this issue asked, also when somebody answered.
+pub(crate) async fn from_runs(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+) -> sqlx::Result<Vec<DecisionId>> {
+    let ids = sqlx::query_scalar!(
+        r#"select id as "id: KeyColumn" from decision where issue_id = $1 and from_run"#,
+        issue.uuid(),
+    );
+    let ids = ids.fetch_all(db).await?;
+    Ok(ids.into_iter().map(DecisionId::from).collect())
+}
+
 /// What this question about a merge of this issue covers.
 pub(crate) async fn merge_version(
     db: impl PgExecutor<'_>,

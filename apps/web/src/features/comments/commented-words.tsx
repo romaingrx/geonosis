@@ -1,7 +1,7 @@
 import {
 	type CommentTarget,
 	type DocumentText,
-	type RunSource,
+	type RunText,
 	partKey,
 } from "@geonosis/logic/comments";
 import { AnnotatedMarkdown } from "@geonosis/ui/components/markdown";
@@ -22,11 +22,16 @@ import { PartComments } from "./part-comments";
 import { countMessages, ThreadMarker } from "./thread-marker";
 import type { Comments, ThreadPlace } from "./use-comments";
 import { useOpenedThread } from "./use-opened-thread";
-import { unsentIn, type WordThread, wordThreads } from "./word-threads";
+import {
+	isWritingIn,
+	unsentIn,
+	type WordThread,
+	wordThreads,
+} from "./word-threads";
 
 interface CommentedWordsProps {
 	comments: Comments;
-	source: RunSource | DocumentText;
+	source: RunText | DocumentText;
 	/** What a comment on these words is about. Null while they take none. */
 	target: ((quote: TextQuote) => CommentTarget) | null;
 	text: string;
@@ -94,9 +99,7 @@ export function CommentedWords({
 						marker: (
 							<ThreadMarker
 								comments={shown}
-								isWriting={unsentIn(comments, thread).some(
-									(one) => one.text !== null,
-								)}
+								isWriting={isWritingIn(comments, thread)}
 							/>
 						),
 						content: (

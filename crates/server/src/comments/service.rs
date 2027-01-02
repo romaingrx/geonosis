@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     context::Context,
-    documents,
+    decisions, documents,
     goals::{self, Goal},
     history::{Authorized, Change, Entry, changed},
     issues,
@@ -73,7 +73,8 @@ impl Comments {
             .await
             .map_err(|error| error.or_hidden(hidden()))?;
         let runs = runs::of_issue(change.connection(), issue.id).await?;
-        if !Parts::of_issue(&planned, goal.as_ref(), &runs).has(about.part()) {
+        let questions = decisions::from_runs(change.connection(), issue.id).await?;
+        if !Parts::of_issue(&planned, goal.as_ref(), &runs, &questions).has(about.part()) {
             return Err(CommentError::Outdated);
         }
         insert(change, Some(issue.id), about.part(), goal.as_ref(), remark).await
