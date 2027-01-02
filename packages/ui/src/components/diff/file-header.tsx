@@ -11,7 +11,7 @@ import { visible } from "./visible";
 interface FileHeaderProps {
 	file: DiffFile;
 	/** Leads to the same change elsewhere, for a file without lines here. */
-	source: ReactNode;
+	source?: ReactNode;
 }
 
 /** The line over the code of a file. Its height is the one that the library

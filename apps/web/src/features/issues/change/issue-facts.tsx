@@ -25,7 +25,7 @@ export function IssueFacts({ issue, change, isLoading }: IssueFactsProps) {
 	return (
 		<KeyFacts>
 			<StageFact issue={issue} />
-			<NowFact change={change} missing={missing} />
+			<NowFact issue={issue.number} change={change} missing={missing} />
 			<KeyFact
 				label={t`Proven`}
 				value={change ? <Proven covers={change.covers} /> : missing}

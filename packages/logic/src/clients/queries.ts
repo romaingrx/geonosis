@@ -97,3 +97,53 @@ export function sdkPagesQuery<
 		getNextPageParam: (page) => page.next,
 	});
 }
+
+interface ReadGrowing<
+	TData extends { next: string | undefined },
+	TPage extends { items: ReadonlyArray<unknown> },
+	TError,
+	TKey extends QueryKey,
+> extends Pick<
+	UseQueryOptions<TData, RequestError, TData, TKey>,
+	"refetchInterval"
+> {
+	queryKey: TKey;
+	/** The generated schema of the operation. */
+	schema: z.ZodType<NoInfer<TPage>>;
+	send: (
+		cursor: Cursor,
+		signal: AbortSignal,
+	) => Promise<SdkResult<TPage, TError>>;
+	/** Before the first page. */
+	start: TData;
+	add: (data: TData, page: TPage) => TData;
+}
+
+/** The query of a list that only grows at its end. A refresh asks only for what
+ *  is new. */
+export function sdkGrowingQuery<
+	TData extends { next: string | undefined },
+	TPage extends { items: ReadonlyArray<unknown> },
+	TError,
+	TKey extends QueryKey,
+>({
+	queryKey,
+	schema,
+	send,
+	start,
+	add,
+	...options
+}: ReadGrowing<TData, TPage, TError, TKey>) {
+	return queryOptions<TData, RequestError, TData, TKey>({
+		...options,
+		queryKey,
+		queryFn: async ({ client, signal }) => {
+			const read = async (data: TData): Promise<TData> => {
+				const page = await unwrapSdk(send(data.next, signal), schema);
+				const more = add(data, page);
+				return page.items.length === 0 ? more : read(more);
+			};
+			return read(client.getQueryData<TData>(queryKey) ?? start);
+		},
+	});
+}

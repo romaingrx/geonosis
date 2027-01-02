@@ -24,8 +24,8 @@ interface DiffViewProps {
 	ref: Ref<DiffViewHandle>;
 	files: ReadonlyArray<DiffFile>;
 	layout: DiffLayout;
-	/** Leads to the same change elsewhere. */
-	source: ReactNode;
+	/** Leads to the same change elsewhere, if there is one. */
+	source?: ReactNode;
 	/** Called with the path of the file at the top. */
 	onScrolled: (path: string) => void;
 }
@@ -63,6 +63,7 @@ export function DiffView({
 			files.map((file) => ({
 				id: file.path,
 				type: "diff" as const,
+				version: versionOf(file),
 				fileDiff: fileDiff(file),
 			})),
 		[files],
@@ -97,6 +98,18 @@ export function DiffView({
 			}}
 		/>
 	);
+}
+
+const versions = new WeakMap<DiffFile, number>();
+let newest = 0;
+
+/** The library draws a file again only when this changes. */
+function versionOf(file: DiffFile): number {
+	const known = versions.get(file);
+	if (known !== undefined) return known;
+	newest += 1;
+	versions.set(file, newest);
+	return newest;
 }
 
 /** The keys that scroll only reach an element that takes the focus. */

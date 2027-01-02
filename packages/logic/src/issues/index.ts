@@ -32,7 +32,8 @@ export type {
 	Topic,
 } from "@geonosis/api/types";
 export { answererName } from "./answerer-name";
-export { codeOf, gitHubUrl, staleCode } from "./merge-code";
+export { codeOf, gitHubUrl, openMergeOf, staleCode } from "./merge-code";
+export { hasStarted, isOver } from "./run-status";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
 export {

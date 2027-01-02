@@ -14,7 +14,7 @@ import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
 import { CodePage } from "../../features/issues/code/code-page";
-import { CodeSkeleton } from "../../features/issues/code/code-skeleton";
+import { CodePending } from "../../features/issues/code/code-pending";
 import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/$number_/code/$decision")({
@@ -60,17 +60,6 @@ function CodeRoute() {
 			width="fill"
 		>
 			<CodePage issue={issue} decision={decision} part={part} />
-		</Page>
-	);
-}
-
-function CodePending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
-	return (
-		<Page title={title} width="fill">
-			<output className="sr-only">{title}</output>
-			<CodeSkeleton />
 		</Page>
 	);
 }
