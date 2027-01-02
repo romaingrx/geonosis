@@ -13,13 +13,10 @@ import {
 } from "@geonosis/api/zod";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { sdkQuery, unwrapSdk } from "../clients";
+import { SAVED, sdkQuery, unwrapSdk } from "../clients";
 import type { RequestError } from "../errors";
 import { startsEmpty } from "../forms";
-import { isAtWork } from "../issues";
 import { conversationKeys } from "./keys";
-
-const REFRESH_INTERVAL_MS = 5000;
 
 export const messageTextSchema = z.object({
 	text: startsEmpty(zNewMessage.shape.text),
@@ -34,11 +31,7 @@ export function messagesQueryOptions(
 		queryKey: conversationKeys.messages(run.id),
 		schema: zGetRunMessagesResponse,
 		send: (signal) => getRunMessages({ client, path: { id: run.id }, signal }),
-		// The next run can read what this one did not.
-		refetchInterval: ({ state }) =>
-			isAtWork(run) || state.data?.items.some(({ read }) => read === null)
-				? REFRESH_INTERVAL_MS
-				: false,
+		changesWith: [SAVED],
 	});
 }
 

@@ -1,7 +1,8 @@
 use api::{
     code::CodePart,
     errors::{ErrorBody, ErrorCode},
-    runs::{Assignment, ConversationPart, HandIn, Kept},
+    runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
+    signals::Signal,
 };
 use axum::{
     Router,
@@ -33,6 +34,8 @@ use crate::{
     keys::Key as _,
     moments,
     products::Product,
+    reports::report,
+    signals,
     state::{Depends, Pods},
 };
 
@@ -160,10 +163,22 @@ async fn add_to_conversation(
         .append(own.run, part.position, &part.pieces)
         .await
         .map_err(|error| refusal(own.run, &error))?;
+    let is_first_or_last = part.position == 0 || part.pieces.contains(&ConversationPiece::End);
     // `geo` does not wait for it, because it can take long after a restart of core.
     tokio::spawn(async move {
         if let Err(error) = own.runs.translate(own.run, &pods.conversations).await {
             log_behind(own.run, &error);
+        }
+        let run = own.run.uuid();
+        let mut changed = vec![Signal::Conversation { run }];
+        if is_first_or_last {
+            // The issue shows how much core has.
+            changed.push(Signal::Saved);
+        }
+        for signal in changed {
+            if let Err(error) = signals::send(&pods.pool, &signal).await {
+                report(&error);
+            }
         }
     });
     Ok(Json(Kept { next }))
@@ -191,11 +206,14 @@ async fn add_code(
 ) -> Result<Json<Kept>, Failure> {
     let run = own.open(moments::now()?).await?;
     let _permit = own.open_requests.admit(own.run)?;
-    let next = code::add(&run, &pods.conversations.code(), &part)
+    let next = code::add(&run, &pods.conversations.code(), &pods.pool, &part)
         .await
         .map_err(|error| match error {
             AddCodeError::NoBuild => Failure::new(ErrorCode::NotAllowed, &error),
             AddCodeError::Unkept(error) => unkept(own.run, &error),
+            AddCodeError::Failed(_) | AddCodeError::Database(_) => {
+                Failure::new(ErrorCode::Internal, &error)
+            }
         })?;
     Ok(Json(Kept { next }))
 }

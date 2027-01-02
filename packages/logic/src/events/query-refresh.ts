@@ -2,12 +2,11 @@ import {
 	focusManager,
 	type Query,
 	type QueryClient,
-	type QueryFilters,
 } from "@tanstack/react-query";
 import { sleep } from "../lib/sleep";
 
 /** The requests inside this window refetch each query once. */
-export const QUERY_REFRESH_WINDOW_MS = 500;
+export const QUERY_REFRESH_WINDOW_MS = 200;
 
 /** No wait of a refresh is longer than this. */
 export const QUERY_REFRESH_MAX_WAIT_MS = 10_000;
@@ -37,20 +36,18 @@ function until(
 }
 
 /**
- * Refetches the queries that a change on the server can make old. Each
- * round of the loop does these steps:
+ * Refetches the queries that a change on the server can make old:
  *
  * 1. It waits for the window, so a burst of requests refetches each query
  *    once.
- * 2. It waits until no mutation is pending and no fetch of a matched query
- *    is in flight. A refetch during a save can overwrite its optimistic
+ * 2. Each matched query waits until no mutation is pending and no fetch of its
+ *    own is in flight. A refetch during a save can overwrite its optimistic
  *    value, and the save refetches when it settles. A fetch in flight can
  *    read the rows before the change, and its result clears an
  *    invalidation. An invalidation also cancels a refetch in flight, so a
  *    steady stream of requests would restart a slow query.
- * 3. It invalidates the matched queries. A visible tab refetches the
- *    active queries. A hidden tab only marks them stale, so it sends no
- *    request, and the focus refetch fetches them when the user comes back.
+ * 3. It invalidates the query. A visible tab refetches an active one. A
+ *    hidden tab only marks it stale, so it sends no request.
  *
  * The wait of step 2 stops after {@link QUERY_REFRESH_MAX_WAIT_MS}, so a
  * long upload or a fetch that never settles does not stop the refreshes. A
@@ -59,7 +56,7 @@ function until(
 class QueryRefresh {
 	readonly #queryClient: QueryClient;
 	#requests: QueryPredicate[] = [];
-	#running = false;
+	readonly #waiting = new Set<Query>();
 
 	constructor(queryClient: QueryClient) {
 		this.#queryClient = queryClient;
@@ -67,29 +64,25 @@ class QueryRefresh {
 
 	request(matches: QueryPredicate): void {
 		this.#requests.push(matches);
-		if (!this.#running) void this.#run();
+		if (this.#requests.length === 1) void this.#endOfWindow();
 	}
 
-	async #run(): Promise<void> {
-		this.#running = true;
-		try {
-			while (this.#requests.length > 0) {
-				// oxlint-disable-next-line no-await-in-loop -- each round takes the requests that arrived during the previous round
-				await this.#round();
-			}
-		} finally {
-			this.#running = false;
-		}
-	}
-
-	async #round(): Promise<void> {
-		const queryClient = this.#queryClient;
+	async #endOfWindow(): Promise<void> {
 		await sleep(QUERY_REFRESH_WINDOW_MS);
 		const requests = this.#requests;
 		this.#requests = [];
-		const filters: QueryFilters = {
-			predicate: (query) => requests.some((matches) => matches(query)),
-		};
+		for (const query of this.#queryClient.getQueryCache().findAll({
+			predicate: (one) => requests.some((matches) => matches(one)),
+		})) {
+			void this.#refresh(query);
+		}
+	}
+
+	async #refresh(query: Query): Promise<void> {
+		// A refresh that still waits covers this change too.
+		if (this.#waiting.has(query)) return;
+		this.#waiting.add(query);
+		const queryClient = this.#queryClient;
 		await until(
 			(listener) => {
 				const mutations = queryClient.getMutationCache().subscribe(listener);
@@ -100,10 +93,12 @@ class QueryRefresh {
 				};
 			},
 			() =>
-				queryClient.isMutating() === 0 && queryClient.isFetching(filters) === 0,
+				queryClient.isMutating() === 0 &&
+				query.state.fetchStatus !== "fetching",
 		);
+		this.#waiting.delete(query);
 		void queryClient.invalidateQueries({
-			...filters,
+			predicate: (one) => one === query,
 			refetchType: focusManager.isFocused() ? "active" : "none",
 		});
 	}

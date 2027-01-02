@@ -8,7 +8,7 @@ mod origins;
 
 pub(crate) use self::{
     extractors::{Bearer, Json, Path, Query},
-    failures::{Failure, UsualErrors, method_not_allowed, report, unknown_path},
+    failures::{Failure, UsualErrors, method_not_allowed, unknown_path},
     hosts::{LocalAddress, refuse_foreign_names},
     limits::{OpenRequests, REQUEST_LIMIT, TooManyRequests, finish, limit_time},
     origins::foreign_page,

@@ -26,7 +26,7 @@ import { setupApp } from "../app";
 import { findFact } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 const MERGE: Decision = {
 	id: "01a2c1ba-0000-7000-8000-000000000001",
@@ -358,7 +358,7 @@ describe("an open page", () => {
 				},
 			}),
 		);
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(await screen.findByText(/moved the issue/)).toBeVisible();
 		expect(await findFact("Stage")).toHaveTextContent("Ship");
 	});
@@ -473,7 +473,7 @@ describe("a question on the page of an issue", () => {
 		await screen.findByRole("heading", { name: "What must be true" });
 		expect(screen.queryByRole("form")).toBeNull();
 		show({ decisions: [MERGE] });
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(
 			await screen.findByRole("form", { name: MERGE.question }),
 		).toBeVisible();
@@ -504,7 +504,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			decisions: [{ ...GOAL, question: "Do you want this map?" }, MERGE],
 		});
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		await screen.findByRole("button", { name: /Do you want this map/ });
 		await user.keyboard("rks");
 		expect(reason()).toHaveValue("It works");
@@ -518,7 +518,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			decisions: [{ ...MERGE, id: GOAL.id, version: "the second commit" }],
 		});
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(await screen.findByText("It works")).toBeVisible();
 		expect(screen.queryByRole("textbox")).toBeNull();
 
@@ -542,7 +542,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			decisions: [answered(MERGE, "It works"), { ...MERGE, ...second }],
 		});
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		await screen.findByRole("form", { name: second.question });
 		await user.click(option("Yes"));
 		expect(await screen.findByRole("alertdialog")).toBeVisible();
@@ -557,7 +557,7 @@ describe("a question on the page of an issue", () => {
 		openApp("/issues/7");
 		await screen.findByRole("form", { name: MERGE.question });
 		show({ decisions: [other] });
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		await waitFor(() =>
 			expect(screen.queryByRole("button", { name: /Waits for/ })).toBeNull(),
 		);
@@ -571,10 +571,10 @@ describe("a question on the page of an issue", () => {
 		await openQuestion(MERGE);
 		await writeReason("It works", { user });
 		show({});
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(await screen.findByText(/You wrote/)).toBeVisible();
 		show({ decisions: [MERGE] });
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		const box = await screen.findByRole("textbox");
 		expect(box).toHaveValue("It works");
 		await user.clear(box);

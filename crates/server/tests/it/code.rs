@@ -14,7 +14,7 @@ use axum::{
 };
 use kernel::{commits::CommitHash, ids::PersonId, issues::IssueState, repos::Commits, steps::Step};
 use serde::de::DeserializeOwned;
-use server::{authentication::SignIn, github::GitHub};
+use server::{authentication::SignIn, github::GitHub, signals::Signals};
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
@@ -88,6 +88,7 @@ impl Reading {
             SignIn::Off(person),
             self.github.clone(),
             conversations(),
+            Signals::default(),
         );
         send(app, Request::get(path).body(Body::empty()).unwrap()).await
     }

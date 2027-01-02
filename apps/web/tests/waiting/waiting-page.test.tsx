@@ -13,7 +13,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 const GOAL: OpenDecision = {
 	id: "01a2d2bb-297a-7a39-859c-844deacd12d5",
@@ -102,7 +102,7 @@ describe("the number in the sidebar", () => {
 			await nav.findByRole("link", { name: "Waiting for you 2" }),
 		).toBeVisible();
 		wait();
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(
 			await nav.findByRole("link", { name: "Waiting for you" }),
 		).toBeVisible();

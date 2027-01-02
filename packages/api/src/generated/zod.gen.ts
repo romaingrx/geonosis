@@ -871,6 +871,26 @@ export const zSession = z.object({
 });
 
 /**
+ * What can have changed. It never says how, so a page reads it again as usual.
+ */
+export const zSignal = z.union([
+    z.object({
+        kind: z.enum(['anything'])
+    }),
+    z.object({
+        kind: z.enum(['saved'])
+    }),
+    z.object({
+        kind: z.enum(['conversation']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['code']),
+        run: z.uuid()
+    })
+]);
+
+/**
  * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
  * them again when they come more than once.
  */
@@ -1764,3 +1784,5 @@ export const zComeBackQuery = z.object({
     code: z.string().optional(),
     error: z.string().optional()
 });
+
+export const zFollowSignalsResponse = zSignal;

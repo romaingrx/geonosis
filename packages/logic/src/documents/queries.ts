@@ -1,7 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import { getVersion, listVersions } from "@geonosis/api/sdk";
 import { zGetVersionResponse, zListVersionsResponse } from "@geonosis/api/zod";
-import { sdkQuery } from "../clients";
+import { SAVED, sdkQuery } from "../clients";
 import { documentKeys } from "./keys";
 
 export function versionsQueryOptions(client: Client, id: string) {
@@ -9,6 +9,7 @@ export function versionsQueryOptions(client: Client, id: string) {
 		queryKey: documentKeys.versions(id),
 		schema: zListVersionsResponse,
 		send: (signal) => listVersions({ client, path: { id }, signal }),
+		changesWith: [SAVED],
 	});
 }
 

@@ -122,6 +122,8 @@ describe("refreshQueries", () => {
 	});
 
 	it("waits until no mutation is pending", async () => {
+		observe("tasks", () => Promise.resolve("tasks"));
+		await vi.advanceTimersByTimeAsync(0);
 		const save = pendingSave();
 
 		refreshQueries(queryClient, isKey("tasks"));
@@ -147,13 +149,16 @@ describe("refreshQueries", () => {
 		expect(fetchTasks).toHaveBeenCalledTimes(2);
 	});
 
-	it("does not wait for a read in flight of a query that it does not refetch", async () => {
+	it("does not hold up a query while another one still reads", async () => {
+		const fetchTasks = vi.fn(() => Promise.resolve("tasks"));
+		observe("tasks", fetchTasks);
 		observe("runs", slowFetch().queryFn);
+		await vi.advanceTimersByTimeAsync(0);
 
-		refreshQueries(queryClient, isKey("tasks"));
+		refreshQueries(queryClient, () => true);
 		await vi.advanceTimersByTimeAsync(QUERY_REFRESH_WINDOW_MS);
 
-		expect(invalidate).toHaveBeenCalledTimes(1);
+		expect(fetchTasks).toHaveBeenCalledTimes(2);
 	});
 
 	it("waits for a save that starts while it waits for a read in flight", async () => {
@@ -191,6 +196,8 @@ describe("refreshQueries", () => {
 	});
 
 	it("refetches after the maximum wait while a mutation stays pending", async () => {
+		observe("tasks", () => Promise.resolve("tasks"));
+		await vi.advanceTimersByTimeAsync(0);
 		pendingSave();
 
 		refreshQueries(queryClient, isKey("tasks"));
