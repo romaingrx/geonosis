@@ -1,5 +1,6 @@
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
+	askedRunIds,
 	type ChangeDetails,
 	issueHistoryQueryOptions,
 } from "@geonosis/logic/issues";
@@ -13,7 +14,6 @@ import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApiClient } from "../../../use-api-client";
-import { askedRunIds } from "../change/asked-run-of";
 import type { Comments } from "../comments/use-comments";
 import { type HistoryItem, historyItems } from "./history-items";
 import { HistoryLine } from "./history-line";

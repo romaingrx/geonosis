@@ -5,11 +5,14 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{Comment, CommentFact, NamedPart, Parts, store};
+use super::{
+    Comment, CommentFact, NamedPart, Parts, Reply, State,
+    store::{self, Locked},
+};
 use crate::{
     context::Context,
     goals,
-    history::{Entry, changed},
+    history::{Authorized, Change, Entry, changed},
     issues,
     numbers::IssueNumber,
     runs,
@@ -84,24 +87,69 @@ impl Comments {
         Ok(comment)
     }
 
-    /// From now on no agent reads it. Doing it again changes nothing.
-    pub(super) async fn resolve(&self, comment: CommentId) -> Result<(), CommentError> {
+    /// Saves the reply and leaves the comment in this state, or saves nothing.
+    pub(super) async fn reply(
+        &self,
+        comment: CommentId,
+        remark: &Remark,
+        then: State,
+    ) -> Result<Reply, CommentError> {
+        let (mut change, found) = self.lock(comment, Action::WriteComment).await?;
+        let person = change.person();
+        let reply = store::reply(change.connection(), comment, person, remark).await?;
+        let replied = CommentFact::Replied { reply: reply.id };
+        let replied = Entry::new(&found.product, comment, &replied)?;
+        let moved = set(&mut change, comment, &found, then).await?;
+        let recorded = change.record(replied);
+        match moved {
+            Some(moved) => recorded.and(moved),
+            None => recorded,
+        }
+        .save()
+        .await?;
+        Ok(reply)
+    }
+
+    /// Agents read only open comments. Doing it again changes nothing.
+    pub(super) async fn set(&self, comment: CommentId, state: State) -> Result<(), CommentError> {
+        let (mut change, found) = self.lock(comment, Action::ResolveComment).await?;
+        if let Some(moved) = set(&mut change, comment, &found, state).await? {
+            change.record(moved).save().await?;
+        }
+        Ok(())
+    }
+
+    async fn lock(
+        &self,
+        comment: CommentId,
+        action: Action,
+    ) -> Result<(Change<Authorized>, Locked), CommentError> {
         let mut change = self.0.begin().await?;
         let found = store::lock(change.connection(), comment).await?;
         let found = found.ok_or(CommentError::NotFound)?;
-        let mut change = change
-            .authorize(
-                Action::ResolveComment,
-                Resource::issue(&found.product, found.issue),
-            )
+        let change = change
+            .authorize(action, Resource::issue(&found.product, found.issue))
             .await
             .map_err(|error| error.or_hidden(CommentError::NotFound))?;
-        if !found.is_open {
-            return Ok(());
-        }
-        changed(store::resolve(change.connection(), comment).await?)?;
-        let resolved = Entry::new(&found.product, comment, &CommentFact::Resolved)?;
-        change.record(resolved).save().await?;
-        Ok(())
+        Ok((change, found))
     }
+}
+
+/// None when it is in this state already.
+async fn set(
+    change: &mut Change<Authorized>,
+    comment: CommentId,
+    found: &Locked,
+    state: State,
+) -> Result<Option<Entry>, CommentError> {
+    if found.state == state {
+        return Ok(None);
+    }
+    change.require(Action::ResolveComment)?;
+    let (resolved_by, fact) = match state {
+        State::Open => (None, CommentFact::Reopened),
+        State::Resolved => (Some(change.person()), CommentFact::Resolved),
+    };
+    changed(store::set_resolved(change.connection(), comment, resolved_by).await?)?;
+    Ok(Some(Entry::new(&found.product, comment, &fact)?))
 }

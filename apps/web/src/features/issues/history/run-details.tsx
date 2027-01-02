@@ -24,7 +24,7 @@ export function RunDetails({
 		<>
 			{run.summary === null ? null : (
 				<ActivityDetailText label={t`What it said`}>
-					<RunWords run={run} comments={comments} />
+					<RunWords run={run} comments={comments} place="history" />
 				</ActivityDetailText>
 			)}
 			{run.model_answered === null ? null : (

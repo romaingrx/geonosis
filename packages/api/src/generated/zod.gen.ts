@@ -446,6 +446,11 @@ export const zNewAnswer = z.object({
     version: z.string()
 });
 
+export const zNewReply = z.object({
+    resolve: z.boolean(),
+    text: z.string().min(1).max(10000)
+});
+
 export const zNewVersion = z.object({
     content: zContent,
     read: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
@@ -461,6 +466,14 @@ export const zOutcome = z.enum([
     'broken',
     'stopped'
 ]);
+
+/**
+ * What a run said.
+ */
+export const zPassageSource = z.object({
+    kind: z.enum(['run']),
+    run: z.uuid()
+});
 
 export const zPlace = z.union([
     z.object({
@@ -770,11 +783,22 @@ export const zCommentPart = z.union([
         kind: z.enum(['map_change'])
     }),
     z.object({
-        kind: z.enum(['run_passage']),
+        kind: z.enum(['passage']),
         quote: zTextQuote,
-        run: z.uuid()
+        source: zPassageSource
     })
 ]);
+
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export const zNamedComment = z.object({
+    about: zCommentPart,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
+});
 
 export const zNewComment = z.object({
     about: zCommentPart,
@@ -861,14 +885,31 @@ export const zAtifPage = z.object({
     next: z.string()
 });
 
+export const zCommentReply = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string()
+});
+
 /**
- * What a person says about one part of an issue.
+ * Who resolved a comment.
+ */
+export const zCommentResolution = z.object({
+    at: zTimestamp,
+    by: z.string()
+});
+
+/**
+ * What a person says about one part of an issue, with everything that people answered.
  */
 export const zComment = z.object({
     about: zCommentPart,
     at: zTimestamp,
     by: z.string(),
     id: z.uuid(),
+    replies: z.array(zCommentReply),
+    resolved: zCommentResolution.nullish(),
     text: z.string(),
     words: z.string()
 });
@@ -1053,12 +1094,21 @@ export const zIssueChange = z.union([
         topic: zTopic
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['commented'])
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
+        kind: z.enum(['comment_replied']),
+        reply: zCommentReply
+    }),
+    z.object({
+        comment: zNamedComment,
         kind: z.enum(['comment_resolved'])
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['comment_reopened'])
     })
 ]);
 
@@ -1223,6 +1273,20 @@ export const zHandIn = z.object({
     result: zRunResult,
     summary: z.string()
 });
+
+export const zReopenCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReopenCommentResponse = z.void();
+
+export const zReplyToCommentBody = zNewReply;
+
+export const zReplyToCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReplyToCommentResponse = zCommentReply;
 
 export const zResolveCommentPath = z.object({
     id: z.uuid()

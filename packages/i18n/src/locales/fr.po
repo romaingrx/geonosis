@@ -136,6 +136,14 @@ msgstr "{author} a transmis une question : {from} → {to} : {question}"
 msgid "{author} refused {approval}"
 msgstr "{author} a refusé {approval}"
 
+#: ../../apps/web/src/features/issues/history/lines/comment-reopened.tsx
+msgid "{author} reopened the comment of {writer}: {text}"
+msgstr "{author} a rouvert le commentaire de {writer} : {text}"
+
+#: ../../apps/web/src/features/issues/history/lines/comment-replied.tsx
+msgid "{author} replied to the comment of {writer}: {text}"
+msgstr "{author} a répondu au commentaire de {writer} : {text}"
+
 #: ../../apps/web/src/features/issues/history/lines/comment-resolved.tsx
 msgid "{author} resolved the comment of {writer}: {text}"
 msgstr "{author} a résolu le commentaire de {writer} : {text}"
@@ -222,9 +230,21 @@ msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires 
 msgid "{proven} of {total}"
 msgstr "{proven} sur {total}"
 
+#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+msgid "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
+msgstr "{resolved, plural, one {Masquer # commentaire résolu} other {Masquer # commentaires résolus}}"
+
+#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+msgid "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
+msgstr "{resolved, plural, one {Afficher # commentaire résolu} other {Afficher # commentaires résolus}}"
+
 #: ../ui/src/value/truncated-labels.tsx
 msgid "{shown} +{overflow} more"
 msgstr "{shown} +{overflow} autres"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "{writer} resolved this <0/>"
+msgstr "{writer} l’a résolu <0/>"
 
 #: ../ui/src/data-table/filters/filter-readout.tsx
 msgid "+{hidden} more"
@@ -374,7 +394,7 @@ msgid "Bulleted list"
 msgstr "Liste à puces"
 
 #: ../../apps/web/src/features/documents/document-editor.tsx
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/issues/comments/comment-composer.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -486,7 +506,7 @@ msgstr "Commentaire pour le prochain agent"
 msgid "Comment on “{name}”"
 msgstr "Commenter « {name} »"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+#: ../../apps/web/src/features/issues/comments/comment-threads.tsx
 msgid "Comments"
 msgstr "Commentaires"
 
@@ -525,6 +545,14 @@ msgstr "Continuer avec GitHub"
 #: ../../apps/web/src/features/documents/newer-version.tsx
 msgid "Continue with my words"
 msgstr "Continuer avec mon texte"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Continue your reply"
+msgstr "Continuer votre réponse"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Continue your reply to “{line}”"
+msgstr "Continuer votre réponse à « {line} »"
 
 #: ../ui/src/lib/clipboard.ts
 msgid "Copied to clipboard."
@@ -1427,6 +1455,32 @@ msgstr "Partie ou système supprimé"
 msgid "Removed promise"
 msgstr "Promesse supprimée"
 
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Reopen"
+msgstr "Rouvrir"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Reopen the comment “{line}”"
+msgstr "Rouvrir le commentaire « {line} »"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply"
+msgstr "Répondre"
+
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply and reopen"
+msgstr "Répondre et rouvrir"
+
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply and resolve"
+msgstr "Répondre et résoudre"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+msgid "Reply to “{line}”"
+msgstr "Répondre à « {line} »"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"
 msgstr "Dépôts"
@@ -1440,13 +1494,13 @@ msgstr "La requête a échoué (HTTP {0})."
 msgid "required checks of the repo failed"
 msgstr "des vérifications obligatoires du dépôt ont échoué"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
 msgid "Resolve"
 msgstr "Résoudre"
 
-#: ../../apps/web/src/features/issues/comments/comment-list.tsx
-msgid "Resolve the comment “{text}”"
-msgstr "Résoudre le commentaire « {text} »"
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Resolve the comment “{line}”"
+msgstr "Résoudre le commentaire « {line} »"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Restore this version"

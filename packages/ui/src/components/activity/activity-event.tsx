@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { DateInput } from "../../lib/date";
-import { textVariants } from "../../lib/typography";
+import { textVariants, writtenTextClass } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import {
 	Collapsible,
@@ -19,13 +19,6 @@ const SENTENCE = cn(
 	textVariants({ tone: "muted", leading: "row" }),
 	"min-w-0 flex-1 text-pretty wrap-break-word",
 	LIFT_STRONG,
-);
-
-/** A text that a person wrote starts and ends on the edge of its box,
- *  whatever its first and last blocks are. */
-const WRITTEN_TEXT = cn(
-	textVariants({ leading: "prose" }),
-	"min-w-0 text-pretty wrap-break-word **:first:mt-0 **:last:mb-0",
 );
 
 const TIME = cn(
@@ -131,7 +124,7 @@ export function ActivityNote({
 				{children ? (
 					<div
 						className={cn(
-							WRITTEN_TEXT,
+							writtenTextClass,
 							"rounded-lg border bg-card px-3 py-2.5 text-card-foreground",
 						)}
 					>
@@ -240,7 +233,7 @@ export function ActivityDetailText({
 			<span className={textVariants({ size: "caption", tone: "muted" })}>
 				{label}
 			</span>
-			<div className={WRITTEN_TEXT}>{children}</div>
+			<div className={writtenTextClass}>{children}</div>
 		</li>
 	);
 }

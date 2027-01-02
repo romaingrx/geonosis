@@ -6,6 +6,7 @@ export type {
 	ChangeDetails,
 	Comment,
 	CommentPart,
+	CommentReply,
 	Covered,
 	Answerer,
 	Decision,
@@ -20,20 +21,26 @@ export type {
 	NewAnswer,
 	NewComment,
 	NewIssue,
+	NewReply,
 	OpenDecision,
 	Outcome,
 	PartDifference,
+	PassageSource,
 	Run,
 	RunStatus,
 	RunSummary,
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
+export { askedRunIds, askedRunOf } from "./asked-run-of";
+export { partKey } from "./part-key";
 export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,
 	openIssueMutation,
-	resolveCommentMutation,
+	replyKey,
+	replyToCommentMutation,
+	settleCommentMutation,
 	writeCommentMutation,
 } from "./mutations";
 export {

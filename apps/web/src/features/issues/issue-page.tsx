@@ -1,5 +1,6 @@
 import { toDisplayableError } from "@geonosis/logic/errors";
 import { type Issue, issueChangeQueryOptions } from "@geonosis/logic/issues";
+import { UnsavedChangesGuard } from "@geonosis/ui/forms";
 import { DetailBody, DetailLayout } from "@geonosis/ui/patterns/detail-layout";
 import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
@@ -24,7 +25,7 @@ export function IssuePage({ issue }: IssuePageProps) {
 	);
 	const comments = useComments({
 		issue: issue.number,
-		open: data?.comments ?? [],
+		all: data?.comments ?? [],
 	});
 	return (
 		<DetailBody
@@ -32,6 +33,7 @@ export function IssuePage({ issue }: IssuePageProps) {
 			facts={<IssueFacts issue={issue} change={data} isLoading={isPending} />}
 			properties={<IssueProperties issue={issue} change={data} />}
 		>
+			<UnsavedChangesGuard isDirty={() => comments.hasUnsent} />
 			<DetailLayout>
 				{data ? (
 					<IssueChange issue={issue} change={data} comments={comments} />

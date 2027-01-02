@@ -10,6 +10,166 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/comments/{id}/reopen": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Open a resolved comment again, so that the next agents read it.",
+        "operationId": "reopen_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/{id}/replies": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Reply to a comment. The same call can resolve it.",
+        "operationId": "reply_to_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/comments/{id}/resolve": {
       "post": {
         "tags": [
@@ -2994,7 +3154,7 @@
             "items": {
               "$ref": "#/components/schemas/Comment"
             },
-            "description": "Those that nobody has resolved, from old to new."
+            "description": "From old to new, also those that are resolved."
           },
           "covers": {
             "type": "array",
@@ -3098,14 +3258,15 @@
       },
       "Comment": {
         "type": "object",
-        "description": "What a person says about one part of an issue.",
+        "description": "What a person says about one part of an issue, with everything that people answered.",
         "required": [
           "id",
           "about",
           "words",
           "text",
           "by",
-          "at"
+          "at",
+          "replies"
         ],
         "properties": {
           "about": {
@@ -3121,6 +3282,24 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentReply"
+            },
+            "description": "From old to new."
+          },
+          "resolved": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommentResolution",
+                "description": "None while agents read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "text": {
             "type": "string"
@@ -3172,9 +3351,9 @@
           },
           {
             "type": "object",
-            "description": "Some words of what a run said.",
+            "description": "Some words of a text.",
             "required": [
-              "run",
+              "source",
               "quote",
               "kind"
             ],
@@ -3182,20 +3361,62 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "run_passage"
+                  "passage"
                 ]
               },
               "quote": {
                 "$ref": "#/components/schemas/TextQuote"
               },
-              "run": {
-                "type": "string",
-                "format": "uuid"
+              "source": {
+                "$ref": "#/components/schemas/PassageSource"
               }
             }
           }
         ],
         "description": "Exactly what the person read. When it changes, the comment still names the earlier one."
+      },
+      "CommentReply": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentResolution": {
+        "type": "object",
+        "description": "Who resolved a comment.",
+        "required": [
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "CommitHash": {
         "type": "string",
@@ -4397,7 +4618,7 @@
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
@@ -4411,16 +4632,56 @@
             "type": "object",
             "required": [
               "comment",
+              "reply",
               "kind"
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_replied"
+                ]
+              },
+              "reply": {
+                "$ref": "#/components/schemas/CommentReply"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
                 "enum": [
                   "comment_resolved"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_reopened"
                 ]
               }
             }
@@ -4888,6 +5149,38 @@
         },
         "additionalProperties": false
       },
+      "NamedComment": {
+        "type": "object",
+        "description": "A comment as the history names it, without what people answered.",
+        "required": [
+          "id",
+          "about",
+          "words",
+          "text",
+          "by"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewAnswer": {
         "type": "object",
         "required": [
@@ -4972,6 +5265,25 @@
             "type": "string",
             "description": "One line of text. Spaces around it are dropped.",
             "maxLength": 200,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewReply": {
+        "type": "object",
+        "required": [
+          "text",
+          "resolve"
+        ],
+        "properties": {
+          "resolve": {
+            "type": "boolean",
+            "description": "Whether the comment is then resolved. Without it, the reply opens a resolved one again."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
             "minLength": 1
           }
         },
@@ -5162,6 +5474,31 @@
           }
         },
         "additionalProperties": false
+      },
+      "PassageSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "What a run said.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "The text that a person quotes."
       },
       "Place": {
         "oneOf": [
