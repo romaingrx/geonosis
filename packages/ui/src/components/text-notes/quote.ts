@@ -40,9 +40,12 @@ const reversed = (text: string) => text.split("").toReversed().join("");
 
 const withoutSpaces = (text: string) => text.replaceAll(/\s/g, "");
 
-/** Where the quote is. When its words come more than once, the text around
- *  them decides. Spaces do not count, because a page and its source break
- *  their lines in different places. */
+const isCut = (before: string, after: string) =>
+	/[\p{L}\p{N}]$/u.test(before) && /^[\p{L}\p{N}]/u.test(after);
+
+/** Where the quote is, but not inside a longer word. When its words come more
+ *  than once, the text around them decides. Spaces do not count, because a page
+ *  and its source break their lines in different places. */
 export function findQuote(
 	source: string,
 	quote: TextQuote,
@@ -51,7 +54,12 @@ export function findQuote(
 	const exact = withoutSpaces(quote.exact);
 	const before = reversed(withoutSpaces(quote.prefix));
 	const after = withoutSpaces(quote.suffix);
-	let best: { start: number; score: number } | null = null;
+	const places = Array.from(source.matchAll(/\S/g), ({ index }) => index);
+	const isPartOfWord = (from: number, to: number) =>
+		(isCut(source.slice(Math.max(0, from - 2), from), quote.exact) &&
+			!isCut(quote.prefix, quote.exact)) ||
+		(isCut(quote.exact, source.slice(to)) && !isCut(quote.exact, quote.suffix));
+	let best: { start: number; end: number; score: number } | null = null;
 	let start = exact === "" ? -1 : text.indexOf(exact);
 	while (start !== -1) {
 		const end = start + exact.length;
@@ -60,13 +68,16 @@ export function findQuote(
 				before,
 				reversed(text.slice(Math.max(0, start - before.length), start)),
 			) + sharedStart(after, text.slice(end, end + after.length));
-		if (best === null || score > best.score) best = { start, score };
+		const from = places[start];
+		const last = places[end - 1];
+		if (
+			from !== undefined &&
+			last !== undefined &&
+			score > (best?.score ?? -1) &&
+			!isPartOfWord(from, last + 1)
+		)
+			best = { start: from, end: last + 1, score };
 		start = text.indexOf(exact, start + 1);
 	}
-	if (best === null) return null;
-	const places = Array.from(source.matchAll(/\S/g), ({ index }) => index);
-	const first = places[best.start];
-	const last = places[best.start + exact.length - 1];
-	if (first === undefined || last === undefined) return null;
-	return { start: first, end: last + 1 };
+	return best;
 }

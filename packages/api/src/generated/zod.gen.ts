@@ -252,6 +252,15 @@ export const zDescription = z.object({
 });
 
 /**
+ * Which text of a document it is.
+ */
+export const zDocumentField = z.enum([
+    'text',
+    'why',
+    'interface'
+]);
+
+/**
  * What went wrong. A code never changes its meaning.
  */
 export const zErrorCode = z.enum([
@@ -487,12 +496,20 @@ export const zOutcome = z.enum([
 ]);
 
 /**
- * What a run said.
+ * The text that a person quotes.
  */
-export const zPassageSource = z.object({
-    kind: z.enum(['run']),
-    run: z.uuid()
-});
+export const zPassageSource = z.union([
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        document: z.uuid(),
+        field: zDocumentField,
+        kind: z.enum(['document']),
+        version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    })
+]);
 
 export const zPlace = z.union([
     z.object({
@@ -825,6 +842,16 @@ export const zNewComment = z.object({
 });
 
 /**
+ * A comment on some words of a document.
+ */
+export const zNewDocumentComment = z.object({
+    field: zDocumentField,
+    quote: zTextQuote,
+    text: z.string().min(1).max(10000),
+    version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
  * An exact moment, with its offset from UTC.
  */
 export const zTimestamp = z.iso.datetime({ offset: true });
@@ -920,7 +947,8 @@ export const zCommentResolution = z.object({
 });
 
 /**
- * What a person says about one part of an issue, with everything that people answered.
+ * What a person says about one part of an issue or a document, with everything that people
+ * answered.
  */
 export const zComment = z.object({
     about: zCommentPart,
@@ -931,6 +959,13 @@ export const zComment = z.object({
     resolved: zCommentResolution.nullish(),
     text: z.string(),
     words: z.string()
+});
+
+/**
+ * From old to new.
+ */
+export const zComments = z.object({
+    items: z.array(zComment)
 });
 
 export const zDecisionState = z.union([
@@ -1324,6 +1359,20 @@ export const zAnswerDecisionPath = z.object({
 });
 
 export const zAnswerDecisionResponse = z.void();
+
+export const zListDocumentCommentsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListDocumentCommentsResponse = zComments;
+
+export const zWriteDocumentCommentBody = zNewDocumentComment;
+
+export const zWriteDocumentCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zWriteDocumentCommentResponse = zComment;
 
 export const zListVersionsPath = z.object({
     id: z.uuid()

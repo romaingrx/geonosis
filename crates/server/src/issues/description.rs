@@ -57,7 +57,7 @@ impl Content for Description {
 }
 
 /// An issue and its description have one id.
-pub(super) const fn document(issue: IssueId) -> DocumentId {
+pub(crate) const fn document(issue: IssueId) -> DocumentId {
     DocumentId::new(issue.get())
 }
 

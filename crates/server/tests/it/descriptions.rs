@@ -43,7 +43,7 @@ async fn describe<T: DeserializeOwned>(work: &Work, text: &str) -> (StatusCode, 
     post(&work.pool, &path, &serde_json::to_value(new).unwrap()).await
 }
 
-async fn describe_as(work: &Work, text: &str, number: i32) {
+pub(crate) async fn describe_as(work: &Work, text: &str, number: i32) {
     let (status, saved): (_, SavedVersion) = describe(work, text).await;
     assert_eq!((status, saved.number), (StatusCode::OK, number));
 }

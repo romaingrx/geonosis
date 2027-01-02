@@ -15,6 +15,7 @@ mod claims;
 mod client;
 mod columns;
 mod comments;
+mod comments_on_words;
 mod contract;
 mod conversations;
 mod database;

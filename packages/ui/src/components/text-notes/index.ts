@@ -9,3 +9,4 @@ export {
 } from "./place-notes";
 export { Quotable } from "./quotable";
 export type { TextQuote } from "./quote";
+export { NOT_TEXT } from "./selected-quote";

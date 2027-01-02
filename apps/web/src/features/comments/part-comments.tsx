@@ -2,7 +2,7 @@ import {
 	type Comment,
 	type CommentPart,
 	partKey,
-} from "@geonosis/logic/issues";
+} from "@geonosis/logic/comments";
 import { CommentForm } from "./comment-form";
 import { CommentThreads } from "./comment-threads";
 import type { Comments, ThreadPlace } from "./use-comments";

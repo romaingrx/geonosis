@@ -1,44 +1,39 @@
+import { type CommentPart, partKey } from "@geonosis/logic/comments";
 import {
 	askedRunIds,
 	type ChangeDetails,
-	type CommentPart,
 	type Issue,
-	partKey,
 } from "@geonosis/logic/issues";
 import {
 	InlineMarkdown,
 	inlineMarkdownText,
-	MarkdownView,
 } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
-import { ApprovedGoalLink, GoalWords } from "../../goals/embeds";
-import { CommentedPart } from "../comments/commented-part";
+import { useLingui } from "@lingui/react/macro";
+import { CommentedPart, type IssueComments } from "../../comments/embeds";
+import {
+	ApprovedGoalLink,
+	CommentedGoalText,
+	GoalWords,
+} from "../../goals/embeds";
 import { OtherComments } from "../comments/other-comments";
-import type { Comments } from "../comments/use-comments";
 import { CoverList } from "./cover-list";
 import { GoalAnswers } from "./goal-answers";
 import { MapChange } from "./map-change";
 import { OpenDecisions } from "./open-decisions";
 
-const aboutCriterion = ({
-	id,
-	revision,
-}: {
-	id: string;
-	revision: number;
-}): CommentPart => ({
-	kind: "cover",
-	cover: { kind: "criterion", id, revision },
-});
+const aboutCriterion = ({ id, revision }: { id: string; revision: number }) =>
+	({ kind: "cover", cover: { kind: "criterion", id, revision } }) as const;
 
 interface IssueChangeProps {
 	issue: Issue;
 	change: ChangeDetails;
-	comments: Comments;
+	comments: IssueComments;
 }
 
 export function IssueChange({ issue, change, comments }: IssueChangeProps) {
+	const { t } = useLingui();
 	const { goal, decisions } = change;
 	const isGoalAsked = decisions.some(
 		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
@@ -47,24 +42,38 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 		({ subject, state }) =>
 			subject.kind === "map_change" && state.kind === "open",
 	);
-	const criteria = (goal?.text.criteria ?? []).map((one) =>
-		aboutCriterion(one),
+	const criteria = goal?.text.criteria ?? [];
+	const criteriaKeys = new Set(
+		criteria.map((one) => partKey(aboutCriterion(one))),
 	);
-	const planned: CommentPart[] = [
-		...change.covers.map(
-			({ covered }) => ({ kind: "cover", cover: covered }) as const,
+	const plannedKeys = new Set([
+		...change.covers.map(({ covered }) =>
+			partKey({ kind: "cover", cover: covered }),
 		),
-		...change.planned_map.map(
-			(difference) => ({ kind: "map_change", difference }) as const,
+		...change.planned_map.map((difference) =>
+			partKey({ kind: "map_change", difference }),
 		),
-	];
+	]);
 	const askedRuns = askedRunIds(decisions, change.runs);
-	const passages = comments.all
-		.map(({ about }) => about)
-		.filter(
-			(about) => about.kind === "passage" && askedRuns.has(about.source.run),
-		);
-	const plannedKeys = new Set(planned.map((part) => partKey(part)));
+	const isShown = (about: CommentPart) => {
+		if (about.kind !== "passage") {
+			const key = partKey(about);
+			return plannedKeys.has(key) || (isGoalAsked && criteriaKeys.has(key));
+		}
+		return about.source.kind === "document" || askedRuns.has(about.source.run);
+	};
+	const isCurrent = (about: CommentPart) => {
+		// Its words keep their place in the text, or say that they are gone.
+		if (about.kind === "passage") return true;
+		const key = partKey(about);
+		return plannedKeys.has(key) || criteriaKeys.has(key);
+	};
+	const isOnInterface = [...comments.all, ...comments.drafts].some(
+		({ about }) =>
+			about.kind === "passage" &&
+			about.source.kind === "document" &&
+			about.source.field === "interface",
+	);
 	const mapChange = (
 		<MapChange
 			product={issue.product}
@@ -92,6 +101,13 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 					{isGoalAsked ? (
 						<GoalWords
 							text={goal.text}
+							renderText={(field) => (
+								<CommentedGoalText
+									goal={goal}
+									field={field}
+									comments={comments}
+								/>
+							)}
 							renderCriterion={(criterion, row) => {
 								const about = aboutCriterion(criterion);
 								// The row under "What must be true" has its comments.
@@ -108,10 +124,18 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 							}}
 						/>
 					) : (
-						<MarkdownView
-							source={goal.text.why}
-							className={textVariants({ tone: "muted" })}
-						/>
+						<div className={textVariants({ tone: "muted" })}>
+							<CommentedGoalText goal={goal} field="why" comments={comments} />
+							{isOnInterface ? (
+								<Section title={t`Interface`} size="group">
+									<CommentedGoalText
+										goal={goal}
+										field="interface"
+										comments={comments}
+									/>
+								</Section>
+							) : null}
+						</div>
 					)}
 					<GoalAnswers goal={goal} decisions={decisions} />
 				</Section>
@@ -120,8 +144,8 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 			{isMapAsked ? null : mapChange}
 			<OtherComments
 				comments={comments}
-				shown={[...planned, ...passages, ...(isGoalAsked ? criteria : [])]}
-				current={[...planned, ...criteria]}
+				isShown={isShown}
+				isCurrent={isCurrent}
 			/>
 		</>
 	);

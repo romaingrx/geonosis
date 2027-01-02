@@ -1,18 +1,18 @@
 import {
 	type Comment,
 	type CommentPart,
+	type CommentTarget,
 	partKey,
-} from "@geonosis/logic/issues";
+} from "@geonosis/logic/comments";
 import { useState } from "react";
 
 /** A comment that a person writes now. It outlives a part that changes. */
-export interface CommentDraft {
-	about: CommentPart;
+export type CommentDraft = CommentTarget & {
 	/** Names the part, as the person read it. */
 	name: string;
 	/** Null until something is written. */
 	text: string | null;
-}
+};
 
 /** The thread of a comment can stand in the change and in the history at once. */
 export type ThreadPlace = "change" | "history";
@@ -23,11 +23,12 @@ interface ReplyDraft extends Pick<CommentDraft, "text"> {
 	place: ThreadPlace;
 }
 
-/** The comments of an issue, and what a person writes now. */
+/** The comments on a page, and what a person writes now. */
 export interface Comments {
-	issue: number;
 	/** From old to new, also those that are resolved. */
 	all: ReadonlyArray<Comment>;
+	/** The keys of the queries on this page that show them. */
+	shownBy: readonly (readonly unknown[])[];
 	drafts: ReadonlyArray<CommentDraft>;
 	write: (draft: CommentDraft) => void;
 	drop: (about: CommentPart) => void;
@@ -38,10 +39,15 @@ export interface Comments {
 	hasUnsent: boolean;
 }
 
+/** On the page of an issue, whose parts take comments too. */
+export interface IssueComments extends Comments {
+	issue: number;
+}
+
 export function useComments({
-	issue,
 	all,
-}: Pick<Comments, "issue" | "all">): Comments {
+	shownBy,
+}: Pick<Comments, "all" | "shownBy">): Comments {
 	const [drafts, setDrafts] = useState<ReadonlyArray<CommentDraft>>([]);
 	const [replies, setReplies] = useState<Comments["replies"]>(new Map());
 	const without = (
@@ -50,8 +56,8 @@ export function useComments({
 	): ReadonlyArray<CommentDraft> =>
 		written.filter((draft) => partKey(draft.about) !== partKey(about));
 	return {
-		issue,
 		all,
+		shownBy,
 		drafts,
 		write: (draft) =>
 			setDrafts((written) => [...without(written, draft.about), draft]),

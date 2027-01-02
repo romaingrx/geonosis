@@ -9,7 +9,7 @@ use crate::{
     runs::Role,
 };
 
-/// The kind of part of an issue that a comment is about.
+/// The kind of part of an issue or a document that a comment is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Part {
     /// Something that the issue has to make true.
@@ -25,6 +25,10 @@ pub enum Part {
 pub enum Source {
     /// What a run said.
     Run,
+    /// The reason or the interface of a goal.
+    Goal,
+    /// What an issue is about.
+    Description,
 }
 
 impl Part {
@@ -33,9 +37,13 @@ impl Part {
     #[must_use]
     pub const fn is_read_by(self, role: Role) -> bool {
         match (self, role) {
-            (Self::Cover, Role::Planner | Role::Checker | Role::Builder | Role::Reviewer)
+            (
+                Self::Cover | Self::Passage(Source::Goal),
+                Role::Planner | Role::Checker | Role::Builder | Role::Reviewer,
+            )
             | (Self::MapChange, Role::Planner | Role::Builder | Role::Reviewer)
             | (Self::Passage(Source::Run), Role::Planner | Role::Builder) => true,
+            (Self::Passage(Source::Description), role) => role.reads_description(),
             (Self::MapChange, Role::Checker)
             | (Self::Passage(Source::Run), Role::Checker | Role::Reviewer) => false,
         }

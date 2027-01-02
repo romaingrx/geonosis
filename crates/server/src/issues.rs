@@ -34,7 +34,7 @@ pub use self::{
     service::{DropError, Issues},
 };
 pub(crate) use self::{
-    description::{description, description_at},
+    description::{description, description_at, document},
     messages::waiting,
     planning::Plan,
     routes::{Contract, routes},

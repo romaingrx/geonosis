@@ -1,9 +1,9 @@
-import { type Comment, replyToCommentMutation } from "@geonosis/logic/issues";
+import { type Comment, replyToCommentMutation } from "@geonosis/logic/comments";
 import { markdownLine } from "@geonosis/ui/components/markdown";
 import { SubmitButton } from "@geonosis/ui/forms";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useApiClient } from "../../../use-api-client";
+import { useApiClient } from "../../use-api-client";
 import { CommentComposer } from "./comment-composer";
 import type { Comments } from "./use-comments";
 
@@ -21,7 +21,7 @@ interface ReplyFormProps {
 }
 
 export function ReplyForm({
-	comments: { issue },
+	comments: { shownBy },
 	comment: { id, text: comment, resolved },
 	text: draft,
 	isSent,
@@ -32,7 +32,10 @@ export function ReplyForm({
 	const client = useApiClient();
 	const { t } = useLingui();
 	const { mutate, error, isPending, variables } = useMutation({
-		...replyToCommentMutation(client, useQueryClient(), { issue, comment: id }),
+		...replyToCommentMutation(client, useQueryClient(), {
+			comment: id,
+			shownBy,
+		}),
 		onSuccess: (_, { resolve }) => {
 			onClose();
 			if (resolve) onResolved();

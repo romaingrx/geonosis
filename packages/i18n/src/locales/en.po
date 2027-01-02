@@ -234,11 +234,11 @@ msgstr "{openComments, plural, one {# open comment} other {# open comments}}"
 msgid "{proven} of {total}"
 msgstr "{proven} of {total}"
 
-#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+#: ../../apps/web/src/features/comments/fold-button.tsx
 msgid "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
 msgstr "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
 
-#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+#: ../../apps/web/src/features/comments/fold-button.tsx
 msgid "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
 msgstr "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
 
@@ -246,7 +246,7 @@ msgstr "{resolved, plural, one {Show # resolved comment} other {Show # resolved 
 msgid "{shown} +{overflow} more"
 msgstr "{shown} +{overflow} more"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "{writer} resolved this <0/>"
 msgstr "{writer} resolved this <0/>"
 
@@ -406,8 +406,8 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
+#: ../../apps/web/src/features/comments/comment-composer.tsx
 #: ../../apps/web/src/features/documents/document-editor.tsx
-#: ../../apps/web/src/features/issues/comments/comment-composer.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -504,22 +504,22 @@ msgstr "Code block"
 msgid "Combine"
 msgstr "Combine"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
-#: ../../apps/web/src/features/issues/comments/commented-part.tsx
-#: ../../apps/web/src/features/issues/comments/commented-words.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/commented-part.tsx
+#: ../../apps/web/src/features/comments/commented-words.tsx
 msgid "Comment"
 msgstr "Comment"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
 msgid "Comment for the next agent"
 msgstr "Comment for the next agent"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
-#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/commented-part.tsx
 msgid "Comment on “{name}”"
 msgstr "Comment on “{name}”"
 
-#: ../../apps/web/src/features/issues/comments/comment-threads.tsx
+#: ../../apps/web/src/features/comments/comment-threads.tsx
 msgid "Comments"
 msgstr "Comments"
 
@@ -559,11 +559,11 @@ msgstr "Continue with GitHub"
 msgid "Continue with my words"
 msgstr "Continue with my words"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Continue your reply"
 msgstr "Continue your reply"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Continue your reply to “{line}”"
 msgstr "Continue your reply to “{line}”"
 
@@ -910,6 +910,7 @@ msgstr "Insert a block"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
+#: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
 msgstr "Interface"
 
@@ -1485,29 +1486,29 @@ msgstr "Removed part or system"
 msgid "Removed promise"
 msgstr "Removed promise"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Reopen"
 msgstr "Reopen"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Reopen the comment “{line}”"
 msgstr "Reopen the comment “{line}”"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply"
 msgstr "Reply"
 
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply and reopen"
 msgstr "Reply and reopen"
 
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply and resolve"
 msgstr "Reply and resolve"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply to “{line}”"
 msgstr "Reply to “{line}”"
 
@@ -1524,11 +1525,11 @@ msgstr "Request failed (HTTP {0})."
 msgid "required checks of the repo failed"
 msgstr "required checks of the repo failed"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Resolve"
 msgstr "Resolve"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Resolve the comment “{line}”"
 msgstr "Resolve the comment “{line}”"
 
@@ -1880,6 +1881,10 @@ msgstr "The server did not answer."
 msgid "Theme"
 msgstr "Theme"
 
+#: ../../apps/web/src/features/comments/document-words.tsx
+msgid "These words were in {link}."
+msgstr "These words were in {link}."
+
 #. placeholder {0}: goal.owner
 #: ../../apps/web/src/features/goals/goal-editor.tsx
 msgid "This change needs a yes from {0}."
@@ -2013,6 +2018,10 @@ msgstr "Version {0}"
 #: ../../apps/web/src/features/documents/newer-version.tsx
 msgid "Version {number} is new"
 msgstr "Version {number} is new"
+
+#: ../../apps/web/src/features/comments/document-words.tsx
+msgid "version {version}"
+msgstr "version {version}"
 
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Versions"

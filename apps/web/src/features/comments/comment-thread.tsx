@@ -2,7 +2,7 @@ import {
 	type Comment,
 	replyKey,
 	settleCommentMutation,
-} from "@geonosis/logic/issues";
+} from "@geonosis/logic/comments";
 import { Button } from "@geonosis/ui/button";
 import { IconButton } from "@geonosis/ui/components/icon-button";
 import { markdownLine, MarkdownView } from "@geonosis/ui/components/markdown";
@@ -17,8 +17,8 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useRef } from "react";
-import { saveErrorText } from "../../../components/save-error-text";
-import { useApiClient } from "../../../use-api-client";
+import { saveErrorText } from "../../components/save-error-text";
+import { useApiClient } from "../../use-api-client";
 import { ReplyForm } from "./reply-form";
 import type { Comments, ThreadPlace } from "./use-comments";
 
@@ -46,7 +46,7 @@ export function CommentThread({
 	const write = (words: string | null) =>
 		comments.writeReply(id, { text: words, place });
 	const { mutate, error, isPending } = useMutation({
-		...settleCommentMutation(client, useQueryClient(), comments.issue),
+		...settleCommentMutation(client, useQueryClient(), comments.shownBy),
 		onSuccess: (_, { isResolved }) => {
 			if (isResolved) onResolved();
 		},

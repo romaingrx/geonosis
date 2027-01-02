@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 pub use self::service::{DocumentError, Documents, SaveError};
 pub(crate) use self::{
     service::create,
-    store::{all, at, keep, newest},
+    store::{all, at, is_visible, keep, lock, newest},
 };
 use crate::{
     history::{FromTo, Message, Subject},
@@ -99,10 +99,16 @@ pub struct Stored {
 }
 
 /// A document without its content.
-struct Head {
-    kind: Kind,
-    product: ProductName,
+pub(crate) struct Head {
+    pub(crate) kind: Kind,
+    pub(crate) product: ProductName,
     newest: VersionNumber,
+}
+
+impl Head {
+    pub(crate) fn has(&self, version: VersionNumber) -> bool {
+        (VersionNumber::FIRST..=self.newest).contains(&version)
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]

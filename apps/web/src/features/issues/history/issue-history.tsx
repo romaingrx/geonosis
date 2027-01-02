@@ -14,7 +14,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApiClient } from "../../../use-api-client";
-import type { Comments } from "../comments/use-comments";
+import type { IssueComments } from "../../comments/embeds";
 import { type HistoryItem, historyItems } from "./history-items";
 import { HistoryLine } from "./history-line";
 import { RunLine } from "./run-line";
@@ -25,7 +25,7 @@ interface IssueHistoryProps {
 	number: number;
 	/** Undefined until it is loaded. */
 	change: ChangeDetails | undefined;
-	comments: Comments;
+	comments: IssueComments;
 }
 
 /** What happened to the issue. It loads and fails without the rest of the page. */

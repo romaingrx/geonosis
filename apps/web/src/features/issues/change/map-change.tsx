@@ -5,6 +5,7 @@ import { Section, type SectionSize } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { FactList } from "../../../components/fact-list";
+import { CommentedPart, type IssueComments } from "../../comments/embeds";
 import {
 	comparePlan,
 	describeDifference,
@@ -14,15 +15,13 @@ import {
 	type Match,
 	movesShape,
 } from "../../maps/embeds";
-import { CommentedPart } from "../comments/commented-part";
-import type { Comments } from "../comments/use-comments";
 
 interface MapChangeProps {
 	product: string;
 	planned: ReadonlyArray<MapDifference>;
 	proof: ChangeDetails["proof"];
 	size: SectionSize;
-	comments: Comments;
+	comments: IssueComments;
 }
 
 /** What the change does to the map: what the code does once it is proven, and what is

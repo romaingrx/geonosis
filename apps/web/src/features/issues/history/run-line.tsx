@@ -6,7 +6,7 @@ import {
 } from "@geonosis/ui/components/activity";
 import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
-import type { Comments } from "../comments/use-comments";
+import type { IssueComments } from "../../comments/embeds";
 import { AuthorName } from "./author-name";
 import type { EventOf, RunKind, RunStep } from "./lines/line";
 import { runAsked } from "./lines/run-asked";
@@ -29,7 +29,7 @@ interface RunLineProps<Kind extends RunKind> {
 	/** Undefined until the runs are loaded. */
 	run: Run | undefined;
 	/** Undefined where nobody can comment. */
-	comments: Comments | undefined;
+	comments: IssueComments | undefined;
 	onRead: () => void;
 }
 

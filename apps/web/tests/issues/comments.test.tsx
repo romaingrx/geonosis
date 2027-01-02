@@ -8,10 +8,9 @@ import {
 	handleResolveComment,
 	handleWriteComment,
 } from "@geonosis/api/msw";
+import type { Comment, CommentPart } from "@geonosis/logic/comments";
 import {
 	type ChangeDetails,
-	type Comment,
-	type CommentPart,
 	type Decision,
 	type IssueEvent,
 	issueChangeQueryOptions,

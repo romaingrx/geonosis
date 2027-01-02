@@ -23,6 +23,8 @@ interface SavedTextProps {
 	label: string;
 	/** Invites to write while there is no text. */
 	placeholder: string;
+	/** Shows the text while nobody edits it, also an empty one. */
+	renderWords: (shown: Pick<SavedTextState, "words" | "version">) => ReactNode;
 	/** Starts to edit a text from the keyboard. */
 	editButton: ReactNode;
 	isEditing: boolean;
@@ -47,6 +49,7 @@ export function SavedText({
 	state,
 	label,
 	placeholder,
+	renderWords,
 	editButton,
 	isEditing,
 	onEdit,
@@ -91,18 +94,19 @@ export function SavedText({
 					className="outline-none"
 				>
 					{words === "" ? (
-						<Button
-							type="button"
-							variant="ghost"
-							className="-ml-3 w-fit px-3 text-muted-foreground"
-							onClick={onEdit}
-						>
-							{placeholder}
-						</Button>
+						<>
+							<Button
+								type="button"
+								variant="ghost"
+								className="-ml-3 w-fit px-3 text-muted-foreground"
+								onClick={onEdit}
+							>
+								{placeholder}
+							</Button>
+							{renderWords(state)}
+						</>
 					) : (
-						<EditRegion onEdit={onEdit}>
-							<MarkdownView source={words} />
-						</EditRegion>
+						<EditRegion onEdit={onEdit}>{renderWords(state)}</EditRegion>
 					)}
 				</div>
 			)}

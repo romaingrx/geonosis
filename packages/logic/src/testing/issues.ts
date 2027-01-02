@@ -1,4 +1,5 @@
-import type { ChangeDetails, Comment, CommentReply, Issue } from "../issues";
+import type { Comment, CommentReply } from "../comments";
+import type { ChangeDetails, Issue } from "../issues";
 
 type Cover = ChangeDetails["covers"][number];
 

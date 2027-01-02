@@ -1,4 +1,4 @@
-import type { Comment } from "@geonosis/logic/issues";
+import type { Comment } from "@geonosis/logic/comments";
 import { useState } from "react";
 import type { Comments } from "./use-comments";
 

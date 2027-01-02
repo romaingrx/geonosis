@@ -2,9 +2,9 @@ import type { Run } from "@geonosis/logic/issues";
 import { ActivityDetailText } from "@geonosis/ui/components/activity";
 import { MoneyValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
+import type { IssueComments } from "../../comments/embeds";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
-import type { Comments } from "../comments/use-comments";
 import { DescriptionVersionLink } from "../description/description-version-link";
 
 export const hasDetails = (run: Run) =>
@@ -19,7 +19,7 @@ export function RunDetails({
 	comments,
 }: {
 	run: Run;
-	comments: Comments | undefined;
+	comments: IssueComments | undefined;
 }) {
 	const { t } = useLingui();
 	return (

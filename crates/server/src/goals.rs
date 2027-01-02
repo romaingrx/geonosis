@@ -73,7 +73,7 @@ fn version(text: &GoalText) -> sqlx::Result<Version> {
 }
 
 /// A goal and its document have one id.
-const fn document(goal: GoalId) -> DocumentId {
+pub(crate) const fn document(goal: GoalId) -> DocumentId {
     DocumentId::new(goal.get())
 }
 
