@@ -4,7 +4,6 @@ import {
 	type ChangeDetails,
 	issueHistoryQueryOptions,
 } from "@geonosis/logic/issues";
-import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { ShowMoreButton, useShowMore } from "@geonosis/ui/components/show-more";
 import { Timeline } from "@geonosis/ui/components/timeline";
 import { TimelineSkeleton } from "@geonosis/ui/patterns/loading";
@@ -13,6 +12,7 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { NextPage } from "../../../components/next-page";
 import { useApiClient } from "../../../use-api-client";
 import type { IssueComments } from "../../comments/embeds";
 import { type HistoryItem, historyItems } from "./history-items";
@@ -33,8 +33,8 @@ export function IssueHistory({ number, change, comments }: IssueHistoryProps) {
 	const client = useApiClient();
 	const { t } = useLingui();
 	const query = useInfiniteQuery(issueHistoryQueryOptions(client, number));
-	const { data, error, isFetchingNextPage, refetch, fetchNextPage } = query;
-	const failure = isFetchingNextPage ? null : error;
+	const { data, error, refetch } = query;
+	const failure = query.isFetchNextPageError ? null : error;
 	const items = historyItems(data?.pages.flatMap((page) => page.items) ?? []);
 	const [readRuns, setReadRuns] = useState<ReadonlyArray<string>>([]);
 	const lastRead = items.findLastIndex(
@@ -72,20 +72,16 @@ export function IssueHistory({ number, change, comments }: IssueHistoryProps) {
 			{failure ? (
 				<QueryError
 					error={toDisplayableError(failure)}
-					onRetry={() =>
-						void (query.isFetchNextPageError ? fetchNextPage() : refetch())
-					}
+					onRetry={() => void refetch()}
 				/>
-			) : (
-				<LoadMoreButton
-					hasMore={query.hasNextPage && (expanded || hidden === 0)}
-					loading={isFetchingNextPage}
-					onLoadMore={() => {
+			) : expanded || hidden === 0 || query.isFetchNextPageError ? (
+				<NextPage
+					query={query}
+					onLoad={() => {
 						if (!expanded) toggle();
-						void fetchNextPage();
 					}}
 				/>
-			)}
+			) : null}
 		</Section>
 	);
 }

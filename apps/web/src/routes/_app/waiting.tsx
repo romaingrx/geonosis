@@ -6,7 +6,8 @@ import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
-import { Page } from "../../components/page";
+import { ListPage } from "../../components/list-page";
+import { PendingPage } from "../../components/pending-page";
 import { WaitingCount } from "../../features/waiting/waiting-count";
 import { WaitingList } from "../../features/waiting/waiting-list";
 import { useApiClient } from "../../use-api-client";
@@ -35,19 +36,16 @@ function WaitingRoute() {
 	const { t } = useLingui();
 	const { data } = useSuspenseQuery(openDecisionsQueryOptions(client));
 	return (
-		<Page title={t`Waiting for you`} width="full">
+		<ListPage title={t`Waiting for you`}>
 			<WaitingList decisions={data.items} />
-		</Page>
+		</ListPage>
 	);
 }
 
 function WaitingPending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<PropertyListSkeleton />
-		</Page>
+		</PendingPage>
 	);
 }

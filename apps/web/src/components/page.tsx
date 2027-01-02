@@ -15,8 +15,9 @@ import { useSection } from "../commands/use-destinations";
 import { PageContent } from "./page-content";
 
 const WIDTH = {
-	record: "mx-auto max-w-4xl",
 	full: "",
+	/** For a short form or message. */
+	narrow: "mx-auto max-w-4xl",
 	/** As high as the window allows, for a page that scrolls inside. */
 	fill: "flex h-full flex-col p-0 md:p-0",
 } as const;
@@ -45,7 +46,7 @@ export function Page({
 	place,
 	record,
 	actions,
-	width = "record",
+	width = "full",
 	aside,
 	children,
 }: PageProps) {

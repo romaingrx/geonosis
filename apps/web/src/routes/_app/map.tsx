@@ -11,6 +11,7 @@ import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
 import { Page } from "../../components/page";
+import { PendingPage } from "../../components/pending-page";
 import { MapBrowser } from "../../features/maps/map-browser";
 import { shownProduct } from "../../features/maps/shown-product";
 import { useApiClient } from "../../use-api-client";
@@ -50,7 +51,7 @@ function MapRoute() {
 	const { data } = useSuspenseInfiniteQuery(mapListQueryOptions(client));
 	const product = shownProduct(asked, data);
 	return (
-		<Page title={t`Map`} place={product} width="full">
+		<Page title={t`Map`} place={product}>
 			<MapBrowser
 				product={product}
 				part={part}
@@ -64,15 +65,12 @@ function MapRoute() {
 }
 
 function MapPending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
 				<Skeleton className="h-96 w-full" />
 				<Skeleton className="h-40 w-full max-md:hidden" />
 			</div>
-		</Page>
+		</PendingPage>
 	);
 }

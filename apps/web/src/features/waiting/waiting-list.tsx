@@ -2,19 +2,13 @@ import type { OpenDecision } from "@geonosis/logic/issues";
 import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusDot } from "@geonosis/ui/components/status";
 import { Time } from "@geonosis/ui/components/timezone";
-import {
-	DataList,
-	type EntityFieldSpec,
-	useRecordTable,
-} from "@geonosis/ui/data-table";
+import type { EntityFieldSpec } from "@geonosis/ui/data-table";
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
-import { EntityListLayout } from "@geonosis/ui/patterns/entity-list-layout";
 import { TruncatedText } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
-import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
+import { linkOptions } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
-import { useListHighlight } from "../../commands/list-highlights";
-import { useListCommands } from "../../commands/use-list-commands";
+import { EntityList } from "../../components/entity-list";
 
 const SCOPE = catalog.scope("waiting.list", {
 	namespace: "waiting.list",
@@ -32,17 +26,6 @@ export function WaitingList({
 	decisions: ReadonlyArray<OpenDecision>;
 }) {
 	const { t } = useLingui();
-	const navigate = useNavigate();
-	const cursor = useListHighlight(SCOPE);
-	useListCommands(SCOPE, {
-		hasRows: decisions.length > 0,
-		cursor,
-		open: (id) => {
-			const decision = decisions.find((one) => one.id === id);
-			if (decision) void navigate(answerLink(decision));
-		},
-	});
-
 	const specs: EntityFieldSpec<OpenDecision>[] = [
 		{
 			id: "state",
@@ -95,21 +78,15 @@ export function WaitingList({
 			},
 		},
 	];
-	const table = useRecordTable<OpenDecision>({
-		specs,
-		records: decisions,
-		rowTitle: ({ question }) => question,
-	});
-
 	return (
-		<EntityListLayout title={t`Waiting for you`}>
-			<DataList
-				table={table}
-				label={t`Waiting for you`}
-				highlight={cursor}
-				rowLink={(row, props) => <Link {...answerLink(row)} {...props} />}
-				empty={<EmptyState title={t`Nothing waits for you`} />}
-			/>
-		</EntityListLayout>
+		<EntityList
+			scope={SCOPE}
+			records={decisions}
+			specs={specs}
+			rows={{ label: t`Waiting for you` }}
+			rowTitle={({ question }) => question}
+			rowLink={answerLink}
+			empty={<EmptyState title={t`Nothing waits for you`} />}
+		/>
 	);
 }

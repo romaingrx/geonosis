@@ -48,6 +48,9 @@ interface FlatRows {
 	label: string;
 }
 
+/** How a list shows its rows. */
+export type DataListRows<TData> = GroupedRows<TData> | FlatRows;
+
 interface DataListBaseProps<TData extends RowData> {
 	/** The same instance a `DataTable` reads: the row model, the row ids,
 	 *  and the row menu in `meta.rowActions`. */
@@ -62,7 +65,7 @@ interface DataListBaseProps<TData extends RowData> {
 }
 
 export type DataListProps<TData extends RowData> = DataListBaseProps<TData> &
-	(GroupedRows<TData> | FlatRows);
+	DataListRows<TData>;
 
 /**
  * The rows of a table instance as a list without column headers. With

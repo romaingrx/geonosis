@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { definePlugin, defineRule } from "@oxlint/plugins";
+import { definePlugin, defineRule, type ESTree } from "@oxlint/plugins";
 import { moduleSources } from "./module-sources.ts";
 
 // The layers of apps/web/src. `no-restricted-imports` cannot say these rules:
@@ -11,6 +11,8 @@ const EXTENSION = /\.[cm]?[jt]sx?$/;
 const VITE_QUERY = /\?.*$/;
 const PLUGIN_FILE = "packages/ui/oxlint-plugins/layers.ts";
 
+const SURFACE_LEVEL = 3;
+
 /** Level of each top-level entry of `src/`. */
 const LEVELS: ReadonlyMap<string, number> = new Map([
 	["router-context", 1],
@@ -19,7 +21,7 @@ const LEVELS: ReadonlyMap<string, number> = new Map([
 	["same-page", 1],
 	["styles.css", 1],
 	["commands", 2],
-	["components", 3],
+	["components", SURFACE_LEVEL],
 	["features", 4],
 	["frame", 5],
 	["routes", 6],
@@ -201,11 +203,46 @@ const featureFolders = defineRule({
 	},
 });
 
+/** What `components/` makes for every page, by the part of `ui` that it is made from. */
+const SURFACES: ReadonlyMap<string, string> = new Map([
+	["@geonosis/ui/breadcrumb", "Page"],
+	["@geonosis/ui/components/load-more", "NextPage"],
+	["@geonosis/ui/data-table", "EntityList"],
+	["@geonosis/ui/patterns/entity-list-layout", "ListPage"],
+]);
+
+/** A page needs the types to say which fields its list has. */
+function takesOnlyTypes({ parent }: ESTree.Node): boolean {
+	return parent?.type === "ImportDeclaration" && parent.importKind === "type";
+}
+
+const sharedSurfaces = defineRule({
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow a second copy of a shared surface" },
+	},
+	create(context) {
+		const own = LEVELS.get(topOf(fromSrc(context.filename) ?? ""));
+		if (own === undefined || own <= SURFACE_LEVEL) return {};
+		return moduleSources((source, specifier) => {
+			const surface = SURFACES.get(specifier);
+			if (surface === undefined || takesOnlyTypes(source)) return;
+			context.report({
+				node: source,
+				message:
+					`Use \`${surface}\` of \`src/components/\`, so that every page ` +
+					"changes with it.",
+			});
+		});
+	},
+});
+
 export default definePlugin({
 	meta: { name: "layers" },
 	rules: {
 		levels,
 		"feature-order": featureOrder,
 		"feature-folders": featureFolders,
+		"shared-surfaces": sharedSurfaces,
 	},
 });

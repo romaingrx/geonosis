@@ -281,6 +281,24 @@ describe("the page that writes a goal", () => {
 		);
 	});
 
+	it("says that more products did not load", async () => {
+		const user = userEvent.setup();
+		server.use(
+			handleListMaps({
+				body: {
+					items: [{ product: "poggle", saved_at: "2026-12-29T10:00:00Z" }],
+					next: "older",
+				},
+			}),
+		);
+		openApp("/goals/new");
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(handleListMaps(() => errorResponse("internal")));
+		await user.click(more);
+		expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
+		expect(field("Outcome")).toBeVisible();
+	});
+
 	it("asks before a person leaves words that are not saved", async () => {
 		const user = userEvent.setup();
 		server.use(maps("poggle"));

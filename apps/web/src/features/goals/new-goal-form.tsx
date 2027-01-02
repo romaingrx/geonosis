@@ -5,7 +5,6 @@ import {
 	newGoalSchema,
 } from "@geonosis/logic/goals";
 import { openIssueWithGoalMutation } from "@geonosis/logic/issues";
-import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { Text } from "@geonosis/ui/components/text";
 import {
 	ChipSelectField,
@@ -20,6 +19,7 @@ import { MapIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { NextPage } from "../../components/next-page";
 import { saveErrorText } from "../../components/save-error-text";
 import { useApiClient } from "../../use-api-client";
 import { useMappedProducts } from "../maps/embeds";
@@ -30,7 +30,7 @@ export function NewGoalForm() {
 	const queryClient = useQueryClient();
 	const { t } = useLingui();
 	const navigate = useNavigate();
-	const { products, more } = useMappedProducts();
+	const { products, query } = useMappedProducts();
 	const alone = useMutation(createGoalMutation(client, queryClient));
 	const withIssue = useMutation(openIssueWithGoalMutation(client, queryClient));
 	const form = useZodForm(newGoalSchema, {
@@ -100,7 +100,7 @@ export function NewGoalForm() {
 							{t`Run “geonosis map save” in the repo of a product to choose it here.`}
 						</Text>
 					) : null}
-					<LoadMoreButton {...more} className="self-start" />
+					<NextPage query={query} className="self-start" />
 					<ComposerErrors<NewGoalFields>
 						fields={[{ name: "product", label: t`Product` }]}
 					/>

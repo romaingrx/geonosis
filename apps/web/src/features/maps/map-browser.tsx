@@ -1,5 +1,4 @@
 import { mapQueryOptions } from "@geonosis/logic/maps";
-import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { MapIcon } from "@geonosis/ui/icons";
 import { EmptyState } from "@geonosis/ui/patterns/empty-state";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@geonosis/ui/select";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { NextPage } from "../../components/next-page";
 import { useApiClient } from "../../use-api-client";
 import { ProductMap } from "./product-map";
 import { useMappedProducts } from "./use-mapped-products";
@@ -77,10 +77,10 @@ function ProductPicker({
 	onProductChange,
 }: Pick<MapBrowserProps, "onProductChange"> & { product: string }) {
 	const { t } = useLingui();
-	const { products, more } = useMappedProducts();
+	const { products, query } = useMappedProducts();
 	if (products.every((one) => one === product)) return null;
 	return (
-		<div className="flex items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2">
 			<Select
 				value={product}
 				onValueChange={(next) => onProductChange(next ?? undefined)}
@@ -96,7 +96,7 @@ function ProductPicker({
 					))}
 				</SelectContent>
 			</Select>
-			<LoadMoreButton {...more} />
+			<NextPage query={query} />
 		</div>
 	);
 }

@@ -1,13 +1,12 @@
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 import { loadErrorDisplay } from "./load-error-display";
-import { Page } from "./page";
-import type { ProblemFrame } from "./problem-frame";
+import { type ProblemFrame, ProblemPage } from "./problem-frame";
 
 /** The page of a route whose loader failed. */
 export function LoadError({
 	error,
-	frame: Frame = Page,
+	frame: Frame = ProblemPage,
 }: Pick<ErrorComponentProps, "error"> & ProblemFrame) {
 	const router = useRouter();
 	const display = loadErrorDisplay(error);

@@ -7,12 +7,12 @@ import {
 } from "@geonosis/logic/issues";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
-import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
+import { PendingPage } from "../../components/pending-page";
 import { RunConversation } from "../../features/issues/conversation/run-conversation";
 import { IssueActions } from "../../features/issues/issue-actions";
 import { IssuePage } from "../../features/issues/issue-page";
@@ -53,7 +53,6 @@ function IssueRoute() {
 		<Page
 			title={inlineMarkdownText(issue.title)}
 			record={`#${issue.number}`}
-			width="full"
 			actions={<IssueActions />}
 			aside={
 				<RunConversation
@@ -77,12 +76,9 @@ function IssueRoute() {
 }
 
 function IssuePending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<DetailPageSkeleton facts />
-		</Page>
+		</PendingPage>
 	);
 }
