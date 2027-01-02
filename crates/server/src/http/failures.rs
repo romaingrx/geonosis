@@ -33,15 +33,19 @@ pub(crate) fn report(error: &(impl Display + ?Sized)) {
 pub(crate) struct Failure(ErrorBody);
 
 impl Failure {
-    /// The caller gets the text of the error, except when the server failed. Then
-    /// only the operator does.
+    /// The caller gets the text of the error, except when the server or the code host
+    /// failed. Then only the operator does.
     pub(crate) fn new(code: ErrorCode, error: &dyn Error) -> Self {
-        let message = if code == ErrorCode::Internal {
-            report(error);
-            "the server failed".to_owned()
+        let hidden = if code == ErrorCode::Internal {
+            "the server failed"
+        } else if code == ErrorCode::CodeHostFailed {
+            "the code host did not answer"
         } else {
-            error.to_string()
+            let message = error.to_string();
+            return Self(ErrorBody { code, message });
         };
+        report(error);
+        let message = hidden.to_owned();
         Self(ErrorBody { code, message })
     }
 }
@@ -63,6 +67,7 @@ impl IntoResponse for Failure {
             | ErrorCode::MessageNotFound
             | ErrorCode::RunNotFound
             | ErrorCode::MapNotFound
+            | ErrorCode::CodeNotFound
             | ErrorCode::ConversationNotFound => StatusCode::NOT_FOUND,
             ErrorCode::Outdated
             | ErrorCode::AlreadyClaimed
@@ -71,6 +76,7 @@ impl IntoResponse for Failure {
             | ErrorCode::RunEnded
             | ErrorCode::ConversationFull => StatusCode::CONFLICT,
             ErrorCode::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            ErrorCode::CodeHostFailed => StatusCode::BAD_GATEWAY,
             ErrorCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, axum::Json(self.0)).into_response()

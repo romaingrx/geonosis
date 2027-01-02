@@ -11,7 +11,7 @@ use crate::{
     repos::{Change, Edit, Repo},
     runs::{
         Intent, Job, Landing, Outcome, Place, Purpose, Run, Status, built, failed_landing,
-        of_attempt, reverted_because,
+        landings, of_attempt, reverted_because,
     },
 };
 
@@ -218,16 +218,7 @@ impl Issue {
 
     /// The landings of this attempt that moved main, from old to new.
     pub(crate) fn landings(&self, purpose: Purpose) -> impl DoubleEndedIterator<Item = &Landing> {
-        self.attempt_runs().filter_map(move |run| {
-            if let Job::Land(landing) = &run.job
-                && landing.purpose == purpose
-                && run.output().is_some()
-            {
-                Some(landing)
-            } else {
-                None
-            }
-        })
+        landings(self.attempt_runs(), purpose)
     }
 
     /// The failed landing of this attempt that nobody asked to try again.

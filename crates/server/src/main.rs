@@ -21,7 +21,7 @@ use kube::{
     config::{KubeConfigOptions, Kubeconfig, KubeconfigError},
 };
 use server::{
-    ForPods, Listeners,
+    ForPeople, ForPods, Listeners,
     authentication::SignIn,
     conversations::{Conversations, Limits},
     database::{self, OpenError},
@@ -251,9 +251,9 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> Result<(), CommandError> {
-    let people = listen(PEOPLE_LISTEN, "127.0.0.1:4000").await?;
+    let listener = listen(PEOPLE_LISTEN, "127.0.0.1:4000").await?;
     let work = Work::read().await?;
-    work.check_reach(&people)?;
+    work.check_reach(&listener)?;
     let login = Login::parse(&setting("GEONOSIS_PERSON", "your GitHub login")?)?;
     let database = setting("DATABASE_URL", "postgres://localhost/geonosis")?;
     let folder = PathBuf::from(setting(CONVERSATIONS, "/var/lib/geonosis")?);
@@ -261,15 +261,16 @@ async fn serve() -> Result<(), CommandError> {
         Conversations::open(folder, Limits::default()).map_err(CommandError::Conversations)?;
 
     let pool = database::open(&database).await?;
-    let (person, sign_in, pods, core) = match work {
+    let (person, sign_in, github, pods, core) = match work {
         Work::People => {
             let person = people::enroll(&pool, &login).await?;
-            (person, SignIn::Off(person), None, None)
+            (person, SignIn::Off(person), GitHub::default(), None, None)
         }
         Work::Pods(cluster) => {
             let person = people::enroll(&pool, &login).await?;
-            let pods = cluster.for_pods(Products::default(), GitHub::default());
-            (person, SignIn::Off(person), Some(pods), None)
+            let github = GitHub::default();
+            let pods = cluster.for_pods(Products::default(), github.clone());
+            (person, SignIn::Off(person), github, Some(pods), None)
         }
         Work::Core(cluster, core) => {
             let app = core.app().await?;
@@ -280,8 +281,8 @@ async fn serve() -> Result<(), CommandError> {
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;
             let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
-            let pods = cluster.for_pods(products, github);
-            (person, sign_in, Some(pods), Some(core))
+            let pods = cluster.for_pods(products, github.clone());
+            (person, sign_in, github, Some(pods), Some(core))
         }
     };
     people::make_only_admin(&pool, person).await?;
@@ -291,15 +292,14 @@ async fn serve() -> Result<(), CommandError> {
             None => pending().await,
         }
     });
-    server::serve(
-        Listeners { people, pods },
-        pool,
+    let people = ForPeople {
+        listener,
         sign_in,
-        conversations,
-        core,
-    )
-    .await
-    .map_err(CommandError::Serve)
+        github,
+    };
+    server::serve(Listeners { people, pods }, pool, conversations, core)
+        .await
+        .map_err(CommandError::Serve)
 }
 
 /// What the program does, as its settings say.

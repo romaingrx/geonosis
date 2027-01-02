@@ -39,5 +39,5 @@ mod wire;
 
 pub use self::{
     app::{openapi, people_app, pods_app},
-    serving::{ForPods, Listeners, serve},
+    serving::{ForPeople, ForPods, Listeners, serve},
 };

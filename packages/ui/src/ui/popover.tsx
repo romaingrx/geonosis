@@ -55,17 +55,22 @@ function PopoverContent({
 	sideOffset = 4,
 	alignOffset = 0,
 	anchor,
+	keepMounted,
 	children,
 	...props
 }: PopoverPrimitive.Popup.Props &
 	Pick<
 		PopoverPrimitive.Positioner.Props,
 		"side" | "align" | "sideOffset" | "alignOffset" | "anchor"
-	>) {
+	> &
+	Pick<PopoverPrimitive.Portal.Props, "keepMounted">) {
 	// The portal holds the modal backdrop of Base UI. Its z-50 puts the
 	// backdrop over the scrim of a sheet below.
 	return (
-		<PopoverPrimitive.Portal className="relative z-50">
+		<PopoverPrimitive.Portal
+			keepMounted={keepMounted}
+			className="relative z-50"
+		>
 			<PopoverPrimitive.Positioner
 				className="isolate z-50"
 				side={side}

@@ -8,7 +8,7 @@ use crate::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits, Part},
+    repos::{Change, Commits, Difference, Part},
 };
 
 mod code;
@@ -247,10 +247,10 @@ pub(crate) fn built(runs: &[Run], attempt: u32) -> Option<Change> {
 /// The build that a question about a merge names. A combination can have the same version,
 /// on another base.
 #[must_use]
-pub fn build_of(runs: &[Run], version: &Version) -> Option<(RunId, Change)> {
+pub fn build_of<'run>(runs: &'run [Run], version: &Version) -> Option<(&'run Run, Change)> {
     runs.iter()
         .filter(|run| is_build(run))
-        .filter_map(|run| Some((run.id, run.change()?)))
+        .filter_map(|run| Some((run, run.change()?)))
         .rfind(|(_, change)| change.version() == *version)
 }
 
@@ -258,15 +258,36 @@ const fn is_build(run: &Run) -> bool {
     matches!(run.job, Job::Build { .. })
 }
 
+/// What each part of a build does. A part that is on main already counts as it landed, because
+/// main can move before that.
+#[must_use]
+pub fn as_landed(runs: &[Run], build: &Run, change: &Change) -> Vec<Difference> {
+    let of_attempt = runs.iter().filter(|run| run.attempt == build.attempt);
+    let landed: Vec<_> = landings(of_attempt, Purpose::Change)
+        .map(Landing::difference)
+        .collect();
+    let left = change.differences().into_iter().skip(landed.len());
+    landed.into_iter().chain(left).collect()
+}
+
 /// The merge that put the first part of the change on main.
 pub(crate) fn first_landing<'run>(
-    mut runs: impl Iterator<Item = &'run Run>,
+    runs: impl DoubleEndedIterator<Item = &'run Run>,
 ) -> Option<&'run Landing> {
-    runs.find_map(|run| {
+    landings(runs, Purpose::Change).next()
+}
+
+/// The landings that moved main, from old to new.
+pub(crate) fn landings<'run>(
+    runs: impl DoubleEndedIterator<Item = &'run Run>,
+    purpose: Purpose,
+) -> impl DoubleEndedIterator<Item = &'run Landing> {
+    runs.filter_map(move |run| {
         if let Job::Land(landing) = &run.job
-            && landing.purpose == Purpose::Change
+            && landing.purpose == purpose
+            && run.output().is_some()
         {
-            run.output().map(|_| landing)
+            Some(landing)
         } else {
             None
         }

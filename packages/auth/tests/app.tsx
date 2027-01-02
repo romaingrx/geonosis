@@ -6,7 +6,11 @@ import { i18n } from "@geonosis/i18n";
 import { signInSearchSchema } from "@geonosis/logic/session";
 import { createTestQueryClient, makeSession } from "@geonosis/logic/testing";
 import { I18nProvider } from "@lingui/react";
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	noop,
+	type QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
@@ -72,7 +76,7 @@ function SignIn() {
 
 function Desk() {
 	const { session } = useRouteContext({ from: "/desk" });
-	const signOut = useSignOut(client);
+	const signOut = useSignOut(client, noop);
 	return (
 		<button type="button" onClick={signOut}>
 			Sign out {session.login}

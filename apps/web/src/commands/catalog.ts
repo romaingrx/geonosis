@@ -71,7 +71,7 @@ export const catalog = defineCommands({
 		commands: {
 			back: {
 				keys: ["Escape"],
-				label: msg`Back to the list`,
+				label: msg`Go back`,
 				group: COMMAND_GROUPS.Navigation,
 				hideFrom: ["palette"],
 			},

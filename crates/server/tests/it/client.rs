@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use server::{
     authentication::SignIn,
+    github::GitHub,
     people::{self, Account, Login, System},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -80,9 +81,14 @@ pub(crate) async fn send<T: DeserializeOwned>(
     (status, serde_json::from_value(body).unwrap())
 }
 
-/// The side for people, as this person sees it.
+/// The side for people, as this person sees it, without a repo on GitHub.
 pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
-    server::people_app(pool, SignIn::Off(person), conversations())
+    server::people_app(
+        pool,
+        SignIn::Off(person),
+        GitHub::default(),
+        conversations(),
+    )
 }
 
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {

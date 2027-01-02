@@ -18,11 +18,11 @@ msgstr ""
 msgid "“{name}” changed while you wrote a comment on it. You wrote:"
 msgstr "« {name} » a changé pendant que vous écriviez un commentaire. Vous avez écrit :"
 
-#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+#: ../../apps/web/src/features/issues/answers/unsent-drafts.tsx
 msgid "“{question}” was answered or changed meanwhile. This page shows what is saved now."
 msgstr "« {question} » a reçu une réponse ou a changé entre-temps. Cette page montre ce qui est enregistré maintenant."
 
-#: ../../apps/web/src/features/issues/change/code-links.tsx
+#: ../ui/src/components/external-link/external-link.tsx
 msgid "(opens a new tab)"
 msgstr "(ouvre un nouvel onglet)"
 
@@ -30,6 +30,12 @@ msgstr "(ouvre un nouvel onglet)"
 #: ../ui/src/data-table/filters/active-filters.tsx
 msgid "{0, plural, one {# active filter} other {# active filters}}"
 msgstr "{0, plural, one {# filtre actif} other {# filtres actifs}}"
+
+#. placeholder {0}: files.length
+#: ../../apps/web/src/features/issues/code/part-list.tsx
+#: ../ui/src/components/diff/changed-files.tsx
+msgid "{0, plural, one {# file} other {# files}}"
+msgstr "{0, plural, one {# fichier} other {# fichiers}}"
 
 #. placeholder {0}: Number(decimals)
 #: src/zod.ts
@@ -221,6 +227,10 @@ msgstr "{minimum, plural, one {Choisissez au moins # valeur.} other {Choisissez 
 msgid "{minimum, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
 msgstr "{minimum, plural, one {Saisissez au moins # caractère.} other {Saisissez au moins # caractères.}}"
 
+#: ../../apps/web/src/features/issues/code/merge-answer.tsx
+msgid "{name} answered {answer}"
+msgstr "{name} a répondu {answer}"
+
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "{name} approved {goal}, {time}"
 msgstr "{name} a approuvé {goal}, {time}"
@@ -234,7 +244,7 @@ msgstr "{name} pour <0>{0}</0>"
 msgid "{name} refused {goal}, {time}"
 msgstr "{name} a refusé {goal}, {time}"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
 msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
 
@@ -334,7 +344,7 @@ msgstr "Ajouter un critère"
 msgid "Add a description"
 msgstr "Ajouter une description"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Add a reason"
 msgstr "Ajouter une raison"
 
@@ -358,6 +368,10 @@ msgstr "Une flèche veut dire « utilise ». Une personne a déclaré celles en 
 msgid "another version of this goal"
 msgstr "une autre version de cet objectif"
 
+#: ../../apps/web/src/features/issues/code/merge-answer.tsx
+msgid "Answer"
+msgstr "Répondre"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Ascending"
@@ -366,6 +380,10 @@ msgstr "Croissant"
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Asked"
 msgstr "Demandé"
+
+#: ../../apps/web/src/features/issues/code/part-list.tsx
+msgid "At least {count}"
+msgstr "Au moins {count}"
 
 #: ../../apps/web/src/features/preferences/language-control.tsx
 msgid "Auto"
@@ -382,10 +400,6 @@ msgstr "Retour"
 #: ../../apps/web/src/frame/app-sidebar.tsx
 msgid "Back to the app"
 msgstr "Retour à l’application"
-
-#: ../../apps/web/src/commands/catalog.ts
-msgid "Back to the list"
-msgstr "Revenir à la liste"
 
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 msgid "before"
@@ -445,14 +459,17 @@ msgstr "Modifié"
 msgid "Changed {file}"
 msgstr "A modifié {file}"
 
+#: ../ui/src/components/diff/file-list.tsx
+msgid "Changed files"
+msgstr "Fichiers modifiés"
+
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Changed safeguard"
 msgstr "Protection modifiée"
 
-#. placeholder {0}: part.repo
-#: ../../apps/web/src/features/issues/change/code-links.tsx
-msgid "Changes in {0}"
-msgstr "Modifications dans {0}"
+#: ../../apps/web/src/features/issues/code/part-list.tsx
+msgid "Changes in {repo}"
+msgstr "Modifications dans {repo}"
 
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Changing {file}"
@@ -529,9 +546,17 @@ msgstr "Fermer la partie"
 msgid "Closed"
 msgstr "Fermé"
 
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
+msgid "Code"
+msgstr "Code"
+
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Code block"
 msgstr "Bloc de code"
+
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
+msgid "Code of {title}"
+msgstr "Code de {title}"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Combine"
@@ -717,6 +742,10 @@ msgstr "A fait quelque chose que Geonosis ne connaît pas"
 msgid "Difference"
 msgstr "Différence"
 
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "Differences"
+msgstr "Différences"
+
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard"
 msgstr "Abandonner"
@@ -724,6 +753,10 @@ msgstr "Abandonner"
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard changes?"
 msgstr "Abandonner les modifications ?"
+
+#: ../../apps/web/src/features/issues/answers/unsent-drafts.tsx
+msgid "Dismiss"
+msgstr "Fermer"
 
 #: ../ui/src/components/sidebar/sidebar.tsx
 msgid "Displays the mobile sidebar."
@@ -895,9 +928,17 @@ msgstr "Geonosis ne s’est pas ouvert"
 msgid "Geonosis has nothing of this conversation."
 msgstr "Geonosis n’a rien de cette conversation."
 
+#: ../logic/src/errors/display.ts
+msgid "GitHub did not answer."
+msgstr "GitHub n’a pas répondu."
+
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "GitHub did not confirm who you are. Try again in a moment."
 msgstr "GitHub n’a pas confirmé votre identité. Réessayez dans un instant."
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Go back"
+msgstr "Revenir"
 
 #: ../ui/src/commands/groups.ts
 msgid "Go to"
@@ -1081,6 +1122,7 @@ msgid "Later"
 msgstr "Plus tard"
 
 #: ../ui/src/commands/groups.ts
+#: ../ui/src/components/diff/diff-layout-control.tsx
 msgid "Layout"
 msgstr "Disposition"
 
@@ -1120,6 +1162,7 @@ msgstr "Afficher plus"
 #: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
 #: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
@@ -1185,6 +1228,7 @@ msgstr "Parcourir"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/maps/map-box.tsx
+#: ../ui/src/components/diff/file-name.tsx
 msgid "New"
 msgstr "Nouveau"
 
@@ -1233,7 +1277,7 @@ msgstr "Ligne suivante"
 msgid "Next week"
 msgstr "Semaine suivante"
 
-#: ../../apps/web/src/features/issues/change/use-option-label.ts
+#: ../../apps/web/src/features/issues/answers/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx
@@ -1251,6 +1295,14 @@ msgstr "Aucun filtre ne correspond."
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "No issues yet"
 msgstr "Aucune issue pour le moment"
+
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "No line break at the end of the file"
+msgstr "Pas de retour à la ligne à la fin du fichier"
+
+#: ../ui/src/components/diff/file-header.tsx
+msgid "No lines to show"
+msgstr "Aucune ligne à montrer"
 
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "no lower bound"
@@ -1379,6 +1431,10 @@ msgstr "Numéro"
 msgid "Numbered list"
 msgstr "Liste numérotée"
 
+#: ../ui/src/components/diff/diff-layout-control.tsx
+msgid "One column"
+msgstr "Une colonne"
+
 #: ../ui/src/components/file-fallback/partial-file-note.tsx
 msgid "Only the start of this file shows. Download the file to see all of it."
 msgstr "Seul le début de ce fichier est affiché. Téléchargez le fichier pour le voir en entier."
@@ -1403,6 +1459,14 @@ msgstr "Ouvrir l’issue"
 #: ../ui/src/components/action-menu/action-menu.tsx
 msgid "Open menu"
 msgstr "Ouvrir le menu"
+
+#: ../../apps/web/src/features/issues/code/source-link.tsx
+msgid "Open on GitHub"
+msgstr "Ouvrir sur GitHub"
+
+#: ../../apps/web/src/features/issues/code/newer-code.tsx
+msgid "Open the question that waits now"
+msgstr "Ouvrir la question qui attend maintenant"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Open the row"
@@ -1444,6 +1508,10 @@ msgstr "Pages"
 #: ../../apps/web/src/features/maps/part-panel.tsx
 msgid "Part"
 msgstr "Partie"
+
+#: ../../apps/web/src/features/issues/code/part-steps.tsx
+msgid "Parts"
+msgstr "Parties"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Passed"
@@ -1548,7 +1616,7 @@ msgstr "Lire toute la conversation"
 msgid "Reading {file}"
 msgstr "Lit {file}"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Reason"
 msgstr "Raison"
 
@@ -1577,6 +1645,7 @@ msgid "Remove the link"
 msgstr "Retirer le lien"
 
 #: ../../apps/web/src/features/maps/map-box.tsx
+#: ../ui/src/components/diff/file-name.tsx
 msgid "Removed"
 msgstr "Supprimé"
 
@@ -1595,6 +1664,10 @@ msgstr "Partie ou système supprimé"
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Removed promise"
 msgstr "Promesse supprimée"
+
+#: ../ui/src/components/diff/file-name.tsx
+msgid "Renamed"
+msgstr "Renommé"
 
 #: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Reopen"
@@ -1724,23 +1797,23 @@ msgstr "Vues enregistrées"
 msgid "Saving…"
 msgstr "Enregistrement…"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Say no"
 msgstr "Dire non"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Say no to this goal?"
 msgstr "Dire non à cet objectif ?"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Say why"
 msgstr "Dites pourquoi"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Say yes"
 msgstr "Dire oui"
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Say yes to the new version?"
 msgstr "Dire oui à la nouvelle version ?"
 
@@ -1958,7 +2031,7 @@ msgstr "l’accès"
 msgid "the build gave up"
 msgstr "la construction a abandonné"
 
-#: ../../apps/web/src/features/issues/change/use-option-label.ts
+#: ../../apps/web/src/features/issues/answers/use-option-label.ts
 msgid "The change is wrong"
 msgstr "Le changement est en tort"
 
@@ -1966,7 +2039,7 @@ msgstr "Le changement est en tort"
 msgid "the change of the map"
 msgstr "le changement de la carte"
 
-#: ../../apps/web/src/features/issues/change/use-option-label.ts
+#: ../../apps/web/src/features/issues/answers/use-option-label.ts
 msgid "The checks are wrong"
 msgstr "Les vérifications sont en tort"
 
@@ -2031,10 +2104,18 @@ msgstr "Ces mots étaient dans la {link}."
 msgid "Thinking"
 msgstr "Réfléchit"
 
+#: ../ui/src/components/diff/diff-browser.tsx
+msgid "This change is too large to show here. Some files are missing."
+msgstr "Ce changement est trop grand pour être montré ici. Il manque des fichiers."
+
 #. placeholder {0}: goal.owner
 #: ../../apps/web/src/features/goals/goal-editor.tsx
 msgid "This change needs a yes from {0}."
 msgstr "Ce changement demande un oui de {0}."
+
+#: ../../apps/web/src/features/issues/code/newer-code.tsx
+msgid "This code changed meanwhile."
+msgstr "Ce code a changé entre-temps."
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "this column"
@@ -2064,7 +2145,7 @@ msgstr "C’est la version la plus récente."
 msgid "This is the plan. No code is proven yet."
 msgstr "C’est le plan. Aucun code n’est encore prouvé."
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
@@ -2072,9 +2153,13 @@ msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle i
 msgid "This page keeps trying. Leave it open."
 msgstr "Cette page réessaie. Laissez-la ouverte."
 
-#: ../../apps/web/src/features/issues/change/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "This question changed while this page was open."
 msgstr "Cette question a changé pendant que cette page était ouverte."
+
+#: ../../apps/web/src/features/issues/code/newer-code.tsx
+msgid "This question needs no answer any more."
+msgstr "Cette question n’attend plus de réponse."
 
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
@@ -2117,6 +2202,10 @@ msgstr "tâche à faire"
 msgid "Toggle sidebar"
 msgstr "Afficher ou masquer la barre latérale"
 
+#: ../ui/src/components/diff/file-header.tsx
+msgid "Too large to show"
+msgstr "Trop grand pour être montré"
+
 #: ../ui/src/patterns/empty-state/empty-state.tsx
 msgid "Try a different search or clear your filters."
 msgstr "Essayez une autre recherche ou effacez vos filtres."
@@ -2129,9 +2218,17 @@ msgstr "Réessayez dans un instant."
 msgid "Try checks"
 msgstr "Essayer les vérifications"
 
+#: ../ui/src/components/diff/diff-layout-control.tsx
+msgid "Two columns"
+msgstr "Deux colonnes"
+
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "Type a command or search…"
 msgstr "Saisir une commande ou rechercher…"
+
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "Unchanged lines: {COUNT}"
+msgstr "Lignes inchangées : {COUNT}"
 
 #: ../ui/src/forms/field-suggestions.tsx
 msgid "Undo"
@@ -2226,6 +2323,10 @@ msgstr "Attend {asked}"
 msgid "Waits for an answer"
 msgstr "Attend une réponse"
 
+#: ../ui/src/components/diff/file-header.tsx
+msgid "was {old}"
+msgstr "avant : {old}"
+
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
 msgstr "Nous avons rencontré un problème inattendu."
@@ -2304,7 +2405,7 @@ msgstr "Écrire à l’agent"
 msgid "Wrong check"
 msgstr "Vérification erronée"
 
-#: ../../apps/web/src/features/issues/change/use-option-label.ts
+#: ../../apps/web/src/features/issues/answers/use-option-label.ts
 #: ../ui/src/components/segmented-control/bool-segmented-control.tsx
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/value/bool-value.tsx
@@ -2315,7 +2416,7 @@ msgstr "Oui"
 msgid "You cancelled the sign-in on GitHub."
 msgstr "Vous avez annulé la connexion sur GitHub."
 
-#: ../../apps/web/src/features/issues/change/unsent-draft.tsx
+#: ../../apps/web/src/features/issues/answers/unsent-drafts.tsx
 msgid "You wrote:"
 msgstr "Vous avez écrit :"
 

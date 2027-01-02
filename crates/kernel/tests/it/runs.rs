@@ -2,10 +2,10 @@ use kernel::{
     actors::Caller,
     ids::RunId,
     issues::IssueState,
-    repos::{Change, Commits},
+    repos::{Change, Commits, Difference},
     runs::{
         Cause, Intent, Job, Landing, Moment, NotAccepted, NotSteered, Outcome, Output, Place, Pod,
-        Purpose, Role, Run, Status, build_of,
+        Purpose, Role, Run, Status, as_landed, build_of,
     },
 };
 
@@ -94,9 +94,52 @@ fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
             },
         ),
     ];
+    assert_eq!(build_of(&runs, &change.version()), Some((&runs[0], change)));
+}
+
+#[test]
+fn a_part_on_main_counts_as_it_landed_and_the_others_as_they_were_built() {
+    let change = Change {
+        base: [(repo("api"), commit(1)), (repo("web"), commit(2))].into(),
+        parts: vec![part(repo("api"), commit(3)), part(repo("web"), commit(4))],
+    };
+    let landing = |purpose, base, head| {
+        Job::Land(Landing {
+            purpose,
+            repo: repo("api"),
+            base: commit(base),
+            head: commit(head),
+            proof: RunId::new(1),
+        })
+    };
+    let run = |id, attempt, job| Run {
+        id: RunId::new(id),
+        attempt: Some(attempt),
+        job,
+        ..build(Status::Ended(Outcome::Passed(Output::Landed(commit(9)))))
+    };
+    let runs = [
+        run(1, 1, landing(Purpose::Change, 7, 8)),
+        Run {
+            attempt: Some(2),
+            id: RunId::new(2),
+            ..build(Status::Ended(built("api")))
+        },
+        run(3, 2, landing(Purpose::Revert, 10, 11)),
+        Run {
+            status: Status::Started,
+            ..run(4, 2, landing(Purpose::Change, 12, 13))
+        },
+        run(5, 2, landing(Purpose::Change, 5, 6)),
+    ];
+    let difference = |name, base, head| Difference {
+        repo: repo(name),
+        base: commit(base),
+        head: commit(head),
+    };
     assert_eq!(
-        build_of(&runs, &change.version()),
-        Some((RunId::new(1), change))
+        as_landed(&runs, &runs[1], &change),
+        [difference("api", 5, 6), difference("web", 2, 4)]
     );
 }
 

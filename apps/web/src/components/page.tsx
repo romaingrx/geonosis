@@ -10,18 +10,22 @@ import { cn } from "@geonosis/ui/lib/utils";
 import { DetailTopBar } from "@geonosis/ui/patterns/detail-layout";
 import { useLingui } from "@lingui/react/macro";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useSection } from "../commands/use-destinations";
 import { PageContent } from "./page-content";
 
 const WIDTH = {
 	record: "mx-auto max-w-4xl",
 	full: "",
+	/** As high as the window allows, for a page that scrolls inside. */
+	fill: "flex h-full flex-col p-0 md:p-0",
 } as const;
 
 interface PageProps {
 	/** The text of the browser tab. */
 	title: string;
+	/** The link to the record that the page is a part of. */
+	parent?: ReactElement;
 	place?: string;
 	width?: keyof typeof WIDTH;
 	/** A panel beside the page, such as a `SidePanel`. */
@@ -33,6 +37,7 @@ interface PageProps {
  *  only the first one. */
 export function Page({
 	title,
+	parent,
 	place,
 	width = "record",
 	aside,
@@ -64,6 +69,14 @@ export function Page({
 													{i18n._(here.title)}
 												</BreadcrumbLink>
 											</BreadcrumbItem>
+											{parent !== undefined && (
+												<>
+													<BreadcrumbSeparator />
+													<BreadcrumbItem>
+														<BreadcrumbLink render={parent} />
+													</BreadcrumbItem>
+												</>
+											)}
 											{place !== undefined && (
 												<>
 													<BreadcrumbSeparator />
