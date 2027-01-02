@@ -3,7 +3,7 @@ import {
 	type ReactNode,
 	type RefObject,
 	useContext,
-	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -164,8 +164,9 @@ function useOpenLayer<Kind extends OverlayKind>(
 ): OverlayLayer & { readonly kind: Kind } {
 	const parent = useContext(OverlayLayerContext);
 	const [layer] = useState(() => ({ kind, parent, closeOnBack }));
+	// A layout effect, because `Suspense` that hides an overlay takes it off the stack.
 	// oxlint-disable-next-line effects/no-direct-effect -- the overlay stack lives outside React, and `push` relies on the effect order.
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!open) return;
 		overlayStack.setState((s) => ({ layers: push(s.layers, layer) }));
 		return () => {

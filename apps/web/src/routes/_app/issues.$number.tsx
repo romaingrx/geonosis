@@ -9,7 +9,7 @@ import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
@@ -69,6 +69,7 @@ function IssueRoute() {
 					run === undefined ? () => void navigate({ to: "/issues" }) : closeRun
 				}
 			/>
+			<Outlet />
 		</Page>
 	);
 }

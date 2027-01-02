@@ -1,8 +1,10 @@
 export { AnnotatedMarkdown } from "./annotated-markdown";
 export { InlineMarkdown } from "./inline-markdown";
+export { InlineMarkdownDiff } from "./inline-markdown-diff";
 export { inlineMarkdownText } from "./inline-tokens";
 export { LazyMarkdownEditor } from "./lazy-markdown-editor";
 export type { MarkdownEditorProps } from "./markdown-editor";
 export { MarkdownFile } from "./markdown-file";
+export { MarkdownDiff } from "./markdown-diff";
 export { markdownLine } from "./markdown-line";
 export { MarkdownView } from "./markdown-view";

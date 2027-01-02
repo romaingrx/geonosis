@@ -2,22 +2,24 @@ import type { Client } from "@geonosis/api/client";
 import type { QueryClient } from "@tanstack/react-query";
 import { type DocumentKind, type VersionOf, versionOf } from "./content";
 import { versionQueryOptions, versionsQueryOptions } from "./queries";
+import { versionBefore } from "./sittings";
 
 interface Wanted<TKind extends DocumentKind> {
 	document: string;
 	kind: TKind;
 	number: number;
-	/** The version to compare it with. */
+	/** An older version to compare it with, when it is not the one before it. */
 	since: number | undefined;
 }
 
-/** A version, and the one to compare it with. */
+/** A version, and the one that its changes start from. */
 export interface ReadVersions<TKind extends DocumentKind> {
 	version: VersionOf<TKind>;
-	other: VersionOf<TKind> | undefined;
+	/** Undefined for the first one. */
+	before: VersionOf<TKind> | undefined;
 }
 
-/** What the page of a version shows. */
+/** What the history of a document shows. */
 export async function loadVersions<TKind extends DocumentKind>(
 	client: Client,
 	queryClient: QueryClient,
@@ -28,13 +30,19 @@ export async function loadVersions<TKind extends DocumentKind>(
 			await queryClient.query(versionQueryOptions(client, document, wanted)),
 			kind,
 		);
-	const [version, other] = await Promise.all([
-		read(number),
-		since === undefined ? undefined : read(since),
-		queryClient.query({
+	const beforeOf = async () => {
+		const versions = await queryClient.query({
 			...versionsQueryOptions(client, document),
-			staleTime: "static",
-		}),
-	]);
-	return { version, other };
+			// A list from before this version was saved does not know it.
+			staleTime: ({ state: { data } }) =>
+				data?.items.some((version) => version.number === number) ? "static" : 0,
+		});
+		const start =
+			since !== undefined && since < number
+				? since
+				: versionBefore(versions.items, number);
+		return start === undefined ? undefined : read(start);
+	};
+	const [version, before] = await Promise.all([read(number), beforeOf()]);
+	return { version, before };
 }

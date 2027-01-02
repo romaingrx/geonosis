@@ -260,6 +260,10 @@ msgstr "{otherParts, plural, one {# partie du résultat n’est pas du texte.} o
 msgid "{person} approved it, <0/>"
 msgstr "Approuvé par {person}, <0/>"
 
+#: ../../apps/web/src/features/documents/version-bar.tsx
+msgid "{position} of {count}"
+msgstr "{position} sur {count}"
+
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
 msgstr "{proven} sur {total}"
@@ -291,11 +295,6 @@ msgstr "{used, plural, one {# outil utilisé} other {# outils utilisés}}"
 #: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "{writer} resolved this <0/>"
 msgstr "{writer} l’a résolu <0/>"
-
-#. placeholder {0}: version.info.number
-#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
-msgid "#{number}, version {0} of the description"
-msgstr "#{number}, version {0} de la description"
 
 #: ../ui/src/data-table/filters/filter-readout.tsx
 msgid "+{hidden} more"
@@ -496,6 +495,10 @@ msgstr "Protection modifiée"
 msgid "Changes in {repo}"
 msgstr "Modifications dans {repo}"
 
+#: ../../apps/web/src/features/documents/version-bar.tsx
+msgid "Changes since version {since}"
+msgstr "Modifications depuis la version {since}"
+
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Changing {file}"
 msgstr "Modifie {file}"
@@ -628,10 +631,6 @@ msgstr "Commentaires sur ce que des exécutions ont dit"
 msgid "Commit"
 msgstr "Commit"
 
-#: ../../apps/web/src/features/documents/compare-with.tsx
-msgid "Compare with"
-msgstr "Comparer avec"
-
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
 msgstr "contient"
@@ -701,6 +700,7 @@ msgstr "Créer"
 msgid "Create new view…"
 msgstr "Créer une nouvelle vue…"
 
+#: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 msgid "Criteria of the goal"
@@ -1012,15 +1012,11 @@ msgstr "Objectif {0}"
 msgid "Goal {goal}"
 msgstr "Objectif {goal}"
 
-#. placeholder {0}: version.info.number
-#: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
-msgid "Goal {number}, version {0}"
-msgstr "Objectif {number}, version {0}"
-
 #: ../../apps/web/src/features/issues/code/origin-facts.tsx
 msgid "Goal #{goal}"
 msgstr "Objectif #{goal}"
 
+#: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 msgid "Gone"
 msgstr "Supprimé"
@@ -1066,6 +1062,19 @@ msgstr "Tout masquer dans {label}"
 msgid "Hide column"
 msgstr "Masquer la colonne"
 
+#: ../../apps/web/src/features/documents/version-route.tsx
+msgid "History"
+msgstr "Historique"
+
+#. placeholder {0}: goal.number
+#: ../../apps/web/src/features/goals/goal-version-window.tsx
+msgid "History of goal {0}"
+msgstr "Historique de l’objectif {0}"
+
+#: ../../apps/web/src/features/issues/description/description-version-window.tsx
+msgid "History of the description of issue {issue}"
+msgstr "Historique de la description de l’issue {issue}"
+
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "How to check it"
 msgstr "Comment le vérifier"
@@ -1078,6 +1087,7 @@ msgstr "Code en ligne"
 msgid "Insert a block"
 msgstr "Insérer un bloc"
 
+#: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
@@ -1220,11 +1230,10 @@ msgstr "Code en direct de {title}"
 msgid "Load more"
 msgstr "Afficher plus"
 
+#: ../../apps/web/src/features/documents/version-route.tsx
 #: ../../apps/web/src/features/issues/code/code-pending.tsx
-#: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx
-#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 #: ../../apps/web/src/routes/_app/map.tsx
@@ -1287,6 +1296,7 @@ msgstr "Plus"
 msgid "Move"
 msgstr "Parcourir"
 
+#: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/maps/map-box.tsx
 #: ../ui/src/components/diff/file-name.tsx
@@ -1335,6 +1345,10 @@ msgstr "Nouvelle, pour <0/>"
 msgid "Next"
 msgstr "Ensuite"
 
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Next change"
+msgstr "Modification suivante"
+
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Next page"
 msgstr "Page suivante"
@@ -1361,6 +1375,10 @@ msgstr "Aucun résultat pour « {resourceLabel} »"
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "No change is known"
 msgstr "Aucun changement connu"
+
+#: ../../apps/web/src/features/documents/version-bar.tsx
+msgid "No changes"
+msgstr "Aucune modification"
 
 #: ../ui/src/data-table/filters/field-picker.tsx
 msgid "No filters match."
@@ -1475,7 +1493,6 @@ msgstr "non lu"
 msgid "Not saved"
 msgstr "Non enregistré"
 
-#: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Nothing"
 msgstr "Rien"
@@ -1627,6 +1644,10 @@ msgstr "Prévu, mais absent du code"
 #: ../../apps/web/src/routes/_app/settings/preferences.tsx
 msgid "Preferences"
 msgstr "Préférences"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Previous change"
+msgstr "Modification précédente"
 
 #: ../ui/src/data-table/core/data-table-pagination.tsx
 msgid "Previous page"
@@ -1825,6 +1846,7 @@ msgstr "Relire"
 msgid "Right"
 msgstr "À droite"
 
+#: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-properties.tsx
@@ -2256,13 +2278,9 @@ msgstr "Ce compte GitHub n’a pas accès à {app}."
 msgid "this goal"
 msgstr "cet objectif"
 
-#: ../../apps/web/src/features/documents/version-header.tsx
-msgid "This is an older version, so you can only read it."
-msgstr "C’est une ancienne version, en lecture seule."
-
-#: ../../apps/web/src/features/documents/version-header.tsx
-msgid "This is the newest version."
-msgstr "C’est la version la plus récente."
+#: ../../apps/web/src/features/documents/version-bar.tsx
+msgid "This is the first version."
+msgstr "C’est la première version."
 
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "This is the plan. No code is proven yet."
@@ -2296,7 +2314,7 @@ msgstr "Cette exécution n’a changé aucun fichier"
 msgid "This sign-in took too long or began in another browser. Try again."
 msgstr "Cette connexion a pris trop de temps ou a commencé dans un autre navigateur. Réessayez."
 
-#: ../../apps/web/src/features/issues/description/description-version-page.tsx
+#: ../../apps/web/src/features/issues/description/description-version-window.tsx
 msgid "This version is empty."
 msgstr "Cette version est vide."
 
@@ -2399,7 +2417,6 @@ msgstr "Utilise {tool}"
 
 #. placeholder {0}: run.description
 #. placeholder {0}: version.number
-#: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/documents/versions-list.tsx
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Version {0}"
@@ -2461,12 +2478,6 @@ msgstr "avant : {old}"
 #: ../logic/src/errors/display.ts
 msgid "We hit an unexpected problem."
 msgstr "Nous avons rencontré un problème inattendu."
-
-#. placeholder {0}: before.info.number
-#. placeholder {1}: after.info.number
-#: ../../apps/web/src/features/documents/version-page.tsx
-msgid "What changed from version {0} to version {1}"
-msgstr "Ce qui a changé de la version {0} à la version {1}"
 
 #. placeholder {0}: goal.owner
 #: ../../apps/web/src/features/goals/approved-goal-link.tsx

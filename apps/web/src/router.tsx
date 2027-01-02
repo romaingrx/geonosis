@@ -11,6 +11,7 @@ import { LoadError } from "./components/load-error";
 import { NotFound } from "./components/not-found";
 import type { RouterContext } from "./router-context";
 import { routeTree } from "./routeTree.gen";
+import { isSamePage } from "./same-page";
 
 export function createAppRouter(
 	context: RouterContext,
@@ -26,7 +27,7 @@ export function createAppRouter(
 		// The build puts the `errorComponent` of a route in a file of its own,
 		// which cannot load when the browser is offline.
 		defaultErrorComponent: LoadError,
-		defaultNotFoundComponent: NotFound,
+		defaultNotFoundComponent: () => <NotFound />,
 		defaultPreload: "intent",
 		defaultPreloadDelay: INTENT_PRELOAD_DELAY_MS,
 		// TanStack Query decides how long data stays fresh.
@@ -37,8 +38,9 @@ export function createAppRouter(
 			() => (isNewPage ? document.getElementById(CONTENT_ID) : null),
 		],
 	});
-	router.subscribe("onBeforeNavigate", ({ pathChanged }) => {
-		isNewPage = pathChanged;
+	router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
+		isNewPage =
+			fromLocation === undefined || !isSamePage(fromLocation, toLocation);
 	});
 	openSignInAtEndOfSession(context.queryClient, router);
 	return router;
