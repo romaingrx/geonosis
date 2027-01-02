@@ -1,0 +1,87 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number as \"number: VersionNumber\", login as \"by: LoginColumn\", saved_at as at,\n            document.kind as \"kind: Kind\", content\n        from document\n        join document_version on document_id = document.id\n        join person on person.id = saved_by\n        where document.id = $1 and number = $2 and role_in($3, product) is not null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "by: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "saved_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind: Kind",
+        "type_info": {
+          "Custom": {
+            "name": "document_kind",
+            "kind": {
+              "Enum": [
+                "goal"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "document",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "document_version",
+            "name": "content"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a2d8b6dc0b0379960d8413f852394bba550999dd49089d4d00528e7cb8842948"
+}

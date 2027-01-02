@@ -1,4 +1,8 @@
-use api::{changes::Covered, comments::CommentPart, maps::MapDifference};
+use api::{
+    changes::Covered,
+    comments::{CommentPart, PassageSource},
+    maps::MapDifference,
+};
 
 use kernel::{
     comments::{InvalidQuote, Quote},
@@ -19,7 +23,7 @@ impl NamedPart {
     pub(super) fn parse(part: CommentPart) -> Result<Self, InvalidQuote> {
         match &part {
             CommentPart::Cover { .. } | CommentPart::MapChange { .. } => {}
-            CommentPart::RunPassage { quote, .. } => Quote {
+            CommentPart::Passage { quote, .. } => Quote {
                 exact: &quote.exact,
                 prefix: &quote.prefix,
                 suffix: &quote.suffix,
@@ -71,7 +75,10 @@ impl Parts {
         match part {
             CommentPart::Cover { cover } => self.covers.contains(cover),
             CommentPart::MapChange { difference } => self.map.contains(difference),
-            CommentPart::RunPassage { run, .. } => self.runs.contains(run),
+            CommentPart::Passage {
+                source: PassageSource::Run { run },
+                ..
+            } => self.runs.contains(run),
         }
     }
 
@@ -81,7 +88,7 @@ impl Parts {
             CommentPart::Cover { cover } => {
                 !self.covers.contains(cover) && self.covers.iter().any(|one| is_same(one, cover))
             }
-            CommentPart::MapChange { .. } | CommentPart::RunPassage { .. } => false,
+            CommentPart::MapChange { .. } | CommentPart::Passage { .. } => false,
         }
     }
 }

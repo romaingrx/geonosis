@@ -2,19 +2,25 @@ import type { Client } from "@geonosis/api/client";
 import {
 	answerDecision,
 	createIssue,
+	reopenComment,
+	replyToComment,
 	resolveComment,
 	writeComment,
 } from "@geonosis/api/sdk";
 import type {
 	Comment,
+	CommentReply,
 	Issue,
 	NewAnswer,
 	NewComment,
 	NewIssue,
+	NewReply,
 } from "@geonosis/api/types";
 import {
 	zAnswerDecisionResponse,
 	zCreateIssueResponse,
+	zReopenCommentResponse,
+	zReplyToCommentResponse,
 	zResolveCommentResponse,
 	zWriteCommentResponse,
 } from "@geonosis/api/zod";
@@ -77,17 +83,48 @@ export function writeCommentMutation(
 	});
 }
 
-export function resolveCommentMutation(
+/** One reply can be written in several places, so each of them sees that it is sent. */
+export const replyKey = (comment: string) => ["reply", comment] as const;
+
+export function replyToCommentMutation(
+	client: Client,
+	queryClient: QueryClient,
+	{ issue, comment }: { issue: number; comment: string },
+) {
+	return mutationOptions<CommentReply, RequestError, NewReply>({
+		mutationKey: replyKey(comment),
+		mutationFn: (body) =>
+			unwrapSdk(
+				replyToComment({ client, path: { id: comment }, body }),
+				zReplyToCommentResponse,
+			),
+		onSettled: () =>
+			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
+	});
+}
+
+export interface SettleComment {
+	comment: string;
+	/** False opens it again. */
+	isResolved: boolean;
+}
+
+export function settleCommentMutation(
 	client: Client,
 	queryClient: QueryClient,
 	issue: number,
 ) {
-	return mutationOptions<void, RequestError, string>({
-		mutationFn: (id) =>
-			unwrapSdk(
-				resolveComment({ client, path: { id } }),
-				zResolveCommentResponse,
-			),
+	return mutationOptions<void, RequestError, SettleComment>({
+		mutationFn: ({ comment: id, isResolved }) =>
+			isResolved
+				? unwrapSdk(
+						resolveComment({ client, path: { id } }),
+						zResolveCommentResponse,
+					)
+				: unwrapSdk(
+						reopenComment({ client, path: { id } }),
+						zReopenCommentResponse,
+					),
 		onSettled: () =>
 			queryClient.invalidateQueries({ queryKey: issueKeys.detail(issue) }),
 	});

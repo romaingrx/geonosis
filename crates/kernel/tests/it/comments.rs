@@ -1,5 +1,7 @@
 use kernel::{
-    comments::{CONTEXT_LIMIT, InvalidQuote, InvalidRemark, Part, QUOTE_LIMIT, Quote, Remark},
+    comments::{
+        CONTEXT_LIMIT, InvalidQuote, InvalidRemark, Part, QUOTE_LIMIT, Quote, Remark, Source,
+    },
     runs::Role::{Builder, Checker, Planner, Reviewer},
 };
 
@@ -13,7 +15,7 @@ fn only_who_may_read_a_part_reads_what_is_said_about_it() {
     };
     assert_eq!(readers(Part::Cover), [Planner, Checker, Builder, Reviewer]);
     assert_eq!(readers(Part::MapChange), [Planner, Builder, Reviewer]);
-    assert_eq!(readers(Part::RunPassage), [Planner, Builder]);
+    assert_eq!(readers(Part::Passage(Source::Run)), [Planner, Builder]);
 }
 
 #[test]

@@ -16,6 +16,10 @@ export interface MarkdownEditorOptions {
 	 *  did not report itself replaces the content. */
 	value: string | null;
 	placeholder?: string;
+	/** Puts the focus at the end of the text once the editor is there. */
+	autoFocus?: boolean;
+	/** The text stays as it is, for example while it is sent. */
+	readOnly?: boolean;
 	/** HTML attributes of the editable element, for example its ARIA name. */
 	attributes?: Record<string, string>;
 	onChange?: (value: string | null) => void;
@@ -32,6 +36,8 @@ function readMarkdown(editor: Editor): string | null {
 export function useMarkdownEditor({
 	value,
 	placeholder,
+	autoFocus = false,
+	readOnly = false,
 	attributes,
 	onChange,
 	onFocus,
@@ -57,6 +63,7 @@ export function useMarkdownEditor({
 		content: value ?? "",
 		contentType: "markdown",
 		extensions,
+		autofocus: autoFocus ? "end" : false,
 		immediatelyRender: false,
 		// TipTap otherwise drops a document that a strict schema refuses.
 		onContentError: ({ error }) => {
@@ -70,9 +77,14 @@ export function useMarkdownEditor({
 		onFocus: () => onFocus?.(),
 		onBlur: () => onBlur?.(),
 		editorProps: {
+			// TipTap ignores a later change of its own `editable`.
+			editable: () => !readOnly,
 			// A props update replaces the attributes, `role` of TipTap included.
 			attributes: {
 				role: "textbox",
+				// A read-only text keeps the focus.
+				tabindex: "0",
+				"aria-readonly": String(readOnly),
 				...attributes,
 				class: "focus:outline-none",
 			},

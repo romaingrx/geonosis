@@ -4,7 +4,7 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{Content, DocumentFact, Listed, VersionNumber, store};
+use super::{Content, DocumentFact, Listed, Stored, VersionNumber, store};
 use crate::{
     context::Context,
     history::{Authorized, Change, Entry, changed},
@@ -54,9 +54,7 @@ where
     E: From<C::Refused> + From<Denied> + From<sqlx::Error>,
 {
     change.require(C::WRITE)?;
-    content.follows(None, VersionNumber::FIRST, |action| {
-        change.require(action).is_ok()
-    })?;
+    content.follows(None, VersionNumber::FIRST)?;
     let person = change.person();
     let product = change.product().clone();
     Ok(store::insert(change.connection(), &product, content, person).await?)
@@ -96,9 +94,7 @@ impl Documents {
         }
         let number = read.next();
         content
-            .follows(Some(&before.content), number, |action| {
-                change.require(action).is_ok()
-            })
+            .follows(Some(&before.content), number)
             .map_err(SaveError::Refused)?;
         let person = change.person();
         let connection = change.connection();
@@ -127,14 +123,14 @@ impl Documents {
     /// # Errors
     ///
     /// Returns an error when there is no such version, or the caller may not know that there is.
-    pub async fn version<C: Content>(
+    pub async fn version(
         &self,
         document: DocumentId,
         number: VersionNumber,
-    ) -> Result<C::Saved, DocumentError> {
+    ) -> Result<Stored, DocumentError> {
         let reader = self.0.reader()?;
         let mut db = self.0.snapshot().await?;
-        store::version_for::<C>(&mut *db, reader, document, number)
+        store::version_for(&mut *db, reader, document, number)
             .await?
             .ok_or(DocumentError::NotFound)
     }

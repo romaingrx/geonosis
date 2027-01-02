@@ -16,8 +16,15 @@ pub enum Part {
     Cover,
     /// One planned change of the map.
     MapChange,
-    /// Some words of what a run said.
-    RunPassage,
+    /// Some words of a text.
+    Passage(Source),
+}
+
+/// The kind of text that a person quotes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Source {
+    /// What a run said.
+    Run,
 }
 
 impl Part {
@@ -28,9 +35,9 @@ impl Part {
         match (self, role) {
             (Self::Cover, Role::Planner | Role::Checker | Role::Builder | Role::Reviewer)
             | (Self::MapChange, Role::Planner | Role::Builder | Role::Reviewer)
-            | (Self::RunPassage, Role::Planner | Role::Builder) => true,
+            | (Self::Passage(Source::Run), Role::Planner | Role::Builder) => true,
             (Self::MapChange, Role::Checker)
-            | (Self::RunPassage, Role::Checker | Role::Reviewer) => false,
+            | (Self::Passage(Source::Run), Role::Checker | Role::Reviewer) => false,
         }
     }
 }

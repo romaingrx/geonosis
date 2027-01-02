@@ -25,6 +25,7 @@ pub enum ErrorCode {
     GoalNotFound,
     DecisionNotFound,
     CommentNotFound,
+    DocumentNotFound,
     RunNotFound,
     MapNotFound,
     /// The code host does not give this code, and trying again does not help.

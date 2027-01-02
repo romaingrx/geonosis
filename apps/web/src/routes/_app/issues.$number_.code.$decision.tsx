@@ -9,29 +9,17 @@ import {
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { numberParams } from "../../components/number-params";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
+import { pageParams } from "../../components/page-params";
 import { CodePage } from "../../features/issues/code/code-page";
 import { CodeSkeleton } from "../../features/issues/code/code-skeleton";
 import { useApiClient } from "../../use-api-client";
 
-const NUMBER = numberParams(issueNumberSchema);
-
 export const Route = createFileRoute("/_app/issues/$number_/code/$decision")({
 	staticData: { destination: null, section: "/issues" },
-	params: {
-		parse: ({ number, decision }) => {
-			const parsed = decisionIdSchema.safeParse(decision);
-			if (!parsed.success) throw notFound();
-			return { ...NUMBER.parse({ number }), decision: parsed.data };
-		},
-		stringify: ({ number, decision }) => ({
-			...NUMBER.stringify({ number }),
-			decision,
-		}),
-	},
+	params: pageParams({ number: issueNumberSchema, decision: decisionIdSchema }),
 	validateSearch: codeSearchSchema,
 	loader: async ({
 		context: { client, queryClient },
@@ -42,7 +30,7 @@ export const Route = createFileRoute("/_app/issues/$number_/code/$decision")({
 			.query(issueCodeQueryOptions(client, number, decision))
 			.catch(noop);
 		queryClient.query(issueChangeQueryOptions(client, number)).catch(noop);
-		await orNotFound(
+		await orNotFound(() =>
 			queryClient.query({
 				...issueQueryOptions(client, number),
 				staleTime: "static",

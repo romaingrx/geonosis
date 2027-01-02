@@ -8,6 +8,7 @@ export type {
 	ChangedFile,
 	Comment,
 	CommentPart,
+	CommentReply,
 	Covered,
 	Answerer,
 	Decision,
@@ -22,10 +23,12 @@ export type {
 	NewAnswer,
 	NewComment,
 	NewIssue,
+	NewReply,
 	OpenDecision,
 	Outcome,
 	PartCode,
 	PartDifference,
+	PassageSource,
 	Run,
 	RunStatus,
 	RunSummary,
@@ -34,11 +37,15 @@ export type {
 } from "@geonosis/api/types";
 export { answererName } from "./answerer-name";
 export { codeOf, gitHubUrl, staleCode } from "./merge-code";
+export { askedRunIds, askedRunOf } from "./asked-run-of";
+export { partKey } from "./part-key";
 export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,
 	openIssueMutation,
-	resolveCommentMutation,
+	replyKey,
+	replyToCommentMutation,
+	settleCommentMutation,
 	writeCommentMutation,
 } from "./mutations";
 export {

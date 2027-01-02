@@ -5,8 +5,7 @@ use alloc::{collections::BTreeSet, string::String};
 /// A proof keeps the same value, so a proof of an older meaning is not equal to it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Covered {
-    /// A criterion of the goal. Its revision rises only when its meaning changes,
-    /// not when it is reworded.
+    /// A criterion of the goal. Other words give it another revision.
     Criterion { id: String, revision: u32 },
     /// A promise of the map, for work that restores one. The map has no revisions,
     /// so the text itself says which meaning was proven.

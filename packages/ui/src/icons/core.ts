@@ -25,6 +25,7 @@ export {
 	FileMinus as FileRemovedIcon,
 	FilePlus as FileAddedIcon,
 	FileSymlink as FileRenamedIcon,
+	History as RestoreIcon,
 	Heading1 as Heading1Icon,
 	Heading2 as Heading2Icon,
 	Heading3 as Heading3Icon,

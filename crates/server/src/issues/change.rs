@@ -59,13 +59,18 @@ impl Issues {
             Some(proof) => Some(runs::found_map(&mut *db, proof.run).await?),
             None => None,
         };
-        let goal = loaded.goal.as_ref().map(|goal| goal.id);
+        let goal_id = loaded.goal.as_ref().map(|goal| goal.id);
         let needed = loaded.needed()?;
         let about = loaded.about();
         let decisions =
-            decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
-        let comments = comments::open(&mut *db, loaded.issue.id).await?;
+            decisions::details(&mut db, reader, &about, goal_id, &needed, &loaded.runs).await?;
+        let comments = comments::of_issue(&mut db, loaded.issue.id).await?;
         let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
+
+        let goal = match &loaded.goal {
+            Some(goal) => Some(goals::details(&mut db, goal).await?),
+            None => None,
+        };
 
         Ok(ChangeDetails {
             covers: loaded.covers(proof.as_ref()),
@@ -73,11 +78,11 @@ impl Issues {
                 code: wire::code(&proof.change.head()),
                 map,
             }),
-            goal: loaded.goal.map(TryInto::try_into).transpose()?,
+            goal,
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
-            comments: comments.into_iter().map(Into::into).collect(),
+            comments: comments.into_values().map(Into::into).collect(),
         })
     }
 }

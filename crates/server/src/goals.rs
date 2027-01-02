@@ -1,5 +1,6 @@
 //! What people want, and what they approve of it.
 
+mod details;
 mod revisions;
 mod routes;
 mod service;
@@ -23,14 +24,15 @@ use crate::{
     people::Login,
 };
 
+pub(crate) use self::{
+    details::details,
+    routes::{Contract, routes},
+    store::{find, find_by_number, read},
+};
 pub use self::{
     revisions::InvalidRevision,
     service::{GoalError, Goals},
     words::{InvalidWords, Words},
-};
-pub(crate) use self::{
-    routes::{Contract, routes},
-    store::{find, find_by_number, read},
 };
 
 /// A saved goal.
@@ -55,15 +57,19 @@ impl Goal {
 
     /// Names exactly what its owner approves.
     pub(crate) fn version(&self) -> sqlx::Result<Version> {
-        wire::version(&self.text)
-            .map(Version::new)
-            .map_err(|error| sqlx::Error::Encode(error.into()))
+        version(&self.text)
     }
 
     /// The words that a criterion has now. None when the goal does not have it any more.
     pub(crate) fn criterion(&self, id: &str) -> Option<&Criterion> {
         self.text.criteria.iter().find(|one| one.id == id)
     }
+}
+
+fn version(text: &GoalText) -> sqlx::Result<Version> {
+    wire::version(text)
+        .map(Version::new)
+        .map_err(|error| sqlx::Error::Encode(error.into()))
 }
 
 /// A goal and its document have one id.

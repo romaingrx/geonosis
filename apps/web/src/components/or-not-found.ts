@@ -1,11 +1,11 @@
 import { isNotFoundError } from "@geonosis/logic/errors";
 import { notFound } from "@tanstack/react-router";
 
-/** Loads the record of a page. One that does not exist gives the page that
+/** Loads the records of a page. One that does not exist gives the page that
  *  says so. */
-export async function orNotFound(loading: Promise<unknown>): Promise<void> {
+export async function orNotFound<T>(load: () => Promise<T>): Promise<T> {
 	try {
-		await loading;
+		return await load();
 	} catch (error) {
 		if (isNotFoundError(error)) throw notFound();
 		throw error;

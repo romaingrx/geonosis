@@ -1,5 +1,5 @@
 import { ActivityEvent } from "@geonosis/ui/components/activity";
-import { InlineMarkdown } from "@geonosis/ui/components/markdown";
+import { markdownLine } from "@geonosis/ui/components/markdown";
 import { CheckIcon } from "@geonosis/ui/icons";
 import { Trans } from "@lingui/react/macro";
 import { IconBullet } from "./icon-bullet";
@@ -11,7 +11,7 @@ export function CommentResolvedLine({
 	change: { comment },
 }: LineProps<"comment_resolved">) {
 	const writer = <strong>{comment.by}</strong>;
-	const text = <InlineMarkdown source={comment.text} />;
+	const text = markdownLine(comment.text);
 	return (
 		<ActivityEvent bullet={<IconBullet icon={CheckIcon} />} time={at}>
 			<Trans>

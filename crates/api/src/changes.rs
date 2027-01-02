@@ -24,7 +24,7 @@ pub struct ChangeDetails {
     pub decisions: Vec<Decision>,
     /// From old to new.
     pub runs: Vec<Run>,
-    /// Those that nobody has resolved, from old to new.
+    /// From old to new, also those that are resolved.
     pub comments: Vec<Comment>,
 }
 

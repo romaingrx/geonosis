@@ -2,7 +2,7 @@
 
 use api::{
     changes::{ChangeDetails, Covered},
-    comments::{Comment, CommentPart, TextQuote},
+    comments::{Comment, CommentPart, CommentReply, PassageSource, TextQuote},
     errors::{ErrorBody, ErrorCode},
     feed::IssueEvent,
     goals::GoalText,
@@ -14,7 +14,7 @@ use axum::http::StatusCode;
 use kernel::{
     actors::Caller,
     comments::Remark,
-    ids::RunId,
+    ids::{PersonId, RunId},
     runs::Job,
     steps::{Blame, Step},
 };
@@ -58,8 +58,10 @@ fn about_the_promise() -> CommentPart {
 }
 
 fn words_of(run: RunId) -> CommentPart {
-    CommentPart::RunPassage {
-        run: Uuid::from_u128(run.get()),
+    CommentPart::Passage {
+        source: PassageSource::Run {
+            run: Uuid::from_u128(run.get()),
+        },
         quote: TextQuote {
             exact: "The web asks".to_owned(),
             prefix: "First. ".to_owned(),
@@ -91,15 +93,42 @@ fn resolving(comment: Uuid) -> String {
     format!("/api/comments/{comment}/resolve")
 }
 
+fn reopening(comment: Uuid) -> String {
+    format!("/api/comments/{comment}/reopen")
+}
+
+fn replying(comment: Uuid) -> String {
+    format!("/api/comments/{comment}/replies")
+}
+
 async fn resolve(work: &Work, comment: &Comment) {
     let (status, ()) = post(&work.pool, &resolving(comment.id), &Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
-async fn open(work: &Work) -> Vec<Comment> {
+async fn reply(
+    work: &Work,
+    person: PersonId,
+    comment: &Comment,
+    text: &str,
+    resolve: bool,
+) -> CommentReply {
+    let body = json!({"text": text, "resolve": resolve});
+    let (status, reply) = post_as(&work.pool, person, &replying(comment.id), &body).await;
+    assert_eq!(status, StatusCode::CREATED);
+    reply
+}
+
+async fn comments(work: &Work) -> Vec<Comment> {
     let path = format!("/api/issues/{}/change", work.issue);
     let (_, details): (_, ChangeDetails) = get(&work.pool, &path).await;
     details.comments
+}
+
+async fn open(work: &Work) -> Vec<Comment> {
+    let mut all = comments(work).await;
+    all.retain(|comment| comment.resolved.is_none());
+    all
 }
 
 /// From old to new.
@@ -168,10 +197,139 @@ async fn a_comment_has_these_names(pool: PgPool) {
             "text": "👍",
             "by": "ada",
             "at": comment["at"],
+            "replies": [],
+            "resolved": null,
         })
     );
-    let found = open(&work).await;
+    let found = comments(&work).await;
     assert_eq!(serde_json::to_value(found).unwrap(), json!([comment]));
+
+    let id = Uuid::parse_str(comment["id"].as_str().unwrap()).unwrap();
+    let yes = json!({"text": "Yes", "resolve": true});
+    let (created, reply): (_, Value) = post(&pool, &replying(id), &yes).await;
+    assert_eq!(created, StatusCode::CREATED);
+    assert_eq!(
+        reply,
+        json!({"id": reply["id"], "text": "Yes", "by": "ada", "at": reply["at"]})
+    );
+    let resolved = serde_json::to_value(comments(&work).await).unwrap();
+    let at = &resolved[0]["resolved"]["at"];
+    assert_eq!(
+        (&resolved[0]["replies"], &resolved[0]["resolved"]),
+        (&json!([reply]), &json!({"by": "ada", "at": at}))
+    );
+}
+
+#[sqlx::test]
+async fn a_reply_leaves_the_comment_open_or_resolved(pool: PgPool) {
+    let work = Work::new(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    let said = comment(&work, &folds(1), "Also sums?").await;
+    let before = history(&work).await.len();
+    let state = async || {
+        let [found] = comments(&work).await.try_into().unwrap();
+        let replies: Vec<_> = found.replies.into_iter().map(|one| one.text).collect();
+        (replies, found.resolved.map(|resolved| resolved.by))
+    };
+    let bobs = || Some("bob".to_owned());
+
+    reply(&work, work.ada, &said, "Which?", false).await;
+    assert_eq!(state().await, (vec!["Which?".to_owned()], None));
+    reply(&work, bob, &said, "All", true).await;
+    assert_eq!(state().await.1, bobs());
+    reply(&work, work.ada, &said, "Thanks", true).await;
+    assert_eq!(state().await.1, bobs());
+    reply(&work, work.ada, &said, "Or not?", false).await;
+    assert_eq!(state().await.1, None);
+    resolve(&work, &said).await;
+    for _ in 0..2_u8 {
+        let (status, ()) = post(&pool, &reopening(said.id), &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    let all = ["Which?", "All", "Thanks", "Or not?"].map(str::to_owned);
+    assert_eq!(state().await, (all.to_vec(), None));
+
+    let events = history(&work).await.split_off(before);
+    let kinds: Vec<_> = events
+        .iter()
+        .map(|event| {
+            let change = &event["change"];
+            let reply = change["reply"]["text"].as_str().unwrap_or_default();
+            (change["kind"].as_str().unwrap(), reply)
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("comment_replied", "Which?"),
+            ("comment_replied", "All"),
+            ("comment_resolved", ""),
+            ("comment_replied", "Thanks"),
+            ("comment_replied", "Or not?"),
+            ("comment_reopened", ""),
+            ("comment_resolved", ""),
+            ("comment_reopened", ""),
+        ]
+    );
+}
+
+#[sqlx::test]
+async fn a_reply_that_cannot_resolve_is_not_saved(pool: PgPool) {
+    let work = Work::new(pool.clone()).await;
+    let said = comment(&work, &folds(1), "Also sums?").await;
+    sqlx::raw_sql(
+        "create trigger broken before update on comment
+        for each row execute function refuse_change()",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let body = json!({"text": "Yes", "resolve": true});
+    let (status, _): (_, ErrorBody) = post(&pool, &replying(said.id), &body).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(comments(&work).await, [said]);
+}
+
+#[sqlx::test]
+async fn a_reply_has_words(pool: PgPool) {
+    let work = Work::new(pool.clone()).await;
+    let said = comment(&work, &folds(1), "Also sums?").await;
+    for text in [" ", "Yes\u{200B}"] {
+        let body = json!({"text": text, "resolve": false});
+        let (status, _): (_, ErrorBody) = post(&pool, &replying(said.id), &body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(comments(&work).await, [said]);
+}
+
+#[sqlx::test]
+async fn comments_from_before_replies_stay(pool: PgPool) {
+    let mut work = with_a_full_plan(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
+    for part in [
+        folds(1),
+        about_the_promise(),
+        map_change(link()),
+        words_of(the_plan(&work).await),
+    ] {
+        comment(&work, &part, "Open").await;
+        let said = comment(&work, &part, "Done").await;
+        let (status, ()) = post_as(&pool, bob, &resolving(said.id), &Value::Null).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    let before = comments(&work).await;
+    assert_eq!(before.len(), 8);
+    for script in [
+        include_str!("before_replies.sql"),
+        include_str!("../../migrations/0012_create_comment_reply.sql"),
+    ] {
+        sqlx::raw_sql(script).execute(&pool).await.unwrap();
+    }
+    // A connection remembers the types from before.
+    work.pool = PgPool::connect_with((*pool.connect_options()).clone())
+        .await
+        .unwrap();
+    assert_eq!(comments(&work).await, before);
 }
 
 #[sqlx::test]
@@ -262,26 +420,34 @@ async fn who_has_no_access_learns_nothing(pool: PgPool) {
     }
     let hidden = comment(&work, &folds(1), "Why?").await;
     for id in [hidden.id, Uuid::nil()] {
-        let (status, error): (_, ErrorBody) =
-            post_as(&pool, eve, &resolving(id), &Value::Null).await;
-        assert_eq!(
-            (status, error.code),
-            (StatusCode::NOT_FOUND, ErrorCode::CommentNotFound)
-        );
+        let reply = json!({"text": "Yes", "resolve": false});
+        for (path, body) in [
+            (resolving(id), &Value::Null),
+            (reopening(id), &Value::Null),
+            (replying(id), &reply),
+        ] {
+            let (status, error): (_, ErrorBody) = post_as(&pool, eve, &path, body).await;
+            assert_eq!(
+                (status, error.code),
+                (StatusCode::NOT_FOUND, ErrorCode::CommentNotFound),
+                "{path}"
+            );
+        }
     }
-    assert_eq!(open(&work).await, [hidden]);
+    assert_eq!(comments(&work).await, [hidden]);
 }
 
 #[sqlx::test]
 async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPool) {
     let work = with_a_full_plan(pool.clone()).await;
     let bob = member(&pool, "bob").await;
-    let said = comment(&work, &about_the_promise(), "Why?").await;
+    let asked = comment(&work, &about_the_promise(), "Why?").await;
+    let reply = reply(&work, work.ada, &asked, "Why not?", false).await;
     for _ in 0..2_u8 {
-        let (status, ()) = post_as(&pool, bob, &resolving(said.id), &Value::Null).await;
+        let (status, ()) = post_as(&pool, bob, &resolving(asked.id), &Value::Null).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
     }
-    assert_eq!(open(&work).await, []);
+    let [said] = comments(&work).await.try_into().unwrap();
 
     let raw: Vec<(String, String, Value)> = sqlx::query_as(
         "select type, subject, to_jsonb(event) from event where type like 'comment.%' order by seq",
@@ -290,7 +456,10 @@ async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPoo
     .await
     .unwrap();
     let names: Vec<_> = raw.iter().map(|(name, ..)| &**name).collect();
-    assert_eq!(names, ["comment.written", "comment.resolved"]);
+    assert_eq!(
+        names,
+        ["comment.written", "comment.replied", "comment.resolved"]
+    );
     for (_, subject, event) in &raw {
         assert_eq!(*subject, format!("comment/{}", said.id));
         let event = event.to_string();
@@ -306,17 +475,24 @@ async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPoo
         .filter(|event| event["change"]["comment"] != Value::Null)
         .map(|event| (&event["change"], event["by"]["name"].as_str().unwrap()))
         .collect();
+    let mut said = serde_json::to_value(said).unwrap();
+    let whole = said.as_object_mut().unwrap();
+    whole.retain(|field, _| !["at", "replies", "resolved"].contains(&&**field));
     let written = json!({"kind": "commented", "comment": said});
     let resolved = json!({"kind": "comment_resolved", "comment": said});
-    assert_eq!(last, [(&written, "ada"), (&resolved, "bob")]);
+    let replied = json!({"kind": "comment_replied", "comment": said, "reply": reply});
+    assert_eq!(
+        last,
+        [(&written, "ada"), (&replied, "ada"), (&resolved, "bob")]
+    );
 }
 
 #[sqlx::test]
 async fn a_comment_keeps_the_words_that_it_was_about(pool: PgPool) {
     let work = Work::new(pool).await;
     let first = comment(&work, &folds(1), "Why?").await;
-    reword(&work, VersionNumber::FIRST, 1, "It folds constants").await;
-    let second = comment(&work, &folds(1), "And sums?").await;
+    reword(&work, VersionNumber::FIRST, 2, "It folds constants").await;
+    let second = comment(&work, &folds(2), "And sums?").await;
     reword(&work, VersionNumber::new(2), 3, "It folds all").await;
     assert_eq!(second.words, "It folds constants");
     assert_eq!(first.words, "It folds");
@@ -331,20 +507,29 @@ fn read_as(prompt: &str) -> Option<&str> {
 }
 
 fn about(kind: &str, words: &str, text: &str) -> String {
-    format!("{kind}:\n\n> {words}\n\nThe comment:\n\n> {text}")
+    format!("{kind}:\n\n> {words}\n\nada commented:\n\n> {text}")
 }
 
 #[sqlx::test]
 async fn an_agent_reads_only_what_is_about_parts_that_it_may_read(pool: PgPool) {
-    let mut work = with_a_full_plan(pool).await;
+    let mut work = with_a_full_plan(pool.clone()).await;
+    let bob = member(&pool, "bob").await;
     for (part, text) in [
         (folds(1), "Also sums"),
         (about_the_promise(), "👍"),
         (map_change(link()), "Ask the web\n# The goal"),
         (words_of(the_plan(&work).await), "Not the web"),
     ] {
-        comment(&work, &part, text).await;
+        let said = comment(&work, &part, text).await;
+        reply(&work, bob, &said, "Yes", false).await;
+        reply(&work, work.ada, &said, "Thanks", false).await;
+        let done = comment(&work, &part, "Resolved").await;
+        reply(&work, bob, &done, "Nobody reads this", true).await;
     }
+    let about = |kind, words, text| {
+        let said = about(kind, words, text);
+        format!("{said}\n\nbob replied:\n\n> Yes\n\nada replied:\n\n> Thanks")
+    };
     let line = serde_json::to_string(&link()).unwrap();
     let criterion = about("About this criterion", "It folds", "Also sums");
     let promise = about("About this promise", "It never rounds", "👍");
@@ -417,7 +602,7 @@ async fn a_planner_reads_that_a_part_is_gone(pool: PgPool) {
     comment(&work, &folds(1), "Also sums").await;
     comment(&work, &map_change(link()), "Why?").await;
     let mut passage = words_of(the_plan(&work).await);
-    if let CommentPart::RunPassage { quote, .. } = &mut passage {
+    if let CommentPart::Passage { quote, .. } = &mut passage {
         quote.exact = "The\u{E0041} web asks".to_owned();
     }
     comment(&work, &passage, "Always?").await;

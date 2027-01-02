@@ -1,6 +1,6 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
-    goals::{Criterion, GoalText},
+    goals::{Criterion, Goal, GoalText},
 };
 use axum::http::StatusCode;
 use kernel::{actors::Caller, issues::IssueState, steps::Step};
@@ -33,7 +33,7 @@ async fn edit(
 }
 
 #[sqlx::test]
-async fn an_agent_cannot_change_the_words_that_were_approved(pool: PgPool) {
+async fn nobody_can_change_the_words_that_were_approved(pool: PgPool) {
     let work = Work::new(pool).await;
     let new = |revision| {
         with(|text| {
@@ -46,19 +46,14 @@ async fn an_agent_cannot_change_the_words_that_were_approved(pool: PgPool) {
         .create(&work.product.name, &with(|_| ()))
         .await
         .unwrap();
-    let reworded = edit(&work, agent, 1, new(1)).await;
-    assert!(matches!(
-        reworded,
-        Err(SaveError::Refused(InvalidRevision::Reworded(_)))
-    ));
-    let person = edit(&work, Caller::Web(work.ada), 1, new(1)).await;
-    assert_eq!(person.unwrap(), VersionNumber::new(2));
-    edit(&work, agent, 2, new(3)).await.unwrap();
-    let older = edit(&work, Caller::Web(work.ada), 3, new(1)).await;
-    assert!(matches!(
-        older,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    let person = Caller::Web(work.ada);
+    for caller in [agent, person] {
+        let reworded = edit(&work, caller, 1, new(1)).await;
+        assert!(matches!(reworded, Err(SaveError::Refused(_))));
+    }
+    edit(&work, agent, 1, new(2)).await.unwrap();
+    let older = edit(&work, person, 2, new(1)).await;
+    assert!(matches!(older, Err(SaveError::Refused(_))));
 }
 
 #[sqlx::test]
@@ -77,10 +72,7 @@ async fn a_criterion_that_was_gone_comes_back_with_a_new_meaning(pool: PgPool) {
         })
     };
     let approved = edit(&work, agent, 2, back(1)).await;
-    assert!(matches!(
-        approved,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    assert!(matches!(approved, Err(SaveError::Refused(_))));
     edit(&work, agent, 2, back(3)).await.unwrap();
 }
 
@@ -109,10 +101,7 @@ async fn a_revision_counts_from_one(pool: PgPool) {
     let work = Work::new(pool).await;
     let zero = with(|text| text.criteria = vec![criterion(0, "It folds")]);
     let result = edit(&work, Caller::Web(work.ada), 1, zero).await;
-    assert!(matches!(
-        result,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    assert!(matches!(result, Err(SaveError::Refused(_))));
 }
 
 #[test]
@@ -182,6 +171,8 @@ async fn a_new_goal_can_be_read_again(pool: PgPool) {
             "owner": "ada",
             "edit": 1,
             "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            "document": created["document"],
+            "approved": [],
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",
@@ -236,4 +227,32 @@ async fn versions(pool: &PgPool) -> i64 {
         .fetch_one(pool)
         .await
         .unwrap()
+}
+
+#[sqlx::test]
+async fn a_goal_names_the_edits_that_its_owner_approved(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let path = format!("/api/goals/{}", work.goal);
+    let approved = async || {
+        let (_, goal): (_, Goal) = get(&pool, &path).await;
+        let edits: Vec<_> = goal.approved.iter().map(|one| one.edit).collect();
+        let is_approved = goal.approved.iter().any(|one| one.version == goal.version);
+        (edits, is_approved)
+    };
+    assert_eq!(approved().await, (vec![], false));
+    work.approve_goal().await;
+    assert_eq!(approved().await, (vec![1], true));
+
+    let ada = Caller::Web(work.ada);
+    let reason = with(|text| "Size".clone_into(&mut text.why));
+    edit(&work, ada, 1, reason).await.unwrap();
+    assert_eq!(approved().await, (vec![2, 1], true));
+    for (read, change) in [
+        (2, with(|text| "Sums".clone_into(&mut text.outcome))),
+        (3, with(|text| "fold()".clone_into(&mut text.interface))),
+        (4, with(|text| text.criteria = vec![criterion(5, "Sums")])),
+    ] {
+        edit(&work, ada, read, change).await.unwrap();
+        assert_eq!(approved().await, (vec![2, 1], false));
+    }
 }

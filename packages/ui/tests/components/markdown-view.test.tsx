@@ -27,6 +27,28 @@ describe("MarkdownContent", () => {
 		expect(document.querySelector(".ProseMirror")).toBeNull();
 	});
 
+	it("hides no cell of a table and no word of a fence", () => {
+		render(
+			<MarkdownContent
+				source={
+					"| a |\n| --- |\n| b | and more |\n\n```js and this\nconst x = 1;\n```"
+				}
+			/>,
+		);
+
+		expect(screen.getByText(/and more/)).toBeVisible();
+		expect(screen.getByText("const x = 1;").closest("pre")).toHaveAttribute(
+			"data-info",
+			"js and this",
+		);
+	});
+
+	it("keeps a table with an escaped bar in a cell", () => {
+		render(<MarkdownContent source={"| a |\n| --- |\n| b \\| c |"} />);
+
+		expect(screen.getByRole("cell")).toHaveTextContent("b | c");
+	});
+
 	it("renders headings, blockquotes, code blocks, and task lists", () => {
 		const source = [
 			"# Heading one",

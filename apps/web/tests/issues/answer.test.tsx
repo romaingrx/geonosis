@@ -4,6 +4,7 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 } from "@geonosis/api/msw";
+import type { Goal } from "@geonosis/logic/goals";
 import {
 	type ChangeDetails,
 	type Decision,
@@ -580,6 +581,21 @@ describe("a question on the page of an issue", () => {
 		expect(reason()).toHaveValue("New");
 	});
 
+	it("that comes back keeps its draft, also after another page", async () => {
+		const { router, queryClient } = await openQuestion(MERGE);
+		await writeReason("It works");
+		show({});
+		await queryClient.invalidateQueries();
+		await screen.findByText(/You wrote/);
+		show({ decisions: [MERGE] });
+		await queryClient.invalidateQueries();
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+		await router.navigate({ to: "/settings/preferences" });
+		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+		await router.navigate({ to: "/issues/$number", params: { number: 7 } });
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+	});
+
 	it("keeps its draft away from another issue", async () => {
 		record(() => {
 			show({});
@@ -627,5 +643,28 @@ describe("a failed hidden check", () => {
 				expect.objectContaining({ option: "the checks are wrong" }),
 			]),
 		);
+	});
+});
+
+const askAboutGoal = async (approved: Goal["approved"]) => {
+	show({ decisions: [GOAL], goal: makeGoal({ edit: 5, approved }) });
+	openApp("/issues/7");
+	await screen.findByRole("form", { name: GOAL.question });
+	return screen.queryByRole("link", {
+		name: "What changed since ada said yes",
+	});
+};
+
+describe("a question about a goal", () => {
+	it("leads to what changed since the newest yes", async () => {
+		const link = await askAboutGoal([
+			{ edit: 3, version: "the third goal" },
+			{ edit: 1, version: "the first goal" },
+		]);
+		expect(link).toHaveAttribute("href", "/goals/3/versions/5?since=3");
+	});
+
+	it("has no such link without an earlier yes", async () => {
+		expect(await askAboutGoal([])).toBeNull();
 	});
 });

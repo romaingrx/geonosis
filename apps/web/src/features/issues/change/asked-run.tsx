@@ -1,10 +1,9 @@
-import type { Decision, Run } from "@geonosis/logic/issues";
+import { askedRunOf, type Decision, type Run } from "@geonosis/logic/issues";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Trans } from "@lingui/react/macro";
 import type { Comments } from "../comments/use-comments";
 import { JobName } from "../job-name";
-import { askedRunOf } from "./asked-run-of";
 import { RunWords } from "./run-words";
 
 interface AskedRunProps {
@@ -29,7 +28,7 @@ export function AskedRun({ decision, runs, comments }: AskedRunProps) {
 					<JobName job={run.job} /> said
 				</Trans>
 			</span>
-			<RunWords run={run} comments={comments} />
+			<RunWords run={run} comments={comments} place="change" />
 		</div>
 	);
 }

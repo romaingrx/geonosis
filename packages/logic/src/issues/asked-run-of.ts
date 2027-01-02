@@ -1,4 +1,4 @@
-import type { Decision, Run } from "@geonosis/logic/issues";
+import type { Decision, Run } from "@geonosis/api/types";
 
 /** The run whose words a question shows, when it is about a run. */
 export function askedRunOf(

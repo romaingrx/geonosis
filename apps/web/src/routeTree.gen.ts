@@ -21,6 +21,7 @@ import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
 import { Route as AppIssuesNumberRouteImport } from './routes/_app/issues.$number'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settings/preferences'
+import { Route as AppGoalsNumberVersionsVersionRouteImport } from './routes/_app/goals.$number_.versions.$version'
 import { Route as AppIssuesNumberCodeDecisionRouteImport } from './routes/_app/issues.$number_.code.$decision'
 
 const AppRoute = AppRouteImport.update({
@@ -82,6 +83,12 @@ const AppSettingsPreferencesRoute = AppSettingsPreferencesRouteImport.update({
   path: '/settings/preferences',
   getParentRoute: () => AppRoute,
 } as any)
+const AppGoalsNumberVersionsVersionRoute =
+  AppGoalsNumberVersionsVersionRouteImport.update({
+    id: '/goals/$number_/versions/$version',
+    path: '/goals/$number/versions/$version',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppIssuesNumberCodeDecisionRoute =
   AppIssuesNumberCodeDecisionRouteImport.update({
     id: '/issues/$number_/code/$decision',
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/issues/': typeof AppIssuesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
 }
 export interface FileRoutesByTo {
@@ -115,6 +123,7 @@ export interface FileRoutesByTo {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/issues': typeof AppIssuesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
 }
 export interface FileRoutesById {
@@ -131,6 +140,7 @@ export interface FileRoutesById {
   '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
   '/_app/issues/': typeof AppIssuesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/goals/$number_/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/_app/issues/$number_/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
 }
 export interface FileRouteTypes {
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues/'
     | '/settings/'
+    | '/goals/$number/versions/$version'
     | '/issues/$number/code/$decision'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues'
     | '/settings'
+    | '/goals/$number/versions/$version'
     | '/issues/$number/code/$decision'
   id:
     | '__root__'
@@ -176,6 +188,7 @@ export interface FileRouteTypes {
     | '/_app/settings/preferences'
     | '/_app/issues/'
     | '/_app/settings/'
+    | '/_app/goals/$number_/versions/$version'
     | '/_app/issues/$number_/code/$decision'
   fileRoutesById: FileRoutesById
 }
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsPreferencesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/goals/$number_/versions/$version': {
+      id: '/_app/goals/$number_/versions/$version'
+      path: '/goals/$number/versions/$version'
+      fullPath: '/goals/$number/versions/$version'
+      preLoaderRoute: typeof AppGoalsNumberVersionsVersionRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/issues/$number_/code/$decision': {
       id: '/_app/issues/$number_/code/$decision'
       path: '/issues/$number/code/$decision'
@@ -291,6 +311,7 @@ interface AppRouteChildren {
   AppSettingsPreferencesRoute: typeof AppSettingsPreferencesRoute
   AppIssuesIndexRoute: typeof AppIssuesIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppGoalsNumberVersionsVersionRoute: typeof AppGoalsNumberVersionsVersionRoute
   AppIssuesNumberCodeDecisionRoute: typeof AppIssuesNumberCodeDecisionRoute
 }
 
@@ -305,6 +326,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsPreferencesRoute: AppSettingsPreferencesRoute,
   AppIssuesIndexRoute: AppIssuesIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppGoalsNumberVersionsVersionRoute: AppGoalsNumberVersionsVersionRoute,
   AppIssuesNumberCodeDecisionRoute: AppIssuesNumberCodeDecisionRoute,
 }
 

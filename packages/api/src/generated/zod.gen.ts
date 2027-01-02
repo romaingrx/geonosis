@@ -30,6 +30,11 @@ export const zAnswerer = z.union([
     })
 ]);
 
+export const zApprovedEdit = z.object({
+    edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    version: z.string()
+});
+
 export const zAtifAgent = z.object({
     name: z.string(),
     version: z.string().nullish()
@@ -250,6 +255,7 @@ export const zErrorCode = z.enum([
     'goal_not_found',
     'decision_not_found',
     'comment_not_found',
+    'document_not_found',
     'run_not_found',
     'map_not_found',
     'code_not_found',
@@ -336,6 +342,14 @@ export const zGoalText = z.object({
     interface: z.string(),
     outcome: z.string().min(1),
     why: z.string().min(1)
+});
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export const zContent = z.object({
+    content: zGoalText,
+    kind: z.enum(['goal'])
 });
 
 export const zIssueState = z.enum([
@@ -458,6 +472,16 @@ export const zNewAnswer = z.object({
     version: z.string()
 });
 
+export const zNewReply = z.object({
+    resolve: z.boolean(),
+    text: z.string().min(1).max(10000)
+});
+
+export const zNewVersion = z.object({
+    content: zContent,
+    read: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 /**
  * How a run ended.
  */
@@ -468,6 +492,14 @@ export const zOutcome = z.enum([
     'broken',
     'stopped'
 ]);
+
+/**
+ * What a run said.
+ */
+export const zPassageSource = z.object({
+    kind: z.enum(['run']),
+    run: z.uuid()
+});
 
 export const zPlace = z.union([
     z.object({
@@ -496,6 +528,8 @@ export const zPlantedMistake = z.object({
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export const zGoal = z.object({
+    approved: z.array(zApprovedEdit),
+    document: z.uuid(),
     edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     owner: z.string(),
@@ -704,6 +738,10 @@ export const zRunSummary = z.union([
     })
 ]);
 
+export const zSavedVersion = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 /**
  * What speaks against a build.
  */
@@ -784,11 +822,22 @@ export const zCommentPart = z.union([
         kind: z.enum(['map_change'])
     }),
     z.object({
-        kind: z.enum(['run_passage']),
+        kind: z.enum(['passage']),
         quote: zTextQuote,
-        run: z.uuid()
+        source: zPassageSource
     })
 ]);
+
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export const zNamedComment = z.object({
+    about: zCommentPart,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
+});
 
 export const zNewComment = z.object({
     about: zCommentPart,
@@ -875,14 +924,31 @@ export const zAtifPage = z.object({
     next: z.string()
 });
 
+export const zCommentReply = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string()
+});
+
 /**
- * What a person says about one part of an issue.
+ * Who resolved a comment.
+ */
+export const zCommentResolution = z.object({
+    at: zTimestamp,
+    by: z.string()
+});
+
+/**
+ * What a person says about one part of an issue, with everything that people answered.
  */
 export const zComment = z.object({
     about: zCommentPart,
     at: zTimestamp,
     by: z.string(),
     id: z.uuid(),
+    replies: z.array(zCommentReply),
+    resolved: zCommentResolution.nullish(),
     text: z.string(),
     words: z.string()
 });
@@ -1067,12 +1133,21 @@ export const zIssueChange = z.union([
         topic: zTopic
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['commented'])
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
+        kind: z.enum(['comment_replied']),
+        reply: zCommentReply
+    }),
+    z.object({
+        comment: zNamedComment,
         kind: z.enum(['comment_resolved'])
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['comment_reopened'])
     })
 ]);
 
@@ -1129,6 +1204,27 @@ export const zTriedCheck = z.object({
     name: z.string(),
     on_main: zVerdict,
     on_stub: zVerdict
+});
+
+export const zVersionInfo = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
+ * It never changes.
+ */
+export const zVersion = z.object({
+    content: zContent,
+    info: zVersionInfo
+});
+
+/**
+ * From new to old.
+ */
+export const zVersions = z.object({
+    items: z.array(zVersionInfo)
 });
 
 export const zWork = z.union([
@@ -1217,6 +1313,20 @@ export const zHandIn = z.object({
     summary: z.string()
 });
 
+export const zReopenCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReopenCommentResponse = z.void();
+
+export const zReplyToCommentBody = zNewReply;
+
+export const zReplyToCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReplyToCommentResponse = zCommentReply;
+
 export const zResolveCommentPath = z.object({
     id: z.uuid()
 });
@@ -1232,6 +1342,27 @@ export const zAnswerDecisionPath = z.object({
 });
 
 export const zAnswerDecisionResponse = z.void();
+
+export const zListVersionsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListVersionsResponse = zVersions;
+
+export const zSaveVersionBody = zNewVersion;
+
+export const zSaveVersionPath = z.object({
+    id: z.uuid()
+});
+
+export const zSaveVersionResponse = zSavedVersion;
+
+export const zGetVersionPath = z.object({
+    id: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetVersionResponse = zVersion;
 
 /**
  * It may call this model

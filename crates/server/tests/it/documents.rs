@@ -5,13 +5,15 @@ use std::time::Duration;
 use api::{
     changes::{ChangeDetails, Covered},
     comments::{Comment, CommentPart},
+    documents as wire,
+    errors::{ErrorBody, ErrorCode},
     goals::GoalText,
 };
 use axum::http::StatusCode;
 use kernel::{actors::Caller, ids::DocumentId, issues::IssueState, steps::Step};
 use serde_json::json;
 use server::{
-    documents::{Content, DocumentError, Documents, Kind, Listed, SaveError, VersionNumber},
+    documents::{Content, DocumentError, Documents, Kind, SaveError, Stored, VersionNumber},
     goals::Words,
 };
 use sqlx::{PgPool, types::Uuid};
@@ -19,14 +21,15 @@ use tokio::time::timeout;
 
 use crate::{
     assignment::is_build,
-    client::{enroll, get, member, post},
+    client::{enroll, get, get_as, member, post, post_as},
     history::facts,
-    work::{Work, criterion, goal_text, service},
+    work::{Work, goal_text, service},
 };
 
 /// Content that differs only in this text, and keeps to the rules of its kind.
 trait Sample: Content {
     fn saying(text: &str) -> Self;
+    fn wire(&self) -> wire::Content;
 }
 
 impl Sample for Words {
@@ -36,6 +39,10 @@ impl Sample for Words {
             ..goal_text()
         })
         .unwrap()
+    }
+
+    fn wire(&self) -> wire::Content {
+        wire::Content::Goal(self.saved().clone())
     }
 }
 
@@ -115,12 +122,14 @@ async fn every_version_keeps_its_content(pool: PgPool) {
         assert_eq!(by, [(3, "bob"), (2, "ada"), (1, "ada")]);
         for (number, text) in [(2, "Size"), (3, "Clarity")] {
             let number = VersionNumber::new(number);
-            let content = documents.version::<C>(document, number).await.unwrap();
-            assert!(content == *C::saying(text).saved());
+            let stored = documents.version(document, number).await.unwrap();
+            let content = serde_json::to_value(C::saying(text).saved()).unwrap();
+            assert_eq!(
+                (stored.info.number, stored.kind, stored.content),
+                (number, C::KIND, content)
+            );
         }
-        let missing = documents
-            .version::<C>(document, VersionNumber::new(4))
-            .await;
+        let missing = documents.version(document, VersionNumber::new(4)).await;
         assert!(matches!(missing, Err(DocumentError::NotFound)));
 
         let subject = format!("document/{}", Uuid::from_u128(document.get()));
@@ -173,7 +182,7 @@ async fn a_person_without_a_role_learns_nothing(pool: PgPool) {
         let documents: Documents = service(&work.pool, Caller::Web(eve));
         let listed = documents.versions(document).await;
         assert!(matches!(listed, Err(DocumentError::NotFound)), "{listed:?}");
-        let version = documents.version::<C>(document, VersionNumber::FIRST).await;
+        let version = documents.version(document, VersionNumber::FIRST).await;
         assert!(matches!(version, Err(DocumentError::NotFound)));
         let outdated = VersionNumber::new(9);
         let saved = documents.save(document, outdated, &C::saying("Size")).await;
@@ -211,11 +220,46 @@ async fn who_waits_for_a_version_reads_it(pool: PgPool) {
     for_each_kind!(pool, rule);
 }
 
+#[sqlx::test]
+async fn the_page_saves_lists_and_reads_versions(pool: PgPool) {
+    async fn rule<C: Sample>(work: &Work, document: DocumentId) {
+        let path = format!(
+            "/api/documents/{}/versions",
+            Uuid::from_u128(document.get())
+        );
+        let new = C::saying("Size").wire();
+        let save = json!({"read": 1, "content": new});
+        let (ok, saved): (_, wire::SavedVersion) = post(&work.pool, &path, &save).await;
+        assert_eq!((ok, saved.number), (StatusCode::OK, 2));
+        let (conflict, refused): (_, ErrorBody) = post(&work.pool, &path, &save).await;
+        assert_eq!(
+            (conflict, refused.code),
+            (StatusCode::CONFLICT, ErrorCode::Outdated)
+        );
+
+        let (_, listed): (_, wire::Versions) = get(&work.pool, &path).await;
+        let numbers: Vec<_> = listed.items.iter().map(|one| one.number).collect();
+        assert_eq!(numbers, [2, 1]);
+        let (_, second): (_, wire::Version) = get(&work.pool, &format!("{path}/2")).await;
+        assert_eq!((&second.info, second.content), (&listed.items[0], new));
+
+        let eve = enroll(&work.pool, "eve").await;
+        for hidden in [path.clone(), format!("{path}/1")] {
+            let (unseen, error): (_, ErrorBody) = get_as(&work.pool, eve, &hidden).await;
+            assert_eq!(unseen, StatusCode::NOT_FOUND);
+            assert_eq!(error.code, ErrorCode::DocumentNotFound);
+        }
+        let (status, _): (_, ErrorBody) = post_as(&work.pool, eve, &path, &save).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+    for_each_kind!(pool, rule);
+}
+
 /// All that depends on the versions of the goal.
 #[derive(Debug, PartialEq)]
 struct Seen {
     document: DocumentId,
-    versions: Vec<(Listed, GoalText)>,
+    versions: Vec<Stored>,
     change: ChangeDetails,
 }
 
@@ -224,8 +268,7 @@ async fn seen(work: &Work) -> Seen {
     let document = work.document().await;
     let mut versions = Vec::new();
     for one in documents.versions(document).await.unwrap() {
-        let text = documents.version::<Words>(document, one.number).await;
-        versions.push((one, text.unwrap()));
+        versions.push(documents.version(document, one.number).await.unwrap());
     }
     let (status, change) = get(&work.pool, &format!("/api/issues/{}/change", work.issue)).await;
     assert_eq!(status, StatusCode::OK);
@@ -255,7 +298,7 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
         .edit_goal(
             VersionNumber::FIRST,
             GoalText {
-                criteria: vec![criterion(1, "It folds constants")],
+                outcome: "Sums are folded".to_owned(),
                 ..goal_text()
             },
         )
@@ -263,7 +306,7 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
     let bob = member(&pool, "bob").await;
     let third = Words::parse(GoalText {
         why: "Size".to_owned(),
-        criteria: vec![criterion(1, "It folds constants")],
+        outcome: "Sums are folded".to_owned(),
         ..goal_text()
     });
     let agent_of_bob = Caller::Geo(bob);

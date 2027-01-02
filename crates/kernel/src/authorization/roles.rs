@@ -22,7 +22,6 @@ impl Role {
             | (
                 Self::Member | Self::Admin,
                 Action::WriteGoal
-                | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
                 | Action::WriteComment
