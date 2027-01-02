@@ -513,16 +513,6 @@ fn setup(
     agents: &Shared<AgentFile>,
 ) -> Result<Setup, SettingsError> {
     let kind = file.proof();
-    let name = file.workflow.0;
-    let Some(shared) = workflows.0.get(&name) else {
-        return Err(wrong(path, Mistake::NoWorkflow(name)));
-    };
-    let workflow = &shared.content.as_ref().map_err(Clone::clone)?.agents;
-    let replaced = &file.agents;
-    let agent = |role, own: &Option<Text>, usual: &Text| match own {
-        Some(own) => agents.find(path, role, &own.0),
-        None => agents.find(&shared.path, role, &usual.0),
-    };
     let program = match file.program {
         Some(ProgramTable {
             build: Some(build),
@@ -540,6 +530,16 @@ fn setup(
         program,
     });
     let proof = proof.map_err(|mistake| wrong(path, mistake))?;
+    let name = file.workflow.0;
+    let Some(shared) = workflows.0.get(&name) else {
+        return Err(wrong(path, Mistake::NoWorkflow(name)));
+    };
+    let workflow = &shared.content.as_ref().map_err(Clone::clone)?.agents;
+    let replaced = &file.agents;
+    let agent = |role, own: &Option<Text>, usual: &Text| match own {
+        Some(own) => agents.find(path, role, &own.0),
+        None => agents.find(&shared.path, role, &usual.0),
+    };
     let checker = workflow.checker.as_ref().or(replaced.checker.as_ref());
     let setup = Setup::try_from(SavedSetup {
         agents: Agents {

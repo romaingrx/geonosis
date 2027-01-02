@@ -2,7 +2,7 @@
 
 use kernel::{repos::Repo, runs::Role};
 use server::{products::Product, setups::Proof};
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool};
 
 use crate::{
     assignment::is_plan,
@@ -55,6 +55,11 @@ fn mistakes() -> Vec<(String, &'static str)> {
         (hidden("build = \"make\", ", ""), half),
         (hidden(", path = \"out/poggle\"", ""), half),
         (of_repo("proof = \"repo-checks\"\n", ""), half),
+        // Another mistake never hides it.
+        (
+            hidden("checks_repo = \"ada/poggle-checks\"\n", "").replace("standard", "other"),
+            half,
+        ),
         (
             of_repo("image", "checks_repo = \"ada/poggle-checks\"\nimage"),
             both,
@@ -192,7 +197,16 @@ async fn issues_from_before_keep_their_hidden_checks(pool: PgPool) {
         .unwrap();
     let new = folder(REPO_CHECKS);
     let mistake = "issues started with hidden checks";
-    assert_names(&new.error(&pool).await, &new.0.join(FILE), mistake);
+    for state in [
+        "state = 'closed', dropped_because = 'Done'",
+        "state = 'plan', dropped_because = null",
+    ] {
+        sqlx::raw_sql(AssertSqlSafe(format!("update issue set {state}")))
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_names(&new.error(&pool).await, &new.0.join(FILE), mistake);
+    }
 
     folder(PRODUCT).start(&pool).await.unwrap();
     let product = first_product(&new, &pool).await;
