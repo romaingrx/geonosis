@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueWithGoalData, CreateIssueWithGoalErrors, CreateIssueWithGoalResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -439,6 +439,33 @@ export type HandleCreateIssueResponse = {
  */
 export function handleCreateIssue(response?: HandleCreateIssueResponse | HttpResponseResolver<never, CreateIssueData['body'], CreateIssueResponses[201] | CreateIssueErrors[400] | CreateIssueErrors[401] | CreateIssueErrors[403] | CreateIssueErrors[404] | CreateIssueErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
     return http.post<never, CreateIssueData['body']>(`${options?.baseUrl ?? '*'}/api/issues`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleCreateIssueWithGoalResponse = {
+    body: CreateIssueWithGoalResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/issues/with-goal` operation.
+ */
+export function handleCreateIssueWithGoal(response?: HandleCreateIssueWithGoalResponse | HttpResponseResolver<never, CreateIssueWithGoalData['body'], CreateIssueWithGoalResponses[201] | CreateIssueWithGoalErrors[400] | CreateIssueWithGoalErrors[401] | CreateIssueWithGoalErrors[403] | CreateIssueWithGoalErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, CreateIssueWithGoalData['body']>(`${options?.baseUrl ?? '*'}/api/issues/with-goal`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
@@ -989,6 +1016,10 @@ export type MswHandlerFactories = {
      */
     createIssue: typeof handleCreateIssue;
     /**
+     * Handler for the `POST /api/issues/with-goal` operation.
+     */
+    createIssueWithGoal: typeof handleCreateIssueWithGoal;
+    /**
      * Handler for the `GET /api/issues/{number}` operation.
      */
     getIssue: typeof handleGetIssue;
@@ -1084,6 +1115,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getGoal: wrap(handleGetGoal),
         listIssues: wrap(handleListIssues),
         createIssue: wrap(handleCreateIssue),
+        createIssueWithGoal: wrap(handleCreateIssueWithGoal),
         getIssue: wrap(handleGetIssue),
         getIssueChange: wrap(handleGetIssueChange),
         getIssueCode: wrap(handleGetIssueCode),
@@ -1128,6 +1160,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getRunAtif, overrides.getRunAtif),
             invoke(pick.getRunConversation, overrides.getRunConversation),
             invoke(pick.allowModelCall, overrides.allowModelCall),
+            invoke(pick.createIssueWithGoal, overrides.createIssueWithGoal),
             invoke(pick.addToConversation, overrides.addToConversation),
             invoke(pick.handIn, overrides.handIn),
             invoke(pick.askGithub, overrides.askGithub),

@@ -1168,6 +1168,14 @@ export type NewIssue = {
     title: string;
 };
 
+/**
+ * The first issue of a goal that is not saved yet. Its title comes from the outcome.
+ */
+export type NewIssueWithGoal = {
+    goal: GoalText;
+    product: ProductName;
+};
+
 export type NewReply = {
     /**
      * Whether the comment is then resolved. Without it, the reply opens a resolved one again.
@@ -2140,6 +2148,37 @@ export type CreateIssueResponses = {
 };
 
 export type CreateIssueResponse = CreateIssueResponses[keyof CreateIssueResponses];
+
+export type CreateIssueWithGoalData = {
+    body: NewIssueWithGoal;
+    path?: never;
+    query?: never;
+    url: '/api/issues/with-goal';
+};
+
+export type CreateIssueWithGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type CreateIssueWithGoalError = CreateIssueWithGoalErrors[keyof CreateIssueWithGoalErrors];
+
+export type CreateIssueWithGoalResponses = {
+    201: Issue;
+};
+
+export type CreateIssueWithGoalResponse = CreateIssueWithGoalResponses[keyof CreateIssueWithGoalResponses];
 
 export type GetIssueData = {
     body?: never;

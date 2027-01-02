@@ -11,26 +11,30 @@ const FIELDS: NewGoalFields = {
 		{ criterion: null, text: "It folds", check: "Run it" },
 		{ criterion: null, text: "It keeps errors", check: "Read a trace" },
 	],
+	opensIssue: true,
 };
 
 describe("newGoalSchema", () => {
 	it("gives each criterion an id of its own and the first revision", () => {
 		expect(newGoalSchema.parse(FIELDS)).toEqual({
-			product: "poggle",
-			text: {
-				outcome: "Constants are folded",
-				why: "Speed",
-				interface: "",
-				horizon: "now",
-				criteria: [
-					{ id: "1.1", revision: 1, text: "It folds", check: "Run it" },
-					{
-						id: "1.2",
-						revision: 1,
-						text: "It keeps errors",
-						check: "Read a trace",
-					},
-				],
+			opensIssue: true,
+			goal: {
+				product: "poggle",
+				text: {
+					outcome: "Constants are folded",
+					why: "Speed",
+					interface: "",
+					horizon: "now",
+					criteria: [
+						{ id: "1.1", revision: 1, text: "It folds", check: "Run it" },
+						{
+							id: "1.2",
+							revision: 1,
+							text: "It keeps errors",
+							check: "Read a trace",
+						},
+					],
+				},
 			},
 		});
 	});

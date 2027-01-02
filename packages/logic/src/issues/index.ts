@@ -20,6 +20,7 @@ export type {
 	Job,
 	NewAnswer,
 	NewIssue,
+	NewIssueWithGoal,
 	OpenDecision,
 	Outcome,
 	PartCode,
@@ -34,7 +35,11 @@ export { answererName } from "./answerer-name";
 export { codeOf, gitHubUrl, staleCode } from "./merge-code";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
-export { answerDecisionMutation, openIssueMutation } from "./mutations";
+export {
+	answerDecisionMutation,
+	openIssueMutation,
+	openIssueWithGoalMutation,
+} from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueCodeQueryOptions,

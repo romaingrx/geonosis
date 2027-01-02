@@ -27,6 +27,7 @@ use crate::{
 pub(crate) use self::{
     details::details,
     routes::{Contract, routes},
+    service::create,
     store::{find, find_by_number, read},
 };
 pub use self::{

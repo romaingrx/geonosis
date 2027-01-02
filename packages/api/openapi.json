@@ -1153,6 +1153,75 @@
         }
       }
     },
+    "/api/issues/with-goal": {
+      "post": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Save a new goal and open its first issue, which takes its title from the outcome. The caller\nowns both. When one cannot be saved, the other is not saved either.",
+        "operationId": "create_issue_with_goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIssueWithGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues/{number}": {
       "get": {
         "tags": [
@@ -5760,6 +5829,23 @@
             "description": "One line of text. Spaces around it are dropped.",
             "maxLength": 200,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewIssueWithGoal": {
+        "type": "object",
+        "description": "The first issue of a goal that is not saved yet. Its title comes from the outcome.",
+        "required": [
+          "product",
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/GoalText"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
           }
         },
         "additionalProperties": false

@@ -463,6 +463,10 @@ msgstr "Liste de tâches"
 msgid "Choose a part to see what it does and promises."
 msgstr "Choisissez une partie pour voir ce qu’elle fait et ce qu’elle promet."
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Choose a product…"
+msgstr "Choisir un produit…"
+
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/filters/kinds/number.tsx
@@ -729,6 +733,10 @@ msgstr "Séparateur"
 msgid "Done"
 msgstr "Terminé"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Done when"
+msgstr "Terminé quand"
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Télécharger"
@@ -950,14 +958,11 @@ msgid "Insert a block"
 msgstr "Insérer un bloc"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
 msgstr "Interface"
-
-#: ../../apps/web/src/features/goals/goal-fields.tsx
-msgid "Interface (optional)"
-msgstr "Interface (facultatif)"
 
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
@@ -1378,6 +1383,10 @@ msgstr "Ouvrir le menu"
 msgid "Open on GitHub"
 msgstr "Ouvrir sur GitHub"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Open the first issue"
+msgstr "Ouvrir la première issue"
+
 #: ../../apps/web/src/features/issues/code/newer-code.tsx
 msgid "Open the question that waits now"
 msgstr "Ouvrir la question qui attend maintenant"
@@ -1442,6 +1451,10 @@ msgstr "Choisir"
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Pin"
 msgstr "Épingler"
+
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Place it on the roadmap…"
+msgstr "Le placer sur la feuille de route…"
 
 #: ../../apps/web/src/features/issues/issue-state.ts
 #: ../../apps/web/src/features/issues/run-labels.ts
@@ -2180,10 +2193,6 @@ msgstr "Ce qui a changé de la version {0} à la version {1}"
 msgid "What changed since {0} said yes"
 msgstr "Ce qui a changé depuis le oui de {0}"
 
-#: ../../apps/web/src/features/goals/goal-fields.tsx
-msgid "What is true once it is done."
-msgstr "Ce qui est vrai une fois que c’est fait."
-
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"
 msgstr "Ce qu’elle a dit"
@@ -2205,6 +2214,10 @@ msgstr "Ce que les autres appelleront ou verront, comme une commande ou une rout
 msgid "What version {number} changed"
 msgstr "Ce que la version {number} a changé"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "What will be true once this is done?"
+msgstr "Qu’est-ce qui sera vrai une fois ceci terminé ?"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"
@@ -2213,6 +2226,10 @@ msgstr "Ce qui va changer sur la carte"
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Why"
 msgstr "Pourquoi"
+
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Why it matters, and what an agent should know…"
+msgstr "Pourquoi c’est important, et ce qu’un agent doit savoir…"
 
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"

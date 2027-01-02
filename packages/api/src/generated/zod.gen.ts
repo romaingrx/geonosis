@@ -595,6 +595,14 @@ export const zNewIssue = z.object({
 });
 
 /**
+ * The first issue of a goal that is not saved yet. Its title comes from the outcome.
+ */
+export const zNewIssueWithGoal = z.object({
+    goal: zGoalText,
+    product: zProductName
+});
+
+/**
  * One part of a list.
  */
 export const zPageIssue = z.object({
@@ -1459,6 +1467,10 @@ export const zListIssuesResponse = zPageIssue;
 export const zCreateIssueBody = zNewIssue;
 
 export const zCreateIssueResponse = zIssue;
+
+export const zCreateIssueWithGoalBody = zNewIssueWithGoal;
+
+export const zCreateIssueWithGoalResponse = zIssue;
 
 export const zGetIssuePath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
