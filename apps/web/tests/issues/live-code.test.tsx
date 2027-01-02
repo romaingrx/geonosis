@@ -9,7 +9,7 @@ import type { ChangedFile, Decision, Run } from "@geonosis/logic/issues";
 import { errorResponse, makeIssue, makeRun } from "@geonosis/logic/testing";
 import { giveElementsSize } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
@@ -17,7 +17,7 @@ import { findFact } from "./facts";
 import { AT, file, merge, SHOP } from "./merge";
 import { NO_CHANGE } from "./no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 const RUN = makeRun();
 const PAGE = `/issues/7/runs/${RUN.id}/code`;
@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 
 describe("the page with the code of a build at work", () => {
-	it("shows a new change within 15 seconds", async () => {
+	it("shows a new change at once", async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		onTestFinished(() => void vi.useRealTimers());
 		const pieces = keep([changed(file("date.ts", 1))]);
@@ -79,11 +79,11 @@ describe("the page with the code of a build at work", () => {
 		await expectNoAxeViolations(container);
 
 		pieces.push(changed(file("date.ts", 3)), changed(file("new.ts", 2)));
-		await act(() => vi.advanceTimersByTimeAsync(15_000));
+		await tell({ kind: "code", run: RUN.id });
 		expect(await fileNames()).toEqual(["date.ts+3", "new.ts+2"]);
 
 		pieces.push(restored("date.ts"));
-		await act(() => vi.advanceTimersByTimeAsync(15_000));
+		await tell({ kind: "code", run: RUN.id });
 		expect(await fileNames()).toEqual(["new.ts+2"]);
 	});
 
@@ -101,7 +101,7 @@ describe("the page with the code of a build at work", () => {
 		expect(await screen.findByText("The agent is at work")).toBeVisible();
 
 		server.use(handleGetRunCode(() => errorResponse("internal")));
-		await act(() => vi.advanceTimersByTimeAsync(30_000));
+		await tell({ kind: "code", run: RUN.id });
 		expect(screen.getByText("This may be out of date")).toBeVisible();
 		expect(await fileNames()).toEqual(["date.ts+1"]);
 	});
@@ -176,11 +176,7 @@ describe("the page with the code of a build that ended", () => {
 		await screen.findByText("The run has ended, this is its last state");
 
 		server.use(handleGetRunCode(() => errorResponse("internal")));
-		await act(async () => {
-			await vi.advanceTimersByTimeAsync(60_000);
-			window.dispatchEvent(new Event("visibilitychange"));
-			await vi.advanceTimersByTimeAsync(30_000);
-		});
+		await tell();
 		expect(
 			screen.getByText("The run has ended, this is its last state"),
 		).toBeVisible();
