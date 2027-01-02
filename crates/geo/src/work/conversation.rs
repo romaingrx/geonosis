@@ -2,7 +2,7 @@
 //! here stops the agent.
 
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::BTreeMap,
     convert::Infallible,
     future::pending,
     io::{self, ErrorKind, SeekFrom},
@@ -19,29 +19,20 @@ use thiserror::Error;
 use tokio::{
     fs::File,
     io::{AsyncReadExt as _, AsyncSeekExt as _},
-    time::{error::Elapsed, sleep, timeout},
+    time::{error::Elapsed, sleep},
 };
 
-use crate::{
-    core::{Core, CoreError},
-    harness::Harness,
-    reason::reason,
-    token::without_tokens,
-};
+use super::outbox::{Outbox, Unsent, in_time};
+use crate::{core::Core, harness::Harness, reason::reason, token::without_tokens};
 
 const PAUSE: Duration = Duration::from_secs(2);
-
-/// Of the JSON. It stays below what core reads of one request.
-const PART_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Error)]
 enum Lost {
     #[error(transparent)]
-    Core(#[from] CoreError),
+    Unsent(#[from] Unsent),
     #[error("cannot read the files of the harness")]
     Files(#[from] io::Error),
-    #[error("a piece is no JSON")]
-    Json(#[from] serde_json::Error),
     #[error("the harness made {} shorter", .0.display())]
     Shorter(PathBuf),
     #[error("{} has too much at once", .0.display())]
@@ -60,24 +51,19 @@ enum Until {
 }
 
 pub(super) struct Conversation<'a> {
-    core: &'a Core,
+    outbox: Outbox<'a, ConversationPart>,
     harness: &'a dyn Harness,
     /// How much of each file was read.
     read: BTreeMap<PathBuf, u64>,
-    /// What core did not confirm yet.
-    waiting: VecDeque<ConversationPiece>,
-    position: u64,
     is_lost: bool,
 }
 
 impl<'a> Conversation<'a> {
     pub(super) const fn new(core: &'a Core, harness: &'a dyn Harness) -> Self {
         Self {
-            core,
+            outbox: Outbox::new(core),
             harness,
             read: BTreeMap::new(),
-            waiting: VecDeque::new(),
-            position: 0,
             is_lost: false,
         }
     }
@@ -89,7 +75,7 @@ impl<'a> Conversation<'a> {
             sleep(PAUSE).await;
             match self.send_new(Until::LastLine).await {
                 Ok(()) => {}
-                Err(Lost::Core(error)) if error.can_go_away() => {}
+                Err(Lost::Unsent(error)) if error.can_go_away() => {}
                 Err(lost) => break lost,
             }
         };
@@ -98,13 +84,13 @@ impl<'a> Conversation<'a> {
         pending().await
     }
 
-    /// Sends the rest, and says that nothing comes after it.
-    pub(super) async fn finish(mut self, limit: Duration) {
+    /// Sends the rest, and says that nothing comes after it. `left` is the time of the run.
+    pub(super) async fn finish(mut self, left: Duration) {
         if self.is_lost {
             return;
         }
-        let sent = timeout(limit, self.send_rest()).await;
-        if let Err(lost) = sent.map_err(Lost::from).flatten() {
+        let sent = in_time(left, self.send_rest()).await;
+        if let Err(lost) = sent {
             log(&lost);
         }
     }
@@ -112,11 +98,11 @@ impl<'a> Conversation<'a> {
     async fn send_rest(&mut self) -> Result<(), Lost> {
         self.send_new(Until::End).await?;
         // Nothing was said, or the harness did not save it.
-        if self.position == 0 {
+        if self.outbox.is_untouched() {
             return Ok(());
         }
-        self.waiting.push_back(ConversationPiece::End);
-        self.send().await
+        self.outbox.add([ConversationPiece::End]);
+        Ok(self.outbox.send().await?)
     }
 
     async fn send_new(&mut self, until: Until) -> Result<(), Lost> {
@@ -132,41 +118,14 @@ impl<'a> Conversation<'a> {
                     why,
                 }
             })?;
-            self.waiting
-                .extend(pieces(&new.text).map(|text| ConversationPiece::Text {
+            self.outbox
+                .add(pieces(&new.text).map(|text| ConversationPiece::Text {
                     file: name.clone(),
                     text: text.to_owned(),
                 }));
             self.read.insert(path, new.end);
         }
-        self.send().await
-    }
-
-    async fn send(&mut self) -> Result<(), Lost> {
-        while !self.waiting.is_empty() {
-            let part = self.next_part()?;
-            // When this answer gets lost, the next part starts at the same place again.
-            self.position = self.core.keep(&part).await?.next;
-            self.waiting.drain(..part.pieces.len());
-        }
-        Ok(())
-    }
-
-    fn next_part(&self) -> serde_json::Result<ConversationPart> {
-        let mut pieces = Vec::new();
-        let mut room = PART_BYTES;
-        for piece in &self.waiting {
-            let bytes = serde_json::to_vec(piece)?.len();
-            let Some(rest) = room.checked_sub(bytes) else {
-                break;
-            };
-            room = rest;
-            pieces.push(piece.clone());
-        }
-        Ok(ConversationPart {
-            position: self.position,
-            pieces,
-        })
+        Ok(self.outbox.send().await?)
     }
 }
 

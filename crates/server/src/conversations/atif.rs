@@ -20,8 +20,11 @@ use tokio::{
 };
 
 use self::progress::{Progress, Source, catch_up, is_from};
-use super::{Conversations, ReadError, harness::Harness, lines, open, records};
-use crate::pages::Slice;
+use super::{Conversations, harness::Harness, records};
+use crate::{
+    journal::{Lines, ReadError, lines, open},
+    pages::Slice,
+};
 
 /// Without a new part, core forgets how far it is, and starts from the first line again.
 const IDLE: Duration = Duration::from_mins(10);
@@ -132,12 +135,12 @@ impl Conversations {
         mut state: OwnedMutexGuard<State>,
     ) -> io::Result<()> {
         let source = Source {
-            raw: self.path(run),
+            raw: self.journal.path(run),
             atif: self.atif_path(run),
             harness: writer.harness,
             is_over: writer.is_over,
         };
-        let (folder, limits) = (self.folder.clone(), self.limits);
+        let (folder, limits) = (self.journal.folder().to_owned(), self.journal.limits());
         let work = move || {
             let before = match mem::take(&mut *state) {
                 State::At(progress) => Some(progress),
@@ -183,22 +186,25 @@ impl Conversations {
         let behind = work.await.err();
         // So that no other request changes the file.
         let guard = state.lock_owned().await;
-        let (path, raw, count) = (self.atif_path(run), self.path(run), slice.limit());
+        let (path, raw, count) = (self.atif_path(run), self.journal.path(run), slice.limit());
         let is_behind = behind.is_some();
         let found = spawn_blocking(move || {
             let _guard = guard;
             open(&raw)?.ok_or(ReadError::Missing)?;
             // When this fails too, `behind` has the reason already.
             if is_behind && !is_from(&path, writer.harness).unwrap_or_default() {
-                return Ok((Vec::new(), start));
+                return Ok(Lines {
+                    items: Vec::new(),
+                    next: start,
+                });
             }
             lines(&path, start, count)
         });
-        let (lines, next) = found.await.map_err(io::Error::from)??;
+        let Lines { items, next } = found.await.map_err(io::Error::from)??;
         let record =
             |line: &Vec<u8>| serde_json::from_slice(line).unwrap_or_else(|_| records::broken());
         Ok(Records {
-            items: lines.iter().map(record).collect(),
+            items: items.iter().map(record).collect(),
             next: Cursor {
                 version,
                 position: next,
@@ -208,6 +214,6 @@ impl Conversations {
     }
 
     fn atif_path(&self, run: RunId) -> PathBuf {
-        self.path(run).with_extension("atif-e.jsonl")
+        self.journal.path(run).with_extension("atif-e.jsonl")
     }
 }

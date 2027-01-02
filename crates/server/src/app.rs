@@ -41,6 +41,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
         (issues::routes(), issues::Contract::openapi()),
         (messages::routes(), messages::Contract::openapi()),
         (runs::people_routes(), runs::PeopleContract::openapi()),
+        (runs::code_routes(), runs::CodeContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
         (versions::routes(), versions::Contract::openapi()),
     ]

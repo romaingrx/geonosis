@@ -57,6 +57,10 @@ impl Words {
             None => Ok(Self(text)),
         }
     }
+
+    pub(crate) fn outcome(&self) -> &str {
+        &self.0.outcome
+    }
 }
 
 impl Content for Words {

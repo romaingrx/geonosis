@@ -18,6 +18,7 @@ pub mod goals;
 pub mod history;
 mod http;
 pub mod issues;
+mod journal;
 mod keys;
 pub mod kubernetes;
 pub mod maps;

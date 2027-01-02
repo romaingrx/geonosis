@@ -4,6 +4,7 @@ export { createGoalMutation } from "./mutations";
 export { goalQueryOptions } from "./queries";
 export {
 	type GoalTextFields,
+	type GoalToSave,
 	goalNumberSchema,
 	goalTextFields,
 	goalTextSchema,

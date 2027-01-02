@@ -70,13 +70,18 @@ async fn get_goal(
 
 impl From<GoalError> for Failure {
     fn from(error: GoalError) -> Self {
-        let code = match error {
-            GoalError::NotFound(_) => ErrorCode::GoalNotFound,
-            GoalError::InvalidRevision(_) => ErrorCode::InvalidRequest,
-            GoalError::NotAllowed(_) => ErrorCode::NotAllowed,
-            GoalError::Database(_) => ErrorCode::Internal,
-        };
-        Self::new(code, &error)
+        Self::new(error.code(), &error)
+    }
+}
+
+impl GoalError {
+    pub(crate) const fn code(&self) -> ErrorCode {
+        match self {
+            Self::NotFound(_) => ErrorCode::GoalNotFound,
+            Self::InvalidRevision(_) => ErrorCode::InvalidRequest,
+            Self::NotAllowed(_) => ErrorCode::NotAllowed,
+            Self::Database(_) => ErrorCode::Internal,
+        }
     }
 }
 

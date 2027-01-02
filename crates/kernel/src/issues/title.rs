@@ -1,4 +1,4 @@
-use alloc::{borrow::ToOwned as _, string::String};
+use alloc::{borrow::ToOwned as _, string::String, vec::Vec};
 
 use thiserror::Error;
 
@@ -36,6 +36,21 @@ impl Title {
         } else {
             Ok(Self(text.to_owned()))
         }
+    }
+
+    /// Makes one line of a longer text, and cuts what a title has no room for.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the text is blank or has hidden characters.
+    pub fn from_prose(text: &str) -> Result<Self, InvalidTitle> {
+        let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if line.chars().count() <= Self::MAX_CHARACTERS {
+            return Self::parse(&line);
+        }
+        let mut cut: String = line.chars().take(Self::MAX_CHARACTERS - 1).collect();
+        cut.push('…');
+        Self::parse(&cut)
     }
 
     #[must_use]

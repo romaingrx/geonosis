@@ -51,7 +51,7 @@ pub enum ErrorCode {
     RunEnded,
     /// The code host did not answer.
     CodeHostFailed,
-    /// Core takes no more of the conversation of this run.
+    /// Core takes no more of the conversation or the code of this run.
     ConversationFull,
     /// The server failed. The request was not wrong.
     Internal,

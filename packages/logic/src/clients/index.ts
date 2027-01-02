@@ -1,2 +1,7 @@
-export { sdkPagesQuery, sdkQuery, sdkQueryOrNull } from "./queries";
+export {
+	sdkGrowingQuery,
+	sdkPagesQuery,
+	sdkQuery,
+	sdkQueryOrNull,
+} from "./queries";
 export { type SdkResult, toRequestResult, unwrapSdk } from "./unwrap";

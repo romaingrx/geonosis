@@ -1,4 +1,4 @@
-import { isAtWork, type Run } from "@geonosis/logic/issues";
+import { hasStarted, isAtWork, type Run } from "@geonosis/logic/issues";
 import {
 	ActivityDetailRow,
 	ActivityDetailText,
@@ -9,6 +9,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { IssueComments } from "../../comments/embeds";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
+import { LiveCodeLink } from "../code/live-code-link";
 import { ConversationLink } from "../conversation/conversation-link";
 import { isReadable } from "../conversation/use-run-conversation";
 import { DescriptionVersionLink } from "../description/description-version-link";
@@ -16,8 +17,11 @@ import { DescriptionVersionLink } from "../description/description-version-link"
 /** While the agent works, the line of what it does now leads there. */
 const hasConversation = (run: Run) => isReadable(run) && !isAtWork(run);
 
+const hasCode = (run: Run) => run.job === "build" && hasStarted(run);
+
 export const hasDetails = (run: Run) =>
 	hasConversation(run) ||
+	hasCode(run) ||
 	run.summary !== null ||
 	run.model_answered !== null ||
 	run.cost_micro_usd !== null ||
@@ -39,6 +43,13 @@ export function RunDetails({
 					<RunWords run={run} comments={comments} place="history" />
 				</ActivityDetailText>
 			)}
+			{run.issue !== null && hasCode(run) ? (
+				<ActivityDetailText label={t`Code`}>
+					<LiveCodeLink issue={run.issue.number} run={run}>
+						{t`What it changed`}
+					</LiveCodeLink>
+				</ActivityDetailText>
+			) : null}
 			{run.model_answered === null ? null : (
 				<ActivityDetailText label={t`Model`}>
 					{run.model_answered}

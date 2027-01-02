@@ -601,6 +601,14 @@ export const zNewIssue = z.object({
 });
 
 /**
+ * The first issue of a goal that is not saved yet. Its title comes from the outcome.
+ */
+export const zNewIssueWithGoal = z.object({
+    goal: zGoalText,
+    product: zProductName
+});
+
+/**
  * One part of a list.
  */
 export const zPageIssue = z.object({
@@ -976,6 +984,36 @@ export const zAtifPage = z.object({
     next: z.string()
 });
 
+/**
+ * What an agent changed since its run started, as `geo` saw it.
+ */
+export const zCodePiece = z.union([
+    z.object({
+        at: zTimestamp,
+        file: zChangedFile,
+        kind: z.enum(['changed']),
+        repo: z.string()
+    }),
+    z.object({
+        at: zTimestamp,
+        kind: z.enum(['restored']),
+        path: z.string(),
+        repo: z.string()
+    }),
+    z.object({
+        kind: z.enum(['end'])
+    })
+]);
+
+/**
+ * What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it
+ * says that nothing changed.
+ */
+export const zCodePart = z.object({
+    pieces: z.array(zCodePiece),
+    position: z.int()
+});
+
 export const zCommentReply = z.object({
     at: zTimestamp,
     by: z.string(),
@@ -1036,6 +1074,12 @@ export const zDecision = z.object({
     state: zDecisionState,
     subject: zDecisionSubject,
     version: z.string()
+});
+
+export const zLiveCodePage = z.object({
+    is_current: z.boolean(),
+    items: z.array(zCodePiece),
+    next: z.string()
 });
 
 /**
@@ -1500,6 +1544,10 @@ export const zCreateIssueBody = zNewIssue;
 
 export const zCreateIssueResponse = zIssue;
 
+export const zCreateIssueWithGoalBody = zNewIssueWithGoal;
+
+export const zCreateIssueWithGoalResponse = zIssue;
+
 export const zGetIssuePath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
@@ -1556,6 +1604,10 @@ export const zGetMapResponse = zProductMap;
 
 export const zGetAssignmentResponse = zAssignment;
 
+export const zAddCodeBody = zCodePart;
+
+export const zAddCodeResponse = zKept;
+
 export const zAddToConversationBody = zConversationPart;
 
 export const zAddToConversationResponse = zKept;
@@ -1585,6 +1637,17 @@ export const zGetRunAtifQuery = z.object({
 });
 
 export const zGetRunAtifResponse = zAtifPage;
+
+export const zGetRunCodePath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunCodeQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetRunCodeResponse = zLiveCodePage;
 
 export const zGetRunConversationPath = z.object({
     id: z.uuid()

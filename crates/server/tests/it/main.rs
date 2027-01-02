@@ -34,6 +34,7 @@ mod issues;
 mod kubernetes;
 mod limits;
 mod listeners;
+mod live_code;
 mod maps;
 mod messages;
 mod open_decisions;

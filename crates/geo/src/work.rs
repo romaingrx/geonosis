@@ -1,8 +1,9 @@
 use std::{
     env::{self, VarError},
+    future::pending,
     io,
     path::PathBuf,
-    time::{Duration, SystemTime},
+    time::SystemTime,
 };
 
 use api::runs::{
@@ -19,8 +20,12 @@ mod check;
 mod conversation;
 mod duty;
 mod inbox;
+mod live_code;
+mod outbox;
 
-use self::{check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox};
+use self::{
+    check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox, live_code::LiveCode,
+};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
@@ -29,9 +34,6 @@ use crate::{
     reason::reason,
     token::{TokenFile, without_tokens},
 };
-
-/// How long core may keep a result waiting for what was said before it.
-const LAST_WORDS: Duration = Duration::from_mins(1);
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -200,18 +202,18 @@ async fn hand_in(
             let mut conversation = Conversation::new(core, *harness);
             let asked = select! {
                 asked = ask_agent(
-                    settings,
+                    (settings, core),
                     *harness,
                     &assignment,
                     (agent, prompt),
                     &inbox,
+                    end,
                     &mut on_event,
                 ) => asked,
                 never = conversation.follow() => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
-            let limit = left.div_f32(2.0).min(LAST_WORDS);
-            join!(inbox.finish(limit), conversation.finish(limit));
+            join!(inbox.finish(left), conversation.finish(left));
             asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
@@ -219,11 +221,12 @@ async fn hand_in(
 }
 
 async fn ask_agent(
-    settings: &Settings,
+    (settings, core): (&Settings, &Core),
     harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
     inbox: &dyn Inbox,
+    end: Instant,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let Assignment {
@@ -259,22 +262,38 @@ async fn ask_agent(
     for repo in beside {
         fetch(repo, &repo.commit).await?;
     }
-    let finished = harness
-        .work(
-            &Task {
-                prompt: prompt.to_owned(),
-                folder: checkout.folder().to_owned(),
-                schema: duty.schema().map_err(WorkError::Schema)?,
-                model: Model {
-                    name: agent.model.clone(),
-                    effort: agent.effort.clone(),
-                    gateway: settings.gateway.clone(),
-                },
-            },
-            inbox,
-            on_event,
-        )
-        .await?;
+    let task = Task {
+        prompt: prompt.to_owned(),
+        folder: checkout.folder().to_owned(),
+        schema: duty.schema().map_err(WorkError::Schema)?,
+        model: Model {
+            name: agent.model.clone(),
+            effort: agent.effort.clone(),
+            gateway: settings.gateway.clone(),
+        },
+    };
+    let mut live_code = match duty {
+        Duty::Build => {
+            let folder = settings.folder.join(".live-code");
+            LiveCode::start(core, &start.repo, &checkout, &folder).await
+        }
+        Duty::Plan | Duty::WriteChecks | Duty::Review => None,
+    };
+    let following = async {
+        match &mut live_code {
+            Some(live_code) => live_code.follow().await,
+            None => pending().await,
+        }
+    };
+    let finished = select! {
+        finished = harness.work(&task, inbox, on_event) => finished,
+        never = following => match never {},
+    };
+    if let Some(live_code) = live_code {
+        let left = end.saturating_duration_since(Instant::now());
+        live_code.finish(left).await;
+    }
+    let finished = finished?;
     let (result, summary) = match &finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
         Ending::Answered(answer) => duty.finish(&checkout, &start.repo, answer).await?,

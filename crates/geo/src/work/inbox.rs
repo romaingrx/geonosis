@@ -13,6 +13,7 @@ use thiserror::Error;
 use tokio::time::{error::Elapsed, sleep, timeout};
 use uuid::Uuid;
 
+use super::outbox::in_time;
 use crate::{
     core::{Core, CoreError},
     harness::{Event, Inbox, Message},
@@ -61,9 +62,8 @@ impl<'a> CoreInbox<'a> {
     }
 
     /// Tells core the rest of what the agent read.
-    pub(super) async fn finish(&self, limit: Duration) {
-        let confirmed = timeout(limit, self.confirm()).await;
-        if let Err(missed) = confirmed.map_err(Missed::from).flatten() {
+    pub(super) async fn finish(&self, left: Duration) {
+        if let Err(missed) = in_time(left, self.confirm()).await {
             log(&missed);
         }
     }

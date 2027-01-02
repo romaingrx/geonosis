@@ -31,11 +31,14 @@ function setup(pages: Map<string, AtifPage>) {
 		);
 	});
 	const client = createClient({ baseUrl: "http://geonosis.test", fetch });
-	const observer = new QueryObserver(
-		createTestQueryClient(),
-		conversationQueryOptions(client, RUN),
-	);
-	return { asked, load: async () => (await observer.refetch()).data };
+	const options = conversationQueryOptions(client, RUN);
+	const queries = createTestQueryClient();
+	const observer = new QueryObserver(queries, options);
+	return {
+		asked,
+		load: async () => (await observer.refetch()).data,
+		shown: () => queries.getQueryData(options.queryKey)?.records,
+	};
 }
 
 const page = (next: string, ...items: AtifRecord[]): AtifPage => ({
@@ -87,4 +90,13 @@ it("starts again when core put the records in other places", async () => {
 	pages.set("first", page("new", after)).set("new", page("new"));
 
 	expect((await load())?.records).toEqual([after]);
+});
+
+it("shows the pages that came before one that fails", async () => {
+	const first = atifRecords().words("1");
+	const { load, shown } = setup(new Map([["first", page("lost", first)]]));
+
+	await load();
+
+	expect(shown()).toEqual([first]);
 });
