@@ -276,6 +276,7 @@ export const zErrorCode = z.enum([
     'document_not_found',
     'run_not_found',
     'map_not_found',
+    'code_not_found',
     'conversation_not_found',
     'unknown_token',
     'not_signed_in',
@@ -285,6 +286,7 @@ export const zErrorCode = z.enum([
     'on_hold',
     'not_ready',
     'run_ended',
+    'code_host_failed',
     'conversation_full',
     'internal'
 ]);
@@ -318,6 +320,30 @@ export const zFate = z.union([
         kind: z.enum(['missed'])
     })
 ]);
+
+export const zFileChange = z.union([
+    z.object({
+        kind: z.enum(['added'])
+    }),
+    z.object({
+        kind: z.enum(['modified'])
+    }),
+    z.object({
+        kind: z.enum(['removed'])
+    }),
+    z.object({
+        from: z.string(),
+        kind: z.enum(['renamed'])
+    })
+]);
+
+export const zChangedFile = z.object({
+    added: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    change: zFileChange,
+    patch: z.string().nullable(),
+    path: z.string(),
+    removed: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
 
 /**
  * The place on the roadmap.
@@ -649,6 +675,19 @@ export const zDecisionSubject = z.union([
         kind: z.enum(['trust'])
     })
 ]);
+
+export const zPartCode = z.object({
+    difference: zPartDifference,
+    files: z.array(zChangedFile),
+    is_whole: z.boolean()
+});
+
+/**
+ * The code that a question about a merge covers.
+ */
+export const zChangedCode = z.object({
+    parts: z.array(zPartCode)
+});
 
 /**
  * One commit in one repo.
@@ -1432,6 +1471,16 @@ export const zGetIssueChangePath = z.object({
 });
 
 export const zGetIssueChangeResponse = zChangeDetails;
+
+export const zGetIssueCodePath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueCodeQuery = z.object({
+    decision: z.uuid()
+});
+
+export const zGetIssueCodeResponse = zChangedCode;
 
 export const zWriteCommentBody = zNewComment;
 

@@ -387,6 +387,28 @@ export type ChangeProof = {
     map: Array<MapDifference>;
 };
 
+/**
+ * The code that a question about a merge covers.
+ */
+export type ChangedCode = {
+    /**
+     * In the order in which they land.
+     */
+    parts: Array<PartCode>;
+};
+
+export type ChangedFile = {
+    added: number;
+    change: FileChange;
+    /**
+     * The hunks as git prints them, without the header of the file. None when the code host gives
+     * none or not all of them: the file is binary or too large, or only its name changed.
+     */
+    patch: string | null;
+    path: string;
+    removed: number;
+};
+
 export const CheckKind = { NEW: 'new', GUARD: 'guard' } as const;
 
 export type CheckKind = typeof CheckKind[keyof typeof CheckKind];
@@ -687,6 +709,7 @@ export const ErrorCode = {
     DOCUMENT_NOT_FOUND: 'document_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
+    CODE_NOT_FOUND: 'code_not_found',
     CONVERSATION_NOT_FOUND: 'conversation_not_found',
     UNKNOWN_TOKEN: 'unknown_token',
     NOT_SIGNED_IN: 'not_signed_in',
@@ -696,6 +719,7 @@ export const ErrorCode = {
     ON_HOLD: 'on_hold',
     NOT_READY: 'not_ready',
     RUN_ENDED: 'run_ended',
+    CODE_HOST_FAILED: 'code_host_failed',
     CONVERSATION_FULL: 'conversation_full',
     INTERNAL: 'internal'
 } as const;
@@ -727,6 +751,17 @@ export type Fate = {
     reason: string;
 } | {
     kind: 'missed';
+};
+
+export type FileChange = {
+    kind: 'added';
+} | {
+    kind: 'modified';
+} | {
+    kind: 'removed';
+} | {
+    from: string;
+    kind: 'renamed';
 };
 
 export type Goal = {
@@ -1218,6 +1253,18 @@ export type PageMapSummary = {
      * The cursor of the next page. The last page has none.
      */
     next: string | null;
+};
+
+export type PartCode = {
+    /**
+     * The commits on main once the part has landed.
+     */
+    difference: PartDifference;
+    files: Array<ChangedFile>;
+    /**
+     * False when the code host can have left out files.
+     */
+    is_whole: boolean;
 };
 
 /**
@@ -2159,6 +2206,48 @@ export type GetIssueChangeResponses = {
 };
 
 export type GetIssueChangeResponse = GetIssueChangeResponses[keyof GetIssueChangeResponses];
+
+export type GetIssueCodeData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query: {
+        /**
+         * The question about the merge of this code.
+         */
+        decision: string;
+    };
+    url: '/api/issues/{number}/code';
+};
+
+export type GetIssueCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+    /**
+     * The code host did not answer
+     */
+    502: ErrorBody;
+};
+
+export type GetIssueCodeError = GetIssueCodeErrors[keyof GetIssueCodeErrors];
+
+export type GetIssueCodeResponses = {
+    200: ChangedCode;
+};
+
+export type GetIssueCodeResponse = GetIssueCodeResponses[keyof GetIssueCodeResponses];
 
 export type WriteCommentData = {
     body: NewComment;

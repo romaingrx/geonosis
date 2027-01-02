@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 use server::{
     authentication::SignIn,
     conversations::{Conversations, Limits},
+    github::GitHub,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::sleep;
@@ -166,7 +167,12 @@ impl Work {
     /// As [`Self::page`], from a core that goes on where it was.
     async fn page_of(&self, core: Conversations, run: RunId) -> AtifPage {
         let person = ada(&self.pool).await;
-        let app = server::people_app(self.pool.clone(), SignIn::Off(person), core);
+        let app = server::people_app(
+            self.pool.clone(),
+            SignIn::Off(person),
+            GitHub::default(),
+            core,
+        );
         let ask = Request::get(path_of(run)).body(Body::empty()).unwrap();
         let (status, page) = send(app, ask).await;
         assert_eq!(status, StatusCode::OK);

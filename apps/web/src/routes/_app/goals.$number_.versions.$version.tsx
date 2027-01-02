@@ -3,43 +3,39 @@ import {
 	loadVersions,
 	versionNumberSchema,
 } from "@geonosis/logic/documents";
-import { isNotFoundError } from "@geonosis/logic/errors";
 import { goalNumberSchema, goalQueryOptions } from "@geonosis/logic/goals";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
-import { numberParams } from "../../components/number-params";
+import { createFileRoute } from "@tanstack/react-router";
+import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
+import { pageParams } from "../../components/page-params";
 import { GoalVersionPage } from "../../features/goals/goal-version-page";
 import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/goals/$number_/versions/$version")({
 	staticData: { destination: null, section: "/issues" },
-	params: numberParams({
+	params: pageParams({
 		number: goalNumberSchema,
 		version: versionNumberSchema,
 	}),
 	validateSearch: comparisonSearchSchema,
 	loaderDeps: ({ search: { since } }) => ({ since }),
-	loader: async ({ context: { client, queryClient }, params, deps }) => {
-		try {
+	loader: async ({ context: { client, queryClient }, params, deps }) =>
+		orNotFound(async () => {
 			const { document } = await queryClient.query({
 				...goalQueryOptions(client, params.number),
 				staleTime: "static",
 			});
-			return await loadVersions(client, queryClient, {
+			return loadVersions(client, queryClient, {
 				document,
 				kind: "goal",
 				number: params.version,
 				since: deps.since,
 			});
-		} catch (error) {
-			if (isNotFoundError(error)) throw notFound();
-			throw error;
-		}
-	},
+		}),
 	component: GoalVersionRoute,
 	pendingComponent: GoalVersionPending,
 });

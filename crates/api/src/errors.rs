@@ -28,6 +28,8 @@ pub enum ErrorCode {
     DocumentNotFound,
     RunNotFound,
     MapNotFound,
+    /// The code host does not give this code, and trying again does not help.
+    CodeNotFound,
     /// Core has nothing of the conversation of this run.
     ConversationNotFound,
     /// The token does not say who asks, or not any more.
@@ -46,6 +48,8 @@ pub enum ErrorCode {
     NotReady,
     /// The run has ended, so it can hand in nothing.
     RunEnded,
+    /// The code host did not answer.
+    CodeHostFailed,
     /// Core takes no more of the conversation of this run.
     ConversationFull,
     /// The server failed. The request was not wrong.

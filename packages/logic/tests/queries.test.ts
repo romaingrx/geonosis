@@ -2,6 +2,7 @@ import { type Client, createClient } from "@geonosis/api/client";
 import { goalQueryOptions } from "@geonosis/logic/goals";
 import {
 	issueChangeQueryOptions,
+	issueCodeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
@@ -20,6 +21,8 @@ const QUERIES: Record<
 	issue: (queries, client) => queries.query(issueQueryOptions(client, 7)),
 	"change of an issue": (queries, client) =>
 		queries.query(issueChangeQueryOptions(client, 7)),
+	"code of a question": (queries, client) =>
+		queries.query(issueCodeQueryOptions(client, 7, "decision")),
 	"history of an issue": (queries, client) =>
 		queries.infiniteQuery(issueHistoryQueryOptions(client, 7)),
 	issues: (queries, client) =>

@@ -1295,6 +1295,97 @@
         }
       }
     },
+    "/api/issues/{number}/code": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get the code that a question about the merge of an issue covers.",
+        "operationId": "get_issue_code",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "description": "The question about the merge of this code.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The code host did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues/{number}/comments": {
       "post": {
         "tags": [
@@ -3403,6 +3494,59 @@
         },
         "additionalProperties": false
       },
+      "ChangedCode": {
+        "type": "object",
+        "description": "The code that a question about a merge covers.",
+        "required": [
+          "parts"
+        ],
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCode"
+            },
+            "description": "In the order in which they land."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangedFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "change",
+          "added",
+          "removed",
+          "patch"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "change": {
+            "$ref": "#/components/schemas/FileChange"
+          },
+          "patch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hunks as git prints them, without the header of the file. None when the code host gives\nnone or not all of them: the file is binary or too large, or only its name changed."
+          },
+          "path": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "CheckKind": {
         "type": "string",
         "enum": [
@@ -4203,6 +4347,7 @@
           "document_not_found",
           "run_not_found",
           "map_not_found",
+          "code_not_found",
           "conversation_not_found",
           "unknown_token",
           "not_signed_in",
@@ -4212,6 +4357,7 @@
           "on_hold",
           "not_ready",
           "run_ended",
+          "code_host_failed",
           "conversation_full",
           "internal"
         ]
@@ -4290,6 +4436,70 @@
                 "type": "string",
                 "enum": [
                   "missed"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "FileChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "added"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "modified"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "removed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "renamed"
                 ]
               }
             }
@@ -5726,6 +5936,31 @@
               "null"
             ],
             "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PartCode": {
+        "type": "object",
+        "required": [
+          "difference",
+          "files",
+          "is_whole"
+        ],
+        "properties": {
+          "difference": {
+            "$ref": "#/components/schemas/PartDifference",
+            "description": "The commits on main once the part has landed."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedFile"
+            }
+          },
+          "is_whole": {
+            "type": "boolean",
+            "description": "False when the code host can have left out files."
           }
         },
         "additionalProperties": false

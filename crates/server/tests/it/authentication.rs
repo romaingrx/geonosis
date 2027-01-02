@@ -23,7 +23,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use server::{
     authentication::SignIn,
-    github::GitHubApp,
+    github::{GitHub, GitHubApp},
     people::{self, Login},
 };
 use sha2::{Digest as _, Sha256};
@@ -73,6 +73,7 @@ impl Site {
             app: server::people_app(
                 pool.clone(),
                 SignIn::GitHub(Arc::new(sign_in)),
+                GitHub::default(),
                 conversations(),
             ),
             pool,

@@ -1,6 +1,7 @@
 import {
 	handleGetIssue,
 	handleGetIssueChange,
+	handleGetIssueCode,
 	handleGetIssueHistory,
 	handleGetMap,
 } from "@geonosis/api/msw";
@@ -163,6 +164,7 @@ beforeEach(() => {
 		}),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleGetMap(() => errorResponse("map_not_found")),
+		handleGetIssueCode({ body: { parts: [] } }),
 	);
 });
 

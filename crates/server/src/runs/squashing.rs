@@ -14,12 +14,10 @@ use kernel::{
 };
 
 use super::hand_in::{HandInError, require_newest, require_on_top};
-use crate::github::{CommitWords, GitHub, PartNumber};
+use crate::github::{CALLS_AT_ONCE, CommitWords, GitHub, PartNumber};
 
 /// After this long no new part begins. The caller asks again, so any number of parts can land.
 const TURN: Duration = Duration::from_secs(3);
-/// So that GitHub does not refuse a build with many parts.
-const CALLS_AT_ONCE: usize = 16;
 
 pub(super) enum Squashed {
     /// Nothing was built, or an earlier request saved it.

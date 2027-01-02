@@ -1,4 +1,3 @@
-import { isNotFoundError } from "@geonosis/logic/errors";
 import {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
@@ -10,17 +9,18 @@ import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, notFound } from "@tanstack/react-router";
-import { numberParams } from "../../components/number-params";
+import { createFileRoute } from "@tanstack/react-router";
+import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
+import { pageParams } from "../../components/page-params";
 import { RunConversation } from "../../features/issues/conversation/run-conversation";
 import { IssuePage } from "../../features/issues/issue-page";
 import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/$number")({
 	staticData: { destination: null, section: "/issues" },
-	params: numberParams({ number: issueNumberSchema }),
 	validateSearch: issueSearchSchema,
+	params: pageParams({ number: issueNumberSchema }),
 	loader: async ({ context: { client, queryClient }, params }) => {
 		// Their sections wait for them, and show their failures.
 		queryClient
@@ -29,15 +29,12 @@ export const Route = createFileRoute("/_app/issues/$number")({
 		queryClient
 			.infiniteQuery(issueHistoryQueryOptions(client, params.number))
 			.catch(noop);
-		try {
-			await queryClient.query({
+		await orNotFound(() =>
+			queryClient.query({
 				...issueQueryOptions(client, params.number),
 				staleTime: "static",
-			});
-		} catch (error) {
-			if (isNotFoundError(error)) throw notFound();
-			throw error;
-		}
+			}),
+		);
 	},
 	component: IssueRoute,
 	pendingComponent: IssuePending,
