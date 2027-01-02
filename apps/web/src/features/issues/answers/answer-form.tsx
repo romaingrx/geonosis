@@ -48,6 +48,7 @@ export function AnswerForm({
 	const form = useZodForm(answerReasonSchema, { reason: draft });
 	const { mutate, error, isPending, isSuccess } = useMutation({
 		...answerDecisionMutation(client, useQueryClient(), issue),
+		onSuccess: onDrop,
 		onError: (_, { answer: { reason } }) => onKeep(reason),
 	});
 	const isSent = isPending || isSuccess;
@@ -70,7 +71,6 @@ export function AnswerForm({
 	};
 	const send = async (option: string, reason: string | null) => {
 		if (await isSure(option)) {
-			onDrop();
 			mutate({ decision: id, answer: { version, option, reason } });
 		}
 	};

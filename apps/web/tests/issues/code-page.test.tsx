@@ -15,6 +15,7 @@ import {
 import { errorResponse, makeIssue, makeSession } from "@geonosis/logic/testing";
 import { giveElementsSize } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
+import { noop } from "@tanstack/react-query";
 import { createBrowserHistory } from "@tanstack/react-router";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -249,6 +250,30 @@ describe("an answer on the page with the code", () => {
 		expect(isCloseStopped()).toBe(false);
 		await typeReason();
 		expect(isCloseStopped()).toBe(true);
+	});
+
+	it("asks also while the answer is on its way", async () => {
+		let save: () => void = noop;
+		server.use(
+			handleAnswerDecision(async () => {
+				await new Promise<void>((resolve) => {
+					save = resolve;
+				});
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		openInTab(pageOf(QUESTION));
+		await openAnswer();
+		await typeReason();
+		await userEvent.click(screen.getByRole("button", { name: "No" }));
+		await waitFor(() =>
+			expect(screen.getByRole("textbox", { name: "Reason" })).toHaveAttribute(
+				"readonly",
+			),
+		);
+		expect(isCloseStopped()).toBe(true);
+		save();
+		await waitFor(() => expect(isCloseStopped()).toBe(false));
 	});
 
 	it("keeps no reason for the next person after Sign out", async () => {
