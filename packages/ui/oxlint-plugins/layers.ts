@@ -11,6 +11,8 @@ const EXTENSION = /\.[cm]?[jt]sx?$/;
 const VITE_QUERY = /\?.*$/;
 const PLUGIN_FILE = "packages/ui/oxlint-plugins/layers.ts";
 
+const SURFACE_LEVEL = 3;
+
 /** Level of each top-level entry of `src/`. */
 const LEVELS: ReadonlyMap<string, number> = new Map([
 	["router-context", 1],
@@ -19,7 +21,7 @@ const LEVELS: ReadonlyMap<string, number> = new Map([
 	["same-page", 1],
 	["styles.css", 1],
 	["commands", 2],
-	["components", 3],
+	["components", SURFACE_LEVEL],
 	["features", 4],
 	["frame", 5],
 	["routes", 6],
@@ -205,10 +207,14 @@ const featureFolders = defineRule({
 const SURFACES: ReadonlyMap<string, string> = new Map([
 	["@geonosis/ui/breadcrumb", "Page"],
 	["@geonosis/ui/components/load-more", "NextPage"],
+	["@geonosis/ui/data-table", "EntityList"],
 	["@geonosis/ui/patterns/entity-list-layout", "ListPage"],
 ]);
 
-const LIST_PARTS: ReadonlySet<string> = new Set(["DataList", "useRecordTable"]);
+/** A page needs the types to say which fields its list has. */
+function takesOnlyTypes({ parent }: ESTree.Node): boolean {
+	return parent?.type === "ImportDeclaration" && parent.importKind === "type";
+}
 
 const sharedSurfaces = defineRule({
 	meta: {
@@ -216,31 +222,18 @@ const sharedSurfaces = defineRule({
 		docs: { description: "Disallow a second copy of a shared surface" },
 	},
 	create(context) {
-		const fromPath = fromSrc(context.filename);
-		if (fromPath === null || topOf(fromPath) === "components") return {};
-		const refuse = (node: ESTree.Node, name: string) =>
+		const own = LEVELS.get(topOf(fromSrc(context.filename) ?? ""));
+		if (own === undefined || own <= SURFACE_LEVEL) return {};
+		return moduleSources((source, specifier) => {
+			const surface = SURFACES.get(specifier);
+			if (surface === undefined || takesOnlyTypes(source)) return;
 			context.report({
-				node,
+				node: source,
 				message:
-					`Use \`${name}\` of \`src/components/\`, so that every page changes ` +
-					"with it.",
+					`Use \`${surface}\` of \`src/components/\`, so that every page ` +
+					"changes with it.",
 			});
-		return {
-			ImportDeclaration(node) {
-				const surface = SURFACES.get(node.source.value);
-				if (surface !== undefined) refuse(node.source, surface);
-				if (node.source.value !== "@geonosis/ui/data-table") return;
-				for (const part of node.specifiers) {
-					if (
-						part.type === "ImportSpecifier" &&
-						part.imported.type === "Identifier" &&
-						LIST_PARTS.has(part.imported.name)
-					) {
-						refuse(part, "EntityList");
-					}
-				}
-			},
-		};
+		});
 	},
 });
 

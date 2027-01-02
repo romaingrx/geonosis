@@ -219,7 +219,23 @@ tester.run("shared-surfaces", ruleOf("shared-surfaces"), {
 			name: "a list of its own",
 			filename: `${SRC}/features/issues/issue-list.tsx`,
 			code: 'import { DataList, useRecordTable } from "@geonosis/ui/data-table";',
-			errors: [{ message: /`EntityList`/ }, { message: /`EntityList`/ }],
+			errors: [{ message: /`EntityList`/ }],
+		},
+		...[
+			'export { DataList } from "@geonosis/ui/data-table";',
+			'export * from "@geonosis/ui/data-table";',
+			'import * as table from "@geonosis/ui/data-table";',
+		].map((code) => ({
+			name: code,
+			filename: `${SRC}/features/issues/issue-list.tsx`,
+			code,
+			errors: [{ message: /`EntityList`/ }],
+		})),
+		{
+			name: "a page that it passes on",
+			filename: `${SRC}/features/issues/embeds.ts`,
+			code: 'export * from "@geonosis/ui/breadcrumb";',
+			errors: [{ message: /`Page`/ }],
 		},
 		{
 			name: "a page of its own",
