@@ -17,8 +17,10 @@ impl Role {
     pub(super) const fn scope(self, action: Action) -> Scope {
         match (self, action) {
             (Self::Member | Self::Admin, Action::ReleaseClaim { .. })
-            | (Self::Member, Action::AnswerDecision { .. }) => Scope::Own,
-            (Self::Admin, Action::AnswerDecision { .. })
+            | (Self::Member, Action::WriteMessage { .. } | Action::AnswerDecision { .. }) => {
+                Scope::Own
+            }
+            (Self::Admin, Action::WriteMessage { .. } | Action::AnswerDecision { .. })
             | (
                 Self::Member | Self::Admin,
                 Action::WriteGoal

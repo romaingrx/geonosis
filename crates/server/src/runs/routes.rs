@@ -15,7 +15,7 @@ use kernel::{
     runs::{Moment, NotAccepted, Run},
 };
 use thiserror::Error;
-use tokio::task::JoinError;
+use tokio::{sync::OwnedSemaphorePermit, task::JoinError};
 use utoipa::OpenApi;
 
 use super::{
@@ -73,10 +73,15 @@ pub(crate) enum NotOpen {
 }
 
 impl Own {
+    /// Counts as an open request of this run until it is dropped.
+    pub(crate) fn admit(&self) -> Result<OwnedSemaphorePermit, TooManyRequests> {
+        self.open_requests.admit(self.run)
+    }
+
     /// The run, which must still be at work. Only the query counts as an open request, also when
     /// the caller hangs up, because GitHub can keep the rest of a request waiting.
     pub(crate) async fn open(&self, now: Moment) -> Result<Run, NotOpen> {
-        let permit = self.open_requests.admit(self.run)?;
+        let permit = self.admit()?;
         let own = self.clone();
         let query = async move {
             let found = own.runs.open(&own.product, own.run, now).await;
@@ -119,7 +124,7 @@ impl FromRequestParts<Pods> for Own {
     ),
 )]
 async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assignment>, Failure> {
-    let _permit = own.open_requests.admit(own.run)?;
+    let _permit = own.admit()?;
     let now = moments::now()?;
     let assignment = own
         .runs
@@ -149,7 +154,7 @@ async fn add_to_conversation(
     Json(part): Json<ConversationPart>,
 ) -> Result<Json<Kept>, Failure> {
     own.open(moments::now()?).await?;
-    let _permit = own.open_requests.admit(own.run)?;
+    let _permit = own.admit()?;
     let next = pods
         .conversations
         .append(own.run, part.position, &part.pieces)
@@ -240,7 +245,7 @@ async fn hand_in(
     Json(handed_in): Json<HandIn>,
 ) -> Result<StatusCode, Failure> {
     let handed_in = HandedIn::parse(handed_in)?;
-    let _permit = own.open_requests.admit(own.run)?;
+    let _permit = own.admit()?;
     let Own {
         run, product, runs, ..
     } = &own;

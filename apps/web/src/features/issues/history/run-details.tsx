@@ -1,16 +1,26 @@
-import { hasStarted, type Run } from "@geonosis/logic/issues";
-import { ActivityDetailText } from "@geonosis/ui/components/activity";
+import { hasStarted, isAtWork, type Run } from "@geonosis/logic/issues";
+import {
+	ActivityDetailRow,
+	ActivityDetailText,
+} from "@geonosis/ui/components/activity";
+import { ChevronRightIcon } from "@geonosis/ui/icons";
 import { MoneyValue } from "@geonosis/ui/value";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { IssueComments } from "../../comments/embeds";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
 import { LiveCodeLink } from "../code/live-code-link";
+import { ConversationLink } from "../conversation/conversation-link";
+import { isReadable } from "../conversation/use-run-conversation";
 import { DescriptionVersionLink } from "../description/description-version-link";
+
+/** While the agent works, the line of what it does now leads there. */
+const hasConversation = (run: Run) => isReadable(run) && !isAtWork(run);
 
 const hasCode = (run: Run) => run.job === "build" && hasStarted(run);
 
 export const hasDetails = (run: Run) =>
+	hasConversation(run) ||
 	hasCode(run) ||
 	run.summary !== null ||
 	run.model_answered !== null ||
@@ -60,6 +70,13 @@ export function RunDetails({
 					</DescriptionVersionLink>
 				</ActivityDetailText>
 			)}
+			{hasConversation(run) ? (
+				<ActivityDetailRow meta={<ChevronRightIcon />}>
+					<ConversationLink run={run.id}>
+						<Trans>Read the whole conversation</Trans>
+					</ConversationLink>
+				</ActivityDetailRow>
+			) : null}
 		</>
 	);
 }

@@ -4,8 +4,8 @@ use kernel::{
     issues::IssueState,
     repos::{Change, Commits, Difference},
     runs::{
-        Built, Cause, Intent, Job, Landed, Landing, Moment, NotAccepted, Outcome, Output, Place,
-        Pod, Purpose, Role, Run, Status, as_landed, build_of, landed_as,
+        Built, Cause, Intent, Job, Landed, Landing, Moment, NotAccepted, NotSteered, Outcome,
+        Output, Place, Pod, Purpose, Role, Run, Status, as_landed, build_of, landed_as,
     },
 };
 
@@ -23,6 +23,42 @@ fn build(status: Status) -> Run {
         expires_at: Moment(10),
         main: Commits::new(),
     }
+}
+
+/// Ends with those that know something about the hidden checks.
+fn every_job() -> [Job; 9] {
+    let checks = commit(1);
+    let change = Change {
+        base: [(repo("poggle"), commit(1))].into(),
+        parts: vec![part(repo("poggle"), commit(2))],
+    };
+    [
+        Job::Plan,
+        build(Status::Asked).job,
+        Job::Review {
+            change: change.clone(),
+        },
+        Job::Combine {
+            intent: Intent::Change,
+            base: change.base.clone(),
+        },
+        Job::Land(Landing {
+            purpose: Purpose::Change,
+            repo: repo("poggle"),
+            base: commit(1),
+            head: commit(2),
+            proof: RunId::new(1),
+        }),
+        Job::WriteChecks {
+            covers: [].into(),
+            interface: None,
+        },
+        Job::TryChecks {
+            checks: checks.clone(),
+        },
+        Job::Check { change, checks },
+        Job::LiveCheck,
+    ]
 }
 
 fn built(name: &str) -> Outcome {
@@ -264,39 +300,7 @@ fn words_about_the_hidden_checks_wait_until_the_issue_is_closed() {
 
 #[test]
 fn nobody_quotes_a_run_that_can_tell_about_the_hidden_checks() {
-    let checks = commit(1);
-    let change = Change {
-        base: [(repo("poggle"), commit(1))].into(),
-        parts: vec![part(repo("poggle"), commit(2))],
-    };
-    let jobs = [
-        Job::Plan,
-        build(Status::Asked).job,
-        Job::Review {
-            change: change.clone(),
-        },
-        Job::Combine {
-            intent: Intent::Change,
-            base: change.base.clone(),
-        },
-        Job::Land(Landing {
-            purpose: Purpose::Change,
-            repo: repo("poggle"),
-            base: commit(1),
-            head: commit(2),
-            proof: RunId::new(1),
-        }),
-        Job::WriteChecks {
-            covers: [].into(),
-            interface: None,
-        },
-        Job::TryChecks {
-            checks: checks.clone(),
-        },
-        Job::Check { change, checks },
-        Job::LiveCheck,
-    ];
-    let can_be_quoted = jobs.map(|job| {
+    let can_be_quoted = every_job().map(|job| {
         let ended = Status::Ended(Outcome::Failed);
         Run {
             job,
@@ -327,4 +331,30 @@ fn only_a_build_is_handed_in_from_a_local_machine() {
     let passed = Outcome::Passed(Output::Nothing);
     let handed_in = run.hand_in(Caller::Geo(ADA), Moment(0), &passed);
     assert_eq!(handed_in, Err(NotAccepted::NotYours));
+}
+
+/// The others have to stay independent.
+#[test]
+fn a_person_steers_only_a_plan_and_a_build_that_work_in_a_pod() {
+    let run = |job| Run {
+        job,
+        place: Place::Pod,
+        ..build(Status::Started)
+    };
+    let steered = every_job().map(|job| run(job).check_steered(Moment(0)));
+    let (first, others) = steered.split_at(2);
+    assert_eq!(first, [Ok(()), Ok(())]);
+    assert_eq!(others, [Err(NotSteered::Independent); 7]);
+
+    let local = build(Status::Started).check_steered(Moment(0));
+    assert_eq!(local, Err(NotSteered::Independent));
+    assert_eq!(
+        run(Job::Plan).check_steered(Moment(10)),
+        Err(NotSteered::Ended)
+    );
+    let ended = Run {
+        status: Status::Ended(Outcome::Stopped),
+        ..run(Job::Plan)
+    };
+    assert_eq!(ended.check_steered(Moment(0)), Err(NotSteered::Ended));
 }

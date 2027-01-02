@@ -1,4 +1,6 @@
-use kernel::ids::{AppId, CommentId, DecisionId, DocumentId, GoalId, IssueId, PersonId, RunId};
+use kernel::ids::{
+    AppId, CommentId, DecisionId, DocumentId, GoalId, IssueId, MessageId, PersonId, RunId,
+};
 use uuid::Uuid;
 
 /// An id of the kernel, as Postgres stores it.
@@ -35,5 +37,5 @@ macro_rules! keys {
 }
 
 keys!(
-    PersonId, AppId, GoalId, IssueId, RunId, DecisionId, CommentId, DocumentId
+    PersonId, AppId, GoalId, IssueId, RunId, DecisionId, CommentId, DocumentId, MessageId
 );

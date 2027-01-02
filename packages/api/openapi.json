@@ -2150,6 +2150,163 @@
         }
       }
     },
+    "/api/run/messages": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the messages that the agent of the run that asks has not read.",
+        "operationId": "get_unread_messages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run/messages/{id}/read": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Say that the agent of the run that asks read a message. Saying it again is fine.",
+        "operationId": "confirm_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/run/result": {
       "post": {
         "tags": [
@@ -2495,6 +2652,172 @@
           },
           "401": {
             "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/messages": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get what people wrote to the agent of a run.",
+        "operationId": "get_run_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Write to the agent of a run while it works. It reads the message at its next step.",
+        "operationId": "write_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4813,6 +5136,7 @@
           "decision_not_found",
           "comment_not_found",
           "document_not_found",
+          "message_not_found",
           "run_not_found",
           "map_not_found",
           "code_not_found",
@@ -6174,6 +6498,69 @@
         },
         "additionalProperties": false
       },
+      "Message": {
+        "type": "object",
+        "required": [
+          "id",
+          "run",
+          "text",
+          "by",
+          "at",
+          "read"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Also the id of the event in the conversation where the agent read it."
+          },
+          "read": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MessageRead",
+                "description": "None until an agent read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The run that it was written to."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MessageRead": {
+        "type": "object",
+        "required": [
+          "run",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A later run of the same job, when the first one ended before its agent read it."
+          }
+        },
+        "additionalProperties": false
+      },
       "NamedComment": {
         "type": "object",
         "description": "A comment as the history names it, without what people answered.",
@@ -6338,6 +6725,26 @@
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chosen by who sends it, so that a message sent twice is one message."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1
           }
         },
         "additionalProperties": false
@@ -6555,7 +6962,7 @@
               "string",
               "null"
             ],
-            "description": "The first line of its message. None for a commit without one."
+            "description": "The headline of its message, as GitHub gives it. None for a commit without one."
           }
         },
         "additionalProperties": false
@@ -7146,6 +7553,27 @@
         },
         "additionalProperties": false
       },
+      "RunMessages": {
+        "type": "object",
+        "description": "Everything that was written to a run or read by it, from old to new.",
+        "required": [
+          "items",
+          "can_write"
+        ],
+        "properties": {
+          "can_write": {
+            "type": "boolean",
+            "description": "Whether whoever asks can write to the agent now."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "RunResult": {
         "oneOf": [
           {
@@ -7685,6 +8113,40 @@
           "on_stub": {
             "$ref": "#/components/schemas/Verdict",
             "description": "On a feature that is there but does nothing useful."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UnreadMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What the agent gets: the words of the person, after a sentence of core about them."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UnreadMessages": {
+        "type": "object",
+        "description": "What the agent of a run has to read next, from old to new.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadMessage"
+            }
           }
         },
         "additionalProperties": false

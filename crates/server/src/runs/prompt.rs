@@ -4,7 +4,10 @@
 use std::fmt;
 
 use api::goals::Criterion;
-use kernel::comments::{QUOTE_LIMIT, Remark};
+use kernel::{
+    comments::{QUOTE_LIMIT, Remark},
+    messages::Words,
+};
 
 mod build;
 mod checks;
@@ -12,8 +15,10 @@ mod comments;
 mod description;
 mod plan;
 mod review;
+mod steering;
 mod wanted;
 
+pub(crate) use self::steering::steering;
 pub(super) use self::{
     build::BuildBrief,
     checks::{ChecksBrief, Weak},
@@ -55,8 +60,10 @@ fn join(rules: &str, sections: Vec<Section>) -> String {
 /// Keeps the prompt short enough for a model.
 const WORDS_LIMIT: usize = 10_000;
 const _: () = assert!(
-    Remark::MAX_CHARACTERS <= WORDS_LIMIT && QUOTE_LIMIT <= WORDS_LIMIT,
-    "no comment is cut"
+    Remark::MAX_CHARACTERS <= WORDS_LIMIT
+        && QUOTE_LIMIT <= WORDS_LIMIT
+        && Words::MAX_CHARACTERS <= WORDS_LIMIT,
+    "no comment and no message is cut"
 );
 
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.

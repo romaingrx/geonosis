@@ -24,6 +24,7 @@ use kernel::{
     runs::{Job, Outcome},
     steps::{Seen, Step},
 };
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use server::{documents::VersionNumber, products::Products, tokens::Audience};
 use sqlx::{PgPool, Postgres, Transaction, types::Uuid};
@@ -84,8 +85,17 @@ impl Work {
         pods_app_with(self.pool.clone(), known, products)
     }
 
-    async fn refusal(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorBody) {
+    /// Sends this from the pod of the run.
+    pub(crate) async fn send_from_pod<T: DeserializeOwned>(
+        &self,
+        run: RunId,
+        request: Request<Body>,
+    ) -> (StatusCode, T) {
         send(self.pods(Known::of(run)), with_token(request, OF_CORE)).await
+    }
+
+    async fn refusal(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorBody) {
+        self.send_from_pod(run, request).await
     }
 
     async fn refused(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorCode) {

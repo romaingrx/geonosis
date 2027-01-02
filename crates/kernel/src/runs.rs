@@ -109,6 +109,14 @@ pub enum NotAccepted {
     NotYours,
 }
 
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+pub enum NotSteered {
+    #[error("only a plan and a build that core runs take messages")]
+    Independent,
+    #[error("this run has ended, so its agent reads nothing more")]
+    Ended,
+}
+
 impl Run {
     #[must_use]
     pub fn is_expired(&self, now: Moment) -> bool {
@@ -125,6 +133,21 @@ impl Run {
     #[must_use]
     pub fn can_be_quoted(&self) -> bool {
         !self.is_open() && !self.job.facts().is_secret
+    }
+
+    /// Whether its agent still reads what a person writes to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over, or nobody may steer it.
+    pub fn check_steered(&self, now: Moment) -> Result<(), NotSteered> {
+        if self.place != Place::Pod || !self.job.can_be_steered() {
+            Err(NotSteered::Independent)
+        } else if !self.is_open() || self.is_expired(now) {
+            Err(NotSteered::Ended)
+        } else {
+            Ok(())
+        }
     }
 
     /// What it left behind. None when it did not pass.

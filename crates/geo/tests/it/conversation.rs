@@ -15,7 +15,7 @@ use api::runs::{
 };
 use async_trait::async_trait;
 use geo::{
-    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task},
+    harness::{Ending, Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task},
     work::{WorkError, work},
 };
 use serde_json::json;
@@ -63,6 +63,7 @@ impl Harness for Agent<'_> {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         for act in &self.acts {

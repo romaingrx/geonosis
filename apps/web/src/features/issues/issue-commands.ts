@@ -4,7 +4,6 @@ import {
 	useRegisterCommands,
 } from "@geonosis/ui/commands";
 import { EditIcon } from "@geonosis/ui/icons";
-import { useNavigate } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
 import { useDetailCommands } from "../../commands/use-detail-commands";
 
@@ -22,17 +21,18 @@ interface IssueCommands {
 	canEdit: boolean;
 	isEditing: boolean;
 	onEditingChange: (isEditing: boolean) => void;
+	/** Where `back` leads while nobody edits. */
+	onBack: () => void;
 }
 
 export function useIssueCommands({
 	canEdit,
 	isEditing,
 	onEditingChange,
+	onBack,
 }: IssueCommands): void {
-	const navigate = useNavigate();
 	useDetailCommands(SCOPE, {
-		back: () =>
-			isEditing ? onEditingChange(false) : void navigate({ to: "/issues" }),
+		back: () => (isEditing ? onEditingChange(false) : onBack()),
 	});
 	useRegisterCommands(SCOPE, [
 		commandSpec(SCOPE, editDescription, {

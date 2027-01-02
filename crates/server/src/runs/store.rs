@@ -53,7 +53,7 @@ pub(super) struct Extended {
 
 /// A run that nobody else changes, with what is no concern of the kernel.
 pub(crate) struct Locked {
-    pub(super) run: Run,
+    pub(crate) run: Run,
     pub(crate) issue: Option<IssueId>,
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
@@ -74,7 +74,7 @@ pub(super) struct Words {
     pub(super) created_at: OffsetDateTime,
 }
 
-pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
+pub(crate) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
     sqlx::query_as!(
         Row,
         r#"select id as "id: KeyColumn", issue_id as "issue_id: KeyColumn", attempt,
@@ -95,7 +95,7 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     .transpose()
 }
 
-pub(super) async fn product(
+pub(crate) async fn product(
     db: impl PgExecutor<'_>,
     run: RunId,
 ) -> sqlx::Result<Option<ProductName>> {

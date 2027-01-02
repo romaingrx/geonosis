@@ -45,7 +45,7 @@ export {
 	openMergeOf,
 	staleCode,
 } from "./merge-code";
-export { hasStarted, isOver } from "./run-status";
+export { hasStarted, isAtWork, isOver } from "./run-status";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
 export {
@@ -67,6 +67,7 @@ export {
 	codeSearchSchema,
 	decisionIdSchema,
 	issueNumberSchema,
+	issueSearchSchema,
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";

@@ -38,7 +38,7 @@ impl Harness {
     /// Rises with each change of what its translator gives, so that core translates again.
     pub(super) const fn version(self) -> u16 {
         match self {
-            Self::ClaudeCode => 1,
+            Self::ClaudeCode => 2,
         }
     }
 

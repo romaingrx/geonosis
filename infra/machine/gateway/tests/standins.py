@@ -3,6 +3,7 @@
 import json
 import subprocess
 import threading
+import uuid
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -147,6 +148,8 @@ class Core:
     assignment: dict[str, Any] = field(default_factory=dict)
     handed_in: list[dict[str, Any]] = field(default_factory=list)
     heard: list[dict[str, str]] = field(default_factory=list)
+    # What people wrote to the agent, and it did not read yet.
+    messages: list[dict[str, str]] = field(default_factory=list)
 
     def answer(self, exchange: Exchange, body: bytes) -> None:
         path = urlsplit(exchange.path).path
@@ -162,6 +165,11 @@ class Core:
             part = json.loads(body)
             self.heard[part["position"] :] = part["pieces"]
             exchange.reply(200, {"next": len(self.heard)})
+        elif path == "/api/run/messages":
+            exchange.reply(200, {"items": self.messages})
+        elif path.startswith("/api/run/messages/"):
+            self.messages = [message for message in self.messages if message["id"] not in path]
+            exchange.reply(200, {})
         elif path == "/api/run/result":
             self.handed_in.append(json.loads(body))
             exchange.reply(200, {})
@@ -169,6 +177,9 @@ class Core:
             self.git(exchange, path.removeprefix("/api/git"), body)
         else:
             exchange.reply(404, {})
+
+    def write(self, words: str) -> None:
+        self.messages.append({"id": str(uuid.uuid4()), "prompt": f"A person wrote to you.\n\n> {words}\n"})
 
     def allow(self, exchange: Exchange) -> None:
         call = self.calls.get((exchange.headers["authorization"] or "").removeprefix("Bearer "))

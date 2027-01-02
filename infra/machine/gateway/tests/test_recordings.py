@@ -70,6 +70,16 @@ def essence(path: Path) -> list[Records]:
     return list(trajectories.values())
 
 
+def told_at_work(files: list[Path]) -> Records:
+    """What a person wrote while a turn ran. The official converter leaves it out."""
+    attachments = [record["attachment"] for file in files for record in read(file) if record["type"] == "attachment"]
+    return [
+        {"source": "user", "words": [part["text"] for part in attachment["prompt"]], "actions": []}
+        for attachment in attachments
+        if attachment["type"] == "queued_command"
+    ]
+
+
 def test_is_valid(ours: Path) -> None:
     atif("validate", ours)
 
@@ -84,7 +94,11 @@ def test_agrees_with_the_official_converter(ours: Path, files: list[Path], tmp_p
         atif("convert", "--from", "claude-code", file, "-o", converted)
         theirs += essence(converted)
     assert theirs
-    assert sorted(essence(whole), key=str) == sorted(theirs, key=str)
+    told = told_at_work(files)
+    steps = [step for trajectory in essence(whole) for step in trajectory]
+    assert [step for step in steps if step in told] == told
+    known = [[step for step in trajectory if step not in told] for trajectory in essence(whole)]
+    assert sorted(known, key=str) == sorted(theirs, key=str)
 
 
 def test_holds_no_token(recording: Path, ours: Path) -> None:

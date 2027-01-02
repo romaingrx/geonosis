@@ -29,13 +29,17 @@ export function IconButton({
 	tooltipSide,
 	variant = "ghost",
 	size = "icon-sm",
+	children,
 	...props
 }: IconButtonProps) {
 	return (
 		<Tooltip>
 			<TooltipTrigger
 				render={
-					<Button variant={variant} size={size} {...props} aria-label={label} />
+					<Button variant={variant} size={size} {...props} aria-label={label}>
+						{/* The spinner takes the place of the icon. */}
+						{props.loading ? null : children}
+					</Button>
 				}
 			/>
 			<TooltipContent side={tooltipSide}>{tooltip}</TooltipContent>

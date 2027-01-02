@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use num_traits::ToPrimitive as _;
 use serde_json::Value;
 use thiserror::Error;
+use uuid::Uuid;
 
 pub use self::claude_code::ClaudeCode;
 use crate::token::TokenFile;
@@ -24,11 +25,33 @@ pub trait Harness: Send + Sync {
 
     /// Works on the task until the agent stops. Dropping the future ends the agent. A command
     /// that the agent started can go on, until its pod ends.
-    async fn work(&self, task: &Task, on_event: &mut OnEvent<'_>)
-    -> Result<Finished, HarnessError>;
+    async fn work(
+        &self,
+        task: &Task,
+        inbox: &dyn Inbox,
+        on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError>;
 
     /// What it saved of the conversation until now, also while it works.
     async fn session(&self) -> io::Result<Session>;
+}
+
+/// What people write to the agent while it works. A harness gives each message to the agent
+/// once and in order, and tells with [`Event::MessageRead`] when the agent read it.
+#[async_trait]
+pub trait Inbox: Send + Sync {
+    /// Waits for the next one. Dropping the future loses no message.
+    async fn next(&self) -> Message;
+
+    /// The next one that is there now. A harness asks when the agent gave its answer, which
+    /// counts only when nothing came.
+    async fn last(&self) -> Option<Message>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub id: Uuid,
+    pub prompt: String,
 }
 
 /// Files to which the harness only adds, as paths inside the folder.
@@ -67,6 +90,7 @@ pub struct Gateway {
 pub enum Event {
     ToolCall { id: String, name: String },
     ToolCallUpdate { id: String, status: ToolStatus },
+    MessageRead { id: Uuid },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +109,7 @@ impl fmt::Display for Event {
                 ToolStatus::Completed => write!(f, "{id} completed"),
                 ToolStatus::Failed => write!(f, "{id} failed"),
             },
+            Self::MessageRead { id } => write!(f, "message {id} read"),
         }
     }
 }

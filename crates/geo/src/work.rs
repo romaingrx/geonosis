@@ -12,21 +12,24 @@ use api::runs::{
 use reqwest::StatusCode;
 use thiserror::Error;
 use tokio::{
-    select,
+    join, select,
     time::{Instant, timeout},
 };
 
 mod check;
 mod conversation;
 mod duty;
+mod inbox;
 mod live_code;
 mod outbox;
 
-use self::{check::check, conversation::Conversation, duty::Duty, live_code::LiveCode};
+use self::{
+    check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox, live_code::LiveCode,
+};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    harness::{Ending, Event, Gateway, Harness, HarnessError, Inbox, Model, OnEvent, Task},
     product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
@@ -191,13 +194,26 @@ async fn hand_in(
                 .iter()
                 .find(|one| one.name() == agent.harness)
                 .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
+            let inbox = CoreInbox::new(core);
+            let mut on_event = |event: Event| {
+                inbox.note(&event);
+                on_event(event);
+            };
             let mut conversation = Conversation::new(core, *harness);
             let asked = select! {
-                asked = ask_agent((settings, core), *harness, &assignment, (agent, prompt), end, on_event) => asked,
+                asked = ask_agent(
+                    (settings, core),
+                    *harness,
+                    &assignment,
+                    (agent, prompt),
+                    &inbox,
+                    end,
+                    &mut on_event,
+                ) => asked,
                 never = conversation.follow() => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
-            conversation.finish(left).await;
+            join!(inbox.finish(left), conversation.finish(left));
             asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
@@ -209,6 +225,7 @@ async fn ask_agent(
     harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
+    inbox: &dyn Inbox,
     end: Instant,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
@@ -269,7 +286,7 @@ async fn ask_agent(
         }
     };
     let finished = select! {
-        finished = harness.work(&task, on_event) => finished,
+        finished = harness.work(&task, inbox, on_event) => finished,
         never = following => match never {},
     };
     if let Some(live_code) = live_code {

@@ -15,6 +15,7 @@ pub mod criteria;
 pub mod gates;
 pub mod ids;
 pub mod issues;
+pub mod messages;
 pub mod models;
 pub mod products;
 pub mod proofs;
