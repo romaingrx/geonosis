@@ -1,11 +1,14 @@
 import type { Goal } from "@geonosis/logic/goals";
-import type { Decision, DecisionAnswer } from "@geonosis/logic/issues";
+import {
+	answererName,
+	type Decision,
+	type DecisionAnswer,
+} from "@geonosis/logic/issues";
 import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { Time } from "@geonosis/ui/components/timezone";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Trans } from "@lingui/react/macro";
 import { useReasonText } from "../use-reason-text";
-import { answererName } from "./answerer-name";
 
 interface GoalAnswersProps {
 	goal: Goal;

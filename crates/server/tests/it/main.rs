@@ -13,6 +13,7 @@ mod change;
 mod check;
 mod claims;
 mod client;
+mod code;
 mod columns;
 mod comments;
 mod comments_on_words;

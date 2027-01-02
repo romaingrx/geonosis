@@ -5,6 +5,7 @@ import { catalog } from "../commands/catalog";
 import { DestinationCommands } from "../commands/destination-commands";
 import { ListHighlights } from "../commands/list-highlights";
 import { StartError } from "../components/start-error";
+import { useDraftsStore } from "../features/issues/answers/drafts";
 import { SignOutCommand } from "../features/session/sign-out-command";
 import { AppFrame } from "../frame/app-frame";
 
@@ -18,10 +19,11 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
 	const { session } = Route.useRouteContext();
+	const forgetDrafts = useDraftsStore((state) => state.clear);
 	return (
 		<AppCommands globalScope={catalog.global}>
 			<DestinationCommands />
-			{session.way !== "nothing" && <SignOutCommand />}
+			{session.way !== "nothing" && <SignOutCommand forget={forgetDrafts} />}
 			<ListHighlights>
 				<AppFrame session={session}>
 					<Outlet />

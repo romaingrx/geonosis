@@ -244,8 +244,10 @@ describe("an answer on the page of an issue", () => {
 		await userEvent.click(option("No"));
 		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(screen.getByRole("status")).toHaveTextContent(
-			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
+			/was answered or changed meanwhile.*You wrote:.*Not like this/,
 		);
+		await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 
 	it("keeps the reason when it does not arrive", async () => {
@@ -580,7 +582,7 @@ describe("a question on the page of an issue", () => {
 		expect(reason()).toHaveValue("New");
 	});
 
-	it("that comes back is not lost without a question", async () => {
+	it("that comes back keeps its draft, also after another page", async () => {
 		const { router, queryClient } = await openQuestion(MERGE);
 		await writeReason("It works");
 		show({});
@@ -589,8 +591,10 @@ describe("a question on the page of an issue", () => {
 		show({ decisions: [MERGE] });
 		await queryClient.invalidateQueries();
 		expect(await screen.findByRole("textbox")).toHaveValue("It works");
-		void router.navigate({ to: "/issues" });
-		expect(await screen.findByText("Discard changes?")).toBeVisible();
+		await router.navigate({ to: "/settings/preferences" });
+		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+		await router.navigate({ to: "/issues/$number", params: { number: 7 } });
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
 	});
 
 	it("keeps its draft away from another issue", async () => {
