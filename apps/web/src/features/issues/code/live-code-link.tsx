@@ -16,7 +16,7 @@ export function LiveCodeLink({ issue, run, children }: LiveCodeLinkProps) {
 		<Link
 			to="/issues/$number/runs/$run/code"
 			params={{ number: issue, run: run.id }}
-			className={cn(inlineLinkClass, "touch-hit-area relative")}
+			className={cn(inlineLinkClass, "touch-hit-area relative text-foreground")}
 		>
 			{children}
 		</Link>

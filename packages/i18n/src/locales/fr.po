@@ -1776,6 +1776,10 @@ msgstr "Recherche des fiches…"
 msgid "Searching…"
 msgstr "Recherche en cours…"
 
+#: ../../apps/web/src/features/issues/change/now-fact.tsx
+msgid "See the code"
+msgstr "Voir le code"
+
 #: ../ui/src/commands/palette-hints.tsx
 msgid "Select"
 msgstr "Sélectionner"

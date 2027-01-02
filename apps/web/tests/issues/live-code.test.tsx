@@ -178,6 +178,6 @@ it("is one click away from the issue while the agent builds", async () => {
 	openApp("/issues/7");
 	const now = await findFact("Now");
 	expect(
-		await within(now).findByRole("link", { name: "Build" }),
+		await within(now).findByRole("link", { name: "See the code" }),
 	).toHaveAttribute("href", PAGE);
 });

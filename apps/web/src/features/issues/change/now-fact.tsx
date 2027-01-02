@@ -26,23 +26,23 @@ export function NowFact({ issue, change, missing }: NowFactProps) {
 		runs.findLast(({ status }) => status === "started") ??
 		runs.findLast(({ status }) => status === "asked");
 	if (!run) return <KeyFact label={label} value={t`Nothing runs`} />;
-	const job = i18n._(JOBS[run.job]);
 	const since = <Time date={run.created_at} format="compact" />;
 	return (
 		<KeyFact
 			label={label}
-			value={
-				run.job === "build" && run.status === "started" ? (
-					<LiveCodeLink issue={issue} run={run}>
-						{job}
-					</LiveCodeLink>
-				) : (
-					job
-				)
-			}
+			value={i18n._(JOBS[run.job])}
 			hint={
 				run.status === "started" ? (
-					<Trans>Running, {since}</Trans>
+					<>
+						<Trans>Running, {since}</Trans>
+						{run.job === "build" && (
+							<div>
+								<LiveCodeLink issue={issue} run={run}>
+									{t`See the code`}
+								</LiveCodeLink>
+							</div>
+						)}
+					</>
 				) : (
 					<Trans>Waiting, {since}</Trans>
 				)
