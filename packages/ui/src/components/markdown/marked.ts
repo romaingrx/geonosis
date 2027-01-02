@@ -68,19 +68,41 @@ function widened(row: string, cell: string, count: number): string {
 const INVISIBLE =
 	/^[\p{Cc}\p{Default_Ignorable_Code_Point}\u2028\u2029\uFFF9-\uFFFB]$/u;
 
+const NUMERIC_ENTITY = /&#(?:\d+|x[\da-f]+);/i;
+
 /** An entity of an invisible character stays text, because an agent reads it
  *  and a person would not see it. */
 const INVISIBLE_ENTITY: TokenizerAndRendererExtension = {
 	name: "invisibleEntity",
 	level: "inline",
-	start: (src) => /&#/.exec(src)?.index,
+	start: (src) => NUMERIC_ENTITY.exec(src)?.index,
 	tokenizer(src) {
-		const raw = /^&#(?:\d+|x[\da-f]+);/i.exec(src)?.[0];
-		return raw !== undefined && INVISIBLE.test(decodeEntities(raw))
-			? { type: "text", raw, text: `&amp;${raw.slice(1)}` }
+		const entity = NUMERIC_ENTITY.exec(src);
+		if (entity?.index !== 0) return undefined;
+		const [raw] = entity;
+		return INVISIBLE.test(decodeEntities(raw))
+			? { type: "text", raw, text: escapeEntities(raw) }
 			: undefined;
 	},
 };
+
+function escapeEntities(text: string): string {
+	return text.replaceAll("&", "&amp;");
+}
+
+/** An address has no entities: its words are the address as written. */
+function literalAddress(
+	token: Tokens.Link | undefined,
+): Tokens.Link | undefined {
+	return (
+		token && {
+			...token,
+			tokens: [
+				{ type: "text", raw: token.text, text: escapeEntities(token.text) },
+			],
+		}
+	);
+}
 
 /**
  * Raw HTML and link definitions stay literal text. An image
@@ -118,7 +140,10 @@ export function createMarked(): Marked {
 			url(src) {
 				return /^ftp:/i.test(src)
 					? undefined
-					: Tokenizer.prototype.url.call(this, src);
+					: literalAddress(Tokenizer.prototype.url.call(this, src));
+			},
+			autolink(src) {
+				return literalAddress(Tokenizer.prototype.autolink.call(this, src));
 			},
 			link(src) {
 				// An image in the words of a link would be a link in a link.
@@ -230,7 +255,9 @@ export function plainTokenText(tokens: readonly TextTokenLike[]): string {
 			if (token.tokens) return plainTokenText(token.tokens);
 			if (token.type === "br") return " ";
 			const text = token.text ?? "";
-			return token.type === "codespan" ? text : decodeEntities(text);
+			return token.type === "codespan" || token.type === "code"
+				? text
+				: decodeEntities(text);
 		})
 		.join("");
 }

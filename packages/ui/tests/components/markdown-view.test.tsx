@@ -189,19 +189,24 @@ describe("MarkdownContent", () => {
 		);
 	});
 
-	it("shows an entity of an invisible character, and the editor keeps it", () => {
-		const source = "Which?&#917601; **now&#x200B;** &#65;";
-		const shown = "Which?&#917601; now&#x200B; A";
-		const editor = new Editor({ extensions: createMarkdownExtensions() });
-		editor.commands.setContent(source, { contentType: "markdown" });
-		const saved = editor.getMarkdown();
-		editor.destroy();
+	it.each([
+		["Which?&#917601; **now&#x200B;** &#65;", "Which?&#917601; now&#x200B; A"],
+		["See <http://a.test/&#917601;>", "See http://a.test/&#917601;"],
+		["See https://a.test/?q=&#917601;x", "See https://a.test/?q=&#917601;x"],
+	])(
+		"shows the invisible characters of %j, and the editor keeps them",
+		(source, shown) => {
+			const editor = new Editor({ extensions: createMarkdownExtensions() });
+			editor.commands.setContent(source, { contentType: "markdown" });
+			const saved = editor.getMarkdown();
+			editor.destroy();
 
-		for (const text of [source, saved]) {
-			const { container } = render(<MarkdownContent source={text} />);
-			expect(container).toHaveTextContent(shown);
-		}
-	});
+			for (const text of [source, saved]) {
+				const { container } = render(<MarkdownContent source={text} />);
+				expect(container).toHaveTextContent(shown);
+			}
+		},
+	);
 
 	it("opens allowed links in a new tab and keeps disallowed URLs as raw text", () => {
 		render(
