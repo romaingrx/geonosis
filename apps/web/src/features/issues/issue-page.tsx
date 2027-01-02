@@ -22,6 +22,7 @@ import { IssueChange } from "./change/issue-change";
 import { IssueCost } from "./change/issue-cost";
 import { IssueGoal } from "./change/issue-goal";
 import { IssueProof } from "./change/issue-proof";
+import { IssueSetupGroup } from "./change/issue-setup";
 import { IssueStatus } from "./change/issue-status";
 import { DescriptionVersions } from "./description/description-versions";
 import { IssueDescription } from "./description/issue-description";
@@ -74,6 +75,9 @@ export function IssuePage({ issue, onBack }: IssuePageProps) {
 					<div className="flex flex-col gap-8">
 						<IssueProof change={data} />
 						<IssueCost runs={data.runs} />
+						{data.setup === null ? null : (
+							<IssueSetupGroup issue={issue.number} setup={data.setup} />
+						)}
 						<DescriptionVersions
 							issue={issue.number}
 							description={data.description}

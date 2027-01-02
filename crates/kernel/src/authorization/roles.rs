@@ -16,7 +16,10 @@ pub(super) enum Scope {
 impl Role {
     pub(super) const fn scope(self, action: Action) -> Scope {
         match (self, action) {
-            (Self::Member | Self::Admin, Action::ReleaseClaim { .. })
+            (
+                Self::Member | Self::Admin,
+                Action::ReleaseClaim { .. } | Action::MoveSetup { .. },
+            )
             | (Self::Member, Action::WriteMessage { .. } | Action::AnswerDecision { .. }) => {
                 Scope::Own
             }

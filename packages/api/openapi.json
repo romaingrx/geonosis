@@ -1839,6 +1839,95 @@
         }
       }
     },
+    "/api/issues/{number}/setup": {
+      "post": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Let the next runs of an issue use the agents of the newest setup of its product. Only the\nowner of the issue may.",
+        "operationId": "move_issue_setup",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/maps": {
       "get": {
         "tags": [
@@ -4358,6 +4447,7 @@
         "type": "object",
         "description": "Everything about the change of one issue that a person needs to decide on it.",
         "required": [
+          "setup",
           "description",
           "goal",
           "covers",
@@ -4427,6 +4517,17 @@
               "$ref": "#/components/schemas/Run"
             },
             "description": "From old to new."
+          },
+          "setup": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueSetup",
+                "description": "None until an agent worked on it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -5934,6 +6035,31 @@
           },
           {
             "type": "object",
+            "description": "Its next runs get the agents of another version of the setup.",
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "setup_moved"
+                ]
+              },
+              "to": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Closed without a change to the product.",
             "required": [
               "from",
@@ -6350,6 +6476,31 @@
             "items": {
               "$ref": "#/components/schemas/RepoName"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "IssueSetup": {
+        "type": "object",
+        "description": "Which version of the setup of its product the agents of an issue come from.",
+        "required": [
+          "version",
+          "newer"
+        ],
+        "properties": {
+          "newer": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The newest one, when it has other agents and the reader may move the issue to it.",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -7779,6 +7930,7 @@
           "place",
           "status",
           "agent",
+          "setup",
           "model_answered",
           "cost_micro_usd",
           "summary",
@@ -7859,6 +8011,17 @@
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
+          },
+          "setup": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunSetup",
+                "description": "Where the agent comes from. None without one, when a person chose it, and for a run from\nbefore there were versions."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/RunStatus"
@@ -8231,6 +8394,26 @@
             }
           }
         ]
+      },
+      "RunSetup": {
+        "type": "object",
+        "required": [
+          "version",
+          "agent"
+        ],
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "The name of its agent in that version."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version of the setup of its product.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
       },
       "RunStatus": {
         "type": "string",

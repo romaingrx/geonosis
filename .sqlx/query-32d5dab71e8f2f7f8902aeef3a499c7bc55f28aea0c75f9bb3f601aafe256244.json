@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set setup_version = $3\n        where id = $1 and setup_version is not distinct from $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "32d5dab71e8f2f7f8902aeef3a499c7bc55f28aea0c75f9bb3f601aafe256244"
+}

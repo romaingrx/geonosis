@@ -33,6 +33,7 @@ mod reports;
 pub mod runs;
 pub mod saved_maps;
 mod serving;
+pub mod setups;
 pub mod signals;
 mod state;
 pub mod steps;

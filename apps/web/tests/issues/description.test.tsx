@@ -421,6 +421,7 @@ it("says which version a run read", async () => {
 		cost_micro_usd: null,
 		conversation: { state: "missing" },
 		description: 2,
+		setup: null,
 		summary: null,
 		created_at: at(20),
 	};

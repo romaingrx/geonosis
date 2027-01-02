@@ -106,6 +106,10 @@ const LINES: ReadonlyArray<[string, IssueEvent]> = [
 		event({ kind: "reassigned", from: "bob", to: "ada" }),
 	],
 	[
+		"ada changed the setup of the agents: version 1 → version 2",
+		event({ kind: "setup_moved", from: 1, to: 2 }, ADA),
+	],
+	[
 		"Geonosis passed a question on: bob → ada: Which color?",
 		event({
 			kind: "question_reassigned",

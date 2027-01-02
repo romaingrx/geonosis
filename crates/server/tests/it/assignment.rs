@@ -175,7 +175,7 @@ fn setback(prompt: &str) -> &str {
 async fn a_build_gets_its_whole_work(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    "a-later-setting".clone_into(&mut work.product.agents.builder.model);
+    work.change_builder("a-later-setting").await;
     let Assignment {
         run: named,
         job,

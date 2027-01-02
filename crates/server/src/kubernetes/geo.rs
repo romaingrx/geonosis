@@ -9,7 +9,7 @@ use k8s_openapi::api::core::v1::{
 };
 
 use super::names::audience_name;
-use crate::{products::Program, tokens::Audience};
+use crate::{setups::Program, tokens::Audience};
 
 const WORK_VOLUME: &str = "work";
 const HOME_VOLUME: &str = "home";

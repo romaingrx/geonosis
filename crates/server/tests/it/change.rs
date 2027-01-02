@@ -85,6 +85,7 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
             "decisions": [],
             "runs": [],
             "comments": [],
+            "setup": null,
         })
     );
 }
@@ -138,6 +139,8 @@ async fn a_change_has_these_names(pool: PgPool) {
         json!({"code": [{"repo": REPO, "commit": head}], "map": []})
     );
 
+    assert_eq!(details["setup"], json!({"version": 1, "newer": null}));
+
     let run = &details["runs"][0];
     let id: Uuid = sqlx::query_scalar("select id from run where job = 'plan'")
         .fetch_one(&pool)
@@ -159,6 +162,7 @@ async fn a_change_has_these_names(pool: PgPool) {
                 "model": "claude-planner",
                 "effort": null,
             },
+            "setup": {"version": 1, "agent": "the-claude-planner"},
             "model_answered": "some-model",
             "cost_micro_usd": 12,
             "summary": {"kind": "shown", "text": "Done", "can_be_quoted": true},

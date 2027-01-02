@@ -111,7 +111,7 @@ async fn error_of(command: &mut Command) -> String {
 pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Command {
     let mut command = program("127.0.0.1:0", "127.0.0.1:0", database);
     command
-        .env("GEONOSIS_PRODUCTS", &products.0)
+        .env("GEONOSIS_FACTORY", &products.0)
         .env("GEONOSIS_CORE", "10.42.0.1:4001")
         .env("GEONOSIS_GATEWAY", "10.42.0.1:4002")
         .env("GEONOSIS_RUN_LIMIT", "2")
@@ -128,7 +128,7 @@ pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Comman
 async fn core_needs_each_of_its_settings() {
     let products = Folder::new(&[("poggle", PRODUCT)]);
     for (missing, wrong) in [
-        ("GEONOSIS_PRODUCTS", None),
+        ("GEONOSIS_FACTORY", None),
         ("GEONOSIS_CORE", Some("core")),
         ("GEONOSIS_GATEWAY", Some("gateway")),
         ("GEONOSIS_RUN_LIMIT", Some("0")),
@@ -177,7 +177,7 @@ async fn core_does_not_start_for_a_login_that_github_does_not_know(pool: PgPool)
     let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"];
     let repos = repos.map(|repo| Repo::parse(repo).unwrap());
     let host = GitHost::new(&repos.each_ref(), &KEY).await;
-    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let products = Folder::new(&[("poggle", &PRODUCT.replace("Ada", "nobody"))]);
     let key = products.0.join("key.pem");
     fs::write(&key, &*KEY).unwrap();
     let database = pool.connect_options().to_url_lossy();
@@ -222,11 +222,15 @@ struct AtWork {
 
 impl AtWork {
     async fn start(pool: PgPool, host: &GitHost) -> Self {
+        Self::start_with(pool, host, PRODUCT).await
+    }
+
+    async fn start_with(pool: PgPool, host: &GitHost, product: &str) -> Self {
         let database = pool.connect_options().to_url_lossy();
         let mut work = Work::new(pool).await;
         let is_build = |job: &Job| matches!(job, Job::Build { .. });
         let run = work.until_running(is_build).await;
-        let settings = Folder::new(&[("poggle", PRODUCT)]);
+        let settings = Folder::new(&[("poggle", product)]);
         let key = settings.0.join("key.pem");
         fs::write(&key, &*KEY).unwrap();
         let kubeconfig = settings.0.join("kubeconfig.yaml");
@@ -290,6 +294,21 @@ async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
     let log = String::from_utf8(output.stderr).unwrap();
     assert!(log.contains("GitHub answered 502"), "{log}");
     assert!(!log.contains(TOKEN), "{log}");
+}
+
+#[sqlx::test]
+async fn core_says_which_mistake_it_works_without(pool: PgPool) {
+    let host = host().await;
+    let product = PRODUCT.replace("image", "picture");
+    let mut core = AtWork::start_with(pool, &host, &product).await;
+    // The address is open before core looked at the files.
+    let mut stream = core.ask("GET /api/run/messages").await;
+    stream.read_to_end(&mut Vec::new()).await.unwrap();
+    core.child.start_kill().unwrap();
+    let output = core.child.wait_with_output().await.unwrap();
+    let log = String::from_utf8(output.stderr).unwrap();
+    assert!(log.contains("core goes on with the version 1"), "{log}");
+    assert!(log.contains("unknown field `picture`"), "{log}");
 }
 
 #[sqlx::test]

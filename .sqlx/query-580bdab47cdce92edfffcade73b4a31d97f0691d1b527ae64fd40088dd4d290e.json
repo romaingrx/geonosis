@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", state as \"state: StateColumn\", attempt, failures,\n            returns, owner_id as \"owner: KeyColumn\", goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\", repos as \"repos: Vec<RepoColumn>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\",\n            map_owners as \"map_owners: Vec<KeyColumn>\",\n            builder as \"builder: BuilderColumn\"\n        from issue where product = $1 and number = $2 for no key update",
+  "query": "select id as \"id: KeyColumn\", state as \"state: StateColumn\", attempt, failures,\n            returns, owner_id as \"owner: KeyColumn\", goal_id as \"goal: KeyColumn\",\n            covers as \"covers: Json<Vec<Covered>>\", repos as \"repos: Vec<RepoColumn>\",\n            map_change as \"map_change: Json<Vec<MapDifference>>\",\n            map_owners as \"map_owners: Vec<KeyColumn>\",\n            builder as \"builder: BuilderColumn\", setup_version as \"setup: VersionNumber\"\n        from issue where product = $1 and number = $2 for no key update",
   "describe": {
     "columns": [
       {
@@ -157,6 +157,17 @@
             "name": "builder"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "setup: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "setup_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -177,8 +188,9 @@
       false,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9b3278cb3b3f4323300d397cec3aa7ac7ad9830fa42d8577c29b8e34120cbd44"
+  "hash": "580bdab47cdce92edfffcade73b4a31d97f0691d1b527ae64fd40088dd4d290e"
 }

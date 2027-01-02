@@ -385,6 +385,7 @@ export type ChangeDetails = {
      * From old to new.
      */
     runs: Array<Run>;
+    setup: IssueSetup | null;
 };
 
 /**
@@ -941,6 +942,10 @@ export type IssueChange = {
     kind: 'reassigned';
     to: string;
 } | {
+    from: number;
+    kind: 'setup_moved';
+    to: number;
+} | {
     from: IssueState;
     kind: 'dropped';
     reason: string;
@@ -1030,6 +1035,17 @@ export type IssuePlan = {
      */
     map_change: Array<MapDifference>;
     repos: Array<RepoName>;
+};
+
+/**
+ * Which version of the setup of its product the agents of an issue come from.
+ */
+export type IssueSetup = {
+    /**
+     * The newest one, when it has other agents and the reader may move the issue to it.
+     */
+    newer: number | null;
+    version: number;
 };
 
 export const IssueState = {
@@ -1604,6 +1620,7 @@ export type Run = {
     model_answered: string | null;
     place: Place;
     product: ProductName;
+    setup: RunSetup | null;
     status: RunStatus;
     summary: RunSummary | null;
 };
@@ -1686,6 +1703,17 @@ export type RunResult = {
     kind: 'refused';
 } | {
     kind: 'broke_off';
+};
+
+export type RunSetup = {
+    /**
+     * The name of its agent in that version.
+     */
+    agent: string;
+    /**
+     * The version of the setup of its product.
+     */
+    version: number;
 };
 
 export const RunStatus = {
@@ -2720,6 +2748,41 @@ export type GetIssueHistoryResponses = {
 };
 
 export type GetIssueHistoryResponse = GetIssueHistoryResponses[keyof GetIssueHistoryResponses];
+
+export type MoveIssueSetupData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/issues/{number}/setup';
+};
+
+export type MoveIssueSetupErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type MoveIssueSetupError = MoveIssueSetupErrors[keyof MoveIssueSetupErrors];
+
+export type MoveIssueSetupResponses = {
+    200: IssueSetup;
+};
+
+export type MoveIssueSetupResponse = MoveIssueSetupResponses[keyof MoveIssueSetupResponses];
 
 export type ListMapsData = {
     body?: never;

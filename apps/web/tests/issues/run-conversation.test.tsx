@@ -35,6 +35,7 @@ const AT_WORK: Run = {
 	model_answered: null,
 	cost_micro_usd: null,
 	description: null,
+	setup: null,
 	summary: null,
 	created_at: AT,
 };

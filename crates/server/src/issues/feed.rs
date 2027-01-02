@@ -187,6 +187,10 @@ impl Named {
                 from: self.person(owner.from)?,
                 to: self.person(owner.to)?,
             },
+            IssueFact::SetupMoved { version } => IssueChange::SetupMoved {
+                from: version.from,
+                to: version.to,
+            },
             IssueFact::Dropped { state } => IssueChange::Dropped {
                 from: state.from,
                 reason: self.drop_reason.clone().ok_or_else(missing)?,

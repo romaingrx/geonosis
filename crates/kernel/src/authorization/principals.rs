@@ -56,6 +56,7 @@ impl Principal {
                 | Action::PauseProduct
                 | Action::ResumeProduct
                 | Action::WriteMessage { .. }
+                | Action::MoveSetup { .. }
                 | Action::ReleaseClaim { .. }
                 | Action::AnswerDecision { .. } => true,
                 Action::ClaimIssue | Action::RenewClaim | Action::HandInRun => false,
@@ -73,6 +74,7 @@ impl Principal {
                 | Action::ClaimIssue
                 | Action::RenewClaim
                 | Action::WriteMessage { .. }
+                | Action::MoveSetup { .. }
                 | Action::ReleaseClaim { .. }
                 | Action::AnswerDecision { .. } => false,
             },
@@ -94,6 +96,7 @@ const fn is_for_geo(action: Action) -> bool {
         | Action::PauseProduct
         | Action::ResumeProduct
         | Action::WriteMessage { .. }
+        | Action::MoveSetup { .. }
         | Action::AnswerDecision { .. } => false,
     }
 }

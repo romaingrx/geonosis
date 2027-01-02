@@ -29,7 +29,8 @@ fn a_build_from_changed_files_says_so() {
     git(&["config", "user.name", "Ada"]);
     git(&["config", "user.email", "ada@example.com"]);
     git(&["config", "commit.gpgsign", "false"]);
-    git(&["commit", "--allow-empty", "--message", "Start"]);
+    git(&["add", "--all"]);
+    git(&["commit", "--message", "Start"]);
     let head = git(&["rev-parse", "HEAD"]);
     assert_eq!(commit(&folder.0), head);
     fs::write(folder.0.join("new.rs"), "").unwrap();

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update issue set setup_version = $2\n        where product = $1 and setup_version is null\n            and exists(select from run\n                where issue_id = issue.id and place = 'pod' and harness is not null)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ece2043fdcd2ab6a40790f3e8528ea8cd2a2bbf2d05172746855eddd64da228f"
+}

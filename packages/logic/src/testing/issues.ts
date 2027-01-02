@@ -70,6 +70,7 @@ export function makeRun(fields: Partial<Run> = {}): Run {
 		summary: null,
 		conversation: null,
 		description: null,
+		setup: null,
 		created_at: "2026-12-31T10:00:00Z",
 		...fields,
 	};
