@@ -446,6 +446,10 @@ msgstr "Liste de tâches"
 msgid "Choose a part to see what it does and promises."
 msgstr "Choisissez une partie pour voir ce qu’elle fait et ce qu’elle promet."
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Choose a product…"
+msgstr ""
+
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/filters/kinds/number.tsx
@@ -696,6 +700,10 @@ msgstr "Séparateur"
 msgid "Done"
 msgstr "Terminé"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Done when"
+msgstr ""
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Télécharger"
@@ -909,6 +917,7 @@ msgid "Insert a block"
 msgstr "Insérer un bloc"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
@@ -1375,6 +1384,10 @@ msgstr "Choisir"
 msgid "Pin"
 msgstr "Épingler"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Place it on the roadmap…"
+msgstr ""
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Plan"
@@ -1560,10 +1573,6 @@ msgstr "Feuille de route"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Rows per page"
 msgstr "Lignes par page"
-
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
-msgid "Run “geonosis map save” in the repo of a product to choose it here."
-msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour le choisir ici."
 
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
@@ -1770,6 +1779,10 @@ msgstr "Trier par"
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Stage"
 msgstr "Étape"
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Start the first issue"
+msgstr ""
 
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
@@ -2079,10 +2092,6 @@ msgstr "Ce qui a changé de la version {0} à la version {1}"
 msgid "What changed since {0} said yes"
 msgstr "Ce qui a changé depuis le oui de {0}"
 
-#: ../../apps/web/src/features/goals/goal-fields.tsx
-msgid "What is true once it is done."
-msgstr "Ce qui est vrai une fois que c’est fait."
-
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"
 msgstr "Ce qu’elle a dit"
@@ -2104,6 +2113,10 @@ msgstr "Ce que les autres appelleront ou verront, comme une commande ou une rout
 msgid "What version {number} changed"
 msgstr "Ce que la version {number} a changé"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "What will be true once this is done?"
+msgstr ""
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "Ce qui va changer sur la carte"
@@ -2112,6 +2125,10 @@ msgstr "Ce qui va changer sur la carte"
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Why"
 msgstr "Pourquoi"
+
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Why it matters, and what an agent should know…"
+msgstr ""
 
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"

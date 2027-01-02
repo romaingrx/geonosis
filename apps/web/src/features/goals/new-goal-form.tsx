@@ -8,10 +8,13 @@ import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import {
 	ErrorText,
 	Form,
-	SelectField,
+	ChipSelectField,
 	SubmitButton,
 	useZodForm,
 } from "@geonosis/ui/forms";
+import { MapIcon } from "@geonosis/ui/icons";
+import { Text } from "@geonosis/ui/components/text";
+import { Switch } from "@geonosis/ui/switch";
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -52,29 +55,31 @@ export function NewGoalForm() {
 		<Form {...form}>
 			<form
 				noValidate
-				className="flex max-w-2xl flex-col gap-6"
+				className="mx-auto flex max-w-2xl flex-col gap-8 md:pt-8"
 				onSubmit={(event) => void form.handleSubmit(save)(event)}
 			>
 				<GoalFields focus="outcome">
-					<SelectField<NewGoalFields>
+					<ChipSelectField<NewGoalFields, string>
 						name="product"
 						label={t`Product`}
-						options={products.map((product) => ({
-							value: product,
-							label: product,
-						}))}
-						description={
-							products.length === 0
-								? t`Run “geonosis map save” in the repo of a product to choose it here.`
-								: undefined
-						}
+						icon={MapIcon}
+						items={products}
+						getKey={String}
+						getLabel={String}
+						placeholder={t`Choose a product…`}
 					/>
 					<LoadMoreButton {...more} className="self-start" />
 				</GoalFields>
 				{failure === undefined ? null : <ErrorText>{failure}</ErrorText>}
-				<SubmitButton className="self-start" pending={isPending || isSuccess}>
-					{t`Save goal`}
-				</SubmitButton>
+				<div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-background py-3">
+					<label className="flex items-center gap-2.5">
+						<Switch defaultChecked />
+						<Text as="span" tone="muted">{t`Start the first issue`}</Text>
+					</label>
+					<SubmitButton pending={isPending || isSuccess}>
+						{t`Save goal`}
+					</SubmitButton>
+				</div>
 			</form>
 		</Form>
 	);

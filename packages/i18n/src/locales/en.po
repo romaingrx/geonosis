@@ -446,6 +446,10 @@ msgstr "Checklist"
 msgid "Choose a part to see what it does and promises."
 msgstr "Choose a part to see what it does and promises."
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Choose a product…"
+msgstr "Choose a product…"
+
 #: ../ui/src/components/date-picker/day-panel.tsx
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/filters/kinds/number.tsx
@@ -696,6 +700,10 @@ msgstr "Divider"
 msgid "Done"
 msgstr "Done"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Done when"
+msgstr "Done when"
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Download"
@@ -909,6 +917,7 @@ msgid "Insert a block"
 msgstr "Insert a block"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
+#: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
 #: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
@@ -1375,6 +1384,10 @@ msgstr "Pick"
 msgid "Pin"
 msgstr "Pin"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Place it on the roadmap…"
+msgstr "Place it on the roadmap…"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Plan"
@@ -1560,10 +1573,6 @@ msgstr "Roadmap"
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Rows per page"
 msgstr "Rows per page"
-
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
-msgid "Run “geonosis map save” in the repo of a product to choose it here."
-msgstr "Run “geonosis map save” in the repo of a product to choose it here."
 
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
@@ -1770,6 +1779,10 @@ msgstr "Sort by"
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Stage"
 msgstr "Stage"
+
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Start the first issue"
+msgstr "Start the first issue"
 
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
@@ -2079,10 +2092,6 @@ msgstr "What changed from version {0} to version {1}"
 msgid "What changed since {0} said yes"
 msgstr "What changed since {0} said yes"
 
-#: ../../apps/web/src/features/goals/goal-fields.tsx
-msgid "What is true once it is done."
-msgstr "What is true once it is done."
-
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"
 msgstr "What it said"
@@ -2104,6 +2113,10 @@ msgstr "What others will call or see, such as a command or a route."
 msgid "What version {number} changed"
 msgstr "What version {number} changed"
 
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "What will be true once this is done?"
+msgstr "What will be true once this is done?"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "What will move on the map"
 msgstr "What will move on the map"
@@ -2112,6 +2125,10 @@ msgstr "What will move on the map"
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Why"
 msgstr "Why"
+
+#: ../../apps/web/src/features/goals/goal-fields.tsx
+msgid "Why it matters, and what an agent should know…"
+msgstr "Why it matters, and what an agent should know…"
 
 #: ../ui/src/components/app-sheet/app-sheet.tsx
 msgid "Wide panel"

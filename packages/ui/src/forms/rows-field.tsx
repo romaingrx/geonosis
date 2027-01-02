@@ -21,6 +21,8 @@ interface RowsFieldProps<
 	removeLabel: (position: number) => string;
 	/** The value of an added row. */
 	emptyRow: FieldArray<TValues, TName>;
+	/** One numbered line for each row, with no frame. */
+	compact?: boolean;
 	/** The fields of one row. `path` starts their names. */
 	children: (path: `${TName}.${number}`) => ReactNode;
 }
@@ -36,11 +38,58 @@ export function RowsField<
 	addLabel,
 	removeLabel,
 	emptyRow,
+	compact = false,
 	children,
 }: RowsFieldProps<TValues, TName>) {
 	const { fields, append, remove } = useFieldArray<TValues, TName>({ name });
 	const labelId = useId();
 	const addRef = useRef<HTMLButtonElement>(null);
+	if (compact) {
+		return (
+			<div data-slot="rows-field" className="flex flex-col">
+				{fields.map(({ id }, index) => (
+					<fieldset
+						key={id}
+						aria-label={rowLabel(index + 1)}
+						className="group/row flex min-w-0 items-start gap-3 border-t py-3"
+					>
+						<Text as="span" tone="muted" tabular className="w-4 text-right">
+							{index + 1}
+						</Text>
+						<div className="flex min-w-0 flex-1 flex-col gap-1">
+							{children(`${name}.${index}`)}
+						</div>
+						{fields.length > 1 && (
+							<IconButton
+								type="button"
+								label={removeLabel(index + 1)}
+								className="-my-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100"
+								onClick={() => {
+									remove(index);
+									addRef.current?.focus();
+								}}
+							>
+								<DeleteIcon />
+							</IconButton>
+						)}
+					</fieldset>
+				))}
+				<div className="border-t pt-2">
+					<Button
+						ref={addRef}
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="-ml-1.5 text-muted-foreground"
+						onClick={() => append(emptyRow)}
+					>
+						<CreateIcon />
+						{addLabel}
+					</Button>
+				</div>
+			</div>
+		);
+	}
 	return (
 		<div data-slot="rows-field" className="flex flex-col gap-6">
 			{fields.map(({ id }, index) => (
