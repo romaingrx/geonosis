@@ -241,18 +241,18 @@ describe("DiffBrowser", () => {
 	});
 });
 
-describe("the lines in view", () => {
-	const lines = (from: number, count: number): DiffFile => ({
-		path: "src/date.ts",
-		change: { kind: "added" },
-		added: count,
-		removed: 0,
-		patch: [
-			`@@ -0,0 +1,${count} @@`,
-			...Array.from({ length: count }, (_, at) => `+line ${from + at}`),
-		].join("\n"),
-	});
+const lines = (from: number, count: number): DiffFile => ({
+	path: "src/date.ts",
+	change: { kind: "added" },
+	added: count,
+	removed: 0,
+	patch: [
+		`@@ -0,0 +1,${count} @@`,
+		...Array.from({ length: count }, (_, at) => `+line ${from + at}`),
+	].join("\n"),
+});
 
+describe("the lines in view", () => {
 	it.each([0, 400])(
 		"stay when lines come in above, from %i px",
 		async (top) => {
