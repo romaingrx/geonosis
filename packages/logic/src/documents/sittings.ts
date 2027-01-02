@@ -5,6 +5,21 @@ const LONGEST_PAUSE_MS = 30 * 60 * 1000;
 /** What one person saved in one go, from new to old. */
 export type Sitting = readonly [VersionInfo, ...VersionInfo[]];
 
+/** The version that was there before somebody started to write this one. What
+ *  they wrote in the first sitting starts from the first version. */
+export function versionBefore(
+	versions: readonly VersionInfo[],
+	number: number,
+): number | undefined {
+	const sittings = sittingsOf(versions);
+	const at = sittings.findIndex((sitting) =>
+		sitting.some((version) => version.number === number),
+	);
+	if (at === -1) return undefined;
+	const before = sittings[at + 1]?.[0] ?? sittings[at]?.at(-1);
+	return before?.number === number ? undefined : before?.number;
+}
+
 /** Groups versions, from new to old. A text that is saved while a person types
  *  has one for each pause. */
 export function sittingsOf(versions: readonly VersionInfo[]): Sitting[] {

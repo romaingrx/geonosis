@@ -26,14 +26,30 @@ export function App({ router }: { router: AppRouter }) {
 	);
 }
 
-/** The page of an issue keeps its drafts while a conversation opens beside it. */
+interface Place {
+	routeId: string;
+	pathname: string;
+	search: object;
+}
+
+/** The page of a record and what opens over it or beside it. Another version in
+ *  the editor is another page. */
+const RECORD = /^\/_app\/(?:goals|issues)\/\$number(?:\/|$)/;
+
+const pageOf = ({ routeId, pathname, search }: Place) =>
+	RECORD.test(routeId)
+		? [...pathname.split("/", 3), "restore" in search && search.restore].join(
+				"/",
+			)
+		: null;
+
+/** A page keeps its drafts while its history or a conversation opens. */
 const LeaveBlocker = ({ shouldBlockFn, ...when }: NavigationBlockerOptions) => (
 	<Block
 		{...when}
 		shouldBlockFn={async ({ current, next }) => {
-			const stays =
-				current.routeId === "/_app/issues/$number" &&
-				current.pathname === next.pathname;
+			const page = pageOf(current);
+			const stays = page !== null && page === pageOf(next);
 			return !stays && (await shouldBlockFn());
 		}}
 	/>

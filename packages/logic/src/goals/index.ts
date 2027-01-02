@@ -18,4 +18,6 @@ export {
 	type GoalBase,
 	goalBase,
 	needsNewYes,
+	type CriterionPair,
+	pairCriteria,
 } from "./text";
