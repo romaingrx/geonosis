@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, ConfirmMessageErrors, ConfirmMessageResponses, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetRunMessagesErrors, GetRunMessagesResponses, GetSessionErrors, GetSessionResponses, GetUnreadMessagesErrors, GetUnreadMessagesResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses, WriteMessageData, WriteMessageErrors, WriteMessageResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -692,6 +692,64 @@ export function handleAddToConversation(response?: HandleAddToConversationRespon
     }, options);
 }
 
+export type HandleGetUnreadMessagesResponse = {
+    body: GetUnreadMessagesResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/run/messages` operation.
+ */
+export function handleGetUnreadMessages(response?: HandleGetUnreadMessagesResponse | HttpResponseResolver<never, never, GetUnreadMessagesResponses[200] | GetUnreadMessagesErrors[400] | GetUnreadMessagesErrors[401] | GetUnreadMessagesErrors[403] | GetUnreadMessagesErrors[404] | GetUnreadMessagesErrors[409] | GetUnreadMessagesErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/run/messages`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleConfirmMessageResponse = {
+    body: ConfirmMessageResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/run/messages/{id}/read` operation.
+ */
+export function handleConfirmMessage(response?: HandleConfirmMessageResponse | HttpResponseResolver<{
+    id: string;
+}, never, null | ConfirmMessageErrors[400] | ConfirmMessageErrors[401] | ConfirmMessageErrors[403] | ConfirmMessageErrors[404] | ConfirmMessageErrors[409] | ConfirmMessageErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/run/messages/:id/read`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleHandInResponse = {
     body: HandInResponses[202];
     status?: 202;
@@ -777,6 +835,68 @@ export function handleGetRunConversation(response?: HandleGetRunConversationResp
         const body = response?.body;
         if (body !== undefined) {
             return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetRunMessagesResponse = {
+    body: GetRunMessagesResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/runs/{id}/messages` operation.
+ */
+export function handleGetRunMessages(response?: HandleGetRunMessagesResponse | HttpResponseResolver<{
+    id: string;
+}, never, GetRunMessagesResponses[200] | GetRunMessagesErrors[400] | GetRunMessagesErrors[401] | GetRunMessagesErrors[404] | GetRunMessagesErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/runs/:id/messages`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleWriteMessageResponse = {
+    body: WriteMessageResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/runs/{id}/messages` operation.
+ */
+export function handleWriteMessage(response?: HandleWriteMessageResponse | HttpResponseResolver<{
+    id: string;
+}, WriteMessageData['body'], WriteMessageResponses[201] | WriteMessageErrors[400] | WriteMessageErrors[401] | WriteMessageErrors[403] | WriteMessageErrors[404] | WriteMessageErrors[409] | WriteMessageErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, WriteMessageData['body']>(`${options?.baseUrl ?? '*'}/api/runs/:id/messages`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;
@@ -990,6 +1110,14 @@ export type MswHandlerFactories = {
      */
     addToConversation: typeof handleAddToConversation;
     /**
+     * Handler for the `GET /api/run/messages` operation.
+     */
+    getUnreadMessages: typeof handleGetUnreadMessages;
+    /**
+     * Handler for the `POST /api/run/messages/{id}/read` operation.
+     */
+    confirmMessage: typeof handleConfirmMessage;
+    /**
      * Handler for the `POST /api/run/result` operation.
      */
     handIn: typeof handleHandIn;
@@ -1001,6 +1129,14 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/runs/{id}/conversation` operation.
      */
     getRunConversation: typeof handleGetRunConversation;
+    /**
+     * Handler for the `GET /api/runs/{id}/messages` operation.
+     */
+    getRunMessages: typeof handleGetRunMessages;
+    /**
+     * Handler for the `POST /api/runs/{id}/messages` operation.
+     */
+    writeMessage: typeof handleWriteMessage;
     /**
      * Handler for the `DELETE /api/session` operation.
      */
@@ -1057,9 +1193,13 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getMap: wrap(handleGetMap),
         getAssignment: wrap(handleGetAssignment),
         addToConversation: wrap(handleAddToConversation),
+        getUnreadMessages: wrap(handleGetUnreadMessages),
+        confirmMessage: wrap(handleConfirmMessage),
         handIn: wrap(handleHandIn),
         getRunAtif: wrap(handleGetRunAtif),
         getRunConversation: wrap(handleGetRunConversation),
+        getRunMessages: wrap(handleGetRunMessages),
+        writeMessage: wrap(handleWriteMessage),
         endSession: wrap(handleEndSession),
         getSession: wrap(handleGetSession),
         askGithub: wrap(handleAskGithub),
@@ -1075,6 +1215,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.confirmMessage, overrides.confirmMessage),
             invoke(pick.getVersion, overrides.getVersion),
             invoke(pick.comeBack, overrides.comeBack),
             invoke(pick.reopenComment, overrides.reopenComment),
@@ -1090,8 +1231,11 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
             invoke(pick.getRunAtif, overrides.getRunAtif),
             invoke(pick.getRunConversation, overrides.getRunConversation),
+            invoke(pick.getRunMessages, overrides.getRunMessages),
+            invoke(pick.writeMessage, overrides.writeMessage),
             invoke(pick.allowModelCall, overrides.allowModelCall),
             invoke(pick.addToConversation, overrides.addToConversation),
+            invoke(pick.getUnreadMessages, overrides.getUnreadMessages),
             invoke(pick.handIn, overrides.handIn),
             invoke(pick.askGithub, overrides.askGithub),
             invoke(pick.getGoal, overrides.getGoal),

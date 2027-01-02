@@ -12,7 +12,7 @@ interface ConversationProps {
 	label: string;
 	/** The name of the button that goes to the newest part. */
 	newestLabel: ReactNode;
-	/** Stays under the text, such as a {@link Composer}. */
+	/** Stays under the text, such as a field to write in. */
 	footer?: ReactNode;
 	children: ReactNode;
 }

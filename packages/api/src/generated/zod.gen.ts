@@ -274,6 +274,7 @@ export const zErrorCode = z.enum([
     'decision_not_found',
     'comment_not_found',
     'document_not_found',
+    'message_not_found',
     'run_not_found',
     'map_not_found',
     'conversation_not_found',
@@ -472,6 +473,11 @@ export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1).nullable(),
     version: z.string()
+});
+
+export const zNewMessage = z.object({
+    id: z.uuid(),
+    text: z.string().min(1).max(4000)
 });
 
 export const zNewReply = z.object({
@@ -1001,6 +1007,20 @@ export const zMapSummary = z.object({
     saved_at: zTimestamp
 });
 
+export const zMessageRead = z.object({
+    at: zTimestamp,
+    run: z.uuid()
+});
+
+export const zMessage = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    read: zMessageRead.nullable(),
+    run: z.uuid(),
+    text: z.string()
+});
+
 /**
  * One part of a list.
  */
@@ -1050,6 +1070,14 @@ export const zChangeDetails = z.object({
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
     runs: z.array(zRun)
+});
+
+/**
+ * Everything that was written to a run or read by it, from old to new.
+ */
+export const zRunMessages = z.object({
+    can_write: z.boolean(),
+    items: z.array(zMessage)
 });
 
 /**
@@ -1204,6 +1232,18 @@ export const zOpenDecisions = z.object({
 export const zPageIssueEvent = z.object({
     items: z.array(zIssueEvent),
     next: z.string().nullable()
+});
+
+export const zUnreadMessage = z.object({
+    id: z.uuid(),
+    prompt: z.string()
+});
+
+/**
+ * What the agent of a run has to read next, from old to new.
+ */
+export const zUnreadMessages = z.object({
+    items: z.array(zUnreadMessage)
 });
 
 export const zVerdict = z.enum([
@@ -1471,6 +1511,14 @@ export const zAddToConversationBody = zConversationPart;
 
 export const zAddToConversationResponse = zKept;
 
+export const zGetUnreadMessagesResponse = zUnreadMessages;
+
+export const zConfirmMessagePath = z.object({
+    id: z.uuid()
+});
+
+export const zConfirmMessageResponse = z.void();
+
 export const zHandInBody = zHandIn;
 
 export const zHandInResponse = z.union([
@@ -1499,6 +1547,20 @@ export const zGetRunConversationQuery = z.object({
 });
 
 export const zGetRunConversationResponse = zConversationPage;
+
+export const zGetRunMessagesPath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunMessagesResponse = zRunMessages;
+
+export const zWriteMessageBody = zNewMessage;
+
+export const zWriteMessagePath = z.object({
+    id: z.uuid()
+});
+
+export const zWriteMessageResponse = zMessage;
 
 /**
  * The session ended

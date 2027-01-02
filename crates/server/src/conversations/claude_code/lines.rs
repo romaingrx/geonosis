@@ -125,6 +125,22 @@ struct ToldMessage {
     content: Content,
 }
 
+#[derive(Deserialize)]
+struct Attached {
+    attachment: Attachment,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Attachment {
+    QueuedCommand {
+        prompt: Content,
+        source_uuid: Id,
+    },
+    #[serde(other)]
+    Other,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(untagged)]
 enum Content {
@@ -216,6 +232,7 @@ impl Line {
             Some("assistant") => assistant(raw).map(Self::Assistant),
             Some("user") => user(raw).map(Self::User),
             Some("system") => system(raw).map(Self::System),
+            Some("attachment") => attachment(raw),
             Some(
                 "ai-title"
                 | "api-request"
@@ -223,7 +240,6 @@ impl Line {
                 | "api-request-route"
                 | "api-request-shape"
                 | "atis-latch"
-                | "attachment"
                 | "call-started"
                 | "cost-state"
                 | "file-history-snapshot"
@@ -346,6 +362,30 @@ fn user(raw: &Object) -> Option<UserLine> {
         words,
         child,
     })
+}
+
+/// What a person wrote while the agent worked, with the id that `geo` gave it, or a note of the
+/// harness.
+fn attachment(raw: &Object) -> Option<Line> {
+    let Written {
+        origin,
+        rest: Attached { attachment },
+        ..
+    } = read(raw)?;
+    let Attachment::QueuedCommand {
+        prompt,
+        source_uuid: Id(uuid),
+    } = attachment
+    else {
+        return Some(Line::Bookkeeping);
+    };
+    Some(Line::User(UserLine {
+        uuid,
+        origin,
+        results: Vec::new(),
+        words: Some(Words::Of(AtifSource::User, output(prompt)?)),
+        child: None,
+    }))
 }
 
 fn system(raw: &Object) -> Option<SystemLine> {

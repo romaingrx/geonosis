@@ -2,7 +2,7 @@ use std::{
     env::{self, VarError},
     io,
     path::PathBuf,
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
 use api::runs::{
@@ -11,23 +11,27 @@ use api::runs::{
 use reqwest::StatusCode;
 use thiserror::Error;
 use tokio::{
-    select,
+    join, select,
     time::{Instant, timeout},
 };
 
 mod check;
 mod conversation;
 mod duty;
+mod inbox;
 
-use self::{check::check, conversation::Conversation, duty::Duty};
+use self::{check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task},
+    harness::{Ending, Event, Gateway, Harness, HarnessError, Inbox, Model, OnEvent, Task},
     product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
 };
+
+/// How long core may keep a result waiting for what was said before it.
+const LAST_WORDS: Duration = Duration::from_mins(1);
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -188,13 +192,26 @@ async fn hand_in(
                 .iter()
                 .find(|one| one.name() == agent.harness)
                 .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
+            let inbox = CoreInbox::new(core);
+            let mut on_event = |event: Event| {
+                inbox.note(&event);
+                on_event(event);
+            };
             let mut conversation = Conversation::new(core, *harness);
             let asked = select! {
-                asked = ask_agent(settings, *harness, &assignment, (agent, prompt), on_event) => asked,
+                asked = ask_agent(
+                    settings,
+                    *harness,
+                    &assignment,
+                    (agent, prompt),
+                    &inbox,
+                    &mut on_event,
+                ) => asked,
                 never = conversation.follow() => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
-            conversation.finish(left).await;
+            let limit = left.div_f32(2.0).min(LAST_WORDS);
+            join!(inbox.finish(limit), conversation.finish(limit));
             asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
@@ -206,6 +223,7 @@ async fn ask_agent(
     harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
+    inbox: &dyn Inbox,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let Assignment {
@@ -253,6 +271,7 @@ async fn ask_agent(
                     gateway: settings.gateway.clone(),
                 },
             },
+            inbox,
             on_event,
         )
         .await?;

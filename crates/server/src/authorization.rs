@@ -38,8 +38,18 @@ pub(crate) async fn person_may(
     action: Action,
     resource: &Resource,
 ) -> sqlx::Result<bool> {
-    let role = store::role(db, person, &resource.product).await?;
-    Ok(authorize(Principal::Person { person, role }, action, resource).is_ok())
+    let principal = self::person(db, person, &resource.product).await?;
+    Ok(authorize(principal, action, resource).is_ok())
+}
+
+/// A person on the page. For a read, which cannot hold their role.
+pub(crate) async fn person(
+    db: impl PgExecutor<'_>,
+    person: PersonId,
+    product: &ProductName,
+) -> sqlx::Result<Principal> {
+    let role = store::role(db, person, product).await?;
+    Ok(Principal::Person { person, role })
 }
 
 /// Holds the role in the same way as [`load_principal`].

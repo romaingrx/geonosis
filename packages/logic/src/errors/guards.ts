@@ -16,6 +16,7 @@ const KINDS: Record<ErrorCode, ErrorKind> = {
 	document_not_found: "not_found",
 	decision_not_found: "not_found",
 	comment_not_found: "not_found",
+	message_not_found: "not_found",
 	run_not_found: "not_found",
 	conversation_not_found: "not_found",
 	map_not_found: "not_found",

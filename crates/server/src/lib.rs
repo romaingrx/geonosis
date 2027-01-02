@@ -21,6 +21,7 @@ pub mod issues;
 mod keys;
 pub mod kubernetes;
 pub mod maps;
+pub mod messages;
 mod moments;
 pub mod numbers;
 mod pages;

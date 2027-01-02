@@ -3,6 +3,7 @@ import {
 	type RegisterableHotkeyChord,
 } from "@tanstack/hotkeys";
 import { type ComponentProps, type ReactNode, useCallback } from "react";
+import { IconButton } from "../components/icon-button";
 import { formatShortcutChips } from "../lib/shortcut-format";
 import { Button } from "../ui/button";
 import { KbdSequence } from "../ui/kbd";
@@ -45,11 +46,7 @@ export function SubmitButton({
 	children,
 	...props
 }: SubmitButtonProps) {
-	const submitOnHotkey = useCallback(
-		(button: HTMLButtonElement | null) =>
-			hotkey === false ? undefined : listen(button, hotkey),
-		[hotkey],
-	);
+	const submitOnHotkey = useSubmitOnHotkey(hotkey);
 	return (
 		<Button
 			ref={submitOnHotkey}
@@ -66,6 +63,34 @@ export function SubmitButton({
 		</Button>
 	);
 }
+
+/** A {@link SubmitButton} with only an icon. Its tooltip shows the keys. */
+export function SubmitIconButton({
+	label,
+	pending = false,
+	...props
+}: ComponentProps<typeof IconButton> & { pending?: boolean }) {
+	return (
+		<IconButton
+			ref={useSubmitOnHotkey(SUBMIT_HOTKEY)}
+			type="submit"
+			data-slot="submit-button"
+			label={label}
+			tooltip={`${label} ${formatShortcutChips(SUBMIT_HOTKEY).join(" ")}`}
+			loading={pending}
+			focusableWhenDisabled
+			variant="default"
+			{...props}
+		/>
+	);
+}
+
+const useSubmitOnHotkey = (hotkey: RegisterableHotkeyChord | false) =>
+	useCallback(
+		(button: HTMLButtonElement | null) =>
+			hotkey === false ? undefined : listen(button, hotkey),
+		[hotkey],
+	);
 
 function listen(
 	button: HTMLButtonElement | null,

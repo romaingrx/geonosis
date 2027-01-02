@@ -261,7 +261,11 @@ async fn no_line_disappears(pool: PgPool) {
             let parsed: Option<Value> = serde_json::from_str(line).ok();
             let is_event = parsed
                 .as_ref()
-                .and_then(|parsed| parsed["uuid"].as_str())
+                // A message that an agent read while it worked has its own id.
+                .and_then(|parsed| {
+                    let read = parsed["attachment"]["source_uuid"].as_str();
+                    read.or_else(|| parsed["uuid"].as_str())
+                })
                 .is_some_and(|uuid| unique.contains(&uuid.to_owned()));
             let is_kept = others.iter().any(|data| {
                 data["line"] == json!(parsed)
@@ -381,7 +385,7 @@ async fn a_file_from_an_older_translator_is_made_again(pool: PgPool) {
     let run = work.until_running(is_build).await;
     work.say_all(run, &recording("failures")).await;
     let expected = to_lines(&work.translated(run).await);
-    let old = expected.replace("\"translator\":1", "\"translator\":0");
+    let old = expected.replace("\"translator\":2", "\"translator\":1");
     assert_ne!(old, expected);
     // Also when nothing new comes any more.
     work.until_closed().await;
@@ -391,9 +395,9 @@ async fn a_file_from_an_older_translator_is_made_again(pool: PgPool) {
 
     let first = work.page(run, "limit=1").await.next;
     let (version, position) = first.split_once('-').unwrap();
-    assert_eq!(version, "1");
+    assert_eq!(version, "2");
     for cursor in [
-        format!("0-{position}"),
+        format!("1-{position}"),
         position.to_owned(),
         format!("{first}0"),
     ] {
@@ -509,6 +513,29 @@ async fn what_waited_is_there_when_a_run_breaks_off(pool: PgPool) {
     assert!(output_of(&records, "toolu_11").starts_with("<persisted-output>"));
     let others = untranslated(&records, "bookkeeping");
     assert!(others.iter().any(|data| data["text"] == "other"));
+}
+
+#[sqlx::test]
+async fn a_message_that_core_cannot_read_is_shown_and_a_note_is_not(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let line = |attachment: Value| {
+        let origin = json!({"uuid": "one", "timestamp": "2027-01-01T10:00:00.000Z"});
+        let mut line = json!({"type": "attachment", "attachment": attachment});
+        let fields = line.as_object_mut().unwrap();
+        fields.extend(origin.as_object().unwrap().clone());
+        line
+    };
+    let message = line(json!({"type": "queued_command", "source_uuid": "two", "prompt": 7}));
+    let note = line(json!({"type": "date", "date": "2027-01-01"}));
+    let lines = format!("{message}\n{note}\n");
+    work.say_all(run, &[text("-pod/session.jsonl", &lines)])
+        .await;
+    let records = work.translated(run).await;
+    let kept = ["unknown", "bookkeeping"].map(|kind| untranslated(&records, kind));
+    assert_eq!(kept[0].len(), 1);
+    assert_eq!(kept[0][0]["line"], message);
+    assert!(kept[1].iter().any(|data| data["line"] == note));
 }
 
 /// Core can still be writing the last part when the run ends.
@@ -639,7 +666,7 @@ async fn a_person_reads_events_from_a_place_on(pool: PgPool) {
         .await;
     let (_, page): (_, Value) = get(&work.pool, &path_of(run)).await;
     let time = "2027-01-01T10:00:00Z";
-    let made_by = json!({"harness": "claude-code", "translator": 1});
+    let made_by = json!({"harness": "claude-code", "translator": 2});
     assert_eq!(
         page["items"],
         json!([

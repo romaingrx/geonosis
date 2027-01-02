@@ -20,7 +20,7 @@ use axum::{
 };
 use futures_util::{StreamExt as _, future, stream};
 use geo::{
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Session, Task},
+    harness::{Ending, Finished, Gateway, Harness, HarnessError, Inbox, OnEvent, Session, Task},
     token::TokenFile,
     work::{Settings, WorkError, work},
 };
@@ -1195,6 +1195,7 @@ impl Harness for Agent {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         commit_file(&task.folder, "built").await;
@@ -1236,6 +1237,7 @@ impl Harness for Author {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert!(task.prompt.contains("\n- `../../ada/poggle`\n"));
@@ -1373,6 +1375,7 @@ impl Harness for Planner {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
@@ -1432,6 +1435,7 @@ impl Harness for Reviewer {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
@@ -1507,6 +1511,7 @@ impl Harness for NoCredit {
     async fn work(
         &self,
         _task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         Err(HarnessError::Broken("no credit is left".to_owned()))

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update message set read_by = reader.id, read_at = now()\n        from run, run reader\n        where message.id = $2 and read_at is null and run.id = message.run_id\n            and reader.id = $1\n            and (reader.issue_id, reader.job) = (run.issue_id, run.job)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d476b190f81ddd6fead41fd278f5e9d9e4e0440ba788cecd21ff3286ecae49ab"
+}

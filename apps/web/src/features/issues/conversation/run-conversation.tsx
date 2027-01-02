@@ -1,3 +1,7 @@
+import {
+	messagesQueryOptions,
+	placeMessages,
+} from "@geonosis/logic/conversations";
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
 	isAtWork,
@@ -17,6 +21,8 @@ import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
 import { harnessName, JOBS } from "../run-labels";
 import { ConversationPanel } from "./conversation-panel";
+import { MessageForm, useMessageForm } from "./message-form";
+import { MessageView } from "./message-view";
 import { useRunConversation } from "./use-run-conversation";
 
 interface RunConversationProps {
@@ -56,7 +62,13 @@ interface OpenConversationProps {
 function OpenConversation({ run, open, onClose }: OpenConversationProps) {
 	const { i18n } = useLingui();
 	const conversation = useRunConversation(run);
-	const { turns, isOver } = conversation;
+	const { isOver } = conversation;
+	const { data } = useQuery(messagesQueryOptions(useApiClient(), run));
+	const draft = useMessageForm(run.id);
+	const { turns, others } = placeMessages(
+		conversation.turns,
+		data?.items ?? [],
+	);
 	return (
 		<ConversationPanel
 			open={open}
@@ -74,6 +86,7 @@ function OpenConversation({ run, open, onClose }: OpenConversationProps) {
 					</Text>
 				)
 			}
+			run={run.id}
 			turns={turns}
 			result={
 				isOver && run.summary?.kind === "shown" ? (
@@ -81,6 +94,20 @@ function OpenConversation({ run, open, onClose }: OpenConversationProps) {
 				) : undefined
 			}
 			notice={<Notice run={run} conversation={conversation} />}
+			messages={others.map((message) => (
+				<MessageView
+					key={message.id}
+					message={message}
+					run={run.id}
+					isOver={!isAtWork(run)}
+				/>
+			))}
+			footer={
+				// A person keeps the words that came too late.
+				data?.can_write || draft.isDirty ? (
+					<MessageForm message={draft} />
+				) : undefined
+			}
 		/>
 	);
 }

@@ -3,6 +3,7 @@ use kernel::{
         Action::{
             self, AnswerDecision, ClaimIssue, DropIssue, HandInRun, PauseProduct, ReleaseClaim,
             RenewClaim, ResolveComment, ResumeProduct, WriteComment, WriteGoal, WriteIssue,
+            WriteMessage,
         },
         Denied, Principal, Resource,
         Role::{self, Admin, Member},
@@ -25,7 +26,10 @@ const FOR_ALL: Action = AnswerDecision { asked: None };
 const FOR_ME: Action = AnswerDecision { asked: Some(ME) };
 const FOR_OTHER: Action = AnswerDecision { asked: Some(OTHER) };
 
-const ALL: [Action; 17] = [
+const TO_MY_AGENT: Action = WriteMessage { issue_owner: ME };
+const TO_THEIR_AGENT: Action = WriteMessage { issue_owner: OTHER };
+
+const ALL: [Action; 19] = [
     WriteGoal,
     WriteIssue,
     DropIssue,
@@ -43,6 +47,8 @@ const ALL: [Action; 17] = [
     FOR_ALL,
     FOR_ME,
     FOR_OTHER,
+    TO_MY_AGENT,
+    TO_THEIR_AGENT,
 ];
 
 const fn release(holder: Option<PersonId>, issue_owner: PersonId) -> Action {
@@ -93,6 +99,7 @@ fn what_is_not_in_the_table_is_refused() {
         ON_MY_ISSUE,
         FOR_ALL,
         FOR_ME,
+        TO_MY_AGENT,
     ];
     let by_geo: &[Action] = &[
         WriteGoal,
@@ -107,7 +114,8 @@ fn what_is_not_in_the_table_is_refused() {
     let by_a_run: &[Action] = &[HandInRun];
     for action in ALL {
         for role in [None, Some(Member), Some(Admin)] {
-            let is_for_admins = role == Some(Admin) && action == FOR_OTHER;
+            let is_for_admins =
+                role == Some(Admin) && [FOR_OTHER, TO_THEIR_AGENT].contains(&action);
             for (principal, is_allowed) in [
                 (person(role), by_a_person.contains(&action) || is_for_admins),
                 (geo(role), by_geo.contains(&action)),

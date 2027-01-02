@@ -9,6 +9,10 @@ pub enum Action {
     DropIssue,
     WriteComment,
     ResolveComment,
+    /// Steers the agent of a run.
+    WriteMessage {
+        issue_owner: PersonId,
+    },
     PauseProduct,
     ResumeProduct,
     ClaimIssue,
@@ -33,6 +37,7 @@ impl Action {
                 holder,
                 issue_owner,
             } => holder.is_none_or(|holder| holder == person) || issue_owner == person,
+            Self::WriteMessage { issue_owner } => issue_owner == person,
             Self::AnswerDecision { asked } => asked.is_none_or(|asked| asked == person),
             Self::WriteGoal
             | Self::WriteIssue

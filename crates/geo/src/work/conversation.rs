@@ -31,9 +31,6 @@ use crate::{
 
 const PAUSE: Duration = Duration::from_secs(2);
 
-/// How long core may keep the result waiting for the rest of a conversation.
-const LAST_PARTS: Duration = Duration::from_mins(1);
-
 /// Of the JSON. It stays below what core reads of one request.
 const PART_BYTES: usize = 1024 * 1024;
 
@@ -101,12 +98,11 @@ impl<'a> Conversation<'a> {
         pending().await
     }
 
-    /// Sends the rest, and says that nothing comes after it. `left` is the time of the run.
-    pub(super) async fn finish(mut self, left: Duration) {
+    /// Sends the rest, and says that nothing comes after it.
+    pub(super) async fn finish(mut self, limit: Duration) {
         if self.is_lost {
             return;
         }
-        let limit = left.div_f32(2.0).min(LAST_PARTS);
         let sent = timeout(limit, self.send_rest()).await;
         if let Err(lost) = sent.map_err(Lost::from).flatten() {
             log(&lost);

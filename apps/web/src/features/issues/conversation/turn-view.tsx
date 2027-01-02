@@ -1,7 +1,7 @@
 import {
 	currentStep,
+	type PlacedTurn,
 	type Step as StepData,
-	type Turn,
 } from "@geonosis/logic/conversations";
 import {
 	Answer,
@@ -16,23 +16,32 @@ import {
 import { ProseValue } from "@geonosis/ui/value";
 import { Trans } from "@lingui/react/macro";
 import { ActLine } from "./act-line";
+import { MessageView } from "./message-view";
 import { StepView } from "./step-view";
 import { WorkSummary } from "./work-summary";
 
-interface TurnViewProps {
-	turn: Turn;
+interface TurnViewProps extends PlacedTurn {
+	run: string;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }
 
 /** A message, the work that it started, and what the agent said at the end. */
-export function TurnView({ turn, isOpen, onOpenChange }: TurnViewProps) {
-	const { message, steps, answer, endedAt } = turn;
+export function TurnView({
+	run,
+	turn,
+	message,
+	isOpen,
+	onOpenChange,
+}: TurnViewProps) {
+	const { steps, answer, endedAt } = turn;
 	return (
 		<>
-			{message === undefined ? null : (
+			{message ? (
+				<MessageView message={message} run={run} />
+			) : turn.message === undefined ? null : (
 				<Message author={<Trans>To the agent</Trans>}>
-					<ProseValue text={message} />
+					<ProseValue text={turn.message} />
 				</Message>
 			)}
 			{steps.length === 0 ? null : (

@@ -60,6 +60,7 @@ impl IntoResponse for Failure {
             | ErrorCode::DecisionNotFound
             | ErrorCode::CommentNotFound
             | ErrorCode::DocumentNotFound
+            | ErrorCode::MessageNotFound
             | ErrorCode::RunNotFound
             | ErrorCode::MapNotFound
             | ErrorCode::ConversationNotFound => StatusCode::NOT_FOUND,

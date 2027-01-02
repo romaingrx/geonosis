@@ -3,8 +3,11 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleGetRunAtif,
+	handleGetRunMessages,
+	handleWriteMessage,
 } from "@geonosis/api/msw";
-import type { AtifRecord } from "@geonosis/api/types";
+import type { AtifRecord, NewMessage } from "@geonosis/api/types";
+import type { Message } from "@geonosis/logic/conversations";
 import type { Run } from "@geonosis/logic/issues";
 import { atifRecords, errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
@@ -104,11 +107,17 @@ function keep(records: ReadonlyArray<AtifRecord>) {
 	);
 }
 
+/** The messages that core has, and whether the person can write one more. */
+function mail(items: ReadonlyArray<Message>, can_write = true) {
+	server.use(handleGetRunMessages({ body: { items: [...items], can_write } }));
+}
+
 const panel = () => screen.findByRole("complementary", { name: "Build" });
 
 beforeEach(() => {
 	show(AT_WORK);
 	keep(RECORDS);
+	mail([], false);
 });
 
 it("shows what the agent does now on the issue, and opens its conversation", async () => {
@@ -225,4 +234,146 @@ it("says why it cannot show a conversation", async () => {
 	expect(
 		await within(await panel()).findByRole("button", { name: "Retry" }),
 	).toBeVisible();
+});
+
+const card = async () =>
+	(await screen.findByText(/Leave powers out/)).closest("article");
+const field = () => screen.findByRole("textbox", { name: "Message" });
+
+describe("writing to the agent", () => {
+	const MESSAGE: Message = {
+		id: "01a2c1ba-0000-7000-8000-0000000000aa",
+		run: ID,
+		text: "Leave powers out\nThey get huge.",
+		by: "ada",
+		at: "2027-01-01T19:38:02Z",
+		read: null,
+	};
+	const READ = { run: ID, at: "2027-01-01T19:38:05Z" };
+
+	it("sends the words as they are, and shows them as sent", async () => {
+		const sent: NewMessage[] = [];
+		mail([]);
+		server.use(
+			handleWriteMessage(async ({ request }) => {
+				const { id, text } = await request.json();
+				sent.push({ id, text });
+				if (sent.length === 1) return errorResponse("internal");
+				mail([{ ...MESSAGE, id, text }]);
+				return HttpResponse.json({ ...MESSAGE, id, text }, { status: 201 });
+			}),
+		);
+		openApp(`/issues/7?run=${ID}`);
+
+		await userEvent.type(await field(), "/clear Leave powers out");
+		await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(await field()).toHaveValue("/clear Leave powers out");
+
+		await userEvent.keyboard("{Control>}{Enter}{/Control}");
+		await waitFor(async () => expect(await field()).toHaveValue(""));
+
+		expect(await card()).toHaveTextContent(/^ADadasent, read after this step/);
+		expect(sent.map(({ text }) => text)).toEqual([
+			"/clear Leave powers out",
+			"/clear Leave powers out",
+		]);
+		// It stays one message when the first answer got lost.
+		expect(new Set(sent.map(({ id }) => id)).size).toBe(1);
+		await expectNoAxeViolations(screen.getByRole("main"));
+	});
+
+	it("sends other words as another message, because core may have the first", async () => {
+		const sent: string[] = [];
+		mail([]);
+		server.use(
+			handleWriteMessage(async ({ request }) => {
+				sent.push((await request.json()).id);
+				return errorResponse("internal");
+			}),
+		);
+		openApp(`/issues/7?run=${ID}`);
+
+		await userEvent.type(await field(), "Leave powers out");
+		await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+		await screen.findByRole("alert");
+		await userEvent.type(await field(), ", please");
+		await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+
+		await waitFor(() => expect(new Set(sent).size).toBe(2));
+	});
+
+	it("shows a message where the agent read it, in the words of the person", async () => {
+		const told = atifRecords();
+		const before = [
+			told.message("Fold constants"),
+			told.call("1", "Read", { file_read: { path: "fold.py" } }),
+		];
+		const message = told.message(
+			"A person wrote to you.\n\n> Leave powers out",
+		);
+		if (message.type !== "event") throw new Error("A message is an event.");
+		message.event.event_id = MESSAGE.id;
+		keep([
+			...before,
+			message,
+			told.call("2", "Bash", { shell_command: { command: "pytest" } }),
+		]);
+		mail([{ ...MESSAGE, read: READ }]);
+		openApp(`/issues/7?run=${ID}`);
+
+		expect(await card()).toHaveTextContent(/^ADadaread /);
+		expect(screen.queryByText(/A person wrote to you/)).toBeNull();
+		expect(await panel()).toHaveTextContent(
+			/read 1 file.*Leave powers out.*ran 1 command/,
+		);
+	});
+
+	it("says what the agent did not read before it ended", async () => {
+		show(ENDED);
+		mail([MESSAGE], false);
+		openApp(`/issues/7?run=${ID}`);
+
+		expect(await card()).toHaveTextContent(/^ADadanot read/);
+		expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+	});
+
+	it("says that the next run read it", async () => {
+		show(ENDED);
+		mail(
+			[{ ...MESSAGE, read: { ...READ, run: `${ID.slice(0, -1)}2` } }],
+			false,
+		);
+		openApp(`/issues/7?run=${ID}`);
+
+		expect(await card()).toHaveTextContent(/^ADadaread by the next run/);
+	});
+
+	it("keeps the words that came too late", async () => {
+		mail([]);
+		server.use(
+			handleWriteMessage(() => {
+				mail([], false);
+				return errorResponse("run_ended");
+			}),
+		);
+		openApp(`/issues/7?run=${ID}`);
+
+		await userEvent.type(await field(), "Leave powers out");
+		await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+
+		expect(await screen.findByRole("alert")).toBeVisible();
+		expect(await field()).toHaveValue("Leave powers out");
+	});
+
+	it("takes no message with more than 4,000 characters", async () => {
+		mail([]);
+		openApp(`/issues/7?run=${ID}`);
+
+		await userEvent.click(await field());
+		await userEvent.paste("é".repeat(4001));
+		await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+
+		await waitFor(async () => expect(await field()).toBeInvalid());
+	});
 });
