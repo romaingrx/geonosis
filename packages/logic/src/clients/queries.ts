@@ -7,7 +7,7 @@ import {
 	type UseQueryOptions,
 } from "@tanstack/react-query";
 import type { z } from "zod";
-import { isNotFoundError, type RequestError } from "../errors";
+import { isInvalidError, isNotFoundError, type RequestError } from "../errors";
 import { type SdkResult, unwrapSdk } from "./unwrap";
 
 interface Read<TData, TError, TKey extends QueryKey> extends Pick<
@@ -105,7 +105,7 @@ interface ReadGrowing<
 	TKey extends QueryKey,
 > extends Pick<
 	UseQueryOptions<TData, RequestError, TData, TKey>,
-	"refetchInterval"
+	"refetchInterval" | "structuralSharing"
 > {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
@@ -120,7 +120,7 @@ interface ReadGrowing<
 }
 
 /** The query of a list that only grows at its end. A refresh asks only for what
- *  is new. */
+ *  is new, and each page shows before the next one comes. */
 export function sdkGrowingQuery<
 	TData extends { next: string | undefined },
 	TPage extends { items: ReadonlyArray<unknown> },
@@ -141,9 +141,18 @@ export function sdkGrowingQuery<
 			const read = async (data: TData): Promise<TData> => {
 				const page = await unwrapSdk(send(data.next, signal), schema);
 				const more = add(data, page);
-				return page.items.length === 0 ? more : read(more);
+				if (page.items.length === 0) return more;
+				client.setQueryData<TData>(queryKey, more);
+				return read(more);
 			};
-			return read(client.getQueryData<TData>(queryKey) ?? start);
+			const known = () => client.getQueryData<TData>(queryKey) ?? start;
+			try {
+				return await read(known());
+			} catch (error) {
+				// The server wrote the list again, so its places are others.
+				if (known().next === undefined || !isInvalidError(error)) throw error;
+				return read(start);
+			}
 		},
 	});
 }

@@ -56,6 +56,9 @@ function EventLine({
 	);
 }
 
+const NowLine = ({ children }: { children: ReactNode }) =>
+	children ? <div className="-mt-1 min-w-0 pb-2">{children}</div> : null;
+
 function TriggerLabel({ summary }: { summary: ReactNode }) {
 	return (
 		<>
@@ -70,6 +73,8 @@ interface ActivityEventProps {
 	time: DateInput;
 	/** One sentence: the actor, the verb, and the object. */
 	children: ReactNode;
+	/** A line under it, for what still happens. */
+	now?: ReactNode;
 	className?: string;
 }
 
@@ -78,6 +83,7 @@ export function ActivityEvent({
 	bullet,
 	time,
 	children,
+	now,
 	className,
 }: ActivityEventProps) {
 	return (
@@ -89,6 +95,7 @@ export function ActivityEvent({
 			<EventLine time={time}>
 				<p className={SENTENCE}>{children}</p>
 			</EventLine>
+			<NowLine>{now}</NowLine>
 		</TimelineItem>
 	);
 }
@@ -143,6 +150,8 @@ interface ActivityDisclosureProps {
 	summary: ReactNode;
 	/** The rows of the event: {@link ActivityDetailRow} items. */
 	children: ReactNode;
+	/** A line that also shows while the event is closed, for what still happens. */
+	now?: ReactNode;
 	onOpenChange?: (isOpen: boolean) => void;
 }
 
@@ -153,6 +162,7 @@ export function ActivityDisclosure({
 	time,
 	summary,
 	children,
+	now,
 	onOpenChange,
 }: ActivityDisclosureProps) {
 	return (
@@ -163,6 +173,7 @@ export function ActivityDisclosure({
 						<TriggerLabel summary={summary} />
 					</CollapsibleTrigger>
 				</EventLine>
+				<NowLine>{now}</NowLine>
 				<CollapsibleContent>
 					<ul className="mb-2 flex flex-col overflow-hidden rounded-lg border bg-card">
 						{children}

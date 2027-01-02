@@ -235,6 +235,26 @@ describe("the editor of a goal", () => {
 			await screen.findByRole("heading", { name: "Constants are folded" }),
 		).toBeVisible();
 	});
+
+	it("asks before an older version takes the place of the words", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		const { router } = openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Most constants are folded" });
+		await user.keyboard("e");
+		await user.type(await field("Outcome"), " again");
+		void router.navigate({
+			to: "/goals/$number",
+			params: { number: 3 },
+			search: { restore: 1 },
+		});
+		await user.click(
+			await screen.findByRole("button", { name: "Keep editing" }),
+		);
+		expect(await field("Outcome")).toHaveValue(
+			"Most constants are folded again",
+		);
+	});
 });
 
 describe("the versions of a goal", () => {

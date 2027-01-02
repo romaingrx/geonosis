@@ -27,10 +27,11 @@ import { useIssueCommands } from "./issue-commands";
 
 interface IssuePageProps {
 	issue: Issue;
+	onBack: () => void;
 }
 
 /** The change and the history load and fail on their own. */
-export function IssuePage({ issue }: IssuePageProps) {
+export function IssuePage({ issue, onBack }: IssuePageProps) {
 	const client = useApiClient();
 	const { data, error, isPending, refetch } = useQuery(
 		issueChangeQueryOptions(client, issue.number),
@@ -47,6 +48,7 @@ export function IssuePage({ issue }: IssuePageProps) {
 		canEdit: data !== undefined,
 		isEditing,
 		onEditingChange: setIsEditing,
+		onBack,
 	});
 	return (
 		<DetailBody
