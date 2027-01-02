@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Block, RouterProvider } from "@tanstack/react-router";
 import { usePreferences } from "./features/preferences/store";
 import type { AppRouter } from "./router";
+import { isSamePage } from "./same-page";
 
 /** The app and the tests render this, so both have the same providers. */
 export function App({ router }: { router: AppRouter }) {
@@ -26,32 +27,13 @@ export function App({ router }: { router: AppRouter }) {
 	);
 }
 
-interface Place {
-	routeId: string;
-	pathname: string;
-	search: object;
-}
-
-/** The page of a record and what opens over it or beside it. Another version in
- *  the editor is another page. */
-const RECORD = /^\/_app\/(?:goals|issues)\/\$number(?:\/|$)/;
-
-const pageOf = ({ routeId, pathname, search }: Place) =>
-	RECORD.test(routeId)
-		? [...pathname.split("/", 3), "restore" in search && search.restore].join(
-				"/",
-			)
-		: null;
-
 /** A page keeps its drafts while its history or a conversation opens. */
 const LeaveBlocker = ({ shouldBlockFn, ...when }: NavigationBlockerOptions) => (
 	<Block
 		{...when}
-		shouldBlockFn={async ({ current, next }) => {
-			const page = pageOf(current);
-			const stays = page !== null && page === pageOf(next);
-			return !stays && (await shouldBlockFn());
-		}}
+		shouldBlockFn={async ({ current, next }) =>
+			!isSamePage(current, next) && (await shouldBlockFn())
+		}
 	/>
 );
 

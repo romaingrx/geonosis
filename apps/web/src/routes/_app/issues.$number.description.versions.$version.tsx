@@ -8,6 +8,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { pageParams } from "../../components/page-params";
+import { VERSION_PROBLEMS } from "../../features/documents/embeds";
 import { DescriptionVersionWindow } from "../../features/issues/description/description-version-window";
 import { useApiClient } from "../../use-api-client";
 
@@ -34,6 +35,7 @@ export const Route = createFileRoute(
 	component: DescriptionVersionRoute,
 	// The issue stays on the page until the window can open.
 	pendingComponent: () => null,
+	...VERSION_PROBLEMS,
 });
 
 function DescriptionVersionRoute() {

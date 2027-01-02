@@ -3,7 +3,7 @@ import {
 	InlineMarkdownDiff,
 	MarkdownDiff,
 } from "@geonosis/ui/components/markdown";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MarkdownDiffContent } from "../../src/components/markdown/markdown-diff-content";
@@ -66,6 +66,14 @@ describe("MarkdownDiff", () => {
 		expect(come).toHaveLength(1);
 	});
 
+	it("keeps two tables apart when a column came", () => {
+		const { container } = changesOf(
+			"| a | b |\n| --- | --- |\n| one | two |",
+			"| a | b | c |\n| --- | --- | --- |\n| one | two | three |",
+		);
+		expect(container.querySelectorAll("table")).toHaveLength(2);
+	});
+
 	it("marks nothing in equal texts", () => {
 		const text = "# Fold\n\n- one\n\n> two\n\n```\nthree\n```";
 		const { gone, come, container } = changesOf(text, text);
@@ -102,6 +110,13 @@ function Steps() {
 	);
 }
 
+const changedText = (key: string) => (
+	<Changes>
+		<InlineMarkdownDiff key={key} before="a b c" after="x b z" />
+		<Steps />
+	</Changes>
+);
+
 describe("Changes", () => {
 	// The text loads lazily. A cold import takes longer than a `findBy` wait.
 	beforeAll(
@@ -124,33 +139,31 @@ describe("Changes", () => {
 				<Steps />
 			</Changes>,
 		);
-		await screen.findByText("products");
-		const current = () =>
-			[...container.querySelectorAll("[data-current]")].map(
-				({ textContent }) => textContent,
-			);
 		const status = screen.getByRole("status");
-		const [next, previous] = ["Next", "Previous"].map((name) =>
-			screen.getByRole("button", { name }),
-		) as [HTMLElement, HTMLElement];
-		await user.click(next);
-		await user.click(previous);
-		const shownFirst = current();
-		const first = status.textContent;
-		await user.click(next);
-		const shownSecond = current();
-		expect(new Set([shownFirst, shownSecond])).toEqual(
-			new Set([
-				["old", "new"],
-				["sums", "products"],
-			]),
-		);
-		expect(new Set([first, status.textContent])).toEqual(
-			new Set(["1 of 2", "2 of 2"]),
-		);
-		await user.click(next);
-		expect(status).toHaveTextContent(first);
+		const expectCurrent = async (position: string, ...changed: string[]) => {
+			await waitFor(() => expect(status).toHaveTextContent(position));
+			const current = [...container.querySelectorAll("[data-current]")];
+			expect(current.map(({ textContent }) => textContent)).toEqual(changed);
+		};
+		// The first text loads last.
+		await expectCurrent("1 of 2", "sums", "products");
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		await expectCurrent("2 of 2", "old", "new");
 		expect(show).toHaveBeenCalled();
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		await expectCurrent("1 of 2", "sums", "products");
+		await user.click(screen.getByRole("button", { name: "Previous" }));
+		await expectCurrent("2 of 2", "old", "new");
+	});
+
+	it("starts again at the first one when other words come", async () => {
+		const user = userEvent.setup();
+		const { rerender } = render(changedText("one"));
+		await user.click(screen.getByRole("button", { name: "Next" }));
+		const status = screen.getByRole("status");
+		await waitFor(() => expect(status).toHaveTextContent("2 of 2"));
+		rerender(changedText("two"));
+		await waitFor(() => expect(status).toHaveTextContent("1 of 2"));
 	});
 
 	it("has nothing to go to in equal texts", async () => {

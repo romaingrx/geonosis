@@ -49,14 +49,13 @@ export function VersionWindow<TWords>({
 	const { number } = version.info;
 	const since = before?.info.number;
 	const words = version.content.content;
-	const shown = `${number} ${since ?? ""}`;
 	return (
-		<Changes key={shown}>
+		<Changes>
 			<WindowDialog
 				title={title}
 				onClose={onClose}
 				aside={list}
-				contentKey={shown}
+				contentKey={`${number} ${since ?? ""}`}
 				bar={
 					<VersionBar
 						since={since}

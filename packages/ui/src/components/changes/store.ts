@@ -1,55 +1,62 @@
 import { createStore } from "zustand/vanilla";
 
 interface ChangesState {
-	/** The elements of each change. One change can take and add words. */
-	places: ReadonlyMap<string, readonly HTMLElement[]>;
-	/** The change that the reader went to. */
-	current: string | null;
+	/** In the order of the page. */
+	ids: readonly string[];
+	current: string | undefined;
 }
 
 const isBefore = (one: Node, other: Node) =>
 	(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-/** In the order of the page, because its texts load in any order. */
-function inOrder({ places }: ChangesState): string[] {
-	return [...places]
-		.toSorted(([, [one]], [, [other]]) =>
-			one && other && isBefore(one, other) ? -1 : 1,
-		)
-		.map(([id]) => id);
-}
-
 export function createChanges() {
 	const store = createStore<ChangesState>(() => ({
-		places: new Map(),
-		current: null,
+		ids: [],
+		current: undefined,
 	}));
+	/** The elements of each change. One change can take and add words. */
+	const places = new Map<string, readonly HTMLElement[]>();
+	/** The change that the reader went to. Before that, it is the first one. */
+	let chosen: string | undefined;
+	let isWaiting = false;
 
-	const goTo = (id: string | undefined) => {
-		if (id === undefined) return;
-		store.setState({ current: id });
-		store.getState().places.get(id)?.[0]?.scrollIntoView({ block: "center" });
+	const show = (current: string | undefined) => {
+		if (current === store.getState().current) return;
+		store.setState({ current });
+		if (current === undefined) return;
+		places.get(current)?.[0]?.scrollIntoView({ block: "center" });
 	};
 
-	const showFirst = () => {
-		const state = store.getState();
-		if (state.current === null) goTo(inOrder(state)[0]);
+	const count = () => {
+		isWaiting = false;
+		const ids = [...places]
+			.toSorted(([, [one]], [, [other]]) =>
+				one && other && isBefore(one, other) ? -1 : 1,
+			)
+			.map(([id]) => id);
+		store.setState({ ids });
+		if (chosen !== undefined && !places.has(chosen)) chosen = undefined;
+		show(chosen ?? ids[0]);
+	};
+
+	/** The texts of a page load in any order, and each puts many elements on it. */
+	const countSoon = () => {
+		if (isWaiting) return;
+		isWaiting = true;
+		queueMicrotask(count);
 	};
 
 	const place = (id: string, elements: readonly HTMLElement[]) => {
-		const places = new Map(store.getState().places);
 		if (elements.length === 0) places.delete(id);
 		else places.set(id, elements);
-		store.setState({ places });
+		countSoon();
 	};
 
 	return {
 		store,
 		add(id: string, element: HTMLElement): () => void {
-			const of = () => store.getState().places.get(id) ?? [];
+			const of = () => places.get(id) ?? [];
 			place(id, [...of(), element]);
-			// The other changes of this text are on the page by then.
-			queueMicrotask(showFirst);
 			return () =>
 				place(
 					id,
@@ -58,16 +65,12 @@ export function createChanges() {
 		},
 		/** Goes on at the other end after the last one. */
 		step: (by: 1 | -1) => {
-			const state = store.getState();
-			const ids = inOrder(state);
-			const at = state.current === null ? -1 : ids.indexOf(state.current);
-			goTo(ids.at((at + by) % ids.length));
+			const { ids, current } = store.getState();
+			if (current === undefined) return;
+			chosen = ids.at((ids.indexOf(current) + by) % ids.length);
+			show(chosen);
 		},
 	};
 }
 
 export type ChangesStore = ReturnType<typeof createChanges>;
-
-/** From 1, or 0 before the first change is there. */
-export const positionOf = (state: ChangesState): number =>
-	state.current === null ? 0 : inOrder(state).indexOf(state.current) + 1;

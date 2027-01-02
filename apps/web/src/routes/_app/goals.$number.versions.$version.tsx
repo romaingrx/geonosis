@@ -8,6 +8,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { pageParams } from "../../components/page-params";
+import { VERSION_PROBLEMS } from "../../features/documents/embeds";
 import { GoalVersionWindow } from "../../features/goals/goal-version-window";
 import { useApiClient } from "../../use-api-client";
 
@@ -32,6 +33,7 @@ export const Route = createFileRoute("/_app/goals/$number/versions/$version")({
 	component: GoalVersionRoute,
 	// The goal stays on the page until the window can open.
 	pendingComponent: () => null,
+	...VERSION_PROBLEMS,
 });
 
 function GoalVersionRoute() {

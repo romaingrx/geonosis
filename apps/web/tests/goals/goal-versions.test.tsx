@@ -10,7 +10,8 @@ import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { CONTENT_ID } from "../../src/components/content";
 import { setupApp } from "../app";
 
 const { server, openApp } = setupApp();
@@ -316,12 +317,40 @@ describe("the versions of a goal", () => {
 		);
 	});
 
-	it("does not find a version that is not there", async () => {
+	it("say that one is not there, and lead back to the goal", async () => {
+		const user = userEvent.setup();
 		keepVersions([FIRST]);
-		openApp("/goals/3/versions/9");
+		const { router } = openApp("/goals/3/versions/9");
+		const problem = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
 		expect(
-			await screen.findByRole("heading", { name: "Page not found" }),
+			problem.getByRole("heading", { name: "Page not found" }),
 		).toBeVisible();
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(router.state.location.href).toBe("/goals/3"));
+	});
+
+	it("say in the window that one did not load", async () => {
+		keepVersions([FIRST, SECOND]);
+		server.use(handleGetVersion(() => errorResponse("internal")));
+		openApp("/goals/3/versions/2");
+		const problem = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
+		expect(problem.getByRole("button", { name: "Retry" })).toBeVisible();
+	});
+
+	it("leave the page behind the window where it was", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		openApp("/goals/3");
+		const link = await screen.findByRole("link", { name: "Version 1" });
+		const content = document.getElementById(CONTENT_ID);
+		const scrolled = vi.spyOn(content ?? document.body, "scrollTo");
+		await user.click(link);
+		await openedHistory();
+		expect(scrolled).not.toHaveBeenCalled();
 	});
 
 	it("come back as a new version", async () => {
@@ -394,10 +423,13 @@ describe("the changes of a version", () => {
 			history.getByRole("switch", { name: "Changes since version 2" }),
 		);
 		expect(marked("insertion")).toEqual([]);
-		await user.click(history.getByRole("link", { name: "Version 2" }));
+		const other = history.getByRole("link", { name: "Version 2" });
+		await user.click(other);
 		expect(
 			await screen.findByRole("switch", { name: "Changes since version 1" }),
 		).not.toBeChecked();
+		// The window stays, so the list keeps its place too.
+		expect(other).toHaveFocus();
 	});
 
 	it("follow each other with J and K", async () => {

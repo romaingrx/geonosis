@@ -1054,6 +1054,10 @@ msgstr "Tout masquer dans {label}"
 msgid "Hide column"
 msgstr "Masquer la colonne"
 
+#: ../../apps/web/src/features/documents/version-problems.tsx
+msgid "History"
+msgstr "Historique"
+
 #. placeholder {0}: goal.number
 #: ../../apps/web/src/features/goals/goal-version-window.tsx
 msgid "History of goal {0}"

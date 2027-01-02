@@ -41,12 +41,15 @@ function isSimilar(before: JSONContent, after: JSONContent): boolean {
 	return shared > 0 && shared >= LEAST_SHARED * Math.max(olds.size, news.size);
 }
 
+const columnsOf = (table: JSONContent) => table.content?.[0]?.content?.length;
+
 /** Whether the words can change inside one block. */
 function canMerge(before: JSONContent, after: JSONContent): boolean {
 	if (before.type !== after.type || before.type === "codeBlock") return false;
 	const look = LOOKS.get(before.type);
 	if (look && before.attrs?.[look] !== after.attrs?.[look]) return false;
-	if (before.type !== "tableRow") return true;
+	if (after.type === "table") return columnsOf(before) === columnsOf(after);
+	if (after.type !== "tableRow") return true;
 	// A row with another number of cells would break its table.
 	const cells = after.content ?? [];
 	return (

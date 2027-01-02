@@ -10,7 +10,7 @@ interface WindowDialogProps {
 	onClose: () => void;
 	title: ReactNode;
 	/** A list beside the content, and under it on a phone. */
-	aside: ReactNode;
+	aside?: ReactNode;
 	/** The controls over the end of the content. */
 	bar?: ReactNode;
 	/** Another value starts the content at its top again. */
@@ -58,9 +58,11 @@ export function WindowDialog({
 							</div>
 						) : null}
 					</div>
-					<aside className="shrink-0 border-t p-3 md:w-64 md:overflow-y-auto md:border-t-0 md:border-l">
-						{aside}
-					</aside>
+					{aside === undefined ? null : (
+						<aside className="shrink-0 border-t p-3 md:w-64 md:overflow-y-auto md:border-t-0 md:border-l">
+							{aside}
+						</aside>
+					)}
 				</div>
 			</DialogContent>
 		</Dialog>
