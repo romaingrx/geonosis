@@ -9,6 +9,16 @@ if [[ -n ${GEONOSIS_TEST_DATABASE_URL:-} ]]; then
   DATABASE_URL=$GEONOSIS_TEST_DATABASE_URL exec "$@"
 fi
 
+if ! command -v docker >/dev/null && command -v initdb >/dev/null; then
+  files=$(mktemp -d)
+  trap 'pg_ctl stop --silent --mode immediate --pgdata "$files/data"; rm -rf "$files"' EXIT
+  initdb --auth trust --username postgres --pgdata "$files/data" >/dev/null
+  pg_ctl start --silent --wait --pgdata "$files/data" --log "$files/log" \
+    --options "-c listen_addresses= -c unix_socket_directories=$files -c fsync=off -c max_connections=500"
+  DATABASE_URL="postgres://postgres@localhost/postgres?host=$files" "$@"
+  exit
+fi
+
 command -v docker >/dev/null || {
   echo 'Install Docker, or set GEONOSIS_TEST_DATABASE_URL to an empty Postgres 18 or newer.' >&2
   exit 1

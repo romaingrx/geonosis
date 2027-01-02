@@ -2,6 +2,9 @@
 set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
+# The image for agents has them already, because a pod has no network.
+[[ -e .tools || -z ${GEONOSIS_TOOLS:-} ]] || cp -R "$GEONOSIS_TOOLS" .tools
+
 bin="$PWD/.tools/bin"
 mkdir -p "$bin"
 work=$(mktemp -d)

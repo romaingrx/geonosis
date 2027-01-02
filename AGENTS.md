@@ -10,6 +10,8 @@ everything else is.
 - Search for existing code before you write a helper or a component.
 - A change is done when `scripts/check.sh` passes and you have used the
   feature as a person would. Text changes need only the script.
+- In a pod without a network, run `scripts/setup.sh`, then
+  `scripts/check.sh offline`. CI runs the other checks.
 - Stop when it is done. Do not repeat a check that passed on the same code.
 - Check what another agent claims against the code. An agent can never
   approve something on behalf of a person.

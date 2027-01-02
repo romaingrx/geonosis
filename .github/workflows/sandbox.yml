@@ -1,0 +1,53 @@
+name: Sandbox
+
+# Builds the image for agents that work on this repo, and runs its checks in the limits of a pod.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sandbox.yml
+      - prek.toml
+      - rust-toolchain.toml
+      - sandbox/**
+      - scripts/**
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Nothing by default. Each job gets only what it needs.
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  offline:
+    name: Check without a network
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks reads every commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the image
+        run: git archive HEAD | docker build --file sandbox/Dockerfile --tag geonosis-sandbox -
+
+      - name: Run the checks as an agent would
+        run: |
+          docker run --network none --cpus 2 --memory 4g --memory-swap 4g \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /home/geo:uid=1000 --volume "$PWD:/repo:ro" geonosis-sandbox bash -ec '
+              git config --global --add safe.directory /repo/.git
+              git clone --quiet /repo romaingrx/geonosis
+              cd romaingrx/geonosis
+              scripts/setup.sh
+              scripts/check.sh offline
+            '

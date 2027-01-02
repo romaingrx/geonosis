@@ -59,6 +59,8 @@ Until you do this, core only answers people.
    like [this one](machine/tests/product.toml). The owner is your GitHub login.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
+   Geonosis itself has [one](../sandbox/Dockerfile). Build it from the commit that the
+   machine runs: `git archive HEAD | sudo docker build --file sandbox/Dockerfile --tag geonosis-sandbox:1 -`
 5. Run `setup.sh` again. It says when a setting is missing.
 
 The address of the command must open in your browser on port 4004. A virtual
