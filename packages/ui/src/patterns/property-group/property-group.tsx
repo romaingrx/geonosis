@@ -41,7 +41,7 @@ export function PropertyRow({ icon, end, children }: PropertyRowProps) {
 				<span
 					className={cn(
 						textVariants({ tone: "muted", tabular: true }),
-						"shrink-0",
+						"flex h-lh shrink-0 items-center",
 					)}
 				>
 					{end}

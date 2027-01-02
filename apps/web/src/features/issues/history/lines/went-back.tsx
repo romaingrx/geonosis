@@ -7,7 +7,7 @@ export function WentBackLine({ author, at, change }: LineProps<"went_back">) {
 	const from = <StateName state={change.from} />;
 	const to = <StateName state={change.to} />;
 	return (
-		<StateLine to={change.to} at={at}>
+		<StateLine at={at}>
 			{change.failed ? (
 				<Trans>
 					{author} sent the issue back after a failure: {from} → {to}
