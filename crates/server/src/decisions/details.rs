@@ -84,7 +84,7 @@ async fn code(
     let Some((build, change)) = build_of(runs, &Version::new(row.version.clone())) else {
         return Ok(Vec::new());
     };
-    let titles = titles_of_build(db, build).await?;
+    let titles = titles_of_build(db, build.id).await?;
     Ok(wire::differences(&change, titles))
 }
 

@@ -26,6 +26,7 @@ use crate::{
 pub(crate) struct People {
     pub(crate) pool: PgPool,
     pub(crate) sign_in: SignIn,
+    pub(crate) github: GitHub,
     pub(crate) conversations: Conversations,
 }
 

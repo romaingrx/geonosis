@@ -7,7 +7,10 @@ import {
 } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { makeSession } from "@geonosis/logic/testing";
-import { createMemoryHistory } from "@tanstack/react-router";
+import {
+	createMemoryHistory,
+	type RouterHistory,
+} from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { onTestFinished } from "vitest";
 import { App } from "../src/app";
@@ -18,10 +21,17 @@ interface OpenAppOptions {
 	/** Send a failed request again, as the app does. A test that does not
 	 *  need it would only wait longer. */
 	retry?: boolean;
+	history?: RouterHistory;
 }
 
 /** Opens the app of `main.tsx` at `path`. Only the network is not real. */
-function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
+function openApp(
+	path: string,
+	{
+		retry = false,
+		history = createMemoryHistory({ initialEntries: [path] }),
+	}: OpenAppOptions = {},
+) {
 	const queryClient = createQueryClient();
 	if (!retry) {
 		const defaults = queryClient.getDefaultOptions();
@@ -37,7 +47,7 @@ function openApp(path: string, { retry = false }: OpenAppOptions = {}) {
 			client: createClient({ baseUrl: "http://geonosis.test" }),
 			queryClient,
 		},
-		createMemoryHistory({ initialEntries: [path] }),
+		history,
 	);
 	return { router, queryClient, ...render(<App router={router} />) };
 }

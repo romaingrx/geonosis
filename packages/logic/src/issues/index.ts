@@ -4,6 +4,8 @@ export type {
 	Author,
 	Cause,
 	ChangeDetails,
+	ChangedCode,
+	ChangedFile,
 	Covered,
 	Answerer,
 	Decision,
@@ -21,6 +23,7 @@ export type {
 	NewIssueWithGoal,
 	OpenDecision,
 	Outcome,
+	PartCode,
 	PartDifference,
 	Run,
 	RunStatus,
@@ -28,6 +31,8 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
+export { answererName } from "./answerer-name";
+export { codeOf, gitHubUrl, staleCode } from "./merge-code";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
 export {
@@ -37,6 +42,7 @@ export {
 } from "./mutations";
 export {
 	issueChangeQueryOptions,
+	issueCodeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
@@ -44,6 +50,8 @@ export {
 } from "./queries";
 export {
 	answerReasonSchema,
+	codeSearchSchema,
+	decisionIdSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

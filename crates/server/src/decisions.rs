@@ -29,7 +29,7 @@ pub(crate) use self::{
     service::{answers, ask, reassign},
     store::{
         MapRefusal, Words, asking, checks_refusals, is_paused, map_refusals, merge_refusal,
-        of_issue,
+        merge_version, of_issue,
     },
 };
 use crate::{

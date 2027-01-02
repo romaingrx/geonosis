@@ -60,7 +60,7 @@ describe("the page of an issue", () => {
 		expect(
 			await screen.findByRole("heading", { name: "Draw the map" }),
 		).toBeVisible();
-		expect(screen.queryByRole("status")).toBeNull();
+		expect(screen.queryByText("Loading")).toBeNull();
 	});
 
 	it("says that an unknown issue does not exist", async () => {

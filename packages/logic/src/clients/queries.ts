@@ -12,7 +12,7 @@ import { type SdkResult, unwrapSdk } from "./unwrap";
 
 interface Read<TData, TError, TKey extends QueryKey> extends Pick<
 	UseQueryOptions<TData, RequestError, TData, TKey>,
-	"gcTime" | "refetchInterval"
+	"gcTime" | "refetchInterval" | "staleTime"
 > {
 	queryKey: TKey;
 	/** The generated schema of the operation. */

@@ -1,4 +1,4 @@
-import type { Answerer } from "@geonosis/logic/issues";
+import type { Answerer } from "@geonosis/api/types";
 
 export function answererName(by: Answerer): string {
 	switch (by.kind) {

@@ -1,9 +1,9 @@
+import { codeOf } from "@geonosis/logic/issues";
 import { ActivityNote } from "@geonosis/ui/components/activity";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { CodeLinks } from "../../change/code-links";
-import { codeOf } from "../../change/code-of";
-import { useOptionLabel } from "../../change/use-option-label";
+import { useOptionLabel } from "../../answers/use-option-label";
+import { PartList } from "../../code/part-list";
 import { useReasonText } from "../../use-reason-text";
 import { APPROVALS } from "../labels";
 import { AuthorBullet } from "./author-bullet";
@@ -24,9 +24,9 @@ export function AnsweredLine({
 	const question = <InlineMarkdown source={change.question} />;
 	const label = APPROVALS[topic];
 	const approval = label === null ? null : i18n._(label);
-	const subject = decisions.find(({ id }) => id === change.decision)?.subject;
+	const decision = decisions.find(({ id }) => id === change.decision);
 	const hasBody =
-		change.reason !== null || (subject && codeOf(subject).length > 0);
+		change.reason !== null || (decision && codeOf(decision.subject).length > 0);
 	return (
 		<ActivityNote
 			bullet={<AuthorBullet name={by.name} />}
@@ -52,7 +52,7 @@ export function AnsweredLine({
 					{change.reason === null ? null : (
 						<MarkdownView source={reasonText(change.reason)} />
 					)}
-					{subject ? <CodeLinks subject={subject} /> : null}
+					{decision ? <PartList decision={decision} /> : null}
 				</div>
 			) : null}
 		</ActivityNote>

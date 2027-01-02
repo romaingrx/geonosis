@@ -1,10 +1,10 @@
 import { notFound } from "@tanstack/react-router";
 import { z } from "zod";
 
-/** The parameters of a page that shows numbered records, such as the number of
- *  a goal and of one of its versions. */
-export function numberParams<
-	Shape extends Readonly<Record<string, z.ZodType<number, string>>>,
+/** The parameters of a page that shows records, such as the number of a goal and
+ *  of one of its versions. */
+export function pageParams<
+	Shape extends Readonly<Record<string, z.ZodType<unknown, string>>>,
 >(shape: Shape) {
 	const schema = z.object(shape);
 	return {
