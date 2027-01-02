@@ -13,6 +13,8 @@ use crate::{
 pub enum Setback {
     Build(RunId),
     Review(RunId),
+    /// The map in the code is not true, or nobody can compare it.
+    Map(RunId),
     /// Required checks of the repo failed, so the code host did not land it.
     RequiredChecks(RunId),
     HiddenChecks,
@@ -34,13 +36,13 @@ impl Issue {
         let has_failed = |run: &Run| {
             run.status == Status::Ended(Outcome::Failed) && !self.retried.contains(&run.id)
         };
-        let is_check = |run: &&Run| matches!(run.job, Job::Check { .. });
-        let newest_check = self.attempt_runs().rfind(is_check).map(|run| run.id);
+        let reads_map = |run: &&Run| matches!(run.job, Job::Check { .. } | Job::Compare { .. });
+        let newest_map = self.attempt_runs().rfind(reads_map).map(|run| run.id);
         // Main has a part of the map change as soon as a part of the change landed.
         let has_the_map =
             self.map.planned.is_none() || self.landings(Purpose::Change).next().is_some();
         let is_same_map = |run: &Run| {
-            !has_the_map && Some(run.id) == newest_check && run.output() == Some(&Output::Map(None))
+            !has_the_map && Some(run.id) == newest_map && run.output() == Some(&Output::Map(None))
         };
         self.attempt_runs()
             .filter_map(|run| {
@@ -58,6 +60,7 @@ impl Issue {
         match &failed.job {
             Job::Build { .. } => Some(Setback::Build(failed.id)),
             Job::Review { .. } => Some(Setback::Review(failed.id)),
+            Job::Compare { .. } => Some(Setback::Map(failed.id)),
             Job::Check { .. } => (self.faults.get(&failed.id) == Some(&Fault::Change))
                 .then_some(Setback::HiddenChecks),
             Job::Combine {

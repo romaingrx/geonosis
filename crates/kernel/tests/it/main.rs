@@ -15,5 +15,6 @@ mod proofs;
 mod reasons;
 mod repos;
 
+mod repo_checks;
 mod runs;
 mod steps;

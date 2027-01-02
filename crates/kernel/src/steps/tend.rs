@@ -77,6 +77,7 @@ fn tend_unseen(issue: &Issue, run: &Run, world: &World) -> Option<Step> {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::LiveCheck => launch(Launch::Pod(run.clone())),
         },

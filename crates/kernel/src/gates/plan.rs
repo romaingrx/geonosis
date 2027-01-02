@@ -2,8 +2,8 @@ use alloc::vec::Vec;
 
 use crate::{
     commits::CommitHash,
-    gates::{Gap, approval, done},
-    issues::Issue,
+    gates::{Gap, approval, done, evidence::Evidence},
+    issues::{Basis, Issue, Proving},
     runs::{Job, Run},
 };
 
@@ -24,18 +24,31 @@ pub(super) fn gaps(issue: &Issue) -> Vec<Gap> {
     if let Some(planned) = &issue.map.planned {
         gaps.extend(approval::map_change(issue, planned));
     }
-    let tried = done(issue, &write_checks(issue))
-        .and_then(|run| run.checks().ok_or(Gap::Failed(run.id)))
-        .and_then(|checks| done(issue, &try_checks(checks)));
-    gaps.extend(tried.err());
+    gaps.extend(ready_to_prove(issue).err());
     gaps
 }
 
-/// What a later state may no longer build on: checks for another plan, or a goal without
-/// a yes. After a part has landed, the change is finished or taken out as it was planned.
+fn ready_to_prove(issue: &Issue) -> Evidence<()> {
+    match &issue.proving {
+        Proving::HiddenChecks => {
+            let run = done(issue, &write_checks(issue))?;
+            let checks = run.checks().ok_or(Gap::Failed(run.id))?;
+            done(issue, &try_checks(checks)).map(drop)
+        }
+        Proving::RepoChecks { planned_for } if *planned_for == Some(issue.basis()) => Ok(()),
+        Proving::RepoChecks { .. } => Err(Gap::Outdated),
+    }
+}
+
+/// What a later state may no longer build on: checks or a plan for another goal, or a goal
+/// without a yes. After a part has landed, the change is finished or taken out as it was planned.
 pub(super) fn overtaken(issue: &Issue) -> Option<Gap> {
     let is_good = |run: &Run| run.job == write_checks(issue) && is_tried(issue, run);
-    if !issue.has_landed() && !issue.last_checks().is_some_and(is_good) {
+    let is_current = match &issue.proving {
+        Proving::HiddenChecks => issue.last_checks().is_some_and(is_good),
+        Proving::RepoChecks { .. } => ready_to_prove(issue).is_ok(),
+    };
+    if !issue.has_landed() && !is_current {
         Some(Gap::Outdated)
     } else if approval::can_still_be_refused(&issue.runs, issue.attempt) {
         approval::goal(issue)
@@ -45,10 +58,8 @@ pub(super) fn overtaken(issue: &Issue) -> Option<Gap> {
 }
 
 fn write_checks(issue: &Issue) -> Job {
-    Job::WriteChecks {
-        covers: issue.covers.clone(),
-        interface: issue.goal.as_ref().map(|goal| goal.interface.clone()),
-    }
+    let Basis { covers, interface } = issue.basis();
+    Job::WriteChecks { covers, interface }
 }
 
 fn try_checks(checks: &CommitHash) -> Job {

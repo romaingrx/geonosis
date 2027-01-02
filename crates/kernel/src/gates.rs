@@ -37,7 +37,7 @@ pub enum Gap {
     /// The plan names no criterion or no repo.
     NothingPlanned,
     Unapproved(Unapproved),
-    /// What the issue covers changed after its checks were written.
+    /// What the issue covers changed after its checks were written, or after its plan.
     Outdated,
     /// This job has not been done yet.
     Missing(Job),

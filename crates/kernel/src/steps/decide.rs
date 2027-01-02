@@ -132,6 +132,7 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         // `next_step` asks about it before it looks at the gaps.
         Job::Check { .. } => None,
         Job::Build { .. }
+        | Job::Compare { .. }
         | Job::Review { .. }
         | Job::Land(Landing {
             purpose: Purpose::Change,

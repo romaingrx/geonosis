@@ -25,7 +25,9 @@ impl Job {
             Self::Plan | Self::TryChecks { .. } => Start::Main,
             Self::Build { start, .. } => Start::At(start),
             Self::WriteChecks { .. } => Start::MainAndChecks,
-            Self::Check { change, .. } | Self::Review { change } => Start::BaseOf(change),
+            Self::Check { change, .. } | Self::Compare { change } | Self::Review { change } => {
+                Start::BaseOf(change)
+            }
             Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => Start::Nothing,
         }
     }
@@ -38,6 +40,7 @@ impl Job {
             Self::Plan
             | Self::WriteChecks { .. }
             | Self::Build { .. }
+            | Self::Compare { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
@@ -79,6 +82,7 @@ impl Run {
             Job::Plan
             | Job::TryChecks { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::Combine { .. }
             | Job::Land(_)

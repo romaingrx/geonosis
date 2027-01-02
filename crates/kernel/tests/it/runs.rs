@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use kernel::{
     actors::Caller,
     ids::RunId,
@@ -49,6 +51,7 @@ fn every_job() -> [Job; 9] {
             base: commit(1),
             head: commit(2),
             proof: RunId::new(1),
+            checked_repos: BTreeSet::new(),
         }),
         Job::WriteChecks {
             covers: [].into(),
@@ -128,6 +131,7 @@ fn a_commit_on_main_leads_to_the_last_build_before_it() {
             base: commit(1),
             head: commit(3),
             proof: RunId::new(1),
+            checked_repos: BTreeSet::new(),
         }),
         ..run(id, 2, passed(Output::Landed(commit(on_main))))
     };
@@ -170,6 +174,7 @@ fn a_part_on_main_counts_as_it_landed_and_the_others_as_they_were_built() {
             base: commit(base),
             head: commit(head),
             proof: RunId::new(1),
+            checked_repos: BTreeSet::new(),
         })
     };
     let run = |id, attempt, job| Run {

@@ -50,6 +50,7 @@ pub struct Issue {
     pub map: MapApproval,
     pub merge_answers: Vec<Answered>,
     pub builder: Builder,
+    pub proving: Proving,
     /// Whether the product runs somewhere after a merge.
     pub deployed: bool,
     /// The product is paused.
@@ -62,6 +63,26 @@ pub struct Issue {
     pub faults: BTreeMap<RunId, Fault>,
     /// From old to new.
     pub runs: Vec<Run>,
+}
+
+/// How an issue shows that its change is right. It keeps the way that it started with.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Proving {
+    /// An agent writes checks that no builder sees.
+    HiddenChecks,
+    /// The code host runs the checks that main requires, before it lands.
+    RepoChecks {
+        /// What the newest plan was made for. None before the first one.
+        planned_for: Option<Basis>,
+    },
+}
+
+/// What a change is planned and judged by.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Basis {
+    pub covers: BTreeSet<Covered>,
+    /// The interface of the goal. None for work that restores a promise.
+    pub interface: Option<Version>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -152,6 +173,15 @@ impl Issue {
     #[must_use]
     pub const fn is_held(&self) -> bool {
         self.paused || self.undecided || matches!(self.owner_access, OwnerAccess::Lost { .. })
+    }
+
+    /// What counts now.
+    #[must_use]
+    pub fn basis(&self) -> Basis {
+        Basis {
+            covers: self.covers.clone(),
+            interface: self.goal.as_ref().map(|goal| goal.interface.clone()),
+        }
     }
 
     #[must_use]

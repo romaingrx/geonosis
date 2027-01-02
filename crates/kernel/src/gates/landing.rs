@@ -1,6 +1,8 @@
+use alloc::collections::BTreeSet;
+
 use crate::{
     gates::{Gap, Main, build::base, done, evidence::Evidence, prove::checked},
-    issues::Issue,
+    issues::{Issue, Proving},
     repos::{Change, Commits, Difference},
     runs::{Intent, Job, Landing, Run},
 };
@@ -29,9 +31,14 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
         return Err(Gap::Open(open.id));
     }
     let (change, Difference { repo, base, head }) = made(issue, intent, left.len(), main)?;
-    let proof = match intent {
-        Intent::Revert { because } => because,
-        Intent::Change => checked(issue, &change)?,
+    let (proof, checked_repos) = match (intent, &issue.proving) {
+        // A broken main cannot wait for a rule.
+        (Intent::Revert { because }, _) => (because, BTreeSet::new()),
+        (Intent::Change, Proving::HiddenChecks) => (checked(issue, &change)?, BTreeSet::new()),
+        (Intent::Change, Proving::RepoChecks { .. }) => (
+            checked(issue, &change)?,
+            issue.repos.iter().cloned().collect(),
+        ),
     };
     let run = done(
         issue,
@@ -41,6 +48,7 @@ pub(super) fn landed(issue: &Issue, intent: Intent, main: &Main) -> Evidence<()>
             base,
             head,
             proof,
+            checked_repos,
         }),
     )?;
     // Never reached: a landing that passed is not left.
