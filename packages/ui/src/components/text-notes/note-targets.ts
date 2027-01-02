@@ -3,7 +3,7 @@ import { createContext, use } from "react";
 /** The first words of a note, and the button in them that opens it. */
 export interface NotePlace {
 	words: HTMLElement;
-	/** Null in a link, which keeps its own click. */
+	/** Null in a link, and where the words open another note. */
 	control: HTMLElement | null;
 }
 

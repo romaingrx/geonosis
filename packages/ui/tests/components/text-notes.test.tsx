@@ -154,9 +154,11 @@ describe("a note on some words of a Markdown text", () => {
 	it("leaves a link in its words to the link", async () => {
 		const source = "Read [the docs](https://example.com).";
 		render(<Markdown source={source} notes={[note("the docs")]} />);
-		await marker("the docs");
+		const only = await marker("the docs");
 		await userEvent.click(screen.getByRole("link"));
 		expect(screen.queryByRole("dialog")).toBeNull();
+		// A narrow text hides the markers that it can do without.
+		expect(only).not.toHaveClass("hidden");
 	});
 
 	it("leaves the other words where a person may have selected them", async () => {

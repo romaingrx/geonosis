@@ -13,6 +13,8 @@ interface NoteWindowProps {
 	note: ShownNote;
 	/** The place of the marker in the text. */
 	top: number;
+	/** Whether no words open the note, so that it always needs its marker. */
+	isOnlyWay: boolean;
 	isOpen: boolean;
 	/** Runs for a press on the marker. */
 	onOpen: (marker: HTMLElement | null) => void;
@@ -26,13 +28,14 @@ interface NoteWindowProps {
 const isVisible = (element: HTMLElement) => element.getClientRects().length > 0;
 
 /** The marker of a note at the edge of the text, and the window beside it. A
- *  narrow text has no room for a marker, so only its words open the window. */
+ *  narrow text has only room for a bar, for a note that no words open. */
 export function NoteWindow({
 	note: {
 		quote,
 		beside: { label, marker, content },
 	},
 	top,
+	isOnlyWay,
 	isOpen,
 	onOpen,
 	onClose,
@@ -54,13 +57,16 @@ export function NoteWindow({
 						aria-label={label}
 						className={cn(
 							textVariants({ size: "caption", tabular: true }),
-							"pointer-events-auto absolute left-full ml-2 hidden h-6 items-center gap-1 rounded-full border bg-card pr-1.5 pl-0.5 text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-expanded:border-attention detail-wide:flex",
+							"pointer-events-auto absolute -right-4 h-6 w-6 items-center justify-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+							"detail-wide:right-auto detail-wide:left-full detail-wide:ml-2 detail-wide:flex detail-wide:w-auto detail-wide:gap-1 detail-wide:border detail-wide:bg-card detail-wide:pr-1.5 detail-wide:pl-0.5 detail-wide:hover:bg-accent detail-wide:aria-expanded:border-attention",
+							isOnlyWay ? "flex" : "hidden",
 						)}
 						style={{ top }}
 					/>
 				}
 			>
-				{marker}
+				<span className="h-4 w-1 rounded-full bg-attention detail-wide:hidden" />
+				<span className="hidden detail-wide:contents">{marker}</span>
 			</PopoverSheetTrigger>
 			<PopoverSheetContent
 				title={label}

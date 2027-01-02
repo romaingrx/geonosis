@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { markerTops } from "./marker-tops";
+import { markerTops, type NoteLine } from "./marker-tops";
 import { type NotePlace, NoteTargetsContext } from "./note-targets";
 import { NoteWindow } from "./note-window";
 import type { HiddenNote, Placed, TextNote } from "./place-notes";
@@ -30,22 +30,26 @@ export function NotedText({
 	renderHidden,
 	children,
 }: NotedTextProps) {
-	const [tops, setTops] = useState<ReadonlyMap<string, number>>(new Map());
+	const [lines, setLines] = useState<ReadonlyArray<NoteLine>>([]);
+	const tops = markerTops(lines);
 	const firstWords = useRef(new Map<string, NotePlace>());
 	const opener = useRef<{ note: string; from: HTMLElement | null }>(null);
 
-	/** Puts each marker in the line of its words, in every commit and when the
-	 *  text gets another width. */
+	/** Finds the lines of the notes, in every commit and when the text gets
+	 *  another width. */
 	const follow = (layer: HTMLDivElement | null) => {
 		if (!layer) return;
 		const measure = () => {
 			const edge = layer.getBoundingClientRect().top;
-			const lines = [...firstWords.current].map(([note, { words }]) => {
+			const next = [...firstWords.current].map(([note, { words, control }]) => {
 				const line = words.getClientRects()[0] ?? new DOMRect();
-				return { note, middle: line.top + line.height / 2 - edge };
+				return {
+					note,
+					middle: line.top + line.height / 2 - edge,
+					hasButton: control !== null,
+				};
 			});
-			const next = markerTops(lines);
-			setTops((now) => (isSame(now, next) ? now : next));
+			setLines((now) => (isSame(now, next) ? now : next));
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
@@ -57,6 +61,9 @@ export function NotedText({
 		opener.current = { note, from };
 		onOpenedChange(note);
 	};
+	const withoutButton = new Set(
+		lines.filter(({ hasButton }) => !hasButton).map(({ note }) => note),
+	);
 	const wordsOf = (note: string) => firstWords.current.get(note)?.words ?? null;
 	const openerOf = (note: string) =>
 		opener.current?.note === note
@@ -89,6 +96,7 @@ export function NotedText({
 							key={note.key}
 							note={note}
 							top={tops.get(note.key) ?? 0}
+							isOnlyWay={withoutButton.has(note.key)}
 							isOpen={note.key === opened}
 							onOpen={(marker) => open(note.key, marker)}
 							onClose={() => {
@@ -107,9 +115,13 @@ export function NotedText({
 	);
 }
 
-const isSame = (
-	one: ReadonlyMap<string, number>,
-	other: ReadonlyMap<string, number>,
-) =>
-	one.size === other.size &&
-	[...one].every(([note, top]) => other.get(note) === top);
+const isSame = (one: ReadonlyArray<NoteLine>, other: ReadonlyArray<NoteLine>) =>
+	one.length === other.length &&
+	one.every((line, index) => {
+		const now = other[index];
+		return (
+			line.note === now?.note &&
+			line.middle === now.middle &&
+			line.hasButton === now.hasButton
+		);
+	});

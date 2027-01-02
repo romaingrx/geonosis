@@ -1,10 +1,18 @@
 const MARKER_HEIGHT = 24;
 const GAP = 2;
 
+/** The line in which a note starts. */
+export interface NoteLine {
+	note: string;
+	middle: number;
+	/** Whether the words have a button that opens the note. */
+	hasButton: boolean;
+}
+
 /** Where each marker stands: in the line of its words, or under the marker
  *  before it when that one is in the way. */
 export function markerTops(
-	lines: ReadonlyArray<{ note: string; middle: number }>,
+	lines: ReadonlyArray<Pick<NoteLine, "note" | "middle">>,
 ): ReadonlyMap<string, number> {
 	const tops = new Map<string, number>();
 	let free = Number.NEGATIVE_INFINITY;

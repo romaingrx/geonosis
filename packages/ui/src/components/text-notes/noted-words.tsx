@@ -28,8 +28,12 @@ export function NotedWords({
 			data-slot={isLink ? undefined : "noted-words"}
 			ref={(words) => {
 				if (!words) return;
-				const place = { words, control: control.current };
-				const leave = starts.map((note) => putAt(note, place));
+				const leave = starts.map((note) =>
+					putAt(note, {
+						words,
+						control: note === opens ? control.current : null,
+					}),
+				);
 				return () => {
 					for (const one of leave) one();
 				};
