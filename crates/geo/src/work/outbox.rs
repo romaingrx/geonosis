@@ -53,8 +53,8 @@ impl<'a, P: Part> Outbox<'a, P> {
         self.position == 0
     }
 
-    pub(super) const fn is_empty(&self) -> bool {
-        self.waiting.is_empty()
+    pub(super) fn has_waiting(&self) -> bool {
+        self.waiting.front().is_some()
     }
 
     pub(super) fn add(&mut self, pieces: impl IntoIterator<Item = P::Piece>) {

@@ -46,12 +46,14 @@ function topLine(view: View): ScrollAnchor | undefined {
 				: undefined;
 		const start = viewer.getTopForItem(file.id);
 		if (line && start !== undefined) {
+			const viewportOffset = start + line.top - viewer.getScrollTop();
+			if (viewportOffset >= viewer.getHeight()) return top;
 			return {
 				type: "line",
 				id: file.id,
 				lineNumber: line.lineNumber,
 				side: line.side,
-				viewportOffset: start + line.top - viewer.getScrollTop(),
+				viewportOffset,
 			};
 		}
 	}

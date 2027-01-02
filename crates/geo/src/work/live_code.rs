@@ -162,7 +162,7 @@ impl<'a> LiveCode<'a> {
         });
         self.outbox.add(changed.chain(restored));
         self.told = now;
-        Ok(!self.outbox.is_empty())
+        Ok(self.outbox.has_waiting())
     }
 }
 
