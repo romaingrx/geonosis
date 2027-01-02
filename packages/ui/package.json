@@ -118,7 +118,7 @@
 	"devDependencies": {
 		"@geonosis/tsconfig": "workspace:*",
 		"@geonosis/vitest-config": "workspace:*",
-		"@oxlint/plugins": "1.99.0",
+		"@oxlint/plugins": "1.100.0",
 		"@testing-library/jest-dom": "catalog:",
 		"@testing-library/react": "catalog:",
 		"@testing-library/user-event": "catalog:",
