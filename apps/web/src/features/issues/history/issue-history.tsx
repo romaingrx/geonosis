@@ -74,7 +74,7 @@ export function IssueHistory({ number, change, comments }: IssueHistoryProps) {
 					error={toDisplayableError(failure)}
 					onRetry={() => void refetch()}
 				/>
-			) : expanded || hidden === 0 ? (
+			) : expanded || hidden === 0 || query.isFetchNextPageError ? (
 				<NextPage
 					query={query}
 					onLoad={() => {

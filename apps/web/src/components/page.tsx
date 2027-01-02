@@ -16,7 +16,7 @@ import { PageContent } from "./page-content";
 
 const WIDTH = {
 	full: "",
-	/** For a short form, such as the settings. */
+	/** For a short form or message. */
 	narrow: "mx-auto max-w-4xl",
 	/** As high as the window allows, for a page that scrolls inside. */
 	fill: "flex h-full flex-col p-0 md:p-0",

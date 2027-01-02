@@ -428,6 +428,22 @@ describe("the history of an issue", () => {
 		expect(screen.getByRole("button", { name: "Load more" })).toBeVisible();
 	});
 
+	it("still says that the next page failed when it folds", async () => {
+		const items = Array.from({ length: 6 }, () => event({ kind: "created" }));
+		server.use(handleGetIssueHistory({ body: { items, next: "6" } }));
+		await openHistory();
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Show earlier activity" }),
+		);
+		server.use(failure());
+		await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+		await screen.findByRole("button", { name: "Retry" });
+		await userEvent.click(
+			screen.getByRole("button", { name: "Show only the newest" }),
+		);
+		expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+	});
+
 	it("folds again after its oldest run was open", async () => {
 		server.use(
 			answer(

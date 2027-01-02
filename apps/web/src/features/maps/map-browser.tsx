@@ -80,7 +80,7 @@ function ProductPicker({
 	const { products, query } = useMappedProducts();
 	if (products.every((one) => one === product)) return null;
 	return (
-		<div className="flex items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2">
 			<Select
 				value={product}
 				onValueChange={(next) => onProductChange(next ?? undefined)}
@@ -96,7 +96,7 @@ function ProductPicker({
 					))}
 				</SelectContent>
 			</Select>
-			<NextPage query={query} className="w-auto" />
+			<NextPage query={query} />
 		</div>
 	);
 }
