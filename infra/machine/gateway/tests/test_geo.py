@@ -2,6 +2,8 @@
 
 import json
 import subprocess
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -196,6 +198,34 @@ def test_the_repo_and_an_outage_bring_in_no_other_model(pod: Pod, provider: Prov
     end(pod.start())
     assert [handed_in["result"]["kind"] for handed_in in core.handed_in] == ["built"]
     assert {received.body["model"] for received in provider.received} == {"claude-asked"}
+
+
+def wait_for(happened: Callable[[], bool]) -> None:
+    for _ in range(600):
+        if happened():
+            return
+        time.sleep(0.05)
+    pytest.fail("it did not happen")
+
+
+def test_the_agent_reads_what_a_person_writes(pod: Pod, provider: Provider, core: Core) -> None:
+    early: tuple[str, dict[str, object]] = ("StructuredOutput", {"summary": "too-early", "parts": []})
+    provider.asks = [bash("sleep 4; git commit --quiet --allow-empty --message empty"), early, ANSWER]
+    core.write("/clear Leave powers out")
+    geo = pod.start()
+    wait_for(lambda: len(provider.asks) == 2)
+    # From here on, the agent is at its answer until the test lets it go on.
+    provider.go_on.clear()
+    wait_for(lambda: len(provider.received) == 2)
+    core.write("Name it fold")
+    provider.go_on.set()
+    end(geo)
+    _, answering, last = (json.dumps(received.body["messages"]) for received in provider.received)
+    assert "Leave powers out" in answering
+    assert "Name it fold" not in answering
+    assert "Name it fold" in last
+    assert [handed_in["summary"] for handed_in in core.handed_in] == ["secret-answer"]
+    assert core.messages == []
 
 
 CHECK = {"name": "folds", "proves": [{"id": "folds", "revision": 1}], "kind": "new"}

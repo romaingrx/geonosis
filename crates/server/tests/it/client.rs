@@ -9,7 +9,12 @@ use axum::{
 use kernel::ids::PersonId;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use server::people::{self, Account, Login, System};
+use server::{
+    authentication::SignIn,
+    github::GitHub,
+    people::{self, Account, Login, System},
+    signals::Signals,
+};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -17,7 +22,7 @@ use crate::{contract, conversations::conversations};
 
 pub(crate) async fn ada(pool: &PgPool) -> PersonId {
     let ada = enroll(pool, "ada").await;
-    people::make_admin(pool, ada).await.unwrap();
+    people::make_only_admin(pool, ada).await.unwrap();
     ada
 }
 
@@ -41,11 +46,13 @@ pub(crate) fn on_github(id: &str) -> Account {
 /// A person who sees only the product `poggle`.
 pub(crate) async fn member(pool: &PgPool, login: &str) -> PersonId {
     let person = enroll(pool, login).await;
-    sqlx::query("insert into member (person_id, product) values ($1, 'poggle')")
-        .bind(key(person))
-        .execute(pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "insert into member (person_id, product) values ($1, 'poggle') on conflict do nothing",
+    )
+    .bind(key(person))
+    .execute(pool)
+    .await
+    .unwrap();
     person
 }
 
@@ -65,7 +72,7 @@ pub(crate) async fn send<T: DeserializeOwned>(
     let path = request.uri().path().to_owned();
     let Ok(response) = app.oneshot(request).await;
     let status = response.status();
-    let bytes = to_bytes(response.into_body(), 65_536).await.unwrap();
+    let bytes = to_bytes(response.into_body(), 1 << 24).await.unwrap();
     let body: Value = if bytes.is_empty() {
         Value::Null
     } else {
@@ -75,9 +82,15 @@ pub(crate) async fn send<T: DeserializeOwned>(
     (status, serde_json::from_value(body).unwrap())
 }
 
-/// The side for people, as this person sees it.
+/// The side for people, as this person sees it, without a repo on GitHub.
 pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
-    server::people_app(pool, person, conversations())
+    server::people_app(
+        pool,
+        SignIn::Off(person),
+        GitHub::default(),
+        conversations(),
+        Signals::default(),
+    )
 }
 
 pub(crate) async fn get<T: DeserializeOwned>(pool: &PgPool, path: &str) -> (StatusCode, T) {
@@ -108,7 +121,16 @@ pub(crate) async fn post<T: DeserializeOwned>(
     path: &str,
     body: &Value,
 ) -> (StatusCode, T) {
-    let app = people_app(pool.clone(), ada(pool).await);
+    post_as(pool, ada(pool).await, path, body).await
+}
+
+pub(crate) async fn post_as<T: DeserializeOwned>(
+    pool: &PgPool,
+    person: PersonId,
+    path: &str,
+    body: &Value,
+) -> (StatusCode, T) {
+    let app = people_app(pool.clone(), person);
     send(app, json_post(path, body)).await
 }
 

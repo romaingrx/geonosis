@@ -6,7 +6,7 @@ use tokio::time::{error::Elapsed, timeout};
 use super::{Account, Login, PersonFact, store};
 use crate::{
     database::CONNECT_LIMIT,
-    history::{Change, Entry},
+    history::{Change, Entry, Recorded},
 };
 
 #[derive(Debug, Error)]
@@ -55,13 +55,14 @@ pub async fn find(pool: &PgPool, login: &Login) -> Result<Option<PersonId>, Enro
     Ok(timeout(CONNECT_LIMIT, store::find(pool, login)).await??)
 }
 
-/// Lets this person see and do everything that a person may.
+/// Lets this person see and do everything that a person may, and nobody else. Who was an admin
+/// before keeps their roles in products.
 ///
 /// # Errors
 ///
 /// Returns an error when the database fails or does not answer in time.
-pub async fn make_admin(pool: &PgPool, person: PersonId) -> Result<(), EnrollError> {
-    Ok(timeout(CONNECT_LIMIT, promote(pool, person)).await??)
+pub async fn make_only_admin(pool: &PgPool, person: PersonId) -> Result<(), EnrollError> {
+    Ok(timeout(CONNECT_LIMIT, replace_admin(pool, person)).await??)
 }
 
 async fn find_or_link(
@@ -114,11 +115,21 @@ async fn find_or_save(pool: &PgPool, login: &Login) -> sqlx::Result<PersonId> {
     Ok(person)
 }
 
-async fn promote(pool: &PgPool, person: PersonId) -> sqlx::Result<()> {
+async fn replace_admin(pool: &PgPool, person: PersonId) -> sqlx::Result<()> {
     let mut change = Change::by_core(pool).await?;
-    if store::make_admin(change.connection(), person).await? {
-        let promoted = Entry::without_product(person, &PersonFact::PROMOTED)?;
-        change.record(promoted).save().await?;
+    let mut facts = Vec::new();
+    for other in store::demote_others(change.connection(), person).await? {
+        facts.push(Entry::without_product(other, &PersonFact::DEMOTED)?);
+    }
+    if store::promote(change.connection(), person).await? {
+        facts.push(Entry::without_product(person, &PersonFact::PROMOTED)?);
+    }
+    let mut facts = facts.into_iter();
+    if let Some(first) = facts.next() {
+        facts
+            .fold(change.record(first), Recorded::and)
+            .save()
+            .await?;
     }
     Ok(())
 }

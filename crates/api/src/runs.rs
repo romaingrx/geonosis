@@ -59,6 +59,9 @@ pub struct Run {
     /// None for a step without an agent.
     #[schema(required)]
     pub conversation: Option<RunConversation>,
+    /// The version of the description that its agent read. None for an agent that reads none.
+    #[schema(required, minimum = 1)]
+    pub description: Option<i32>,
     pub created_at: Timestamp,
 }
 
@@ -103,6 +106,8 @@ pub enum Place {
 pub enum RunSummary {
     Shown {
         text: String,
+        /// Whether a person can comment on some words of it.
+        can_be_quoted: bool,
     },
     /// Until the issue is closed, because it could tell something about the hidden checks.
     Hidden,
@@ -151,10 +156,26 @@ impl ConversationPiece {
     pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 }
 
+/// A [`ConversationPiece`], as people read it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum KeptPiece {
+    Text {
+        /// Its path in the folder of the harness.
+        #[schema(value_type = String)]
+        file: FilePath,
+        text: String,
+    },
+    /// Nothing is missing before it, and nothing comes after it.
+    End,
+    /// Core cannot read this one any more.
+    Broken,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConversationPage {
-    pub items: Vec<ConversationPiece>,
+    pub items: Vec<KeptPiece>,
     /// The cursor of what comes after these, also when nothing did yet.
     pub next: String,
 }

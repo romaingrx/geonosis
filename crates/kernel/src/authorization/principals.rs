@@ -49,11 +49,13 @@ impl Principal {
         match self {
             Self::Person { .. } => match action {
                 Action::WriteGoal
-                | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
+                | Action::WriteComment
+                | Action::ResolveComment
                 | Action::PauseProduct
                 | Action::ResumeProduct
+                | Action::WriteMessage { .. }
                 | Action::ReleaseClaim { .. }
                 | Action::AnswerDecision { .. } => true,
                 Action::ClaimIssue | Action::RenewClaim | Action::HandInRun => false,
@@ -62,13 +64,15 @@ impl Principal {
             Self::Run { issue, .. } => match action {
                 Action::HandInRun => issue == resource.issue,
                 Action::WriteGoal
-                | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
+                | Action::WriteComment
+                | Action::ResolveComment
                 | Action::PauseProduct
                 | Action::ResumeProduct
                 | Action::ClaimIssue
                 | Action::RenewClaim
+                | Action::WriteMessage { .. }
                 | Action::ReleaseClaim { .. }
                 | Action::AnswerDecision { .. } => false,
             },
@@ -84,10 +88,12 @@ const fn is_for_geo(action: Action) -> bool {
         | Action::RenewClaim
         | Action::ReleaseClaim { .. }
         | Action::HandInRun => true,
-        Action::RewordGoal
-        | Action::DropIssue
+        Action::DropIssue
+        | Action::WriteComment
+        | Action::ResolveComment
         | Action::PauseProduct
         | Action::ResumeProduct
+        | Action::WriteMessage { .. }
         | Action::AnswerDecision { .. } => false,
     }
 }

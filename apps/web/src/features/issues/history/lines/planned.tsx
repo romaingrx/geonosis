@@ -12,7 +12,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import {
 	type DescribedDifference,
 	describeDifference,
-} from "../../../maps/difference";
+} from "../../../maps/embeds";
 import { PLAN_FIELDS } from "../labels";
 import { IconBullet } from "./icon-bullet";
 import type { LineProps } from "./line";

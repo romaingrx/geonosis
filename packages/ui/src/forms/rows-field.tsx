@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import {
 	type FieldArray,
 	type FieldArrayPath,
@@ -25,8 +25,8 @@ interface RowsFieldProps<
 	children: (path: `${TName}.${number}`) => ReactNode;
 }
 
-/** Rows of the same fields, which a person adds and removes. The last one
- *  stays. */
+/** Numbered rows of the same fields, which a person adds and removes. The last
+ *  one stays. A row has no frame, so its fields fit best when they are bare. */
 export function RowsField<
 	TValues extends FieldValues,
 	TName extends FieldArrayPath<TValues>,
@@ -39,46 +39,55 @@ export function RowsField<
 	children,
 }: RowsFieldProps<TValues, TName>) {
 	const { fields, append, remove } = useFieldArray<TValues, TName>({ name });
-	const labelId = useId();
 	const addRef = useRef<HTMLButtonElement>(null);
 	return (
-		<div data-slot="rows-field" className="flex flex-col gap-6">
+		<div data-slot="rows-field" className="flex flex-col">
 			{fields.map(({ id }, index) => (
 				<fieldset
 					key={id}
-					aria-labelledby={`${labelId}-${id}`}
-					className="flex min-w-0 flex-col gap-4"
+					aria-label={rowLabel(index + 1)}
+					className="group/row flex min-w-0 items-start gap-3 border-t py-3"
 				>
-					<div className="flex h-7 items-center justify-between">
-						<Text as="span" id={`${labelId}-${id}`} tone="muted">
-							{rowLabel(index + 1)}
-						</Text>
-						{fields.length > 1 && (
-							<IconButton
-								type="button"
-								label={removeLabel(index + 1)}
-								onClick={() => {
-									remove(index);
-									addRef.current?.focus();
-								}}
-							>
-								<DeleteIcon />
-							</IconButton>
-						)}
+					<Text
+						as="span"
+						aria-hidden
+						tone="muted"
+						tabular
+						className="min-w-4 text-right"
+					>
+						{index + 1}
+					</Text>
+					<div className="flex min-w-0 flex-1 flex-col gap-1">
+						{children(`${name}.${index}`)}
 					</div>
-					{children(`${name}.${index}`)}
+					{fields.length > 1 && (
+						<IconButton
+							type="button"
+							label={removeLabel(index + 1)}
+							className="-my-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100"
+							onClick={() => {
+								remove(index);
+								addRef.current?.focus();
+							}}
+						>
+							<DeleteIcon />
+						</IconButton>
+					)}
 				</fieldset>
 			))}
-			<Button
-				ref={addRef}
-				type="button"
-				variant="outline"
-				className="self-start"
-				onClick={() => append(emptyRow)}
-			>
-				<CreateIcon />
-				{addLabel}
-			</Button>
+			<div className="border-t pt-2">
+				<Button
+					ref={addRef}
+					type="button"
+					variant="ghost"
+					size="sm"
+					className="-ml-1.5 text-muted-foreground"
+					onClick={() => append(emptyRow)}
+				>
+					<CreateIcon />
+					{addLabel}
+				</Button>
+			</div>
 		</div>
 	);
 }

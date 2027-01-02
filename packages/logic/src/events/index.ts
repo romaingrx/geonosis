@@ -4,3 +4,4 @@ export {
 	QUERY_REFRESH_WINDOW_MS,
 	refreshQueries,
 } from "./query-refresh";
+export { refreshOnSignals } from "./signals";

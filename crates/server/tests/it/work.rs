@@ -19,7 +19,7 @@ use kernel::{
     actors::Caller,
     approvals::Version,
     commits::CommitHash,
-    ids::{DecisionId, PersonId, RunId},
+    ids::{DecisionId, DocumentId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
     repos::{Commits, Part, Repo},
@@ -30,7 +30,8 @@ use serde_json::json;
 use server::{
     context::Context,
     decisions::{Choice, Decisions, NewAnswer, RunQuestion},
-    goals::{Goals, Words},
+    documents::{Documents, SaveError, VersionNumber},
+    goals::{Goals, InvalidRevision, Words},
     numbers::{GoalNumber, IssueNumber},
     products::{Agent, Agents, Product, Program},
     runs::{HandInError, HandedIn, Runs},
@@ -64,6 +65,8 @@ pub(crate) struct Work {
 
 #[derive(Clone)]
 pub(crate) struct Real {
+    /// The parts that land before the head.
+    pub(crate) earlier: Vec<CommitHash>,
     pub(crate) head: CommitHash,
     pub(crate) checks: CommitHash,
 }
@@ -236,6 +239,42 @@ impl Work {
         let body = json!({"product": product, "title": "Fold constants", "goal": goal});
         let (_, issue): (_, Issue) = post(&self.pool, "/api/issues", &body).await;
         IssueNumber::new(issue.number)
+    }
+
+    /// What keeps the words of the goal.
+    pub(crate) async fn document(&self) -> DocumentId {
+        let id: Uuid = sqlx::query_scalar("select id from goal where number = $1")
+            .bind(self.goal.get())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        DocumentId::new(id.as_u128())
+    }
+
+    pub(crate) async fn description(&self) -> DocumentId {
+        let id: Uuid = sqlx::query_scalar("select id from issue where number = $1")
+            .bind(self.issue.get())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        DocumentId::new(id.as_u128())
+    }
+
+    pub(crate) async fn save_goal(
+        &self,
+        caller: Caller,
+        read: VersionNumber,
+        words: &Words,
+    ) -> Result<VersionNumber, SaveError<InvalidRevision>> {
+        let documents: Documents = service(&self.pool, caller);
+        documents.save(self.document().await, read, words).await
+    }
+
+    /// What ada does on the web page, after they read the version `read`.
+    pub(crate) async fn edit_goal(&self, read: VersionNumber, text: GoalText) -> VersionNumber {
+        let words = Words::parse(text).unwrap();
+        let saved = self.save_goal(Caller::Web(self.ada), read, &words).await;
+        saved.unwrap()
     }
 
     /// Makes this person the owner of the issue.
@@ -471,16 +510,19 @@ impl Work {
             self.main.insert(landing.repo.clone(), landing.head.clone());
             Output::Landed(landing.head.clone())
         } else {
-            Output::Built(vec![Part {
+            let parts = self.parts().into_iter().map(|commit| Part {
                 repo: repo(),
-                commit: self.head(),
-            }])
+                commit,
+            });
+            Output::Built(parts.collect())
         }
     }
 
-    fn head(&mut self) -> CommitHash {
-        let real = self.real.as_ref().map(|real| real.head.clone());
-        real.unwrap_or_else(|| commit(self.new_commit()))
+    fn parts(&mut self) -> Vec<CommitHash> {
+        let Some(Real { earlier, head, .. }) = self.real.clone() else {
+            return vec![commit(self.new_commit())];
+        };
+        earlier.into_iter().chain([head]).collect()
     }
 
     fn checks(&mut self) -> CommitHash {
@@ -520,7 +562,13 @@ impl Work {
                     fate: Fate::CaughtBy { check: name() },
                 }],
             },
-            Job::Build { .. } => built_at(&self.head()),
+            Job::Build { .. } => RunResult::Built {
+                code: self
+                    .parts()
+                    .iter()
+                    .map(|commit| part(&repo(), commit, None))
+                    .collect(),
+            },
             Job::Check { .. } => RunResult::Checked {
                 results: vec![CheckResult {
                     name: name(),

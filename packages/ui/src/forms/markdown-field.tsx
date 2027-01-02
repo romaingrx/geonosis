@@ -16,7 +16,11 @@ export interface MarkdownFieldProps<TValues extends FieldValues = FieldValues> {
 	hideLabel?: boolean;
 	description?: ReactNode;
 	placeholder?: string;
+	autoFocus?: boolean;
 	onFocus?: MarkdownEditorProps["onFocus"];
+	/** For a draft that outlives the form. */
+	onValueChange?: NonNullable<MarkdownEditorProps["onChange"]>;
+	readOnly?: boolean;
 	/** The field shows one line until it has the focus or a
 	 *  text, as a comment box does. */
 	compact?: boolean;
@@ -31,7 +35,10 @@ export function MarkdownField<TValues extends FieldValues = FieldValues>({
 	hideLabel,
 	description,
 	placeholder,
+	autoFocus,
 	onFocus,
+	onValueChange,
+	readOnly,
 	compact = false,
 	bare = false,
 }: MarkdownFieldProps<TValues>) {
@@ -44,11 +51,17 @@ export function MarkdownField<TValues extends FieldValues = FieldValues>({
 			render={(field) => (
 				<MarkdownControl
 					value={field.value ?? null}
-					onChange={field.onChange}
+					onChange={(value) => {
+						field.onChange(value);
+						onValueChange?.(value);
+					}}
 					onBlur={field.onBlur}
 					ref={field.ref}
 					placeholder={placeholder}
+					// oxlint-disable-next-line jsx-a11y/no-autofocus -- the caller says why.
+					autoFocus={autoFocus}
 					onFocus={onFocus}
+					readOnly={readOnly}
 					compact={compact}
 					bare={bare}
 				/>
@@ -75,7 +88,9 @@ interface MarkdownControlProps extends FormControlSlotProps {
 	onBlur: () => void;
 	ref: MarkdownEditorProps["ref"];
 	placeholder?: string;
+	autoFocus?: boolean;
 	onFocus?: MarkdownEditorProps["onFocus"];
+	readOnly?: boolean;
 	compact: boolean;
 	bare: boolean;
 }
@@ -86,7 +101,9 @@ function MarkdownControl({
 	onBlur,
 	ref,
 	placeholder,
+	autoFocus,
 	onFocus,
+	readOnly,
 	compact,
 	bare,
 	...slot
@@ -102,7 +119,10 @@ function MarkdownControl({
 			onBlur={onBlur}
 			ref={ref}
 			placeholder={placeholder}
+			// oxlint-disable-next-line jsx-a11y/no-autofocus -- the caller says why.
+			autoFocus={autoFocus}
 			onFocus={onFocus}
+			readOnly={readOnly}
 			attributes={editorAttributes(slot)}
 			className={cn(
 				frame,

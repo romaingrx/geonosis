@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    future::pending,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
@@ -7,9 +8,11 @@ use std::{
 };
 
 use api::{
+    code::{CodePart, CodePiece},
     commits::{CommitHash, RepoCommit},
     decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
+    messages::{UnreadMessage, UnreadMessages},
     repos::RepoName,
     runs::{Agent, Assignment, ConversationPart, ConversationPiece, HandIn, Job, Kept, Role, Work},
     times::Timestamp,
@@ -55,9 +58,13 @@ struct Said {
     asked: Vec<NewQuestion>,
     heard: Vec<ConversationPiece>,
     conversation: Conversations,
+    messages: Vec<UnreadMessage>,
+    is_deaf: bool,
+    code: Vec<CodePiece>,
+    code_parts: usize,
 }
 
-/// What core does with each part.
+/// What core does with each part of the conversation and of the code.
 #[derive(Clone, Copy, Default)]
 pub(crate) enum Conversations {
     #[default]
@@ -105,6 +112,10 @@ impl World {
                 asked: Vec::new(),
                 heard: Vec::new(),
                 conversation: Conversations::default(),
+                messages: Vec::new(),
+                is_deaf: false,
+                code: Vec::new(),
+                code_parts: 0,
             }),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -129,6 +140,28 @@ impl World {
         }
     }
 
+    /// Gives the first commit of the run what this script commits.
+    pub(crate) fn start_from(&self, script: &str) {
+        let folder = self.path("start");
+        fs::create_dir(&folder).unwrap();
+        let commit = shell(
+            &folder,
+            &format!(
+                "git init --quiet . && git pull --quiet {0} main
+                git config user.name Ada; git config user.email ada@example.com
+                {script}
+                git push --quiet {0} HEAD:refs/heads/main
+                git rev-parse HEAD",
+                self.core.repos.join(REPO).display()
+            ),
+        );
+        self.assign(|assignment| {
+            for start in &mut assignment.code {
+                start.commit = CommitHash(commit.clone());
+            }
+        });
+    }
+
     pub(crate) fn assign(&self, change: impl FnOnce(&mut Assignment)) {
         change(&mut self.core.said.lock().unwrap().assignment);
     }
@@ -141,6 +174,11 @@ impl World {
     pub(crate) fn clear(&self) {
         fs::remove_dir_all(&self.settings.folder).unwrap();
         fs::create_dir_all(&self.settings.folder).unwrap();
+    }
+
+    /// Core does not answer when the agent read a message.
+    pub(crate) fn go_deaf(&self) {
+        self.core.said.lock().unwrap().is_deaf = true;
     }
 
     pub(crate) fn go_silent_for(&self, calls: usize) {
@@ -176,8 +214,30 @@ impl World {
         self.core.said.lock().unwrap().heard.clone()
     }
 
+    pub(crate) fn code(&self) -> Vec<CodePiece> {
+        self.core.said.lock().unwrap().code.clone()
+    }
+
+    pub(crate) fn code_parts(&self) -> usize {
+        self.core.said.lock().unwrap().code_parts
+    }
+
     pub(crate) fn treat_conversations(&self, like: Conversations) {
         self.core.said.lock().unwrap().conversation = like;
+    }
+
+    /// A person writes to the agent.
+    pub(crate) fn write(&self, number: u128, prompt: &str) {
+        self.core.said.lock().unwrap().messages.push(UnreadMessage {
+            id: Uuid::from_u128(number),
+            prompt: prompt.to_owned(),
+        });
+    }
+
+    /// The messages that core does not know as read.
+    pub(crate) fn unread(&self) -> Vec<u128> {
+        let messages = &self.core.said.lock().unwrap().messages;
+        messages.iter().map(|one| one.id.as_u128()).collect()
     }
 
     pub(crate) fn branches(&self) -> String {
@@ -252,7 +312,23 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
     }
     match path.as_str() {
         "/api/run" => Json(core.said.lock().unwrap().assignment.clone()).into_response(),
-        "/api/run/conversation" => keep(&core, &body).await,
+        "/api/run/conversation" => {
+            let part: ConversationPart = serde_json::from_slice(&body).unwrap();
+            let heard = |said: &mut Said| append(&mut said.heard, part.position, part.pieces);
+            keep(&core, heard).await
+        }
+        "/api/run/code" => {
+            let part: CodePart = serde_json::from_slice(&body).unwrap();
+            let heard = |said: &mut Said| {
+                said.code_parts = said.code_parts.saturating_add(1);
+                append(&mut said.code, part.position, part.pieces)
+            };
+            keep(&core, heard).await
+        }
+        "/api/run/messages" => {
+            let items = core.said.lock().unwrap().messages.clone();
+            Json(UnreadMessages { items }).into_response()
+        }
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
             let mut said = core.said.lock().unwrap();
@@ -275,6 +351,15 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
             (StatusCode::BAD_REQUEST, Json(error)).into_response()
         }
         "/api/run/question" => StatusCode::NO_CONTENT.into_response(),
+        _ if path.ends_with("/read") => {
+            let is_deaf = core.said.lock().unwrap().is_deaf;
+            if is_deaf {
+                return pending().await;
+            }
+            let messages = &mut core.said.lock().unwrap().messages;
+            messages.retain(|message| !path.contains(&message.id.to_string()));
+            StatusCode::NO_CONTENT.into_response()
+        }
         _ => {
             let query = parts.uri.query().unwrap_or_default();
             let method = parts.method.as_str();
@@ -291,17 +376,19 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
 }
 
 /// A position counts the pieces here. `geo` must not care.
-async fn keep(core: &Core, body: &[u8]) -> Response {
-    let part: ConversationPart = serde_json::from_slice(body).unwrap();
+fn append<P>(heard: &mut Vec<P>, position: u64, pieces: Vec<P>) -> u64 {
+    let position = usize::try_from(position).unwrap();
+    assert!(position <= heard.len(), "there is a gap");
+    heard.truncate(position);
+    heard.extend(pieces);
+    heard.len().try_into().unwrap()
+}
+
+async fn keep(core: &Core, heard: impl FnOnce(&mut Said) -> u64) -> Response {
     let like = core.said.lock().unwrap().conversation;
     match like {
         Conversations::Kept => {
-            let heard = &mut core.said.lock().unwrap().heard;
-            let position = usize::try_from(part.position).unwrap();
-            assert!(position <= heard.len(), "there is a gap");
-            heard.truncate(position);
-            heard.extend(part.pieces);
-            let next = heard.len().try_into().unwrap();
+            let next = heard(&mut core.said.lock().unwrap());
             Json(Kept { next }).into_response()
         }
         Conversations::Refused => {

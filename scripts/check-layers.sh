@@ -52,9 +52,17 @@ refuse 'Caller::(Web|Geo|Run)' 'Ask the caller with a method, such as person().'
 mapfile -t others < <(find . -name '*.rs' ! -path ./steps.rs ! -path ./people/service.rs ! -path ./saved_maps/service.rs ! -path ./history/changes.rs)
 refuse 'by_core' 'Only the steps of core, adding a person at the start, and the command that saves a map need no role. Ask with authorize().' "${others[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./main.rs ! -path './people/*')
-refuse '\b(enroll|enroll_account|make_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
+refuse '\b(enroll|enroll_account|make_only_admin)\(' 'Only the start of the program adds people without asking for a role.' "${others[@]}"
 refuse 'impl Subject for' 'A fact lives next to the model, in <subject>.rs.' "${inner[@]}"
 refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, asks who calls and writes the history.' "${stores[@]}" "${routes[@]}"
+mapfile -t others < <(find . -name '*.rs' ! -path ./documents/store.rs)
+refuse '\bdocument_version\b|\b(from|join|into|update|truncate)[[:space:]]+(only[[:space:]]+)?document\b' 'Only documents/store.rs reads and writes versions.' "${others[@]}"
+mapfile -t others < <(find . -name '*.rs' ! -path ./comments/store.rs)
+refuse '\b(content|kind|product)_of\(' 'Ask Documents. Only the comments need many documents in one query.' "${others[@]}"
+subjects=$(sed -nE 's/^(pub(\(crate\))? )?mod ([a-z_]+);$/\3/p' lib.rs \
+  | grep --invert-match --line-regexp --extended-regexp 'authorization|columns|context|documents|history|keys|people|products' \
+  | paste --serial --delimiters='|')
+refuse "\b($subjects)::" 'What a text is for depends on the documents, never the other way.' documents.rs documents/*.rs
 # The gateway only asks whether a run is at work, and has no service.
 asking=()
 for file in "${routes[@]}"; do

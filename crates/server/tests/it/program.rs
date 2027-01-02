@@ -10,7 +10,7 @@ use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
     process::{Child, Command},
-    time::{Duration, sleep},
+    time::{Duration, sleep, timeout},
 };
 
 use crate::{
@@ -116,7 +116,11 @@ pub(crate) fn with_core(database: &str, products: &Folder, key: &Path) -> Comman
         .env("GEONOSIS_GATEWAY", "10.42.0.1:4002")
         .env("GEONOSIS_RUN_LIMIT", "2")
         .env("GEONOSIS_GITHUB_APP", "42")
-        .env("GEONOSIS_GITHUB_KEY_FILE", key);
+        .env("GEONOSIS_GITHUB_KEY_FILE", key)
+        .env(
+            "GEONOSIS_GITHUB_SECRET_FILE",
+            products.with_secret("secret-of-the-client\n"),
+        );
     command
 }
 
@@ -130,6 +134,7 @@ async fn core_needs_each_of_its_settings() {
         ("GEONOSIS_RUN_LIMIT", Some("0")),
         ("GEONOSIS_GITHUB_APP", Some("geonosis")),
         ("GEONOSIS_GITHUB_KEY_FILE", None),
+        ("GEONOSIS_GITHUB_SECRET_FILE", None),
         ("GEONOSIS_PODS_LISTEN", None),
         ("GEONOSIS_KUBECONFIG", None),
     ] {
@@ -269,6 +274,32 @@ async fn a_machine_without_pods_serves_people(pool: PgPool) {
 }
 
 #[tokio::test]
+async fn without_sign_in_no_other_machine_gets_in() {
+    let database = "postgres://127.0.0.1:1/geonosis";
+    for is_alone in [true, false] {
+        let mut command = program("0.0.0.0:0", "127.0.0.1:0", database);
+        if is_alone {
+            command
+                .env_remove("GEONOSIS_PODS_LISTEN")
+                .env_remove("GEONOSIS_KUBECONFIG");
+        }
+        let error = error_of(&mut command).await;
+        let expected =
+            "without GEONOSIS_GITHUB_APP nobody has to sign in, so GEONOSIS_LISTEN cannot be ";
+        assert!(error.starts_with(expected), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn an_empty_secret_is_no_secret() {
+    let products = Folder::new(&[("poggle", PRODUCT)]);
+    let mut command = with_core("postgres://127.0.0.1:1/a", &products, Path::new(KUBECONFIG));
+    products.with_secret("\n");
+    let error = error_of(&mut command).await;
+    assert_eq!(error, "the file of GEONOSIS_GITHUB_SECRET_FILE is empty\n");
+}
+
+#[tokio::test]
 async fn an_empty_login_is_refused_before_the_database_is_opened() {
     let mut command = program(
         "127.0.0.1:0",
@@ -332,4 +363,19 @@ async fn a_signal_to_stop_lets_an_open_request_end_first(pool: PgPool) {
         assert!(answer.starts_with("HTTP/1.1 200"), "{signal}: {answer}");
         assert!(child.wait().await.unwrap().success(), "{signal}");
     }
+}
+
+#[sqlx::test]
+async fn an_open_page_does_not_hold_up_the_end(pool: PgPool) {
+    let (mut child, people, _) = start(&pool).await;
+    let mut page = TcpStream::connect(people).await.unwrap();
+    let request = "GET /api/signals HTTP/1.1\r\nhost: localhost\r\n\r\n";
+    page.write_all(request.as_bytes()).await.unwrap();
+    assert!(page.read(&mut [0; 1024]).await.unwrap() > 0);
+
+    let id = child.id().unwrap().to_string();
+    let sent = Command::new("kill").args(["-TERM", &id]).status().await;
+    assert!(sent.unwrap().success());
+    let ended = timeout(Duration::from_secs(3), child.wait()).await;
+    assert!(ended.unwrap().unwrap().success());
 }

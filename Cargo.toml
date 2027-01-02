@@ -11,7 +11,9 @@ publish = false
 [workspace.dependencies]
 api = { path = "crates/api" }
 async-trait = "0.1.95"
+auth = { path = "crates/auth" }
 axum = { version = "0.8.9", features = ["macros"] }
+axum-extra = { version = "0.12.7", default-features = false, features = ["cookie"] }
 backon = { version = "1.7.1", default-features = false, features = ["std", "tokio-sleep"] }
 base64ct = { version = "1.8.3", features = ["alloc"] }
 clap = { version = "4.6.10", features = ["derive"] }
@@ -21,11 +23,13 @@ geo = { path = "crates/geo" }
 kernel = { path = "crates/kernel" }
 kube = { version = "5.3.0", default-features = false, features = ["aws-lc-rs", "client", "rustls-tls"] }
 num-traits = "0.2.19"
+oauth2 = { version = "5.1.0", default-features = false }
 octocrab = { version = "0.55.6", default-features = false, features = ["default-client", "jwt-aws-lc-rs", "rustls", "rustls-aws-lc-rs", "timeout"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json"] }
 rmcp = { version = "3.17.1", default-features = false, features = ["server", "transport-io"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
 stateright = "0.31.0"
 time = { version = "0.3.55", features = ["formatting", "parsing"] }
@@ -33,6 +37,7 @@ thiserror = { version = "2.0.27", default-features = false }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["csrf"] }
 utoipa = { version = "6.0.0", features = ["time", "uuid"] }
 uuid = { version = "1.30.0", features = ["serde"] }
 

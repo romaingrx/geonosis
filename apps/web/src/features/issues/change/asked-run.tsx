@@ -1,18 +1,20 @@
-import type { Decision, Run } from "@geonosis/logic/issues";
+import { askedRunOf, type Decision, type Run } from "@geonosis/logic/issues";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Trans } from "@lingui/react/macro";
+import type { IssueComments } from "../../comments/embeds";
 import { JobName } from "../job-name";
 import { RunWords } from "./run-words";
 
 interface AskedRunProps {
 	decision: Decision;
 	runs: ReadonlyArray<Run>;
+	comments: IssueComments;
 }
 
 /** What the run said that a question is about. */
-export function AskedRun({ decision: { subject }, runs }: AskedRunProps) {
-	const run = askedRun(subject, runs);
+export function AskedRun({ decision, runs, comments }: AskedRunProps) {
+	const run = askedRunOf(decision, runs);
 	if (!run?.summary) return null;
 	return (
 		<div
@@ -26,19 +28,7 @@ export function AskedRun({ decision: { subject }, runs }: AskedRunProps) {
 					<JobName job={run.job} /> said
 				</Trans>
 			</span>
-			<RunWords run={run} />
+			<RunWords run={run} comments={comments} place="change" />
 		</div>
 	);
-}
-
-function askedRun(subject: Decision["subject"], runs: ReadonlyArray<Run>) {
-	if (subject.kind === "question") {
-		return runs.find(({ id }) => id === subject.asker.run);
-	}
-	if (subject.kind === "map_change") {
-		return runs.findLast(
-			({ job, status }) => job === "plan" && status === "passed",
-		);
-	}
-	return undefined;
 }

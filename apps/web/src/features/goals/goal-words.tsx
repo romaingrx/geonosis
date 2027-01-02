@@ -1,38 +1,95 @@
 import type { Goal } from "@geonosis/logic/goals";
+import { EditRegion } from "@geonosis/ui/components/edit-region";
 import { InlineMarkdown, MarkdownView } from "@geonosis/ui/components/markdown";
 import { Text } from "@geonosis/ui/components/text";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
-import { FactList, FactRow } from "../../components/fact-list";
+import { Fragment, type ReactNode } from "react";
+import {
+	FactList,
+	FactRow,
+	type FactRowSlots,
+} from "../../components/fact-list";
 
-export function GoalWords({ text }: Pick<Goal, "text">) {
+import type { GoalTextField } from "./goal-fields";
+
+type Criterion = Goal["text"]["criteria"][number];
+
+interface GoalWordsProps extends Pick<Goal, "text"> {
+	/** Adds something to the row of a criterion. */
+	renderCriterion?: (
+		criterion: Criterion,
+		row: (slots: FactRowSlots) => ReactNode,
+	) => ReactNode;
+	/** Shows the reason or the interface, also an empty one. */
+	renderText?: (field: "why" | "interface") => ReactNode;
+	/** A click on a text starts to edit it. Without it, a person can only read. */
+	onEdit?: (field: GoalTextField) => void;
+}
+
+export function GoalWords({
+	text,
+	renderCriterion,
+	renderText,
+	onEdit,
+}: GoalWordsProps) {
 	const { t } = useLingui();
+	const editable = (field: GoalTextField, shown: ReactNode) =>
+		onEdit ? (
+			<EditRegion onEdit={() => onEdit(field)}>{shown}</EditRegion>
+		) : (
+			shown
+		);
 	const criteria = t`Criteria of the goal`;
 	return (
 		<div className="flex flex-col gap-6">
-			<MarkdownView source={text.why} />
+			{editable(
+				"why",
+				renderText?.("why") ?? <MarkdownView source={text.why} />,
+			)}
 			{text.interface === "" ? (
-				<Section title={t`Interface`} empty />
+				<div>
+					<Section title={t`Interface`} empty />
+					{renderText?.("interface")}
+				</div>
 			) : (
 				<Section title={t`Interface`} size="group">
-					<MarkdownView source={text.interface} />
+					{editable(
+						"interface",
+						renderText?.("interface") ?? (
+							<MarkdownView source={text.interface} />
+						),
+					)}
 				</Section>
 			)}
 			<Section title={criteria} size="group">
 				<FactList label={criteria}>
-					{text.criteria.map(({ id, text: criterion, check }, index) => (
-						<FactRow
-							key={id}
-							mark={
-								<Text as="span" tone="muted" tabular>
-									{index + 1}
-								</Text>
-							}
-							detail={<InlineMarkdown source={check} />}
-						>
-							<InlineMarkdown source={criterion} />
-						</FactRow>
-					))}
+					{text.criteria.map((criterion, index) => {
+						const row = (slots?: FactRowSlots) => (
+							<FactRow
+								mark={
+									<Text as="span" tone="muted" tabular>
+										{index + 1}
+									</Text>
+								}
+								detail={editable(
+									`criteria.${index}.check`,
+									<InlineMarkdown source={criterion.check} />,
+								)}
+								{...slots}
+							>
+								{editable(
+									`criteria.${index}.text`,
+									<InlineMarkdown source={criterion.text} />,
+								)}
+							</FactRow>
+						);
+						return (
+							<Fragment key={criterion.id}>
+								{renderCriterion ? renderCriterion(criterion, row) : row()}
+							</Fragment>
+						);
+					})}
 				</FactList>
 			</Section>
 		</div>

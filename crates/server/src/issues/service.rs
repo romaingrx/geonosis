@@ -1,6 +1,8 @@
+use std::convert::Infallible;
+
 use kernel::{
     authorization::{Action, Denied, Resource},
-    ids::PersonId,
+    ids::{GoalId, PersonId},
     issues::{IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -10,14 +12,15 @@ use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
-    Issue, IssueFact,
+    Description, Issue, IssueFact,
     saved::{Saved, lock},
     store,
 };
 use crate::{
     context::Context,
-    goals,
-    history::{Entry, changed},
+    documents,
+    goals::{self, GoalError, Words},
+    history::{Authorized, Change, Entry, changed},
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
     products::Product,
@@ -49,15 +52,38 @@ pub(crate) enum IssueError {
     #[error(transparent)]
     NotAllowed(#[from] Denied),
     #[error(transparent)]
+    NewGoal(#[from] GoalError),
+    #[error(transparent)]
     Runs(#[from] runs::DetailsError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+}
+
+impl From<Infallible> for IssueError {
+    fn from(never: Infallible) -> Self {
+        match never {}
+    }
 }
 
 impl From<Context> for Issues {
     fn from(context: Context) -> Self {
         Self(context)
     }
+}
+
+/// Whoever opens an issue owns it, so somebody always answers its questions.
+async fn open(
+    change: &mut Change<Authorized>,
+    title: &Title,
+    goal: Option<GoalId>,
+) -> Result<(Issue, Entry), IssueError> {
+    let empty = Description::default();
+    let document = documents::create::<_, IssueError>(change, &empty).await?;
+    let owner = change.person();
+    let product = change.product().clone();
+    let issue = store::insert(change.connection(), document, &product, title, owner, goal).await?;
+    let created = issue.created()?;
+    Ok((issue, created))
 }
 
 impl Issues {
@@ -71,7 +97,6 @@ impl Issues {
         Ok(store::list(self.0.pool(), self.0.reader()?, slice).await?)
     }
 
-    /// Whoever creates an issue owns it, so somebody always answers its questions.
     pub(crate) async fn create(
         &self,
         product: &ProductName,
@@ -83,7 +108,6 @@ impl Issues {
             .authorize(Action::WriteIssue, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
-        let owner = change.person();
         let db = change.connection();
         let goal = match goal {
             Some(number) => Some(
@@ -94,8 +118,26 @@ impl Issues {
             ),
             None => None,
         };
-        let issue = store::insert(db, product, title, owner, goal).await?;
-        change.record(issue.created()?).save().await?;
+        let (issue, opened) = open(&mut change, title, goal).await?;
+        change.record(opened).save().await?;
+        Ok(issue)
+    }
+
+    /// Saves a goal and its first issue, or neither.
+    pub(crate) async fn create_with_goal(
+        &self,
+        product: &ProductName,
+        title: &Title,
+        words: &Words,
+    ) -> Result<Issue, IssueError> {
+        let change = self.0.begin().await?;
+        let mut change = change
+            .authorize(Action::WriteIssue, Resource::product(product))
+            .await
+            .map_err(|error| error.or_hidden(IssueError::NotAllowed(Denied::Hidden)))?;
+        let (goal, created) = goals::create(&mut change, words).await?;
+        let (issue, opened) = open(&mut change, title, Some(goal.id)).await?;
+        change.record(created).and(opened).save().await?;
         Ok(issue)
     }
 

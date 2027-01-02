@@ -25,12 +25,9 @@ use kernel::{
     runs::{Job, Outcome},
     steps::{Seen, Step},
 };
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use server::{
-    goals::{EditNumber, Goals, Words},
-    products::Products,
-    tokens::Audience,
-};
+use server::{documents::VersionNumber, products::Products, tokens::Audience};
 use sqlx::{PgPool, Postgres, Transaction, types::Uuid};
 use tokio::time::timeout;
 use tower::ServiceExt as _;
@@ -42,7 +39,7 @@ use crate::{
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
         REPO, Work, asking, built, checks_repo, commit, covers, criterion, failed_checks,
-        goal_text, handed_in, part, planned, repo, service,
+        goal_text, handed_in, part, planned, repo,
     },
 };
 
@@ -50,15 +47,15 @@ const WORK: &str = "/api/run";
 const RESULT: &str = "/api/run/result";
 const NOT_A_RESULT: &str = "this is not a result of this kind of run";
 
-const fn is_build(job: &Job) -> bool {
+pub(crate) const fn is_build(job: &Job) -> bool {
     matches!(job, Job::Build { .. })
 }
 
-const fn is_check(job: &Job) -> bool {
+pub(crate) const fn is_check(job: &Job) -> bool {
     matches!(job, Job::Check { .. })
 }
 
-const fn is_review(job: &Job) -> bool {
+pub(crate) const fn is_review(job: &Job) -> bool {
     matches!(job, Job::Review { .. })
 }
 
@@ -95,8 +92,17 @@ impl Work {
         pods_app_with(self.pool.clone(), known, products)
     }
 
-    async fn refusal(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorBody) {
+    /// Sends this from the pod of the run.
+    pub(crate) async fn send_from_pod<T: DeserializeOwned>(
+        &self,
+        run: RunId,
+        request: Request<Body>,
+    ) -> (StatusCode, T) {
         send(self.pods(Known::of(run)), with_token(request, OF_CORE)).await
+    }
+
+    async fn refusal(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorBody) {
+        self.send_from_pod(run, request).await
     }
 
     async fn refused(&self, run: RunId, request: Request<Body>) -> (StatusCode, ErrorCode) {
@@ -122,7 +128,7 @@ impl Work {
         response.status()
     }
 
-    async fn give(&self, run: RunId, handed_in: &HandIn) {
+    pub(crate) async fn give(&self, run: RunId, handed_in: &HandIn) {
         let status = self.call(run, give(handed_in)).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
     }
@@ -245,7 +251,7 @@ The map of the product stays as it is.
     );
 }
 
-const fn is_plan(job: &Job) -> bool {
+pub(crate) const fn is_plan(job: &Job) -> bool {
     matches!(job, Job::Plan)
 }
 
@@ -335,7 +341,7 @@ async fn the_next_planner_reads_why_a_person_refused_the_map(pool: PgPool) {
     assert!(after_a_yes.ends_with(words), "{after_a_yes}");
 }
 
-fn planned_with(difference: MapDifference) -> RunResult {
+pub(crate) fn planned_with(difference: MapDifference) -> RunResult {
     let mut plan = planned();
     if let RunResult::Planned { map_change, .. } = &mut plan {
         map_change.push(difference);
@@ -359,20 +365,15 @@ async fn a_planner_learns_nothing_about_the_hidden_checks(pool: PgPool) {
     assert_eq!(prompt, same);
 }
 
-async fn edit_criterion(work: &Work) {
+pub(crate) async fn edit_criterion(work: &Work) {
     let text = GoalText {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
     };
-    let goals: Goals = service(&work.pool, Caller::Web(work.ada));
-    let words = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::FIRST, words)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
 }
 
-fn link() -> MapDifference {
+pub(crate) fn link() -> MapDifference {
     MapDifference::LinkAdded {
         from: "web".to_owned(),
         to: "api".to_owned(),
@@ -394,12 +395,7 @@ async fn planned_with_a_link(pool: PgPool) -> Work {
         ],
         ..goal_text()
     };
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    let words = Words::parse(text).unwrap();
-    goals
-        .edit(work.goal, EditNumber::FIRST, words)
-        .await
-        .unwrap();
+    work.edit_goal(VersionNumber::FIRST, text).await;
 
     let two = [("folds", 1), ("sums", 2)].map(|(id, revision)| Covered::Criterion {
         id: id.to_owned(),
@@ -1086,15 +1082,11 @@ async fn core_has_no_work_for_other_jobs_until_now(pool: PgPool) {
 async fn nobody_builds_a_goal_that_was_not_approved(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     let run = work.until_running(is_build).await;
-    let words = Words::parse(GoalText {
+    let text = GoalText {
         outcome: "Everything is folded".to_owned(),
         ..goal_text()
-    });
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    goals
-        .edit(work.goal, EditNumber::FIRST, words.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, text).await;
     assert_eq!(
         work.refused(run, ask()).await,
         (StatusCode::CONFLICT, ErrorCode::NotReady)
@@ -1297,6 +1289,6 @@ async fn no_other_agent_learns_what_the_author_of_the_checks_did(pool: PgPool) {
     }
 }
 
-const fn is_writing(job: &Job) -> bool {
+pub(crate) const fn is_writing(job: &Job) -> bool {
     matches!(job, Job::WriteChecks { .. })
 }

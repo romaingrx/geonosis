@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update comment\n        set resolved_by = $2, resolved_at = case when $2::uuid is not null then now() end\n        where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2607787b62d6450a721456917bd07b8166566492550d8371e97edddbad6888dd"
+}

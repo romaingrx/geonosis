@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from comment where id = any($1) for share",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17dcbad5ee6a4af45f2131a4d288b028430cd8e7e8bbdab282cb827646807a48"
+}

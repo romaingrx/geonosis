@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { applyErrorToForm } from "@geonosis/logic/forms";
 import type { Goal } from "@geonosis/logic/goals";
 import { newIssueTitleSchema, openIssueMutation } from "@geonosis/logic/issues";
@@ -7,9 +6,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { saveErrorText } from "../../components/save-error-text";
+import { useApiClient } from "../../use-api-client";
 
 interface NewIssueDialogProps {
-	client: Client;
 	/** What the issue is for. */
 	goal: Goal;
 	open: boolean;
@@ -17,11 +16,11 @@ interface NewIssueDialogProps {
 }
 
 export function NewIssueDialog({
-	client,
 	goal,
 	open,
 	onOpenChange,
 }: NewIssueDialogProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const navigate = useNavigate();
 	const { mutate, isPending, isSuccess } = useMutation(

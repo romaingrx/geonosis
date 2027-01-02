@@ -21,6 +21,7 @@ use super::{
 };
 use crate::{
     columns::{CommitColumn, ProductColumn, RepoColumn},
+    documents::VersionNumber,
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::date_time,
@@ -52,7 +53,7 @@ pub(super) struct Extended {
 
 /// A run that nobody else changes, with what is no concern of the kernel.
 pub(crate) struct Locked {
-    pub(super) run: Run,
+    pub(crate) run: Run,
     pub(crate) issue: Option<IssueId>,
     pub(super) report: Option<RunResult>,
     pub(super) summary: Option<String>,
@@ -69,14 +70,15 @@ pub(super) struct Words {
     pub(super) model_answered: Option<String>,
     pub(super) cost_micro_usd: Option<i64>,
     pub(super) summary: Option<String>,
+    pub(super) description: Option<VersionNumber>,
     pub(super) created_at: OffsetDateTime,
 }
 
-pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
+pub(crate) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
     sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
-            main_commits,
+        r#"select id as "id: KeyColumn", issue_id as "issue_id: KeyColumn", attempt,
+            job as "job: JobColumn", input, main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -93,7 +95,7 @@ pub(super) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Op
     .transpose()
 }
 
-pub(super) async fn product(
+pub(crate) async fn product(
     db: impl PgExecutor<'_>,
     run: RunId,
 ) -> sqlx::Result<Option<ProductName>> {
@@ -106,6 +108,19 @@ pub(super) async fn product(
     Ok(product.map(ProductName::from))
 }
 
+/// The version of the description that its agent reads. None for an agent that must not.
+pub(super) async fn description(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<VersionNumber>> {
+    sqlx::query_scalar!(
+        r#"select description_version as "number: VersionNumber" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// What the run said about its work. None when nothing was handed in.
 pub(super) async fn summary(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<String>> {
     sqlx::query_scalar!("select summary from run where id = $1", run.uuid())
@@ -115,10 +130,22 @@ pub(super) async fn summary(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result
 
 /// From old to new.
 pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Vec<Run>> {
-    sqlx::query_as!(
+    Ok(of_issues(db, &[issue])
+        .await?
+        .remove(&issue)
+        .unwrap_or_default())
+}
+
+/// From old to new in each issue. Leaves out an issue without runs.
+pub(crate) async fn of_issues(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+) -> sqlx::Result<BTreeMap<IssueId, Vec<Run>>> {
+    let ids: Vec<_> = issues.iter().map(|issue| issue.uuid()).collect();
+    let rows = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
-            main_commits,
+        r#"select id as "id: KeyColumn", issue_id as "issue_id: KeyColumn", attempt,
+            job as "job: JobColumn", input, main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -126,14 +153,18 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
             head_commit as "head_commit: CommitColumn",
             landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
             expires_at
-        from run where issue_id = $1 order by id"#,
-        issue.uuid(),
+        from run where issue_id = any($1) order by id"#,
+        &ids,
     )
     .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(Run::try_from)
-    .collect()
+    .await?;
+    let mut runs: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for row in rows {
+        if let Some(issue) = row.issue_id {
+            runs.entry(issue.into()).or_default().push(row.try_into()?);
+        }
+    }
+    Ok(runs)
 }
 
 pub(super) async fn words(
@@ -142,7 +173,8 @@ pub(super) async fn words(
 ) -> sqlx::Result<BTreeMap<RunId, Words>> {
     let rows = sqlx::query!(
         r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, harness, provider, model_asked,
-            effort, model_answered, cost_micro_usd, summary, created_at
+            effort, model_answered, cost_micro_usd, summary, created_at,
+            description_version as "description: VersionNumber"
         from run join person on person.id = person_id
         where issue_id = $1"#,
         issue.uuid(),
@@ -159,11 +191,26 @@ pub(super) async fn words(
                 model_answered: row.model_answered,
                 cost_micro_usd: row.cost_micro_usd,
                 summary: row.summary,
+                description: row.description,
                 created_at: row.created_at,
             };
             (row.id.into(), words)
         })
         .collect())
+}
+
+/// The one of its agent, and whether the run is over. None without an agent.
+pub(super) async fn harness(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<(String, bool)>> {
+    let found = sqlx::query!(
+        r#"select harness as "harness!", ended_at is not null as "is_over!"
+        from run where id = $1 and harness is not null"#,
+        run.uuid()
+    );
+    let found = found.fetch_optional(db).await?;
+    Ok(found.map(|row| (row.harness, row.is_over)))
 }
 
 /// What a run of the hidden checks found in the code of the change.
@@ -411,6 +458,7 @@ pub(super) async fn insert(
     about: &Saved,
     new: &NewRun<'_>,
     worker: &Worker,
+    description: Option<VersionNumber>,
 ) -> sqlx::Result<Option<RunId>> {
     let job = JobColumns::new(new.job)?;
     let attempt =
@@ -419,9 +467,10 @@ pub(super) async fn insert(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
-             harness, provider, model_asked, effort, main_commits)
+             harness, provider, model_asked, effort, main_commits,
+             description_version)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19, $20)
+            $18, $19, $20, $21)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -444,6 +493,7 @@ pub(super) async fn insert(
         new.agent.map(|agent| agent.model.as_str()),
         new.agent.and_then(|agent| agent.effort.as_deref()),
         main_column(&new.main)?,
+        description.map(VersionNumber::get),
     )
     .fetch_optional(db)
     .await?;

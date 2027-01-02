@@ -1,14 +1,17 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::{
-    commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference, runs::Run,
+    comments::Comment, commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference,
+    runs::Run,
 };
 
 /// Everything about the change of one issue that a person needs to decide on it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeDetails {
+    pub description: Description,
     /// None for work that restores a promise.
     #[schema(required)]
     pub goal: Option<Goal>,
@@ -23,13 +26,28 @@ pub struct ChangeDetails {
     pub decisions: Vec<Decision>,
     /// From old to new.
     pub runs: Vec<Run>,
+    /// From old to new, also those that are resolved.
+    pub comments: Vec<Comment>,
+}
+
+/// What the issue is about. The routes of documents read and save its versions.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Description {
+    /// Its id as a document.
+    pub document: Uuid,
+    /// The newest version.
+    #[schema(minimum = 1)]
+    pub number: i32,
+    pub text: String,
 }
 
 /// A criterion or a promise, in the words that it has now.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Cover {
-    pub id: String,
+    /// In the meaning that it has now.
+    pub covered: Covered,
     pub text: String,
     /// How to see that it is true. None for a promise, which names its test on the map.
     #[schema(required)]

@@ -30,6 +30,11 @@ export const zAnswerer = z.union([
     })
 ]);
 
+export const zApprovedEdit = z.object({
+    edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    version: z.string()
+});
+
 /**
  * The answer lets the job of the run try again.
  */
@@ -43,6 +48,127 @@ export const zAsker = z.union([
         run: z.uuid().nullable()
     })
 ]);
+
+export const zAtifAgent = z.object({
+    name: z.string(),
+    version: z.string().nullish()
+});
+
+/**
+ * The harness made the context shorter.
+ */
+export const zAtifCompaction = z.object({
+    summary: z.string().nullish(),
+    tokens_after: z.int().nullish(),
+    tokens_before: z.int().nullish(),
+    trigger: z.string().nullish()
+});
+
+export const zAtifDocument = z.enum(['events']);
+
+export const zAtifEnvironment = z.object({
+    cwd: z.string()
+});
+
+export const zAtifExtension = z.object({
+    data: z.record(z.string(), z.unknown()),
+    namespace: z.string()
+});
+
+export const zAtifFileWrite = z.enum(['edit']);
+
+/**
+ * What a tool does, whatever its harness calls it.
+ */
+export const zAtifCanonical = z.union([
+    z.object({
+        shell_command: z.object({
+            command: z.string()
+        })
+    }),
+    z.object({
+        file_read: z.object({
+            path: z.string()
+        })
+    }),
+    z.object({
+        file_write: z.object({
+            operation: zAtifFileWrite.nullish(),
+            path: z.string()
+        })
+    }),
+    z.object({
+        skill_activate: z.object({
+            skill_name: z.string()
+        })
+    })
+]);
+
+export const zAtifMedia = z.object({
+    media_type: z.string(),
+    uri: z.string()
+});
+
+export const zAtifMetrics = z.object({
+    cache_read_tokens: z.int(),
+    cache_write_tokens: z.int(),
+    input_tokens: z.int(),
+    output_tokens: z.int()
+});
+
+export const zAtifModel = z.object({
+    name: z.string()
+});
+
+/**
+ * The provider can hide the text, and then only signs it.
+ */
+export const zAtifReasoning = z.object({
+    signature: z.string().nullish(),
+    text: z.string().nullish()
+});
+
+export const zAtifContent = z.union([
+    z.object({
+        text: z.string()
+    }),
+    z.object({
+        reasoning: zAtifReasoning
+    }),
+    z.object({
+        data: z.record(z.string(), z.unknown())
+    }),
+    z.object({
+        source: zAtifMedia
+    }),
+    z.object({
+        action_id: z.string()
+    })
+]);
+
+export const zAtifSource = z.enum([
+    'user',
+    'agent',
+    'system'
+]);
+
+/**
+ * What is known by now about an agent.
+ */
+export const zAtifTrajectory = z.object({
+    agent: zAtifAgent.nullish(),
+    environments: z.array(zAtifEnvironment).optional(),
+    parent_action_id: z.string().nullish(),
+    parent_trajectory_id: z.string().nullish()
+});
+
+export const zAtifVersion = z.enum(['ATIF-v2.0']);
+
+export const zAtifMeta = z.object({
+    document_type: zAtifDocument,
+    extensions: z.record(z.string(), z.unknown()),
+    schema_version: zAtifVersion
+});
 
 export const zAuthor = z.union([
     z.object({
@@ -89,27 +215,12 @@ export const zConversationPiece = z.union([
     })
 ]);
 
-export const zConversationPage = z.object({
-    items: z.array(zConversationPiece),
-    next: z.string()
-});
-
 /**
  * What `geo` sends while an agent works. Sending it again changes nothing.
  */
 export const zConversationPart = z.object({
     pieces: z.array(zConversationPiece),
     position: z.int()
-});
-
-/**
- * A criterion or a promise, in the words that it has now.
- */
-export const zCover = z.object({
-    check: z.string().nullable(),
-    id: z.string(),
-    is_proven: z.boolean(),
-    text: z.string()
 });
 
 /**
@@ -128,12 +239,40 @@ export const zCovered = z.union([
     })
 ]);
 
+/**
+ * A criterion or a promise, in the words that it has now.
+ */
+export const zCover = z.object({
+    check: z.string().nullable(),
+    covered: zCovered,
+    is_proven: z.boolean(),
+    text: z.string()
+});
+
 export const zCriterion = z.object({
     check: z.string().min(1),
     id: z.string().min(1),
     revision: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     text: z.string().min(1)
 });
+
+/**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export const zDescription = z.object({
+    document: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    text: z.string()
+});
+
+/**
+ * Which text of a document it is.
+ */
+export const zDocumentField = z.enum([
+    'text',
+    'why',
+    'interface'
+]);
 
 /**
  * What went wrong. A code never changes its meaning.
@@ -147,16 +286,22 @@ export const zErrorCode = z.enum([
     'issue_not_found',
     'goal_not_found',
     'decision_not_found',
+    'comment_not_found',
+    'document_not_found',
+    'message_not_found',
     'run_not_found',
     'map_not_found',
+    'code_not_found',
     'conversation_not_found',
     'unknown_token',
+    'not_signed_in',
     'not_allowed',
     'outdated',
     'already_claimed',
     'on_hold',
     'not_ready',
     'run_ended',
+    'code_host_failed',
     'conversation_full',
     'internal'
 ]);
@@ -190,6 +335,30 @@ export const zFate = z.union([
         kind: z.enum(['missed'])
     })
 ]);
+
+export const zFileChange = z.union([
+    z.object({
+        kind: z.enum(['added'])
+    }),
+    z.object({
+        kind: z.enum(['modified'])
+    }),
+    z.object({
+        kind: z.enum(['removed'])
+    }),
+    z.object({
+        from: z.string(),
+        kind: z.enum(['renamed'])
+    })
+]);
+
+export const zChangedFile = z.object({
+    added: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    change: zFileChange,
+    patch: z.string().nullable(),
+    path: z.string(),
+    removed: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
 
 /**
  * The place on the roadmap.
@@ -245,6 +414,36 @@ export const zJob = z.enum([
 
 export const zKept = z.object({
     next: z.int()
+});
+
+/**
+ * A [`ConversationPiece`], as people read it.
+ */
+export const zKeptPiece = z.union([
+    z.object({
+        file: z.string(),
+        kind: z.enum(['text']),
+        text: z.string()
+    }),
+    z.object({
+        kind: z.enum(['end'])
+    }),
+    z.object({
+        kind: z.enum(['broken'])
+    })
+]);
+
+export const zConversationPage = z.object({
+    items: z.array(zKeptPiece),
+    next: z.string()
+});
+
+/**
+ * The last build of a change. Nobody knows which one wrote a line.
+ */
+export const zLastBuild = z.object({
+    number: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    run: z.uuid()
 });
 
 /**
@@ -315,10 +514,33 @@ export const zMapShape = z.object({
     systems: z.array(zMapSystem)
 });
 
+export const zMarkdown = z.object({
+    text: z.string().max(50000)
+});
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export const zContent = z.union([
+    z.object({
+        content: zGoalText,
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        content: zMarkdown,
+        kind: z.enum(['description'])
+    })
+]);
+
 export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1).nullable(),
     version: z.string()
+});
+
+export const zNewMessage = z.object({
+    id: z.uuid(),
+    text: z.string().min(1).max(4000)
 });
 
 /**
@@ -327,6 +549,28 @@ export const zNewAnswer = z.object({
 export const zNewQuestion = z.object({
     question: z.string().min(1).max(2000),
     suggestions: z.array(z.string()).max(10).optional()
+});
+
+export const zNewReply = z.object({
+    resolve: z.boolean(),
+    text: z.string().min(1).max(10000)
+});
+
+export const zNewVersion = z.object({
+    content: zContent,
+    read: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zOriginIssue = z.object({
+    goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    number: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    title: z.string()
+});
+
+export const zOriginRange = z.object({
+    commit: zCommitHash,
+    first: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    last: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 /**
@@ -338,6 +582,22 @@ export const zOutcome = z.enum([
     'wrong_check',
     'broken',
     'stopped'
+]);
+
+/**
+ * The text that a person quotes.
+ */
+export const zPassageSource = z.union([
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        document: z.uuid(),
+        field: zDocumentField,
+        kind: z.enum(['document']),
+        version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    })
 ]);
 
 export const zPlace = z.union([
@@ -367,6 +627,8 @@ export const zPlantedMistake = z.object({
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export const zGoal = z.object({
+    approved: z.array(zApprovedEdit),
+    document: z.uuid(),
     edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     owner: z.string(),
@@ -393,6 +655,14 @@ export const zNewIssue = z.object({
     goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
     product: zProductName,
     title: z.string().min(1).max(200)
+});
+
+/**
+ * The first issue of a goal that is not saved yet. Its title comes from the outcome.
+ */
+export const zNewIssueWithGoal = z.object({
+    goal: zGoalText,
+    product: zProductName
 });
 
 /**
@@ -477,6 +747,20 @@ export const zDecisionSubject = z.union([
     })
 ]);
 
+export const zPartCode = z.object({
+    difference: zPartDifference,
+    files: z.array(zChangedFile),
+    is_whole: z.boolean()
+});
+
+/**
+ * The code that a question about a merge covers.
+ */
+export const zChangedCode = z.object({
+    build: zLastBuild,
+    parts: z.array(zPartCode)
+});
+
 /**
  * One commit in one repo.
  */
@@ -553,6 +837,7 @@ export const zRunStatus = z.enum([
  */
 export const zRunSummary = z.union([
     z.object({
+        can_be_quoted: z.boolean(),
         kind: z.enum(['shown']),
         text: z.string()
     }),
@@ -560,6 +845,10 @@ export const zRunSummary = z.union([
         kind: z.enum(['hidden'])
     })
 ]);
+
+export const zSavedVersion = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
 
 /**
  * What speaks against a build.
@@ -596,6 +885,104 @@ export const zSetback = z.union([
 ]);
 
 /**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export const zSignInProblem = z.enum([
+    'no_access',
+    'cancelled',
+    'expired',
+    'github_failed'
+]);
+
+/**
+ * How this person proved who they are.
+ */
+export const zSignInWay = z.enum(['nothing', 'github']);
+
+/**
+ * Who is signed in on the web page.
+ */
+export const zSession = z.object({
+    login: z.string(),
+    way: zSignInWay
+});
+
+/**
+ * What can have changed. It never says how, so a page reads it again as usual.
+ */
+export const zSignal = z.union([
+    z.object({
+        kind: z.enum(['anything'])
+    }),
+    z.object({
+        kind: z.enum(['saved'])
+    }),
+    z.object({
+        kind: z.enum(['conversation']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['code']),
+        run: z.uuid()
+    })
+]);
+
+/**
+ * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+ * them again when they come more than once.
+ */
+export const zTextQuote = z.object({
+    exact: z.string().min(1).max(10000),
+    prefix: z.string().max(100),
+    suffix: z.string().max(100)
+});
+
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export const zCommentPart = z.union([
+    z.object({
+        cover: zCovered,
+        kind: z.enum(['cover'])
+    }),
+    z.object({
+        difference: zMapDifference,
+        kind: z.enum(['map_change'])
+    }),
+    z.object({
+        kind: z.enum(['passage']),
+        quote: zTextQuote,
+        source: zPassageSource
+    })
+]);
+
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export const zNamedComment = z.object({
+    about: zCommentPart,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
+});
+
+export const zNewComment = z.object({
+    about: zCommentPart,
+    text: z.string().min(1).max(10000)
+});
+
+/**
+ * A comment on some words of a document.
+ */
+export const zNewDocumentComment = z.object({
+    field: zDocumentField,
+    quote: zTextQuote,
+    text: z.string().min(1).max(10000),
+    version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
  * An exact moment, with its offset from UTC.
  */
 export const zTimestamp = z.iso.datetime({ offset: true });
@@ -605,6 +992,141 @@ export const zAnswer = z.object({
     by: zAnswerer,
     option: z.string(),
     reason: zAnswerReason.nullable()
+});
+
+/**
+ * A tool, what the agent asked of it, or what came back.
+ */
+export const zAtifAction = z.object({
+    action_id: z.string(),
+    arguments: z.record(z.string(), z.unknown()).nullish(),
+    canonical: zAtifCanonical.nullish(),
+    end_time: zTimestamp.nullish(),
+    errored: z.boolean().nullish(),
+    name: z.string().nullish(),
+    output: z.array(zAtifContent).optional(),
+    start_time: zTimestamp.nullish()
+});
+
+export const zAtifStep = z.object({
+    actions: z.array(zAtifAction).optional(),
+    compaction: zAtifCompaction.nullish(),
+    content: z.array(zAtifContent).optional(),
+    metrics: zAtifMetrics.nullish(),
+    model: zAtifModel.nullish(),
+    source: zAtifSource,
+    stop_reason: z.string().nullish()
+});
+
+export const zAtifChange = z.union([
+    z.object({
+        trajectory: zAtifTrajectory
+    }),
+    z.object({
+        step: zAtifStep
+    }),
+    z.object({
+        action: zAtifAction
+    })
+]);
+
+export const zAtifEvent = zAtifChange.and(z.object({
+    event_id: z.string(),
+    response_id: z.string().nullish(),
+    timestamp: zTimestamp
+}));
+
+/**
+ * One line of a file.
+ */
+export const zAtifRecord = z.union([
+    z.object({
+        meta: zAtifMeta,
+        type: z.enum(['meta'])
+    }),
+    z.object({
+        event: zAtifEvent,
+        trajectory_id: z.string(),
+        type: z.enum(['event'])
+    }),
+    z.object({
+        extension: zAtifExtension,
+        trajectory_id: z.string().nullish(),
+        type: z.enum(['extension'])
+    })
+]);
+
+export const zAtifPage = z.object({
+    is_current: z.boolean(),
+    items: z.array(zAtifRecord),
+    next: z.string()
+});
+
+/**
+ * What an agent changed since its run started, as `geo` saw it.
+ */
+export const zCodePiece = z.union([
+    z.object({
+        at: zTimestamp,
+        file: zChangedFile,
+        kind: z.enum(['changed']),
+        repo: z.string()
+    }),
+    z.object({
+        at: zTimestamp,
+        kind: z.enum(['restored']),
+        path: z.string(),
+        repo: z.string()
+    }),
+    z.object({
+        kind: z.enum(['end'])
+    })
+]);
+
+/**
+ * What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it
+ * says that nothing changed.
+ */
+export const zCodePart = z.object({
+    pieces: z.array(zCodePiece),
+    position: z.int()
+});
+
+export const zCommentReply = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string()
+});
+
+/**
+ * Who resolved a comment.
+ */
+export const zCommentResolution = z.object({
+    at: zTimestamp,
+    by: z.string()
+});
+
+/**
+ * What a person says about one part of an issue or a document, with everything that people
+ * answered.
+ */
+export const zComment = z.object({
+    about: zCommentPart,
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    replies: z.array(zCommentReply),
+    resolved: zCommentResolution.nullish(),
+    text: z.string(),
+    words: z.string()
+});
+
+/**
+ * From old to new.
+ */
+export const zComments = z.object({
+    items: z.array(zComment)
 });
 
 export const zDecisionState = z.union([
@@ -632,12 +1154,73 @@ export const zDecision = z.object({
     version: z.string()
 });
 
+export const zLiveCodePage = z.object({
+    is_current: z.boolean(),
+    items: z.array(zCodePiece),
+    next: z.string()
+});
+
 /**
  * Says that a product has a map, without its shape.
  */
 export const zMapSummary = z.object({
     product: zProductName,
     saved_at: zTimestamp
+});
+
+export const zMergeApproval = z.object({
+    at: zTimestamp,
+    person: z.string()
+});
+
+export const zMessageRead = z.object({
+    at: zTimestamp,
+    run: z.uuid()
+});
+
+export const zMessage = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    id: z.uuid(),
+    read: zMessageRead.nullable(),
+    run: z.uuid(),
+    text: z.string()
+});
+
+export const zOrigin = z.union([
+    z.object({
+        kind: z.enum(['this_change'])
+    }),
+    z.object({
+        approvals: z.array(zMergeApproval),
+        build: zLastBuild,
+        issue: zOriginIssue,
+        kind: z.enum(['landed'])
+    }),
+    z.object({
+        issue: zOriginIssue,
+        kind: z.enum(['reverted'])
+    }),
+    z.object({
+        kind: z.enum(['commit'])
+    })
+]);
+
+export const zOriginCommit = z.object({
+    at: zTimestamp.nullable(),
+    author: z.string().nullable(),
+    commit: zCommitHash,
+    origin: zOrigin,
+    subject: z.string().nullable()
+});
+
+/**
+ * Where the lines of a file came from that were there before the change.
+ */
+export const zLineOrigins = z.object({
+    base: zCommitHash,
+    commits: z.array(zOriginCommit),
+    ranges: z.array(zOriginRange)
 });
 
 /**
@@ -666,6 +1249,7 @@ export const zRun = z.object({
     conversation: zRunConversation.nullable(),
     cost_micro_usd: z.int().nullable(),
     created_at: zTimestamp,
+    description: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     id: z.uuid(),
     issue: zRunIssue.nullable(),
     job: zJob,
@@ -680,12 +1264,22 @@ export const zRun = z.object({
  * Everything about the change of one issue that a person needs to decide on it.
  */
 export const zChangeDetails = z.object({
+    comments: z.array(zComment),
     covers: z.array(zCover),
     decisions: z.array(zDecision),
+    description: zDescription,
     goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
     runs: z.array(zRun)
+});
+
+/**
+ * Everything that was written to a run or read by it, from old to new.
+ */
+export const zRunMessages = z.object({
+    can_write: z.boolean(),
+    items: z.array(zMessage)
 });
 
 /**
@@ -784,6 +1378,23 @@ export const zIssueChange = z.union([
         question: z.string(),
         reason: zAnswerReason.nullable(),
         topic: zTopic
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['commented'])
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['comment_replied']),
+        reply: zCommentReply
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['comment_resolved'])
+    }),
+    z.object({
+        comment: zNamedComment,
+        kind: z.enum(['comment_reopened'])
     })
 ]);
 
@@ -825,6 +1436,18 @@ export const zPageIssueEvent = z.object({
     next: z.string().nullable()
 });
 
+export const zUnreadMessage = z.object({
+    id: z.uuid(),
+    prompt: z.string()
+});
+
+/**
+ * What the agent of a run has to read next, from old to new.
+ */
+export const zUnreadMessages = z.object({
+    items: z.array(zUnreadMessage)
+});
+
 export const zVerdict = z.enum([
     'passed',
     'failed',
@@ -840,6 +1463,27 @@ export const zTriedCheck = z.object({
     name: z.string(),
     on_main: zVerdict,
     on_stub: zVerdict
+});
+
+export const zVersionInfo = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
+ * It never changes.
+ */
+export const zVersion = z.object({
+    content: zContent,
+    info: zVersionInfo
+});
+
+/**
+ * From new to old.
+ */
+export const zVersions = z.object({
+    items: z.array(zVersionInfo)
 });
 
 export const zWork = z.union([
@@ -928,6 +1572,26 @@ export const zHandIn = z.object({
     summary: z.string()
 });
 
+export const zReopenCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReopenCommentResponse = z.void();
+
+export const zReplyToCommentBody = zNewReply;
+
+export const zReplyToCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zReplyToCommentResponse = zCommentReply;
+
+export const zResolveCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zResolveCommentResponse = z.void();
+
 export const zListOpenDecisionsResponse = zOpenDecisions;
 
 export const zAnswerDecisionBody = zNewAnswer;
@@ -937,6 +1601,41 @@ export const zAnswerDecisionPath = z.object({
 });
 
 export const zAnswerDecisionResponse = z.void();
+
+export const zListDocumentCommentsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListDocumentCommentsResponse = zComments;
+
+export const zWriteDocumentCommentBody = zNewDocumentComment;
+
+export const zWriteDocumentCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zWriteDocumentCommentResponse = zComment;
+
+export const zListVersionsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListVersionsResponse = zVersions;
+
+export const zSaveVersionBody = zNewVersion;
+
+export const zSaveVersionPath = z.object({
+    id: z.uuid()
+});
+
+export const zSaveVersionResponse = zSavedVersion;
+
+export const zGetVersionPath = z.object({
+    id: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetVersionResponse = zVersion;
 
 /**
  * It may call this model
@@ -964,6 +1663,10 @@ export const zCreateIssueBody = zNewIssue;
 
 export const zCreateIssueResponse = zIssue;
 
+export const zCreateIssueWithGoalBody = zNewIssueWithGoal;
+
+export const zCreateIssueWithGoalResponse = zIssue;
+
 export const zGetIssuePath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
@@ -975,6 +1678,36 @@ export const zGetIssueChangePath = z.object({
 });
 
 export const zGetIssueChangeResponse = zChangeDetails;
+
+export const zGetIssueCodePath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueCodeQuery = z.object({
+    decision: z.uuid()
+});
+
+export const zGetIssueCodeResponse = zChangedCode;
+
+export const zGetIssueCodeOriginsPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueCodeOriginsQuery = z.object({
+    decision: z.uuid(),
+    part: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    path: z.string()
+});
+
+export const zGetIssueCodeOriginsResponse = zLineOrigins;
+
+export const zWriteCommentBody = zNewComment;
+
+export const zWriteCommentPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zWriteCommentResponse = zComment;
 
 export const zGetIssueHistoryPath = z.object({
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
@@ -1002,9 +1735,21 @@ export const zGetMapResponse = zProductMap;
 
 export const zGetAssignmentResponse = zAssignment;
 
+export const zAddCodeBody = zCodePart;
+
+export const zAddCodeResponse = zKept;
+
 export const zAddToConversationBody = zConversationPart;
 
 export const zAddToConversationResponse = zKept;
+
+export const zGetUnreadMessagesResponse = zUnreadMessages;
+
+export const zConfirmMessagePath = z.object({
+    id: z.uuid()
+});
+
+export const zConfirmMessageResponse = z.void();
 
 export const zAskBody = zNewQuestion;
 
@@ -1020,6 +1765,28 @@ export const zHandInResponse = z.union([
     z.void()
 ]);
 
+export const zGetRunAtifPath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunAtifQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetRunAtifResponse = zAtifPage;
+
+export const zGetRunCodePath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunCodeQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zGetRunCodeResponse = zLiveCodePage;
+
 export const zGetRunConversationPath = z.object({
     id: z.uuid()
 });
@@ -1030,3 +1797,36 @@ export const zGetRunConversationQuery = z.object({
 });
 
 export const zGetRunConversationResponse = zConversationPage;
+
+export const zGetRunMessagesPath = z.object({
+    id: z.uuid()
+});
+
+export const zGetRunMessagesResponse = zRunMessages;
+
+export const zWriteMessageBody = zNewMessage;
+
+export const zWriteMessagePath = z.object({
+    id: z.uuid()
+});
+
+export const zWriteMessageResponse = zMessage;
+
+/**
+ * The session ended
+ */
+export const zEndSessionResponse = z.void();
+
+export const zGetSessionResponse = zSession;
+
+export const zAskGithubQuery = z.object({
+    return_to: z.string().optional()
+});
+
+export const zComeBackQuery = z.object({
+    state: z.string().optional(),
+    code: z.string().optional(),
+    error: z.string().optional()
+});
+
+export const zFollowSignalsResponse = zSignal;

@@ -6,7 +6,7 @@ use api::{
 use kernel::{
     ids::{IssueId, RunId},
     proofs::weaknesses,
-    runs::{Job, Moment, Run, Start},
+    runs::{Job, Moment, Role, Run, Start},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -14,11 +14,16 @@ use thiserror::Error;
 use super::{
     HandInError, Runs,
     messages::messages,
-    prompt::{BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Wanted, Weak},
+    prompt::{
+        BuildBrief, ChecksBrief, PlanBrief, ReviewBrief, Section, Wanted, Weak, comments_section,
+        description_section,
+    },
     results, store,
 };
 use crate::{
-    decisions, issues,
+    comments::{self, Parts},
+    decisions, goals,
+    issues::{self, Planned, Saved},
     keys::Key as _,
     moments::date_time,
     products::Product,
@@ -84,7 +89,7 @@ impl Runs {
             };
             Work::Prompt {
                 agent: run_agent(role, agent),
-                prompt: prompt(change.connection(), product, issue, &locked.run).await?,
+                prompt: prompt(change.connection(), product, issue, &locked.run, role).await?,
             }
         };
         Ok(Assignment {
@@ -104,6 +109,7 @@ async fn prompt(
     product: &Product,
     issue: IssueId,
     run: &Run,
+    role: Role,
 ) -> Result<String, AssignmentError> {
     let planned = issues::planned(&mut *db, issue).await?;
     let saved = issues::lock(&mut *db, product, planned.number)
@@ -112,25 +118,31 @@ async fn prompt(
     if !saved.issue.has_approved_goal() {
         return Err(AssignmentError::Unapproved);
     }
+    let comments = said(&mut *db, &planned, &saved, run.id, role).await?;
     match &run.job {
         Job::Plan => {
             let brief = PlanBrief {
                 title: planned.title,
+                description: description(db, issue, run.id).await?,
                 goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
                 repos: &product.repos,
                 planned: version(&planned.map_change.map_or_default(|map| map.0))?,
                 refusals: decisions::map_refusals(&mut *db, issue).await?,
+                comments,
                 earlier: decisions::earlier(db, run.id).await?,
             };
             Ok(brief.prompt())
         }
         Job::Build { base, start } => {
+            let description = description(&mut *db, issue, run.id).await?;
             let messages = messages(&mut *db, &saved).await?;
             let brief = BuildBrief {
                 wanted: Wanted {
                     planned,
                     goal: saved.goal,
                 },
+                description,
+                comments,
                 goes_on_from: (start != base).then(|| base.clone()),
                 earlier: decisions::earlier(db, run.id).await?,
                 messages,
@@ -144,6 +156,7 @@ async fn prompt(
                     goal: saved.goal,
                 },
                 change,
+                comments,
             };
             Ok(brief.prompt()?)
         }
@@ -153,6 +166,7 @@ async fn prompt(
                 goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
                 covers: &planned.covers.0,
                 repos: &product.repos,
+                comments,
                 weak: weak(db, issue).await?,
                 refusals: decisions::checks_refusals(db, issue).await?,
             };
@@ -164,6 +178,37 @@ async fn prompt(
         | Job::Land(_)
         | Job::LiveCheck => Err(AssignmentError::NoWork),
     }
+}
+
+/// The version that was the newest when the run was asked for, also when it asks again.
+async fn description(db: &mut PgConnection, issue: IssueId, run: RunId) -> sqlx::Result<Section> {
+    let text = match store::description(&mut *db, run).await? {
+        Some(number) => issues::description_at(db, issue, number).await?.text,
+        None => String::new(),
+    };
+    Ok(description_section(&text))
+}
+
+/// The open comments that this agent may read.
+async fn said(
+    db: &mut PgConnection,
+    planned: &Planned,
+    saved: &Saved,
+    run: RunId,
+    role: Role,
+) -> Result<Section, AssignmentError> {
+    let (goal, runs) = (saved.goal.as_ref(), &saved.issue.runs);
+    let parts = match role {
+        Role::Planner => Parts::of_issue(planned, goal, runs),
+        Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal, runs),
+    };
+    let description = store::description(&mut *db, run).await?;
+    let description = description.map(|number| (issues::document(saved.id), number));
+    let goal = goal.map(|goal| (goals::document(goal.id), goal.edit));
+    let parts = parts.and_documents(goal.into_iter().chain(description));
+    let mut comments = comments::open(db, saved.id).await?;
+    comments.retain(|comment| comment.part.is_read_by(role));
+    Ok(comments_section(&comments, &parts))
 }
 
 /// None when the last trial was good.

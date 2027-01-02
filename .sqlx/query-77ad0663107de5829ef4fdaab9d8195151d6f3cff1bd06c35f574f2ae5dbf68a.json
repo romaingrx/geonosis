@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select issue_id as \"issue!: KeyColumn\", version, login as \"person: LoginColumn\",\n            max(answered_at) as \"at!\"\n        from decision join person on person.id = answered_by\n        where issue_id = any($1) and subject = 'merge' and answer = 'yes'\n        group by issue_id, version, login\n        order by max(answered_at), login",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "issue!: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "issue_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "person: LoginColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "77ad0663107de5829ef4fdaab9d8195151d6f3cff1bd06c35f574f2ae5dbf68a"
+}

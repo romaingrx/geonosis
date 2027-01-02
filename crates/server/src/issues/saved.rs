@@ -49,7 +49,7 @@ pub(crate) async fn lock(
         Some(goal) => goals::find(&mut *db, goal.into()).await?,
         None => None,
     };
-    let answers = decisions::answers(&mut *db, id, goal.as_ref().map(|goal| goal.id)).await?;
+    let answers = decisions::answers(&mut *db, Some(id), goal.as_ref().map(|goal| goal.id)).await?;
     let owner = PersonId::from(row.owner);
 
     let issue = issues::Issue {
@@ -108,7 +108,7 @@ async fn owner_access(
 
 /// The issue names its criteria, and the goal says what they mean now. So a new meaning
 /// makes the hidden checks outdated, and a criterion that is gone is not proven any more.
-pub(super) fn current_covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
+pub(crate) fn current_covers(planned: &[Covered], goal: Option<&Goal>) -> Vec<Covered> {
     let now = |covered: &Covered| match covered {
         Covered::Promise { .. } => Some(covered.clone()),
         Covered::Criterion { id, .. } => Some(Covered::Criterion {

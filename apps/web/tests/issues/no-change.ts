@@ -1,4 +1,5 @@
 import type { ChangeDetails } from "@geonosis/logic/issues";
+import { makeDescription } from "@geonosis/logic/testing";
 
 export const NO_CHANGE: ChangeDetails = {
 	goal: null,
@@ -7,4 +8,6 @@ export const NO_CHANGE: ChangeDetails = {
 	proof: null,
 	decisions: [],
 	runs: [],
+	comments: [],
+	description: makeDescription(),
 };

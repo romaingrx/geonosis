@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update person set is_admin = false where id <> $1 and is_admin\n        returning id as \"id: KeyColumn\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "person",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f9eea9329f87d25d1c47ef4ca034322dd79f6e7811e1e824bc1d6bce99d8005b"
+}

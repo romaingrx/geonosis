@@ -5,10 +5,14 @@ use crate::ids::PersonId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Action {
     WriteGoal,
-    /// Changes the words of a criterion that keeps its approval.
-    RewordGoal,
     WriteIssue,
     DropIssue,
+    WriteComment,
+    ResolveComment,
+    /// Steers the agent of a run.
+    WriteMessage {
+        issue_owner: PersonId,
+    },
     PauseProduct,
     ResumeProduct,
     ClaimIssue,
@@ -33,11 +37,13 @@ impl Action {
                 holder,
                 issue_owner,
             } => holder.is_none_or(|holder| holder == person) || issue_owner == person,
+            Self::WriteMessage { issue_owner } => issue_owner == person,
             Self::AnswerDecision { asked } => asked.is_none_or(|asked| asked == person),
             Self::WriteGoal
-            | Self::RewordGoal
             | Self::WriteIssue
             | Self::DropIssue
+            | Self::WriteComment
+            | Self::ResolveComment
             | Self::PauseProduct
             | Self::ResumeProduct
             | Self::ClaimIssue

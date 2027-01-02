@@ -52,6 +52,19 @@ const BREAK_TAG: TokenizerAndRendererExtension = {
 	},
 };
 
+function cellsIn(row: string): number {
+	const bars = row
+		.trim()
+		.replaceAll(/\\./g, "")
+		.replaceAll(/^\||\|$/g, "");
+	return bars.split("|").length;
+}
+
+function widened(row: string, cell: string, count: number): string {
+	const open = row.trimEnd().replace(/(?<!\\)\|$/, "");
+	return `${open}${`|${cell}`.repeat(count)}|`;
+}
+
 /**
  * Raw HTML and link definitions stay literal text. An image
  * gives no image, so a text loads nothing: its `!` stays text before the link.
@@ -66,6 +79,24 @@ export function createMarked(): Marked {
 			html: () => undefined,
 			tag: () => undefined,
 			def: () => undefined,
+			// A row drops the cells that its header has no column for.
+			table(src) {
+				const read = (source: string) =>
+					Tokenizer.prototype.table.call(this, source);
+				const token = read(src);
+				if (!token) return undefined;
+				const [header = "", columns = "", ...rows] = token.raw.split("\n");
+				const missing =
+					Math.max(0, ...rows.map((row) => cellsIn(row))) - token.header.length;
+				if (missing <= 0) return token;
+				const wide = [
+					widened(header, " ", missing),
+					widened(columns, "---", missing),
+					...rows,
+				];
+				const wideToken = read(wide.join("\n"));
+				return wideToken && { ...wideToken, raw: token.raw };
+			},
 			// No page opens an FTP address, so it stays text.
 			url(src) {
 				return /^ftp:/i.test(src)

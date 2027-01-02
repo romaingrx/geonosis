@@ -1,5 +1,6 @@
 use std::{
     env::{self, VarError},
+    future::pending,
     io,
     path::PathBuf,
     time::SystemTime,
@@ -11,20 +12,27 @@ use api::runs::{
 use reqwest::StatusCode;
 use thiserror::Error;
 use tokio::{
-    select,
+    join, select,
     time::{Instant, timeout},
 };
 
 mod check;
 mod conversation;
 mod duty;
+mod inbox;
+mod live_code;
+mod outbox;
 
 pub(crate) use self::duty::schema;
-use self::{check::check, conversation::Conversation, duty::Duty};
+use self::{
+    check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox, live_code::LiveCode,
+};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Gateway, Harness, HarnessError, Model, OnEvent, Task, ToolServer},
+    harness::{
+        Ending, Event, Gateway, Harness, HarnessError, Inbox, Model, OnEvent, Task, ToolServer,
+    },
     product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
@@ -192,13 +200,26 @@ async fn hand_in(
                 .iter()
                 .find(|one| one.name() == agent.harness)
                 .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
+            let inbox = CoreInbox::new(core);
+            let mut on_event = |event: Event| {
+                inbox.note(&event);
+                on_event(event);
+            };
             let mut conversation = Conversation::new(core, *harness);
             let asked = select! {
-                asked = ask_agent(settings, *harness, &assignment, (agent, prompt), on_event) => asked,
+                asked = ask_agent(
+                    (settings, core),
+                    *harness,
+                    &assignment,
+                    (agent, prompt),
+                    &inbox,
+                    end,
+                    &mut on_event,
+                ) => asked,
                 never = conversation.follow() => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
-            conversation.finish(left).await;
+            join!(inbox.finish(left), conversation.finish(left));
             asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
@@ -206,10 +227,12 @@ async fn hand_in(
 }
 
 async fn ask_agent(
-    settings: &Settings,
+    (settings, core): (&Settings, &Core),
     harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
+    inbox: &dyn Inbox,
+    end: Instant,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let Assignment {
@@ -245,28 +268,45 @@ async fn ask_agent(
     for repo in beside {
         fetch(repo, &repo.commit).await?;
     }
-    let finished = harness
-        .work(
-            &Task {
-                prompt: prompt.to_owned(),
-                folder: checkout.folder().to_owned(),
-                schema: duty.schema().map_err(WorkError::Schema)?,
-                model: Model {
-                    name: agent.model.clone(),
-                    effort: agent.effort.clone(),
-                    gateway: settings.gateway.clone(),
-                },
-                tools: duty.may_ask().then(|| {
-                    ToolServer::new(
-                        settings.program.clone(),
-                        settings.address.clone(),
-                        &settings.token,
-                    )
-                }),
-            },
-            on_event,
-        )
-        .await?;
+    let task = Task {
+        prompt: prompt.to_owned(),
+        folder: checkout.folder().to_owned(),
+        schema: duty.schema().map_err(WorkError::Schema)?,
+        model: Model {
+            name: agent.model.clone(),
+            effort: agent.effort.clone(),
+            gateway: settings.gateway.clone(),
+        },
+        tools: duty.may_ask().then(|| {
+            ToolServer::new(
+                settings.program.clone(),
+                settings.address.clone(),
+                &settings.token,
+            )
+        }),
+    };
+    let mut live_code = match duty {
+        Duty::Build => {
+            let folder = settings.folder.join(".live-code");
+            LiveCode::start(core, &start.repo, &checkout, &folder).await
+        }
+        Duty::Plan | Duty::WriteChecks | Duty::Review => None,
+    };
+    let following = async {
+        match &mut live_code {
+            Some(live_code) => live_code.follow().await,
+            None => pending().await,
+        }
+    };
+    let finished = select! {
+        finished = harness.work(&task, inbox, on_event) => finished,
+        never = following => match never {},
+    };
+    if let Some(live_code) = live_code {
+        let left = end.saturating_duration_since(Instant::now());
+        live_code.finish(left).await;
+    }
+    let finished = finished?;
     let (result, summary) = match &finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
         Ending::Answered(answer) => duty.finish(&checkout, &start.repo, answer).await?,

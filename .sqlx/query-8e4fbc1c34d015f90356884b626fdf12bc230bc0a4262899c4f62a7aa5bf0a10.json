@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select kind as \"kind: Kind\", product as \"product: ProductColumn\",\n            version as \"newest: VersionNumber\"\n        from document where id = $1 for no key update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind: Kind",
+        "type_info": {
+          "Custom": {
+            "name": "document_kind",
+            "kind": {
+              "Enum": [
+                "goal",
+                "description"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "document",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "document",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "newest: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "document",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8e4fbc1c34d015f90356884b626fdf12bc230bc0a4262899c4f62a7aa5bf0a10"
+}

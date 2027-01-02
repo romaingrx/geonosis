@@ -2,12 +2,14 @@ use std::fmt;
 
 use kernel::repos::Commits;
 
-use super::{ASKING, Quoted, Wanted, earlier_section, join};
+use super::{ASKING, Quoted, Section, Wanted, earlier_section, join};
 use crate::{decisions::Earlier, runs::messages::Message};
 
 /// Everything that a builder gets to know. What the hidden checks found has no place here.
 pub(in crate::runs) struct BuildBrief {
     pub(in crate::runs) wanted: Wanted,
+    pub(in crate::runs) description: Section,
+    pub(in crate::runs) comments: Section,
     /// What an earlier run built on, when this one goes on from there.
     pub(in crate::runs) goes_on_from: Option<Commits>,
     /// From old to new.
@@ -32,8 +34,12 @@ Build the change below in the repo in this folder, and follow the instructions o
 impl BuildBrief {
     pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
         let mut sections = self.wanted.sections()?;
-        sections.push(("Where you start", self.start()));
-        sections.push(earlier_section(&self.earlier));
+        sections.extend([
+            self.description.clone(),
+            ("Where you start", self.start()),
+            self.comments.clone(),
+            earlier_section(&self.earlier),
+        ]);
         let messages: Vec<_> = self.messages.iter().map(ToString::to_string).collect();
         sections.push((
             "Why the last attempt was not good enough",

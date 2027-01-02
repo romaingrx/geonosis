@@ -1,7 +1,9 @@
 use api::{
+    code::CodePart,
     decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
-    runs::{Assignment, ConversationPart, HandIn, Kept},
+    runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
+    signals::Signal,
 };
 use axum::{
     Router,
@@ -14,26 +16,34 @@ use kernel::{
     ids::RunId,
     runs::{Moment, NotAccepted, Run},
 };
+use sqlx::PgPool;
 use thiserror::Error;
-use tokio::task::JoinError;
+use tokio::{sync::OwnedSemaphorePermit, task::JoinError};
 use utoipa::OpenApi;
 
 use super::{
-    HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
+    HandInError, HandedIn, InvalidHandIn, Runs,
+    assignment::AssignmentError,
+    code::{self, AddCodeError},
+    conversation::log_behind,
+    squashing::Squashed,
 };
 use crate::{
     conversations::AppendError,
     decisions::{InvalidQuestion, RunQuestion, RunQuestionError},
     http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
+    journal::JournalError,
     keys::Key as _,
     moments,
     products::Product,
+    reports::report,
+    signals,
     state::{Depends, Pods},
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(get_assignment, ask, add_to_conversation, hand_in))]
+#[openapi(paths(get_assignment, ask, add_to_conversation, add_code, hand_in))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<Pods> {
@@ -41,6 +51,7 @@ pub(crate) fn routes() -> Router<Pods> {
         .route("/run", get(get_assignment))
         .route("/run/question", post(ask))
         .route("/run/conversation", post(add_to_conversation))
+        .route("/run/code", post(add_code))
         .route("/run/result", post(hand_in))
         .layer(middleware::from_fn(http::finish))
 }
@@ -69,10 +80,15 @@ pub(crate) enum NotOpen {
 }
 
 impl Own {
+    /// Counts as an open request of this run until it is dropped.
+    pub(crate) fn admit(&self) -> Result<OwnedSemaphorePermit, TooManyRequests> {
+        self.open_requests.admit(self.run)
+    }
+
     /// The run, which must still be at work. Only the query counts as an open request, also when
     /// the caller hangs up, because GitHub can keep the rest of a request waiting.
     pub(crate) async fn open(&self, now: Moment) -> Result<Run, NotOpen> {
-        let permit = self.open_requests.admit(self.run)?;
+        let permit = self.admit()?;
         let own = self.clone();
         let query = async move {
             let found = own.runs.open(&own.product, own.run, now).await;
@@ -108,7 +124,6 @@ impl FromRequestParts<Pods> for Own {
     tag = "runs",
     responses(
         (status = OK, body = Assignment),
-        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
         (status = CONFLICT, body = ErrorBody),
@@ -116,7 +131,7 @@ impl FromRequestParts<Pods> for Own {
     ),
 )]
 async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assignment>, Failure> {
-    let _permit = own.open_requests.admit(own.run)?;
+    let _permit = own.admit()?;
     let now = moments::now()?;
     let assignment = own
         .runs
@@ -171,27 +186,88 @@ async fn add_to_conversation(
     Json(part): Json<ConversationPart>,
 ) -> Result<Json<Kept>, Failure> {
     own.open(moments::now()?).await?;
-    let _permit = own.open_requests.admit(own.run)?;
-    let next = pods
+    let _permit = own.admit()?;
+    let kept = pods
         .conversations
         .append(own.run, part.position, &part.pieces)
-        .await
-        .map_err(|error| refusal(own.run, &error))?;
+        .await;
+    // The issue shows how much core has, also that a first part was refused.
+    if part.position == 0 || part.pieces.contains(&ConversationPiece::End) {
+        tell(&pods.pool, &Signal::Saved).await;
+    }
+    let next = kept.map_err(|error| refusal(own.run, &error))?;
+    // `geo` does not wait for it, because it can take long after a restart of core.
+    tokio::spawn(async move {
+        if let Err(error) = own.runs.translate(own.run, &pods.conversations).await {
+            log_behind(own.run, &error);
+        }
+        let run = own.run.uuid();
+        tell(&pods.pool, &Signal::Conversation { run }).await;
+    });
     Ok(Json(Kept { next }))
 }
 
-#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+/// What it tells of is kept already, so a failure changes nothing for the caller.
+async fn tell(pool: &PgPool, signal: &Signal) {
+    if let Err(error) = signals::send(pool, signal).await {
+        report(&error);
+    }
+}
+
+/// Add to what core keeps of the code of a build. An empty part says that nothing changed.
+#[utoipa::path(
+    post,
+    path = "/run/code",
+    tag = "runs",
+    request_body = CodePart,
+    responses(
+        (status = OK, body = Kept),
+        (status = UNAUTHORIZED, body = ErrorBody),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn add_code(
+    State(pods): State<Pods>,
+    own: Own,
+    Json(part): Json<CodePart>,
+) -> Result<Json<Kept>, Failure> {
+    let run = own.open(moments::now()?).await?;
+    let _permit = own.open_requests.admit(own.run)?;
+    let next = code::add(&run, &pods.conversations.code(), &pods.pool, &part)
+        .await
+        .map_err(|error| match error {
+            AddCodeError::NoBuild => Failure::new(ErrorCode::NotAllowed, &error),
+            AddCodeError::Unkept(error) => unkept(own.run, &error),
+            AddCodeError::Failed(_) | AddCodeError::Database(_) => {
+                Failure::new(ErrorCode::Internal, &error)
+            }
+        })?;
+    Ok(Json(Kept { next }))
+}
+
 fn refusal(run: RunId, error: &AppendError) -> Failure {
+    match error {
+        AppendError::LongPath | AppendError::LongText => {
+            Failure::new(ErrorCode::InvalidRequest, error)
+        }
+        AppendError::Unkept(error) => unkept(run, error),
+    }
+}
+
+#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+fn unkept(run: RunId, error: &JournalError) -> Failure {
     let code = match error {
-        AppendError::Gap { .. }
-        | AppendError::Other(_)
-        | AppendError::Ended
-        | AppendError::LongText => ErrorCode::InvalidRequest,
-        AppendError::LongRun(_) | AppendError::FullDisk { .. } => {
+        JournalError::Gap { .. } | JournalError::Other(_) | JournalError::Ended => {
+            ErrorCode::InvalidRequest
+        }
+        JournalError::LongRun(_) | JournalError::FullDisk { .. } => {
             eprintln!("run {}: {error}", run.uuid());
             ErrorCode::ConversationFull
         }
-        AppendError::Failed(_) => ErrorCode::Internal,
+        JournalError::Failed(_) => ErrorCode::Internal,
     };
     Failure::new(code, error)
 }
@@ -205,7 +281,6 @@ fn refusal(run: RunId, error: &AppendError) -> Failure {
     responses(
         (status = NO_CONTENT, description = "It is saved"),
         (status = ACCEPTED, description = "Core is not done with all parts, so hand it in again"),
-        (status = UNAUTHORIZED, body = ErrorBody),
         (status = FORBIDDEN, body = ErrorBody),
         (status = NOT_FOUND, body = ErrorBody),
         (status = CONFLICT, body = ErrorBody),
@@ -218,7 +293,7 @@ async fn hand_in(
     Json(handed_in): Json<HandIn>,
 ) -> Result<StatusCode, Failure> {
     let handed_in = HandedIn::parse(handed_in)?;
-    let _permit = own.open_requests.admit(own.run)?;
+    let _permit = own.admit()?;
     let Own {
         run, product, runs, ..
     } = &own;

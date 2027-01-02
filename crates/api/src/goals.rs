@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::products::ProductName;
 
@@ -19,22 +20,25 @@ pub struct Goal {
     pub edit: i32,
     /// An answer to this goal counts only for the same version.
     pub version: String,
+    /// Keeps every edit of the words.
+    pub document: Uuid,
+    /// The edits whose version has the yes of the owner, from new to old.
+    pub approved: Vec<ApprovedEdit>,
     pub text: GoalText,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovedEdit {
+    #[schema(minimum = 1)]
+    pub edit: i32,
+    pub version: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewGoal {
     pub product: ProductName,
-    pub text: GoalText,
-}
-
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct GoalEdit {
-    /// The edit that the caller read. An older one is refused.
-    #[schema(minimum = 1)]
-    pub edit: i32,
     pub text: GoalText,
 }
 

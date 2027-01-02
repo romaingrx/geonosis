@@ -8,6 +8,7 @@ flowchart TD
   part-infra["<b>infra</b><br/>What Geonosis rents, and the rules of its main branch, as code"]
   subgraph group-1["Server"]
   part-api["<b>api</b><br/>Defines what goes over HTTP"]
+  part-auth["<b>auth</b><br/>Proves who is asking"]
   part-kernel["<b>kernel</b><br/>Decides what may happen next, without a clock, a network or a database"]
   part-server["<b>server</b><br/>Keeps the state, and answers people and pods"]
   end
@@ -15,27 +16,31 @@ flowchart TD
   part-i18n["<b>i18n</b><br/>The languages, and the format of dates and numbers"]
   part-ui["<b>ui</b><br/>The design system<br/>⚠ unguarded promises: 1"]
   part-web["<b>web</b><br/>The pages that people use"]
+  part-web-auth["<b>web-auth</b><br/>Signs people in on any page of ours"]
   part-web-client["<b>web-client</b><br/>Talks to the server, and holds what pages share without a screen"]
   end
   subgraph outside["Outside the code"]
   part-aws(["<b>aws</b><br/>Rents the machine, keeps the backups and sends the alert"])
   style part-aws stroke-dasharray:5 5
-  part-github(["<b>github</b><br/>Holds the code, and the rules of its main branch"])
+  part-github(["<b>github</b><br/>Holds the code and the rules of its main branch, and signs people in"])
   style part-github stroke-dasharray:5 5
   part-kubernetes(["<b>kubernetes</b><br/>Runs the pods where agents and checks work"])
   style part-kubernetes stroke-dasharray:5 5
   part-postgres(["<b>postgres</b><br/>Stores the state and its history"])
   style part-postgres stroke-dasharray:5 5
   end
+  part-auth -.-> part-github
   part-geo --> part-api
   part-geo -.-> part-infra
   part-geo -.-> part-server
   part-i18n -.-> part-ui
   part-i18n -.-> part-web
+  part-i18n -.-> part-web-auth
   part-i18n -.-> part-web-client
   part-infra -.-> part-aws
   part-infra -.-> part-github
   part-server --> part-api
+  part-server --> part-auth
   part-server --> part-geo
   part-server --> part-kernel
   part-server -.-> part-github
@@ -44,7 +49,11 @@ flowchart TD
   part-ui --> part-i18n
   part-web --> part-i18n
   part-web --> part-ui
+  part-web --> part-web-auth
   part-web --> part-web-client
+  part-web-auth --> part-i18n
+  part-web-auth --> part-ui
+  part-web-auth --> part-web-client
   part-web-client --> part-i18n
   part-web-client -.-> part-server
 ```
@@ -63,6 +72,12 @@ flowchart LR
 Defines what goes over HTTP. Owner: romaingrx.
 
 - The same map change always has the same name, so a yes covers exactly what was shown. Guarded by `api::it maps::the_order_of_the_differences_does_not_change_what_was_approved`.
+
+## auth
+
+Proves who is asking. Owner: romaingrx.
+
+- An answer of GitHub signs in only the browser that asked. Guarded by `auth::it github::an_answer_to_another_question_is_refused`.
 
 ## geo
 
@@ -102,6 +117,10 @@ The design system. Owner: romaingrx.
 ## web
 
 The pages that people use. Owner: romaingrx.
+
+## web-auth
+
+Signs people in on any page of ours. Owner: romaingrx.
 
 ## web-client
 

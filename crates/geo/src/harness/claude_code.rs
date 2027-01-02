@@ -9,7 +9,7 @@ use serde_json::json;
 use tokio::process::Command;
 
 use self::{output::Output, session::session, settings::Settings};
-use super::{Finished, Harness, HarnessError, OnEvent, Session, Task, program::run};
+use super::{Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task, program::run};
 
 /// Those that need a network are missing, and the one for subagents.
 const TOOLS: &str = "Bash,Edit,Read,Skill,Write";
@@ -33,7 +33,9 @@ impl ClaudeCode {
         let settings = Settings::new(&task.model.name, &task.model.gateway.url);
         let mut command = Command::new(&self.program);
         command
-            .args(["--print", "--output-format", "stream-json", "--verbose"])
+            .args(["--print", "--verbose", "--replay-user-messages"])
+            .args(["--input-format", "stream-json"])
+            .args(["--output-format", "stream-json"])
             .args(["--model", &task.model.name, "--tools", TOOLS])
             // Nobody is there to ask. The pod is what holds the agent back.
             .args(["--permission-mode", "bypassPermissions"])
@@ -64,13 +66,11 @@ impl Harness for ClaudeCode {
     async fn work(
         &self,
         task: &Task,
+        inbox: &dyn Inbox,
         on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         let mut output = Output::default();
-        run(self.command(task)?, task, |line| {
-            output.read(line, on_event);
-        })
-        .await?;
+        run(self.command(task)?, task, &mut output, inbox, on_event).await?;
         output.finished()
     }
 

@@ -6,6 +6,9 @@
 	"sideEffects": false,
 	"exports": {
 		"./clients": "./src/clients/index.ts",
+		"./comments": "./src/comments/index.ts",
+		"./conversations": "./src/conversations/index.ts",
+		"./documents": "./src/documents/index.ts",
 		"./errors": "./src/errors/index.ts",
 		"./events": "./src/events/index.ts",
 		"./forms": "./src/forms/index.ts",
@@ -13,6 +16,8 @@
 		"./issues": "./src/issues/index.ts",
 		"./maps": "./src/maps/index.ts",
 		"./mutations": "./src/mutations/index.ts",
+		"./runs": "./src/runs/index.ts",
+		"./session": "./src/session/index.ts",
 		"./testing": "./src/testing/index.ts"
 	},
 	"files": [

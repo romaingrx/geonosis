@@ -1,8 +1,14 @@
 use std::collections::BTreeSet;
 
 use api::goals::GoalText;
-use kernel::characters::{is_blank, is_hidden_in_prose};
+use kernel::{
+    authorization::Action,
+    characters::{is_blank, is_hidden_in_prose},
+};
 use thiserror::Error;
+
+use super::revisions::{self, InvalidRevision};
+use crate::documents::{Content, Kind, VersionNumber};
 
 /// The words of a goal that is whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,11 +58,28 @@ impl Words {
         }
     }
 
-    pub(super) const fn text(&self) -> &GoalText {
+    pub(crate) fn outcome(&self) -> &str {
+        &self.0.outcome
+    }
+}
+
+impl Content for Words {
+    const KIND: Kind = Kind::Goal;
+    const WRITE: Action = Action::WriteGoal;
+
+    type Saved = GoalText;
+    type Refused = InvalidRevision;
+
+    fn saved(&self) -> &GoalText {
         &self.0
     }
 
-    pub(super) fn into_text(self) -> GoalText {
-        self.0
+    fn follows(
+        &self,
+        before: Option<&GoalText>,
+        number: VersionNumber,
+    ) -> Result<(), InvalidRevision> {
+        let before = before.map_or(&[][..], |text| &text.criteria);
+        revisions::check(number, before, &self.0.criteria)
     }
 }

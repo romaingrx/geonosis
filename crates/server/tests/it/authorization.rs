@@ -18,7 +18,8 @@ use serde_json::json;
 use server::{
     claims::{ClaimError, Claims},
     decisions::{Choice, DecisionError, Decisions, NewAnswer},
-    goals::{EditNumber, GoalError, Goals, Words},
+    documents::{SaveError, VersionNumber},
+    goals::{GoalError, Goals, Words},
     history::Change,
     issues::{DropError, Issues},
     people,
@@ -141,12 +142,10 @@ async fn a_write_to_something_hidden_says_that_it_does_not_exist(pool: PgPool) {
     let (web, geo) = (Caller::Web(eve), Caller::Geo(eve));
     let goals: Goals = service(&pool, web);
     let words = Words::parse(goal_text()).unwrap();
-    let edited = goals.edit(work.goal, EditNumber::new(9), words).await;
-    assert!(matches!(edited, Err(GoalError::NotFound(_))), "{edited:?}");
+    let edited = work.save_goal(web, VersionNumber::new(9), &words).await;
+    assert!(matches!(edited, Err(SaveError::NotFound)), "{edited:?}");
 
-    let created = goals
-        .create(&work.product.name, &Words::parse(goal_text()).unwrap())
-        .await;
+    let created = goals.create(&work.product.name, &words).await;
     assert!(
         matches!(created, Err(GoalError::NotAllowed(Denied::Hidden))),
         "{created:?}"
@@ -253,7 +252,7 @@ async fn a_run_ends_with_the_role_of_its_person(pool: PgPool) {
     lose_access(&pool, bob).await;
     let result = work.hand_in(Caller::Run(run), run, planned()).await;
     assert!(matches!(result, Err(HandInError::NotFound)), "{result:?}");
-    people::make_admin(&pool, bob).await.unwrap();
+    people::make_only_admin(&pool, bob).await.unwrap();
     work.hand_in(Caller::Run(run), run, planned())
         .await
         .unwrap();

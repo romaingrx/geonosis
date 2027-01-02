@@ -1,6 +1,6 @@
 import { overlayStack } from "@geonosis/ui/overlay-layer";
 import type { ReactNode } from "react";
-import { CONTENT_ID } from "../frame/content";
+import { CONTENT_ID } from "./content";
 
 /** The part of a page that scrolls. */
 export function PageContent({ children }: { children: ReactNode }) {

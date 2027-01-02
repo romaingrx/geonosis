@@ -18,11 +18,7 @@ use kernel::{
     steps::Step,
 };
 use serde_json::{Value, json};
-use server::{
-    goals::{EditNumber, Goals, Words},
-    issues::Issues,
-    runs::HandInError,
-};
+use server::{documents::VersionNumber, issues::Issues, runs::HandInError};
 use sqlx::{
     PgPool,
     types::{Json, Uuid},
@@ -57,6 +53,7 @@ fn words(details: &ChangeDetails, job: WireJob) -> Vec<(RunSummary, Option<&str>
 fn done() -> RunSummary {
     RunSummary::Shown {
         text: "Done".to_owned(),
+        can_be_quoted: true,
     }
 }
 
@@ -73,13 +70,21 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
                 "owner": "ada",
                 "edit": 1,
                 "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+                "document": Uuid::from_u128(work.document().await.get()),
+                "approved": [],
                 "text": goal_text(),
             },
             "covers": [],
+            "description": {
+                "document": Uuid::from_u128(work.description().await.get()),
+                "number": 1,
+                "text": "",
+            },
             "planned_map": [],
             "proof": null,
             "decisions": [],
             "runs": [],
+            "comments": [],
         })
     );
 }
@@ -98,6 +103,11 @@ async fn a_change_has_these_names(pool: PgPool) {
             "owner": "ada",
             "edit": 1,
             "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            "document": Uuid::from_u128(work.document().await.get()),
+            "approved": [{
+                "edit": 1,
+                "version": r#"["Constants are folded","poggle build",[["folds",1]]]"#,
+            }],
             "text": {
                 "outcome": "Constants are folded",
                 "why": "Speed",
@@ -109,7 +119,12 @@ async fn a_change_has_these_names(pool: PgPool) {
     );
     assert_eq!(
         details["covers"],
-        json!([{"id": "folds", "text": "It folds", "check": "Run it", "is_proven": true}])
+        json!([{
+            "covered": {"kind": "criterion", "id": "folds", "revision": 1},
+            "text": "It folds",
+            "check": "Run it",
+            "is_proven": true,
+        }])
     );
     let head: String = sqlx::query_scalar(
         "select input -> 'head' ->> $1 from run where job = 'check' order by id limit 1",
@@ -146,8 +161,9 @@ async fn a_change_has_these_names(pool: PgPool) {
             },
             "model_answered": "some-model",
             "cost_micro_usd": 12,
-            "summary": {"kind": "shown", "text": "Done"},
+            "summary": {"kind": "shown", "text": "Done", "can_be_quoted": true},
             "conversation": {"state": "missing"},
+            "description": 1,
             "created_at": run["created_at"],
         })
     );
@@ -180,26 +196,23 @@ async fn a_change_has_these_names(pool: PgPool) {
 async fn a_new_meaning_is_not_proven(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     until(&mut work, IssueState::Ship).await;
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
     let edit = async |read, criteria| {
-        let words = Words::parse(GoalText {
+        let text = GoalText {
             criteria,
             ..goal_text()
-        });
-        goals.edit(work.goal, read, words.unwrap()).await.unwrap()
+        };
+        work.edit_goal(read, text).await
     };
 
-    let edited = edit(EditNumber::FIRST, vec![criterion(1, "It folds them")]).await;
+    assert!(change(&work).await.covers[0].is_proven);
+    let edited = edit(VersionNumber::FIRST, vec![criterion(2, "It folds all")]).await;
     let details = change(&work).await;
-    assert_eq!(details.covers[0].text, "It folds them");
-    assert!(details.covers[0].is_proven);
+    assert_eq!(details.covers[0].text, "It folds all");
+    assert!(!details.covers[0].is_proven);
 
-    let edited = edit(edited.edit, vec![criterion(3, "It folds all")]).await;
-    assert!(!change(&work).await.covers[0].is_proven);
-
-    let mut other = criterion(4, "It is fast");
+    let mut other = criterion(3, "It is fast");
     other.id = "fast".to_owned();
-    edit(edited.edit, vec![other]).await;
+    edit(edited, vec![other]).await;
     assert_eq!(change(&work).await.covers, []);
 }
 
@@ -319,7 +332,11 @@ async fn a_secret_summary_waits_until_the_issue_is_closed(pool: PgPool) {
 
     until(&mut work, IssueState::Closed).await;
     let closed = change(&work).await;
-    assert_eq!(words(&closed, WireJob::WriteChecks), [(done(), model)]);
+    let shown = RunSummary::Shown {
+        text: "Done".to_owned(),
+        can_be_quoted: false,
+    };
+    assert_eq!(words(&closed, WireJob::WriteChecks), [(shown, model)]);
 }
 
 #[sqlx::test]
@@ -446,16 +463,12 @@ async fn an_approved_merge_keeps_its_code_when_the_issue_is_closed(pool: PgPool)
     assert_eq!(merges(&closed)[0].len(), 1);
 }
 
-async fn edit_goal(pool: &PgPool, work: &Work) {
-    let goals: Goals = service(pool, Caller::Web(work.ada));
-    let words = Words::parse(GoalText {
+async fn edit_goal(work: &Work) {
+    let text = GoalText {
         outcome: "Constants are folded twice".to_owned(),
         ..goal_text()
-    });
-    goals
-        .edit(work.goal, EditNumber::FIRST, words.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, text).await;
 }
 
 /// Nobody takes a question back, so the old one stays open in the database.
@@ -464,7 +477,7 @@ async fn a_question_about_an_older_goal_waits_for_nobody(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.until_asked().await;
     assert_eq!(open_questions(&change(&work).await), 1);
-    edit_goal(&pool, &work).await;
+    edit_goal(&work).await;
     assert_eq!(open_questions(&change(&work).await), 0);
 
     work.until_asked().await;
@@ -552,7 +565,7 @@ async fn the_next_owner_still_has_to_approve_a_merge_under_way(pool: PgPool) {
 async fn nobody_has_to_approve_a_change_that_landed(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.until_running(|job| matches!(job, Job::Land(_))).await;
-    edit_goal(&pool, &work).await;
+    edit_goal(&work).await;
     work.until_asked().await;
     assert_eq!(open_questions(&change(&work).await), 1);
 

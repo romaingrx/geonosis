@@ -1,6 +1,6 @@
 use kernel::{issues::Title, repos::Repo};
 
-use super::{ASKING, Quoted, earlier_section, goal_sections, join, named};
+use super::{ASKING, Quoted, Section, earlier_section, goal_sections, join, named};
 use crate::{
     decisions::{Earlier, MapRefusal},
     goals::Goal,
@@ -8,11 +8,13 @@ use crate::{
 
 pub(in crate::runs) struct PlanBrief<'a> {
     pub(in crate::runs) title: Title,
+    pub(in crate::runs) description: Section,
     pub(in crate::runs) goal: &'a Goal,
     pub(in crate::runs) repos: &'a [Repo],
     /// The version of the map change in the last plan.
     pub(in crate::runs) planned: Option<String>,
     pub(in crate::runs) refusals: Vec<MapRefusal>,
+    pub(in crate::runs) comments: Section,
     /// From old to new.
     pub(in crate::runs) earlier: Vec<Earlier>,
 }
@@ -25,10 +27,12 @@ Plan the change below for the repo in this folder. Read its code and the map of 
 
 impl PlanBrief<'_> {
     pub(in crate::runs) fn prompt(&self) -> String {
-        let mut sections = vec![("The change", self.title.as_str().to_owned())];
+        let title = self.title.as_str().to_owned();
+        let mut sections = vec![("The change", title), self.description.clone()];
         sections.extend(goal_sections(self.goal));
         sections.extend([
             ("The criteria of the goal", self.criteria()),
+            self.comments.clone(),
             ("The repos of the product", self.repos()),
             ("Changes of the map that a person refused", self.refusals()),
             earlier_section(&self.earlier),

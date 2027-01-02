@@ -11,4 +11,11 @@
 	line-height: var(--text-prose--line-height);
 	overflow-wrap: normal;
 	white-space: pre-wrap;
+
+	/* Not text of the page, so that nobody quotes it as words of the code. */
+	&[data-info]::before {
+		display: block;
+		color: var(--muted-foreground);
+		content: attr(data-info);
+	}
 }

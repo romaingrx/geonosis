@@ -4,23 +4,33 @@
 use std::fmt;
 
 use api::goals::Criterion;
+use kernel::{
+    comments::{QUOTE_LIMIT, Remark},
+    messages::Words,
+};
 
 mod build;
 mod checks;
+mod comments;
+mod description;
 mod plan;
 mod review;
+mod steering;
 mod wanted;
 
+pub(crate) use self::steering::steering;
 pub(super) use self::{
     build::BuildBrief,
     checks::{ChecksBrief, Weak},
+    comments::comments_section,
+    description::description_section,
     plan::PlanBrief,
     review::ReviewBrief,
     wanted::Wanted,
 };
 use crate::{decisions::Earlier, goals::Goal};
 
-type Section = (&'static str, String);
+pub(super) type Section = (&'static str, String);
 
 fn goal_sections(goal: &Goal) -> [Section; 3] {
     [
@@ -82,6 +92,12 @@ fn join(rules: &str, sections: Vec<Section>) -> String {
 
 /// Keeps the prompt short enough for a model.
 const WORDS_LIMIT: usize = 10_000;
+const _: () = assert!(
+    Remark::MAX_CHARACTERS <= WORDS_LIMIT
+        && QUOTE_LIMIT <= WORDS_LIMIT
+        && Words::MAX_CHARACTERS <= WORDS_LIMIT,
+    "no comment and no message is cut"
+);
 
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.
 fn lines(text: &str) -> impl Iterator<Item = &str> {
@@ -90,6 +106,19 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The words of somebody, so that a heading in them is no heading of the prompt.
+struct WholeQuote<'a>(&'a str);
+
+impl fmt::Display for WholeQuote<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, line) in lines(self.0).enumerate() {
+            let start = if index == 0 { "" } else { "\n" };
+            write!(f, "{start}{}", format!("> {line}").trim_end())?;
+        }
+        Ok(())
+    }
+}
+
+/// A [`WholeQuote`] of the first words.
 struct Quoted<'a>(&'a str);
 
 impl fmt::Display for Quoted<'_> {
@@ -97,10 +126,7 @@ impl fmt::Display for Quoted<'_> {
         let Self(words) = self;
         let end = words.char_indices().nth(WORDS_LIMIT);
         let kept = end.and_then(|(end, _)| words.get(..end));
-        for (index, line) in lines(kept.unwrap_or(words)).enumerate() {
-            let start = if index == 0 { "" } else { "\n" };
-            write!(f, "{start}{}", format!("> {line}").trim_end())?;
-        }
+        write!(f, "{}", WholeQuote(kept.unwrap_or(words)))?;
         if kept.is_some() {
             write!(f, "\n\nOnly the first {WORDS_LIMIT} characters are here.")?;
         }

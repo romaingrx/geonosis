@@ -3,7 +3,7 @@
 use std::slice;
 
 use api::{
-    changes::{ChangeDetails, ChangeProof, Cover, Covered},
+    changes::{ChangeDetails, ChangeProof, Cover, Covered, Description},
     decisions::OpenDecision,
 };
 use kernel::{
@@ -17,15 +17,18 @@ use sqlx::PgConnection;
 
 use super::{
     Issue, Issues,
+    description::{description, document},
     saved::{count, current_covers, goal_approval, map_approval},
     service::IssueError,
     store,
 };
 use crate::{
+    comments,
     context::Reader,
     conversations::Conversations,
     decisions::{self, Needed},
     goals::{self, Goal},
+    keys::Key as _,
     numbers::IssueNumber,
     runs, wire,
 };
@@ -58,23 +61,37 @@ impl Issues {
             Some(proof) => Some(runs::found_map(&mut *db, proof.run).await?),
             None => None,
         };
-        let goal = loaded.goal.as_ref().map(|goal| goal.id);
+        let goal_id = loaded.goal.as_ref().map(|goal| goal.id);
         let needed = loaded.needed()?;
         let about = loaded.about();
         let decisions =
-            decisions::details(&mut db, reader, &about, goal, &needed, &loaded.runs).await?;
+            decisions::details(&mut db, reader, &about, goal_id, &needed, &loaded.runs).await?;
+        let comments = comments::of_issue(&mut db, loaded.issue.id).await?;
         let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
 
+        let goal = match &loaded.goal {
+            Some(goal) => Some(goals::details(&mut db, goal).await?),
+            None => None,
+        };
+
+        let description = description(&mut *db, loaded.issue.id).await?;
+
         Ok(ChangeDetails {
+            description: Description {
+                document: document(loaded.issue.id).uuid(),
+                number: description.number.get(),
+                text: description.content.text,
+            },
             covers: loaded.covers(proof.as_ref()),
             proof: proof.zip(found_map).map(|(proof, map)| ChangeProof {
                 code: wire::code(&proof.change.head()),
                 map,
             }),
-            goal: loaded.goal.map(TryInto::try_into).transpose()?,
+            goal,
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
+            comments: comments.into_values().map(Into::into).collect(),
         })
     }
 }
@@ -82,8 +99,8 @@ impl Issues {
 impl Loaded {
     pub(super) async fn read(db: &mut PgConnection, issue: Issue) -> sqlx::Result<Self> {
         let plan = store::planned(&mut *db, issue.id).await?;
-        let goal = match plan.goal {
-            Some(goal) => goals::read(&mut *db, goal.into()).await?,
+        let goal = match plan.goal() {
+            Some(goal) => goals::read(&mut *db, goal).await?,
             None => None,
         };
         Ok(Self {
@@ -157,21 +174,17 @@ impl Loaded {
 
 /// None for a criterion that its goal does not have any more.
 fn cover(covered: &Covered, goal: Option<&Goal>, is_proven: bool) -> Option<Cover> {
-    Some(match covered {
-        Covered::Promise { id, text } => Cover {
-            id: id.clone(),
-            text: text.clone(),
-            check: None,
-            is_proven,
-        },
+    let (text, check) = match covered {
+        Covered::Promise { text, .. } => (text, None),
         Covered::Criterion { id, .. } => {
             let criterion = goal?.criterion(id)?;
-            Cover {
-                id: id.clone(),
-                text: criterion.text.clone(),
-                check: Some(criterion.check.clone()),
-                is_proven,
-            }
+            (&criterion.text, Some(criterion.check.clone()))
         }
+    };
+    Some(Cover {
+        covered: covered.clone(),
+        text: text.clone(),
+        check,
+        is_proven,
     })
 }

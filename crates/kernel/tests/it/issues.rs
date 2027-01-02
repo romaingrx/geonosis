@@ -1,4 +1,9 @@
-use kernel::issues::{InvalidTitle, Title};
+use std::iter;
+
+use kernel::{
+    characters::is_blank,
+    issues::{InvalidTitle, Title},
+};
 
 #[test]
 fn a_title_loses_the_spaces_around_it() {
@@ -81,4 +86,38 @@ fn a_title_is_limited_in_characters_not_bytes() {
         Title::parse(&"é".repeat(Title::MAX_CHARACTERS + 1)),
         Err(InvalidTitle::TooLong)
     );
+}
+
+#[test]
+fn a_longer_text_becomes_one_line() {
+    let title = |text: &str| Title::from_prose(text).unwrap();
+    assert_eq!(title(" Fold\n\tconstants \n").as_str(), "Fold constants");
+    let longest = "é".repeat(Title::MAX_CHARACTERS);
+    assert_eq!(title(&longest).as_str(), longest);
+    let cut = format!("{}…", "é".repeat(Title::MAX_CHARACTERS - 1));
+    assert_eq!(title(&format!("{longest}é")).as_str(), cut);
+}
+
+#[test]
+fn every_text_that_a_person_can_read_becomes_a_title() {
+    let letters = [
+        'a', 'é', ' ', '\n', '\t', '\u{A0}', '\u{200D}', '\u{2800}', '👩', 'ש',
+    ];
+    // Knuth's multiplier, so each run tries the same texts.
+    let mut random: u64 = 1;
+    for length in 0..2_000 {
+        let text: String = iter::repeat_with(|| {
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            letters[usize::from(random.to_be_bytes()[0]) % letters.len()]
+        })
+        .take(length % 500)
+        .collect();
+        let title = Title::from_prose(&text);
+        assert_eq!(title.is_err(), is_blank(&text), "{text:?}");
+        if let Ok(title) = title {
+            assert_eq!(Title::parse(title.as_str()), Ok(title), "{text:?}");
+        }
+    }
 }

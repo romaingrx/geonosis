@@ -1,7 +1,16 @@
-use axum::{body::Body, http::Request};
-use kernel::{issues::Title, products::ProductName};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
+use kernel::{
+    comments::{CONTEXT_LIMIT, QUOTE_LIMIT, Remark},
+    issues::Title,
+    messages::Words,
+    products::ProductName,
+};
 use serde_json::{Value, json};
 use sqlx::{PgPool, types::Uuid};
+use tower::ServiceExt as _;
 
 use crate::{
     client::{ada, people_app, send},
@@ -36,6 +45,16 @@ fn the_contract_and_the_kernel_agree_on_the_longest_texts() {
     assert_eq!(title["maxLength"], json!(Title::MAX_CHARACTERS));
     let product = &contract()["components"]["schemas"]["ProductName"];
     assert_eq!(product["maxLength"], json!(ProductName::MAX_CHARACTERS));
+    let remark = &contract()["components"]["schemas"]["NewComment"]["properties"]["text"];
+    assert_eq!(remark["maxLength"], json!(Remark::MAX_CHARACTERS));
+    let message = &contract()["components"]["schemas"]["NewMessage"]["properties"]["text"];
+    assert_eq!(message["maxLength"], json!(Words::MAX_CHARACTERS));
+    let quote = &contract()["components"]["schemas"]["TextQuote"]["properties"];
+    let limits = [QUOTE_LIMIT, CONTEXT_LIMIT, CONTEXT_LIMIT].map(|limit| json!(limit));
+    assert_eq!(
+        ["exact", "prefix", "suffix"].map(|field| quote[field]["maxLength"].clone()),
+        limits
+    );
 }
 
 #[test]
@@ -84,6 +103,12 @@ async fn the_server_has_every_endpoint_of_the_contract(pool: PgPool) {
                 )
                 .body(Body::empty())
                 .unwrap();
+            if path == "/api/signals" {
+                let Ok(response) = app.oneshot(request).await;
+                // It has no end to wait for.
+                is_served |= response.status() == StatusCode::OK;
+                continue;
+            }
             let (_, body): (_, Value) = send(app, request).await;
             let code = body["code"].as_str().unwrap_or_default();
             is_served |= !["unknown_path", "method_not_allowed"].contains(&code);

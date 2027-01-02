@@ -1,0 +1,319 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id as \"id: KeyColumn\", issue_id as \"issue_id: KeyColumn\", attempt,\n            job as \"job: JobColumn\", input, main_commits,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where issue_id = any($1) order by id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "issue_id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "issue_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "attempt",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "attempt"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "job: JobColumn",
+        "type_info": {
+          "Custom": {
+            "name": "job",
+            "kind": {
+              "Enum": [
+                "plan",
+                "write_checks",
+                "try_checks",
+                "build",
+                "check",
+                "review",
+                "combine",
+                "land",
+                "live_check"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "job"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "input",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "input"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "main_commits",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "main_commits"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "place: PlaceColumn",
+        "type_info": {
+          "Custom": {
+            "name": "place",
+            "kind": {
+              "Enum": [
+                "pod",
+                "local",
+                "core"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "place"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "person_id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "status: StatusColumn",
+        "type_info": {
+          "Custom": {
+            "name": "run_status",
+            "kind": {
+              "Enum": [
+                "asked",
+                "started",
+                "ended"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "outcome: OutcomeColumn",
+        "type_info": {
+          "Custom": {
+            "name": "outcome",
+            "kind": {
+              "Enum": [
+                "passed",
+                "failed",
+                "wrong_check",
+                "broken",
+                "stopped"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "cause: CauseColumn",
+        "type_info": {
+          "Custom": {
+            "name": "cause",
+            "kind": {
+              "Enum": [
+                "lost",
+                "timed_out",
+                "refused",
+                "unusable",
+                "broke_off"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "cause"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "output",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "output"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "purpose: PurposeColumn",
+        "type_info": {
+          "Custom": {
+            "name": "purpose",
+            "kind": {
+              "Enum": [
+                "change",
+                "revert"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "purpose"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "repo: RepoColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "repo"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "base_commit: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "base_commit"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "head_commit: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "head_commit"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "landed_commit: CommitColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "landed_commit"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "proof_id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "proof_id"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "10be0809d52c3a067bdf57b327a7b8f3df0c1de7825e7246c7a9d4da11b4969e"
+}

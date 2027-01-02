@@ -9,7 +9,9 @@ use std::{
 
 use api::{decisions::NewQuestion, runs::Job};
 use async_trait::async_trait;
-use geo::harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task, ToolServer};
+use geo::harness::{
+    Ending, Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task, ToolServer,
+};
 use serde_json::{Value, json};
 
 use crate::{work::do_run, world::World};
@@ -27,6 +29,7 @@ impl Harness for Keeps {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         (*self.0.lock().unwrap()).clone_from(&task.tools);

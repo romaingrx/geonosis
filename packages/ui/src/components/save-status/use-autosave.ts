@@ -20,6 +20,9 @@ export interface UseAutosaveArgs<T> {
 	/** False holds the changes back, as while a required field is empty.
 	 *  Only a flush saves them. */
 	enabled?: boolean;
+	/** The time before a failed value is saved again, in ms, or null to wait for
+	 *  a change or a flush. `failures` counts from 1. Without it, none is. */
+	retryDelay?: (failures: number, error: unknown) => number | null;
 }
 
 /** The status, and the error of the save when it failed. */
@@ -40,12 +43,15 @@ export type Autosave = AutosaveState & {
 interface Failure<T> {
 	value: T;
 	error: unknown;
+	/** How often the value failed. */
+	failures: number;
 }
 
 /**
  * Saves `value` `delay` ms after its last change, one save at a time. A
  * change during a save starts the next save when the save ends. A failed
- * value is not saved again until it changes or a flush asks for it. A change
+ * value is saved again when `retryDelay` says so, when it changes or when a flush
+ * asks for it. A change
  * that still waits saves at once on unmount; call `cancel` first to drop it.
  * Values compare by identity, so pass an immutable value.
  */
@@ -54,6 +60,7 @@ export function useAutosave<T>({
 	save,
 	delay,
 	enabled = true,
+	retryDelay,
 }: UseAutosaveArgs<T>): Autosave {
 	const [saved, setSaved] = useState(value);
 	// The last value that a save tried, that a cancel stopped, or that the
@@ -97,7 +104,14 @@ export function useAutosave<T>({
 				setHandled(pendingValue);
 				// oxlint-disable-next-line no-await-in-loop -- each save must finish before the next value saves, in order.
 				await latest.current.save(pendingValue).catch((error: unknown) => {
-					setFailure({ value: pendingValue, error });
+					setFailure((last) => ({
+						value: pendingValue,
+						error,
+						failures:
+							last !== null && Object.is(last.value, pendingValue)
+								? last.failures + 1
+								: 1,
+					}));
 					throw error;
 				});
 				lastSaved.current = pendingValue;
@@ -136,15 +150,22 @@ export function useAutosave<T>({
 	}, []);
 
 	const pending = enabled && !saving && !Object.is(value, handled);
+	const failed =
+		failure !== null && Object.is(failure.value, value) ? failure : null;
+	const again =
+		enabled && !saving && failed !== null
+			? (retryDelay?.(failed.failures, failed.error) ?? null)
+			: null;
+	const wait = pending ? delay : again;
 	// oxlint-disable-next-line effects/no-direct-effect -- the server keeps the value, outside React.
 	useEffect(() => {
-		if (!pending) return;
+		if (wait === null) return;
 		const id = setTimeout(() => {
 			// The status reports the failure.
 			start().catch(() => undefined);
-		}, delay);
+		}, wait);
 		return () => clearTimeout(id);
-	}, [value, pending, delay, start]);
+	}, [value, wait, failure, start]);
 	useUnmountEffect(() => {
 		const last = pending ? start() : running.current;
 		last
@@ -159,8 +180,8 @@ export function useAutosave<T>({
 	});
 
 	if (saving) return { status: "saving", flush, cancel };
-	if (failure !== null && Object.is(failure.value, value)) {
-		return { status: "failed", error: failure.error, flush, cancel };
+	if (failed !== null) {
+		return { status: "failed", error: failed.error, flush, cancel };
 	}
 	return {
 		status: Object.is(value, saved) ? "saved" : "unsaved",

@@ -29,6 +29,7 @@ allow-build-scripts = [
   "aws-lc-rs",
   "aws-lc-sys",
   "camino",
+  "cookie",
   "cpufeatures",
   "crossbeam-utils",
   "encoding_rs",
