@@ -22,7 +22,7 @@ type HighlightOf = (scope: Scope<ListContexts>) => HighlightStore;
 
 interface Highlights {
 	highlightOf: HighlightOf;
-	/** The page that the person came from, until a list has used it. */
+	/** The page that the person came from, until a list has seen it. */
 	from: string | undefined;
 	setFrom: (from: string | undefined) => void;
 }
@@ -74,13 +74,13 @@ export function useListHighlight(
 	const { highlightOf, from, setFrom } = highlights;
 	const cursor = useHighlightCursor(highlightOf(scope));
 	const comeBack = useEffectEvent(() => {
+		if (from === undefined) return;
+		setFrom(undefined);
 		const { id } = cursor.store.getState();
 		const page = id === undefined ? undefined : pageOf(id);
 		const isCovered = overlayStack.getState().layers.length > 0;
-		if (from === undefined || page === undefined || isCovered) return;
-		if (`${from}/`.startsWith(`${page}/`) && cursor.focusHighlighted()) {
-			setFrom(undefined);
-		}
+		if (page === undefined || isCovered) return;
+		if (`${from}/`.startsWith(`${page}/`)) cursor.focusHighlighted();
 	});
 	const { container } = cursor;
 	// oxlint-disable-next-line effects/no-direct-effect -- the focus lives outside React.

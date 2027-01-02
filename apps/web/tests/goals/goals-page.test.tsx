@@ -164,6 +164,18 @@ describe("the page with all goals", () => {
 		);
 	});
 
+	it("opens a new goal with N G", async () => {
+		const user = userEvent.setup();
+		server.use(handleListMaps({ body: { items: [], next: null } }));
+		listGoals(goal(3));
+		const { router } = openApp("/goals");
+		await row("Outcome 3");
+		await user.keyboard("ng");
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/goals/new"),
+		);
+	});
+
 	it("loads again after a failure", async () => {
 		server.use(handleListGoals(() => errorResponse("internal")));
 		openApp("/goals");
@@ -283,7 +295,9 @@ describe("the issues on the page of a goal", () => {
 	it("leave the focus alone when the editor of the goal closes", async () => {
 		const user = userEvent.setup();
 		listIssues(issue(7));
-		openApp("/goals/3");
+		const { router } = openApp("/issues/7");
+		await screen.findByRole("heading", { name: "Issue 7" });
+		await router.navigate({ to: "/goals/$number", params: { number: 3 } });
 		await user.hover(await row("Issue 7"));
 		await user.keyboard("e");
 		await screen.findByRole("textbox", { name: "Outcome" });
