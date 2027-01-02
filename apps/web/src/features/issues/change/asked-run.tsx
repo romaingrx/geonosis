@@ -28,7 +28,7 @@ export function AskedRun({ decision, runs, comments }: AskedRunProps) {
 					<JobName job={run.job} /> said
 				</Trans>
 			</span>
-			<RunWords run={run} comments={comments} />
+			<RunWords run={run} comments={comments} place="change" />
 		</div>
 	);
 }

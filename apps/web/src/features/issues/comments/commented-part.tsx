@@ -52,6 +52,7 @@ export function CommentedPart({
 					comments={comments}
 					about={about}
 					shown={fold.shown}
+					place="change"
 					onDone={() => button.current?.focus()}
 				/>
 				<FoldButton fold={fold} />

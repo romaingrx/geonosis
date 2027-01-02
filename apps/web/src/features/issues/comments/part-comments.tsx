@@ -5,13 +5,14 @@ import {
 } from "@geonosis/logic/issues";
 import { CommentForm } from "./comment-form";
 import { CommentThreads } from "./comment-threads";
-import type { Comments } from "./use-comments";
+import type { Comments, ThreadPlace } from "./use-comments";
 
 interface PartCommentsProps {
 	comments: Comments;
 	about: CommentPart;
 	/** Those on this part. */
 	shown: ReadonlyArray<Comment>;
+	place: ThreadPlace;
 	/** Gives the focus another place when a comment or the form goes away. */
 	onDone: () => void;
 }
@@ -21,13 +22,19 @@ export function PartComments({
 	comments,
 	about,
 	shown,
+	place,
 	onDone,
 }: PartCommentsProps) {
 	const key = partKey(about);
 	const draft = comments.drafts.find((one) => partKey(one.about) === key);
 	return (
 		<>
-			<CommentThreads comments={comments} shown={shown} onResolved={onDone} />
+			<CommentThreads
+				comments={comments}
+				shown={shown}
+				place={place}
+				onResolved={onDone}
+			/>
 			{draft ? (
 				<div className="pt-2">
 					<CommentForm

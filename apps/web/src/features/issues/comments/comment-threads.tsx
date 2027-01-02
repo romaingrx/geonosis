@@ -1,17 +1,19 @@
 import type { Comment } from "@geonosis/logic/issues";
 import { useLingui } from "@lingui/react/macro";
 import { CommentThread } from "./comment-thread";
-import type { Comments } from "./use-comments";
+import type { Comments, ThreadPlace } from "./use-comments";
 
 interface CommentThreadsProps {
 	comments: Comments;
 	shown: ReadonlyArray<Comment>;
+	place: ThreadPlace;
 	onResolved: () => void;
 }
 
 export function CommentThreads({
 	comments,
 	shown,
+	place,
 	onResolved,
 }: CommentThreadsProps) {
 	const { t } = useLingui();
@@ -23,6 +25,7 @@ export function CommentThreads({
 					<CommentThread
 						comments={comments}
 						comment={comment}
+						place={place}
 						onResolved={onResolved}
 					/>
 				</li>

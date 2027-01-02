@@ -110,19 +110,6 @@ pub(crate) async fn of_issue(
     db: &mut PgConnection,
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
-    // First, so that a comment is never read as open with the reply that resolved it.
-    let replies = sqlx::query!(
-        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
-            login as "by: LoginColumn", reply.written_at as at
-        from comment_reply reply
-        join comment on comment.id = comment_id
-        join person on person.id = reply.written_by
-        where issue_id = $1
-        order by reply.id"#,
-        issue.uuid(),
-    )
-    .fetch_all(&mut *db)
-    .await?;
     let rows = sqlx::query_as!(
         Row,
         r#"select comment.id as "id: KeyColumn", about as "about: Json<CommentPart>",
@@ -133,6 +120,18 @@ pub(crate) async fn of_issue(
         join person author on author.id = written_by
         left join person resolver on resolver.id = resolved_by
         where issue_id = $1"#,
+        issue.uuid(),
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let replies = sqlx::query!(
+        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
+            login as "by: LoginColumn", reply.written_at as at
+        from comment_reply reply
+        join comment on comment.id = comment_id
+        join person on person.id = reply.written_by
+        where issue_id = $1
+        order by reply.id"#,
         issue.uuid(),
     )
     .fetch_all(db)
@@ -154,8 +153,15 @@ pub(crate) async fn of_issue(
     Ok(comments)
 }
 
-/// Those that nobody has resolved, from old to new.
+/// Those that nobody has resolved, from old to new. They stay so until the end of the transaction.
 pub(crate) async fn open(db: &mut PgConnection, issue: IssueId) -> sqlx::Result<Vec<Comment>> {
+    // Otherwise a reply could open one again after it is read and before its replies are.
+    sqlx::query!(
+        "select from comment where issue_id = $1 for share",
+        issue.uuid(),
+    )
+    .execute(&mut *db)
+    .await?;
     let comments = of_issue(db, issue).await?.into_values();
     Ok(comments
         .filter(|comment| comment.resolved.is_none())

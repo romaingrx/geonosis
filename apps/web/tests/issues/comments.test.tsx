@@ -567,6 +567,21 @@ describe("the thread of a comment", () => {
 		).toHaveTextContent(/It shows a day.*Ours or theirs/);
 	});
 
+	it("keeps the box of a reply when its part changes", async () => {
+		const comment = makeComment({ about: criterion(2) });
+		const { queryClient } = await open({ comments: [comment] });
+		await userEvent.click(button("Reply to “Ours or theirs?”"));
+		await userEvent.type(await replyField(), "Ours");
+		show({ comments: [{ ...comment, about: criterion(1) }] });
+		await queryClient.invalidateQueries();
+		const earlier = await screen.findByRole("list", {
+			name: "Comments on an earlier version",
+		});
+		expect(await within(earlier).findByRole("textbox")).toHaveTextContent(
+			"Ours",
+		);
+	});
+
 	it("is in the history with its replies", async () => {
 		const comment = makeComment();
 		const by = { kind: "person", name: "ada" } as const;

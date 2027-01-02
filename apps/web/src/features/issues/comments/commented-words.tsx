@@ -14,7 +14,7 @@ import { hashKey } from "@tanstack/react-query";
 import { useRef } from "react";
 import { FoldButton } from "./fold-button";
 import { PartComments } from "./part-comments";
-import type { Comments } from "./use-comments";
+import type { Comments, ThreadPlace } from "./use-comments";
 import { useFold } from "./use-fold";
 
 interface CommentedWordsProps {
@@ -22,6 +22,7 @@ interface CommentedWordsProps {
 	source: PassageSource;
 	text: string;
 	isMarkdown: boolean;
+	place: ThreadPlace;
 }
 
 /** A text, where a person can comment on the words that they select. */
@@ -30,6 +31,7 @@ export function CommentedWords({
 	source,
 	text,
 	isMarkdown,
+	place,
 }: CommentedWordsProps) {
 	const words = useRef<HTMLDivElement>(null);
 	const sourceKey = hashKey([source]);
@@ -51,6 +53,7 @@ export function CommentedWords({
 					comments={comments}
 					about={about}
 					shown={fold.shown.filter((one) => partKey(one.about) === key)}
+					place={place}
 					onDone={() => words.current?.focus()}
 				/>
 			),

@@ -128,6 +128,7 @@ function PartSection({
 							<CommentThreads
 								comments={comments}
 								shown={[comment]}
+								place="change"
 								onResolved={() => section.current?.focus()}
 							/>
 						</li>

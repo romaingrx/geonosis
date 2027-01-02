@@ -14,10 +14,13 @@ export interface CommentDraft {
 	text: string | null;
 }
 
+/** The thread of a comment can stand in the change and in the history at once. */
+export type ThreadPlace = "change" | "history";
+
 /** A reply that a person writes now. */
 interface ReplyDraft extends Pick<CommentDraft, "text"> {
 	/** The one thread on the page that shows its box. */
-	place: string;
+	place: ThreadPlace;
 }
 
 /** The comments of an issue, and what a person writes now. */

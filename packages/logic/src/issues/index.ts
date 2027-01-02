@@ -38,6 +38,7 @@ export { needsReason } from "./needs-reason";
 export {
 	answerDecisionMutation,
 	openIssueMutation,
+	replyKey,
 	replyToCommentMutation,
 	settleCommentMutation,
 	writeCommentMutation,

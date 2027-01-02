@@ -3,6 +3,7 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleGetMap,
+	handleReplyToComment,
 	handleResolveComment,
 	handleWriteComment,
 } from "@geonosis/api/msw";
@@ -229,6 +230,35 @@ describe("a comment on words that a run said", () => {
 		expect(
 			screen.getAllByRole("button", { name: /^Continue your reply to/ }),
 		).toHaveLength(1);
+	});
+
+	it("sends a reply once, also from two places", async () => {
+		show({ runs: [RUN], comments: [COMMENT] });
+		const sending = new EventTarget();
+		server.use(
+			handleReplyToComment(async () => {
+				await new Promise((resolve) => {
+					sending.addEventListener("refuse", resolve);
+				});
+				return HttpResponse.error();
+			}),
+		);
+		openApp("/issues/7");
+		await userEvent.click(
+			await screen.findByRole("button", { name: /^Reply to/ }),
+		);
+		await userEvent.type(await screen.findByRole("textbox"), "Ours");
+		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
+		const elsewhere = await screen.findByRole("button", {
+			name: /^Continue your reply to/,
+		});
+		expect(elsewhere).toBeEnabled();
+		await userEvent.click(
+			screen.getByRole("button", { name: /^Reply(?! to| and)/ }),
+		);
+		expect(elsewhere).toBeDisabled();
+		sending.dispatchEvent(new Event("refuse"));
+		await waitFor(() => expect(elsewhere).toBeEnabled());
 	});
 
 	it("keeps the box of a reply when the comment is resolved meanwhile", async () => {

@@ -29,14 +29,14 @@ export function ReplyForm({
 	const client = useApiClient();
 	const { t } = useLingui();
 	const { mutate, error, isPending, variables } = useMutation({
-		...replyToCommentMutation(client, useQueryClient(), issue),
-		onSuccess: (_, { reply: { resolve } }) => {
+		...replyToCommentMutation(client, useQueryClient(), { issue, comment: id }),
+		onSuccess: (_, { resolve }) => {
 			onClose();
 			if (resolve) onResolved();
 		},
 	});
 	const line = markdownLine(comment);
-	const isResolving = variables?.reply.resolve === true;
+	const isResolving = variables?.resolve === true;
 	return (
 		<CommentComposer
 			name={t`Reply to “${line}”`}
@@ -45,9 +45,7 @@ export function ReplyForm({
 			isSent={isPending}
 			error={error}
 			onWrite={onWrite}
-			onSend={(text, action) =>
-				mutate({ comment: id, reply: { text, resolve: action === RESOLVE } })
-			}
+			onSend={(text, action) => mutate({ text, resolve: action === RESOLVE })}
 			onClose={onClose}
 		>
 			<SubmitButton

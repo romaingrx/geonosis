@@ -1,4 +1,8 @@
-import { type Comment, settleCommentMutation } from "@geonosis/logic/issues";
+import {
+	type Comment,
+	replyKey,
+	settleCommentMutation,
+} from "@geonosis/logic/issues";
 import { Button } from "@geonosis/ui/button";
 import { IconButton } from "@geonosis/ui/components/icon-button";
 import { markdownLine, MarkdownView } from "@geonosis/ui/components/markdown";
@@ -7,16 +11,21 @@ import { Time } from "@geonosis/ui/components/timezone";
 import { ErrorText } from "@geonosis/ui/forms";
 import { CheckIcon, RestoreIcon } from "@geonosis/ui/icons";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import {
+	useIsMutating,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { useRef } from "react";
 import { saveErrorText } from "../../../components/save-error-text";
 import { useApiClient } from "../../../use-api-client";
 import { ReplyForm } from "./reply-form";
-import type { Comments } from "./use-comments";
+import type { Comments, ThreadPlace } from "./use-comments";
 
 interface CommentThreadProps {
 	comments: Comments;
 	comment: Comment;
+	place: ThreadPlace;
 	/** The thread can be folded then, so the focus needs another place. */
 	onResolved: () => void;
 }
@@ -25,13 +34,14 @@ interface CommentThreadProps {
 export function CommentThread({
 	comments,
 	comment,
+	place,
 	onResolved,
 }: CommentThreadProps) {
 	const { id, by, text, at, replies, resolved } = comment;
 	const client = useApiClient();
 	const { t } = useLingui();
 	const settleButton = useRef<HTMLButtonElement>(null);
-	const place = useId();
+	const isSending = useIsMutating({ mutationKey: replyKey(id) }) > 0;
 	const draft = comments.replies.get(id);
 	const write = (words: string | null) =>
 		comments.writeReply(id, { text: words, place });
@@ -90,6 +100,7 @@ export function CommentThread({
 							variant="ghost"
 							size="sm"
 							className="-my-1 -ml-2.5 w-fit text-muted-foreground"
+							disabled={isSending}
 							aria-label={
 								draft?.text
 									? t`Continue your reply to “${line}”`

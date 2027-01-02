@@ -83,20 +83,19 @@ export function writeCommentMutation(
 	});
 }
 
-export interface ReplyToComment {
-	comment: string;
-	reply: NewReply;
-}
+/** One reply can be written in several places, so each of them sees that it is sent. */
+export const replyKey = (comment: string) => ["reply", comment] as const;
 
 export function replyToCommentMutation(
 	client: Client,
 	queryClient: QueryClient,
-	issue: number,
+	{ issue, comment }: { issue: number; comment: string },
 ) {
-	return mutationOptions<CommentReply, RequestError, ReplyToComment>({
-		mutationFn: ({ comment, reply }) =>
+	return mutationOptions<CommentReply, RequestError, NewReply>({
+		mutationKey: replyKey(comment),
+		mutationFn: (body) =>
 			unwrapSdk(
-				replyToComment({ client, path: { id: comment }, body: reply }),
+				replyToComment({ client, path: { id: comment }, body }),
 				zReplyToCommentResponse,
 			),
 		onSettled: () =>
