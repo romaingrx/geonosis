@@ -18,10 +18,15 @@ export type {
 	IssuePlan,
 	IssueState,
 	Job,
+	LastBuild,
+	LineOrigins,
 	NewAnswer,
 	NewIssue,
 	NewIssueWithGoal,
 	OpenDecision,
+	Origin,
+	OriginCommit,
+	OriginIssue,
 	Outcome,
 	PartCode,
 	PartDifference,
@@ -32,7 +37,14 @@ export type {
 	Topic,
 } from "@geonosis/api/types";
 export { answererName } from "./answerer-name";
-export { codeOf, gitHubUrl, openMergeOf, staleCode } from "./merge-code";
+export { commitOfLine } from "./line-origin";
+export {
+	codeOf,
+	gitHubCommitUrl,
+	gitHubUrl,
+	openMergeOf,
+	staleCode,
+} from "./merge-code";
 export { hasStarted, isOver } from "./run-status";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
@@ -47,6 +59,7 @@ export {
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
+	lineOriginsQueryOptions,
 	openDecisionsQueryOptions,
 } from "./queries";
 export {
@@ -57,4 +70,4 @@ export {
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";
-export { issueKeys } from "./keys";
+export { issueKeys, type PartFile } from "./keys";

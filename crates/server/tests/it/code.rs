@@ -56,7 +56,7 @@ impl Reading {
 
     /// The agent commits these files, one commit for each part, and core asks for the merge.
     pub(crate) async fn build(&mut self, parts: &[Files<'_>]) {
-        let mut commits = vec![self.work.main[&repo()].clone()];
+        let mut commits = vec![self.work.main.get(&repo()).cloned().unwrap()];
         for files in parts {
             let parent = commits.last().unwrap();
             commits.push(self.host.commit(&repo(), &[parent], "Change", files));
@@ -95,6 +95,7 @@ impl Reading {
     async fn part(&self) -> PartCode {
         let (status, code): (_, ChangedCode) = self.ask(self.work.ada, &self.path()).await;
         assert_eq!((status, code.parts.len()), (StatusCode::OK, 1));
+        assert_eq!(code.build.number, 1);
         code.parts.into_iter().next().unwrap()
     }
 

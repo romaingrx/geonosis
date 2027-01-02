@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 interface LiveCodeLinkProps {
 	issue: number;
-	run: Run;
+	run: Run["id"];
 	children: ReactNode;
 }
 
@@ -15,7 +15,7 @@ export function LiveCodeLink({ issue, run, children }: LiveCodeLinkProps) {
 	return (
 		<Link
 			to="/issues/$number/runs/$run/code"
-			params={{ number: issue, run: run.id }}
+			params={{ number: issue, run }}
 			className={cn(inlineLinkClass, "touch-hit-area relative text-foreground")}
 		>
 			{children}

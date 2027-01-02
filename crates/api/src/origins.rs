@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::{commits::CommitHash, times::Timestamp};
+use crate::{code::LastBuild, commits::CommitHash, times::Timestamp};
 
 /// Names a file of a change, as the page with the code shows it.
 #[derive(Clone, Debug, Deserialize, IntoParams, PartialEq, Eq, Serialize)]
@@ -60,10 +60,7 @@ pub enum Origin {
     ThisChange,
     Landed {
         issue: OriginIssue,
-        /// The last build before it landed. Nobody knows which one wrote a line.
-        build: Uuid,
-        /// With that one, all that handed in code.
-        builds: u32,
+        build: LastBuild,
         /// Everybody who had to say yes to the merge.
         approvals: Vec<MergeApproval>,
     },

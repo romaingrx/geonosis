@@ -391,6 +391,7 @@ export type ChangeProof = {
  * The code that a question about a merge covers.
  */
 export type ChangedCode = {
+    build: LastBuild;
     /**
      * In the order in which they land.
      */
@@ -1042,6 +1043,17 @@ export type KeptPiece = {
 };
 
 /**
+ * The last build of a change. Nobody knows which one wrote a line.
+ */
+export type LastBuild = {
+    /**
+     * Its number among all builds of the issue that handed in code, from 1.
+     */
+    number: number;
+    run: string;
+};
+
+/**
  * Where the lines of a file came from that were there before the change.
  */
 export type LineOrigins = {
@@ -1288,14 +1300,7 @@ export type Origin = {
      * Everybody who had to say yes to the merge.
      */
     approvals: Array<MergeApproval>;
-    /**
-     * The last build before it landed. Nobody knows which one wrote a line.
-     */
-    build: string;
-    /**
-     * With that one, all that handed in code.
-     */
-    builds: number;
+    build: LastBuild;
     issue: OriginIssue;
     kind: 'landed';
 } | {

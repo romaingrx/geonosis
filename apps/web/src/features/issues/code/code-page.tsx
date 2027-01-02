@@ -27,12 +27,7 @@ export function CodePage({ issue, decision, part }: CodePageProps) {
 	useCodeCommands(issue.number);
 	if (data) {
 		return (
-			<CodeContent
-				issue={issue}
-				decision={decision}
-				parts={data.parts}
-				part={part}
-			/>
+			<CodeContent issue={issue} decision={decision} code={data} part={part} />
 		);
 	}
 	if (error) {

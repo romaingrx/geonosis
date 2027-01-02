@@ -29,7 +29,18 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { usePreferences } from "../../src/features/preferences/store";
 import { setupApp } from "../app";
 import { reloadStore } from "../reload-store";
-import { A, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
+import {
+	A,
+	answered,
+	B,
+	C,
+	changedCode,
+	DOCS,
+	file,
+	merge,
+	part,
+	SHOP,
+} from "./merge";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -45,7 +56,7 @@ const pageOf = ({ id }: Decision) => `/issues/7/code/${id}`;
 const show = (...decisions: Decision[]) =>
 	server.use(handleGetIssueChange({ body: { ...NO_CHANGE, decisions } }));
 const give = (...parts: PartCode[]) =>
-	server.use(handleGetIssueCode({ body: { parts } }));
+	server.use(handleGetIssueCode({ body: changedCode(...parts) }));
 const openAnswer = async () =>
 	userEvent.click(await screen.findByRole("button", { name: "Answer" }));
 const typeReason = async () => {

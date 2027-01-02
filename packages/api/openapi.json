@@ -3865,9 +3865,13 @@
         "type": "object",
         "description": "The code that a question about a merge covers.",
         "required": [
+          "build",
           "parts"
         ],
         "properties": {
+          "build": {
+            "$ref": "#/components/schemas/LastBuild"
+          },
           "parts": {
             "type": "array",
             "items": {
@@ -5767,6 +5771,27 @@
         ],
         "description": "A [`ConversationPiece`], as people read it."
       },
+      "LastBuild": {
+        "type": "object",
+        "description": "The last build of a change. Nobody knows which one wrote a line.",
+        "required": [
+          "run",
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its number among all builds of the issue that handed in code, from 1.",
+            "minimum": 0
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "LineOrigins": {
         "type": "object",
         "description": "Where the lines of a file came from that were there before the change.",
@@ -6432,7 +6457,6 @@
             "required": [
               "issue",
               "build",
-              "builds",
               "approvals",
               "kind"
             ],
@@ -6445,15 +6469,7 @@
                 "description": "Everybody who had to say yes to the merge."
               },
               "build": {
-                "type": "string",
-                "format": "uuid",
-                "description": "The last build before it landed. Nobody knows which one wrote a line."
-              },
-              "builds": {
-                "type": "integer",
-                "format": "int32",
-                "description": "With that one, all that handed in code.",
-                "minimum": 0
+                "$ref": "#/components/schemas/LastBuild"
               },
               "issue": {
                 "$ref": "#/components/schemas/OriginIssue"

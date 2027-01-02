@@ -409,6 +409,14 @@ export const zConversationPage = z.object({
 });
 
 /**
+ * The last build of a change. Nobody knows which one wrote a line.
+ */
+export const zLastBuild = z.object({
+    number: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    run: z.uuid()
+});
+
+/**
  * One difference between two maps of a product. A person approves the whole list.
  */
 export const zMapDifference = z.union([
@@ -706,6 +714,7 @@ export const zPartCode = z.object({
  * The code that a question about a merge covers.
  */
 export const zChangedCode = z.object({
+    build: zLastBuild,
     parts: z.array(zPartCode)
 });
 
@@ -1107,8 +1116,7 @@ export const zOrigin = z.union([
     }),
     z.object({
         approvals: z.array(zMergeApproval),
-        build: z.uuid(),
-        builds: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        build: zLastBuild,
         issue: zOriginIssue,
         kind: z.enum(['landed'])
     }),

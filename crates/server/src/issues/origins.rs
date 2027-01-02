@@ -24,8 +24,7 @@ use super::{
 use crate::{
     decisions::{self, MergeYes},
     github::{Blame, GitHub},
-    keys::Key as _,
-    numbers::IssueNumber,
+    numbers::{GoalNumber, IssueNumber},
     runs, wire,
 };
 
@@ -40,7 +39,7 @@ impl Issues {
         github: &GitHub,
     ) -> Result<LineOrigins, CodeError> {
         let merge = self.merge(number, merge).await?;
-        let part = (1..).zip(&merge.parts).find(|(number, _)| *number == part);
+        let part = (1..).zip(&merge.parts).find(|(at, _)| *at == part);
         let (_, (part, _)) = part.ok_or(CodeError::NoFile)?;
         let blame = timeout(LIMIT, blame(github, part, path)).await??;
         let others = blame.commits.keys().filter(|commit| !merge.made(commit));
@@ -103,7 +102,7 @@ impl Issues {
 impl Merge {
     /// Whether this is the commit of one of its parts, as it was built or as it landed.
     fn made(&self, commit: &CommitHash) -> bool {
-        let built = self.built.parts.iter().map(|part| &part.commit);
+        let built = self.built.iter();
         let landed = self.parts.iter().map(|(part, _)| &part.head);
         built.chain(landed).any(|made| made == commit)
     }
@@ -125,23 +124,18 @@ fn origin(issue: &Issue, landed: &Landed<'_>, approvals: &[MergeYes]) -> Origin 
     let about = OriginIssue {
         number: issue.number.get(),
         title: issue.title.as_str().to_owned(),
-        goal: issue.goal.map(|goal| goal.get()),
+        goal: issue.goal.map(GoalNumber::get),
     };
     match landed {
         Landed::Revert => Origin::Reverted { issue: about },
-        Landed::Change {
-            build,
-            change,
-            builds,
-        } => {
-            let version = change.version();
+        Landed::Change(built) => {
+            let version = built.change.version();
             let approvals = approvals
                 .iter()
                 .filter(|yes| yes.issue == issue.id && yes.version == version);
             Origin::Landed {
                 issue: about,
-                build: build.id.uuid(),
-                builds: u32::try_from(*builds).unwrap_or(u32::MAX),
+                build: wire::last_build(built),
                 approvals: approvals
                     .map(|yes| MergeApproval {
                         person: yes.person.as_str().to_owned(),

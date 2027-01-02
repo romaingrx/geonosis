@@ -1,7 +1,7 @@
 import type {
+	ChangedCode,
 	Decision,
 	Issue,
-	PartCode,
 	PartDifference,
 } from "@geonosis/logic/issues";
 import { DiffBrowser } from "@geonosis/ui/components/diff";
@@ -12,6 +12,7 @@ import { usePreferences } from "../../preferences/embeds";
 import { CodeHeader } from "./code-header";
 import { CodeNotices } from "./code-notices";
 import { LayoutControl } from "./layout-control";
+import { LineOrigin } from "./line-origin";
 import { MergeAnswer } from "./merge-answer";
 import { PartSteps } from "./part-steps";
 import { SourceLink } from "./source-link";
@@ -19,7 +20,7 @@ import { SourceLink } from "./source-link";
 interface CodeContentProps {
 	issue: Issue;
 	decision: Decision["id"];
-	parts: ReadonlyArray<PartCode>;
+	code: ChangedCode;
 	/** The number of the part to show, from 1. */
 	part: number;
 }
@@ -27,12 +28,13 @@ interface CodeContentProps {
 export function CodeContent({
 	issue,
 	decision,
-	parts,
+	code: { build, parts },
 	part,
 }: CodeContentProps) {
 	const isMobile = useIsMobile();
 	const layout = usePreferences((state) => state.diffLayout);
-	const shown = parts[part - 1] ?? parts[0];
+	const number = parts[part - 1] ? part : 1;
+	const shown = parts[number - 1];
 	return (
 		<>
 			<CodeHeader
@@ -52,6 +54,14 @@ export function CodeContent({
 					isWhole={shown.is_whole}
 					source={<SourceLink difference={shown.difference} />}
 					layout={layout}
+					renderLine={(line) => (
+						<LineOrigin
+							issue={issue}
+							build={build}
+							part={{ decision, number, difference: shown.difference }}
+							line={line}
+						/>
+					)}
 				>
 					<PartSteps parts={parts} current={shown} />
 				</DiffBrowser>

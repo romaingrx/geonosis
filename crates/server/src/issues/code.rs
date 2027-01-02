@@ -2,11 +2,12 @@
 
 use std::time::Duration;
 
-use api::code::{ChangedCode, PartCode};
+use api::code::{ChangedCode, LastBuild, PartCode};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use kernel::{
+    commits::CommitHash,
     ids::DecisionId,
-    repos::{Change, Difference},
+    repos::Difference,
     runs::{as_landed, build_of},
 };
 use thiserror::Error;
@@ -41,8 +42,9 @@ pub(crate) enum CodeError {
 pub(super) struct Merge {
     /// Each part as it landed, or as it was built, with its title.
     pub(super) parts: Vec<(Difference, Option<String>)>,
-    /// The parts as they were built.
-    pub(super) built: Change,
+    /// The commits of the parts as they were built.
+    pub(super) built: Vec<CommitHash>,
+    build: LastBuild,
 }
 
 impl From<sqlx::Error> for CodeError {
@@ -59,7 +61,7 @@ impl Issues {
         merge: DecisionId,
         github: &GitHub,
     ) -> Result<ChangedCode, CodeError> {
-        let Merge { parts, .. } = self.merge(number, merge).await?;
+        let Merge { parts, build, .. } = self.merge(number, merge).await?;
         let calls: Vec<_> = parts.iter().map(|(part, _)| github.files(part)).collect();
         let reading = stream::iter(calls).buffered(CALLS_AT_ONCE);
         let found = timeout(LIMIT, reading.try_collect::<Vec<_>>()).await??;
@@ -70,6 +72,7 @@ impl Issues {
             is_whole: read.is_whole,
         });
         Ok(ChangedCode {
+            build,
             parts: parts.collect(),
         })
     }
@@ -87,12 +90,18 @@ impl Issues {
         let version = decisions::merge_version(&mut *db, issue.id, merge).await?;
         let version = version.ok_or(CodeError::NoMerge)?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
-        let (build, built) = build_of(&runs, &version).ok_or(CodeError::NoMerge)?;
-        let titles = runs::titles_of_build(&mut *db, build.id).await?;
-        let parts = as_landed(&runs, build, &built);
+        let built = build_of(&runs, &version).ok_or(CodeError::NoMerge)?;
+        let titles = runs::titles_of_build(&mut *db, built.run.id).await?;
+        let parts = as_landed(&runs, &built);
         Ok(Merge {
             parts: parts.into_iter().zip(titles).collect(),
-            built,
+            build: wire::last_build(&built),
+            built: built
+                .change
+                .parts
+                .into_iter()
+                .map(|part| part.commit)
+                .collect(),
         })
     }
 }

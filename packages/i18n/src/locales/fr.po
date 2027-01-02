@@ -236,9 +236,17 @@ msgstr "{name} pour <0>{0}</0>"
 msgid "{name} refused {goal}, {time}"
 msgstr "{name} a refusé {goal}, {time}"
 
+#: ../../apps/web/src/features/issues/code/origin-facts.tsx
+msgid "{number, plural, one {Its build} other {Last of # builds}}"
+msgstr "{number, plural, one {Son build} other {Le dernier de # builds}}"
+
 #: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
 msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
+
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "{person} approved it, <0/>"
+msgstr "Approuvé par {person}, <0/>"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "{proven} of {total}"
@@ -423,6 +431,10 @@ msgstr "Construire"
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Bulleted list"
 msgstr "Liste à puces"
+
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "Came back when <0/> was taken out"
+msgstr "Revenue quand <0/> a été retirée"
 
 #: ../../apps/web/src/features/comments/comment-composer.tsx
 #: ../../apps/web/src/features/documents/document-editor.tsx
@@ -715,6 +727,10 @@ msgstr "Différence"
 msgid "Differences"
 msgstr "Différences"
 
+#: ../ui/src/components/diff/diff-view.tsx
+msgid "Differences. The arrow keys choose a line, and Enter opens it."
+msgstr "Différences. Les flèches choisissent une ligne, et Entrée l’ouvre."
+
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "Discard"
 msgstr "Abandonner"
@@ -865,6 +881,10 @@ msgstr "Saisie"
 msgid "Format"
 msgstr "Mise en forme"
 
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "From an earlier part of this change"
+msgstr "D’une partie précédente de ce changement"
+
 #: ../../apps/web/src/features/maps/product-map.tsx
 msgid "From the commit <0/>, saved <1/>"
 msgstr "Du commit <0/>, enregistrée <1/>"
@@ -884,6 +904,10 @@ msgstr "GitHub n’a pas répondu."
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "GitHub did not confirm who you are. Try again in a moment."
 msgstr "GitHub n’a pas confirmé votre identité. Réessayez dans un instant."
+
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "GitHub does not say where this line came from."
+msgstr "GitHub ne dit pas d’où vient cette ligne."
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Go back"
@@ -910,6 +934,10 @@ msgstr "Objectif {goal}"
 #: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
 msgid "Goal {number}, version {0}"
 msgstr "Objectif {number}, version {0}"
+
+#: ../../apps/web/src/features/issues/code/origin-facts.tsx
+msgid "Goal #{goal}"
+msgstr "Objectif #{goal}"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 msgid "Gone"
@@ -1071,6 +1099,11 @@ msgstr "À gauche"
 msgid "Light"
 msgstr "Clair"
 
+#. placeholder {0}: line.number
+#: ../ui/src/components/diff/lines.ts
+msgid "Line {0}"
+msgstr "Ligne {0}"
+
 #: ../ui/src/components/format-menu/formats.ts
 msgid "line rule"
 msgstr "ligne trait"
@@ -1182,6 +1215,11 @@ msgstr "Nouvelle issue"
 msgid "New library"
 msgstr "Nouvelle bibliothèque"
 
+#. placeholder {0}: line.number
+#: ../ui/src/components/diff/lines.ts
+msgid "New line {0}"
+msgstr "Nouvelle ligne {0}"
+
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "New link"
 msgstr "Nouveau lien"
@@ -1197,6 +1235,10 @@ msgstr "Nouvelle partie ou nouveau système"
 #: ../ui/src/data-table/views/view-tabs.tsx
 msgid "New view"
 msgstr "Nouvelle vue"
+
+#: ../../apps/web/src/features/issues/code/line-origin.tsx
+msgid "New, for <0/>"
+msgstr "Nouvelle, pour <0/>"
 
 #: ../../apps/web/src/features/goals/horizons.ts
 msgid "Next"
@@ -1232,6 +1274,10 @@ msgstr "Aucun changement connu"
 #: ../ui/src/data-table/filters/field-picker.tsx
 msgid "No filters match."
 msgstr "Aucun filtre ne correspond."
+
+#: ../../apps/web/src/features/issues/code/origin-facts.tsx
+msgid "No goal"
+msgstr "Aucun objectif"
 
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "No issues yet"
@@ -1570,6 +1616,11 @@ msgstr "Supprimé"
 msgid "Removed library"
 msgstr "Bibliothèque supprimée"
 
+#. placeholder {0}: line.before
+#: ../ui/src/components/diff/lines.ts
+msgid "Removed line {0}"
+msgstr "Ligne supprimée {0}"
+
 #: ../../apps/web/src/features/maps/difference.ts
 msgid "Removed link"
 msgstr "Lien supprimé"
@@ -1829,6 +1880,10 @@ msgstr "Afficher moins de champs"
 msgid "Show fewer versions"
 msgstr "Afficher moins de versions"
 
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "Show it"
+msgstr "L’afficher"
+
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Show only the last save"
 msgstr "Afficher seulement le dernier enregistrement"
@@ -1935,6 +1990,10 @@ msgstr "la construction a abandonné"
 #: ../../apps/web/src/features/issues/answers/use-option-label.ts
 msgid "The change is wrong"
 msgstr "Le changement est en tort"
+
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "The change landed on newer code."
+msgstr "Le changement a été fusionné sur un code plus récent."
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the change of the map"

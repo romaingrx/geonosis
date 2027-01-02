@@ -102,16 +102,11 @@ impl GitHub {
         let found = answer.repository.and_then(|found| found.commit);
         let ranges = found.ok_or_else(empty_answer)?.blame.ranges;
         let mut blame = Blame::default();
-        for RangeAnswer {
-            starting_line,
-            ending_line,
-            commit,
-        } in ranges
-        {
-            blame
-                .ranges
-                .push((starting_line, ending_line, commit.oid.clone()));
-            blame.commits.insert(commit.oid.clone(), commit.into());
+        for range in ranges {
+            let (first, last) = (range.starting_line, range.ending_line);
+            let hash = range.commit.oid.clone();
+            blame.ranges.push((first, last, hash.clone()));
+            blame.commits.insert(hash, range.commit.into());
         }
         Ok(blame)
     }

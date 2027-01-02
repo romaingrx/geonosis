@@ -40,6 +40,8 @@ const VARIABLES: Record<`--diffs-${string}`, string> = {
 	"--diffs-line-height": "20px",
 	"--diffs-addition-color-override": "var(--code-token-inserted)",
 	"--diffs-deletion-color-override": "var(--code-token-deleted)",
+	// Also the color of the chosen line.
+	"--diffs-modified-color-override": "var(--primary)",
 	"--diffs-bg-addition-override": tint("--code-token-inserted"),
 	"--diffs-bg-deletion-override": tint("--code-token-deleted"),
 	"--diffs-bg-separator-override": "var(--well)",

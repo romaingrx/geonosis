@@ -4,7 +4,7 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { movedLine } from "./moved-line";
 import type { DiffFile } from "./types";
 
-type View = CodeViewHandle<undefined, undefined>;
+export type View = CodeViewHandle<undefined, undefined>;
 
 interface Seen {
 	files: ReadonlyArray<DiffFile>;
@@ -32,7 +32,7 @@ export function useSteadyLines(
 
 /** The library gives the header of a file, or only a position, when no line is
  *  at the top. Then it is the first line below. */
-function topLine(view: View): ScrollAnchor | undefined {
+export function topLine(view: View): ScrollAnchor | undefined {
 	const top = view.captureScrollAnchor();
 	const viewer = view.getInstance();
 	if (!viewer || !top || top.type === "line") return top;

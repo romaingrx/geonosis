@@ -1,4 +1,5 @@
 import type {
+	ChangedCode,
 	ChangedFile,
 	Decision,
 	PartCode,
@@ -52,6 +53,16 @@ export const file = (
 	removed: 0,
 	patch: `@@ -1,0 +1,${added} @@\n${"+new\n".repeat(added)}`.trimEnd(),
 	...rest,
+});
+
+export const BUILD = {
+	run: "01a2c1ba-0000-7000-8000-0000000000b1",
+	number: 1,
+};
+
+export const changedCode = (...parts: PartCode[]): ChangedCode => ({
+	build: BUILD,
+	parts,
 });
 
 export const part = (

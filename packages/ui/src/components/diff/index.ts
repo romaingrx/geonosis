@@ -10,4 +10,5 @@ export {
 	type DiffFile,
 	type DiffFileChange,
 	type DiffLayout,
+	type DiffLine,
 } from "./types";

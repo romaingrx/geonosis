@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use api::{
     changes as changes_wire,
+    code::LastBuild,
     commits::{BuiltPart, CommitHash as WireCommit, PartDifference, RepoCommit},
     feed, issues as wire,
     repos::RepoName,
@@ -15,7 +16,7 @@ use kernel::{
     criteria::Covered,
     issues::IssueState,
     repos::{Change, Commits, Difference, InvalidRepo, Part, Repo},
-    runs::{Cause, Job, Outcome, Role},
+    runs::{Built, Cause, Job, Outcome, Role},
     steps::Setback,
 };
 use thiserror::Error;
@@ -159,6 +160,13 @@ pub(crate) fn differences(
     parts
         .map(|(difference, title)| part_difference(&difference, title))
         .collect()
+}
+
+pub(crate) fn last_build(built: &Built<'_>) -> LastBuild {
+    LastBuild {
+        run: built.run.id.uuid(),
+        number: built.number,
+    }
 }
 
 pub(crate) fn part_difference(difference: &Difference, title: Option<String>) -> PartDifference {

@@ -940,11 +940,7 @@ fn check_suites(shared: &Shared, variables: &Value) -> Json<Value> {
 fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
     let folder = lock(shared).root.join(string(variables, "repository"));
     let (commit, path) = (string(variables, "commit"), string(variables, "path"));
-    let found = git(
-        &folder,
-        &["blame", "--porcelain", &commit, "--", &path],
-        b"",
-    );
+    let found = git(&folder, &["blame", "--porcelain", commit, "--", path], b"");
     let Ok(found) = found.map(line) else {
         let error = json!({"type": "NOT_FOUND", "message": "Could not resolve the path"});
         return Json(json!({"data": {"repository": {"commit": null}}, "errors": [error]}));
@@ -957,14 +953,14 @@ fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
         let (first, count): (u32, u32) = (first.parse().ok()?, count.parse().ok()?);
         let show = ["show", "--no-patch", "--format=%an%n%aI%n%B", hash];
         let shown = line(git(&folder, &show, b"").ok()?);
-        let words: Vec<_> = shown.splitn(3, '\n').collect();
+        let about: Vec<_> = shown.splitn(3, '\n').collect();
         Some(json!({
             "startingLine": first,
-            "endingLine": first + count - 1,
+            "endingLine": first.saturating_add(count).saturating_sub(1),
             "commit": {
                 "oid": hash,
-                "message": words[2],
-                "author": {"name": words[0], "date": words[1]},
+                "message": about[2],
+                "author": {"name": about[0], "date": about[1]},
             },
         }))
     });

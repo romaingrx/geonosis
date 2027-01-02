@@ -3,13 +3,15 @@
 use std::time::Duration;
 
 use api::{
+    code::LastBuild,
     errors::ErrorCode,
     issues::Issue,
-    origins::{LineOrigins, Origin, OriginCommit, OriginIssue},
+    origins::{LineOrigins, Origin, OriginCommit, OriginIssue, OriginRange},
 };
 use axum::http::StatusCode;
 use kernel::{
     actors::Caller,
+    commits::CommitHash,
     ids::PersonId,
     products::ProductName,
     runs::{Job, Outcome},
@@ -62,7 +64,7 @@ impl Reading {
 }
 
 fn of_line(origins: &LineOrigins, line: u32) -> &OriginCommit {
-    let holds = |range: &&api::origins::OriginRange| (range.first..=range.last).contains(&line);
+    let holds = |range: &&OriginRange| (range.first..=range.last).contains(&line);
     let range = origins.ranges.iter().find(holds).unwrap();
     let is_it = |one: &&OriginCommit| one.commit == range.commit;
     origins.commits.iter().find(is_it).unwrap()
@@ -91,23 +93,30 @@ async fn neighbouring_lines_lead_to_the_issues_that_wrote_them(pool: PgPool) {
     let ada = reading.work.ada;
     let origins = reading.read(ada, "1", "a").await;
 
-    let base = reading.work.main[&repo()].as_str();
-    assert_eq!(origins.base.0, base, "the numbers of the lines before");
+    let base = reading.work.main.get(&repo()).map(CommitHash::as_str);
+    assert_eq!(
+        Some(origins.base.0.as_str()),
+        base,
+        "the numbers of the lines before"
+    );
     let goal = reading.work.goal.get();
     for (line, number) in [(2, first), (3, second)] {
-        let Origin::Landed {
-            issue: found,
-            build,
-            builds,
-            approvals,
-        } = &of_line(&origins, line).origin
-        else {
-            unreachable!("line {line} landed with an issue");
+        let found = of_line(&origins, line).origin.clone();
+        let approved = match &found {
+            Origin::Landed { approvals, .. } => approvals.clone(),
+            Origin::ThisChange | Origin::Reverted { .. } | Origin::Commit => Vec::new(),
         };
-        assert_eq!(*found, issue(number, goal));
-        assert_eq!((*build, *builds), (reading.build_of(number).await, 1));
-        let people: Vec<_> = approvals.iter().map(|yes| yes.person.as_str()).collect();
+        let people: Vec<_> = approved.iter().map(|yes| yes.person.as_str()).collect();
         assert_eq!(people, ["ada"]);
+        let expected = Origin::Landed {
+            issue: issue(number, goal),
+            build: LastBuild {
+                run: reading.build_of(number).await,
+                number: 1,
+            },
+            approvals: approved,
+        };
+        assert_eq!(found, expected, "line {line}");
     }
 
     let old = of_line(&origins, 1);
@@ -186,7 +195,7 @@ async fn a_line_that_came_back_says_which_change_was_taken_out(pool: PgPool) {
     let (host, work) = (&reading.host, &mut reading.work);
     work.say_yes().await;
     let run = work.until_running(|job| *job == Job::LiveCheck).await;
-    let landed = work.main[&repo()].clone();
+    let landed = work.main.get(&repo()).cloned().unwrap();
     let back = host.commit(&repo(), &[&landed], "Revert", MAIN);
     work.real = Some(Real {
         earlier: Vec::new(),
@@ -196,7 +205,7 @@ async fn a_line_that_came_back_says_which_change_was_taken_out(pool: PgPool) {
     work.seen.insert(run, Seen::Finished(Outcome::Failed));
     work.run_until(|step| matches!(step, Step::Back { .. }))
         .await;
-    assert_eq!(work.main[&repo()], back);
+    assert_eq!(work.main.get(&repo()), Some(&back));
     reading.build(&[SECOND]).await;
 
     let origins = reading.read(reading.work.ada, "1", "a").await;
