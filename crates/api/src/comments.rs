@@ -77,6 +77,8 @@ pub enum CommentPart {
 pub enum PassageSource {
     /// What a run said.
     Run { run: Uuid },
+    /// What a run asked a person.
+    Question { decision: Uuid },
     /// A text that people edit, as it was in this version.
     Document {
         document: Uuid,

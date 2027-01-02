@@ -1514,6 +1514,9 @@ export type PassageSource = {
     kind: 'run';
     run: string;
 } | {
+    decision: string;
+    kind: 'question';
+} | {
     document: string;
     field: DocumentField;
     kind: 'document';

@@ -19,5 +19,5 @@ export type {
 	CommentTarget,
 	DocumentSource,
 	DocumentText,
-	RunSource,
+	RunText,
 } from "./target";

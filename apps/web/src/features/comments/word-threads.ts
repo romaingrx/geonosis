@@ -2,7 +2,7 @@ import {
 	type Comment,
 	type CommentPart,
 	type DocumentText,
-	type RunSource,
+	type RunText,
 	partKey,
 	textKey,
 } from "@geonosis/logic/comments";
@@ -24,7 +24,7 @@ export interface WordThread {
  *  each resolved one on its own. */
 export function wordThreads(
 	{ all, drafts }: Pick<Comments, "all" | "drafts">,
-	text: RunSource | DocumentText,
+	text: RunText | DocumentText,
 ): WordThread[] {
 	const key = textKey(text);
 	const isHere = (about: CommentPart): about is Passage =>

@@ -1,7 +1,7 @@
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
-import type { IssueComments } from "../../comments/embeds";
+import { type IssueComments, RunTextWords } from "../../comments/embeds";
 import { AnswerForm } from "../answers/answer-form";
 import { useDrafts } from "../answers/drafts";
 import { UnsentDrafts } from "../answers/unsent-drafts";
@@ -22,6 +22,10 @@ interface OpenDecisionsProps {
 	mapChange: ReactNode;
 	comments: IssueComments;
 }
+
+/** Core writes the same words for many issues, so nobody comments on them. */
+const takesComments = ({ subject }: Decision) =>
+	subject.kind === "question" && subject.asker.kind === "run";
 
 export function OpenDecisions({
 	issue,
@@ -55,6 +59,17 @@ export function OpenDecisions({
 							<OpenDecision
 								key={decision.id}
 								question={decision.question}
+								words={
+									takesComments(decision) ? (
+										<RunTextWords
+											comments={comments}
+											source={{ kind: "question", decision: decision.id }}
+											text={decision.question}
+											isMarkdown
+											place="change"
+										/>
+									) : null
+								}
 								waiting={
 									<Waiting
 										subject={decision.subject}

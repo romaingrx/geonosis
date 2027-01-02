@@ -1,7 +1,7 @@
 import {
 	type CommentTarget,
 	type DocumentText,
-	type RunSource,
+	type RunText,
 	partKey,
 } from "@geonosis/logic/comments";
 import { AnnotatedMarkdown } from "@geonosis/ui/components/markdown";
@@ -26,7 +26,7 @@ import { unsentIn, type WordThread, wordThreads } from "./word-threads";
 
 interface CommentedWordsProps {
 	comments: Comments;
-	source: RunSource | DocumentText;
+	source: RunText | DocumentText;
 	/** What a comment on these words is about. Null while they take none. */
 	target: ((quote: TextQuote) => CommentTarget) | null;
 	text: string;
