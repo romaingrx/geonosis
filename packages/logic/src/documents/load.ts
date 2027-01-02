@@ -8,7 +8,7 @@ interface Wanted<TKind extends DocumentKind> {
 	document: string;
 	kind: TKind;
 	number: number;
-	/** The version to compare it with, when it is not the one before it. */
+	/** An older version to compare it with, when it is not the one before it. */
 	since: number | undefined;
 }
 
@@ -38,14 +38,11 @@ export async function loadVersions<TKind extends DocumentKind>(
 				data?.items.some((version) => version.number === number) ? "static" : 0,
 		});
 		const start =
-			since !== undefined && since !== number
+			since !== undefined && since < number
 				? since
 				: versionBefore(versions.items, number);
 		return start === undefined ? undefined : read(start);
 	};
 	const [version, before] = await Promise.all([read(number), beforeOf()]);
-	// The changes go from old to new, whichever of both the address names first.
-	return before && before.info.number > number
-		? { version: before, before: version }
-		: { version, before };
+	return { version, before };
 }

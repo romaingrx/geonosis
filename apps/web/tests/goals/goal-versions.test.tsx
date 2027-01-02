@@ -6,6 +6,7 @@ import {
 } from "@geonosis/api/msw";
 import type { Goal, GoalText } from "@geonosis/logic/goals";
 import { errorResponse, makeGoal } from "@geonosis/logic/testing";
+import { overlayStack } from "@geonosis/ui/overlay-layer";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
@@ -434,11 +435,12 @@ describe("the changes of a version", () => {
 
 	it("go from old to new, whichever version the address names first", async () => {
 		keepVersions([FIRST, SECOND, THIRD]);
-		openApp("/goals/3/versions/1?since=3");
+		const { router } = openApp("/goals/3/versions/1?since=3");
 		const history = await openedHistory();
 		expect(
 			history.getByRole("switch", { name: "Changes since version 1" }),
 		).toBeVisible();
+		expect(router.state.location.href).toBe("/goals/3/versions/3?since=1");
 	});
 
 	it("say that a slow version loads, with the goal behind the window", async () => {
@@ -459,6 +461,22 @@ describe("the changes of a version", () => {
 				selector: "[data-slot=edit-region] *, [data-slot=edit-region]",
 			}),
 		).toBeInTheDocument();
+	});
+
+	it("dim the page once while the next version loads", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND, THIRD]);
+		openApp("/goals/3/versions/3");
+		const history = await openedHistory();
+		server.use(
+			handleGetVersion(async () => {
+				await delay("infinite");
+				return errorResponse("internal");
+			}),
+		);
+		await user.click(history.getByRole("link", { name: "Version 2" }));
+		await screen.findByRole("dialog", { name: "History" });
+		await waitFor(() => expect(overlayStack.getState().layers).toHaveLength(1));
 	});
 
 	it("follow each other with J and K", async () => {
