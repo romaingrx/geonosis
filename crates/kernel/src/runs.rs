@@ -8,7 +8,7 @@ use crate::{
     approvals::Version,
     commits::CommitHash,
     ids::{PersonId, RunId},
-    repos::{Change, Commits, Difference, Part},
+    repos::{Change, Commits, Difference, Part, Repo},
 };
 
 mod code;
@@ -229,6 +229,53 @@ pub fn build_of<'run>(runs: &'run [Run], version: &Version) -> Option<(&'run Run
         .filter(|run| is_build(run))
         .filter_map(|run| Some((run, run.change()?)))
         .rfind(|(_, change)| change.version() == *version)
+}
+
+/// How a commit got to main.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Landed<'run> {
+    Change {
+        /// The last build before it.
+        build: &'run Run,
+        change: Change,
+        /// With that one, all that handed in code.
+        builds: usize,
+    },
+    /// It took a change out again.
+    Revert,
+}
+
+/// None when none of these runs put this commit on main.
+#[must_use]
+pub fn landed_as<'run>(
+    runs: &'run [Run],
+    repo: &Repo,
+    commit: &CommitHash,
+) -> Option<Landed<'run>> {
+    let (landing, attempt) = runs.iter().find_map(|run| match (&run.job, run.output()) {
+        (Job::Land(landing), Some(Output::Landed(landed)))
+            if landing.repo == *repo && landed == commit =>
+        {
+            Some((landing, run.attempt))
+        }
+        _ => None,
+    })?;
+    match landing.purpose {
+        Purpose::Revert => Some(Landed::Revert),
+        Purpose::Change => {
+            let builds = runs.iter().filter(|run| is_build(run));
+            let builds: Vec<_> = builds
+                .filter_map(|run| Some((run, run.change()?)))
+                .collect();
+            let last = builds.iter().rposition(|(run, _)| run.attempt == attempt)?;
+            let (build, change) = builds.into_iter().nth(last)?;
+            Some(Landed::Change {
+                build,
+                change,
+                builds: last.saturating_add(1),
+            })
+        }
+    }
 }
 
 const fn is_build(run: &Run) -> bool {

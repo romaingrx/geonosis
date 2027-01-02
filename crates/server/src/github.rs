@@ -6,6 +6,7 @@
 mod accounts;
 mod api;
 mod app_files;
+mod blame;
 mod combining;
 mod git;
 mod landing;
@@ -30,6 +31,7 @@ use kernel::{
 };
 
 pub(crate) use self::api::CommitWords;
+pub(crate) use self::blame::Blame;
 pub(crate) use self::git::GitService;
 pub(crate) use self::marks::PartNumber;
 pub use self::{

@@ -72,6 +72,7 @@ pub(super) struct EndColumns<'a> {
 /// Everything that the kernel needs to know about a saved run.
 pub(super) struct Row {
     pub(super) id: KeyColumn,
+    pub(super) issue_id: Option<KeyColumn>,
     pub(super) attempt: Option<i32>,
     pub(super) job: JobColumn,
     pub(super) input: Value,

@@ -4,8 +4,8 @@ use kernel::{
     issues::IssueState,
     repos::{Change, Commits, Difference},
     runs::{
-        Cause, Intent, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod, Purpose,
-        Role, Run, Status, as_landed, build_of,
+        Cause, Intent, Job, Landed, Landing, Moment, NotAccepted, Outcome, Output, Place, Pod,
+        Purpose, Role, Run, Status, as_landed, build_of, landed_as,
     },
 };
 
@@ -59,6 +59,58 @@ fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
         ),
     ];
     assert_eq!(build_of(&runs, &change.version()), Some((&runs[0], change)));
+}
+
+/// The second attempt built twice, and the third one after the change came out again.
+#[test]
+fn a_commit_on_main_leads_to_the_last_build_before_it() {
+    let passed = |output| Status::Ended(Outcome::Passed(output));
+    let run = |id, attempt, status| Run {
+        id: RunId::new(id),
+        attempt: Some(attempt),
+        ..build(status)
+    };
+    let built = |id, attempt| {
+        run(
+            id,
+            attempt,
+            passed(Output::Built(vec![part(repo("poggle"), commit(3))])),
+        )
+    };
+    let landed = |id, purpose, on_main| Run {
+        job: Job::Land(Landing {
+            purpose,
+            repo: repo("poggle"),
+            base: commit(1),
+            head: commit(3),
+            proof: RunId::new(1),
+        }),
+        ..run(id, 2, passed(Output::Landed(commit(on_main))))
+    };
+    let runs = [
+        built(1, 1),
+        built(2, 2),
+        run(3, 2, Status::Ended(Outcome::Failed)),
+        built(4, 2),
+        run(5, 2, Status::Ended(Outcome::Failed)),
+        landed(6, Purpose::Change, 7),
+        landed(7, Purpose::Revert, 8),
+        built(8, 3),
+    ];
+    let change = Change {
+        base: [(repo("poggle"), commit(1))].into(),
+        parts: vec![part(repo("poggle"), commit(3))],
+    };
+    let expected = Landed::Change {
+        build: &runs[3],
+        change,
+        builds: 3,
+    };
+    let of = |name, on_main| landed_as(&runs, &repo(name), &commit(on_main));
+    assert_eq!(of("poggle", 7), Some(expected));
+    assert_eq!(of("poggle", 8), Some(Landed::Revert));
+    assert_eq!(of("poggle", 9), None);
+    assert_eq!(of("other", 7), None);
 }
 
 #[test]

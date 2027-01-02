@@ -1041,6 +1041,24 @@ export type KeptPiece = {
     kind: 'broken';
 };
 
+/**
+ * Where the lines of a file came from that were there before the change.
+ */
+export type LineOrigins = {
+    /**
+     * The commit in which the lines have these numbers.
+     */
+    base: CommitHash;
+    /**
+     * Each commit that a range names, once.
+     */
+    commits: Array<OriginCommit>;
+    /**
+     * From the first line to the last. Empty for a new file.
+     */
+    ranges: Array<OriginRange>;
+};
+
 export type LiveCodePage = {
     /**
      * False when the agent can have changed more than core heard of.
@@ -1140,6 +1158,14 @@ export type MapSystem = {
 
 export type Markdown = {
     text: string;
+};
+
+export type MergeApproval = {
+    at: Timestamp;
+    /**
+     * The login of the person.
+     */
+    person: string;
 };
 
 /**
@@ -1253,6 +1279,56 @@ export type OpenDecision = {
  */
 export type OpenDecisions = {
     items: Array<OpenDecision>;
+};
+
+export type Origin = {
+    kind: 'this_change';
+} | {
+    /**
+     * Everybody who had to say yes to the merge.
+     */
+    approvals: Array<MergeApproval>;
+    /**
+     * The last build before it landed. Nobody knows which one wrote a line.
+     */
+    build: string;
+    /**
+     * With that one, all that handed in code.
+     */
+    builds: number;
+    issue: OriginIssue;
+    kind: 'landed';
+} | {
+    issue: OriginIssue;
+    kind: 'reverted';
+} | {
+    kind: 'commit';
+};
+
+export type OriginCommit = {
+    at: Timestamp | null;
+    author: string | null;
+    commit: CommitHash;
+    origin: Origin;
+    /**
+     * The first line of its message.
+     */
+    subject: string;
+};
+
+export type OriginIssue = {
+    /**
+     * The number of its goal. None for work that restores a promise.
+     */
+    goal: number | null;
+    number: number;
+    title: string;
+};
+
+export type OriginRange = {
+    commit: CommitHash;
+    first: number;
+    last: number;
 };
 
 /**
@@ -2328,6 +2404,56 @@ export type GetIssueCodeResponses = {
 };
 
 export type GetIssueCodeResponse = GetIssueCodeResponses[keyof GetIssueCodeResponses];
+
+export type GetIssueCodeOriginsData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query: {
+        /**
+         * The question about the merge of this code.
+         */
+        decision: string;
+        /**
+         * The number of the part in the change, from 1.
+         */
+        part: number;
+        /**
+         * The name that the file has after the change.
+         */
+        path: string;
+    };
+    url: '/api/issues/{number}/code/origins';
+};
+
+export type GetIssueCodeOriginsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+    /**
+     * The code host did not answer
+     */
+    502: ErrorBody;
+};
+
+export type GetIssueCodeOriginsError = GetIssueCodeOriginsErrors[keyof GetIssueCodeOriginsErrors];
+
+export type GetIssueCodeOriginsResponses = {
+    200: LineOrigins;
+};
+
+export type GetIssueCodeOriginsResponse = GetIssueCodeOriginsResponses[keyof GetIssueCodeOriginsResponses];
 
 export type WriteCommentData = {
     body: NewComment;

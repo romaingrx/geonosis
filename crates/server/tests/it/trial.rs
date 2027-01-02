@@ -52,6 +52,7 @@ impl Trial {
         work.main = Commits::from([(repo(), main.clone()), (checks_repo(), start)]);
         work.written = written.to_vec();
         work.real = Some(Real {
+            earlier: Vec::new(),
             head: main.clone(),
             checks,
         });

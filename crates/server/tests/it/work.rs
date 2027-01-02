@@ -64,6 +64,8 @@ pub(crate) struct Work {
 
 #[derive(Clone)]
 pub(crate) struct Real {
+    /// The parts that land before the head.
+    pub(crate) earlier: Vec<CommitHash>,
     pub(crate) head: CommitHash,
     pub(crate) checks: CommitHash,
 }
@@ -487,16 +489,19 @@ impl Work {
             self.main.insert(landing.repo.clone(), landing.head.clone());
             Output::Landed(landing.head.clone())
         } else {
-            Output::Built(vec![Part {
+            let parts = self.parts().into_iter().map(|commit| Part {
                 repo: repo(),
-                commit: self.head(),
-            }])
+                commit,
+            });
+            Output::Built(parts.collect())
         }
     }
 
-    fn head(&mut self) -> CommitHash {
-        let real = self.real.as_ref().map(|real| real.head.clone());
-        real.unwrap_or_else(|| commit(self.new_commit()))
+    fn parts(&mut self) -> Vec<CommitHash> {
+        let Some(Real { earlier, head, .. }) = self.real.clone() else {
+            return vec![commit(self.new_commit())];
+        };
+        earlier.into_iter().chain([head]).collect()
     }
 
     fn checks(&mut self) -> CommitHash {
@@ -536,7 +541,13 @@ impl Work {
                     fate: Fate::CaughtBy { check: name() },
                 }],
             },
-            Job::Build { .. } => built_at(&self.head()),
+            Job::Build { .. } => RunResult::Built {
+                code: self
+                    .parts()
+                    .iter()
+                    .map(|commit| part(&repo(), commit, None))
+                    .collect(),
+            },
             Job::Check { .. } => RunResult::Checked {
                 results: vec![CheckResult {
                     name: name(),

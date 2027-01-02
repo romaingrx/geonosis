@@ -99,7 +99,11 @@ async fn check(pool: PgPool, changed: [&str; 3]) -> Ended {
 
     let mut work = Work::new(pool).await;
     work.main = Commits::from([(repo(), base), (checks_repo(), start)]);
-    work.real = Some(Real { head, checks });
+    work.real = Some(Real {
+        earlier: Vec::new(),
+        head,
+        checks,
+    });
     let run = work
         .until_running(|job| matches!(job, Job::Check { .. }))
         .await;

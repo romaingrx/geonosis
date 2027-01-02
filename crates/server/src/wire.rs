@@ -174,7 +174,7 @@ fn repo_name(repo: &Repo) -> RepoName {
     RepoName(repo.as_str().to_owned())
 }
 
-fn commit_hash(commit: &CommitHash) -> WireCommit {
+pub(crate) fn commit_hash(commit: &CommitHash) -> WireCommit {
     WireCommit(commit.as_str().to_owned())
 }
 

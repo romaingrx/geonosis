@@ -914,6 +914,9 @@ async fn graph(
     if query.contains("checkSuites") {
         return Ok(check_suites(&shared, &body["variables"]));
     }
+    if query.contains("blame(") {
+        return Ok(blame(&shared, &body["variables"]));
+    }
     if query.starts_with("query") {
         return Ok(pull_state(&shared, &body["variables"]["branch"]));
     }
@@ -932,6 +935,41 @@ fn check_suites(shared: &Shared, variables: &Value) -> Json<Value> {
     };
     let commit = json!({"checkSuites": {"nodes": suites}});
     Json(json!({"data": {"repository": {"commit": commit}}}))
+}
+
+fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
+    let folder = lock(shared).root.join(string(variables, "repository"));
+    let (commit, path) = (string(variables, "commit"), string(variables, "path"));
+    let found = git(
+        &folder,
+        &["blame", "--porcelain", &commit, "--", &path],
+        b"",
+    );
+    let Ok(found) = found.map(line) else {
+        let error = json!({"type": "NOT_FOUND", "message": "Could not resolve the path"});
+        return Json(json!({"data": {"repository": {"commit": null}}, "errors": [error]}));
+    };
+    let ranges = found.lines().filter_map(|header| {
+        let words: Vec<_> = header.split(' ').collect();
+        let [hash, _, first, count] = words[..] else {
+            return None;
+        };
+        let (first, count): (u32, u32) = (first.parse().ok()?, count.parse().ok()?);
+        let show = ["show", "--no-patch", "--format=%an%n%aI%n%B", hash];
+        let shown = line(git(&folder, &show, b"").ok()?);
+        let words: Vec<_> = shown.splitn(3, '\n').collect();
+        Some(json!({
+            "startingLine": first,
+            "endingLine": first + count - 1,
+            "commit": {
+                "oid": hash,
+                "message": words[2],
+                "author": {"name": words[0], "date": words[1]},
+            },
+        }))
+    });
+    let ranges: Vec<_> = ranges.collect();
+    Json(json!({"data": {"repository": {"commit": {"blame": {"ranges": ranges}}}}}))
 }
 
 fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {

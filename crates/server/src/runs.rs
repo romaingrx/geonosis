@@ -32,7 +32,7 @@ pub(crate) use self::{
     routes::{Contract, NotOpen, Own, routes},
     service::{ask, end, renew, save_images, start},
     store::{
-        NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue,
+        NewRun, found_map, landing_beside, lock, of_issue, of_issues, open_in_pods, plans_of_issue,
         titles_of_build,
     },
 };

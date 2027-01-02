@@ -11,6 +11,7 @@ pub mod feed;
 pub mod goals;
 pub mod issues;
 pub mod maps;
+pub mod origins;
 pub mod pages;
 pub mod products;
 pub mod repos;

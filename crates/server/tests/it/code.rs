@@ -26,45 +26,63 @@ use crate::{
 };
 
 /// An issue that asks whether its code can go to main, with the code on GitHub.
-struct Reading {
-    host: GitHost,
-    github: GitHub,
-    work: Work,
-    merge: Uuid,
+pub(crate) struct Reading {
+    pub(crate) host: GitHost,
+    pub(crate) github: GitHub,
+    pub(crate) work: Work,
+    pub(crate) merge: Uuid,
 }
 
 impl Reading {
-    async fn new(pool: PgPool, before: Files<'_>, after: Files<'_>) -> Self {
+    pub(crate) async fn new(pool: PgPool, before: Files<'_>, after: Files<'_>) -> Self {
         let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
         let main = host.commit(&repo(), &[], "Main", before);
         host.set_main(&repo(), &main);
-        let head = host.commit(&repo(), &[&main], "Change", after);
-        let repos = [repo(), checks_repo()].into();
-        let github = connect(&host, repos).await.unwrap();
-
+        let github = connect(&host, [repo(), checks_repo()].into())
+            .await
+            .unwrap();
         let mut work = Work::new(pool).await;
         work.main = Commits::from([(repo(), main), (checks_repo(), commit(1))]);
-        work.real = Some(Real {
-            head,
-            checks: commit(2),
-        });
-        work.run_until(|step| *step == Step::Advance(IssueState::Ship))
-            .await;
-        work.until_asked().await;
-        let merge = merge(&work).await;
-        Self {
+        let merge = Uuid::nil();
+        let mut reading = Self {
             host,
             github,
             work,
             merge,
+        };
+        reading.build(&[after]).await;
+        reading
+    }
+
+    /// The agent commits these files, one commit for each part, and core asks for the merge.
+    pub(crate) async fn build(&mut self, parts: &[Files<'_>]) {
+        let mut commits = vec![self.work.main[&repo()].clone()];
+        for files in parts {
+            let parent = commits.last().unwrap();
+            commits.push(self.host.commit(&repo(), &[parent], "Change", files));
         }
+        let head = commits.pop().unwrap();
+        self.work.real = Some(Real {
+            earlier: commits.split_off(1),
+            head,
+            checks: commit(2),
+        });
+        self.work
+            .run_until(|step| *step == Step::Advance(IssueState::Ship))
+            .await;
+        self.work.until_asked().await;
+        self.merge = merge(&self.work).await;
     }
 
     fn path(&self) -> String {
         path(&self.work.issue.to_string(), self.merge)
     }
 
-    async fn ask<T: DeserializeOwned>(&self, person: PersonId, path: &str) -> (StatusCode, T) {
+    pub(crate) async fn ask<T: DeserializeOwned>(
+        &self,
+        person: PersonId,
+        path: &str,
+    ) -> (StatusCode, T) {
         let app = server::people_app(
             self.work.pool.clone(),
             SignIn::Off(person),
@@ -80,12 +98,12 @@ impl Reading {
         code.parts.into_iter().next().unwrap()
     }
 
-    async fn fails(&self, person: PersonId, path: &str) -> (StatusCode, ErrorCode) {
+    pub(crate) async fn fails(&self, person: PersonId, path: &str) -> (StatusCode, ErrorCode) {
         let (status, error): (_, ErrorBody) = self.ask(person, path).await;
         (status, error.code)
     }
 
-    async fn close(&mut self) {
+    pub(crate) async fn close(&mut self) {
         self.work.say_yes().await;
         self.work
             .run_until(|step| *step == Step::Advance(IssueState::Closed))
@@ -208,6 +226,7 @@ async fn a_part_that_landed_on_a_newer_main_shows_as_it_landed(pool: PgPool) {
     let landed = host.commit(&repo(), &[&moved], "Change", landed);
     reading.work.main.insert(repo(), moved.clone());
     reading.work.real = Some(Real {
+        earlier: Vec::new(),
         head: landed.clone(),
         checks: commit(2),
     });

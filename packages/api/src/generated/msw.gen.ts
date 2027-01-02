@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddCodeData, AddCodeErrors, AddCodeResponses, AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueWithGoalData, CreateIssueWithGoalErrors, CreateIssueWithGoalResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunCodeErrors, GetRunCodeResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
+import type { AddCodeData, AddCodeErrors, AddCodeResponses, AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueWithGoalData, CreateIssueWithGoalErrors, CreateIssueWithGoalResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeOriginsErrors, GetIssueCodeOriginsResponses, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunCodeErrors, GetRunCodeResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -576,6 +576,37 @@ export function handleGetIssueCode(response?: HandleGetIssueCodeResponse | HttpR
     }, options);
 }
 
+export type HandleGetIssueCodeOriginsResponse = {
+    body: GetIssueCodeOriginsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/issues/{number}/code/origins` operation.
+ */
+export function handleGetIssueCodeOrigins(response?: HandleGetIssueCodeOriginsResponse | HttpResponseResolver<{
+    number: string;
+}, never, GetIssueCodeOriginsResponses[200] | GetIssueCodeOriginsErrors[400] | GetIssueCodeOriginsErrors[401] | GetIssueCodeOriginsErrors[404] | GetIssueCodeOriginsErrors[500] | GetIssueCodeOriginsErrors[502]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        number: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/issues/:number/code/origins`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleWriteCommentResponse = {
     body: WriteCommentResponses[201];
     status?: 201;
@@ -1090,6 +1121,10 @@ export type MswHandlerFactories = {
      */
     getIssueCode: typeof handleGetIssueCode;
     /**
+     * Handler for the `GET /api/issues/{number}/code/origins` operation.
+     */
+    getIssueCodeOrigins: typeof handleGetIssueCodeOrigins;
+    /**
      * Handler for the `POST /api/issues/{number}/comments` operation.
      */
     writeComment: typeof handleWriteComment;
@@ -1185,6 +1220,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getIssue: wrap(handleGetIssue),
         getIssueChange: wrap(handleGetIssueChange),
         getIssueCode: wrap(handleGetIssueCode),
+        getIssueCodeOrigins: wrap(handleGetIssueCodeOrigins),
         writeComment: wrap(handleWriteComment),
         getIssueHistory: wrap(handleGetIssueHistory),
         listMaps: wrap(handleListMaps),
@@ -1211,6 +1247,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.getIssueCodeOrigins, overrides.getIssueCodeOrigins),
             invoke(pick.getVersion, overrides.getVersion),
             invoke(pick.comeBack, overrides.comeBack),
             invoke(pick.reopenComment, overrides.reopenComment),

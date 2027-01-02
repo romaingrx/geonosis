@@ -28,8 +28,8 @@ pub(crate) use self::{
     routes::{Contract, routes},
     service::{answers, ask, reassign},
     store::{
-        MapRefusal, Words, asking, checks_refusals, is_paused, map_refusals, merge_refusal,
-        merge_version, of_issue,
+        MapRefusal, MergeYes, Words, asking, checks_refusals, is_paused, map_refusals,
+        merge_approvals, merge_refusal, merge_version, of_issue,
     },
 };
 use crate::{

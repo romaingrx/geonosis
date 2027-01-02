@@ -142,6 +142,7 @@ impl Pod {
         Self::after(pool, async |host, work, base| {
             let start = host.main(&checks_repo());
             work.real = Some(Real {
+                earlier: Vec::new(),
                 head: host.commit(&repo(), &[base], "Change", &[("a", b"three\n")]),
                 checks: host.commit(&checks_repo(), &[&start], "New", &[("check", b"new\n")]),
             });
@@ -433,7 +434,7 @@ async fn a_check_reads_its_change_and_its_checks_and_nothing_else(pool: PgPool) 
     let start = pod.host.main(&checks_repo());
     let later = [("check", &b"later\n"[..])];
     let later = pod.host.commit(&checks_repo(), &[&start], "Later", &later);
-    let Real { head, checks } = pod.work.real.clone().unwrap();
+    let Real { head, checks, .. } = pod.work.real.clone().unwrap();
 
     pod.fetch(&repo(), &pod.newer).await.unwrap_err();
     pod.fetch(&checks_repo(), &later).await.unwrap_err();

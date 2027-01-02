@@ -510,6 +510,18 @@ export const zNewVersion = z.object({
     read: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+export const zOriginIssue = z.object({
+    goal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    number: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    title: z.string()
+});
+
+export const zOriginRange = z.object({
+    commit: zCommitHash,
+    first: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    last: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 /**
  * How a run ended.
  */
@@ -1084,6 +1096,48 @@ export const zMapSummary = z.object({
     saved_at: zTimestamp
 });
 
+export const zMergeApproval = z.object({
+    at: zTimestamp,
+    person: z.string()
+});
+
+export const zOrigin = z.union([
+    z.object({
+        kind: z.enum(['this_change'])
+    }),
+    z.object({
+        approvals: z.array(zMergeApproval),
+        build: z.uuid(),
+        builds: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+        issue: zOriginIssue,
+        kind: z.enum(['landed'])
+    }),
+    z.object({
+        issue: zOriginIssue,
+        kind: z.enum(['reverted'])
+    }),
+    z.object({
+        kind: z.enum(['commit'])
+    })
+]);
+
+export const zOriginCommit = z.object({
+    at: zTimestamp.nullable(),
+    author: z.string().nullable(),
+    commit: zCommitHash,
+    origin: zOrigin,
+    subject: z.string()
+});
+
+/**
+ * Where the lines of a file came from that were there before the change.
+ */
+export const zLineOrigins = z.object({
+    base: zCommitHash,
+    commits: z.array(zOriginCommit),
+    ranges: z.array(zOriginRange)
+});
+
 /**
  * One part of a list.
  */
@@ -1529,6 +1583,18 @@ export const zGetIssueCodeQuery = z.object({
 });
 
 export const zGetIssueCodeResponse = zChangedCode;
+
+export const zGetIssueCodeOriginsPath = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetIssueCodeOriginsQuery = z.object({
+    decision: z.uuid(),
+    part: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    path: z.string()
+});
+
+export const zGetIssueCodeOriginsResponse = zLineOrigins;
 
 export const zWriteCommentBody = zNewComment;
 
