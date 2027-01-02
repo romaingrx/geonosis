@@ -1,5 +1,4 @@
 import type { Decision, Run } from "@geonosis/logic/issues";
-import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
 import {
 	isWritingOn,
@@ -102,9 +101,7 @@ export function OpenDecisions({
 									{decision.subject.kind === "goal" ? goalChange : null}
 								</div>
 								{decision.subject.kind === "map_change" ? (
-									<div className="px-3 pt-1 pb-3 sm:pl-7.5">
-										<HeadingSection>{mapChange}</HeadingSection>
-									</div>
+									<div className="px-3 pt-1 pb-3 sm:pl-7.5">{mapChange}</div>
 								) : null}
 								{/* Two questions of one run would show its words, and one draft, twice. */}
 								{isUnfolded ? (

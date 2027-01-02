@@ -89,17 +89,19 @@ export function OpenDecision({
 				)}
 			</Heading>
 			<CollapsibleContent keepMounted onFocus={onFocus}>
-				{hasWords ? (
-					<div
-						className={cn(
-							textVariants({ weight: "medium" }),
-							"px-3 pb-2 sm:pl-7.5",
-						)}
-					>
-						<HeadingSection>{words}</HeadingSection>
-					</div>
-				) : null}
-				{children}
+				<HeadingSection>
+					{hasWords ? (
+						<div
+							className={cn(
+								textVariants({ weight: "medium" }),
+								"px-3 pb-2 sm:pl-7.5",
+							)}
+						>
+							{words}
+						</div>
+					) : null}
+					{children}
+				</HeadingSection>
 			</CollapsibleContent>
 		</Collapsible>
 	);
