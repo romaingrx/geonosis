@@ -66,6 +66,9 @@ describe("the page of the map", () => {
 			within(facts()).getByRole("heading", { name: "checkout" }),
 		).toBeVisible();
 		expect(facts()).toHaveTextContent("Takes an order to the payment");
+		expect(
+			screen.getByRole("navigation", { name: "Breadcrumb" }),
+		).toHaveTextContent(/^Mapshop$/);
 		expect(facts()).toHaveTextContent("paid_once");
 		expect(facts()).toHaveTextContent("The total is rightNo test guards it");
 		expect(router.state.location.search).toEqual({

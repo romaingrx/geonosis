@@ -3,6 +3,7 @@ import {
 	type CommentPart,
 	partKey,
 } from "@geonosis/logic/comments";
+import type { Goal } from "@geonosis/logic/goals";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
@@ -18,9 +19,11 @@ import {
 	type IssueComments,
 	useFold,
 } from "../../comments/embeds";
+import { EarlierGoalWords } from "./earlier-goal-words";
 import { PartWords } from "./part-words";
 
 interface OtherCommentsProps {
+	goal: Goal | null;
 	comments: IssueComments;
 	/** Whether the part has a place on the page. */
 	isShown: (about: CommentPart) => boolean;
@@ -33,6 +36,7 @@ const isOfRun = (about: CommentPart) =>
 
 /** The comments, and the unsent ones, on parts without a place on the page. */
 export function OtherComments({
+	goal,
 	comments,
 	isShown,
 	isCurrent,
@@ -47,6 +51,7 @@ export function OtherComments({
 		<>
 			<PartSection
 				title={t`Comments on the goal`}
+				goal={goal}
 				comments={comments}
 				all={others.filter(({ about }) => isCurrent(about))}
 				unsent={unsent.filter(
@@ -90,11 +95,13 @@ export function OtherComments({
 
 function PartSection({
 	title,
+	goal = null,
 	comments,
 	all,
 	unsent,
 }: {
 	title: string;
+	goal?: Goal | null;
 	comments: IssueComments;
 	all: ReadonlyArray<Comment>;
 	unsent?: ReadonlyArray<CommentDraft>;
@@ -113,6 +120,9 @@ function PartSection({
 						<li key={comment.id} className="group/fact">
 							<div className="text-muted-foreground">
 								<PartWords comment={comment} />
+								{goal ? (
+									<EarlierGoalWords about={comment.about} goal={goal} />
+								) : null}
 							</div>
 							<CommentThreads
 								comments={comments}

@@ -13,6 +13,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
+import { CONTENT_ID } from "../../src/components/content";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
 
@@ -48,8 +49,15 @@ describe("the page of a goal", () => {
 			await screen.findByRole("heading", { name: "Constants are folded" }),
 		).toBeVisible();
 		expect(screen.getByText("Goal 3")).toBeVisible();
+		const bar = await screen.findByRole("navigation", { name: "Breadcrumb" });
+		expect(bar).toHaveTextContent("IssuesGoal 3 Constants are folded");
+		const content = document.getElementById(CONTENT_ID);
+		for (const name of [/^Edit goal/, /^New issue/])
+			expect(content).not.toContainElement(
+				screen.getByRole("button", { name }),
+			);
 		const page = screen.getByRole("main");
-		expect(page).toHaveTextContent("ada·poggle");
+		expect(page).toHaveTextContent(/Owner.*ada·Productpoggle/);
 		expect(page).toHaveTextContent("RoadmapNow");
 		expect(page).toHaveTextContent("Programs start faster");
 		expect(page).toHaveTextContent("poggle build --fold");

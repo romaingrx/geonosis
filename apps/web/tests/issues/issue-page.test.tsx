@@ -11,6 +11,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { CONTENT_ID } from "../../src/components/content";
 import { setupApp } from "../app";
 import { findFacts } from "./facts";
 import { NO_CHANGE } from "./no-change";
@@ -37,6 +38,9 @@ describe("the page of an issue", () => {
 		).toBeVisible();
 		expect(screen.getByText("#7")).toBeVisible();
 		expect(await findFacts("Status")).toHaveTextContent("BuildStep 2 of 5");
+		expect(document.getElementById(CONTENT_ID)).not.toContainElement(
+			await screen.findByRole("button", { name: /^Edit description/ }),
+		);
 		expect(document.title).toBe("Draw the map · Geonosis");
 		await expectNoAxeViolations(container);
 	});
@@ -45,6 +49,10 @@ describe("the page of an issue", () => {
 		server.use(handleGetIssue({ body: makeIssue({ state: "closed" }) }));
 		openApp("/issues/7");
 		expect(await findFacts("Status")).toHaveTextContent(/^Closed$/);
+		// It can also be closed without a change, so it is not green.
+		expect(
+			(await findFacts("Status")).querySelector("[data-stage]"),
+		).toHaveAttribute("data-stage", "ended");
 	});
 
 	it("says that it loads until the server answers", async () => {

@@ -30,15 +30,13 @@ interface PropertyRowProps {
 
 export function PropertyRow({ icon, end, children }: PropertyRowProps) {
 	return (
-		<li
-			className={cn(textVariants(), "flex min-h-8 min-w-0 items-center gap-2")}
-		>
+		<li className={cn(textVariants(), "flex min-h-8 min-w-0 gap-2 py-1.5")}>
 			{icon ? (
-				<span className="flex size-4 shrink-0 items-center justify-center">
+				<span className="mt-px flex size-4 shrink-0 items-center justify-center">
 					{icon}
 				</span>
 			) : null}
-			<span className="min-w-0 flex-1 truncate">{children}</span>
+			<span className="min-w-0 flex-1 wrap-break-word">{children}</span>
 			{end ? (
 				<span
 					className={cn(

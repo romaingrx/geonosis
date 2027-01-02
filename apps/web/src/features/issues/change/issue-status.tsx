@@ -26,20 +26,14 @@ interface IssueStatusProps {
 /** Where the issue stands, and what it waits for. */
 export function IssueStatus({ issue, change, isLoading }: IssueStatusProps) {
 	const { t, i18n } = useLingui();
-	const { label } = ISSUE_STATES[issue.state];
+	const { label, stage } = ISSUE_STATES[issue.state];
 	const isClosed = issue.state === "closed";
 	const step = issueStates.indexOf(issue.state) + 1;
 	const total = issueStates.length;
 	return (
 		<PropertyGroup title={t`Status`}>
 			<PropertyRow
-				icon={
-					<StatusGlyph
-						stage={isClosed ? "done" : "active"}
-						progress={step / total}
-						decorative
-					/>
-				}
+				icon={<StatusGlyph stage={stage} progress={step / total} decorative />}
 				end={isClosed ? null : t`Step ${step} of ${total}`}
 			>
 				{i18n._(label)}

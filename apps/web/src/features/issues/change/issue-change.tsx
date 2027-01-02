@@ -123,6 +123,7 @@ export function IssueChange({
 			<CoverList covers={change.covers} comments={comments} />
 			{isMapAsked ? null : mapChange}
 			<OtherComments
+				goal={goal}
 				comments={comments}
 				isShown={isShown}
 				isCurrent={isCurrent}

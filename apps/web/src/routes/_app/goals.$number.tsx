@@ -54,7 +54,7 @@ function GoalRoute() {
 	return (
 		<Page
 			title={inlineMarkdownText(goal.text.outcome)}
-			place={t`Goal ${goal.number}`}
+			record={t`Goal ${goal.number}`}
 			width="full"
 			actions={<GoalActions />}
 		>

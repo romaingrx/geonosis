@@ -1,8 +1,6 @@
 import type { DocumentText } from "@geonosis/logic/comments";
-import { Text } from "@geonosis/ui/components/text";
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
 import { CommentedWords } from "./commented-words";
+import { EarlierWords, type RenderVersionLink } from "./earlier-words";
 import type { Comments } from "./use-comments";
 
 interface DocumentWordsProps {
@@ -11,7 +9,7 @@ interface DocumentWordsProps {
 	source: DocumentText & { version: number | null };
 	text: string;
 	/** The page of a version of the document. */
-	renderVersionLink: (version: number, label: ReactNode) => ReactNode;
+	renderVersionLink: RenderVersionLink;
 }
 
 /** A Markdown text of a document, in which a person can comment on words. A
@@ -22,7 +20,6 @@ export function DocumentWords({
 	text,
 	renderVersionLink,
 }: DocumentWordsProps) {
-	const { t } = useLingui();
 	return (
 		<CommentedWords
 			comments={comments}
@@ -41,17 +38,9 @@ export function DocumentWords({
 			text={text}
 			isMarkdown
 			place="change"
-			renderLost={(version) => {
-				const link = renderVersionLink(
-					version,
-					<span className="underline">{t`version ${version}`}</span>,
-				);
-				return (
-					<Text as="p" size="caption" tone="muted">
-						<Trans>These words were in {link}.</Trans>
-					</Text>
-				);
-			}}
+			renderLost={(version) => (
+				<EarlierWords version={version} renderVersionLink={renderVersionLink} />
+			)}
 		/>
 	);
 }

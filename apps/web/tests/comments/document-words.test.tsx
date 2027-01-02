@@ -312,6 +312,8 @@ describe("a comment on words of a goal", () => {
 			expect(list.getByText(words)).toBeVisible();
 			expect(list.getByText(`About ${words}`)).toBeVisible();
 		}
+		for (const link of list.getAllByRole("link", { name: "version 3" }))
+			expect(link).toHaveAttribute("href", "/goals/3/versions/3");
 	});
 
 	it("keeps what a person writes while they edit the goal", async () => {

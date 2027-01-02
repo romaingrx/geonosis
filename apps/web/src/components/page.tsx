@@ -27,6 +27,8 @@ interface PageProps {
 	/** The link to the record that the page is a part of. */
 	parent?: ReactElement;
 	place?: string;
+	/** The number of the record that the page shows, before its title. */
+	record?: string;
 	/** The buttons at the end of the top bar. */
 	actions?: ReactNode;
 	width?: keyof typeof WIDTH;
@@ -41,6 +43,7 @@ export function Page({
 	title,
 	parent,
 	place,
+	record,
 	actions,
 	width = "record",
 	aside,
@@ -84,15 +87,21 @@ export function Page({
 												<>
 													<BreadcrumbSeparator />
 													<BreadcrumbItem>
+														<BreadcrumbPage>{place}</BreadcrumbPage>
+													</BreadcrumbItem>
+												</>
+											)}
+											{record !== undefined && (
+												<>
+													<BreadcrumbSeparator />
+													<BreadcrumbItem>
 														<BreadcrumbPage className="flex min-w-0 gap-2">
 															<span className="shrink-0 text-muted-foreground">
-																{place}
+																{record}
+															</span>{" "}
+															<span className="truncate max-md:hidden">
+																{title}
 															</span>
-															{place === title ? null : (
-																<span className="truncate max-md:hidden">
-																	{title}
-																</span>
-															)}
 														</BreadcrumbPage>
 													</BreadcrumbItem>
 												</>

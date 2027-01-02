@@ -52,7 +52,7 @@ function IssueRoute() {
 	return (
 		<Page
 			title={inlineMarkdownText(issue.title)}
-			place={`#${issue.number}`}
+			record={`#${issue.number}`}
 			width="full"
 			actions={<IssueActions />}
 			aside={

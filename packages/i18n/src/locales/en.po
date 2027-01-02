@@ -1579,6 +1579,7 @@ msgstr "Outcome"
 msgid "Outside"
 msgstr "Outside"
 
+#: ../../apps/web/src/components/record-meta.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Owner"
@@ -1653,6 +1654,7 @@ msgstr "Previous row"
 msgid "Previous week"
 msgstr "Previous week"
 
+#: ../../apps/web/src/components/record-meta.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
@@ -2230,7 +2232,7 @@ msgstr "The server did not answer."
 msgid "Theme"
 msgstr "Theme"
 
-#: ../../apps/web/src/features/comments/document-words.tsx
+#: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "These words were in {link}."
 msgstr "These words were in {link}."
 
@@ -2419,7 +2421,7 @@ msgstr "Version {0}"
 msgid "Version {number} is new"
 msgstr "Version {number} is new"
 
-#: ../../apps/web/src/features/comments/document-words.tsx
+#: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "version {version}"
 msgstr "version {version}"
 

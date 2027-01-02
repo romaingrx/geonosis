@@ -11,6 +11,7 @@ export const STATUS_STAGES = [
 	"pending",
 	"active",
 	"done",
+	"ended",
 	"cancelled",
 ] as const;
 
@@ -41,6 +42,14 @@ export const STAGE = {
 	done: {
 		icon: DoneStatusIcon,
 		glyph: "text-positive",
+		text: "text-muted-foreground",
+		tint: "bg-muted",
+		border: "border-border",
+	},
+	/** Over, without a word on how it went. */
+	ended: {
+		icon: DoneStatusIcon,
+		glyph: "text-muted-foreground",
 		text: "text-muted-foreground",
 		tint: "bg-muted",
 		border: "border-border",

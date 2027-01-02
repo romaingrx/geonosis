@@ -8,9 +8,10 @@ export const ISSUE_STATES: Record<
 	IssueState,
 	{ label: MessageDescriptor; stage: StatusStage }
 > = {
-	plan: { label: msg`Plan`, stage: "pending" },
+	plan: { label: msg`Plan`, stage: "active" },
 	build: { label: msg`Build`, stage: "active" },
 	prove: { label: msg`Prove`, stage: "active" },
 	ship: { label: msg`Ship`, stage: "active" },
-	closed: { label: msg`Closed`, stage: "done" },
+	// An issue can also close without a change.
+	closed: { label: msg`Closed`, stage: "ended" },
 };
