@@ -65,43 +65,40 @@ function widened(row: string, cell: string, count: number): string {
 	return `${open}${`|${cell}`.repeat(count)}|`;
 }
 
-const INVISIBLE =
-	/^[\p{Cc}\p{Default_Ignorable_Code_Point}\u2028\u2029\uFFF9-\uFFFB]$/u;
+const NUMERIC_ENTITY = /&#(?:\d+|x[\da-f]+);/gi;
+const STARTS_WITH_ENTITY = new RegExp(`^${NUMERIC_ENTITY.source}`, "i");
 
-const NUMERIC_ENTITY = /&#(?:\d+|x[\da-f]+);/i;
+const INVISIBLE =
+	/^(?![\t\n])[\p{Cc}\p{Default_Ignorable_Code_Point}\u2028\u2029\uFFF9-\uFFFB]$/u;
 
 /** An entity of an invisible character stays text, because an agent reads it
  *  and a person would not see it. */
+function keepInvisibleEntities(text: string): string {
+	return text.replaceAll(NUMERIC_ENTITY, (entity) =>
+		INVISIBLE.test(decodeEntities(entity))
+			? entity.replace("&", "&amp;")
+			: entity,
+	);
+}
+
 const INVISIBLE_ENTITY: TokenizerAndRendererExtension = {
 	name: "invisibleEntity",
 	level: "inline",
-	start: (src) => NUMERIC_ENTITY.exec(src)?.index,
+	start: (src) => src.search(NUMERIC_ENTITY),
 	tokenizer(src) {
-		const entity = NUMERIC_ENTITY.exec(src);
-		if (entity?.index !== 0) return undefined;
-		const [raw] = entity;
-		return INVISIBLE.test(decodeEntities(raw))
-			? { type: "text", raw, text: escapeEntities(raw) }
-			: undefined;
+		const raw = STARTS_WITH_ENTITY.exec(src)?.[0] ?? "";
+		const text = keepInvisibleEntities(raw);
+		return text === raw ? undefined : { type: "text", raw, text };
 	},
 };
 
-function escapeEntities(text: string): string {
-	return text.replaceAll("&", "&amp;");
-}
-
-/** An address has no entities: its words are the address as written. */
-function literalAddress(
+/** marked writes the words of an address itself, past the extensions. */
+function withAddressWords(
 	token: Tokens.Link | undefined,
 ): Tokens.Link | undefined {
-	return (
-		token && {
-			...token,
-			tokens: [
-				{ type: "text", raw: token.text, text: escapeEntities(token.text) },
-			],
-		}
-	);
+	if (!token) return undefined;
+	const text = keepInvisibleEntities(token.text);
+	return { ...token, tokens: [{ type: "text", raw: token.text, text }] };
 }
 
 /**
@@ -140,10 +137,10 @@ export function createMarked(): Marked {
 			url(src) {
 				return /^ftp:/i.test(src)
 					? undefined
-					: literalAddress(Tokenizer.prototype.url.call(this, src));
+					: withAddressWords(Tokenizer.prototype.url.call(this, src));
 			},
 			autolink(src) {
-				return literalAddress(Tokenizer.prototype.autolink.call(this, src));
+				return withAddressWords(Tokenizer.prototype.autolink.call(this, src));
 			},
 			link(src) {
 				// An image in the words of a link would be a link in a link.
