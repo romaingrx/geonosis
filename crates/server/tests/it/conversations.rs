@@ -32,7 +32,7 @@ use server::{
     signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::{
     atif,
@@ -311,7 +311,15 @@ async fn a_run_cannot_keep_core_busy_with_parts(pool: PgPool) {
     }
     let (status, _) = ask().await.unwrap();
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // The question for messages waits for its turn instead.
+    let request = Request::get("/api/run/messages").body(Body::empty());
+    let answer = tokio::spawn(send::<Value>(core.clone(), with_token(request.unwrap())));
+    sleep(Duration::from_millis(500)).await;
+    assert!(!answer.is_finished());
     file.unlock().unwrap();
+    let answer = timeout(Duration::from_secs(5), answer).await;
+    assert_eq!(answer.unwrap().unwrap().0, StatusCode::OK);
 }
 
 #[sqlx::test]

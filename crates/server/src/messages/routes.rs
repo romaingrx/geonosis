@@ -27,7 +27,7 @@ use crate::{
     http::{self, Failure, InTime, Json, Path, Query, UsualErrors},
     keys::Key as _,
     moments,
-    runs::{Own, steering},
+    runs::{Own, OwnInTurn, steering},
     state::{Depends, People, Pods},
 };
 
@@ -135,7 +135,7 @@ struct Asked {
 )]
 async fn get_unread_messages(
     State(pods): State<Pods>,
-    InTime(own): InTime<Own>,
+    InTime(OwnInTurn(own)): InTime<OwnInTurn>,
     InTime(Depends(messages)): InTime<Depends<Messages>>,
     Query(Asked { wait }): Query<Asked>,
 ) -> Result<Json<wire::UnreadMessages>, Failure> {

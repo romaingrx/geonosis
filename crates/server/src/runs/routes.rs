@@ -86,6 +86,24 @@ pub(crate) enum NotOpen {
 }
 
 impl Own {
+    async fn new(
+        state: &Pods,
+        runs: Runs,
+        run: RunId,
+        permit: OwnedSemaphorePermit,
+    ) -> Result<Self, Failure> {
+        let asking = runs.clone();
+        let name = counted(permit, async move { asking.product(run).await });
+        let name = name.await.map_err(NotOpen::from)??;
+        let product = state.products.find(&name).cloned();
+        Ok(Self {
+            run,
+            product: product.ok_or_else(|| Failure::new(ErrorCode::Internal, &UnknownProduct))?,
+            runs,
+            open_requests: state.open_requests.clone(),
+        })
+    }
+
     /// Counts as an open request of this run until it is dropped.
     pub(crate) fn admit(&self) -> Result<OwnedSemaphorePermit, TooManyRequests> {
         self.open_requests.admit(self.run)
@@ -138,17 +156,22 @@ impl FromRequestParts<Pods> for Own {
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
         let run = runs.asking()?;
+        Self::new(state, runs, run, state.open_requests.admit(run)?).await
+    }
+}
+
+/// The same, but it waits while the run has too many open requests. Only for a route that ends
+/// when its caller hangs up, because others would pile up.
+pub(crate) struct OwnInTurn(pub(crate) Own);
+
+impl FromRequestParts<Pods> for OwnInTurn {
+    type Rejection = Failure;
+
+    async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
+        let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
+        let run = runs.asking()?;
         let permit = state.open_requests.admit_in_turn(run).await?;
-        let asking = runs.clone();
-        let name = counted(permit, async move { asking.product(run).await });
-        let name = name.await.map_err(NotOpen::from)??;
-        let product = state.products.find(&name).cloned();
-        Ok(Self {
-            run,
-            product: product.ok_or_else(|| Failure::new(ErrorCode::Internal, &UnknownProduct))?,
-            runs,
-            open_requests: state.open_requests.clone(),
-        })
+        Ok(Self(Own::new(state, runs, run, permit).await?))
     }
 }
 
