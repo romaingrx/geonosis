@@ -208,7 +208,9 @@ describe("the page that writes a goal", () => {
 		await user.keyboard("{Tab}{Enter}");
 		await waitFor(() => expect(field("Interface")).toHaveFocus());
 		await user.keyboard("poggle build");
-		await user.click(field("What must be true"));
+		const back = "{Shift>}{Tab}{/Shift}";
+		await user.keyboard(back.repeat(3));
+		expect(field("What must be true")).toHaveFocus();
 		await user.keyboard("It folds sums{Tab}Run fold_sums");
 		await user.keyboard("{Control>}{Enter}{/Control}");
 		await waitFor(() =>
