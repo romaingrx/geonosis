@@ -26,13 +26,16 @@ export function App({ router }: { router: AppRouter }) {
 	);
 }
 
-/** A page keeps its drafts while only its search changes. */
+/** The page of an issue keeps its drafts while a conversation opens beside it. */
 const LeaveBlocker = ({ shouldBlockFn, ...when }: NavigationBlockerOptions) => (
 	<Block
 		{...when}
-		shouldBlockFn={async ({ current, next }) =>
-			current.pathname !== next.pathname && (await shouldBlockFn())
-		}
+		shouldBlockFn={async ({ current, next }) => {
+			const stays =
+				current.routeId === "/_app/issues/$number" &&
+				current.pathname === next.pathname;
+			return !stays && (await shouldBlockFn());
+		}}
 	/>
 );
 
