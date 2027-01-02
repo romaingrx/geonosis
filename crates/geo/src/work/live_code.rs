@@ -30,7 +30,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 const LONGEST_WAIT: Duration = Duration::from_secs(6);
 
 /// Core takes the code for old when it hears nothing for [`CodePart::SILENCE`].
-const LONGEST_SILENCE: Duration = Duration::from_secs(10);
+const LONGEST_SILENCE: Duration = PAUSE.saturating_add(LONGEST_WAIT);
 
 /// Of the JSON. Nobody reads a longer one.
 const MOST_PATCH_BYTES: usize = 256 * 1024;

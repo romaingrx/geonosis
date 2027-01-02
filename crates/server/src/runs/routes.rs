@@ -138,7 +138,7 @@ impl FromRequestParts<Pods> for Own {
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
         let run = runs.asking()?;
-        let permit = state.open_requests.admit(run)?;
+        let permit = state.open_requests.admit_in_turn(run).await?;
         let asking = runs.clone();
         let name = counted(permit, async move { asking.product(run).await });
         let name = name.await.map_err(NotOpen::from)??;

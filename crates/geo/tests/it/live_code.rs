@@ -259,11 +259,11 @@ async fn a_repo_in_the_repo_hides_nothing_else() {
 async fn a_quiet_agent_gives_a_sign_of_life() {
     let world = run(
         "code_quiet",
-        vec![Act::Sleep(Duration::from_secs(5)), COMMIT],
+        vec![Act::Sleep(Duration::from_secs(10)), COMMIT],
     )
     .await;
     assert_eq!(world.code(), [CodePiece::End]);
-    assert_eq!(world.code_parts(), 2);
+    assert_eq!(world.code_parts(), 3);
 }
 
 #[tokio::test]

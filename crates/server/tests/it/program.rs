@@ -294,7 +294,14 @@ async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
 
 #[sqlx::test]
 async fn an_agent_that_waits_does_not_hold_up_the_end(pool: PgPool) {
-    let mut core = AtWork::start(pool, &host().await).await;
+    let host = host().await;
+    let mut core = AtWork::start(pool, &host).await;
+    // The address is open before core answers.
+    let mut first = core.ask("GET /api/run/messages").await;
+    let mut ready = String::new();
+    first.read_to_string(&mut ready).await.unwrap();
+    assert!(ready.starts_with("HTTP/1.1 200"), "{ready}");
+
     let mut stream = core.ask("GET /api/run/messages?wait=true").await;
     let waits = timeout(Duration::from_secs(1), stream.read_u8()).await;
     waits.unwrap_err();

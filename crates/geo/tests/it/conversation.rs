@@ -33,7 +33,7 @@ const LARGE: &str = "-pod/session/tool-results/toolu_1.txt";
 /// What an agent does, one after the other.
 enum Act {
     Write(&'static str, String),
-    /// It tells of a line before it saves it.
+    /// It tells of a line before it saves it, and core has it a second later.
     WriteLate(&'static str, &'static str),
     Cut(&'static str),
     UntilHeard(&'static str),
@@ -100,6 +100,9 @@ impl Harness for Agent<'_> {
                     on_event(Event::Output);
                     sleep(Duration::from_millis(700)).await;
                     self.write(file, text);
+                    let saved = Instant::now();
+                    until_heard(self.world, text).await;
+                    assert!(saved.elapsed() < Duration::from_secs(1));
                 }
                 Act::Cut(file) => {
                     drop(File::create(self.path(file)).unwrap());
@@ -361,7 +364,7 @@ async fn a_killed_pod_leaves_what_core_heard() {
 #[tokio::test]
 async fn a_line_that_comes_after_its_event_reaches_core() {
     let world = World::new("late_line").await;
-    let acts = vec![Act::WriteLate(MAIN, "first\n"), Act::UntilHeard("first")];
+    let acts = vec![Act::WriteLate(MAIN, "first\n")];
     Agent::new(&world, acts).run().await.unwrap();
     assert!(is_complete(&world));
 }
