@@ -8,11 +8,11 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { CommitValue } from "../../../components/commit-value";
 
-/** How much of the issue its newest commits prove. */
+/** What proves the newest commits. */
 export function IssueProof({
-	change: { covers, proof },
+	change: { covers, proof, proof_kind: proofKind },
 }: {
-	change: Pick<ChangeDetails, "covers" | "proof">;
+	change: Pick<ChangeDetails, "covers" | "proof" | "proof_kind">;
 }) {
 	const { t } = useLingui();
 	const total = covers.length;
@@ -20,19 +20,25 @@ export function IssueProof({
 	if (total === 0) return null;
 	return (
 		<PropertyGroup title={t`Proof`}>
-			<PropertyRow
-				icon={
-					<StatusGlyph
-						stage={proven === total ? "done" : "pending"}
-						decorative
-					/>
-				}
-				end={<Segments total={total} done={proven} />}
-			>
-				<Trans>
-					{proven} of {total} proven
-				</Trans>
-			</PropertyRow>
+			{proofKind === "hidden_checks" ? (
+				<PropertyRow
+					icon={
+						<StatusGlyph
+							stage={proven === total ? "done" : "pending"}
+							decorative
+						/>
+					}
+					end={<Segments total={total} done={proven} />}
+				>
+					<Trans>
+						{proven} of {total} proven
+					</Trans>
+				</PropertyRow>
+			) : (
+				<PropertyRow>
+					<Trans>Review and checks of the repo</Trans>
+				</PropertyRow>
+			)}
 			{proof?.code.map(({ repo, commit }) => (
 				<PropertyRow key={repo} end={<CommitValue commit={commit} />}>
 					{repo}

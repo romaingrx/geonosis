@@ -129,7 +129,11 @@ export function IssueChange({
 					/>
 				</Section>
 			) : null}
-			<CoverList covers={change.covers} comments={comments} />
+			<CoverList
+				covers={change.covers}
+				proof_kind={change.proof_kind}
+				comments={comments}
+			/>
 			{isMapAsked ? null : mapChange}
 			<OtherComments
 				goal={goal}

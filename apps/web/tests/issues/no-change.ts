@@ -6,6 +6,7 @@ export const NO_CHANGE: ChangeDetails = {
 	covers: [],
 	planned_map: [],
 	proof: null,
+	proof_kind: "hidden_checks",
 	decisions: [],
 	runs: [],
 	comments: [],

@@ -113,6 +113,7 @@ const CHANGE = {
 	],
 	planned_map: PLANNED,
 	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
+	proof_kind: "hidden_checks",
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
 	comments: [],
@@ -189,6 +190,22 @@ describe("the change on the page of an issue", () => {
 		expect(await findFacts("Status")).toHaveTextContent("Waits for an answer");
 		expect(await findFacts("Proof")).toHaveTextContent("1 of 2 proven");
 		expect(await findFacts("Known cost")).toHaveTextContent("$0.41");
+		await expectNoAxeViolations(container);
+	});
+
+	it("says who judges a change without hidden checks, and never that it is proven", async () => {
+		const { container } = await openChange({ proof_kind: "repo_checks" });
+		expect(rows("What must be true").map((row) => row.textContent)).toEqual([
+			"1It shows a dateOpen it",
+			"2It shows a delay",
+		]);
+		expect(
+			screen.getByText("The reviewer and the checks of the repo judge these."),
+		).toBeVisible();
+		const proof = await findFacts("Proof");
+		expect(proof).toHaveTextContent("Review and checks of the repo");
+		expect(proof).toHaveTextContent("ada/shop");
+		expect(container).not.toHaveTextContent(/proven/i);
 		await expectNoAxeViolations(container);
 	});
 
