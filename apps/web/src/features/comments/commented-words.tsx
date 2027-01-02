@@ -14,7 +14,7 @@ import {
 } from "@geonosis/ui/components/text-notes";
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { CommentThreads } from "./comment-threads";
 import { CommentTool } from "./comment-tool";
 import { type HiddenThread, HiddenThreads } from "./hidden-threads";
@@ -47,23 +47,24 @@ export function CommentedWords({
 	renderLost,
 }: CommentedWordsProps) {
 	const { t } = useLingui();
-	const region = useRef<HTMLDivElement>(null);
 	const threads = wordThreads(comments, source);
+	const { region, opened, change, write, leave, reopen } = useOpenedThread(
+		comments,
+		threads,
+	);
 
-	const { opened, open, change, write } = useOpenedThread(comments, threads);
-	const leave = () => {
-		open(null);
-		region.current?.focus();
-	};
-
-	const contentOf = ({ about, comments: shown, isResolved }: WordThread) =>
+	/** `window` is the key of the window that it stands in, if any. */
+	const contentOf = (
+		{ about, comments: shown, isResolved }: WordThread,
+		window: string | null,
+	) =>
 		isResolved ? (
 			<CommentThreads
 				comments={comments}
 				shown={shown}
 				place={place}
-				onResolved={leave}
-				onReopened={() => open(partKey(about))}
+				onResolved={() => leave(window)}
+				onReopened={() => reopen(partKey(about))}
 			/>
 		) : (
 			<PartComments
@@ -71,7 +72,8 @@ export function CommentedWords({
 				about={about}
 				shown={shown}
 				place={place}
-				onDone={leave}
+				isBare={window !== null}
+				onDone={() => leave(window)}
 			/>
 		);
 	const noteOf = (thread: WordThread): TextNote => {
@@ -99,7 +101,7 @@ export function CommentedWords({
 								)}
 							/>
 						),
-						content: contentOf(thread),
+						content: contentOf(thread, key),
 					},
 		};
 	};
@@ -115,7 +117,7 @@ export function CommentedWords({
 						isLost && read.kind === "document"
 							? renderLost?.(read.version)
 							: null,
-					content: contentOf(thread),
+					content: contentOf(thread, null),
 					isWriting: unsentIn(comments, thread).length > 0,
 				},
 			];
@@ -137,15 +139,14 @@ export function CommentedWords({
 				))
 			}
 		>
-			<div ref={region} tabIndex={-1} className="outline-none">
-				<Text
-					source={text}
-					notes={threads.map((thread) => noteOf(thread))}
-					opened={opened}
-					onOpenedChange={change}
-					renderHidden={(notes) => <HiddenThreads threads={hide(notes)} />}
-				/>
-			</div>
+			<Text
+				source={text}
+				region={region}
+				notes={threads.map((thread) => noteOf(thread))}
+				opened={opened}
+				onOpenedChange={change}
+				renderHidden={(notes) => <HiddenThreads threads={hide(notes)} />}
+			/>
 		</Quotable>
 	);
 }

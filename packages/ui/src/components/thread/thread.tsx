@@ -6,6 +6,8 @@ import { PersonAvatar, personInitials } from "../person";
 import { Time } from "../timezone";
 
 interface ThreadProps {
+	/** Without a card of its own, for a window. */
+	isBare?: boolean;
 	/** Who resolved it and when. The messages are then quiet. */
 	resolved?: ReactNode;
 	/** Controls in the corner, such as the one that resolves it. */
@@ -17,14 +19,28 @@ interface ThreadProps {
 }
 
 /** What people said to each other about one thing. */
-export function Thread({ resolved, action, children, footer }: ThreadProps) {
+export function Thread({
+	isBare = false,
+	resolved,
+	action,
+	children,
+	footer,
+}: ThreadProps) {
 	return (
 		<div
 			data-slot="thread"
-			className="relative flex flex-col gap-3 rounded-lg border bg-card p-3 text-card-foreground in-data-[slot=note]:rounded-none in-data-[slot=note]:border-0 in-data-[slot=note]:bg-transparent in-data-[slot=note]:p-0"
+			className={cn(
+				"relative flex flex-col gap-3",
+				!isBare && "rounded-lg border bg-card p-3 text-card-foreground",
+			)}
 		>
 			{action ? (
-				<div className="absolute top-2 right-2 flex in-data-[slot=note]:-top-1 in-data-[slot=note]:-right-1">
+				<div
+					className={cn(
+						"absolute flex",
+						isBare ? "-top-1 -right-1" : "top-2 right-2",
+					)}
+				>
 					{action}
 				</div>
 			) : null}

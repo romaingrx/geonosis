@@ -21,8 +21,8 @@ interface NoteWindowProps {
 	onClose: () => void;
 	/** The first words of the note. */
 	words: () => HTMLElement | null;
-	/** What opened the note, which gets the focus back. */
-	opener: () => HTMLElement | null;
+	/** What gets the focus, or false when it has its place. */
+	finalFocus: () => HTMLElement | false;
 }
 
 const isVisible = (element: HTMLElement) => element.getClientRects().length > 0;
@@ -40,7 +40,7 @@ export function NoteWindow({
 	onOpen,
 	onClose,
 	words,
-	opener,
+	finalFocus,
 }: NoteWindowProps) {
 	const button = useRef<HTMLButtonElement>(null);
 	const body = useRef<HTMLDivElement>(null);
@@ -78,13 +78,12 @@ export function NoteWindow({
 				}
 				className="p-3"
 				initialFocus={body}
-				finalFocus={opener}
-				sheetFinalFocus={opener}
+				finalFocus={finalFocus}
+				sheetFinalFocus={finalFocus}
 			>
 				<div
 					{...{ [NOT_TEXT]: "" }}
 					ref={body}
-					data-slot="note"
 					tabIndex={-1}
 					className="flex flex-col gap-3 outline-none max-md:px-2"
 				>

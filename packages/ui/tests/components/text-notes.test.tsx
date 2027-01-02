@@ -7,7 +7,7 @@ import {
 } from "@geonosis/ui/components/text-notes";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ReactNode, useState } from "react";
+import { createRef, type ReactNode, useRef, useState } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { markerTops } from "../../src/components/text-notes/marker-tops";
 
@@ -36,8 +36,10 @@ interface ShownProps {
 
 function Markdown({ source = SOURCE, notes }: ShownProps) {
 	const [opened, setOpened] = useState<string | null>(null);
+	const region = useRef<HTMLDivElement>(null);
 	return (
 		<AnnotatedMarkdown
+			region={region}
 			source={source}
 			notes={notes}
 			opened={opened}
@@ -222,6 +224,7 @@ function show() {
 		<Quotes quotes={quotes}>
 			<p>One word.</p>
 			<AnnotatedProse
+				region={createRef()}
 				source="A word, and a word"
 				notes={[note("A word")]}
 				opened={null}

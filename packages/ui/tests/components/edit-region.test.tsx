@@ -2,7 +2,7 @@ import { EditRegion } from "@geonosis/ui/components/edit-region";
 import { AnnotatedProse } from "@geonosis/ui/components/text-notes";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 function setup() {
@@ -40,6 +40,7 @@ describe("EditRegion", () => {
 			const [opened, setOpened] = useState<string | null>(null);
 			return (
 				<AnnotatedProse
+					region={createRef()}
 					source="Some words"
 					notes={[note]}
 					opened={opened}

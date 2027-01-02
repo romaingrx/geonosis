@@ -22,6 +22,7 @@ import {
 	makeIssue,
 } from "@geonosis/logic/testing";
 import type { TextQuote } from "@geonosis/ui/components/text-notes";
+import { noop } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
@@ -304,6 +305,58 @@ describe("a thread beside its words", () => {
 		await commentOnWords("all", "{Escape}");
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		expect(screen.queryByText("all", { selector: "mark" })).toBeNull();
+	});
+
+	it("gives the focus to the text then, and not to another comment", async () => {
+		showIssue({ comments: [commentOn(inDescription(4), "sums")] });
+		openApp("/issues/7");
+		await marker("sums");
+		await commentOnWords("all", "{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() =>
+			expect(document.activeElement).toHaveTextContent("Fold all sums."),
+		);
+	});
+
+	it("keeps a thread open when the answer for another one comes late", async () => {
+		let answer: () => void = noop;
+		const settled = commentOn(inDescription(4), "sums");
+		const other = commentOn(inDescription(4), "Fold");
+		server.use(
+			handleResolveComment(async () => {
+				await new Promise<void>((resolve) => {
+					answer = resolve;
+				});
+				const resolved = { by: "ada", at: "2026-12-29T10:00:00Z" };
+				showIssue({ comments: [{ ...settled, resolved }, other] });
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		showIssue({ comments: [settled, other] });
+		openApp("/issues/7");
+		const first = await openThread("sums");
+		await userEvent.click(first.getByRole("button", { name: /^Resolve/ }));
+		await userEvent.keyboard("{Escape}");
+		const second = await openThread("Fold");
+		await userEvent.click(second.getByRole("button", { name: /^Reply/ }));
+		const box = await second.findByRole("textbox");
+		await waitFor(() => expect(box).toHaveFocus());
+		answer();
+		expect(await screen.findByText("1 resolved comment")).toBeInTheDocument();
+		expect(box).toBeVisible();
+		expect(box).toHaveFocus();
+	});
+
+	it("counts each comment on words that are gone", async () => {
+		showIssue({
+			comments: [
+				commentOn(inDescription(1), "gone"),
+				commentOn(inDescription(1), "gone"),
+			],
+		});
+		openApp("/issues/7");
+		await showHidden("2 comments on earlier words");
+		expect(screen.getAllByText("About gone")).toHaveLength(2);
 	});
 
 	it("opens with Ctrl+Alt+M on the selected words", async () => {

@@ -22,30 +22,34 @@ export function HiddenThreads({
 	const [isUnfolded, setIsUnfolded] = useState(false);
 	if (threads.length === 0) return null;
 	const resolved = threads.filter((one) => one.isResolved).length;
-	const earlier = threads.length - resolved;
+	const earlier = threads
+		.filter((one) => !one.isResolved)
+		.reduce((count, { comments }) => count + comments.length, 0);
 	const shown = isUnfolded ? threads : threads.filter((one) => one.isWriting);
 	return (
 		<>
-			<ShowMoreButton
-				expanded={isUnfolded}
-				onToggle={() => setIsUnfolded((current) => !current)}
-			>
-				{earlier > 0 ? (
-					<Plural
-						value={earlier}
-						one="# comment on earlier words"
-						other="# comments on earlier words"
-					/>
-				) : null}
-				{earlier > 0 && resolved > 0 ? " · " : null}
-				{resolved > 0 ? (
-					<Plural
-						value={resolved}
-						one="# resolved comment"
-						other="# resolved comments"
-					/>
-				) : null}
-			</ShowMoreButton>
+			{earlier + resolved > 0 ? (
+				<ShowMoreButton
+					expanded={isUnfolded}
+					onToggle={() => setIsUnfolded((current) => !current)}
+				>
+					{earlier > 0 ? (
+						<Plural
+							value={earlier}
+							one="# comment on earlier words"
+							other="# comments on earlier words"
+						/>
+					) : null}
+					{earlier > 0 && resolved > 0 ? " · " : null}
+					{resolved > 0 ? (
+						<Plural
+							value={resolved}
+							one="# resolved comment"
+							other="# resolved comments"
+						/>
+					) : null}
+				</ShowMoreButton>
+			) : null}
 			{shown.length > 0 ? (
 				<ul className="flex flex-col gap-4">
 					{shown.map(({ key, about, whenLost, content }) => (

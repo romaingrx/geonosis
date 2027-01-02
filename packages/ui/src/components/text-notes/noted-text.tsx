@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { markerTops, type NoteLine } from "./marker-tops";
 import { type NotePlace, NoteTargetsContext } from "./note-targets";
 import { NoteWindow } from "./note-window";
@@ -8,6 +8,8 @@ import { NOT_TEXT } from "./selected-quote";
 /** A text with notes on some of its words. */
 export interface AnnotatedTextProps {
 	source: string;
+	/** The text, which gets the focus when a note goes away. */
+	region: RefObject<HTMLDivElement | null>;
 	notes: ReadonlyArray<TextNote>;
 	/** The key of the note that is open. */
 	opened: string | null;
@@ -24,6 +26,7 @@ interface NotedTextProps extends Omit<AnnotatedTextProps, "source" | "notes"> {
 
 /** Puts the notes of a text beside it, so that they never move its words. */
 export function NotedText({
+	region,
 	placed: { places, hidden },
 	opened,
 	onOpenedChange,
@@ -65,10 +68,16 @@ export function NotedText({
 		lines.filter(({ hasButton }) => !hasButton).map(({ note }) => note),
 	);
 	const wordsOf = (note: string) => firstWords.current.get(note)?.words ?? null;
-	const openerOf = (note: string) =>
-		opener.current?.note === note
-			? opener.current.from
-			: (firstWords.current.get(note)?.control ?? null);
+	const giveFocusBack = (note: string) => {
+		const control =
+			opener.current?.note === note
+				? opener.current.from
+				: firstWords.current.get(note)?.control;
+		if (control?.isConnected) return control;
+		// The window would take the first button in the text instead.
+		region.current?.focus();
+		return false;
+	};
 	const targets = {
 		opened,
 		open,
@@ -83,7 +92,7 @@ export function NotedText({
 
 	return (
 		<>
-			<div className="relative">
+			<div ref={region} tabIndex={-1} className="relative outline-none">
 				<NoteTargetsContext value={targets}>{children}</NoteTargetsContext>
 				{/* After the text, whose words React has then put in place. */}
 				<div
@@ -103,7 +112,7 @@ export function NotedText({
 								if (note.key === opened) onOpenedChange(null);
 							}}
 							words={() => wordsOf(note.key)}
-							opener={() => openerOf(note.key)}
+							finalFocus={() => giveFocusBack(note.key)}
 						/>
 					))}
 				</div>

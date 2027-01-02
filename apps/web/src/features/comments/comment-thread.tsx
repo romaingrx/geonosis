@@ -26,6 +26,7 @@ interface CommentThreadProps {
 	comments: Comments;
 	comment: Comment;
 	place: ThreadPlace;
+	isBare: boolean;
 	/** The thread can be folded then, so the focus needs another place. */
 	onResolved: () => void;
 	/** Runs also after a reply, which opens the thread again. */
@@ -37,6 +38,7 @@ export function CommentThread({
 	comments,
 	comment,
 	place,
+	isBare,
 	onResolved,
 	onReopened,
 }: CommentThreadProps) {
@@ -59,6 +61,7 @@ export function CommentThread({
 	const writer = <strong>{resolved?.by}</strong>;
 	return (
 		<Thread
+			isBare={isBare}
 			resolved={
 				resolved ? (
 					<Trans>

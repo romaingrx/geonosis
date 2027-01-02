@@ -146,11 +146,13 @@ export interface PopoverSheetContentProps {
 	 *  does not open over it. */
 	initialFocus?: boolean | RefObject<HTMLElement | null>;
 	/** The popover only. */
-	finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
+	finalFocus?:
+		| RefObject<HTMLElement | null>
+		| (() => HTMLElement | false | null);
 	/** The phone sheet only: where the focus goes once the sheet is gone,
 	 *  such as back into a text that the sheet changed. A text field there
 	 *  opens the keyboard, so leave it out for a sheet under another one. */
-	sheetFinalFocus?: () => HTMLElement | null;
+	sheetFinalFocus?: () => HTMLElement | false | null;
 	"data-slot"?: string;
 	children: ReactNode;
 }

@@ -13,6 +13,8 @@ interface PartCommentsProps {
 	/** Those on this part. */
 	shown: ReadonlyArray<Comment>;
 	place: ThreadPlace;
+	/** Without a card of its own, for a window. */
+	isBare?: boolean;
 	/** Gives the focus another place when a comment or the form goes away. */
 	onDone: () => void;
 }
@@ -23,6 +25,7 @@ export function PartComments({
 	about,
 	shown,
 	place,
+	isBare = false,
 	onDone,
 }: PartCommentsProps) {
 	const key = partKey(about);
@@ -33,10 +36,11 @@ export function PartComments({
 				comments={comments}
 				shown={shown}
 				place={place}
+				isBare={isBare}
 				onResolved={onDone}
 			/>
 			{draft ? (
-				<div className="pt-2 in-data-[slot=note]:pt-0">
+				<div className={isBare ? undefined : "pt-2"}>
 					<CommentForm
 						comments={comments}
 						draft={draft}
