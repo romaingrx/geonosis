@@ -865,6 +865,77 @@
       }
     },
     "/api/goals": {
+      "get": {
+        "tags": [
+          "goals"
+        ],
+        "summary": "List the goals, from new to old.",
+        "operationId": "list_goals",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_GoalSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "goals"
@@ -1030,6 +1101,17 @@
               "type": "integer",
               "format": "int32",
               "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "goal",
+            "in": "query",
+            "description": "The number of their goal.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
               "minimum": 1
             }
           }
@@ -5532,6 +5614,51 @@
         },
         "additionalProperties": false
       },
+      "GoalSummary": {
+        "type": "object",
+        "description": "A goal in a list, and how far it is.",
+        "required": [
+          "number",
+          "product",
+          "owner",
+          "outcome",
+          "horizon",
+          "issues",
+          "closed"
+        ],
+        "properties": {
+          "closed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "horizon": {
+            "$ref": "#/components/schemas/Horizon"
+          },
+          "issues": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many issues it has, with the closed ones.",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "description": "The login of the person who approves it."
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          }
+        },
+        "additionalProperties": false
+      },
       "GoalText": {
         "type": "object",
         "required": [
@@ -7283,6 +7410,30 @@
           "broken",
           "stopped"
         ]
+      },
+      "Page_GoalSummary": {
+        "type": "object",
+        "description": "One part of a list.",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GoalSummary"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page. The last page has none."
+          }
+        },
+        "additionalProperties": false
       },
       "Page_Issue": {
         "type": "object",

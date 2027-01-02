@@ -25,6 +25,8 @@ interface GoalWordsProps extends Pick<Goal, "text"> {
 	renderText?: (field: "why" | "interface") => ReactNode;
 	/** A click on a text starts to edit it. Without it, a person can only read. */
 	onEdit?: (field: GoalTextField) => void;
+	/** After the reason, before what the goal asks for. */
+	children?: ReactNode;
 }
 
 export function GoalWords({
@@ -32,6 +34,7 @@ export function GoalWords({
 	renderCriterion,
 	renderText,
 	onEdit,
+	children,
 }: GoalWordsProps) {
 	const { t } = useLingui();
 	const editable = (field: GoalTextField, shown: ReactNode) =>
@@ -47,6 +50,7 @@ export function GoalWords({
 				"why",
 				renderText?.("why") ?? <MarkdownView source={text.why} />,
 			)}
+			{children}
 			{text.interface === "" ? (
 				<div>
 					<Section title={t`Interface`} empty />

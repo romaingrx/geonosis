@@ -637,6 +637,19 @@ export const zGoal = z.object({
     version: z.string()
 });
 
+/**
+ * A goal in a list, and how far it is.
+ */
+export const zGoalSummary = z.object({
+    closed: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    horizon: zHorizon,
+    issues: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    outcome: z.string(),
+    owner: z.string(),
+    product: zProductName
+});
+
 export const zIssue = z.object({
     goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
@@ -663,6 +676,14 @@ export const zNewIssue = z.object({
 export const zNewIssueWithGoal = z.object({
     goal: zGoalText,
     product: zProductName
+});
+
+/**
+ * One part of a list.
+ */
+export const zPageGoalSummary = z.object({
+    items: z.array(zGoalSummary),
+    next: z.string().nullable()
 });
 
 /**
@@ -1642,6 +1663,13 @@ export const zGetVersionResponse = zVersion;
  */
 export const zAllowModelCallResponse = z.void();
 
+export const zListGoalsQuery = z.object({
+    cursor: z.string().optional(),
+    limit: z.int().gte(1).lte(100).optional()
+});
+
+export const zListGoalsResponse = zPageGoalSummary;
+
 export const zCreateGoalBody = zNewGoal;
 
 export const zCreateGoalResponse = zGoal;
@@ -1654,7 +1682,8 @@ export const zGetGoalResponse = zGoal;
 
 export const zListIssuesQuery = z.object({
     cursor: z.string().optional(),
-    limit: z.int().gte(1).lte(100).optional()
+    limit: z.int().gte(1).lte(100).optional(),
+    goal: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional()
 });
 
 export const zListIssuesResponse = zPageIssue;

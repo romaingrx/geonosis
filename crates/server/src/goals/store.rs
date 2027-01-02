@@ -5,13 +5,14 @@ use kernel::{
 };
 use sqlx::PgConnection;
 
-use super::{Goal, Words, document};
+use super::{Goal, Summary, Words, document};
 use crate::{
     columns::{LoginColumn, ProductColumn},
     context::Reader,
     documents::{self, Version},
     keys::{Key as _, KeyColumn},
     numbers::GoalNumber,
+    pages::Slice,
     people::Login,
 };
 
@@ -72,6 +73,47 @@ pub(super) async fn find_for(
     .fetch_optional(&mut *db)
     .await?;
     newest(db, row).await
+}
+
+/// From new to old. Give it a snapshot, so that the counts and the words fit together.
+pub(super) async fn list(
+    db: &mut PgConnection,
+    reader: Reader,
+    slice: &Slice<GoalNumber>,
+) -> sqlx::Result<Vec<Summary>> {
+    let rows = sqlx::query!(
+        r#"select goal.id as "id: KeyColumn", goal.number as "number: GoalNumber",
+            goal.product as "product: ProductColumn", login as "owner: LoginColumn",
+            count(issue.id)::integer as "issues!",
+            (count(issue.id) filter (where state = 'closed'))::integer as "closed!"
+        from goal
+        join person on person.id = goal.owner_id
+        left join issue on goal_id = goal.id
+        where ($1::integer is null or goal.number < $1)
+            and role_in($3, goal.product) is not null
+        group by goal.id, login
+        order by goal.number desc
+        limit $2"#,
+        slice.after.map(GoalNumber::get),
+        slice.rows(),
+        reader.person().uuid(),
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let documents: Vec<_> = rows.iter().map(|row| document(row.id.into())).collect();
+    let words = documents::newest_of::<Words>(db, &documents).await?;
+    Ok(rows
+        .into_iter()
+        .zip(words)
+        .map(|(row, words)| Summary {
+            number: row.number,
+            product: row.product.into(),
+            owner: row.owner.into(),
+            text: words.content,
+            issues: row.issues,
+            closed: row.closed,
+        })
+        .collect())
 }
 
 /// Keeps the goal as it is until the end of the transaction.

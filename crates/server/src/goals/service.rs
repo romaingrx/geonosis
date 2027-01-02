@@ -5,12 +5,13 @@ use kernel::{
 };
 use thiserror::Error;
 
-use super::{Goal, InvalidRevision, Words, details, store};
+use super::{Goal, InvalidRevision, Summary, Words, details, store};
 use crate::{
     context::Context,
     documents,
     history::{Authorized, Change, Entry},
     numbers::GoalNumber,
+    pages::Slice,
 };
 
 /// What a caller can do with goals.
@@ -56,6 +57,12 @@ impl Goals {
             .await?
             .ok_or(GoalError::NotFound(number))?;
         Ok(details(&mut db, &goal).await?)
+    }
+
+    pub(super) async fn list(&self, slice: &Slice<GoalNumber>) -> Result<Vec<Summary>, GoalError> {
+        let reader = self.0.reader()?;
+        let mut db = self.0.snapshot().await?;
+        Ok(store::list(&mut db, reader, slice).await?)
     }
 
     /// Saves a new goal.

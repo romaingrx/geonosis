@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppWaitingRouteImport } from './routes/_app/waiting'
+import { Route as AppGoalsIndexRouteImport } from './routes/_app/goals.index'
 import { Route as AppGoalsNumberRouteImport } from './routes/_app/goals.$number'
 import { Route as AppGoalsNewRouteImport } from './routes/_app/goals.new'
 import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
@@ -53,6 +54,11 @@ const AppMapRoute = AppMapRouteImport.update({
 const AppWaitingRoute = AppWaitingRouteImport.update({
   id: '/waiting',
   path: '/waiting',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGoalsIndexRoute = AppGoalsIndexRouteImport.update({
+  id: '/goals/',
+  path: '/goals/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppGoalsNumberRoute = AppGoalsNumberRouteImport.update({
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/goals/new': typeof AppGoalsNewRoute
   '/issues/$number': typeof AppIssuesNumberRouteWithChildren
   '/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/goals/': typeof AppGoalsIndexRoute
   '/issues/': typeof AppIssuesIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/goals/new': typeof AppGoalsNewRoute
   '/issues/$number': typeof AppIssuesNumberRouteWithChildren
   '/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/goals': typeof AppGoalsIndexRoute
   '/issues': typeof AppIssuesIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/_app/goals/new': typeof AppGoalsNewRoute
   '/_app/issues/$number': typeof AppIssuesNumberRouteWithChildren
   '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/_app/goals/': typeof AppGoalsIndexRoute
   '/_app/issues/': typeof AppIssuesIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/goals/new'
     | '/issues/$number'
     | '/settings/preferences'
+    | '/goals/'
     | '/issues/'
     | '/settings/'
     | '/goals/$number/versions/$version'
@@ -192,6 +202,7 @@ export interface FileRouteTypes {
     | '/goals/new'
     | '/issues/$number'
     | '/settings/preferences'
+    | '/goals'
     | '/issues'
     | '/settings'
     | '/goals/$number/versions/$version'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/_app/goals/new'
     | '/_app/issues/$number'
     | '/_app/settings/preferences'
+    | '/_app/goals/'
     | '/_app/issues/'
     | '/_app/settings/'
     | '/_app/goals/$number/versions/$version'
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       path: '/waiting'
       fullPath: '/waiting'
       preLoaderRoute: typeof AppWaitingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/goals/': {
+      id: '/_app/goals/'
+      path: '/goals'
+      fullPath: '/goals/'
+      preLoaderRoute: typeof AppGoalsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/goals/$number': {
@@ -374,6 +393,7 @@ interface AppRouteChildren {
   AppGoalsNewRoute: typeof AppGoalsNewRoute
   AppIssuesNumberRoute: typeof AppIssuesNumberRouteWithChildren
   AppSettingsPreferencesRoute: typeof AppSettingsPreferencesRoute
+  AppGoalsIndexRoute: typeof AppGoalsIndexRoute
   AppIssuesIndexRoute: typeof AppIssuesIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppIssuesNumberCodeDecisionRoute: typeof AppIssuesNumberCodeDecisionRoute
@@ -389,6 +409,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGoalsNewRoute: AppGoalsNewRoute,
   AppIssuesNumberRoute: AppIssuesNumberRouteWithChildren,
   AppSettingsPreferencesRoute: AppSettingsPreferencesRoute,
+  AppGoalsIndexRoute: AppGoalsIndexRoute,
   AppIssuesIndexRoute: AppIssuesIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppIssuesNumberCodeDecisionRoute: AppIssuesNumberCodeDecisionRoute,

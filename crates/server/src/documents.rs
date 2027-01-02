@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 pub use self::service::{DocumentError, Documents, SaveError};
 pub(crate) use self::{
     service::create,
-    store::{all, at, is_visible, keep, lock, newest},
+    store::{all, at, is_visible, keep, lock, newest, newest_of},
 };
 use crate::{
     history::{FromTo, Message, Subject},

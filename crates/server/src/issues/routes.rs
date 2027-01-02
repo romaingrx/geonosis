@@ -130,15 +130,16 @@ async fn create_issue_with_goal(
     get,
     path = "/issues",
     tag = "issues",
-    params(PageQuery),
+    params(PageQuery, wire::IssueFilter),
     responses((status = OK, body = Page<wire::Issue>), UsualErrors),
 )]
 async fn list_issues(
     Depends(issues): Depends<Issues>,
     Query(query): Query<PageQuery>,
+    Query(wire::IssueFilter { goal }): Query<wire::IssueFilter>,
 ) -> Result<Json<Page<wire::Issue>>, Failure> {
     let slice = Slice::try_from(query)?;
-    let rows = issues.list(&slice).await?;
+    let rows = issues.list(goal.map(GoalNumber::new), &slice).await?;
     Ok(Json(slice.page(rows, |issue| issue.number)))
 }
 

@@ -19,7 +19,7 @@ export function GoalHeader({ goal, onEdit }: GoalHeaderProps) {
 	useGoalCommands({
 		onEdit,
 		onNewIssue: () => setIsOpen(true),
-		onBack: () => void navigate({ to: "/issues" }),
+		onBack: () => void navigate({ to: "/goals" }),
 	});
 	return (
 		<>

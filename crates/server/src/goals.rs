@@ -50,6 +50,17 @@ pub struct Goal {
     pub text: GoalText,
 }
 
+/// A goal in a list, and how far it is.
+pub(crate) struct Summary {
+    number: GoalNumber,
+    product: ProductName,
+    owner: Login,
+    text: GoalText,
+    /// With the closed ones.
+    issues: i32,
+    closed: i32,
+}
+
 impl Goal {
     fn created(&self) -> sqlx::Result<Entry> {
         let created = GoalFact::Created { id: self.id.uuid() };

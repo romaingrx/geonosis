@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     changes::Covered, goals::GoalText, maps::MapDifference, products::ProductName, repos::RepoName,
@@ -19,6 +19,15 @@ pub struct Issue {
     /// The number of its goal. None for work that restores a promise.
     #[schema(minimum = 1)]
     #[schema(required)]
+    pub goal: Option<i32>,
+}
+
+/// Which issues a list has. Without a field, it has those of every value.
+#[derive(Clone, Copy, Debug, Default, Deserialize, IntoParams, PartialEq, Eq, Serialize)]
+#[into_params(parameter_in = Query)]
+pub struct IssueFilter {
+    /// The number of their goal.
+    #[param(minimum = 1)]
     pub goal: Option<i32>,
 }
 

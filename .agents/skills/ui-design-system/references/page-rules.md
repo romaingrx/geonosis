@@ -7,7 +7,7 @@ Look at the page to check each rule.
 Every page is made of these, in `apps/web/src/components`. A route says only what is special about its page. To change all pages, change the surface. A lint rule refuses a second copy.
 
 - `Page`: the frame, with the breadcrumb, the actions and the panel beside it.
-- `ListPage`: a page that holds one list. `EntityList` is the list with its keys, highlight and links, also for a list inside another page. `NextPage` loads more of it.
+- `ListPage`: a page that holds one list. `EntityList` is the list with its keys, highlight and links, also for a list inside another page. `NextPage` loads more of it. `groupBy` makes its groups, and `WaitsForYou` marks a record with an open question for the person.
 - `DetailBody` of `@geonosis/ui`, inside `Page`: a record.
 - `PendingPage`: the page until its data is there.
 
