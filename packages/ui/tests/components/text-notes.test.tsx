@@ -94,6 +94,13 @@ describe("a note on some words of a Markdown text", () => {
 		expect(screen.getByLabelText("Below")).toBe(field);
 	});
 
+	it("leaves the other words where a person may have selected them", async () => {
+		const { rerender } = render(view([]));
+		const last = await screen.findByText("Done.", { selector: "p" });
+		rerender(view([]));
+		expect(screen.getByText("Done.")).toBe(last);
+	});
+
 	it("stands under the text with its words when they are gone", async () => {
 		render(<AnnotatedMarkdown source={SOURCE} notes={[note("client")]} />);
 		expect(await screen.findByText("client")).toBeVisible();

@@ -1,4 +1,4 @@
-//! What people say about parts of an issue.
+//! What people say about parts of an issue, and about words of a document.
 
 mod parts;
 mod routes;
@@ -6,20 +6,17 @@ mod service;
 mod store;
 
 use api::{
-    comments::{self as wire, CommentPart, PassageSource},
+    comments::{self as wire, CommentPart},
     times::Timestamp,
 };
-use kernel::{
-    comments::{Part, Source},
-    ids::CommentId,
-};
+use kernel::{comments::Part, ids::CommentId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 pub use self::service::{CommentError, Comments};
 pub(crate) use self::{
-    parts::{NamedPart, Parts},
+    parts::{NamedPart, Parts, is_criterion},
     routes::{Contract, routes},
     store::{of_issue, open},
 };
@@ -31,6 +28,8 @@ use crate::{
 
 pub(crate) struct Comment {
     pub(crate) id: CommentId,
+    /// Decides who reads it.
+    pub(crate) part: Part,
     pub(crate) about: CommentPart,
     /// What the part said then. A change of the map is JSON.
     pub(crate) words: String,
@@ -93,19 +92,6 @@ impl Subject for CommentId {
             | CommentFact::Replied { .. }
             | CommentFact::Resolved
             | CommentFact::Reopened => None,
-        }
-    }
-}
-
-impl Comment {
-    pub(crate) const fn part(&self) -> Part {
-        match self.about {
-            CommentPart::Cover { .. } => Part::Cover,
-            CommentPart::MapChange { .. } => Part::MapChange,
-            CommentPart::Passage {
-                source: PassageSource::Run { .. },
-                ..
-            } => Part::Passage(Source::Run),
         }
     }
 }

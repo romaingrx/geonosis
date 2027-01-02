@@ -1,12 +1,15 @@
 import { type Description, issueKeys } from "@geonosis/logic/issues";
 import { CommandButton } from "@geonosis/ui/commands";
 import { useLingui } from "@lingui/react/macro";
+import { type Comments, DocumentWords } from "../../comments/embeds";
 import { SavedText, useSavedText } from "../../documents/embeds";
 import { EDIT_DESCRIPTION } from "../issue-commands";
+import { DescriptionVersionLink } from "./description-version-link";
 
 interface IssueDescriptionProps {
 	issue: number;
 	description: Description;
+	comments: Comments;
 	isEditing: boolean;
 	onEditingChange: (isEditing: boolean) => void;
 }
@@ -14,6 +17,7 @@ interface IssueDescriptionProps {
 export function IssueDescription({
 	issue,
 	description,
+	comments,
 	isEditing,
 	onEditingChange,
 }: IssueDescriptionProps) {
@@ -38,6 +42,23 @@ export function IssueDescription({
 					variant="outline"
 				/>
 			}
+			renderWords={(words) => (
+				<DocumentWords
+					comments={comments}
+					source={{
+						kind: "document",
+						document: description.document,
+						version: description.number,
+						field: "text",
+					}}
+					text={words}
+					renderVersionLink={(version, name) => (
+						<DescriptionVersionLink issue={issue} version={version}>
+							{name}
+						</DescriptionVersionLink>
+					)}
+				/>
+			)}
 			isEditing={isEditing}
 			onEdit={() => onEditingChange(true)}
 			onDone={() => onEditingChange(false)}

@@ -138,9 +138,10 @@ describe("the editor of a goal", () => {
 		const user = userEvent.setup();
 		keepVersions([FIRST]);
 		openApp("/goals/3");
-		await user.click(
-			await within(await screen.findByRole("main")).findByText(text),
-		);
+		const main = within(await screen.findByRole("main"));
+		// A line of text stands there until the Markdown has loaded.
+		const selector = "[data-slot=markdown-view] *, [data-slot=edit-region]";
+		await user.click(await main.findByText(text, { selector }));
 		const [first] = await screen.findAllByRole("textbox", { name });
 		await waitFor(() => expect(first).toHaveFocus());
 	});

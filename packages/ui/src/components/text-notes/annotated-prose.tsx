@@ -23,7 +23,7 @@ export function AnnotatedProse({ source, notes }: AnnotatedProseProps) {
 				)}
 			</p>
 			<NoteStack notes={places.map(({ note }) => note)} />
-			<NoteStack notes={lost} />
+			<NoteStack notes={lost} areLost />
 		</>
 	);
 }

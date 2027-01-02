@@ -1,0 +1,257 @@
+import {
+	handleGetGoal,
+	handleGetIssue,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+	handleListDocumentComments,
+	handleListVersions,
+	handleWriteDocumentComment,
+} from "@geonosis/api/msw";
+import type { Comment, DocumentSource } from "@geonosis/logic/comments";
+import type { GoalText } from "@geonosis/logic/goals";
+import type { ChangeDetails } from "@geonosis/logic/issues";
+import {
+	errorResponse,
+	makeComment,
+	makeDescription,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
+import { setupApp } from "../app";
+import { NO_CHANGE } from "../issues/no-change";
+
+const { server, openApp } = setupApp();
+
+const GOAL = makeGoal({ edit: 4 });
+const DESCRIPTION = makeDescription({
+	number: 4,
+	text: "Fold **all** sums.",
+});
+
+const inDescription = (version: number): DocumentSource => ({
+	kind: "document",
+	document: DESCRIPTION.document,
+	version,
+	field: "text",
+});
+const inGoal = (field: "why" | "interface"): DocumentSource => ({
+	kind: "document",
+	document: GOAL.document,
+	version: 3,
+	field,
+});
+
+let count = 0;
+
+function commentOn(source: DocumentSource, exact: string): Comment {
+	count += 1;
+	return makeComment({
+		id: `01a2c1ba-0000-7000-8000-3${String(count).padStart(11, "0")}`,
+		about: {
+			kind: "passage",
+			source,
+			quote: { exact, prefix: "", suffix: "" },
+		},
+		words: exact,
+		text: `About ${exact}`,
+	});
+}
+
+const showIssue = (change: Partial<ChangeDetails>) =>
+	server.use(
+		handleGetIssueChange({
+			body: { ...NO_CHANGE, description: DESCRIPTION, ...change },
+		}),
+	);
+
+const showGoal = (text: Partial<GoalText>, comments: Comment[]) =>
+	server.use(
+		handleGetGoal({
+			body: { ...GOAL, text: { ...GOAL.text, ...text } },
+		}),
+		handleListDocumentComments({ body: { items: comments } }),
+	);
+
+function select(element: HTMLElement) {
+	act(() => {
+		document.getSelection()?.selectAllChildren(element);
+		document.dispatchEvent(new Event("selectionchange"));
+	});
+}
+
+async function commentOnWords(words: string, text: string) {
+	// A line of text stands there until the Markdown has loaded.
+	select(
+		await screen.findByText(words, {
+			selector: "[data-slot=markdown-view] *",
+		}),
+	);
+	await userEvent.click(screen.getByRole("button", { name: "Comment" }));
+	const form = within(await screen.findByRole("form"));
+	await waitFor(async () =>
+		expect(await form.findByRole("textbox")).toHaveFocus(),
+	);
+	await userEvent.keyboard(text);
+}
+
+const send = () => userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+/** What the page sends, and to which document. */
+function record(onSaved: (comment: Comment) => void) {
+	const sent: unknown[] = [];
+	server.use(
+		handleWriteDocumentComment(async ({ params, request }) => {
+			const body = await request.json();
+			sent.push({ document: params.id, ...body });
+			const { version, field, quote } = body;
+			const source = { ...inDescription(version), field };
+			const comment = {
+				...commentOn({ ...source, document: params.id }, quote.exact),
+				text: body.text,
+			};
+			onSaved(comment);
+			return HttpResponse.json(comment, { status: 201 });
+		}),
+	);
+	return sent;
+}
+
+beforeEach(() => {
+	// jsdom has no layout.
+	Range.prototype.getBoundingClientRect = () => new DOMRect();
+	server.use(
+		handleGetIssue({ body: makeIssue() }),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
+		handleListVersions({ body: { items: [] } }),
+	);
+});
+
+describe("a comment on words of a description", () => {
+	it("holds the version that the person read, and stands under the words", async () => {
+		const sent = record((comment) => showIssue({ comments: [comment] }));
+		showIssue({});
+		openApp("/issues/7");
+		await commentOnWords("all", "Products too?");
+		await send();
+
+		expect(await screen.findByText("Products too?")).toBeVisible();
+		expect(sent).toEqual([
+			{
+				document: DESCRIPTION.document,
+				version: 4,
+				field: "text",
+				quote: { exact: "all", prefix: "Fold ", suffix: " sums." },
+				text: "Products too?",
+			},
+		]);
+		expect(screen.getByText("all", { selector: "mark" })).toBeVisible();
+		expect(screen.queryByRole("textbox")).toBeNull();
+	});
+
+	it("stays on its words when the text around them changed", async () => {
+		showIssue({ comments: [commentOn(inDescription(1), "sums")] });
+		openApp("/issues/7");
+		expect(await screen.findByText("About sums")).toBeVisible();
+		expect(screen.getByText("sums", { selector: "mark" })).toBeVisible();
+		expect(screen.queryByText(/These words were in/)).toBeNull();
+	});
+
+	it.each(["Fold all sums.", ""])(
+		"says where its words were when they are gone from “%s”",
+		async (text) => {
+			showIssue({
+				description: { ...DESCRIPTION, text },
+				comments: [commentOn(inDescription(2), "products")],
+			});
+			openApp("/issues/7");
+			expect(await screen.findByText("About products")).toBeVisible();
+			expect(screen.getByText(/These words were in/)).toBeVisible();
+			expect(screen.getByRole("link", { name: "version 2" })).toHaveAttribute(
+				"href",
+				"/issues/7/description/versions/2",
+			);
+		},
+	);
+
+	it("does not start to edit the text when a person clicks on it", async () => {
+		showIssue({ comments: [commentOn(inDescription(4), "sums")] });
+		openApp("/issues/7");
+		await userEvent.click(await screen.findByText("About sums"));
+		expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+		await userEvent.click(screen.getByText("all"));
+		expect(screen.getByRole("button", { name: "Done" })).toBeVisible();
+	});
+});
+
+describe("a comment on words of a goal", () => {
+	it("is written on the page of the goal", async () => {
+		const why = "Programs start faster";
+		const sent = record((comment) => showGoal({ why }, [comment]));
+		showGoal({ why }, []);
+		openApp("/goals/3");
+		await commentOnWords(why, "Which ones?");
+		await send();
+		expect(await screen.findByText("Which ones?")).toBeVisible();
+		expect(sent).toEqual([
+			{
+				document: GOAL.document,
+				version: 4,
+				field: "why",
+				quote: { exact: why, prefix: "", suffix: "" },
+				text: "Which ones?",
+			},
+		]);
+	});
+
+	it("says where its words were when they are gone, also without an interface", async () => {
+		showGoal({ interface: "" }, [
+			commentOn(inGoal("why"), "slow"),
+			commentOn(inGoal("interface"), "poggle run"),
+		]);
+		openApp("/goals/3");
+		expect(await screen.findByText("About slow")).toBeVisible();
+		expect(screen.getByText("About poggle run")).toBeVisible();
+		for (const link of screen.getAllByRole("link", { name: "version 3" }))
+			expect(link).toHaveAttribute("href", "/goals/3/versions/3");
+	});
+
+	it("is on the page of each issue, also where that shows no interface", async () => {
+		showIssue({
+			goal: { ...GOAL, text: { ...GOAL.text, why: "Programs start faster" } },
+			comments: [
+				commentOn(inGoal("why"), "faster"),
+				commentOn(inGoal("interface"), "poggle run"),
+			],
+		});
+		openApp("/issues/7");
+		expect(await screen.findByText("About faster")).toBeVisible();
+		expect(screen.getByText("faster", { selector: "mark" })).toBeVisible();
+		const list = screen.getByRole("list", { name: "Comments on the goal" });
+		expect(within(list).getByText("About poggle run")).toBeVisible();
+	});
+
+	it("keeps what a person writes while they edit the goal", async () => {
+		showGoal({ why: "Programs start faster" }, []);
+		openApp("/goals/3");
+		await commentOnWords("Programs start faster", "Which ones?");
+		await userEvent.click(screen.getByRole("button", { name: /^Edit/ }));
+		await userEvent.click(
+			await screen.findByRole("button", { name: /^Cancel/ }),
+		);
+		expect(await screen.findByText("Which ones?")).toBeVisible();
+	});
+
+	it("does not hide the goal when the comments fail", async () => {
+		showGoal({ why: "Programs start faster" }, []);
+		server.use(
+			handleListDocumentComments(() => errorResponse("document_not_found")),
+		);
+		openApp("/goals/3");
+		expect(await screen.findByText("Programs start faster")).toBeVisible();
+		expect(await screen.findByRole("alert")).toBeVisible();
+	});
+});

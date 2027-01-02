@@ -4,7 +4,8 @@ use uuid::Uuid;
 
 use crate::{changes::Covered, maps::MapDifference, times::Timestamp};
 
-/// What a person says about one part of an issue, with everything that people answered.
+/// What a person says about one part of an issue or a document, with everything that people
+/// answered.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Comment {
@@ -76,6 +77,25 @@ pub enum CommentPart {
 pub enum PassageSource {
     /// What a run said.
     Run { run: Uuid },
+    /// A text that people edit, as it was in this version.
+    Document {
+        document: Uuid,
+        #[schema(minimum = 1)]
+        version: i32,
+        field: DocumentField,
+    },
+}
+
+/// Which text of a document it is.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DocumentField {
+    /// All of a document that is one text.
+    Text,
+    /// The reason of a goal.
+    Why,
+    /// The interface of a goal.
+    Interface,
 }
 
 /// The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
@@ -94,8 +114,28 @@ pub struct TextQuote {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewComment {
-    /// A part that the issue has now. Another one is refused.
+    /// A part that the issue has now. Another one is refused, and so are words of a document.
     pub about: CommentPart,
+    #[schema(min_length = 1, max_length = 10_000)]
+    pub text: String,
+}
+
+/// From old to new.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Comments {
+    pub items: Vec<Comment>,
+}
+
+/// A comment on some words of a document.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewDocumentComment {
+    /// The one that the caller read, which can be an older one.
+    #[schema(minimum = 1)]
+    pub version: i32,
+    pub field: DocumentField,
+    pub quote: TextQuote,
     #[schema(min_length = 1, max_length = 10_000)]
     pub text: String,
 }

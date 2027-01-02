@@ -1,17 +1,17 @@
-import { type CommentPart, partKey } from "@geonosis/logic/issues";
+import { type CommentTarget, partKey } from "@geonosis/logic/comments";
 import { IconButton } from "@geonosis/ui/components/icon-button";
 import { CommentIcon } from "@geonosis/ui/icons";
 import { useLingui } from "@lingui/react/macro";
 import { type ReactNode, useRef } from "react";
-import type { FactRowSlots } from "../../../components/fact-list";
+import type { FactRowSlots } from "../../components/fact-list";
 import { FoldButton } from "./fold-button";
 import { PartComments } from "./part-comments";
-import type { Comments } from "./use-comments";
+import type { IssueComments } from "./use-comments";
 import { useFold } from "./use-fold";
 
 interface CommentedPartProps {
-	comments: Comments;
-	about: CommentPart;
+	comments: IssueComments;
+	about: Extract<CommentTarget, { issue: number }>["about"];
 	/** Names the part for a screen reader. */
 	name: string;
 	children: (slots: Required<FactRowSlots>) => ReactNode;
@@ -40,7 +40,8 @@ export function CommentedPart({
 				tooltip={t`Comment`}
 				aria-expanded={draft !== undefined}
 				onClick={() => {
-					if (!draft) comments.write({ about, name, text: null });
+					if (!draft)
+						comments.write({ issue: comments.issue, about, name, text: null });
 				}}
 			>
 				<CommentIcon />

@@ -4,9 +4,6 @@ export type {
 	Author,
 	Cause,
 	ChangeDetails,
-	Comment,
-	CommentPart,
-	CommentReply,
 	Covered,
 	Answerer,
 	Decision,
@@ -20,13 +17,10 @@ export type {
 	IssueState,
 	Job,
 	NewAnswer,
-	NewComment,
 	NewIssue,
-	NewReply,
 	OpenDecision,
 	Outcome,
 	PartDifference,
-	PassageSource,
 	Run,
 	RunStatus,
 	RunSummary,
@@ -34,16 +28,8 @@ export type {
 	Topic,
 } from "@geonosis/api/types";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
-export { partKey } from "./part-key";
 export { needsReason } from "./needs-reason";
-export {
-	answerDecisionMutation,
-	openIssueMutation,
-	replyKey,
-	replyToCommentMutation,
-	settleCommentMutation,
-	writeCommentMutation,
-} from "./mutations";
+export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,
@@ -53,7 +39,6 @@ export {
 } from "./queries";
 export {
 	answerReasonSchema,
-	commentTextSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,

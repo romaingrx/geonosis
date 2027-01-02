@@ -1,4 +1,4 @@
-import { type CommentPart, partKey } from "@geonosis/logic/issues";
+import { type CommentPart, partKey } from "@geonosis/logic/comments";
 import { expect, it } from "vitest";
 
 it("is the same whatever the order of the fields, and another for another part", () => {

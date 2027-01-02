@@ -2,14 +2,14 @@ import { askedRunOf, type Decision, type Run } from "@geonosis/logic/issues";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Trans } from "@lingui/react/macro";
-import type { Comments } from "../comments/use-comments";
+import type { IssueComments } from "../../comments/embeds";
 import { JobName } from "../job-name";
 import { RunWords } from "./run-words";
 
 interface AskedRunProps {
 	decision: Decision;
 	runs: ReadonlyArray<Run>;
-	comments: Comments;
+	comments: IssueComments;
 }
 
 /** What the run said that a question is about. */

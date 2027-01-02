@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select comment_id as \"comment: KeyColumn\", reply.id, reply.text,\n            login as \"by: LoginColumn\", reply.written_at as at\n        from comment_reply reply\n        join comment on comment.id = comment_id\n        join person on person.id = reply.written_by\n        where issue_id = $1\n        order by reply.id",
+  "query": "select comment_id as \"comment: KeyColumn\", reply.id, text,\n            login as \"by: LoginColumn\", written_at as at\n        from comment_reply reply\n        join person on person.id = written_by\n        where comment_id = any($1)\n        order by reply.id",
   "describe": {
     "columns": [
       {
@@ -61,7 +61,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -72,5 +72,5 @@
       false
     ]
   },
-  "hash": "dd87f340da784ebbe887d3bcb0ef17781684903d4b8269598bc921597cff0c13"
+  "hash": "f00e4c038103898c108ee9e2a2b3fd28ee3e5d17ec12ea50247ec5ac0e8ce91b"
 }

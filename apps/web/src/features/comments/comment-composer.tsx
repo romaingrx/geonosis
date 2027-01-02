@@ -1,9 +1,9 @@
-import { commentTextSchema } from "@geonosis/logic/issues";
+import { commentTextSchema } from "@geonosis/logic/comments";
 import { Button } from "@geonosis/ui/button";
 import { ErrorText, Form, MarkdownField, useZodForm } from "@geonosis/ui/forms";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { saveErrorText } from "../../../components/save-error-text";
+import { saveErrorText } from "../../components/save-error-text";
 
 interface CommentComposerProps {
 	/** Names the form for a screen reader. */

@@ -58,7 +58,7 @@ refuse '\bhistory::|\bCaller\b|\.begin\(' 'Only a service opens a transaction, a
 mapfile -t others < <(find . -name '*.rs' ! -path ./documents/store.rs)
 refuse '\bdocument_version\b|\b(from|join|into|update|truncate)[[:space:]]+(only[[:space:]]+)?document\b' 'Only documents/store.rs reads and writes versions.' "${others[@]}"
 mapfile -t others < <(find . -name '*.rs' ! -path ./comments/store.rs)
-refuse '\bcontent_of\(' 'Ask Documents. Only the comments of an issue read many versions in one query.' "${others[@]}"
+refuse '\b(content|kind|product)_of\(' 'Ask Documents. Only the comments need many documents in one query.' "${others[@]}"
 subjects=$(sed -nE 's/^(pub(\(crate\))? )?mod ([a-z_]+);$/\3/p' lib.rs \
   | grep --invert-match --line-regexp --extended-regexp 'authorization|columns|context|documents|history|keys|people|products' \
   | paste --serial --delimiters='|')

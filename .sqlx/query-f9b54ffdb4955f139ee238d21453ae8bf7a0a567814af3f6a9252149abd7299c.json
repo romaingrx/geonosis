@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select comment.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            content_of(goal_id, goal_version) -> 'criteria' as \"criteria: Json<Vec<Criterion>>\",\n            text, author.login as \"by: LoginColumn\", written_at as at,\n            resolver.login as \"resolved_by?: LoginColumn\", resolved_at\n        from comment\n        join person author on author.id = written_by\n        left join person resolver on resolver.id = resolved_by\n        where issue_id = $1",
+  "query": "select comment.id as \"id: KeyColumn\", about as \"about: Json<CommentPart>\",\n            kind_of(document_id) as \"kind: Kind\",\n            content_of(goal_id, goal_version) -> 'criteria' as \"criteria: Json<Vec<Criterion>>\",\n            text, login as \"by: LoginColumn\", written_at as at,\n            (select login from person where id = resolved_by) as \"resolved_by: LoginColumn\",\n            resolved_at\n        from comment\n        join person on person.id = written_by\n        where comment.id = any($1)",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,28 @@
       },
       {
         "ordinal": 2,
+        "name": "kind: Kind",
+        "type_info": {
+          "Custom": {
+            "name": "document_kind",
+            "kind": {
+              "Enum": [
+                "goal",
+                "description"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
         "name": "criteria: Json<Vec<Criterion>>",
         "type_info": "Jsonb",
         "origin": "Expression"
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "text",
         "type_info": "Text",
         "origin": {
@@ -43,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "by: LoginColumn",
         "type_info": "Text",
         "origin": {
@@ -54,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "at",
         "type_info": "Timestamptz",
         "origin": {
@@ -65,18 +81,13 @@
         }
       },
       {
-        "ordinal": 6,
-        "name": "resolved_by?: LoginColumn",
+        "ordinal": 7,
+        "name": "resolved_by: LoginColumn",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "person",
-            "name": "login"
-          }
-        }
+        "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "resolved_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -89,19 +100,20 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false,
       false,
       null,
+      null,
       false,
       false,
       false,
-      true,
+      null,
       true
     ]
   },
-  "hash": "6fc88c739181305428d446f694949c5a0f6ca4b8bae3b4ce917dbd59ec7402aa"
+  "hash": "f9b54ffdb4955f139ee238d21453ae8bf7a0a567814af3f6a9252149abd7299c"
 }

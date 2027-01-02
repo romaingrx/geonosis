@@ -1,8 +1,8 @@
-import { writeCommentMutation } from "@geonosis/logic/issues";
+import { writeCommentMutation } from "@geonosis/logic/comments";
 import { SubmitButton } from "@geonosis/ui/forms";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useApiClient } from "../../../use-api-client";
+import { useApiClient } from "../../use-api-client";
 import { CommentComposer } from "./comment-composer";
 import type { CommentDraft, Comments } from "./use-comments";
 
@@ -13,25 +13,26 @@ interface CommentFormProps {
 }
 
 export function CommentForm({
-	comments: { issue, write },
-	draft: { about, name, text: draft },
+	comments: { shownBy, write },
+	draft,
 	onClose,
 }: CommentFormProps) {
 	const client = useApiClient();
 	const { t } = useLingui();
+	const { name, text: written } = draft;
 	const { mutate, error, isPending } = useMutation({
-		...writeCommentMutation(client, useQueryClient(), issue),
+		...writeCommentMutation(client, useQueryClient(), shownBy),
 		onSuccess: onClose,
 	});
 	return (
 		<CommentComposer
 			name={t`Comment on “${name}”`}
 			label={t`Comment for the next agent`}
-			text={draft}
+			text={written}
 			isSent={isPending}
 			error={error}
-			onWrite={(text) => write({ about, name, text })}
-			onSend={(text) => mutate({ about, text })}
+			onWrite={(text) => write({ ...draft, text })}
+			onSend={(text) => mutate({ ...draft, text })}
 			onClose={onClose}
 		>
 			<SubmitButton variant="outline" size="sm" pending={isPending}>

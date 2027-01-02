@@ -1,4 +1,4 @@
-import type { Comment } from "@geonosis/logic/issues";
+import type { Comment } from "@geonosis/logic/comments";
 import { useLingui } from "@lingui/react/macro";
 import { CommentThread } from "./comment-thread";
 import type { Comments, ThreadPlace } from "./use-comments";

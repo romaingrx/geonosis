@@ -1,17 +1,19 @@
 import {
 	type CommentPart,
+	type CommentTarget,
 	type PassageSource,
 	partKey,
-} from "@geonosis/logic/issues";
+	textKey,
+} from "@geonosis/logic/comments";
 import { AnnotatedMarkdown } from "@geonosis/ui/components/markdown";
 import {
 	AnnotatedProse,
 	Quotable,
 	type TextNote,
+	type TextQuote,
 } from "@geonosis/ui/components/text-notes";
 import { Trans } from "@lingui/react/macro";
-import { hashKey } from "@tanstack/react-query";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { FoldButton } from "./fold-button";
 import { PartComments } from "./part-comments";
 import type { Comments, ThreadPlace } from "./use-comments";
@@ -20,23 +22,29 @@ import { useFold } from "./use-fold";
 interface CommentedWordsProps {
 	comments: Comments;
 	source: PassageSource;
+	/** What a comment on these words is about. */
+	target: (quote: TextQuote) => CommentTarget;
 	text: string;
 	isMarkdown: boolean;
 	place: ThreadPlace;
+	/** Says where the words of a comment were, when they are not in the text. */
+	renderLost?: (source: PassageSource) => ReactNode;
 }
 
 /** A text, where a person can comment on the words that they select. */
 export function CommentedWords({
 	comments,
 	source,
+	target,
 	text,
 	isMarkdown,
 	place,
+	renderLost,
 }: CommentedWordsProps) {
-	const words = useRef<HTMLDivElement>(null);
-	const sourceKey = hashKey([source]);
+	const region = useRef<HTMLDivElement>(null);
+	const key = textKey(source);
 	const isHere = ({ about }: { about: CommentPart }) =>
-		about.kind === "passage" && hashKey([about.source]) === sourceKey;
+		about.kind === "passage" && textKey(about.source) === key;
 	const fold = useFold(
 		comments,
 		comments.all.filter((one) => isHere(one)),
@@ -44,17 +52,18 @@ export function CommentedWords({
 	const notes = new Map<string, TextNote>();
 	for (const { about } of [...fold.shown, ...comments.drafts]) {
 		if (about.kind !== "passage" || !isHere({ about })) continue;
-		const key = partKey(about);
-		notes.set(key, {
-			key,
+		const part = partKey(about);
+		notes.set(part, {
+			key: part,
 			quote: about.quote,
+			whenLost: renderLost?.(about.source),
 			content: (
 				<PartComments
 					comments={comments}
 					about={about}
-					shown={fold.shown.filter((one) => partKey(one.about) === key)}
+					shown={fold.shown.filter((one) => partKey(one.about) === part)}
 					place={place}
-					onDone={() => words.current?.focus()}
+					onDone={() => region.current?.focus()}
 				/>
 			),
 		});
@@ -65,14 +74,14 @@ export function CommentedWords({
 			<Quotable
 				action={<Trans>Comment</Trans>}
 				onQuote={(quote) => {
-					const about: CommentPart = { kind: "passage", source, quote };
-					const key = partKey(about);
-					if (comments.drafts.some((one) => partKey(one.about) === key)) {
-						words.current?.focus();
-					} else comments.write({ about, name: quote.exact, text: null });
+					const words = target(quote);
+					const part = partKey(words.about);
+					if (comments.drafts.some((one) => partKey(one.about) === part)) {
+						region.current?.focus();
+					} else comments.write({ ...words, name: quote.exact, text: null });
 				}}
 			>
-				<div ref={words} tabIndex={-1} className="outline-none">
+				<div ref={region} tabIndex={-1} className="outline-none">
 					<Text source={text} notes={[...notes.values()]} />
 				</div>
 			</Quotable>

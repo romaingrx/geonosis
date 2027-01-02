@@ -368,11 +368,13 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
     assert_eq!(before.change.comments[0].words, "It folds");
 
     for script in [
+        include_str!("before_comments_on_documents.sql"),
         include_str!("before_descriptions.sql"),
         include_str!("before_documents.sql"),
         include_str!("../../migrations/0011_create_document.sql"),
         include_str!("../../migrations/0013_add_document_kind_description.sql"),
         include_str!("../../migrations/0014_create_issue_description.sql"),
+        include_str!("../../migrations/0015_comment_on_documents.sql"),
     ] {
         sqlx::raw_sql(script).execute(&pool).await.unwrap();
     }

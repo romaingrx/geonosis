@@ -89,24 +89,24 @@ async fn refused(work: &Work, body: &Value) -> (StatusCode, ErrorCode) {
     (status, error.code)
 }
 
-fn resolving(comment: Uuid) -> String {
+pub(crate) fn resolving(comment: Uuid) -> String {
     format!("/api/comments/{comment}/resolve")
 }
 
-fn reopening(comment: Uuid) -> String {
+pub(crate) fn reopening(comment: Uuid) -> String {
     format!("/api/comments/{comment}/reopen")
 }
 
-fn replying(comment: Uuid) -> String {
+pub(crate) fn replying(comment: Uuid) -> String {
     format!("/api/comments/{comment}/replies")
 }
 
-async fn resolve(work: &Work, comment: &Comment) {
+pub(crate) async fn resolve(work: &Work, comment: &Comment) {
     let (status, ()) = post(&work.pool, &resolving(comment.id), &Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
-async fn reply(
+pub(crate) async fn reply(
     work: &Work,
     person: PersonId,
     comment: &Comment,
@@ -119,7 +119,7 @@ async fn reply(
     reply
 }
 
-async fn comments(work: &Work) -> Vec<Comment> {
+pub(crate) async fn comments(work: &Work) -> Vec<Comment> {
     let path = format!("/api/issues/{}/change", work.issue);
     let (_, details): (_, ChangeDetails) = get(&work.pool, &path).await;
     details.comments
@@ -132,7 +132,7 @@ async fn open(work: &Work) -> Vec<Comment> {
 }
 
 /// From old to new.
-async fn history(work: &Work) -> Vec<Value> {
+pub(crate) async fn history(work: &Work) -> Vec<Value> {
     let path = format!("/api/issues/{}/history?limit=100", work.issue);
     let (_, page): (_, Page<IssueEvent>) = get(&work.pool, &path).await;
     let events = page.items.iter().rev();
@@ -499,14 +499,14 @@ async fn a_comment_keeps_the_words_that_it_was_about(pool: PgPool) {
     assert_eq!(open(&work).await, [first, second]);
 }
 
-fn read_as(prompt: &str) -> Option<&str> {
+pub(crate) fn read_as(prompt: &str) -> Option<&str> {
     let (_, section) = prompt.split_once(SECTION)?;
     let (said, _) = section.split_once("\n\n# ").unwrap_or((section, ""));
     let (_, quoted) = said.trim_end().split_once("\n\n")?;
     Some(quoted)
 }
 
-fn about(kind: &str, words: &str, text: &str) -> String {
+pub(crate) fn about(kind: &str, words: &str, text: &str) -> String {
     format!("{kind}:\n\n> {words}\n\nada commented:\n\n> {text}")
 }
 

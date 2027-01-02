@@ -6,6 +6,8 @@ export interface TextNote {
 	key: string;
 	quote: TextQuote;
 	content: ReactNode;
+	/** Shown when the words are not in the text. */
+	whenLost?: ReactNode;
 }
 
 export interface Place {

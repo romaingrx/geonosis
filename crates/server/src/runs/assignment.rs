@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     comments::{self, Parts},
-    decisions,
+    decisions, goals,
     issues::{self, Planned, Saved},
     keys::Key as _,
     moments::date_time,
@@ -118,7 +118,7 @@ async fn prompt(
     if !saved.issue.has_approved_goal() {
         return Err(AssignmentError::Unapproved);
     }
-    let comments = said(&mut *db, &planned, &saved, role).await?;
+    let comments = said(&mut *db, &planned, &saved, run.id, role).await?;
     match &run.job {
         Job::Plan => {
             let brief = PlanBrief {
@@ -191,6 +191,7 @@ async fn said(
     db: &mut PgConnection,
     planned: &Planned,
     saved: &Saved,
+    run: RunId,
     role: Role,
 ) -> Result<Section, AssignmentError> {
     let (goal, runs) = (saved.goal.as_ref(), &saved.issue.runs);
@@ -198,8 +199,12 @@ async fn said(
         Role::Planner => Parts::of_issue(planned, goal, runs),
         Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal, runs),
     };
+    let description = store::description(&mut *db, run).await?;
+    let description = description.map(|number| (issues::document(saved.id), number));
+    let goal = goal.map(|goal| (goals::document(goal.id), goal.edit));
+    let parts = parts.and_documents(goal.into_iter().chain(description));
     let mut comments = comments::open(db, saved.id).await?;
-    comments.retain(|comment| comment.part().is_read_by(role));
+    comments.retain(|comment| comment.part.is_read_by(role));
     Ok(comments_section(&comments, &parts))
 }
 
