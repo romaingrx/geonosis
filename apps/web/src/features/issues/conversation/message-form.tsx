@@ -40,7 +40,7 @@ export function MessageForm({
 	const { t } = useLingui();
 	const { error, isPending } = sending;
 	return (
-		<Form {...form}>
+		<Form {...form} navigationGuard={false}>
 			<form
 				noValidate
 				aria-label={t`Write to the agent`}

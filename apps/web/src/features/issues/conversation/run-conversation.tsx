@@ -10,6 +10,7 @@ import {
 } from "@geonosis/logic/issues";
 import { Badge } from "@geonosis/ui/badge";
 import { Text } from "@geonosis/ui/components/text";
+import { UnsavedChangesGuard } from "@geonosis/ui/forms";
 import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { MoneyValue } from "@geonosis/ui/value";
@@ -33,7 +34,7 @@ interface RunConversationProps {
 }
 
 /** The panel with the conversation of a run. Each run that was open stays, so
- *  it keeps what a person unfolded. */
+ *  it keeps what a person unfolded and wrote. */
 export function RunConversation({
 	issue,
 	open,
@@ -72,45 +73,48 @@ function OpenConversation({ run, open, onClose }: OpenConversationProps) {
 		data?.items ?? [],
 	);
 	return (
-		<ConversationPanel
-			open={open}
-			onClose={onClose}
-			title={i18n._(JOBS[run.job])}
-			badge={
-				run.agent ? (
-					<Badge variant="outline">{harnessName(run.agent.harness)}</Badge>
-				) : null
-			}
-			meta={
-				run.cost_micro_usd === null ? null : (
-					<Text as="span" size="caption" tone="muted">
-						<MoneyValue value={dollars(run.cost_micro_usd)} currency="USD" />
-					</Text>
-				)
-			}
-			run={run.id}
-			turns={turns}
-			result={
-				isOver && run.summary?.kind === "shown" ? (
-					<RunWords run={run} comments={undefined} place="history" />
-				) : undefined
-			}
-			notice={<Notice run={run} conversation={conversation} />}
-			messages={others.map((message) => (
-				<MessageView
-					key={message.id}
-					message={message}
-					run={run.id}
-					isOver={!isAtWork(run)}
-				/>
-			))}
-			footer={
-				// A person keeps the words that came too late.
-				data?.can_write || draft.isDirty ? (
-					<MessageForm message={draft} />
-				) : undefined
-			}
-		/>
+		<>
+			<UnsavedChangesGuard isDirty={() => draft.isDirty} />
+			<ConversationPanel
+				open={open}
+				onClose={onClose}
+				title={i18n._(JOBS[run.job])}
+				badge={
+					run.agent ? (
+						<Badge variant="outline">{harnessName(run.agent.harness)}</Badge>
+					) : null
+				}
+				meta={
+					run.cost_micro_usd === null ? null : (
+						<Text as="span" size="caption" tone="muted">
+							<MoneyValue value={dollars(run.cost_micro_usd)} currency="USD" />
+						</Text>
+					)
+				}
+				run={run.id}
+				turns={turns}
+				result={
+					isOver && run.summary?.kind === "shown" ? (
+						<RunWords run={run} comments={undefined} place="history" />
+					) : undefined
+				}
+				notice={<Notice run={run} conversation={conversation} />}
+				messages={others.map((message) => (
+					<MessageView
+						key={message.id}
+						message={message}
+						run={run.id}
+						isOver={!isAtWork(run)}
+					/>
+				))}
+				footer={
+					// A person keeps the words that came too late.
+					data?.can_write || draft.isDirty ? (
+						<MessageForm message={draft} />
+					) : undefined
+				}
+			/>
+		</>
 	);
 }
 

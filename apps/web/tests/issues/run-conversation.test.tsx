@@ -303,6 +303,34 @@ describe("writing to the agent", () => {
 		await waitFor(() => expect(new Set(sent).size).toBe(2));
 	});
 
+	it("keeps an unsent message of each run until the person leaves the issue", async () => {
+		const other = { ...AT_WORK, id: "01a2c1ba-0000-7000-8000-000000000002" };
+		mail([]);
+		server.use(
+			handleGetIssueChange({ body: { ...NO_CHANGE, runs: [AT_WORK, other] } }),
+		);
+		const { router } = openApp(`/issues/7?run=${ID}`);
+		const go = (run?: string) =>
+			act(() =>
+				router.navigate({
+					to: "/issues/$number",
+					params: { number: 7 },
+					search: { run },
+				}),
+			);
+		await userEvent.type(await field(), "Leave powers out");
+
+		await go(other.id);
+		expect(await field()).toHaveValue("");
+		await go(ID);
+		expect(await field()).toHaveValue("Leave powers out");
+
+		await go();
+		expect(screen.queryByText("Discard changes?")).toBeNull();
+		void router.navigate({ to: "/issues" });
+		expect(await screen.findByText("Discard changes?")).toBeVisible();
+	});
+
 	it("shows a message where the agent read it, in the words of the person", async () => {
 		const told = atifRecords();
 		const before = [
