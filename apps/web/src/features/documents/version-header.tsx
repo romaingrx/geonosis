@@ -27,8 +27,9 @@ interface VersionHeaderProps {
 	isNewest: boolean;
 	/** Goes to the newest version. */
 	onBack: () => void;
-	/** Puts the words of this version in the editor. */
+	/** Brings the words of this version back. */
 	onRestore: () => void;
+	isRestoring?: boolean;
 }
 
 /** A version cannot change, so its page has no way to edit it. */
@@ -38,13 +39,14 @@ export function VersionHeader({
 	isNewest,
 	onBack,
 	onRestore,
+	isRestoring = false,
 }: VersionHeaderProps) {
 	const { t } = useLingui();
 	useDetailCommands(SCOPE, { back: onBack });
 	useRegisterCommands(SCOPE, [
 		commandSpec(SCOPE, restore, {
 			icon: RestoreIcon,
-			enabled: !isNewest,
+			enabled: !isNewest && !isRestoring,
 			run: onRestore,
 		}),
 	]);

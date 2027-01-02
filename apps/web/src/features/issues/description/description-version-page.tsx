@@ -46,7 +46,6 @@ export function DescriptionVersionPage({
 	const toIssue = () =>
 		void navigate({ to: "/issues/$number", params: { number: issue.number } });
 	const restore = () => {
-		if (isPending) return;
 		mutate(
 			{ read: description.number, content: version.content },
 			{ onSuccess: toIssue },
@@ -65,6 +64,7 @@ export function DescriptionVersionPage({
 						isNewest={number === description.number}
 						onBack={toIssue}
 						onRestore={restore}
+						isRestoring={isPending}
 					/>
 					{error === null ? null : (
 						<ErrorText>{saveErrorText(error)}</ErrorText>

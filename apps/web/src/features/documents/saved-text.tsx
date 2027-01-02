@@ -1,3 +1,4 @@
+import { isTransientError } from "@geonosis/logic/errors";
 import { Button } from "@geonosis/ui/button";
 import { EditRegion } from "@geonosis/ui/components/edit-region";
 import {
@@ -7,8 +8,9 @@ import {
 import { SaveStatus } from "@geonosis/ui/components/save-status";
 import { TextDiff } from "@geonosis/ui/components/text-diff";
 import { UnsavedChangesGuard } from "@geonosis/ui/forms";
+import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { saveErrorText } from "../../components/save-error-text";
 import { NewerVersion } from "./newer-version";
 import type { SavedTextState } from "./use-saved-text";
@@ -28,6 +30,11 @@ interface SavedTextProps {
 	onDone: () => void;
 }
 
+const reasonOf = (error: unknown) =>
+	isTransientError(error)
+		? t`This page keeps trying. Leave it open.`
+		: saveErrorText(error);
+
 /** A Markdown text that a person edits in place, without a button to save. */
 export function SavedText({
 	document,
@@ -41,12 +48,26 @@ export function SavedText({
 	onDone,
 }: SavedTextProps) {
 	const { words, status, error, isOutdated } = state;
-	const isLost = isOutdated || error !== null;
+	const section = useRef<HTMLElement>(null);
+	// The status stays after the text closes, so a person hears that it was saved.
+	const [wasOpened, setWasOpened] = useState(isEditing);
+	if (isEditing && !wasOpened) setWasOpened(true);
+	const finish = () => {
+		// The focus would get lost with the control that had it.
+		section.current?.focus();
+		onDone();
+	};
 	return (
-		<section aria-label={label} className="flex flex-col gap-2">
+		<section
+			ref={section}
+			tabIndex={-1}
+			aria-label={label}
+			className="flex flex-col gap-2 outline-none"
+		>
 			<UnsavedChangesGuard
-				isDirty={() => isLost}
-				isDirtyOnUnload={() => isLost || status !== "saved"}
+				isDirty={() => isOutdated || status !== "saved"}
+				trySave={state.saveNow}
+				onDiscard={state.discard}
 			/>
 			{isOutdated ? (
 				<NewerVersion
@@ -61,7 +82,7 @@ export function SavedText({
 				<LazyMarkdownEditor
 					value={words === "" ? null : words}
 					onChange={(next) => state.write(next ?? "")}
-					onBlur={state.saveNow}
+					onBlur={() => void state.saveNow()}
 					placeholder={placeholder}
 					// oxlint-disable-next-line jsx-a11y/no-autofocus -- the person just asked to write here.
 					autoFocus
@@ -85,16 +106,16 @@ export function SavedText({
 			)}
 			<div className="flex min-h-7 items-center gap-3">
 				{isEditing ? (
-					<Button type="button" variant="outline" size="sm" onClick={onDone}>
+					<Button type="button" variant="outline" size="sm" onClick={finish}>
 						<Trans>Done</Trans>
 					</Button>
 				) : words === "" ? null : (
 					editButton
 				)}
-				{isEditing || status !== "saved" ? (
+				{wasOpened || status !== "saved" ? (
 					<SaveStatus
 						status={status}
-						reason={error === null ? undefined : saveErrorText(error)}
+						reason={error === null ? undefined : reasonOf(error)}
 					/>
 				) : null}
 			</div>

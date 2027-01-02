@@ -12,6 +12,12 @@ import { useRef, useState } from "react";
 import { useApiClient } from "../../use-api-client";
 
 const PAUSE_MS = 2000;
+const LONGEST_RETRY_MS = 30_000;
+
+const retryDelay = (failures: number, error: unknown) =>
+	isTransientError(error)
+		? Math.min(1000 * 2 ** (failures - 1), LONGEST_RETRY_MS)
+		: null;
 
 interface SavedWords {
 	number: number;
@@ -37,10 +43,12 @@ export interface SavedTextState {
 	/** Somebody else saved a version while the person was writing. */
 	isOutdated: boolean;
 	write: (words: string) => void;
-	/** Saves without the wait for a pause. */
-	saveNow: () => void;
+	/** Saves without the wait for a pause. Resolves whether the words are saved. */
+	saveNow: () => Promise<boolean>;
 	/** The words of the person then follow the newest version. */
 	followNewest: () => void;
+	/** Gives the unsaved words up. */
+	discard: () => void;
 }
 
 /** Saves a text while a person writes it. Each pause makes a version. */
@@ -51,60 +59,66 @@ export function useSavedText({
 	shownBy,
 }: SavedTextOptions): SavedTextState {
 	const [read, setRead] = useState(newest);
-	const [words, setWords] = useState(newest.text);
-	const [sent, setSent] = useState(newest.text);
+	// An object, so that the autosave leaves the comparison with what is saved to `save`.
+	const [draft, setDraft] = useState({ text: newest.text });
+	/** What was sent since the version that the person read. */
+	const [sent, setSent] = useState<readonly string[]>([]);
 	// The next save can start before React renders what this one made.
 	const last = useRef(newest);
-	const { mutateAsync, isPending, failureReason } = useMutation({
-		...saveVersionMutation(useApiClient(), useQueryClient(), document, shownBy),
-		retry: (_, error) => isTransientError(error),
-	});
+	const { mutateAsync, isPending } = useMutation(
+		saveVersionMutation(useApiClient(), useQueryClient(), document, shownBy),
+	);
+	const follow = (version: SavedWords) => {
+		setRead(version);
+		setSent([]);
+	};
 
+	const words = draft.text;
 	const isUnsent = words !== read.text;
 	const isNewer = newest.number > read.number && !isPending;
 	// The answer of a save can get lost, and then the newest version is our own.
-	const isOutdated = isNewer && isUnsent && newest.text !== sent;
+	const isOutdated = isNewer && isUnsent && !sent.includes(newest.text);
 	if (isNewer && !isOutdated) {
-		setRead(newest);
-		if (!isUnsent) setWords(newest.text);
+		follow(newest);
+		if (!isUnsent) setDraft({ text: newest.text });
 	}
 
-	const save = async (text: string) => {
+	const save = async ({ text }: { text: string }) => {
 		const before = last.current.number > read.number ? last.current : read;
 		if (text === before.text) return;
-		setSent(text);
+		setSent((texts) => [...texts, text]);
 		const { number } = await mutateAsync({
 			read: before.number,
 			content: toContent(text),
 		});
 		last.current = { number, text };
-		setRead(last.current);
+		follow(last.current);
 	};
 	const autosave = useAutosave({
-		value: words,
+		value: draft,
 		save,
 		delay: PAUSE_MS,
 		enabled: !isOutdated,
+		retryDelay,
 	});
-	const retried = isPending ? failureReason : null;
-	const error =
-		retried ?? (autosave.status === "failed" ? autosave.error : null);
-	const unsent = error === null ? autosave.status : "failed";
+	const flush = () =>
+		autosave.flush().then(
+			() => true,
+			() => false,
+		);
 	return {
 		words,
 		read: read.text,
-		status: isUnsent || isPending ? unsent : "saved",
-		error: isUnsent ? error : null,
+		status: isUnsent || isPending ? autosave.status : "saved",
+		error: isUnsent && autosave.status === "failed" ? autosave.error : null,
 		isOutdated,
-		write: setWords,
-		saveNow: () => {
-			// The state says why a save failed.
-			if (!isOutdated) autosave.flush().catch(noop);
-		},
+		write: (text) => setDraft({ text }),
+		saveNow: async () => !isOutdated && flush(),
 		followNewest: () => {
 			last.current = newest;
-			setRead(newest);
-			autosave.flush().catch(noop);
+			follow(newest);
+			void flush();
 		},
+		discard: () => void autosave.cancel().catch(noop),
 	};
 }

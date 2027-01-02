@@ -26,20 +26,27 @@ export function FormNavigationGuard<
 
 interface UnsavedChangesGuardProps {
 	isDirty: () => boolean;
-	/** For changes that still save after a navigation, but not after the tab closes. */
-	isDirtyOnUnload?: () => boolean;
+	/** Tries to save the changes before it asks. Resolves whether they are saved. */
+	trySave?: () => Promise<boolean>;
+	onDiscard?: () => void;
 }
 
 /** Asks before a navigation or an unload discards unsaved changes. */
 export function UnsavedChangesGuard({
 	isDirty,
-	isDirtyOnUnload = isDirty,
+	trySave,
+	onDiscard,
 }: UnsavedChangesGuardProps) {
 	const confirmDiscard = useConfirmDiscard();
 	return (
 		<NavigationBlocker
-			shouldBlockFn={async () => isDirty() && !(await confirmDiscard({}))}
-			enableBeforeUnload={isDirtyOnUnload}
+			shouldBlockFn={async () => {
+				if (!isDirty() || (await trySave?.())) return false;
+				if (!(await confirmDiscard({}))) return true;
+				onDiscard?.();
+				return false;
+			}}
+			enableBeforeUnload={isDirty}
 		/>
 	);
 }

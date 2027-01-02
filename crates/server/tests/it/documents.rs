@@ -10,7 +10,12 @@ use api::{
     goals::GoalText,
 };
 use axum::http::StatusCode;
-use kernel::{actors::Caller, ids::DocumentId, issues::IssueState, steps::Step};
+use kernel::{
+    actors::Caller,
+    ids::{DocumentId, RunId},
+    issues::IssueState,
+    steps::Step,
+};
 use serde_json::json;
 use server::{
     documents::{Content, DocumentError, Documents, Kind, SaveError, Stored, VersionNumber},
@@ -21,7 +26,7 @@ use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
 
 use crate::{
-    assignment::is_build,
+    assignment::{is_build, is_plan},
     client::{enroll, get, get_as, member, post, post_as},
     history::facts,
     work::{Work, goal_text, service},
@@ -204,6 +209,30 @@ async fn a_person_without_a_role_learns_nothing(pool: PgPool) {
         assert!(matches!(saved, Err(SaveError::NotFound)), "{saved:?}");
     }
     for_each_kind!(pool, rule);
+}
+
+#[sqlx::test]
+async fn a_run_neither_reads_nor_saves_a_document(pool: PgPool) {
+    async fn rule<C: Sample>(work: &Work, document: DocumentId) {
+        let id: Uuid = sqlx::query_scalar("select id from run")
+            .fetch_one(&work.pool)
+            .await
+            .unwrap();
+        let run = Caller::Run(RunId::new(id.as_u128()));
+        let documents: Documents = service(&work.pool, run);
+        let listed = documents.versions(document).await;
+        assert!(listed.is_err(), "{listed:?}");
+        let version = documents.version(document, VersionNumber::FIRST).await;
+        assert!(version.is_err(), "{version:?}");
+        let new = C::saying("Size");
+        let saved = documents.save(document, VersionNumber::FIRST, &new).await;
+        assert!(saved.is_err(), "{saved:?}");
+        assert_eq!(numbers(work, document).await, [1]);
+    }
+    let mut work = Work::new(pool).await;
+    work.until_running(is_plan).await;
+    rule::<Words>(&work, work.document().await).await;
+    rule::<Description>(&work, work.description().await).await;
 }
 
 #[sqlx::test]

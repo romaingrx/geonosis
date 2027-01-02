@@ -29,6 +29,8 @@ interface Saved {
 }
 
 const PAGE = "/issues/7";
+/** The server never takes this text. */
+const REFUSED = "Refused";
 
 const at = (minute: number) => `2026-12-29T10:${minute}:00Z`;
 
@@ -74,8 +76,10 @@ function keepDescription(texts: string[]) {
 		}),
 		handleSaveVersion(async ({ request }) => {
 			const { read, content } = await request.json();
+			if (content.kind !== "description" || content.content.text === REFUSED)
+				return errorResponse("invalid_request");
 			if (read !== versions.length) return errorResponse("outdated");
-			if (content.kind === "description") push(content.content.text, "ada");
+			push(content.content.text, "ada");
 			return HttpResponse.json({ number: versions.length });
 		}),
 	);
@@ -117,9 +121,11 @@ it("saves what a person writes when they pause, without a button", async () => {
 	expect(saved()).toEqual(["", "Fold sums"]);
 	await write("Fold sums too");
 	await done();
+	expect(await region()).toHaveFocus();
 	await waitFor(() =>
 		expect(saved()).toEqual(["", "Fold sums", "Fold sums too"]),
 	);
+	expect(await screen.findByText("Saved")).toBeVisible();
 	unmount();
 	openApp(PAGE);
 	expect(await region()).toHaveTextContent("Fold sums too");
@@ -169,21 +175,22 @@ it("counts words as saved when only the answer got lost", async () => {
 	);
 	await startToWrite("Fold sums");
 	await done();
-	expect(await screen.findByText("Not saved")).toBeVisible();
-	await waitFor(() => expect(screen.queryByText("Not saved")).toBeNull(), {
-		timeout: 3000,
-	});
+	expect(await screen.findByText("Saved")).toBeVisible();
 	expect(screen.queryByRole("alert")).toBeNull();
 	expect(saved()).toEqual(["", "Fold sums"]);
+	// The server has the words, so going back to the ones before is a change.
+	await userEvent.click(
+		screen.getByRole("button", { name: /^Edit description/ }),
+	);
+	await userEvent.clear(await box());
+	await done();
+	await waitFor(() => expect(saved()).toEqual(["", "Fold sums", ""]));
 });
 
 it("keeps refused words until the person changes them", async () => {
 	const { saved } = keepDescription([""]);
 	const { router } = openApp(PAGE);
-	server.use(
-		handleSaveVersion(() => errorResponse("invalid_request"), { once: true }),
-	);
-	await startToWrite("Fold sums");
+	await startToWrite(REFUSED);
 	await userEvent.tab();
 	expect(await screen.findByText("Not saved")).toBeVisible();
 	void router.navigate({ to: "/issues" });
@@ -201,7 +208,63 @@ it("saves the last words of a person who leaves the page", async () => {
 	const { router } = openApp(PAGE);
 	await startToWrite("Fold sums");
 	await router.navigate({ to: "/issues" });
-	await waitFor(() => expect(saved()).toEqual(["", "Fold sums"]));
+	expect(router.state.location.pathname).toBe("/issues");
+	expect(saved()).toEqual(["", "Fold sums"]);
+});
+
+it("does not leave the page when somebody else was faster", async () => {
+	const { saved, saveElsewhere } = keepDescription([""]);
+	const { router } = openApp(PAGE);
+	await startToWrite("Fold sums");
+	saveElsewhere("Fold products");
+	void router.navigate({ to: "/issues" });
+	await userEvent.click(
+		await screen.findByRole("button", { name: "Keep editing" }),
+	);
+	expect(await screen.findByText("bob saved version 2")).toBeVisible();
+	expect(await box()).toHaveTextContent("Fold sums");
+	expect(saved()).toEqual(["", "Fold products"]);
+});
+
+it("drops the words of a person who says so", async () => {
+	const { saved } = keepDescription([""]);
+	const { router } = openApp(PAGE);
+	let tries = 0;
+	server.use(
+		handleSaveVersion(() => {
+			tries += 1;
+			return HttpResponse.error();
+		}),
+	);
+	await startToWrite("Fold sums");
+	const left = router.navigate({ to: "/issues" });
+	await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+	await left;
+	expect(router.state.location.pathname).toBe("/issues");
+	const triesBefore = tries;
+	await new Promise((resolve) => {
+		setTimeout(resolve, 1500);
+	});
+	expect(tries).toBe(triesBefore);
+	expect(saved()).toEqual([""]);
+});
+
+it("saves words that were there before a newer version", async () => {
+	const { saved, saveElsewhere } = keepDescription(["", "Fold sums"]);
+	const { queryClient } = openApp(PAGE);
+	await startToWrite("Fold both");
+	await userEvent.tab();
+	await waitFor(() => expect(saved().at(-1)).toBe("Fold both"));
+	saveElsewhere("Fold nothing");
+	await queryClient.invalidateQueries({ queryKey: issueKeys.change(7) });
+	await waitFor(async () =>
+		expect(await box()).toHaveTextContent("Fold nothing"),
+	);
+	await write("Fold both");
+	await userEvent.tab();
+	await waitFor(() =>
+		expect(saved().slice(-2)).toEqual(["Fold nothing", "Fold both"]),
+	);
 });
 
 it("follows a newer version, but never replaces words of the person", async () => {

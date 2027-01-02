@@ -1917,6 +1917,10 @@ msgstr "This is the plan. No code is proven yet."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 
+#: ../../apps/web/src/features/documents/saved-text.tsx
+msgid "This page keeps trying. Leave it open."
+msgstr "This page keeps trying. Leave it open."
+
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "This question changed while this page was open."
 msgstr "This question changed while this page was open."
