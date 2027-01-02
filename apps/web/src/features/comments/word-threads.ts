@@ -2,7 +2,7 @@ import {
 	type Comment,
 	type CommentPart,
 	type DocumentText,
-	type RunSource,
+	type RunText,
 	partKey,
 	textKey,
 } from "@geonosis/logic/comments";
@@ -24,7 +24,7 @@ export interface WordThread {
  *  each resolved one on its own. */
 export function wordThreads(
 	{ all, drafts }: Pick<Comments, "all" | "drafts">,
-	text: RunSource | DocumentText,
+	text: RunText | DocumentText,
 ): WordThread[] {
 	const key = textKey(text);
 	const isHere = (about: CommentPart): about is Passage =>
@@ -72,3 +72,16 @@ export const unsentIn = (
 	[draft, ...comments.map(({ id }) => replies.get(id))].filter(
 		(one) => one !== undefined,
 	);
+
+/** Whether a person wrote something in this thread and did not send it. */
+export const isWritingIn = (
+	comments: Pick<Comments, "replies">,
+	thread: WordThread,
+) => unsentIn(comments, thread).some(({ text }) => text !== null);
+
+/** Whether a person wrote something on this text and did not send it. */
+export const isWritingOn = (
+	comments: Pick<Comments, "all" | "drafts" | "replies">,
+	text: RunText | DocumentText,
+) =>
+	wordThreads(comments, text).some((thread) => isWritingIn(comments, thread));

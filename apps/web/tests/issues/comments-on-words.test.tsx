@@ -9,12 +9,13 @@ import {
 } from "@geonosis/api/msw";
 import type { ChangeDetails, IssueEvent, Run } from "@geonosis/logic/issues";
 import { errorResponse, makeComment, makeIssue } from "@geonosis/logic/testing";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
 import { marker, openThread, showHidden } from "../comments/open-thread";
+import { select } from "../comments/select-words";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -74,15 +75,6 @@ async function openRun(run: Run, text: string) {
 	openApp("/issues/7");
 	await userEvent.click(await screen.findByRole("button", { name: /Plan/ }));
 	return screen.findByText(text);
-}
-
-function select(element: HTMLElement, start: number, end: number) {
-	const text = element.firstChild;
-	if (!text) throw new Error("it has no text");
-	act(() => {
-		document.getSelection()?.setBaseAndExtent(text, start, text, end);
-		document.dispatchEvent(new Event("selectionchange"));
-	});
 }
 
 beforeEach(() => {

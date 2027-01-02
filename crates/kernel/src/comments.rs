@@ -25,6 +25,8 @@ pub enum Part {
 pub enum Source {
     /// What a run said.
     Run,
+    /// What a run asked a person.
+    Question,
     /// The reason or the interface of a goal.
     Goal,
     /// What an issue is about.
@@ -42,10 +44,14 @@ impl Part {
                 Role::Planner | Role::Checker | Role::Builder | Role::Reviewer,
             )
             | (Self::MapChange, Role::Planner | Role::Builder | Role::Reviewer)
-            | (Self::Passage(Source::Run), Role::Planner | Role::Builder) => true,
+            | (Self::Passage(Source::Run | Source::Question), Role::Planner | Role::Builder) => {
+                true
+            }
             (Self::Passage(Source::Description), role) => role.reads_description(),
             (Self::MapChange, Role::Checker)
-            | (Self::Passage(Source::Run), Role::Checker | Role::Reviewer) => false,
+            | (Self::Passage(Source::Run | Source::Question), Role::Checker | Role::Reviewer) => {
+                false
+            }
         }
     }
 }

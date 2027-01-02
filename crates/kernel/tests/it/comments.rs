@@ -15,7 +15,9 @@ fn only_who_may_read_a_part_reads_what_is_said_about_it() {
     };
     assert_eq!(readers(Part::Cover), [Planner, Checker, Builder, Reviewer]);
     assert_eq!(readers(Part::MapChange), [Planner, Builder, Reviewer]);
-    assert_eq!(readers(Part::Passage(Source::Run)), [Planner, Builder]);
+    for source in [Source::Run, Source::Question] {
+        assert_eq!(readers(Part::Passage(source)), [Planner, Builder]);
+    }
 }
 
 #[test]

@@ -4,8 +4,8 @@ import { textVariants } from "@geonosis/ui/lib/typography";
 import { ProseValue } from "@geonosis/ui/value";
 import { Trans } from "@lingui/react/macro";
 import {
-	CommentedWords,
 	type IssueComments,
+	RunTextWords,
 	type ThreadPlace,
 } from "../../comments/embeds";
 
@@ -22,16 +22,11 @@ export function RunWords({
 	place: ThreadPlace;
 }) {
 	if (summary === null) return null;
-	const source = { kind: "run", run: id } as const;
 	if (summary.kind === "shown" && summary.can_be_quoted && comments)
 		return (
-			<CommentedWords
+			<RunTextWords
 				comments={comments}
-				source={source}
-				target={(quote) => ({
-					issue: comments.issue,
-					about: { kind: "passage", source, quote },
-				})}
+				source={{ kind: "run", run: id }}
 				text={summary.text}
 				isMarkdown={model !== null}
 				place={place}

@@ -31,6 +31,7 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
         Part::Cover => "promise",
         Part::MapChange => "change of the map",
         Part::Passage(Source::Run) => "passage of what an earlier run said",
+        Part::Passage(Source::Question) => "passage of what an earlier run asked",
         Part::Passage(Source::Goal) => "passage of the goal",
         Part::Passage(Source::Description) => "passage of the description",
     };

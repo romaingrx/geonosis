@@ -198,9 +198,12 @@ async fn said(
     role: Role,
 ) -> Result<Section, AssignmentError> {
     let (goal, runs) = (saved.goal.as_ref(), &saved.issue.runs);
+    let questions = decisions::from_runs(&mut *db, saved.id).await?;
     let parts = match role {
-        Role::Planner => Parts::of_issue(planned, goal, runs),
-        Role::Checker | Role::Builder | Role::Reviewer => Parts::of_change(planned, goal, runs),
+        Role::Planner => Parts::of_issue(planned, goal, runs, &questions),
+        Role::Checker | Role::Builder | Role::Reviewer => {
+            Parts::of_change(planned, goal, runs, &questions)
+        }
     };
     let description = store::description(&mut *db, run).await?;
     let description = description.map(|number| (issues::document(saved.id), number));

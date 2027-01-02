@@ -1,8 +1,9 @@
 import type { Extensions, JSONContent } from "@tiptap/core";
 import type { Mark, Node } from "@tiptap/pm/model";
 import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
-import { type ReactNode, useMemo } from "react";
+import { createElement, type ReactNode, useMemo } from "react";
 import { CodeBlock } from "../code";
+import { useHeadingLevel } from "../heading";
 import { createMarkdownManager, markdownSchema } from "./schema";
 
 interface RenderedNodeProps {
@@ -50,7 +51,20 @@ function CodeBlockNode({ node }: RenderedNodeProps) {
 	);
 }
 
+/** Looks as in the editor, and ranks under the heading before the text. */
+function HeadingNode({ node, children }: RenderedNodeProps) {
+	const first = useHeadingLevel();
+	const level = Number(node.attrs["level"]);
+	return createElement(
+		// oxlint-disable-next-line composition/no-raw-typography -- the editor has the same element, and `styles/markdown.css` gives both one look.
+		`h${level}`,
+		{ "aria-level": Math.min(first + level - 1, 6) },
+		children,
+	);
+}
+
 const NODES = {
+	heading: HeadingNode,
 	paragraph: ParagraphNode,
 	taskItem: TaskItemNode,
 	codeBlock: CodeBlockNode,

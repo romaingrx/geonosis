@@ -593,6 +593,10 @@ export const zPassageSource = z.union([
         run: z.uuid()
     }),
     z.object({
+        decision: z.uuid(),
+        kind: z.enum(['question'])
+    }),
+    z.object({
         document: z.uuid(),
         field: zDocumentField,
         kind: z.enum(['document']),

@@ -62,9 +62,18 @@ export function IssueChange({
 			const key = partKey(about);
 			return plannedKeys.has(key) || (isGoalAsked && criteriaKeys.has(key));
 		}
-		if (about.source.kind === "run") return askedRuns.has(about.source.run);
-		// The page shows the words of its goal only while it asks about them.
-		return about.source.document !== goal?.document || isGoalAsked;
+		const { source } = about;
+		switch (source.kind) {
+			case "run":
+				return askedRuns.has(source.run);
+			case "question":
+				return decisions.some(
+					({ id, state }) => id === source.decision && state.kind === "open",
+				);
+			case "document":
+				// The page shows the words of its goal only while it asks about them.
+				return source.document !== goal?.document || isGoalAsked;
+		}
 	};
 	const isCurrent = (about: CommentPart) => {
 		// Its words keep their place in the text, or say that they are gone.

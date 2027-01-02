@@ -5,7 +5,7 @@ use api::{
 };
 use kernel::{
     comments::{InvalidQuote, Part, Quote, Source},
-    ids::DocumentId,
+    ids::{DecisionId, DocumentId},
     runs::Run,
 };
 use uuid::Uuid;
@@ -94,6 +94,7 @@ pub(super) const fn part(about: &CommentPart, kind: Option<Kind>) -> Option<Part
         CommentPart::MapChange { .. } => Part::MapChange,
         CommentPart::Passage { source, .. } => Part::Passage(match (source, kind) {
             (PassageSource::Run { .. }, _) => Source::Run,
+            (PassageSource::Question { .. }, _) => Source::Question,
             (PassageSource::Document { .. }, Some(Kind::Goal)) => Source::Goal,
             (PassageSource::Document { .. }, Some(Kind::Description)) => Source::Description,
             (PassageSource::Document { .. }, None) => return None,
@@ -107,13 +108,20 @@ pub(crate) struct Parts {
     map: Vec<MapDifference>,
     /// Those that a person can quote.
     runs: Vec<Uuid>,
+    /// Those that its runs asked.
+    questions: Vec<Uuid>,
     /// Those that an agent reads with the issue, and in which version.
     documents: Vec<(Uuid, i32)>,
 }
 
 impl Parts {
     /// What its change has to do.
-    pub(crate) fn of_change(planned: &Planned, goal: Option<&Goal>, runs: &[Run]) -> Self {
+    pub(crate) fn of_change(
+        planned: &Planned,
+        goal: Option<&Goal>,
+        runs: &[Run],
+        questions: &[DecisionId],
+    ) -> Self {
         Self {
             covers: current_covers(&planned.covers, goal),
             map: planned.map_change.as_deref().cloned().unwrap_or_default(),
@@ -122,13 +130,19 @@ impl Parts {
                 .filter(|run| run.can_be_quoted())
                 .map(|run| run.id.uuid())
                 .collect(),
+            questions: questions.iter().map(|question| question.uuid()).collect(),
             documents: Vec::new(),
         }
     }
 
     /// Also every criterion of its goal, because a plan can still pick it.
-    pub(crate) fn of_issue(planned: &Planned, goal: Option<&Goal>, runs: &[Run]) -> Self {
-        let mut parts = Self::of_change(planned, goal, runs);
+    pub(crate) fn of_issue(
+        planned: &Planned,
+        goal: Option<&Goal>,
+        runs: &[Run],
+        questions: &[DecisionId],
+    ) -> Self {
+        let mut parts = Self::of_change(planned, goal, runs, questions);
         let criteria = goal.iter().flat_map(|goal| &goal.text.criteria);
         parts.covers.extend(criteria.map(|one| Covered::Criterion {
             id: one.id.clone(),
@@ -156,6 +170,10 @@ impl Parts {
                 ..
             } => self.runs.contains(run),
             CommentPart::Passage {
+                source: PassageSource::Question { decision },
+                ..
+            } => self.questions.contains(decision),
+            CommentPart::Passage {
                 source:
                     PassageSource::Document {
                         document, version, ..
@@ -177,7 +195,7 @@ impl Parts {
             } => !self.has(part) && self.documents.iter().any(|(one, _)| one == document),
             CommentPart::MapChange { .. }
             | CommentPart::Passage {
-                source: PassageSource::Run { .. },
+                source: PassageSource::Run { .. } | PassageSource::Question { .. },
                 ..
             } => false,
         }
