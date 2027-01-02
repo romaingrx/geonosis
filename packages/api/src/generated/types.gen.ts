@@ -68,6 +68,237 @@ export type Assignment = {
     work: Work;
 };
 
+/**
+ * A tool, what the agent asked of it, or what came back.
+ */
+export type AtifAction = {
+    action_id: string;
+    arguments?: {
+        [key: string]: unknown;
+    } | null;
+    canonical?: AtifCanonical | null;
+    end_time?: Timestamp | null;
+    errored?: boolean | null;
+    name?: string | null;
+    /**
+     * Comes after the output of the events before it.
+     */
+    output?: Array<AtifContent>;
+    start_time?: Timestamp | null;
+};
+
+export type AtifAgent = {
+    /**
+     * The harness.
+     */
+    name: string;
+    version?: string | null;
+};
+
+/**
+ * What a tool does, whatever its harness calls it.
+ */
+export type AtifCanonical = {
+    shell_command: {
+        command: string;
+    };
+} | {
+    file_read: {
+        path: string;
+    };
+} | {
+    file_write: {
+        operation?: AtifFileWrite | null;
+        path: string;
+    };
+} | {
+    skill_activate: {
+        skill_name: string;
+    };
+};
+
+export type AtifChange = {
+    trajectory: AtifTrajectory;
+} | {
+    step: AtifStep;
+} | {
+    /**
+     * Adds to the action of an earlier step.
+     */
+    action: AtifAction;
+};
+
+/**
+ * The harness made the context shorter.
+ */
+export type AtifCompaction = {
+    /**
+     * What the agent reads instead of what came before.
+     */
+    summary?: string | null;
+    tokens_after?: number | null;
+    tokens_before?: number | null;
+    trigger?: string | null;
+};
+
+export type AtifContent = {
+    text: string;
+} | {
+    reasoning: AtifReasoning;
+} | {
+    /**
+     * What ATIF has no name for.
+     */
+    data: {
+        [key: string]: unknown;
+    };
+} | {
+    source: AtifMedia;
+} | {
+    action_id: string;
+};
+
+export const AtifDocument = { EVENTS: 'events' } as const;
+
+export type AtifDocument = typeof AtifDocument[keyof typeof AtifDocument];
+
+export type AtifEnvironment = {
+    /**
+     * The folder that the agent works in.
+     */
+    cwd: string;
+};
+
+export type AtifEvent = AtifChange & {
+    event_id: string;
+    /**
+     * Events with the same one belong to one answer of the model.
+     */
+    response_id?: string | null;
+    timestamp: Timestamp;
+};
+
+export type AtifExtension = {
+    data: {
+        [key: string]: unknown;
+    };
+    /**
+     * Who says what `data` means.
+     */
+    namespace: string;
+};
+
+export const AtifFileWrite = { EDIT: 'edit' } as const;
+
+export type AtifFileWrite = typeof AtifFileWrite[keyof typeof AtifFileWrite];
+
+export type AtifMedia = {
+    media_type: string;
+    /**
+     * Can hold the whole file, as a `data:` URI.
+     */
+    uri: string;
+};
+
+export type AtifMeta = {
+    document_type: AtifDocument;
+    extensions: {
+        [key: string]: unknown;
+    };
+    schema_version: AtifVersion;
+};
+
+export type AtifMetrics = {
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    /**
+     * With those from and for the cache.
+     */
+    input_tokens: number;
+    output_tokens: number;
+};
+
+export type AtifModel = {
+    name: string;
+};
+
+export type AtifPage = {
+    /**
+     * False when core could not translate all that it has of the conversation.
+     */
+    is_current: boolean;
+    items: Array<AtifRecord>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
+};
+
+/**
+ * The provider can hide the text, and then only signs it.
+ */
+export type AtifReasoning = {
+    signature?: string | null;
+    text?: string | null;
+};
+
+/**
+ * One line of a file.
+ */
+export type AtifRecord = {
+    meta: AtifMeta;
+    type: 'meta';
+} | {
+    event: AtifEvent;
+    /**
+     * An agent of its own, such as one for a skill, has its own.
+     */
+    trajectory_id: string;
+    type: 'event';
+} | {
+    extension: AtifExtension;
+    trajectory_id?: string | null;
+    type: 'extension';
+};
+
+export const AtifSource = {
+    USER: 'user',
+    AGENT: 'agent',
+    SYSTEM: 'system'
+} as const;
+
+export type AtifSource = typeof AtifSource[keyof typeof AtifSource];
+
+export type AtifStep = {
+    /**
+     * Those that `content` names.
+     */
+    actions?: Array<AtifAction>;
+    compaction?: AtifCompaction | null;
+    content?: Array<AtifContent>;
+    metrics?: AtifMetrics | null;
+    model?: AtifModel | null;
+    source: AtifSource;
+    stop_reason?: string | null;
+};
+
+/**
+ * What is known by now about an agent.
+ */
+export type AtifTrajectory = {
+    agent?: AtifAgent | null;
+    environments?: Array<AtifEnvironment>;
+    /**
+     * The tool that started it.
+     */
+    parent_action_id?: string | null;
+    parent_trajectory_id?: string | null;
+};
+
+export const AtifVersion = { ATIF_V2_0: 'ATIF-v2.0' } as const;
+
+export type AtifVersion = typeof AtifVersion[keyof typeof AtifVersion];
+
 export type Author = {
     kind: 'person';
     name: string;
@@ -198,7 +429,7 @@ export type CommentPart = {
 export type CommitHash = string;
 
 export type ConversationPage = {
-    items: Array<ConversationPiece>;
+    items: Array<KeptPiece>;
     /**
      * The cursor of what comes after these, also when nothing did yet.
      */
@@ -632,6 +863,22 @@ export type Kept = {
      * Where the next part starts.
      */
     next: number;
+};
+
+/**
+ * A [`ConversationPiece`], as people read it.
+ */
+export type KeptPiece = {
+    /**
+     * Its path in the folder of the harness.
+     */
+    file: string;
+    kind: 'text';
+    text: string;
+} | {
+    kind: 'end';
+} | {
+    kind: 'broken';
 };
 
 /**
@@ -1735,6 +1982,49 @@ export type HandInResponses = {
 };
 
 export type HandInResponse = HandInResponses[keyof HandInResponses];
+
+export type GetRunAtifData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/atif';
+};
+
+export type GetRunAtifErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunAtifError = GetRunAtifErrors[keyof GetRunAtifErrors];
+
+export type GetRunAtifResponses = {
+    200: AtifPage;
+};
+
+export type GetRunAtifResponse = GetRunAtifResponses[keyof GetRunAtifResponses];
 
 export type GetRunConversationData = {
     body?: never;
