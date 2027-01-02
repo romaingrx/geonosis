@@ -44,7 +44,7 @@ pub struct OriginRange {
 #[serde(deny_unknown_fields)]
 pub struct OriginCommit {
     pub commit: CommitHash,
-    /// The first line of its message. None for a commit without one.
+    /// The headline of its message, as GitHub gives it. None for a commit without one.
     #[schema(required)]
     pub subject: Option<String>,
     #[schema(required)]
