@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 pub use self::service::{DocumentError, Documents, SaveError};
 pub(crate) use self::{
     service::create,
-    store::{all, keep, newest},
+    store::{all, at, keep, newest},
 };
 use crate::{
     history::{FromTo, Message, Subject},
@@ -26,6 +26,7 @@ use crate::{
 #[sqlx(type_name = "document_kind", rename_all = "snake_case")]
 pub enum Kind {
     Goal,
+    Description,
 }
 
 /// Content that is valid by itself, for one kind of document.

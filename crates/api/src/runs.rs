@@ -59,6 +59,9 @@ pub struct Run {
     /// None for a step without an agent.
     #[schema(required)]
     pub conversation: Option<RunConversation>,
+    /// The version of the description that its agent read. None for an agent that reads none.
+    #[schema(required, minimum = 1)]
+    pub description: Option<i32>,
     pub created_at: Timestamp,
 }
 

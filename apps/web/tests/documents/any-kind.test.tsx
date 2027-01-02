@@ -3,7 +3,7 @@ import { operations } from "@geonosis/api/contract";
 import { handleListVersions, handleSaveVersion } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { i18n } from "@geonosis/i18n";
-import { errorResponse, makeGoal } from "@geonosis/logic/testing";
+import { errorResponse } from "@geonosis/logic/testing";
 import { TextDiff } from "@geonosis/ui/components/text-diff";
 import { Form, MarkdownField, useZodForm } from "@geonosis/ui/forms";
 import { UIProvider } from "@geonosis/ui/providers/ui-provider";
@@ -20,8 +20,8 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { z } from "zod";
+import { CompareWith } from "../../src/features/documents/compare-with";
 import {
-	CompareWith,
 	DocumentEditor,
 	useNewVersion,
 	VersionsList,
@@ -33,7 +33,6 @@ const server = setupMswServer({ operations, handlers: [] });
 
 const NOTE = "0198c0de-0000-7000-8000-000000000009";
 const KEY = ["note"];
-const { text: GOAL } = makeGoal();
 
 const noteSchema = z.object({ note: z.string() });
 
@@ -77,9 +76,9 @@ function NotePage() {
 					isDirty={form.formState.isDirty}
 					onSubmit={(event) =>
 						void form.handleSubmit(({ note }) =>
-							// The API only knows goals yet, so one of them carries the note.
+							// The API has no notes, so a description carries this one.
 							save(
-								{ kind: "goal", content: { ...GOAL, why: note } },
+								{ kind: "description", content: { text: note } },
 								() => undefined,
 							),
 						)(event)
@@ -112,7 +111,7 @@ it("edits a document of another kind, and shows its versions", async () => {
 		handleSaveVersion(async ({ request }) => {
 			const { read, content } = await request.json();
 			if (read !== saved.length) return errorResponse("outdated");
-			saved.push(content.content.why);
+			if (content.kind === "description") saved.push(content.content.text);
 			return HttpResponse.json({ number: saved.length });
 		}),
 	);

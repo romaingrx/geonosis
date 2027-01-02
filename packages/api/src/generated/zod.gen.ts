@@ -243,6 +243,15 @@ export const zCriterion = z.object({
 });
 
 /**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export const zDescription = z.object({
+    document: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    text: z.string()
+});
+
+/**
  * What went wrong. A code never changes its meaning.
  */
 export const zErrorCode = z.enum([
@@ -316,14 +325,6 @@ export const zGoalText = z.object({
     interface: z.string(),
     outcome: z.string().min(1),
     why: z.string().min(1)
-});
-
-/**
- * What a version holds, with one entry for each kind of document.
- */
-export const zContent = z.object({
-    content: zGoalText,
-    kind: z.enum(['goal'])
 });
 
 export const zIssueState = z.enum([
@@ -439,6 +440,24 @@ export const zMapShape = z.object({
     parts: z.array(zMapPart),
     systems: z.array(zMapSystem)
 });
+
+export const zMarkdown = z.object({
+    text: z.string().max(50000)
+});
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export const zContent = z.union([
+    z.object({
+        content: zGoalText,
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        content: zMarkdown,
+        kind: z.enum(['description'])
+    })
+]);
 
 export const zNewAnswer = z.object({
     option: z.string(),
@@ -973,6 +992,7 @@ export const zRun = z.object({
     conversation: zRunConversation.nullable(),
     cost_micro_usd: z.int().nullable(),
     created_at: zTimestamp,
+    description: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     id: z.uuid(),
     issue: zRunIssue.nullable(),
     job: zJob,
@@ -990,6 +1010,7 @@ export const zChangeDetails = z.object({
     comments: z.array(zComment),
     covers: z.array(zCover),
     decisions: z.array(zDecision),
+    description: zDescription,
     goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),

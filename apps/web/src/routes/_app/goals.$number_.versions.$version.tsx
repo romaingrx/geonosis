@@ -1,8 +1,7 @@
 import {
 	comparisonSearchSchema,
+	loadVersions,
 	versionNumberSchema,
-	versionQueryOptions,
-	versionsQueryOptions,
 } from "@geonosis/logic/documents";
 import { isNotFoundError } from "@geonosis/logic/errors";
 import { goalNumberSchema, goalQueryOptions } from "@geonosis/logic/goals";
@@ -30,17 +29,12 @@ export const Route = createFileRoute("/_app/goals/$number_/versions/$version")({
 				...goalQueryOptions(client, params.number),
 				staleTime: "static",
 			});
-			const read = (number: number) =>
-				queryClient.query(versionQueryOptions(client, document, number));
-			const [version, other] = await Promise.all([
-				read(params.version),
-				deps.since === undefined ? undefined : read(deps.since),
-				queryClient.query({
-					...versionsQueryOptions(client, document),
-					staleTime: "static",
-				}),
-			]);
-			return { version, other };
+			return await loadVersions(client, queryClient, {
+				document,
+				kind: "goal",
+				number: params.version,
+				since: deps.since,
+			});
 		} catch (error) {
 			if (isNotFoundError(error)) throw notFound();
 			throw error;

@@ -185,6 +185,10 @@ msgstr "{from} utilise {to}"
 msgid "{from}–{to} of {total} {label}"
 msgstr "{from}–{to} sur {total} {label}"
 
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "{hidden, plural, one {Show # earlier save} other {Show # earlier saves}}"
+msgstr "{hidden, plural, one {Afficher # enregistrement précédent} other {Afficher # enregistrements précédents}}"
+
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "{hidden, plural, one {Show # more field} other {Show # more fields}}"
 msgstr "{hidden, plural, one {Afficher # champ de plus} other {Afficher # champs de plus}}"
@@ -246,6 +250,11 @@ msgstr "{shown} +{overflow} autres"
 msgid "{writer} resolved this <0/>"
 msgstr "{writer} l’a résolu <0/>"
 
+#. placeholder {0}: version.info.number
+#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
+msgid "#{number}, version {0} of the description"
+msgstr "#{number}, version {0} de la description"
+
 #: ../ui/src/data-table/filters/filter-readout.tsx
 msgid "+{hidden} more"
 msgstr "+{hidden} autres"
@@ -296,6 +305,10 @@ msgstr "Ajouter une colonne à droite"
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Add a criterion"
 msgstr "Ajouter un critère"
+
+#: ../../apps/web/src/features/issues/description/issue-description.tsx
+msgid "Add a description"
+msgstr "Ajouter une description"
 
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "Add a reason"
@@ -651,6 +664,14 @@ msgstr "Supprimer le tableau"
 msgid "Descending"
 msgstr "Décroissant"
 
+#: ../../apps/web/src/features/issues/description/issue-description.tsx
+msgid "Description"
+msgstr "Description"
+
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "Description it read"
+msgstr "Description lue"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Difference"
 msgstr "Différence"
@@ -670,6 +691,10 @@ msgstr "Affiche la barre latérale mobile."
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Divider"
 msgstr "Séparateur"
+
+#: ../../apps/web/src/features/documents/saved-text.tsx
+msgid "Done"
+msgstr "Terminé"
 
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
@@ -694,6 +719,10 @@ msgstr "Dessin de la carte"
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Edit"
 msgstr "Modifier"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Edit description"
+msgstr "Modifier la description"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Edit goal"
@@ -1016,6 +1045,7 @@ msgstr "Afficher plus"
 #: ../../apps/web/src/routes/_app/goals.$number_.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 #: ../../apps/web/src/routes/_app/map.tsx
@@ -1694,6 +1724,10 @@ msgstr "Afficher moins de champs"
 msgid "Show fewer versions"
 msgstr "Afficher moins de versions"
 
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Show only the last save"
+msgstr "Afficher seulement le dernier enregistrement"
+
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
 msgid "Show only the newest"
 msgstr "Afficher seulement le plus récent"
@@ -1883,6 +1917,10 @@ msgstr "C’est le plan. Aucun code n’est encore prouvé."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
+#: ../../apps/web/src/features/documents/saved-text.tsx
+msgid "This page keeps trying. Leave it open."
+msgstr "Cette page réessaie. Laissez-la ouverte."
+
 #: ../../apps/web/src/features/issues/change/answer-form.tsx
 msgid "This question changed while this page was open."
 msgstr "Cette question a changé pendant que cette page était ouverte."
@@ -1890,6 +1928,10 @@ msgstr "Cette question a changé pendant que cette page était ouverte."
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
 msgstr "Cette connexion a pris trop de temps ou a commencé dans un autre navigateur. Réessayez."
+
+#: ../../apps/web/src/features/issues/description/description-version-page.tsx
+msgid "This version is empty."
+msgstr "Cette version est vide."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -1960,9 +2002,11 @@ msgstr "Utilisée par"
 msgid "Uses"
 msgstr "Utilise"
 
+#. placeholder {0}: run.description
 #. placeholder {0}: version.number
 #: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/documents/versions-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Version {0}"
 msgstr "Version {0}"
 
@@ -1973,6 +2017,10 @@ msgstr "La version {number} est nouvelle"
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Versions"
 msgstr "Versions"
+
+#: ../../apps/web/src/features/issues/description/description-versions.tsx
+msgid "Versions of the description"
+msgstr "Versions de la description"
 
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "View actions"
@@ -2013,7 +2061,7 @@ msgstr "Nous avons rencontré un problème inattendu."
 
 #. placeholder {0}: before.info.number
 #. placeholder {1}: after.info.number
-#: ../../apps/web/src/features/goals/goal-version-page.tsx
+#: ../../apps/web/src/features/documents/version-page.tsx
 msgid "What changed from version {0} to version {1}"
 msgstr "Ce qui a changé de la version {0} à la version {1}"
 

@@ -64,7 +64,7 @@ function keepVersions(
 		handleSaveVersion(async ({ request }) => {
 			const { read, content } = await request.json();
 			if (read !== texts.length) return errorResponse("outdated");
-			texts.push(content.content);
+			if (content.kind === "goal") texts.push(content.content);
 			return HttpResponse.json({ number: texts.length });
 		}),
 	);

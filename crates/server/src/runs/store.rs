@@ -21,6 +21,7 @@ use super::{
 };
 use crate::{
     columns::{CommitColumn, ProductColumn, RepoColumn},
+    documents::VersionNumber,
     issues::Saved,
     keys::{Key as _, KeyColumn},
     moments::date_time,
@@ -69,6 +70,7 @@ pub(super) struct Words {
     pub(super) model_answered: Option<String>,
     pub(super) cost_micro_usd: Option<i64>,
     pub(super) summary: Option<String>,
+    pub(super) description: Option<VersionNumber>,
     pub(super) created_at: OffsetDateTime,
 }
 
@@ -104,6 +106,19 @@ pub(super) async fn product(
     .fetch_optional(db)
     .await?;
     Ok(product.map(ProductName::from))
+}
+
+/// The version of the description that its agent reads. None for an agent that must not.
+pub(super) async fn description(
+    db: impl PgExecutor<'_>,
+    run: RunId,
+) -> sqlx::Result<Option<VersionNumber>> {
+    sqlx::query_scalar!(
+        r#"select description_version as "number: VersionNumber" from run where id = $1"#,
+        run.uuid(),
+    )
+    .fetch_one(db)
+    .await
 }
 
 /// What the run said about its work. None when nothing was handed in.
@@ -142,7 +157,8 @@ pub(super) async fn words(
 ) -> sqlx::Result<BTreeMap<RunId, Words>> {
     let rows = sqlx::query!(
         r#"select run.id as "id: KeyColumn", attempt as "attempt!", login, harness, provider, model_asked,
-            effort, model_answered, cost_micro_usd, summary, created_at
+            effort, model_answered, cost_micro_usd, summary, created_at,
+            description_version as "description: VersionNumber"
         from run join person on person.id = person_id
         where issue_id = $1"#,
         issue.uuid(),
@@ -159,6 +175,7 @@ pub(super) async fn words(
                 model_answered: row.model_answered,
                 cost_micro_usd: row.cost_micro_usd,
                 summary: row.summary,
+                description: row.description,
                 created_at: row.created_at,
             };
             (row.id.into(), words)
@@ -425,6 +442,7 @@ pub(super) async fn insert(
     about: &Saved,
     new: &NewRun<'_>,
     worker: &Worker,
+    description: Option<VersionNumber>,
 ) -> sqlx::Result<Option<RunId>> {
     let job = JobColumns::new(new.job)?;
     let attempt =
@@ -433,9 +451,10 @@ pub(super) async fn insert(
         "insert into run
             (product, issue_id, attempt, job, input, place, app_id, person_id, purpose,
              repo, base_commit, head_commit, proof_id, core_version, expires_at,
-             harness, provider, model_asked, effort, main_commits)
+             harness, provider, model_asked, effort, main_commits,
+             description_version)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-            $18, $19, $20)
+            $18, $19, $20, $21)
         on conflict do nothing
         returning id",
         about.product.as_str(),
@@ -458,6 +477,7 @@ pub(super) async fn insert(
         new.agent.map(|agent| agent.model.as_str()),
         new.agent.and_then(|agent| agent.effort.as_deref()),
         main_column(&new.main)?,
+        description.map(VersionNumber::get),
     )
     .fetch_optional(db)
     .await?;

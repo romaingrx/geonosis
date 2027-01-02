@@ -363,6 +363,7 @@ export type ChangeDetails = {
      * Also those about its goal and its runs, from old to new.
      */
     decisions: Array<Decision>;
+    description: Description;
     goal: Goal | null;
     /**
      * Empty when the shape of the product should stay the same.
@@ -462,6 +463,12 @@ export type CommitHash = string;
 export type Content = {
     content: GoalText;
     kind: 'goal';
+} | {
+    /**
+     * What an issue is about.
+     */
+    content: Markdown;
+    kind: 'description';
 };
 
 export type ConversationPage = {
@@ -614,6 +621,21 @@ export type DecisionSubject = {
     kind: 'pause';
 } | {
     kind: 'trust';
+};
+
+/**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export type Description = {
+    /**
+     * Its id as a document.
+     */
+    document: string;
+    /**
+     * The newest version.
+     */
+    number: number;
+    text: string;
 };
 
 /**
@@ -1018,6 +1040,10 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type Markdown = {
+    text: string;
+};
+
 /**
  * A comment as the history names it, without what people answered.
  */
@@ -1248,6 +1274,10 @@ export type Run = {
      */
     cost_micro_usd: number | null;
     created_at: Timestamp;
+    /**
+     * The version of the description that its agent read. None for an agent that reads none.
+     */
+    description: number | null;
     id: string;
     issue: RunIssue | null;
     job: Job;

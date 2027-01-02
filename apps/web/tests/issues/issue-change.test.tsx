@@ -15,6 +15,7 @@ import type { MapDifference } from "@geonosis/logic/maps";
 import {
 	errorResponse,
 	makeCover,
+	makeDescription,
 	makeGoal,
 	makeIssue,
 } from "@geonosis/logic/testing";
@@ -79,6 +80,7 @@ const RUN: Run = {
 	conversation: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
+	description: null,
 	summary: {
 		kind: "shown",
 		can_be_quoted: true,
@@ -111,6 +113,7 @@ const CHANGE = {
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
 	comments: [],
+	description: makeDescription(),
 } satisfies ChangeDetails;
 
 function ended({ id, job, status }: Run): IssueEvent[] {

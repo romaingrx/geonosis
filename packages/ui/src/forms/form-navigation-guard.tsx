@@ -24,12 +24,41 @@ export function FormNavigationGuard<
 	);
 }
 
+const LONGEST_SAVE_MS = 3000;
+
+/** A save that hangs must not hold the person on the page. */
+const isSavedInTime = (trySave: () => Promise<boolean>) =>
+	Promise.race([
+		trySave(),
+		new Promise<boolean>((resolve) => {
+			setTimeout(() => resolve(false), LONGEST_SAVE_MS);
+		}),
+	]);
+
+interface UnsavedChangesGuardProps {
+	isDirty: () => boolean;
+	/** Tries to save the changes before it asks. Resolves whether they are saved. */
+	trySave?: () => Promise<boolean>;
+	onDiscard?: () => void;
+}
+
 /** Asks before a navigation or an unload discards unsaved changes. */
-export function UnsavedChangesGuard({ isDirty }: { isDirty: () => boolean }) {
+export function UnsavedChangesGuard({
+	isDirty,
+	trySave,
+	onDiscard,
+}: UnsavedChangesGuardProps) {
 	const confirmDiscard = useConfirmDiscard();
 	return (
 		<NavigationBlocker
-			shouldBlockFn={async () => isDirty() && !(await confirmDiscard({}))}
+			shouldBlockFn={async () => {
+				if (!isDirty() || (trySave && (await isSavedInTime(trySave)))) {
+					return false;
+				}
+				if (!(await confirmDiscard({}))) return true;
+				onDiscard?.();
+				return false;
+			}}
 			enableBeforeUnload={isDirty}
 		/>
 	);

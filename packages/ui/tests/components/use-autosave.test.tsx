@@ -53,6 +53,32 @@ async function wait(ms: number) {
 }
 
 describe("useAutosave", () => {
+	it("saves a failed value again after the delay that the caller gives", async () => {
+		const { save, settle } = controlledSave();
+		const retryDelay = vi.fn((failures: number) =>
+			failures < 3 ? failures * 100 : null,
+		);
+		const { result, rerender } = renderHook(
+			({ value }) => useAutosave({ value, save, delay: DELAY, retryDelay }),
+			{ initialProps: { value: "opened" } },
+		);
+		rerender({ value: "changed" });
+		await wait(DELAY);
+		await settle("reject");
+		expect(result.current.status).toBe("failed");
+		await wait(100);
+		expect(save).toHaveBeenCalledTimes(2);
+		await settle("reject");
+		await wait(199);
+		expect(save).toHaveBeenCalledTimes(2);
+		await wait(1);
+		expect(save).toHaveBeenCalledTimes(3);
+		await settle("reject");
+		expect(retryDelay).toHaveBeenLastCalledWith(3, REFUSED);
+		await wait(60_000);
+		expect(save).toHaveBeenCalledTimes(3);
+	});
+
 	beforeEach(() => {
 		vi.useFakeTimers();
 	});

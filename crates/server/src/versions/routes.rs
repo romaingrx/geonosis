@@ -14,6 +14,7 @@ use crate::{
     documents::{DocumentError, Documents, Kind, Listed, SaveError, VersionNumber},
     goals::Words,
     http::{Failure, Json, Path, UsualErrors},
+    issues::{Description, InvalidDescription},
     keys::Key as _,
     state::{Depends, People},
 };
@@ -80,6 +81,7 @@ async fn get_version(
 fn content(kind: Kind, saved: serde_json::Value) -> Result<Content, DocumentError> {
     let content = match kind {
         Kind::Goal => serde_json::from_value(saved).map(Content::Goal),
+        Kind::Description => serde_json::from_value(saved).map(Content::Description),
     };
     content.map_err(|error| sqlx::Error::Decode(error.into()).into())
 }
@@ -107,6 +109,7 @@ async fn save_version(
     let (id, read) = (DocumentId::from_uuid(id), VersionNumber::new(new.read));
     let saved = match new.content {
         Content::Goal(text) => documents.save(id, read, &Words::parse(text)?).await?,
+        Content::Description(text) => documents.save(id, read, &Description::parse(text)?).await?,
     };
     Ok(Json(wire::SavedVersion {
         number: saved.get(),
@@ -131,6 +134,12 @@ impl From<DocumentError> for Failure {
             DocumentError::Database(_) => ErrorCode::Internal,
         };
         Self::new(code, &error)
+    }
+}
+
+impl From<InvalidDescription> for Failure {
+    fn from(error: InvalidDescription) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
     }
 }
 

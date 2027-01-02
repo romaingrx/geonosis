@@ -95,6 +95,18 @@ pub enum Role {
     Reviewer,
 }
 
+impl Role {
+    /// The author of the hidden checks and the reviewer judge by the goal and the criteria,
+    /// which somebody approved.
+    #[must_use]
+    pub const fn reads_description(self) -> bool {
+        match self {
+            Self::Planner | Self::Builder => true,
+            Self::Checker | Self::Reviewer => false,
+        }
+    }
+}
+
 /// What is the same for every run of one kind of job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Facts {

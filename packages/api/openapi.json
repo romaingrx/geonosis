@@ -3140,6 +3140,7 @@
         "type": "object",
         "description": "Everything about the change of one issue that a person needs to decide on it.",
         "required": [
+          "description",
           "goal",
           "covers",
           "planned_map",
@@ -3169,6 +3170,9 @@
               "$ref": "#/components/schemas/Decision"
             },
             "description": "Also those about its goal and its runs, from old to new."
+          },
+          "description": {
+            "$ref": "#/components/schemas/Description"
           },
           "goal": {
             "oneOf": [
@@ -3439,6 +3443,26 @@
                 "type": "string",
                 "enum": [
                   "goal"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What an issue is about.",
+            "required": [
+              "content",
+              "kind"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/Markdown",
+                "description": "What an issue is about."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "description"
                 ]
               }
             }
@@ -3927,6 +3951,32 @@
           }
         ],
         "description": "What the decision is about. Goals and issues are named by their number."
+      },
+      "Description": {
+        "type": "object",
+        "description": "What the issue is about. The routes of documents read and save its versions.",
+        "required": [
+          "document",
+          "number",
+          "text"
+        ],
+        "properties": {
+          "document": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id as a document."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The newest version.",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
       },
       "ErrorBody": {
         "type": "object",
@@ -5149,6 +5199,19 @@
         },
         "additionalProperties": false
       },
+      "Markdown": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 50000
+          }
+        },
+        "additionalProperties": false
+      },
       "NamedComment": {
         "type": "object",
         "description": "A comment as the history names it, without what people answered.",
@@ -5647,6 +5710,7 @@
           "cost_micro_usd",
           "summary",
           "conversation",
+          "description",
           "created_at"
         ],
         "properties": {
@@ -5682,6 +5746,15 @@
           },
           "created_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "description": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The version of the description that its agent read. None for an agent that reads none.",
+            "minimum": 1
           },
           "id": {
             "type": "string",

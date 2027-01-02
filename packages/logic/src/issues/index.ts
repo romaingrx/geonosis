@@ -11,6 +11,7 @@ export type {
 	Answerer,
 	Decision,
 	DecisionSubject,
+	Description,
 	FailedChecks,
 	Issue,
 	IssueChange,
@@ -57,3 +58,4 @@ export {
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";
+export { issueKeys } from "./keys";
