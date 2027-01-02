@@ -300,6 +300,19 @@ describe("the versions of a goal", () => {
 		).toBeVisible();
 	});
 
+	it("give the focus to the page after an address opened the window", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		openApp("/goals/3/versions/2");
+		await openedHistory();
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(document.getElementById(CONTENT_ID)).toContainElement(
+				document.activeElement as HTMLElement,
+			),
+		);
+	});
+
 	it("keep the words that somebody is writing behind the window", async () => {
 		const user = userEvent.setup();
 		keepVersions([FIRST, SECOND]);
