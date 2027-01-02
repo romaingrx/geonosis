@@ -22,7 +22,12 @@ import { PartComments } from "./part-comments";
 import { countMessages, ThreadMarker } from "./thread-marker";
 import type { Comments, ThreadPlace } from "./use-comments";
 import { useOpenedThread } from "./use-opened-thread";
-import { unsentIn, type WordThread, wordThreads } from "./word-threads";
+import {
+	isWritingIn,
+	unsentIn,
+	type WordThread,
+	wordThreads,
+} from "./word-threads";
 
 interface CommentedWordsProps {
 	comments: Comments;
@@ -94,9 +99,7 @@ export function CommentedWords({
 						marker: (
 							<ThreadMarker
 								comments={shown}
-								isWriting={unsentIn(comments, thread).some(
-									(one) => one.text !== null,
-								)}
+								isWriting={isWritingIn(comments, thread)}
 							/>
 						),
 						content: (

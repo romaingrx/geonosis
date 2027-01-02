@@ -13,3 +13,4 @@ export {
 	useComments,
 } from "./use-comments";
 export { useFold } from "./use-fold";
+export { isWritingOn } from "./word-threads";

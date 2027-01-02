@@ -1,7 +1,11 @@
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
-import { type IssueComments, RunTextWords } from "../../comments/embeds";
+import {
+	isWritingOn,
+	type IssueComments,
+	RunTextWords,
+} from "../../comments/embeds";
 import { AnswerForm } from "../answers/answer-form";
 import { useDrafts } from "../answers/drafts";
 import { UnsentDrafts } from "../answers/unsent-drafts";
@@ -54,6 +58,7 @@ export function OpenDecisions({
 			{open.length === 0 ? null : (
 				<div className="flex flex-col rounded-lg border bg-card p-1">
 					{open.map(({ decision, asked }) => {
+						const source = { kind: "question", decision: decision.id } as const;
 						const isUnfolded = !canFold || decision.id === unfolded;
 						return (
 							<OpenDecision
@@ -63,7 +68,7 @@ export function OpenDecisions({
 									takesComments(decision) ? (
 										<RunTextWords
 											comments={comments}
-											source={{ kind: "question", decision: decision.id }}
+											source={source}
 											text={decision.question}
 											isMarkdown
 											place="change"
@@ -77,7 +82,9 @@ export function OpenDecisions({
 										runs={runs}
 									/>
 								}
-								hasDraft={draftOf(decision.id) !== null}
+								hasDraft={
+									draftOf(decision.id) !== null || isWritingOn(comments, source)
+								}
 								isOpen={isUnfolded}
 								onOpenChange={
 									canFold

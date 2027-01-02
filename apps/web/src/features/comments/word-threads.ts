@@ -72,3 +72,16 @@ export const unsentIn = (
 	[draft, ...comments.map(({ id }) => replies.get(id))].filter(
 		(one) => one !== undefined,
 	);
+
+/** Whether a person wrote something in this thread and did not send it. */
+export const isWritingIn = (
+	comments: Pick<Comments, "replies">,
+	thread: WordThread,
+) => unsentIn(comments, thread).some(({ text }) => text !== null);
+
+/** Whether a person wrote something on this text and did not send it. */
+export const isWritingOn = (
+	comments: Pick<Comments, "all" | "drafts" | "replies">,
+	text: RunText | DocumentText,
+) =>
+	wordThreads(comments, text).some((thread) => isWritingIn(comments, thread));

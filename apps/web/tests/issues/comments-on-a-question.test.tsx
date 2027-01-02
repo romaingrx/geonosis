@@ -199,6 +199,25 @@ describe("a comment on words of a question", () => {
 		);
 	});
 
+	it("is a draft of its question while it is unsent", async () => {
+		show({ decisions: [ASKED, OTHER] });
+		openApp("/issues/7");
+		select(await question(), 6, 10);
+		await userEvent.click(screen.getByText("Comment"));
+		const dialog = within(await screen.findByRole("dialog"));
+		await userEvent.type(await dialog.findByRole("textbox"), "Promised?");
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(title(OTHER.question));
+		expect(title()).toHaveTextContent("Draft");
+		expect(title(OTHER.question)).not.toHaveTextContent("Draft");
+		await userEvent.click(title());
+		const words = await screen.findByText("date", { selector: "mark" });
+		await userEvent.click(words);
+		expect(
+			await screen.findByRole("textbox", { name: /omment/ }),
+		).toHaveTextContent("Promised?");
+	});
+
 	it("has no place in a question of core", async () => {
 		show({
 			decisions: [
