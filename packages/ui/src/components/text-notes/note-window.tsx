@@ -57,7 +57,7 @@ export function NoteWindow({
 						aria-label={label}
 						className={cn(
 							textVariants({ size: "caption", tabular: true }),
-							"pointer-events-auto absolute -right-4 h-6 w-6 items-center justify-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+							"pointer-events-auto absolute -right-4 size-6 items-center justify-center rounded-full text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
 							"detail-wide:right-auto detail-wide:left-full detail-wide:ml-2 detail-wide:flex detail-wide:w-auto detail-wide:gap-1 detail-wide:border detail-wide:bg-card detail-wide:pr-1.5 detail-wide:pl-0.5 detail-wide:hover:bg-accent detail-wide:aria-expanded:border-attention",
 							isOnlyWay ? "flex" : "hidden",
 						)}
