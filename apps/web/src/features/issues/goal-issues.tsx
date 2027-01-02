@@ -42,6 +42,7 @@ export function GoalIssues({ goal }: { goal: number }) {
 						issues={loaded}
 						fields={["glyph", "number", "title", "waits", "state"]}
 						rows={{ label: title }}
+						isSection
 						empty={<EmptyState variant="section" title={t`No issues yet`} />}
 					/>
 					<NextPage query={query} className="self-start" />

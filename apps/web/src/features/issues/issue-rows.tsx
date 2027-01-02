@@ -30,7 +30,7 @@ type IssueField =
 
 interface IssueRowsProps extends Pick<
 	ComponentProps<typeof EntityList<IssueRow>>,
-	"scope" | "rows" | "empty"
+	"scope" | "rows" | "isSection" | "empty"
 > {
 	issues: ReadonlyArray<Issue>;
 	/** What a row shows, in this order. */

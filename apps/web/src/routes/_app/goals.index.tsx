@@ -9,6 +9,7 @@ import { catalog } from "../../commands/catalog";
 import { ListPage } from "../../components/list-page";
 import { NextPage } from "../../components/next-page";
 import { PendingPage } from "../../components/pending-page";
+import { WaitingError } from "../../components/waiting-error";
 import { GoalList } from "../../features/goals/goal-list";
 import { NewGoalButton } from "../../features/goals/new-goal-button";
 import { useApiClient } from "../../use-api-client";
@@ -36,6 +37,7 @@ function GoalsRoute() {
 	const query = useSuspenseInfiniteQuery(goalListQueryOptions(useApiClient()));
 	return (
 		<ListPage title={t`Goals`} actions={<NewGoalButton />}>
+			<WaitingError />
 			<GoalList
 				goals={query.data.pages.flatMap((page) => page.items)}
 				hasMore={query.hasNextPage}

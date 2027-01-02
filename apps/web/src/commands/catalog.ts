@@ -51,13 +51,13 @@ export const catalog = defineCommands({
 		extends: "global",
 		commands: {
 			nextRow: {
-				keys: ["J", "ArrowDown"],
+				keys: ["J"],
 				label: msg`Next row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
 			},
 			previousRow: {
-				keys: ["K", "ArrowUp"],
+				keys: ["K"],
 				label: msg`Previous row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
@@ -67,6 +67,19 @@ export const catalog = defineCommands({
 				label: msg`Open the row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
+			},
+			// Apart from J and K, because a list inside a longer page leaves them to the page.
+			arrowDown: {
+				keys: ["ArrowDown"],
+				label: msg`Next row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette", "shortcuts"],
+			},
+			arrowUp: {
+				keys: ["ArrowUp"],
+				label: msg`Previous row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette", "shortcuts"],
 			},
 		},
 	},

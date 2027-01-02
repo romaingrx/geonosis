@@ -9,6 +9,7 @@ import { catalog } from "../../commands/catalog";
 import { ListPage } from "../../components/list-page";
 import { NextPage } from "../../components/next-page";
 import { PendingPage } from "../../components/pending-page";
+import { WaitingError } from "../../components/waiting-error";
 import { IssueList } from "../../features/issues/issue-list";
 import { useApiClient } from "../../use-api-client";
 
@@ -36,6 +37,7 @@ function IssuesRoute() {
 	const query = useSuspenseInfiniteQuery(issueListQueryOptions(client));
 	return (
 		<ListPage title={t`Issues`}>
+			<WaitingError />
 			<IssueList
 				issues={query.data.pages.flatMap((page) => page.items)}
 				hasMore={query.hasNextPage}

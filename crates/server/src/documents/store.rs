@@ -102,7 +102,7 @@ pub(crate) async fn newest<C: Content>(
     Ok(row.into())
 }
 
-/// The same for many documents, in their order. Each of them has to exist.
+/// The same for many documents, in their order. One that does not exist is an error.
 pub(crate) async fn newest_of<C: Content>(
     db: impl PgExecutor<'_>,
     documents: &[DocumentId],
@@ -121,6 +121,9 @@ pub(crate) async fn newest_of<C: Content>(
     )
     .fetch_all(db)
     .await?;
+    if rows.len() != documents.len() {
+        return Err(sqlx::Error::RowNotFound);
+    }
     Ok(rows.into_iter().map(Version::from).collect())
 }
 

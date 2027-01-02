@@ -14,7 +14,7 @@ import type { GoalSummary } from "@geonosis/logic/goals";
 import type { Issue, OpenDecision } from "@geonosis/logic/issues";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -61,6 +61,9 @@ const wait = (...items: OpenDecision[]) =>
 
 const row = (name: string) =>
 	screen.findByRole("link", { name: new RegExp(name) });
+
+/** Whether the page does with a key what the browser does. */
+const isLeft = (key: string) => fireEvent.keyDown(document.body, { key });
 
 const rowsOf = (name: string) =>
 	within(screen.getByRole("list", { name }))
@@ -115,6 +118,19 @@ describe("the page with all goals", () => {
 				"Outcome 2poggleNo issues",
 			]),
 		);
+	});
+
+	it("says that it does not know what waits", async () => {
+		const user = userEvent.setup();
+		listGoals(goal(3));
+		server.use(handleListOpenDecisions(() => errorResponse("internal")));
+		openApp("/goals");
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		expect(await row("Outcome 3")).toBeVisible();
+		wait(question({}));
+		await user.click(retry);
+		expect(await screen.findByText("Waits for you")).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 	});
 
 	it("loads the next page", async () => {
@@ -235,6 +251,33 @@ describe("the issues on the page of a goal", () => {
 		expect(
 			await screen.findByRole("textbox", { name: "Outcome" }),
 		).toHaveFocus();
+	});
+
+	it("take the focus back also when they load late", async () => {
+		const user = userEvent.setup();
+		listIssues(issue(8), issue(7));
+		const { router, queryClient } = openApp("/goals/3");
+		await row("Issue 7");
+		await user.keyboard("jj{Enter}");
+		await screen.findByRole("heading", { name: "Issue 7" });
+		queryClient.clear();
+		const answer = heldResponse();
+		server.use(handleListIssues(() => answer.promise));
+		await router.navigate({ to: "/goals/$number", params: { number: 3 } });
+		await screen.findByRole("heading", { name: "Constants are folded" });
+		answer.resolve(Response.json({ items: [issue(8), issue(7)], next: null }));
+		await waitFor(async () => expect(await row("Issue 7")).toHaveFocus());
+	});
+
+	it("leave the arrow keys to the page", async () => {
+		listIssues(issue(7));
+		openApp("/goals/3");
+		await row("Issue 7");
+		expect(isLeft("ArrowDown")).toBe(true);
+		expect(isLeft("ArrowUp")).toBe(true);
+		expect(await row("Issue 7")).not.toHaveFocus();
+		expect(isLeft("j")).toBe(false);
+		expect(await row("Issue 7")).toHaveFocus();
 	});
 
 	it("leave the focus alone when the editor of the goal closes", async () => {

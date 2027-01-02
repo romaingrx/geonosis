@@ -8,7 +8,8 @@ import { useApiClient } from "../use-api-client";
 
 const NONE: ReadonlyArray<OpenDecision> = [];
 
-/** What waits for the person. Until it is loaded, and when that fails, nothing does. */
+/** What waits for the person, nothing until it is loaded. The page also shows a
+ *  `WaitingError`. */
 export function useWaiting() {
 	const { data } = useQuery(openDecisionsQueryOptions(useApiClient()));
 	const questions = data?.items ?? NONE;
