@@ -350,7 +350,7 @@ msgstr "Répondre"
 
 #: ../../apps/web/src/features/issues/code/live-code-notices.tsx
 msgid "Answer if this code may land"
-msgstr ""
+msgstr "Répondre si ce code peut arriver sur main"
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 #: ../ui/src/data-table/views/view-settings-popover.tsx
@@ -1023,7 +1023,7 @@ msgstr "éléments"
 
 #: ../../apps/web/src/features/issues/code/live-code-notices.tsx
 msgid "Its last changes may be missing here."
-msgstr ""
+msgstr "Ses derniers changements peuvent manquer ici."
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "its pod is gone"
@@ -1098,7 +1098,7 @@ msgstr "Vérifier en production"
 
 #: ../../apps/web/src/routes/_app/issues.$number_.runs.$run.code.tsx
 msgid "Live code of {title}"
-msgstr ""
+msgstr "Code en direct de {title}"
 
 #: ../ui/src/components/load-more/load-more-button.tsx
 msgid "Load more"
@@ -1341,7 +1341,7 @@ msgstr "Rien"
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "Nothing has arrived from the agent yet"
-msgstr ""
+msgstr "Rien n’est encore arrivé de l’agent"
 
 #: ../../apps/web/src/components/not-found.tsx
 msgid "Nothing is at this address."
@@ -1922,11 +1922,11 @@ msgstr "l’accès"
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "The agent has not changed a file yet"
-msgstr ""
+msgstr "L’agent n’a encore changé aucun fichier"
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "The agent is at work"
-msgstr ""
+msgstr "L’agent travaille"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the build gave up"
@@ -1986,7 +1986,7 @@ msgstr "La recherche de fiches a échoué. Tapez à nouveau pour réessayer."
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "The run has ended"
-msgstr ""
+msgstr "L’exécution est terminée"
 
 #: ../logic/src/errors/display.ts
 msgid "The server did not answer."
@@ -1999,7 +1999,7 @@ msgstr "Thème"
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "There is no code of this run"
-msgstr ""
+msgstr "Il n’y a pas de code de cette exécution"
 
 #: ../../apps/web/src/features/comments/document-words.tsx
 msgid "These words were in {link}."
@@ -2020,7 +2020,7 @@ msgstr "Ce code a changé entre-temps."
 
 #: ../../apps/web/src/features/issues/code/live-code-notices.tsx
 msgid "This code may be older than what the agent has now."
-msgstr ""
+msgstr "Ce code est peut-être plus ancien que celui de l’agent."
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "this column"
@@ -2044,7 +2044,7 @@ msgstr "C’est une ancienne version, en lecture seule."
 
 #: ../../apps/web/src/features/issues/code/live-code-notices.tsx
 msgid "This is the last state of this run."
-msgstr ""
+msgstr "C’est le dernier état de cette exécution."
 
 #: ../../apps/web/src/features/documents/version-header.tsx
 msgid "This is the newest version."
@@ -2072,7 +2072,7 @@ msgstr "Cette question n’attend plus de réponse."
 
 #: ../../apps/web/src/features/issues/code/live-code-page.tsx
 msgid "This run changed no file"
-msgstr ""
+msgstr "Cette exécution n’a changé aucun fichier"
 
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
@@ -2241,7 +2241,7 @@ msgstr "Ce qui a changé depuis le oui de {0}"
 
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it changed"
-msgstr ""
+msgstr "Ce qu’elle a changé"
 
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "What it said"

@@ -24,15 +24,16 @@ export const Route = createFileRoute("/_app/issues/$number_/runs/$run/code")({
 	}) => {
 		// The page waits for it, and shows its failure.
 		queryClient.query(runCodeQueryOptions(client, run)).catch(noop);
-		await orNotFound(() =>
+		const [change] = await orNotFound(() =>
 			Promise.all([
+				queryClient.query(issueChangeQueryOptions(client, number)),
 				queryClient.query({
 					...issueQueryOptions(client, number),
 					staleTime: "static",
 				}),
-				queryClient.query(issueChangeQueryOptions(client, number)),
 			]),
 		);
+		if (!change.runs.some(({ id }) => id === run)) throw notFound();
 	},
 	component: LiveCodeRoute,
 	pendingComponent: CodePending,
@@ -47,7 +48,7 @@ function LiveCodeRoute() {
 		issueChangeQueryOptions(client, number),
 	);
 	const run = change.runs.find((one) => one.id === id);
-	if (run === undefined) throw notFound();
+	if (run === undefined) return null;
 	const title = inlineMarkdownText(issue.title);
 	return (
 		<Page
