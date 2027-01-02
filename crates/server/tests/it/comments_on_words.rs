@@ -227,7 +227,7 @@ async fn only_who_reads_the_description_reads_what_is_said_about_it(pool: PgPool
     );
     describe_as(&work, "Fold all sums", 3).await;
     let outdated = about(
-        "About an earlier version of a passage of the description",
+        "About another version of a passage of the description",
         "sums",
         "All?",
     );

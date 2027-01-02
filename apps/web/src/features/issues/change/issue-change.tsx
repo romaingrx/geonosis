@@ -10,6 +10,7 @@ import {
 } from "@geonosis/ui/components/markdown";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { Section } from "@geonosis/ui/patterns/section";
+import { useLingui } from "@lingui/react/macro";
 import { CommentedPart, type IssueComments } from "../../comments/embeds";
 import {
 	ApprovedGoalLink,
@@ -32,6 +33,7 @@ interface IssueChangeProps {
 }
 
 export function IssueChange({ issue, change, comments }: IssueChangeProps) {
+	const { t } = useLingui();
 	const { goal, decisions } = change;
 	const isGoalAsked = decisions.some(
 		({ subject, state }) => subject.kind === "goal" && state.kind === "open",
@@ -58,9 +60,7 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 			const key = partKey(about);
 			return plannedKeys.has(key) || (isGoalAsked && criteriaKeys.has(key));
 		}
-		return about.source.kind === "run"
-			? askedRuns.has(about.source.run)
-			: about.source.field !== "interface" || isGoalAsked;
+		return about.source.kind === "document" || askedRuns.has(about.source.run);
 	};
 	const isCurrent = (about: CommentPart) => {
 		// Its words keep their place in the text, or say that they are gone.
@@ -68,6 +68,12 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 		const key = partKey(about);
 		return plannedKeys.has(key) || criteriaKeys.has(key);
 	};
+	const isOnInterface = [...comments.all, ...comments.drafts].some(
+		({ about }) =>
+			about.kind === "passage" &&
+			about.source.kind === "document" &&
+			about.source.field === "interface",
+	);
 	const mapChange = (
 		<MapChange
 			product={issue.product}
@@ -120,6 +126,15 @@ export function IssueChange({ issue, change, comments }: IssueChangeProps) {
 					) : (
 						<div className={textVariants({ tone: "muted" })}>
 							<CommentedGoalText goal={goal} field="why" comments={comments} />
+							{isOnInterface ? (
+								<Section title={t`Interface`} size="group">
+									<CommentedGoalText
+										goal={goal}
+										field="interface"
+										comments={comments}
+									/>
+								</Section>
+							) : null}
 						</div>
 					)}
 					<GoalAnswers goal={goal} decisions={decisions} />

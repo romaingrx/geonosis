@@ -25,7 +25,7 @@ export function EditRegion({
 		props: {
 			"data-slot": "edit-region",
 			className: cn(
-				"-mx-2 cursor-text rounded-md px-2 transition-colors hover:bg-accent",
+				"-mx-2 cursor-text rounded-md px-2 transition-colors [&:hover:not(:has([data-not-text]:hover,[data-not-text]:focus-within))]:bg-accent",
 				className,
 			),
 			onClick: (event: MouseEvent) => {

@@ -8,6 +8,10 @@ export interface TextQuote {
 
 const CONTEXT = 32;
 
+/** So many characters are the same by chance only rarely. */
+const NEARBY = 4;
+const LONG = 16;
+
 /** JSON cannot carry half of an emoji, which a cut can leave at an end. */
 const withoutHalves = (text: string) =>
 	text.replaceAll(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
@@ -41,8 +45,9 @@ const reversed = (text: string) => text.split("").toReversed().join("");
 const withoutSpaces = (text: string) => text.replaceAll(/\s/g, "");
 
 /** Where the quote is. When its words come more than once, the text around
- *  them decides. Spaces do not count, because a page and its source break
- *  their lines in different places. */
+ *  them decides. Short words with other text around them are not the quote.
+ *  Spaces do not count, because a page and its source break their lines in
+ *  different places. */
 export function findQuote(
 	source: string,
 	quote: TextQuote,
@@ -51,6 +56,12 @@ export function findQuote(
 	const exact = withoutSpaces(quote.exact);
 	const before = reversed(withoutSpaces(quote.prefix));
 	const after = withoutSpaces(quote.suffix);
+	const isLikely = (start: number, score: number) =>
+		score >= NEARBY ||
+		exact.length >= LONG ||
+		(before === "" && start === 0) ||
+		(after === "" && start + exact.length === text.length) ||
+		before + after === "";
 	let best: { start: number; score: number } | null = null;
 	let start = exact === "" ? -1 : text.indexOf(exact);
 	while (start !== -1) {
@@ -60,7 +71,8 @@ export function findQuote(
 				before,
 				reversed(text.slice(Math.max(0, start - before.length), start)),
 			) + sharedStart(after, text.slice(end, end + after.length));
-		if (best === null || score > best.score) best = { start, score };
+		if (isLikely(start, score) && (best === null || score > best.score))
+			best = { start, score };
 		start = text.indexOf(exact, start + 1);
 	}
 	if (best === null) return null;

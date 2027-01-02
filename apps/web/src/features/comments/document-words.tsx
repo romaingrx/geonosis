@@ -1,4 +1,4 @@
-import type { DocumentSource } from "@geonosis/logic/comments";
+import type { DocumentText } from "@geonosis/logic/comments";
 import { Text } from "@geonosis/ui/components/text";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -7,8 +7,8 @@ import type { Comments } from "./use-comments";
 
 interface DocumentWordsProps {
 	comments: Comments;
-	/** The text as the page shows it. */
-	source: DocumentSource;
+	/** A null version stands for words that are not saved yet. */
+	source: DocumentText & { version: number | null };
 	text: string;
 	/** The page of a version of the document. */
 	renderVersionLink: (version: number, label: ReactNode) => ReactNode;
@@ -18,7 +18,7 @@ interface DocumentWordsProps {
  *  comment stays when the text changes, also when its words go. */
 export function DocumentWords({
 	comments,
-	source,
+	source: { version: current, ...source },
 	text,
 	renderVersionLink,
 }: DocumentWordsProps) {
@@ -27,13 +27,21 @@ export function DocumentWords({
 		<CommentedWords
 			comments={comments}
 			source={source}
-			target={(quote) => ({ about: { kind: "passage", source, quote } })}
+			target={
+				current === null
+					? null
+					: (quote) => ({
+							about: {
+								kind: "passage",
+								source: { ...source, version: current },
+								quote,
+							},
+						})
+			}
 			text={text}
 			isMarkdown
 			place="change"
-			renderLost={(read) => {
-				if (read.kind !== "document") return null;
-				const { version } = read;
+			renderLost={(version) => {
 				const link = renderVersionLink(
 					version,
 					<span className="underline">{t`version ${version}`}</span>,

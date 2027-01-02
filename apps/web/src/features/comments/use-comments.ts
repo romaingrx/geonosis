@@ -27,7 +27,7 @@ interface ReplyDraft extends Pick<CommentDraft, "text"> {
 export interface Comments {
 	/** From old to new, also those that are resolved. */
 	all: ReadonlyArray<Comment>;
-	/** The keys of every query that shows them. */
+	/** The keys of the queries on this page that show them. */
 	shownBy: readonly (readonly unknown[])[];
 	drafts: ReadonlyArray<CommentDraft>;
 	write: (draft: CommentDraft) => void;

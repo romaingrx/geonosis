@@ -13,7 +13,8 @@ import { NOT_TEXT, type SelectedQuote, selectedQuote } from "./selected-quote";
 interface QuotableProps {
 	/** Says what happens with the selected words. */
 	action: ReactNode;
-	onQuote: (quote: TextQuote) => void;
+	/** Null while the text takes no quotes. */
+	onQuote: ((quote: TextQuote) => void) | null;
 	children: ReactNode;
 }
 
@@ -32,7 +33,7 @@ export function Quotable({ action, onQuote, children }: QuotableProps) {
 	return (
 		<div ref={follow}>
 			{children}
-			{selected && (
+			{selected && onQuote && (
 				<FloatingNextTo range={selected.range}>
 					<Button
 						variant="outline"

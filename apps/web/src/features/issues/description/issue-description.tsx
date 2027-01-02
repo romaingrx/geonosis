@@ -42,18 +42,18 @@ export function IssueDescription({
 					variant="outline"
 				/>
 			}
-			renderWords={(words) => (
+			renderWords={({ words, version }) => (
 				<DocumentWords
 					comments={comments}
 					source={{
 						kind: "document",
 						document: description.document,
-						version: description.number,
+						version,
 						field: "text",
 					}}
 					text={words}
-					renderVersionLink={(version, name) => (
-						<DescriptionVersionLink issue={issue} version={version}>
+					renderVersionLink={(number, name) => (
+						<DescriptionVersionLink issue={issue} version={number}>
 							{name}
 						</DescriptionVersionLink>
 					)}

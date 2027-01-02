@@ -6,7 +6,12 @@ import {
 	writeComment,
 	writeDocumentComment,
 } from "@geonosis/api/sdk";
-import type { Comment, CommentReply, NewReply } from "@geonosis/api/types";
+import type {
+	Comment,
+	CommentPart,
+	CommentReply,
+	NewReply,
+} from "@geonosis/api/types";
 import {
 	zReopenCommentResponse,
 	zReplyToCommentResponse,
@@ -17,6 +22,7 @@ import {
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 import { unwrapSdk } from "../clients";
 import type { RequestError } from "../errors";
+import { partKey } from "./part-key";
 import type { CommentTarget } from "./target";
 
 /** The keys of every query that shows the comments. */
@@ -49,12 +55,17 @@ function send(client: Client, { issue, about, text }: WrittenComment) {
 	);
 }
 
+/** The form can close and open again while its comment is sent. */
+export const writeKey = (about: CommentPart) =>
+	["comment", partKey(about)] as const;
+
 export function writeCommentMutation(
 	client: Client,
 	queryClient: QueryClient,
-	shownBy: ShownBy,
+	{ about, shownBy }: { about: CommentPart; shownBy: ShownBy },
 ) {
 	return mutationOptions<Comment, RequestError, WrittenComment>({
+		mutationKey: writeKey(about),
 		mutationFn: (comment) => send(client, comment),
 		onSettled: reload(queryClient, shownBy),
 	});

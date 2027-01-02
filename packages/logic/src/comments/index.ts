@@ -7,6 +7,7 @@ export type {
 export { commentKeys } from "./keys";
 export {
 	replyKey,
+	writeKey,
 	replyToCommentMutation,
 	settleCommentMutation,
 	writeCommentMutation,
@@ -14,4 +15,9 @@ export {
 export { partKey, textKey } from "./part-key";
 export { documentCommentsQueryOptions } from "./queries";
 export { commentTextSchema } from "./schema";
-export type { CommentTarget, DocumentSource } from "./target";
+export type {
+	CommentTarget,
+	DocumentSource,
+	DocumentText,
+	RunSource,
+} from "./target";

@@ -1,7 +1,8 @@
 import {
 	type CommentPart,
 	type CommentTarget,
-	type PassageSource,
+	type DocumentText,
+	type RunSource,
 	partKey,
 	textKey,
 } from "@geonosis/logic/comments";
@@ -21,14 +22,14 @@ import { useFold } from "./use-fold";
 
 interface CommentedWordsProps {
 	comments: Comments;
-	source: PassageSource;
-	/** What a comment on these words is about. */
-	target: (quote: TextQuote) => CommentTarget;
+	source: RunSource | DocumentText;
+	/** What a comment on these words is about. Null while they take none. */
+	target: ((quote: TextQuote) => CommentTarget) | null;
 	text: string;
 	isMarkdown: boolean;
 	place: ThreadPlace;
-	/** Says where the words of a comment were, when they are not in the text. */
-	renderLost?: (source: PassageSource) => ReactNode;
+	/** Says in which version the words of a comment were, when they are gone. */
+	renderLost?: (version: number) => ReactNode;
 }
 
 /** A text, where a person can comment on the words that they select. */
@@ -56,7 +57,10 @@ export function CommentedWords({
 		notes.set(part, {
 			key: part,
 			quote: about.quote,
-			whenLost: renderLost?.(about.source),
+			whenLost:
+				about.source.kind === "document"
+					? renderLost?.(about.source.version)
+					: undefined,
 			content: (
 				<PartComments
 					comments={comments}
@@ -73,13 +77,16 @@ export function CommentedWords({
 		<>
 			<Quotable
 				action={<Trans>Comment</Trans>}
-				onQuote={(quote) => {
-					const words = target(quote);
-					const part = partKey(words.about);
-					if (comments.drafts.some((one) => partKey(one.about) === part)) {
-						region.current?.focus();
-					} else comments.write({ ...words, name: quote.exact, text: null });
-				}}
+				onQuote={
+					target &&
+					((quote) => {
+						const words = target(quote);
+						const part = partKey(words.about);
+						if (comments.drafts.some((one) => partKey(one.about) === part)) {
+							region.current?.focus();
+						} else comments.write({ ...words, name: quote.exact, text: null });
+					})
+				}
 			>
 				<div ref={region} tabIndex={-1} className="outline-none">
 					<Text source={text} notes={[...notes.values()]} />

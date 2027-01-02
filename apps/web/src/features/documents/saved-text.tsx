@@ -24,7 +24,7 @@ interface SavedTextProps {
 	/** Invites to write while there is no text. */
 	placeholder: string;
 	/** Shows the text while nobody edits it, also an empty one. */
-	renderWords: (words: string) => ReactNode;
+	renderWords: (shown: Pick<SavedTextState, "words" | "version">) => ReactNode;
 	/** Starts to edit a text from the keyboard. */
 	editButton: ReactNode;
 	isEditing: boolean;
@@ -103,10 +103,10 @@ export function SavedText({
 							>
 								{placeholder}
 							</Button>
-							{renderWords(words)}
+							{renderWords(state)}
 						</>
 					) : (
-						<EditRegion onEdit={onEdit}>{renderWords(words)}</EditRegion>
+						<EditRegion onEdit={onEdit}>{renderWords(state)}</EditRegion>
 					)}
 				</div>
 			)}

@@ -910,6 +910,7 @@ msgstr "Insérer un bloc"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
+#: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
 msgstr "Interface"
 

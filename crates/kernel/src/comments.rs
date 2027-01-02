@@ -9,7 +9,7 @@ use crate::{
     runs::Role,
 };
 
-/// The kind of part of an issue that a comment is about.
+/// The kind of part of an issue or a document that a comment is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Part {
     /// Something that the issue has to make true.

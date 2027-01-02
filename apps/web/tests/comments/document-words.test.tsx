@@ -5,6 +5,7 @@ import {
 	handleGetIssueHistory,
 	handleListDocumentComments,
 	handleListVersions,
+	handleSaveVersion,
 	handleWriteDocumentComment,
 } from "@geonosis/api/msw";
 import type { Comment, DocumentSource } from "@geonosis/logic/comments";
@@ -177,6 +178,65 @@ describe("a comment on words of a description", () => {
 		},
 	);
 
+	it("does not move to the same word somewhere else", async () => {
+		const comment = commentOn(inDescription(1), "cat");
+		const quote = { exact: "cat", prefix: "Feed the ", suffix: " daily." };
+		showIssue({
+			description: { ...DESCRIPTION, text: "Ask someone in education." },
+			comments: [
+				{ ...comment, about: { ...comment.about, quote } as Comment["about"] },
+			],
+		});
+		openApp("/issues/7");
+		expect(await screen.findByText("About cat")).toBeVisible();
+		expect(screen.getByText(/These words were in/)).toBeVisible();
+	});
+
+	it("stands with the others on its words, whatever their version", async () => {
+		showIssue({
+			comments: [
+				commentOn(inDescription(1), "sums"),
+				commentOn(inDescription(4), "sums"),
+			],
+		});
+		openApp("/issues/7");
+		expect(await screen.findAllByText("About sums")).toHaveLength(2);
+		expect(screen.getAllByText("sums", { selector: "q" })).toHaveLength(1);
+	});
+
+	it("is sent once, also when its form goes away meanwhile", async () => {
+		showIssue({});
+		server.use(handleWriteDocumentComment(() => new Promise<never>(() => {})));
+		openApp("/issues/7");
+		await commentOnWords("all", "Products too?");
+		await send();
+		await userEvent.click(
+			screen.getByRole("button", { name: /^Edit description/ }),
+		);
+		await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+		const form = within(await screen.findByRole("form"));
+		expect(form.getByRole("button", { name: /^Comment/ })).toHaveAttribute(
+			"aria-disabled",
+			"true",
+		);
+	});
+
+	it("waits until the words are saved", async () => {
+		showIssue({});
+		server.use(handleSaveVersion(() => new Promise<never>(() => {})));
+		openApp("/issues/7");
+		await userEvent.click(
+			await screen.findByRole("button", { name: /^Edit description/ }),
+		);
+		await userEvent.type(
+			await screen.findByRole("textbox", { name: "Description" }),
+			"New ",
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Done" }));
+		select(await screen.findByText("all", { selector: "strong" }));
+		expect(screen.queryByRole("button", { name: "Comment" })).toBeNull();
+	});
+
 	it("does not start to edit the text when a person clicks on it", async () => {
 		showIssue({ comments: [commentOn(inDescription(4), "sums")] });
 		openApp("/issues/7");
@@ -219,7 +279,7 @@ describe("a comment on words of a goal", () => {
 			expect(link).toHaveAttribute("href", "/goals/3/versions/3");
 	});
 
-	it("is on the page of each issue, also where that shows no interface", async () => {
+	it("is on the page of each issue, also one on the interface", async () => {
 		showIssue({
 			goal: { ...GOAL, text: { ...GOAL.text, why: "Programs start faster" } },
 			comments: [
@@ -230,8 +290,8 @@ describe("a comment on words of a goal", () => {
 		openApp("/issues/7");
 		expect(await screen.findByText("About faster")).toBeVisible();
 		expect(screen.getByText("faster", { selector: "mark" })).toBeVisible();
-		const list = screen.getByRole("list", { name: "Comments on the goal" });
-		expect(within(list).getByText("About poggle run")).toBeVisible();
+		expect(screen.getByText("About poggle run")).toBeVisible();
+		expect(screen.getByRole("link", { name: "version 3" })).toBeVisible();
 	});
 
 	it("keeps what a person writes while they edit the goal", async () => {
@@ -243,6 +303,18 @@ describe("a comment on words of a goal", () => {
 			await screen.findByRole("button", { name: /^Cancel/ }),
 		);
 		expect(await screen.findByText("Which ones?")).toBeVisible();
+	});
+
+	it("asks before a person leaves the editor of the goal with an unsent one", async () => {
+		showGoal({ why: "Programs start faster" }, []);
+		openApp("/goals/3");
+		await commentOnWords("Programs start faster", "Which ones?");
+		await userEvent.click(screen.getByRole("button", { name: /^Edit/ }));
+		await screen.findByRole("button", { name: /^Cancel/ });
+		await userEvent.click(
+			within(screen.getByRole("main")).getByRole("link", { name: "Issues" }),
+		);
+		expect(await screen.findByRole("alertdialog")).toBeVisible();
 	});
 
 	it("does not hide the goal when the comments fail", async () => {

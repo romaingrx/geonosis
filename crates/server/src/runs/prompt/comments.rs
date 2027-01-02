@@ -37,7 +37,7 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
     let about = if parts.has(&comment.about) {
         format!("About this {kind}:")
     } else if parts.has_another_version(&comment.about) {
-        format!("About an earlier version of a {kind}:")
+        format!("About another version of a {kind}:")
     } else {
         format!("About a {kind} that is not in this change:")
     };

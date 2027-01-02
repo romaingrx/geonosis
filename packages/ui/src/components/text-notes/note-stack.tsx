@@ -1,3 +1,5 @@
+import { textVariants } from "../../lib/typography";
+import { cn } from "../../lib/utils";
 import type { TextNote } from "./place-notes";
 import { NOT_TEXT } from "./selected-quote";
 
@@ -17,7 +19,9 @@ export function NoteStack({ notes, areLost = false }: NoteStackProps) {
 		>
 			{notes.map(({ key, quote, content, whenLost }) => (
 				<div key={key}>
-					<q className="line-clamp-2 text-muted-foreground">{quote.exact}</q>
+					<q className={cn("line-clamp-2", textVariants({ tone: "muted" }))}>
+						{quote.exact}
+					</q>
 					{areLost ? whenLost : null}
 					{content}
 				</div>

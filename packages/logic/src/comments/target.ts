@@ -8,6 +8,11 @@ type SourceOf<TKind extends PassageSource["kind"]> = Passage & {
 
 export type DocumentSource = SourceOf<"document">["source"];
 
+/** A text of a document, whatever its version. */
+export type DocumentText = Omit<DocumentSource, "version">;
+
+export type RunSource = SourceOf<"run">["source"];
+
 /** What a new comment is about. Words of a document belong to the document, and
  *  every other part to an issue. */
 export type CommentTarget =

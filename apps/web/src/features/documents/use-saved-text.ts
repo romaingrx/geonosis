@@ -35,6 +35,8 @@ interface SavedTextOptions {
 export interface SavedTextState {
 	/** What the person sees: their words, or the newest version. */
 	words: string;
+	/** The version that holds exactly these words. Null until they are saved. */
+	version: number | null;
 	/** What their words follow. */
 	read: string;
 	status: AutosaveStatus;
@@ -112,6 +114,7 @@ export function useSavedText({
 		);
 	return {
 		words,
+		version: isUnsent ? null : read.number,
 		read: read.text,
 		status: isUnsent || isPending ? autosave.status : "saved",
 		error: isUnsent && autosave.status === "failed" ? autosave.error : null,

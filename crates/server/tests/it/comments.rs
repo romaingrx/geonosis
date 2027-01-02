@@ -610,7 +610,7 @@ async fn a_planner_reads_that_a_part_is_gone(pool: PgPool) {
     let run = work.until_running(is_plan).await;
     let line = serde_json::to_string(&link()).unwrap();
     let older = about(
-        "About an earlier version of a criterion",
+        "About another version of a criterion",
         "It folds",
         "Also sums",
     );
