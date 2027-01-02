@@ -1,5 +1,5 @@
 import { posix } from "node:path";
-import { definePlugin, defineRule } from "@oxlint/plugins";
+import { definePlugin, defineRule, type ESTree } from "@oxlint/plugins";
 import { moduleSources } from "./module-sources.ts";
 
 // The layers of apps/web/src. `no-restricted-imports` cannot say these rules:
@@ -201,11 +201,55 @@ const featureFolders = defineRule({
 	},
 });
 
+/** What `components/` makes for every page, by the part of `ui` that it is made from. */
+const SURFACES: ReadonlyMap<string, string> = new Map([
+	["@geonosis/ui/breadcrumb", "Page"],
+	["@geonosis/ui/components/load-more", "NextPage"],
+	["@geonosis/ui/patterns/entity-list-layout", "ListPage"],
+]);
+
+const LIST_PARTS: ReadonlySet<string> = new Set(["DataList", "useRecordTable"]);
+
+const sharedSurfaces = defineRule({
+	meta: {
+		type: "problem",
+		docs: { description: "Disallow a second copy of a shared surface" },
+	},
+	create(context) {
+		const fromPath = fromSrc(context.filename);
+		if (fromPath === null || topOf(fromPath) === "components") return {};
+		const refuse = (node: ESTree.Node, name: string) =>
+			context.report({
+				node,
+				message:
+					`Use \`${name}\` of \`src/components/\`, so that every page changes ` +
+					"with it.",
+			});
+		return {
+			ImportDeclaration(node) {
+				const surface = SURFACES.get(node.source.value);
+				if (surface !== undefined) refuse(node.source, surface);
+				if (node.source.value !== "@geonosis/ui/data-table") return;
+				for (const part of node.specifiers) {
+					if (
+						part.type === "ImportSpecifier" &&
+						part.imported.type === "Identifier" &&
+						LIST_PARTS.has(part.imported.name)
+					) {
+						refuse(part, "EntityList");
+					}
+				}
+			},
+		};
+	},
+});
+
 export default definePlugin({
 	meta: { name: "layers" },
 	rules: {
 		levels,
 		"feature-order": featureOrder,
 		"feature-folders": featureFolders,
+		"shared-surfaces": sharedSurfaces,
 	},
 });

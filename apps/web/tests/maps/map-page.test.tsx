@@ -143,6 +143,24 @@ describe("the page of the map", () => {
 		expect(await screen.findByText("No map yet")).toBeVisible();
 	});
 
+	it("says that more products did not load, and keeps the map", async () => {
+		const { product, saved_at } = SHOP;
+		const items = [product, "tools"].map((name) => ({
+			product: name,
+			saved_at,
+		}));
+		server.use(
+			handleListMaps({ body: { items, next: "older" } }),
+			...answer(SHOP),
+		);
+		openApp("/map");
+		const more = await screen.findByRole("button", { name: "Load more" });
+		server.use(handleListMaps(() => errorResponse("internal")));
+		await userEvent.click(more);
+		expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
+		expect(screen.getByRole("combobox", { name: "Product" })).toBeVisible();
+	});
+
 	it("offers to load again after a failure", async () => {
 		server.use(handleListMaps(() => errorResponse("internal")));
 		openApp("/map");

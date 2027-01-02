@@ -6,6 +6,7 @@
 		"layers/levels": "error",
 		"layers/feature-order": "error",
 		"layers/feature-folders": "error",
+		"layers/shared-surfaces": "error",
 		"no-restricted-imports": [
 			"error",
 			{

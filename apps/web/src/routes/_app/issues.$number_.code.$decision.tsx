@@ -9,10 +9,10 @@ import {
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
-import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
+import { CodeFrame } from "../../features/issues/code/code-frame";
 import { CodePage } from "../../features/issues/code/code-page";
 import { CodePending } from "../../features/issues/code/code-pending";
 import { useApiClient } from "../../use-api-client";
@@ -49,17 +49,8 @@ function CodeRoute() {
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
 	const title = inlineMarkdownText(issue.title);
 	return (
-		<Page
-			title={t`Code of ${title}`}
-			parent={
-				<Link to="/issues/$number" params={{ number }}>
-					#{number}
-				</Link>
-			}
-			place={t`Code`}
-			width="fill"
-		>
+		<CodeFrame title={t`Code of ${title}`} issue={number}>
 			<CodePage issue={issue} decision={decision} part={part} />
-		</Page>
+		</CodeFrame>
 	);
 }

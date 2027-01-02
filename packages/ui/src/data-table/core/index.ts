@@ -1,6 +1,12 @@
 import "./table-meta";
 
-export { DataList, type DataListGroup, type DataListProps } from "./data-list";
+export type { RowData } from "@tanstack/react-table";
+export {
+	DataList,
+	type DataListGroup,
+	type DataListProps,
+	type DataListRows,
+} from "./data-list";
 export { type ListField, pickListFields } from "./data-list-row";
 export { FieldRow } from "./field-row";
 export { DataTable } from "./data-table";

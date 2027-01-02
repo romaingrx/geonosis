@@ -6,6 +6,7 @@ import { useLingui } from "@lingui/react/macro";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
 import { Page } from "../../components/page";
+import { PendingPage } from "../../components/pending-page";
 import { NewGoalForm } from "../../features/goals/new-goal-form";
 
 export const Route = createFileRoute("/_app/goals/new")({
@@ -29,19 +30,16 @@ export const Route = createFileRoute("/_app/goals/new")({
 function NewGoalRoute() {
 	const { t } = useLingui();
 	return (
-		<Page title={t`New goal`} width="full">
+		<Page title={t`New goal`}>
 			<NewGoalForm />
 		</Page>
 	);
 }
 
 function NewGoalPending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<SectionsSkeleton sections={4} />
-		</Page>
+		</PendingPage>
 	);
 }

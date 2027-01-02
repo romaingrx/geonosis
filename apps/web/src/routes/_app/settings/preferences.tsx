@@ -30,7 +30,7 @@ function PreferencesRoute() {
 	const { setTheme } = useTheme();
 	const title = t`Preferences`;
 	return (
-		<Page title={title} place={title}>
+		<Page title={title} place={title} width="narrow">
 			<TitledPageHeader
 				title={title}
 				description={t`Saved in this browser only.`}

@@ -7,10 +7,10 @@ import { runCodeQueryOptions, runIdSchema } from "@geonosis/logic/runs";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { useLingui } from "@lingui/react/macro";
 import { noop, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
-import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
+import { CodeFrame } from "../../features/issues/code/code-frame";
 import { CodePending } from "../../features/issues/code/code-pending";
 import { LiveCodePage } from "../../features/issues/code/live-code-page";
 import { useApiClient } from "../../use-api-client";
@@ -51,17 +51,8 @@ function LiveCodeRoute() {
 	if (run === undefined) return null;
 	const title = inlineMarkdownText(issue.title);
 	return (
-		<Page
-			title={t`Live code of ${title}`}
-			parent={
-				<Link to="/issues/$number" params={{ number }}>
-					#{number}
-				</Link>
-			}
-			place={t`Code`}
-			width="fill"
-		>
+		<CodeFrame title={t`Live code of ${title}`} issue={number}>
 			<LiveCodePage key={id} issue={issue} change={change} run={run} />
-		</Page>
+		</CodeFrame>
 	);
 }

@@ -586,9 +586,8 @@ msgstr "Close the part"
 msgid "Closed"
 msgstr "Closed"
 
+#: ../../apps/web/src/features/issues/code/code-frame.tsx
 #: ../../apps/web/src/features/issues/history/run-details.tsx
-#: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
-#: ../../apps/web/src/routes/_app/issues.$number_.runs.$run.code.tsx
 msgid "Code"
 msgstr "Code"
 
@@ -1108,7 +1107,6 @@ msgstr "is"
 msgid "is any of"
 msgstr "is any of"
 
-#: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
@@ -1233,14 +1231,8 @@ msgstr "Live code of {title}"
 msgid "Load more"
 msgstr "Load more"
 
+#: ../../apps/web/src/components/pending-page.tsx
 #: ../../apps/web/src/features/documents/version-route.tsx
-#: ../../apps/web/src/features/issues/code/code-pending.tsx
-#: ../../apps/web/src/routes/_app/goals.$number.tsx
-#: ../../apps/web/src/routes/_app/goals.new.tsx
-#: ../../apps/web/src/routes/_app/issues.$number.tsx
-#: ../../apps/web/src/routes/_app/issues.index.tsx
-#: ../../apps/web/src/routes/_app/map.tsx
-#: ../../apps/web/src/routes/_app/waiting.tsx
 #: ../ui/src/ui/spinner.tsx
 msgid "Loading"
 msgstr "Loading"

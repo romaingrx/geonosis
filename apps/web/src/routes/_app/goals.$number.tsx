@@ -13,6 +13,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
+import { PendingPage } from "../../components/pending-page";
 import { GoalActions } from "../../features/goals/goal-actions";
 import { GoalPage } from "../../features/goals/goal-page";
 import { useApiClient } from "../../use-api-client";
@@ -55,7 +56,6 @@ function GoalRoute() {
 		<Page
 			title={inlineMarkdownText(goal.text.outcome)}
 			record={t`Goal ${goal.number}`}
-			width="full"
 			actions={<GoalActions />}
 		>
 			<GoalPage
@@ -69,12 +69,9 @@ function GoalRoute() {
 }
 
 function GoalPending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<DetailPageSkeleton />
-		</Page>
+		</PendingPage>
 	);
 }

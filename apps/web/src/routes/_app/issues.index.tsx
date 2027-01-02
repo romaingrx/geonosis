@@ -6,7 +6,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { catalog } from "../../commands/catalog";
-import { Page } from "../../components/page";
+import { ListPage } from "../../components/list-page";
+import { NextPage } from "../../components/next-page";
+import { PendingPage } from "../../components/pending-page";
 import { IssueList } from "../../features/issues/issue-list";
 import { useApiClient } from "../../use-api-client";
 
@@ -31,37 +33,22 @@ export const Route = createFileRoute("/_app/issues/")({
 function IssuesRoute() {
 	const client = useApiClient();
 	const { t } = useLingui();
-	const {
-		data,
-		hasNextPage,
-		isFetchingNextPage,
-		isFetchNextPageError,
-		error,
-		fetchNextPage,
-	} = useSuspenseInfiniteQuery(issueListQueryOptions(client));
+	const query = useSuspenseInfiniteQuery(issueListQueryOptions(client));
 	return (
-		<Page title={t`Issues`} width="full">
+		<ListPage title={t`Issues`}>
 			<IssueList
-				issues={data.pages.flatMap((page) => page.items)}
-				hasMore={hasNextPage}
-				loadingMore={isFetchingNextPage}
-				// The error stays while the page loads again.
-				loadMoreError={
-					isFetchNextPageError && !isFetchingNextPage ? error : null
-				}
-				onLoadMore={() => void fetchNextPage()}
+				issues={query.data.pages.flatMap((page) => page.items)}
+				hasMore={query.hasNextPage}
 			/>
-		</Page>
+			<NextPage query={query} />
+		</ListPage>
 	);
 }
 
 function IssuesPending() {
-	const { t } = useLingui();
-	const title = t`Loading`;
 	return (
-		<Page title={title} width="full">
-			<output className="sr-only">{title}</output>
+		<PendingPage>
 			<ListGroupsSkeleton />
-		</Page>
+		</PendingPage>
 	);
 }

@@ -2,6 +2,15 @@
 
 Look at the page to check each rule.
 
+## Shared surfaces
+
+Every page is made of these, in `apps/web/src/components`. A route says only what is special about its page. To change all pages, change the surface. A lint rule refuses a second copy.
+
+- `Page`: the frame, with the breadcrumb, the actions and the panel beside it.
+- `ListPage`: a page that holds one list. `EntityList` is the list with its keys, highlight and links, also for a list inside another page. `NextPage` loads more of it.
+- `DetailBody` of `@geonosis/ui`, inside `Page`: a record.
+- `PendingPage`: the page until its data is there.
+
 ## Order of attention
 
 1. **The task comes first.** The sidebar and the top bar are quieter than the content: secondary text, small icons, no accent.

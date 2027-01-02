@@ -200,3 +200,38 @@ tester.run("feature-folders", ruleOf("feature-folders"), {
 		},
 	],
 });
+
+tester.run("shared-surfaces", ruleOf("shared-surfaces"), {
+	valid: [
+		{
+			name: "the surface itself",
+			filename: `${SRC}/components/entity-list.tsx`,
+			code: 'import { DataList, useRecordTable } from "@geonosis/ui/data-table";',
+		},
+		{
+			name: "the fields of a list",
+			filename: `${SRC}/features/issues/issue-list.tsx`,
+			code: 'import type { EntityFieldSpec } from "@geonosis/ui/data-table";',
+		},
+	],
+	invalid: [
+		{
+			name: "a list of its own",
+			filename: `${SRC}/features/issues/issue-list.tsx`,
+			code: 'import { DataList, useRecordTable } from "@geonosis/ui/data-table";',
+			errors: [{ message: /`EntityList`/ }, { message: /`EntityList`/ }],
+		},
+		{
+			name: "a page of its own",
+			filename: `${SRC}/routes/_app/goals.index.tsx`,
+			code: 'import { EntityListLayout } from "@geonosis/ui/patterns/entity-list-layout";',
+			errors: [{ message: /`ListPage`/ }],
+		},
+		{
+			name: "a button of its own for the next page",
+			filename: `${SRC}/features/issues/history/issue-history.tsx`,
+			code: 'import { LoadMoreButton } from "@geonosis/ui/components/load-more";',
+			errors: [{ message: /`NextPage`/ }],
+		},
+	],
+});
