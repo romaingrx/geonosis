@@ -153,10 +153,26 @@ impl ConversationPiece {
     pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 }
 
+/// A [`ConversationPiece`], as people read it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum KeptPiece {
+    Text {
+        /// Its path in the folder of the harness.
+        #[schema(value_type = String)]
+        file: FilePath,
+        text: String,
+    },
+    /// Nothing is missing before it, and nothing comes after it.
+    End,
+    /// Core cannot read this one any more.
+    Broken,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConversationPage {
-    pub items: Vec<ConversationPiece>,
+    pub items: Vec<KeptPiece>,
     /// The cursor of what comes after these, also when nothing did yet.
     pub next: String,
 }

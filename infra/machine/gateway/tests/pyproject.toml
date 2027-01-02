@@ -2,7 +2,7 @@
 name = "gateway-tests"
 version = "0.0.0"
 requires-python = ">=3.14"
-dependencies = ["pytest", "ty"]
+dependencies = ["atif[cli,pydantic]", "pytest", "ty"]
 
 [tool.uv]
 # Like in pnpm-workspace.yaml.

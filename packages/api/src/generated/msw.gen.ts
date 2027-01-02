@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ResolveCommentErrors, ResolveCommentResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ResolveCommentErrors, ResolveCommentResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -538,6 +538,37 @@ export function handleHandIn(response?: HandleHandInResponse | ToResponseUnion<H
     }, options);
 }
 
+export type HandleGetRunAtifResponse = {
+    body: GetRunAtifResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/runs/{id}/atif` operation.
+ */
+export function handleGetRunAtif(response?: HandleGetRunAtifResponse | HttpResponseResolver<{
+    id: string;
+}, never, GetRunAtifResponses[200] | GetRunAtifErrors[400] | GetRunAtifErrors[401] | GetRunAtifErrors[404] | GetRunAtifErrors[409] | GetRunAtifErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/runs/:id/atif`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleGetRunConversationResponse = {
     body: GetRunConversationResponses[200];
     status?: 200;
@@ -751,6 +782,10 @@ export type MswHandlerFactories = {
      */
     handIn: typeof handleHandIn;
     /**
+     * Handler for the `GET /api/runs/{id}/atif` operation.
+     */
+    getRunAtif: typeof handleGetRunAtif;
+    /**
      * Handler for the `GET /api/runs/{id}/conversation` operation.
      */
     getRunConversation: typeof handleGetRunConversation;
@@ -805,6 +840,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getAssignment: wrap(handleGetAssignment),
         addToConversation: wrap(handleAddToConversation),
         handIn: wrap(handleHandIn),
+        getRunAtif: wrap(handleGetRunAtif),
         getRunConversation: wrap(handleGetRunConversation),
         endSession: wrap(handleEndSession),
         getSession: wrap(handleGetSession),
@@ -828,6 +864,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getIssueCode, overrides.getIssueCode),
             invoke(pick.writeComment, overrides.writeComment),
             invoke(pick.getIssueHistory, overrides.getIssueHistory),
+            invoke(pick.getRunAtif, overrides.getRunAtif),
             invoke(pick.getRunConversation, overrides.getRunConversation),
             invoke(pick.allowModelCall, overrides.allowModelCall),
             invoke(pick.addToConversation, overrides.addToConversation),
