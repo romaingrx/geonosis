@@ -5,6 +5,7 @@ update comment set about = jsonb_build_object(
 )
 where about ->> 'kind' = 'passage';
 alter table comment enable trigger a_comment_is_final;
+drop trigger who_resolved_it_stays on comment;
 alter table comment drop column resolved_by;
 create trigger a_resolved_comment_is_final before update on comment
     for each row when (old.resolved_at is not null) execute function refuse_change();

@@ -4618,7 +4618,7 @@
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
@@ -4637,7 +4637,7 @@
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
@@ -4658,7 +4658,7 @@
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
@@ -4676,7 +4676,7 @@
             ],
             "properties": {
               "comment": {
-                "$ref": "#/components/schemas/Comment"
+                "$ref": "#/components/schemas/NamedComment"
               },
               "kind": {
                 "type": "string",
@@ -5145,6 +5145,38 @@
           },
           "purpose": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NamedComment": {
+        "type": "object",
+        "description": "A comment as the history names it, without what people answered.",
+        "required": [
+          "id",
+          "about",
+          "words",
+          "text",
+          "by"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
           }
         },
         "additionalProperties": false

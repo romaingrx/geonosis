@@ -21,7 +21,7 @@ interface CommentComposerProps {
 	children: ReactNode;
 }
 
-/** The box for a comment or a reply. */
+/** The box for a comment or a reply. The page asks before it drops what is unsent. */
 export function CommentComposer({
 	name,
 	label,
@@ -35,7 +35,7 @@ export function CommentComposer({
 }: CommentComposerProps) {
 	const form = useZodForm(commentTextSchema, { text: draft });
 	return (
-		<Form {...form} isDirty={draft !== null}>
+		<Form {...form} navigationGuard={false}>
 			<form
 				noValidate
 				aria-label={name}

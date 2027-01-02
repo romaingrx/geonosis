@@ -475,6 +475,9 @@ async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPoo
         .filter(|event| event["change"]["comment"] != Value::Null)
         .map(|event| (&event["change"], event["by"]["name"].as_str().unwrap()))
         .collect();
+    let mut said = serde_json::to_value(said).unwrap();
+    let whole = said.as_object_mut().unwrap();
+    whole.retain(|field, _| !["at", "replies", "resolved"].contains(&&**field));
     let written = json!({"kind": "commented", "comment": said});
     let resolved = json!({"kind": "comment_resolved", "comment": said});
     let replied = json!({"kind": "comment_replied", "comment": said, "reply": reply});

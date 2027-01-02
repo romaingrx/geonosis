@@ -647,10 +647,11 @@ async fn a_comment_keeps_its_words_and_names_who_resolved_it(pool: PgPool) {
     ] {
         assert_eq!(rule(change(sql).await), refused_by);
     }
-    for change_of_state in [
-        "update comment set resolved_at = now(), resolved_by = written_by where id = $1 returning id",
-        "update comment set resolved_at = null, resolved_by = null where id = $1 returning id",
-    ] {
-        assert_eq!(change(change_of_state).await.unwrap(), comment);
-    }
+    let resolve = "update comment set resolved_at = now(), resolved_by = written_by
+        where id = $1 returning id";
+    let reopen = "update comment set resolved_at = null, resolved_by = null
+        where id = $1 returning id";
+    assert_eq!(change(resolve).await.unwrap(), comment);
+    assert_eq!(rule(change(resolve).await), "who_resolved_it_stays");
+    assert_eq!(change(reopen).await.unwrap(), comment);
 }

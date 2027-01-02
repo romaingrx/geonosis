@@ -789,6 +789,17 @@ export const zCommentPart = z.union([
     })
 ]);
 
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export const zNamedComment = z.object({
+    about: zCommentPart,
+    by: z.string(),
+    id: z.uuid(),
+    text: z.string(),
+    words: z.string()
+});
+
 export const zNewComment = z.object({
     about: zCommentPart,
     text: z.string().min(1).max(10000)
@@ -1083,20 +1094,20 @@ export const zIssueChange = z.union([
         topic: zTopic
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['commented'])
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['comment_replied']),
         reply: zCommentReply
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['comment_resolved'])
     }),
     z.object({
-        comment: zComment,
+        comment: zNamedComment,
         kind: z.enum(['comment_reopened'])
     })
 ]);

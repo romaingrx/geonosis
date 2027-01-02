@@ -110,6 +110,19 @@ pub(crate) async fn of_issue(
     db: &mut PgConnection,
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
+    // First, so that a comment is never read as open with the reply that resolved it.
+    let replies = sqlx::query!(
+        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
+            login as "by: LoginColumn", reply.written_at as at
+        from comment_reply reply
+        join comment on comment.id = comment_id
+        join person on person.id = reply.written_by
+        where issue_id = $1
+        order by reply.id"#,
+        issue.uuid(),
+    )
+    .fetch_all(&mut *db)
+    .await?;
     let rows = sqlx::query_as!(
         Row,
         r#"select comment.id as "id: KeyColumn", about as "about: Json<CommentPart>",
@@ -122,24 +135,12 @@ pub(crate) async fn of_issue(
         where issue_id = $1"#,
         issue.uuid(),
     )
-    .fetch_all(&mut *db)
+    .fetch_all(db)
     .await?;
     let mut comments = rows
         .into_iter()
         .map(|row| Comment::try_from(row).map(|comment| (comment.id, comment)))
         .collect::<sqlx::Result<BTreeMap<_, _>>>()?;
-    let replies = sqlx::query!(
-        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
-            login as "by: LoginColumn", reply.written_at as at
-        from comment_reply reply
-        join comment on comment.id = comment_id
-        join person on person.id = reply.written_by
-        where issue_id = $1
-        order by reply.id"#,
-        issue.uuid(),
-    )
-    .fetch_all(db)
-    .await?;
     for row in replies {
         if let Some(comment) = comments.get_mut(&row.comment.into()) {
             comment.replies.push(Reply {

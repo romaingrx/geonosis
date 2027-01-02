@@ -1,6 +1,7 @@
 import {
 	type Comment,
 	type CommentPart,
+	type PassageSource,
 	partKey,
 } from "@geonosis/logic/issues";
 import { Text } from "@geonosis/ui/components/text";
@@ -8,13 +9,21 @@ import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useRef } from "react";
 import { CommentForm } from "./comment-form";
 import { CommentThreads } from "./comment-threads";
 import { FoldButton } from "./fold-button";
 import { PartWords } from "./part-words";
 import type { CommentDraft, Comments } from "./use-comments";
 import { useFold } from "./use-fold";
+
+/** The text that somebody quoted can be folded, or on a later page. */
+const SOURCE_TITLES: Readonly<
+	Record<PassageSource["kind"], MessageDescriptor>
+> = { run: msg`Comments on what runs said` };
 
 interface OtherCommentsProps {
 	comments: Comments;
@@ -30,16 +39,11 @@ export function OtherComments({
 	shown,
 	current,
 }: OtherCommentsProps) {
-	const { t } = useLingui();
+	const { t, i18n } = useLingui();
 	const shownKeys = new Set(shown.map((part) => partKey(part)));
 	const currentKeys = new Set(current.map((part) => partKey(part)));
 	const unshown = comments.all.filter(
 		({ about }) => !shownKeys.has(partKey(about)),
-	);
-	// The text of a run can be folded, or on a later page of the activity. What
-	// is resolved stays there.
-	const onRuns = unshown.filter(
-		({ about, resolved }) => about.kind === "passage" && !resolved,
 	);
 	const others = unshown.filter(({ about }) => about.kind !== "passage");
 	const isCurrent = ({ about }: Pick<Comment, "about">) =>
@@ -55,11 +59,17 @@ export function OtherComments({
 				all={others.filter((one) => isCurrent(one))}
 				unsent={unsent.filter((one) => one.text !== null && isCurrent(one))}
 			/>
-			<PartSection
-				title={t`Comments on what runs said`}
-				comments={comments}
-				all={onRuns}
-			/>
+			{Object.entries(SOURCE_TITLES).map(([source, title]) => (
+				<PartSection
+					key={source}
+					title={i18n._(title)}
+					comments={comments}
+					all={unshown.filter(
+						({ about }) =>
+							about.kind === "passage" && about.source.kind === source,
+					)}
+				/>
+			))}
 			<PartSection
 				title={t`Comments on an earlier version`}
 				comments={comments}
@@ -101,33 +111,40 @@ function PartSection({
 	unsent?: ReadonlyArray<CommentDraft>;
 }) {
 	const fold = useFold(comments, all);
+	const section = useRef<HTMLDivElement>(null);
 	if (all.length === 0 && !unsent?.length) return null;
 	return (
 		<Section title={title}>
-			<ul
-				aria-label={title}
-				className={cn("flex flex-col gap-3", textVariants())}
-			>
-				{fold.shown.map((comment) => (
-					<li key={comment.id} className="group/fact">
-						<div className="text-muted-foreground">
-							<PartWords comment={comment} />
-						</div>
-						<CommentThreads comments={comments} shown={[comment]} />
-					</li>
-				))}
-				{unsent?.map((draft) => (
-					<li key={partKey(draft.about)}>
-						<div className="text-muted-foreground">{draft.name}</div>
-						<CommentForm
-							comments={comments}
-							draft={draft}
-							onClose={() => comments.drop(draft.about)}
-						/>
-					</li>
-				))}
-			</ul>
-			<FoldButton fold={fold} />
+			<div ref={section} tabIndex={-1} className="outline-none">
+				<ul
+					aria-label={title}
+					className={cn("flex flex-col gap-3", textVariants())}
+				>
+					{fold.shown.map((comment) => (
+						<li key={comment.id} className="group/fact">
+							<div className="text-muted-foreground">
+								<PartWords comment={comment} />
+							</div>
+							<CommentThreads
+								comments={comments}
+								shown={[comment]}
+								onResolved={() => section.current?.focus()}
+							/>
+						</li>
+					))}
+					{unsent?.map((draft) => (
+						<li key={partKey(draft.about)}>
+							<div className="text-muted-foreground">{draft.name}</div>
+							<CommentForm
+								comments={comments}
+								draft={draft}
+								onClose={() => comments.drop(draft.about)}
+							/>
+						</li>
+					))}
+				</ul>
+				<FoldButton fold={fold} />
+			</div>
 		</Section>
 	);
 }

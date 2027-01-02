@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { DateInput } from "../../lib/date";
-import { textVariants } from "../../lib/typography";
+import { textVariants, writtenTextClass } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { PersonAvatar, personInitials } from "../person";
 import { Time } from "../timezone";
@@ -73,14 +73,7 @@ export function ThreadMessage({ name, time, children }: ThreadMessageProps) {
 					)}
 				/>
 			</div>
-			<div
-				className={cn(
-					textVariants({ leading: "prose" }),
-					"min-w-0 pl-7 text-pretty wrap-break-word **:first:mt-0 **:last:mb-0",
-				)}
-			>
-				{children}
-			</div>
+			<div className={cn(writtenTextClass, "pl-7")}>{children}</div>
 		</li>
 	);
 }

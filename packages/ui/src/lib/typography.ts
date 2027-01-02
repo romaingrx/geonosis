@@ -74,3 +74,7 @@ export const fieldTextClass = "max-md:text-base";
  *  own, an underline on hover, and a ring on keyboard focus. */
 export const inlineLinkClass =
 	"min-w-0 rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
+/** A text that a person wrote starts and ends on the edge of its box,
+ *  whatever its first and last blocks are. */
+export const writtenTextClass = `${textVariants({ leading: "prose" })} min-w-0 text-pretty wrap-break-word **:first:mt-0 **:last:mb-0`;

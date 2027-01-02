@@ -8,7 +8,7 @@ import { ErrorText } from "@geonosis/ui/forms";
 import { CheckIcon, RestoreIcon } from "@geonosis/ui/icons";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { saveErrorText } from "../../../components/save-error-text";
 import { useApiClient } from "../../../use-api-client";
 import { ReplyForm } from "./reply-form";
@@ -18,7 +18,7 @@ interface CommentThreadProps {
 	comments: Comments;
 	comment: Comment;
 	/** The thread can be folded then, so the focus needs another place. */
-	onResolved?: () => void;
+	onResolved: () => void;
 }
 
 /** A comment with its replies, which a person can answer, resolve and reopen. */
@@ -31,13 +31,14 @@ export function CommentThread({
 	const client = useApiClient();
 	const { t } = useLingui();
 	const settleButton = useRef<HTMLButtonElement>(null);
-	const isDrafted = comments.replies.has(id);
-	// The same thread can be on the page twice. Only one of them opens its box.
-	const [isHere, setIsHere] = useState(isDrafted);
+	const place = useId();
+	const draft = comments.replies.get(id);
+	const write = (words: string | null) =>
+		comments.writeReply(id, { text: words, place });
 	const { mutate, error, isPending } = useMutation({
 		...settleCommentMutation(client, useQueryClient(), comments.issue),
 		onSuccess: (_, { isResolved }) => {
-			if (isResolved) onResolved?.();
+			if (isResolved) onResolved();
 		},
 	});
 	const line = markdownLine(text);
@@ -72,29 +73,35 @@ export function CommentThread({
 					{error === null ? null : (
 						<ErrorText>{saveErrorText(error)}</ErrorText>
 					)}
-					{isHere && isDrafted ? (
+					{draft?.place === place ? (
 						<ReplyForm
 							comments={comments}
 							comment={comment}
+							text={draft.text}
+							onWrite={write}
 							onClose={() => {
 								comments.dropReply(id);
-								setIsHere(false);
 								settleButton.current?.focus();
 							}}
-							onResolved={() => onResolved?.()}
+							onResolved={onResolved}
 						/>
 					) : (
 						<Button
 							variant="ghost"
 							size="sm"
 							className="-my-1 -ml-2.5 w-fit text-muted-foreground"
-							aria-label={t`Reply to “${line}”`}
-							onClick={() => {
-								setIsHere(true);
-								if (!isDrafted) comments.writeReply(id, null);
-							}}
+							aria-label={
+								draft?.text
+									? t`Continue your reply to “${line}”`
+									: t`Reply to “${line}”`
+							}
+							onClick={() => write(draft?.text ?? null)}
 						>
-							<Trans>Reply</Trans>
+							{draft?.text ? (
+								<Trans>Continue your reply</Trans>
+							) : (
+								<Trans>Reply</Trans>
+							)}
 						</Button>
 					)}
 				</>

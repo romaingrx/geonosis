@@ -845,17 +845,17 @@ export type IssueChange = {
     reason: AnswerReason | null;
     topic: Topic;
 } | {
-    comment: Comment;
+    comment: NamedComment;
     kind: 'commented';
 } | {
-    comment: Comment;
+    comment: NamedComment;
     kind: 'comment_replied';
     reply: CommentReply;
 } | {
-    comment: Comment;
+    comment: NamedComment;
     kind: 'comment_resolved';
 } | {
-    comment: Comment;
+    comment: NamedComment;
     kind: 'comment_reopened';
 };
 
@@ -1016,6 +1016,23 @@ export type MapSummary = {
 export type MapSystem = {
     id: string;
     purpose: string;
+};
+
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export type NamedComment = {
+    about: CommentPart;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    text: string;
+    /**
+     * What the part said then. A change of the map is JSON, as agents read it.
+     */
+    words: string;
 };
 
 export type NewAnswer = {

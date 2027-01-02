@@ -507,6 +507,14 @@ describe("the thread of a comment", () => {
 		expect(await replyField()).toHaveTextContent("Ours");
 	});
 
+	it("asks before a navigation drops a reply", async () => {
+		const { router } = await open({ comments: [makeComment()] });
+		await userEvent.click(button("Reply to “Ours or theirs?”"));
+		await userEvent.type(await replyField(), "Ours");
+		void router.navigate({ to: "/issues" });
+		expect(await screen.findByText("Discard changes?")).toBeVisible();
+	});
+
 	it("says when it could not be resolved", async () => {
 		server.use(handleResolveComment(() => errorResponse("internal")));
 		await open({ comments: [makeComment()] });

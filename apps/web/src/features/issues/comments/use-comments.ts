@@ -14,6 +14,12 @@ export interface CommentDraft {
 	text: string | null;
 }
 
+/** A reply that a person writes now. */
+interface ReplyDraft extends Pick<CommentDraft, "text"> {
+	/** The one thread on the page that shows its box. */
+	place: string;
+}
+
 /** The comments of an issue, and what a person writes now. */
 export interface Comments {
 	issue: number;
@@ -23,9 +29,10 @@ export interface Comments {
 	write: (draft: CommentDraft) => void;
 	drop: (about: CommentPart) => void;
 	/** The unsent replies by the id of their comment. */
-	replies: ReadonlyMap<string, string | null>;
-	writeReply: (comment: string, text: string | null) => void;
+	replies: ReadonlyMap<string, ReplyDraft>;
+	writeReply: (comment: string, reply: ReplyDraft) => void;
 	dropReply: (comment: string) => void;
+	hasUnsent: boolean;
 }
 
 export function useComments({
@@ -47,11 +54,14 @@ export function useComments({
 			setDrafts((written) => [...without(written, draft.about), draft]),
 		drop: (about) => setDrafts((written) => without(written, about)),
 		replies,
-		writeReply: (comment, text) =>
-			setReplies((written) => new Map(written).set(comment, text)),
+		writeReply: (comment, reply) =>
+			setReplies((written) => new Map(written).set(comment, reply)),
 		dropReply: (comment) =>
 			setReplies(
 				(written) => new Map([...written].filter(([id]) => id !== comment)),
 			),
+		hasUnsent: [...drafts, ...replies.values()].some(
+			({ text }) => text !== null,
+		),
 	};
 }

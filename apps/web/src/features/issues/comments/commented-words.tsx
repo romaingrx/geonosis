@@ -58,20 +58,22 @@ export function CommentedWords({
 	}
 	const Text = isMarkdown ? AnnotatedMarkdown : AnnotatedProse;
 	return (
-		<Quotable
-			action={<Trans>Comment</Trans>}
-			onQuote={(quote) => {
-				const about: CommentPart = { kind: "passage", source, quote };
-				const key = partKey(about);
-				if (comments.drafts.some((one) => partKey(one.about) === key)) {
-					words.current?.focus();
-				} else comments.write({ about, name: quote.exact, text: null });
-			}}
-		>
-			<div ref={words} tabIndex={-1} className="outline-none">
-				<Text source={text} notes={[...notes.values()]} />
-			</div>
+		<>
+			<Quotable
+				action={<Trans>Comment</Trans>}
+				onQuote={(quote) => {
+					const about: CommentPart = { kind: "passage", source, quote };
+					const key = partKey(about);
+					if (comments.drafts.some((one) => partKey(one.about) === key)) {
+						words.current?.focus();
+					} else comments.write({ about, name: quote.exact, text: null });
+				}}
+			>
+				<div ref={words} tabIndex={-1} className="outline-none">
+					<Text source={text} notes={[...notes.values()]} />
+				</div>
+			</Quotable>
 			<FoldButton fold={fold} />
-		</Quotable>
+		</>
 	);
 }

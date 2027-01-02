@@ -22,6 +22,19 @@ pub struct Comment {
     pub resolved: Option<CommentResolution>,
 }
 
+/// A comment as the history names it, without what people answered.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NamedComment {
+    pub id: Uuid,
+    pub about: CommentPart,
+    /// What the part said then. A change of the map is JSON, as agents read it.
+    pub words: String,
+    pub text: String,
+    /// The login of the person who wrote it.
+    pub by: String,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CommentReply {

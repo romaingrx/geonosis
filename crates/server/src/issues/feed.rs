@@ -237,7 +237,7 @@ impl Named {
 
     fn of_comment(&self, id: CommentId, fact: &CommentFact) -> sqlx::Result<IssueChange> {
         let found = self.comments.get(&id).ok_or_else(missing)?;
-        let comment = found.clone().into();
+        let comment = found.into();
         Ok(match fact {
             CommentFact::Written => IssueChange::Commented { comment },
             CommentFact::Replied { reply } => {

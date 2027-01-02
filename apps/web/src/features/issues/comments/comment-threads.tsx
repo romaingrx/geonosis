@@ -6,7 +6,7 @@ import type { Comments } from "./use-comments";
 interface CommentThreadsProps {
 	comments: Comments;
 	shown: ReadonlyArray<Comment>;
-	onResolved?: () => void;
+	onResolved: () => void;
 }
 
 export function CommentThreads({

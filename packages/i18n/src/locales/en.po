@@ -546,6 +546,14 @@ msgstr "Continue with GitHub"
 msgid "Continue with my words"
 msgstr "Continue with my words"
 
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Continue your reply"
+msgstr "Continue your reply"
+
+#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+msgid "Continue your reply to “{line}”"
+msgstr "Continue your reply to “{line}”"
+
 #: ../ui/src/lib/clipboard.ts
 msgid "Copied to clipboard."
 msgstr "Copied to clipboard."

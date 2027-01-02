@@ -29,7 +29,6 @@ use crate::{
     people::Login,
 };
 
-#[derive(Clone)]
 pub(crate) struct Comment {
     pub(crate) id: CommentId,
     pub(crate) about: CommentPart,
@@ -59,7 +58,6 @@ enum State {
     Resolved,
 }
 
-#[derive(Clone)]
 struct Resolution {
     by: Login,
     at: OffsetDateTime,
@@ -126,6 +124,18 @@ impl From<Comment> for wire::Comment {
                 by: resolved.by.as_str().to_owned(),
                 at: Timestamp(resolved.at),
             }),
+        }
+    }
+}
+
+impl From<&Comment> for wire::NamedComment {
+    fn from(comment: &Comment) -> Self {
+        Self {
+            id: comment.id.uuid(),
+            about: comment.about.clone(),
+            words: comment.words.clone(),
+            text: comment.text.clone(),
+            by: comment.by.as_str().to_owned(),
         }
     }
 }

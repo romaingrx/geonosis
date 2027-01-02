@@ -12,13 +12,17 @@ const RESOLVE = "resolve";
 interface ReplyFormProps {
 	comments: Comments;
 	comment: Comment;
+	text: string | null;
+	onWrite: (text: string | null) => void;
 	onClose: () => void;
 	onResolved: () => void;
 }
 
 export function ReplyForm({
-	comments: { issue, replies, writeReply },
+	comments: { issue },
 	comment: { id, text: comment, resolved },
+	text: draft,
+	onWrite,
 	onClose,
 	onResolved,
 }: ReplyFormProps) {
@@ -37,10 +41,10 @@ export function ReplyForm({
 		<CommentComposer
 			name={t`Reply to “${line}”`}
 			label={t`Reply`}
-			text={replies.get(id) ?? null}
+			text={draft}
 			isSent={isPending}
 			error={error}
-			onWrite={(text) => writeReply(id, text)}
+			onWrite={onWrite}
 			onSend={(text, action) =>
 				mutate({ comment: id, reply: { text, resolve: action === RESOLVE } })
 			}

@@ -20,7 +20,7 @@ export interface SubmitButtonProps extends Omit<
 	pending?: boolean;
 	/**
 	 * The keys that submit the closest `<form>` with this button. Its chip
-	 * renders on the button. Defaults to Cmd/Ctrl+Enter. Set `false` for forms
+	 * renders on the button. Defaults to Cmd+Enter on a Mac and Ctrl+Enter elsewhere. Set `false` for forms
 	 * where the hotkey would conflict (e.g. an embedded code editor).
 	 */
 	hotkey?: RegisterableHotkeyChord | false;
