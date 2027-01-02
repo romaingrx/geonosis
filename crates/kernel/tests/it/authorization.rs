@@ -1,9 +1,9 @@
 use kernel::{
     authorization::{
         Action::{
-            self, AnswerDecision, ClaimIssue, DropIssue, HandInRun, PauseProduct, ReleaseClaim,
-            RenewClaim, ResolveComment, ResumeProduct, WriteComment, WriteGoal, WriteIssue,
-            WriteMessage,
+            self, AnswerDecision, ClaimIssue, DropIssue, HandInRun, MoveSetup, PauseProduct,
+            ReleaseClaim, RenewClaim, ResolveComment, ResumeProduct, WriteComment, WriteGoal,
+            WriteIssue, WriteMessage,
         },
         Denied, Principal, Resource,
         Role::{self, Admin, Member},
@@ -29,7 +29,10 @@ const FOR_OTHER: Action = AnswerDecision { asked: Some(OTHER) };
 const TO_MY_AGENT: Action = WriteMessage { issue_owner: ME };
 const TO_THEIR_AGENT: Action = WriteMessage { issue_owner: OTHER };
 
-const ALL: [Action; 19] = [
+const ON_MINE: Action = MoveSetup { issue_owner: ME };
+const ON_THEIRS: Action = MoveSetup { issue_owner: OTHER };
+
+const ALL: [Action; 21] = [
     WriteGoal,
     WriteIssue,
     DropIssue,
@@ -49,6 +52,8 @@ const ALL: [Action; 19] = [
     FOR_OTHER,
     TO_MY_AGENT,
     TO_THEIR_AGENT,
+    ON_MINE,
+    ON_THEIRS,
 ];
 
 const fn release(holder: Option<PersonId>, issue_owner: PersonId) -> Action {
@@ -100,6 +105,7 @@ fn what_is_not_in_the_table_is_refused() {
         FOR_ALL,
         FOR_ME,
         TO_MY_AGENT,
+        ON_MINE,
     ];
     let by_geo: &[Action] = &[
         WriteGoal,

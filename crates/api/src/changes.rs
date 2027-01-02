@@ -3,14 +3,17 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    comments::Comment, commits::RepoCommit, decisions::Decision, goals::Goal, maps::MapDifference,
-    runs::Run,
+    comments::Comment, commits::RepoCommit, decisions::Decision, goals::Goal, issues::IssueSetup,
+    maps::MapDifference, runs::Run,
 };
 
 /// Everything about the change of one issue that a person needs to decide on it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeDetails {
+    /// None until an agent worked on it.
+    #[schema(required)]
+    pub setup: Option<IssueSetup>,
     pub description: Description,
     /// None for work that restores a promise.
     #[schema(required)]

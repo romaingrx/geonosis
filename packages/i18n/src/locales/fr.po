@@ -62,6 +62,12 @@ msgstr "Opérateur de {0}"
 msgid "{0} value"
 msgstr "Valeur de {0}"
 
+#. placeholder {0}: run.setup.agent
+#. placeholder {1}: run.setup.version
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "{0}, setup version {1}"
+msgstr "{0}, version {1} de la configuration"
+
 #: ../ui/src/components/inline-edit/inline-edit.tsx
 msgid "{ariaLabel}: {shown}"
 msgstr "{ariaLabel} : {shown}"
@@ -93,6 +99,10 @@ msgstr "{author} a changé le responsable : {from} → {to}"
 #: ../../apps/web/src/features/issues/history/lines/planned.tsx
 msgid "{author} changed the plan"
 msgstr "{author} a modifié le plan"
+
+#: ../../apps/web/src/features/issues/history/lines/setup-moved.tsx
+msgid "{author} changed the setup of the agents: version {from} → version {to}"
+msgstr "{author} a changé la configuration des agents : version {from} → version {to}"
 
 #: ../../apps/web/src/features/issues/history/lines/dropped.tsx
 msgid "{author} closed the issue without a change: {from} → {to}"
@@ -395,6 +405,10 @@ msgstr "après"
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "After"
 msgstr "Après"
+
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "Agent"
+msgstr "Agent"
 
 #: ../../apps/web/src/features/maps/product-map.tsx
 msgid "An arrow means “uses”. A person declared the dotted ones, because the code cannot show them."
@@ -2046,6 +2060,10 @@ msgstr "envoyé, lu après cette étape"
 msgid "Settings"
 msgstr "Paramètres"
 
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Setup of the agents"
+msgstr "Configuration des agents"
+
 #: ../../apps/web/src/features/issues/issue-state.ts
 msgid "Ship"
 msgstr "Livrer"
@@ -2441,6 +2459,10 @@ msgstr "Modifications non enregistrées"
 msgid "Use them"
 msgstr "Les utiliser"
 
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Use version {newer}"
+msgstr "Utiliser la version {newer}"
+
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Used {tool}"
 msgstr "A utilisé {tool}"
@@ -2471,6 +2493,10 @@ msgstr "La version {number} est nouvelle"
 #: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "version {version}"
 msgstr "version {version}"
+
+#: ../../apps/web/src/features/issues/change/issue-setup.tsx
+msgid "Version {version}"
+msgstr "Version {version}"
 
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Versions"

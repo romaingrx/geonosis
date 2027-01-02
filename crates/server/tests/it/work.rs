@@ -33,8 +33,12 @@ use server::{
     documents::{Documents, SaveError, VersionNumber},
     goals::{Goals, InvalidRevision, Words},
     numbers::{GoalNumber, IssueNumber},
-    products::{Agent, Agents, Product, Program},
+    people::Login,
+    products::Product,
     runs::{HandInError, HandedIn, Runs},
+    setups::{
+        self, Agent, Agents, NamedAgent, OwnerName, Program, RepoName as SavedRepo, Settings, Setup,
+    },
     steps::{Sight, StepError, take},
 };
 use sqlx::{PgPool, types::Uuid};
@@ -159,18 +163,41 @@ pub(crate) fn reason(text: &str) -> Reason {
     Reason::parse(text).unwrap()
 }
 
-pub(crate) fn agents() -> Agents {
-    let agent = |model: &str| Agent {
-        harness: "claude-code".to_owned(),
-        provider: "anthropic".to_owned(),
-        model: model.to_owned(),
-        effort: None,
+pub(crate) fn program() -> Program {
+    Program {
+        build: "make".to_owned(),
+        path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+    }
+}
+
+/// The first one of the product.
+pub(crate) fn setup() -> Setup {
+    let agent = |model: &str| NamedAgent {
+        name: format!("the-{model}"),
+        agent: Agent {
+            harness: "claude-code".to_owned(),
+            provider: "anthropic".to_owned(),
+            model: model.to_owned(),
+            effort: None,
+        },
     };
-    Agents {
+    let agents = Agents {
         planner: agent("claude-planner"),
         checker: agent("claude-checker"),
         builder: agent("claude-builder"),
         reviewer: agent("claude-reviewer"),
+    };
+    Setup {
+        workflow: "standard".to_owned(),
+        agents,
+        settings: Settings {
+            owner: OwnerName(Login::parse("ada").unwrap()),
+            repos: vec![SavedRepo(repo())],
+            checks_repo: SavedRepo(checks_repo()),
+            image: "poggle".to_owned(),
+            program: program(),
+            live_address: Some("http://localhost".to_owned()),
+        },
     }
 }
 
@@ -201,11 +228,7 @@ impl Work {
                 repos: vec![repo()],
                 checks_repo: checks_repo(),
                 image: "poggle".to_owned(),
-                program: Program {
-                    build: "make".to_owned(),
-                    path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
-                },
-                agents: agents(),
+                program: program(),
                 live_address: Some("http://localhost".to_owned()),
             },
             pool,
@@ -222,8 +245,22 @@ impl Work {
             real: None,
             written: vec![("folds", CheckKind::New)],
         };
+        work.save_setup(&setup()).await;
         work.issue = work.another_issue().await;
         work
+    }
+
+    /// As core does when it starts.
+    pub(crate) async fn save_setup(&self, setup: &Setup) -> i32 {
+        let saved = setups::save(&self.pool, &self.product.name, setup).await;
+        saved.unwrap().get()
+    }
+
+    /// Saves one with another model for the builder.
+    pub(crate) async fn change_builder(&self, model: &str) -> i32 {
+        let mut setup = setup();
+        model.clone_into(&mut setup.agents.builder.agent.model);
+        self.save_setup(&setup).await
     }
 
     pub(crate) async fn another_issue(&self) -> IssueNumber {

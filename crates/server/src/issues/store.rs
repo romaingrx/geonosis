@@ -15,6 +15,7 @@ use super::Issue;
 use crate::{
     columns::{LoginColumn, ProductColumn, RepoColumn, TitleColumn},
     context::Reader,
+    documents::VersionNumber,
     keys::{Key as _, KeyColumn},
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
@@ -34,6 +35,7 @@ pub(super) struct Row {
     pub(super) map_change: Option<Json<Vec<MapDifference>>>,
     pub(super) map_owners: Vec<KeyColumn>,
     pub(super) builder: BuilderColumn,
+    pub(super) setup: Option<VersionNumber>,
 }
 
 /// What a person or an agent reads about a planned change.
@@ -46,6 +48,7 @@ pub(crate) struct Planned {
     pub(crate) covers: Json<Vec<Covered>>,
     pub(crate) map_change: Option<Json<Vec<MapDifference>>>,
     pub(super) map_owners: Vec<KeyColumn>,
+    pub(super) setup: Option<VersionNumber>,
 }
 
 pub(super) struct PlanColumns<'a> {
@@ -134,7 +137,8 @@ pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Re
             owner_id as "owner: KeyColumn", goal_id as "goal: KeyColumn",
             covers as "covers: Json<Vec<Covered>>",
             map_change as "map_change: Json<Vec<MapDifference>>",
-            map_owners as "map_owners: Vec<KeyColumn>"
+            map_owners as "map_owners: Vec<KeyColumn>",
+            setup_version as "setup: VersionNumber"
         from issue where id = $1"#,
         issue.uuid(),
     )
@@ -259,7 +263,7 @@ pub(super) async fn lock(
             covers as "covers: Json<Vec<Covered>>", repos as "repos: Vec<RepoColumn>",
             map_change as "map_change: Json<Vec<MapDifference>>",
             map_owners as "map_owners: Vec<KeyColumn>",
-            builder as "builder: BuilderColumn"
+            builder as "builder: BuilderColumn", setup_version as "setup: VersionNumber"
         from issue where product = $1 and number = $2 for no key update"#,
         product.as_str(),
         number.get(),
@@ -435,6 +439,50 @@ pub(crate) async fn forget_failures(db: impl PgExecutor<'_>, issue: IssueId) -> 
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// What decides whether an issue can get another setup.
+pub(super) struct SetupRow {
+    pub(super) id: KeyColumn,
+    pub(super) product: ProductColumn,
+    pub(super) state: StateColumn,
+    pub(super) owner: KeyColumn,
+    pub(super) setup: Option<VersionNumber>,
+}
+
+pub(super) async fn lock_setup(
+    db: impl PgExecutor<'_>,
+    number: IssueNumber,
+) -> sqlx::Result<Option<SetupRow>> {
+    sqlx::query_as!(
+        SetupRow,
+        r#"select id as "id: KeyColumn", product as "product: ProductColumn",
+            state as "state: StateColumn", owner_id as "owner: KeyColumn",
+            setup_version as "setup: VersionNumber"
+        from issue where number = $1 for no key update"#,
+        number.get(),
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Whether the issue had the setup `from`.
+pub(super) async fn set_setup(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    from: Option<VersionNumber>,
+    to: VersionNumber,
+) -> sqlx::Result<bool> {
+    let set = sqlx::query!(
+        "update issue set setup_version = $3
+        where id = $1 and setup_version is not distinct from $2",
+        issue.uuid(),
+        from.map(VersionNumber::get),
+        to.get(),
+    )
+    .execute(db)
+    .await?;
+    Ok(set.rows_affected() == 1)
 }
 
 /// The goal stays the same until the end of the transaction.

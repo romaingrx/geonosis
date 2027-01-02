@@ -27,8 +27,9 @@ use kube::{
 use serde_json::{Value, json};
 use server::{
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
-    products::{Product, Program},
+    products::Product,
     reconciler::{PodState, Pods as _, ProductPods as _},
+    setups::Program,
     tokens::{Audience, Tokens as _},
 };
 use sqlx::{ConnectOptions as _, PgPool};
@@ -46,7 +47,7 @@ use crate::{
     github::KEY,
     program::with_core,
     settings::{Folder, PRODUCT},
-    work::{Work, agents, commit, repo},
+    work::{Work, commit, repo},
 };
 
 const NAMESPACE: &str = "runs";
@@ -86,7 +87,6 @@ fn product(image: &str) -> Product {
             build: "make $(OUT)".to_owned(),
             path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
         },
-        agents: agents(),
         live_address: None,
     }
 }

@@ -2,12 +2,13 @@ import {
 	handleGetIssue,
 	handleGetIssueChange,
 	handleGetIssueHistory,
+	handleMoveIssueSetup,
 } from "@geonosis/api/msw";
 import { heldResponse } from "@geonosis/api/testing";
 import { errorResponse, makeIssue } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { onlineManager } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
@@ -43,6 +44,48 @@ describe("the page of an issue", () => {
 		);
 		expect(document.title).toBe("Draw the map · Geonosis");
 		await expectNoAxeViolations(container);
+	});
+
+	it("gives the next runs the newest setup", async () => {
+		server.use(handleGetIssue({ body: ISSUE }));
+		server.use(
+			handleGetIssueChange({
+				body: { ...NO_CHANGE, setup: { version: 1, newer: 3 } },
+			}),
+		);
+		server.use(
+			handleMoveIssueSetup(() => {
+				const setup = { version: 3, newer: null };
+				server.use(handleGetIssueChange({ body: { ...NO_CHANGE, setup } }));
+				return HttpResponse.json(setup);
+			}),
+		);
+		const { container } = openApp("/issues/7");
+		expect(await findFacts("Setup of the agents")).toHaveTextContent(
+			"Version 1",
+		);
+		await expectNoAxeViolations(container);
+		const move = screen.getByRole("button", { name: "Use version 3" });
+		await userEvent.click(move);
+		await waitFor(() => expect(move).not.toBeInTheDocument());
+		expect(await findFacts("Setup of the agents")).toHaveTextContent(
+			/^Version 3$/,
+		);
+	});
+
+	it("says why the setup did not move", async () => {
+		server.use(handleGetIssue({ body: ISSUE }));
+		server.use(
+			handleGetIssueChange({
+				body: { ...NO_CHANGE, setup: { version: 1, newer: 3 } },
+			}),
+		);
+		server.use(handleMoveIssueSetup(() => HttpResponse.error()));
+		openApp("/issues/7");
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Use version 3" }),
+		);
+		expect(await screen.findByRole("alert")).toBeVisible();
 	});
 
 	it("counts no step for a closed issue", async () => {

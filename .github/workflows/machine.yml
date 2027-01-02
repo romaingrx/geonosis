@@ -85,7 +85,7 @@ jobs:
 
       - name: Set it up again with all of them
         run: |
-          sudo install -D --mode 644 infra/machine/tests/product.toml /etc/geonosis/products/poggle/product.toml
+          sudo cp --recursive infra/machine/tests/factory /etc/geonosis/
           sudo infra/machine/setup.sh dev
 
       - name: See core work on the product

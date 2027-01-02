@@ -641,7 +641,7 @@ async fn a_line_that_is_hard_to_read_stays_as_a_text(pool: PgPool) {
 async fn a_run_without_an_agent_has_no_conversation(pool: PgPool) {
     let mut work = Work::new(pool).await;
     let run = work.until_running(is_build).await;
-    sqlx::query("update run set harness = null, provider = null, model_asked = null, effort = null where id = $1")
+    sqlx::query("update run set harness = null, provider = null, model_asked = null, effort = null, setup_version = null where id = $1")
         .bind(Uuid::from_u128(run.get()))
         .execute(&work.pool)
         .await

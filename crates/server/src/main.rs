@@ -32,7 +32,7 @@ use server::{
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     maps::{self, Map, MapError, PAGE, Tree},
     people::{self, EnrollError, InvalidLogin, Login},
-    products::{Products, Settings, SettingsError},
+    products::{Chosen, Factory, Products, SettingsError},
     reconciler::{Pace, Reconciler},
     saved_maps::{self, SaveError},
 };
@@ -45,7 +45,7 @@ const CONVERSATIONS: &str = "GEONOSIS_CONVERSATIONS";
 const PODS_LISTEN: &str = "GEONOSIS_PODS_LISTEN";
 const KUBECONFIG: &str = "GEONOSIS_KUBECONFIG";
 
-const PRODUCTS: &str = "GEONOSIS_PRODUCTS";
+const FACTORY: &str = "GEONOSIS_FACTORY";
 /// Where the pods reach core and the gateway.
 const CORE: &str = "GEONOSIS_CORE";
 const GATEWAY: &str = "GEONOSIS_GATEWAY";
@@ -60,7 +60,7 @@ const GITHUB_WEB: &str = "GEONOSIS_GITHUB_WEB";
 const PUBLIC_GITHUB_WEB: &str = "https://github.com";
 /// With one of these, core works by itself and needs the others too.
 const FOR_CORE: [&str; 9] = [
-    PRODUCTS,
+    FACTORY,
     CORE,
     GATEWAY,
     RUN_LIMIT,
@@ -277,10 +277,19 @@ async fn serve() -> Result<(), CommandError> {
             let sign_in = SignIn::GitHub(Arc::new(
                 app.sign_in(&core.github_web, core.github_secret.clone())?,
             ));
-            let github = core.github(&app).await?;
+            let chosen = CoreSettings::choose(core.factory, &pool, &login).await?;
+            let github = GitHub::connect(&app, chosen.repos().cloned().collect()).await?;
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;
-            let (products, core) = core.connect(&cluster, &pool, github.clone()).await?;
+            let products = chosen.save(&pool).await?;
+            let core = Reconciler::new(
+                pool.clone(),
+                products.clone(),
+                core.run_limit,
+                KubernetesPods::new(cluster.client.clone(), core.addresses, POD_SIZE),
+                github.clone(),
+                Pace::default(),
+            );
             let pods = cluster.for_pods(products, github.clone());
             (person, sign_in, github, Some(pods), Some(core))
         }
@@ -308,7 +317,7 @@ enum Work {
     /// It also answers pods.
     Pods(Cluster),
     /// It also works on issues by itself.
-    Core(Cluster, CoreSettings),
+    Core(Cluster, Box<CoreSettings>),
 }
 
 impl Work {
@@ -329,7 +338,8 @@ impl Work {
     async fn read() -> Result<Self, CommandError> {
         let is_set = |name: &&str| env::var_os(name).is_some();
         if FOR_CORE.iter().any(is_set) {
-            Ok(Self::Core(Cluster::connect().await?, CoreSettings::read()?))
+            let settings = Box::new(CoreSettings::read()?);
+            Ok(Self::Core(Cluster::connect().await?, settings))
         } else if [PODS_LISTEN, KUBECONFIG].iter().any(is_set) {
             Ok(Self::Pods(Cluster::connect().await?))
         } else {
@@ -340,7 +350,7 @@ impl Work {
 
 /// What core needs to work by itself, next to the cluster.
 struct CoreSettings {
-    products: Settings,
+    factory: Factory,
     addresses: Addresses,
     run_limit: NonZeroU32,
     github_api: String,
@@ -352,7 +362,7 @@ struct CoreSettings {
 
 impl CoreSettings {
     fn read() -> Result<Self, CommandError> {
-        let products = setting(PRODUCTS, "/etc/geonosis/products")?;
+        let factory = setting(FACTORY, "/etc/geonosis/factory")?;
         let addresses = Addresses {
             core: parsed(CORE, "10.42.0.1:4001")?,
             gateway: parsed(GATEWAY, "10.42.0.1:4002")?,
@@ -362,7 +372,7 @@ impl CoreSettings {
         let github_key = setting(GITHUB_KEY_FILE, "/etc/geonosis/github.pem")?;
         let github_secret = setting(GITHUB_SECRET_FILE, "/etc/geonosis/github.secret")?;
         Ok(Self {
-            products: Settings::read(Path::new(&products))?,
+            factory: Factory::read(Path::new(&factory))?,
             addresses,
             run_limit,
             github_api: address_of_github(GITHUB_API, PUBLIC_GITHUB_API)?,
@@ -377,26 +387,18 @@ impl CoreSettings {
         GitHubApp::connect(&self.github_api, self.github_app, &self.github_key).await
     }
 
-    async fn github(&self, app: &GitHubApp) -> Result<GitHub, GitHubError> {
-        GitHub::connect(app, self.products.repos().cloned().collect()).await
-    }
-
-    async fn connect(
-        self,
-        cluster: &Cluster,
+    /// What the person who starts core can repair goes to the standard error.
+    #[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
+    async fn choose(
+        factory: Factory,
         pool: &PgPool,
-        github: GitHub,
-    ) -> Result<(Products, Reconciler<KubernetesPods, GitHub>), CommandError> {
-        let products = self.products.with_owners(pool, GitHub::SYSTEM).await?;
-        let core = Reconciler::new(
-            pool.clone(),
-            products.clone(),
-            self.run_limit,
-            KubernetesPods::new(cluster.client.clone(), self.addresses, POD_SIZE),
-            github,
-            Pace::default(),
-        );
-        Ok((products, core))
+        login: &Login,
+    ) -> Result<Chosen, CommandError> {
+        let chosen = factory.choose(pool, login, GitHub::SYSTEM).await?;
+        for ignored in chosen.ignored() {
+            eprintln!("{ignored}");
+        }
+        Ok(chosen)
     }
 }
 

@@ -21,7 +21,7 @@ use tokio::{
 
 use crate::{
     outside::{Outside, PACE, Trouble},
-    work::{Work, commit, planned, reason, repo, service},
+    work::{self, Work, commit, planned, reason, repo, service},
 };
 
 /// Whether every issue is closed.
@@ -341,6 +341,7 @@ async fn an_open_run_of_a_product_without_settings_takes_no_room(pool: PgPool) {
     let mut work = Work::new(pool).await;
     work.until_running(|_| true).await;
     work.product.name = ProductName::parse("shop").unwrap();
+    work.save_setup(&work::setup()).await;
     work.issue_of("shop").await;
     let mut outside = Outside::new(Trouble::None);
     outside.run_limit = NonZeroU32::MIN;

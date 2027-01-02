@@ -1,0 +1,74 @@
+use kernel::products::ProductName;
+use sqlx::{PgExecutor, types::Json};
+
+use super::Setup;
+use crate::{
+    columns::json,
+    documents::{Version, VersionNumber},
+};
+
+struct Row {
+    number: VersionNumber,
+    content: Json<Setup>,
+}
+
+/// Two servers that start together save the same version only once.
+pub(super) async fn lock(db: impl PgExecutor<'_>) -> sqlx::Result<()> {
+    sqlx::query!("lock table setup_version in share row exclusive mode")
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// None before core worked on this product.
+pub(crate) async fn newest(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+) -> sqlx::Result<Option<Version<Setup>>> {
+    let row = sqlx::query_as!(
+        Row,
+        r#"select number as "number: VersionNumber", content as "content: Json<Setup>"
+        from setup_version where product = $1 order by number desc limit 1"#,
+        product.as_str(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| Version {
+        number: row.number,
+        content: row.content.0,
+    }))
+}
+
+pub(crate) async fn at(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    number: VersionNumber,
+) -> sqlx::Result<Setup> {
+    let content = sqlx::query_scalar!(
+        r#"select content as "content: Json<Setup>" from setup_version
+        where product = $1 and number = $2"#,
+        product.as_str(),
+        number.get(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(content.0)
+}
+
+/// The database refuses a `number` that is not the next one.
+pub(super) async fn insert(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    number: VersionNumber,
+    setup: &Setup,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "insert into setup_version (product, number, content) values ($1, $2, $3)",
+        product.as_str(),
+        number.get(),
+        json(setup)?,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

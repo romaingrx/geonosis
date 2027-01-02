@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "lock table setup_version in share row exclusive mode",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "acc12e09c7ebe393ef270492cd1ad3ffdfa7ba69a706329a8dfce4e1ec13bb00"
+}
