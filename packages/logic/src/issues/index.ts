@@ -18,6 +18,7 @@ export type {
 	Job,
 	NewAnswer,
 	NewIssue,
+	NewIssueWithGoal,
 	OpenDecision,
 	Outcome,
 	PartDifference,
@@ -29,7 +30,11 @@ export type {
 } from "@geonosis/api/types";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
-export { answerDecisionMutation, openIssueMutation } from "./mutations";
+export {
+	answerDecisionMutation,
+	openIssueMutation,
+	openIssueWithGoalMutation,
+} from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueHistoryQueryOptions,

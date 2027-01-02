@@ -923,10 +923,6 @@ msgstr "Insert a block"
 msgid "Interface"
 msgstr "Interface"
 
-#: ../../apps/web/src/features/goals/goal-fields.tsx
-msgid "Interface (optional)"
-msgstr "Interface (optional)"
-
 #: ../ui/src/data-table/filters/kinds/boolean.tsx
 #: ../ui/src/data-table/filters/kinds/date-range.tsx
 #: ../ui/src/data-table/filters/kinds/date.tsx
@@ -1327,6 +1323,10 @@ msgstr "Open issue"
 msgid "Open menu"
 msgstr "Open menu"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Open the first issue"
+msgstr "Open the first issue"
+
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Open the row"
 msgstr "Open the row"
@@ -1574,6 +1574,10 @@ msgstr "Roadmap"
 msgid "Rows per page"
 msgstr "Rows per page"
 
+#: ../../apps/web/src/features/goals/new-goal-form.tsx
+msgid "Run “geonosis map save” in the repo of a product to choose it here."
+msgstr "Run “geonosis map save” in the repo of a product to choose it here."
+
 #: ../../apps/web/src/features/maps/map-browser.tsx
 msgid "Run “geonosis map save” in the repo of a product to show its map here."
 msgstr "Run “geonosis map save” in the repo of a product to show its map here."
@@ -1779,10 +1783,6 @@ msgstr "Sort by"
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Stage"
 msgstr "Stage"
-
-#: ../../apps/web/src/features/goals/new-goal-form.tsx
-msgid "Start the first issue"
-msgstr "Start the first issue"
 
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"

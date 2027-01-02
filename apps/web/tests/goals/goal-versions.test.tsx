@@ -91,7 +91,7 @@ describe("the editor of a goal", () => {
 		const why = await field("Why");
 		await user.clear(why);
 		await user.type(why, "Clear");
-		const promised = await field("Interface (optional)");
+		const promised = await field("Interface");
 		await user.clear(promised);
 		await user.type(promised, "fold");
 		await user.click(screen.getByRole("combobox", { name: "Roadmap" }));
@@ -130,7 +130,7 @@ describe("the editor of a goal", () => {
 
 	it.each([
 		["Programs start faster", "Why"],
-		["poggle build --fold", "Interface (optional)"],
+		["poggle build --fold", "Interface"],
 		["It folds sums", "What must be true"],
 		["Run fold_sums", "How to check it"],
 		["Constants are folded", "Outcome"],

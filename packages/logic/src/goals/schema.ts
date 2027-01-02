@@ -65,12 +65,21 @@ export const goalTextFields = ({
 	})),
 });
 
+export interface GoalToSave {
+	goal: NewGoal;
+	/** Its first issue opens with it. */
+	opensIssue: boolean;
+}
+
 /** What a person fills in for a new goal. */
 export const newGoalSchema = textFields
-	.extend({ product: startsEmpty(zNewGoal.shape.product) })
-	.transform(({ product, ...fields }): NewGoal => ({
-		product,
-		text: toText(fields, NOTHING_BEFORE),
+	.extend({
+		product: startsEmpty(zNewGoal.shape.product),
+		opensIssue: z.boolean(),
+	})
+	.transform(({ product, opensIssue, ...fields }): GoalToSave => ({
+		goal: { product, text: toText(fields, NOTHING_BEFORE) },
+		opensIssue,
 	}));
 
 export type NewGoalFields = z.input<typeof newGoalSchema>;

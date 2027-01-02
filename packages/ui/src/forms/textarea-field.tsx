@@ -18,11 +18,18 @@ export interface TextareaFieldProps<
 	hideLabel?: boolean;
 	description?: ReactNode;
 	/** The text has no box around it. Use it where the surface around the field is the frame. */
-	bare?: boolean | "title";
+	bare?: boolean;
+	/** `title` is for a bare text that names the record. */
+	size?: keyof typeof SIZE_CLASS;
 }
 
+const SIZE_CLASS = {
+	body: "",
+	title: cn(headingVariants({ size: "page" }), "md:text-page"),
+} as const;
+
 const BARE_CLASS =
-	"min-h-0 resize-none rounded-none border-0 bg-transparent p-0 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent";
+	"min-h-0 resize-none rounded-none border-0 p-0 focus-visible:ring-0 aria-invalid:text-destructive dark:bg-transparent";
 
 /** The multi-line sibling of {@link LabeledField}: a blank is `null` too. */
 export function TextareaField<TValues extends FieldValues = FieldValues>({
@@ -31,6 +38,7 @@ export function TextareaField<TValues extends FieldValues = FieldValues>({
 	hideLabel,
 	description,
 	bare = false,
+	size = "body",
 	className,
 	...textareaProps
 }: TextareaFieldProps<TValues>) {
@@ -43,12 +51,7 @@ export function TextareaField<TValues extends FieldValues = FieldValues>({
 			render={(field) => (
 				<Textarea
 					{...textareaProps}
-					className={cn(
-						bare !== false && BARE_CLASS,
-						bare === "title" &&
-							cn(headingVariants({ size: "page" }), "md:text-page"),
-						className,
-					)}
+					className={cn(bare && BARE_CLASS, SIZE_CLASS[size], className)}
 					{...field}
 					value={field.value ?? ""}
 					onChange={(event) => field.onChange(blankToNull(event.target.value))}

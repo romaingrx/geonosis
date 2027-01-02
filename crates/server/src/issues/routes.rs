@@ -7,7 +7,12 @@ use api::{
     pages::{Page, PageQuery},
     products as product_wire,
 };
-use axum::{Router, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    extract::State,
+    http::StatusCode,
+    routing::{get, post},
+};
 use kernel::{
     issues::{InvalidTitle, Title},
     products::ProductName,
@@ -19,6 +24,7 @@ use super::{
     service::{IssueError, Issues},
 };
 use crate::{
+    goals::Words,
     http::{Failure, Json, Path, Query, UsualErrors},
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
@@ -30,6 +36,7 @@ use crate::{
 #[openapi(paths(
     list_open_decisions,
     create_issue,
+    create_issue_with_goal,
     list_issues,
     get_issue,
     get_issue_change,
@@ -41,6 +48,7 @@ pub(crate) fn routes() -> Router<People> {
     Router::new()
         .route("/decisions", get(list_open_decisions))
         .route("/issues", get(list_issues).post(create_issue))
+        .route("/issues/with-goal", post(create_issue_with_goal))
         .route("/issues/{number}", get(get_issue))
         .route("/issues/{number}/change", get(get_issue_change))
         .route("/issues/{number}/history", get(get_issue_history))
@@ -80,6 +88,30 @@ async fn create_issue(
     let title = Title::parse(&new.title)?;
     let goal = new.goal.map(GoalNumber::new);
     let issue = issues.create(&product, &title, goal).await?;
+    Ok((StatusCode::CREATED, Json(issue.into())))
+}
+
+/// Save a new goal and open its first issue, which takes its title from the outcome. The caller
+/// owns both. When one cannot be saved, the other is not saved either.
+#[utoipa::path(
+    post,
+    path = "/issues/with-goal",
+    tag = "issues",
+    request_body = wire::NewIssueWithGoal,
+    responses(
+        (status = CREATED, body = wire::Issue),
+        (status = FORBIDDEN, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn create_issue_with_goal(
+    Depends(issues): Depends<Issues>,
+    Json(new): Json<wire::NewIssueWithGoal>,
+) -> Result<(StatusCode, Json<wire::Issue>), Failure> {
+    let product = ProductName::parse(&new.product.0)?;
+    let words = Words::parse(new.goal)?;
+    let title = Title::from_prose(words.outcome())?;
+    let issue = issues.create_with_goal(&product, &title, &words).await?;
     Ok((StatusCode::CREATED, Json(issue.into())))
 }
 
@@ -166,6 +198,7 @@ async fn get_issue_history(
 impl From<IssueError> for Failure {
     fn from(error: IssueError) -> Self {
         let code = match error {
+            IssueError::NewGoal(error) => return error.into(),
             IssueError::NotFound(_) => ErrorCode::IssueNotFound,
             IssueError::UnknownGoal(_) => ErrorCode::GoalNotFound,
             IssueError::NotAllowed(_) => ErrorCode::NotAllowed,

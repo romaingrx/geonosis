@@ -7,6 +7,7 @@ import {
 	ChipSelectField,
 	ComposerChip,
 	ComposerChips,
+	ComposerErrors,
 	MarkdownField,
 	RowsField,
 	TextareaField,
@@ -35,11 +36,13 @@ interface GoalFieldsProps {
 	/** The field that gets the focus. */
 	focus: GoalTextField;
 	/** The chips that only a new goal has. */
+	chips?: ReactNode;
+	/** What those chips have to say, under the row. */
 	children?: ReactNode;
 }
 
 /** The fields of the words of a goal, for a new one and for an edit. */
-export function GoalFields({ focus, children }: GoalFieldsProps) {
+export function GoalFields({ focus, chips, children }: GoalFieldsProps) {
 	const { t, i18n } = useLingui();
 	const promised = useRareChip<GoalTextFields>("interface");
 	return (
@@ -49,7 +52,8 @@ export function GoalFields({ focus, children }: GoalFieldsProps) {
 					name="outcome"
 					label={t`Outcome`}
 					hideLabel
-					bare="title"
+					bare
+					size="title"
 					rows={1}
 					placeholder={t`What will be true once this is done?`}
 					// oxlint-disable-next-line jsx-a11y/no-autofocus -- a person comes here to write.
@@ -65,7 +69,7 @@ export function GoalFields({ focus, children }: GoalFieldsProps) {
 					autoFocus={focus === "why"}
 				/>
 				<ComposerChips>
-					{children}
+					{chips}
 					<ChipSelectField<GoalTextFields, Horizon>
 						name="horizon"
 						label={t`Roadmap`}
@@ -84,11 +88,14 @@ export function GoalFields({ focus, children }: GoalFieldsProps) {
 						/>
 					)}
 				</ComposerChips>
+				{children}
+				<ComposerErrors<GoalTextFields>
+					fields={[{ name: "horizon", label: t`Roadmap` }]}
+				/>
 			</div>
 			<Section title={t`Done when`} size="group">
 				<RowsField<GoalTextFields, "criteria">
 					name="criteria"
-					compact
 					rowLabel={(position) => t`Criterion ${position}`}
 					addLabel={t`Add a criterion`}
 					removeLabel={(position) => t`Remove criterion ${position}`}
@@ -125,7 +132,7 @@ export function GoalFields({ focus, children }: GoalFieldsProps) {
 				<Section title={t`Interface`} size="group">
 					<MarkdownField<GoalTextFields>
 						name="interface"
-						label={t`Interface (optional)`}
+						label={t`Interface`}
 						hideLabel
 						bare
 						placeholder={t`What others will call or see, such as a command or a route.`}
