@@ -15,6 +15,7 @@ import { fileDiff } from "./file-diff";
 import { FileHeader } from "./file-header";
 import { DIFF_STYLE, DIFF_THEME } from "./theme";
 import type { DiffFile, DiffLayout } from "./types";
+import { useSteadyLines } from "./use-steady-lines";
 
 export interface DiffViewHandle {
 	scrollTo: (path: string) => void;
@@ -45,6 +46,7 @@ export function DiffView({
 }: DiffViewProps) {
 	const { resolvedTheme } = useTheme();
 	const view = useRef<CodeViewHandle<undefined, undefined>>(null);
+	useSteadyLines(view, files);
 	useImperativeHandle(ref, () => ({
 		scrollTo: (id) =>
 			view.current?.scrollTo({ type: "item", id, align: "start" }),
