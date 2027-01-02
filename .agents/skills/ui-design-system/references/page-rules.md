@@ -6,7 +6,7 @@ Look at the page to check each rule.
 
 1. **The task comes first.** The sidebar and the top bar are quieter than the content: secondary text, small icons, no accent.
 2. **A person feels the structure and does not see it.** Separate with space or a faint fill first. Use a line only between areas, never between the rows of a list. A table, a phone row and a row in a card keep the lines of the shared component. Put no box inside a box.
-3. **Every page has the same frame.** The sidebar holds the pages, the top bar holds the place on the left and the actions on the right. The properties are in a panel on the right.
+3. **Every page has the same frame.** The sidebar holds the pages, the top bar holds the place on the left and the actions on the right. The properties are in groups on the right, under quiet titles and without a line.
 4. **One main action.** A page has one filled button at most.
 
 ## Arranging the page of a record
@@ -19,7 +19,7 @@ Look at the page to check each rule.
 ## Color
 
 5. **The accent has three uses:** the main button, what waits for the person, and what is new. Links, numbers, headings and the selected tab never have it.
-6. **Red means refused or failed,** always beside an icon or a word. Every other state is gray, except what rule 5 names.
+6. **Red means refused or failed,** always beside an icon or a word. Green means proven or done and amber means under way, only on an icon or a bar. Every other state is gray, except what rule 5 names.
 
 ## Lists and text
 

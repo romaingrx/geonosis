@@ -49,8 +49,7 @@ describe("the page of a goal", () => {
 		).toBeVisible();
 		expect(screen.getByText("Goal 3")).toBeVisible();
 		const page = screen.getByRole("main");
-		expect(page).toHaveTextContent("Productpoggle");
-		expect(page).toHaveTextContent("Ownerada");
+		expect(page).toHaveTextContent("ada·poggle");
 		expect(page).toHaveTextContent("RoadmapNow");
 		expect(page).toHaveTextContent("Programs start faster");
 		expect(page).toHaveTextContent("poggle build --fold");
@@ -113,7 +112,7 @@ describe("the page of a goal", () => {
 		).toBeVisible();
 		expect(router.state.location.pathname).toBe("/issues/8");
 		expect(sent).toEqual([{ title: "Fold sums", product: "poggle", goal: 3 }]);
-		expect(screen.getByRole("link", { name: "#3" })).toHaveAttribute(
+		expect(screen.getByRole("link", { name: /^Goal 3/ })).toHaveAttribute(
 			"href",
 			"/goals/3",
 		);
