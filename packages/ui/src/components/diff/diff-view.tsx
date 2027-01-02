@@ -123,7 +123,7 @@ export function DiffView({
 					const file = files.find(({ path }) => path === id);
 					return file ? <FileHeader file={file} source={source} /> : null;
 				}}
-				renderAnnotation={(place) => {
+				renderAnnotation={(...[place]) => {
 					// The library has not made room for a new line yet.
 					if (place !== open?.row.place || !renderLine) return null;
 					const shown = diffLine(open);
