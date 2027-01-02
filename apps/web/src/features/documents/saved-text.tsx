@@ -10,7 +10,7 @@ import { TextDiff } from "@geonosis/ui/components/text-diff";
 import { UnsavedChangesGuard } from "@geonosis/ui/forms";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { saveErrorText } from "../../components/save-error-text";
 import { NewerVersion } from "./newer-version";
 import type { SavedTextState } from "./use-saved-text";
@@ -30,6 +30,11 @@ interface SavedTextProps {
 	onDone: () => void;
 }
 
+/** The text takes the focus when the control that had it is gone. */
+const takeLostFocus = (text: HTMLElement | null) => {
+	if (document.activeElement === document.body) text?.focus();
+};
+
 const reasonOf = (error: unknown) =>
 	isTransientError(error)
 		? t`This page keeps trying. Leave it open.`
@@ -48,22 +53,11 @@ export function SavedText({
 	onDone,
 }: SavedTextProps) {
 	const { words, status, error, isOutdated } = state;
-	const section = useRef<HTMLElement>(null);
 	// The status stays after the text closes, so a person hears that it was saved.
 	const [wasOpened, setWasOpened] = useState(isEditing);
 	if (isEditing && !wasOpened) setWasOpened(true);
-	const finish = () => {
-		// The focus would get lost with the control that had it.
-		section.current?.focus();
-		onDone();
-	};
 	return (
-		<section
-			ref={section}
-			tabIndex={-1}
-			aria-label={label}
-			className="flex flex-col gap-2 outline-none"
-		>
+		<section aria-label={label} className="flex flex-col gap-2">
 			<UnsavedChangesGuard
 				isDirty={() => isOutdated || status !== "saved"}
 				trySave={state.saveNow}
@@ -90,23 +84,31 @@ export function SavedText({
 					fallback={<MarkdownView source={words} />}
 					className="[&_.ProseMirror]:min-h-20"
 				/>
-			) : words === "" ? (
-				<Button
-					type="button"
-					variant="ghost"
-					className="-ml-3 w-fit px-3 text-muted-foreground"
-					onClick={onEdit}
-				>
-					{placeholder}
-				</Button>
 			) : (
-				<EditRegion onEdit={onEdit}>
-					<MarkdownView source={words} />
-				</EditRegion>
+				<div
+					ref={wasOpened ? takeLostFocus : undefined}
+					tabIndex={-1}
+					className="outline-none"
+				>
+					{words === "" ? (
+						<Button
+							type="button"
+							variant="ghost"
+							className="-ml-3 w-fit px-3 text-muted-foreground"
+							onClick={onEdit}
+						>
+							{placeholder}
+						</Button>
+					) : (
+						<EditRegion onEdit={onEdit}>
+							<MarkdownView source={words} />
+						</EditRegion>
+					)}
+				</div>
 			)}
 			<div className="flex min-h-7 items-center gap-3">
 				{isEditing ? (
-					<Button type="button" variant="outline" size="sm" onClick={finish}>
+					<Button type="button" variant="outline" size="sm" onClick={onDone}>
 						<Trans>Done</Trans>
 					</Button>
 				) : words === "" ? null : (

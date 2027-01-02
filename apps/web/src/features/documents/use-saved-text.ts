@@ -61,7 +61,7 @@ export function useSavedText({
 	const [read, setRead] = useState(newest);
 	// An object, so that the autosave leaves the comparison with what is saved to `save`.
 	const [draft, setDraft] = useState({ text: newest.text });
-	/** What was sent since the version that the person read. */
+	/** What was sent since the version that the person read, and can be saved. */
 	const [sent, setSent] = useState<readonly string[]>([]);
 	// The next save can start before React renders what this one made.
 	const last = useRef(newest);
@@ -74,22 +74,26 @@ export function useSavedText({
 	};
 
 	const words = draft.text;
-	const isUnsent = words !== read.text;
+	const isUnsent = words !== read.text || sent.length > 0;
 	const isNewer = newest.number > read.number && !isPending;
 	// The answer of a save can get lost, and then the newest version is our own.
 	const isOutdated = isNewer && isUnsent && !sent.includes(newest.text);
 	if (isNewer && !isOutdated) {
 		follow(newest);
-		if (!isUnsent) setDraft({ text: newest.text });
+		setDraft({ text: isUnsent ? words : newest.text });
 	}
 
 	const save = async ({ text }: { text: string }) => {
 		const before = last.current.number > read.number ? last.current : read;
-		if (text === before.text) return;
+		if (text === before.text && sent.length === 0) return;
 		setSent((texts) => [...texts, text]);
 		const { number } = await mutateAsync({
 			read: before.number,
 			content: toContent(text),
+		}).catch((error: unknown) => {
+			// A refusal is an answer, so this one is not saved.
+			if (!isTransientError(error)) setSent((texts) => texts.slice(0, -1));
+			throw error;
 		});
 		last.current = { number, text };
 		follow(last.current);
@@ -119,6 +123,10 @@ export function useSavedText({
 			follow(newest);
 			void flush();
 		},
-		discard: () => void autosave.cancel().catch(noop),
+		discard: () => {
+			autosave.cancel().catch(noop);
+			follow(read);
+			setDraft({ text: read.text });
+		},
 	};
 }

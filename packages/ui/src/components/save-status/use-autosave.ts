@@ -165,7 +165,7 @@ export function useAutosave<T>({
 			start().catch(() => undefined);
 		}, wait);
 		return () => clearTimeout(id);
-	}, [value, wait, start]);
+	}, [value, wait, failure, start]);
 	useUnmountEffect(() => {
 		const last = pending ? start() : running.current;
 		last

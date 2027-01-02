@@ -15,7 +15,7 @@ import {
 } from "@geonosis/logic/testing";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { delay, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
@@ -121,7 +121,7 @@ it("saves what a person writes when they pause, without a button", async () => {
 	expect(saved()).toEqual(["", "Fold sums"]);
 	await write("Fold sums too");
 	await done();
-	expect(await region()).toHaveFocus();
+	expect(document.activeElement).toHaveTextContent("Fold sums too");
 	await waitFor(() =>
 		expect(saved()).toEqual(["", "Fold sums", "Fold sums too"]),
 	);
@@ -144,6 +144,7 @@ it("opens with a click on the text or a key, and ends with Escape", async () => 
 	await userEvent.tab();
 	await userEvent.keyboard("{Escape}");
 	await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+	expect(document.activeElement).toHaveTextContent("Fold sums");
 	expect(router.state.location.pathname).toBe(PAGE);
 });
 
@@ -187,6 +188,59 @@ it("counts words as saved when only the answer got lost", async () => {
 	await waitFor(() => expect(saved()).toEqual(["", "Fold sums", ""]));
 });
 
+it("saves the words after the ones whose answer got lost", async () => {
+	const { saved, saveElsewhere } = keepDescription(["", "Fold sums"]);
+	openApp(PAGE);
+	const answer = new EventTarget();
+	server.use(
+		handleSaveVersion(
+			async () => {
+				saveElsewhere("Fold both");
+				await new Promise((resolve) => {
+					answer.addEventListener("lost", resolve);
+				});
+				return HttpResponse.error();
+			},
+			{ once: true },
+		),
+	);
+	await startToWrite("Fold both");
+	await userEvent.tab();
+	await waitFor(() => expect(saved()).toHaveLength(3));
+	await write("Fold sums");
+	answer.dispatchEvent(new Event("lost"));
+	await done();
+	await waitFor(() => expect(saved().at(-1)).toBe("Fold sums"), {
+		timeout: 3500,
+	});
+	expect(saved()).toEqual(["", "Fold sums", "Fold both", "Fold sums"]);
+	expect(await region()).toHaveTextContent("Fold sums");
+});
+
+it("does not count words as saved while it cannot know", async () => {
+	const { saved, saveElsewhere } = keepDescription(["", "Fold sums"]);
+	openApp(PAGE);
+	await startToWrite("Fold both");
+	server.use(
+		handleSaveVersion(
+			() => {
+				saveElsewhere("Fold both");
+				return HttpResponse.error();
+			},
+			{ once: true },
+		),
+		handleGetIssueChange(() => HttpResponse.error(), { once: true }),
+	);
+	await userEvent.tab();
+	expect(await screen.findByText("Not saved")).toBeVisible();
+	await write("Fold sums");
+	expect(screen.queryByText("Saved")).toBeNull();
+	await done();
+	await waitFor(() => expect(saved().at(-1)).toBe("Fold sums"), {
+		timeout: 3500,
+	});
+});
+
 it("keeps refused words until the person changes them", async () => {
 	const { saved } = keepDescription([""]);
 	const { router } = openApp(PAGE);
@@ -224,6 +278,17 @@ it("does not leave the page when somebody else was faster", async () => {
 	expect(await screen.findByText("bob saved version 2")).toBeVisible();
 	expect(await box()).toHaveTextContent("Fold sums");
 	expect(saved()).toEqual(["", "Fold products"]);
+});
+
+it("asks a person who leaves when the server does not answer", async () => {
+	keepDescription([""]);
+	const { router } = openApp(PAGE);
+	server.use(handleSaveVersion(() => delay("infinite")));
+	await startToWrite("Fold sums");
+	void router.navigate({ to: "/issues" });
+	expect(
+		await screen.findByRole("button", { name: "Discard" }, { timeout: 3500 }),
+	).toBeVisible();
 });
 
 it("drops the words of a person who says so", async () => {
