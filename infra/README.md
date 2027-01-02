@@ -73,9 +73,10 @@ on GitHub judge each change. In its `product.toml`, write `proof = "repo-checks"
 leave out `checks_repo` and `program`. Its workflow names no `checker`. Before that:
 
 - Main of every repo of the product must require at least one check, in a rule on GitHub.
-  Otherwise nothing lands. Never let the app bypass the rules of main.
-- List the scripts that the checks run under `safeguards` in `architecture.toml`, so that a
-  change of them waits for a yes.
+  Otherwise nothing lands. Never let the app bypass the rules of main. Use GitHub Actions
+  or another app with check runs: core does not see why an older commit status failed.
+- List what decides how the checks run under `safeguards` in `architecture.toml`: their
+  scripts, package manifests and test settings. A change of them then waits for a yes.
 - Copy the database before the first product does this. An older version of core cannot
   read such a product. Issues that are open keep their hidden checks.
 

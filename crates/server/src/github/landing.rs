@@ -26,7 +26,7 @@ use crate::reconciler::Progress;
 /// Main of each repo in `checked` has to require a check. Nobody asks that while checks run.
 pub(super) async fn carry_on(
     repository: &Repository,
-    checked: &[&Repository],
+    checked: &[Result<&Repository, GitHubError>],
     run: &Run,
     landing: &Landing,
     now: Moment,
@@ -44,16 +44,18 @@ pub(super) async fn carry_on(
         if let Some(pull) = &pull
             && pull.state == PullRequestState::Blocked
         {
-            if !can_wait {
-                return Ok(Some(refused(Some("Its checks did not finish in time."))));
-            }
             let failed = repository
                 .failed_checks(pull, &landing.head, asked_at(run))
                 .await?;
-            return Ok(Some(if failed.is_empty() {
+            return Ok(Some(if !failed.is_empty() {
+                checks_failed(&failed)
+            } else if can_wait {
                 Seen::Running.into()
             } else {
-                checks_failed(&failed)
+                refused(Some(
+                    "GitHub still refused it at the time limit. A check that main requires did \
+                     not finish, or another rule of main stops it.",
+                ))
             }));
         }
         if let Some(reason) = unchecked(checked).await? {
@@ -78,8 +80,14 @@ pub(super) async fn carry_on(
 }
 
 /// Why nothing would prove a change in these repos. None when main of each requires a check.
-async fn unchecked(repositories: &[&Repository]) -> Result<Option<String>, GitHubError> {
+async fn unchecked(
+    repositories: &[Result<&Repository, GitHubError>],
+) -> Result<Option<String>, GitHubError> {
     for repository in repositories {
+        let repository = match repository {
+            Ok(repository) => repository,
+            Err(error) => return Ok(Some(error.to_string())),
+        };
         let name = repository.name();
         match repository.main_requires_a_check().await {
             Ok(true) => {}

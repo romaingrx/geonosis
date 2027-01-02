@@ -73,33 +73,34 @@ pub(super) async fn insert(
     Ok(())
 }
 
-/// The hidden checks that an open issue started with, from the newest version.
+/// The hidden checks that open issues of any product started with, from the newest version.
 pub(crate) async fn left_checks(
     db: impl PgExecutor<'_>,
-    product: &ProductName,
-) -> sqlx::Result<Option<HiddenChecks>> {
-    let used = sqlx::query_scalar!(
-        r#"select content as "content: Json<Setup>" from setup_version
-        where product = $1 and exists(select from issue
-            where issue.product = $1 and issue.setup_version = setup_version.number
-                and state <> 'closed')
+) -> sqlx::Result<Vec<(String, HiddenChecks)>> {
+    let used = sqlx::query!(
+        r#"select product, content as "content: Json<Setup>" from setup_version
+        where exists(select from issue
+            where issue.product = setup_version.product
+                and issue.setup_version = setup_version.number and state <> 'closed')
         order by number desc"#,
-        product.as_str(),
     )
     .fetch_all(db)
     .await?;
-    let mut used = used.into_iter();
-    Ok(used.find_map(|used| used.0.settings.proof.hidden_checks()))
+    let used = used.into_iter().filter_map(|row| {
+        let hidden = row.content.0.settings.proof.hidden_checks()?;
+        Some((row.product, hidden))
+    });
+    Ok(used.collect())
 }
 
-/// Whether an agent worked on an open issue before there were versions.
+/// Whether [`give_to_older_issues`] would give a version to an issue.
 pub(crate) async fn has_older_issues(
     db: impl PgExecutor<'_>,
     product: &ProductName,
 ) -> sqlx::Result<bool> {
     sqlx::query_scalar!(
         r#"select exists(select from issue
-            where product = $1 and setup_version is null and state <> 'closed'
+            where product = $1 and setup_version is null
                 and exists(select from run
                     where issue_id = issue.id and place = 'pod' and harness is not null)
         ) as "has_some!""#,

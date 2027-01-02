@@ -490,7 +490,7 @@ pub(crate) fn suite(runs: &[Value]) -> Value {
 }
 
 /// What core sees at its next look at a landing whose commit has these check suites.
-async fn look_at_checks(suites: Value) -> Progress {
+async fn look_at_checks(suites: Value, now: Moment) -> Progress {
     let work = GitHubTrial::new().await;
     let landing = work.ready_to_land();
     let id = new_run();
@@ -502,7 +502,7 @@ async fn look_at_checks(suites: Value) -> Progress {
     };
     work.host.set(Trouble::Checks(suites));
     work.look(&landing_run, EARLY).await.unwrap();
-    let progress = work.github.carry_on(&landing_run, EARLY).await.unwrap();
+    let progress = work.github.carry_on(&landing_run, now).await.unwrap();
     assert_eq!(work.main(), landing.base);
     progress.unwrap()
 }
@@ -524,14 +524,16 @@ async fn a_landing_fails_at_once_with_the_names_of_the_required_checks_that_fail
         seen: Seen::Finished(Outcome::Failed),
         summary: Some("build\nlint\ntest".to_owned()),
     };
-    assert_eq!(look_at_checks(suites).await, failed);
+    for now in [EARLY, Moment(u64::MAX)] {
+        assert_eq!(look_at_checks(suites.clone(), now).await, failed);
+    }
 }
 
 #[tokio::test]
 async fn a_failed_check_without_a_visible_name_still_ends_the_landing() {
     let suites = json!([suite(&[required("\u{200B}", Some("FAILURE"))])]);
     let failed = Seen::Finished(Outcome::Failed).into();
-    assert_eq!(look_at_checks(suites).await, failed);
+    assert_eq!(look_at_checks(suites, EARLY).await, failed);
 }
 
 #[tokio::test]
@@ -547,7 +549,7 @@ async fn a_landing_waits_while_its_required_checks_can_still_pass() {
         required("cancelled", Some("CANCELLED")),
         required("waits for a person", Some("ACTION_REQUIRED")),
     ])]);
-    assert_eq!(look_at_checks(suites).await, Seen::Running.into());
+    assert_eq!(look_at_checks(suites, EARLY).await, Seen::Running.into());
 }
 
 #[tokio::test]

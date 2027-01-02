@@ -66,12 +66,9 @@ fn mistakes() -> Vec<(String, &'static str)> {
         ),
         (
             hidden("standard", "review"),
-            "hidden checks need a `checker`, and `review` names none",
+            "hidden checks need a `checker`",
         ),
-        (
-            of_repo("review", "standard"),
-            "goes without a `checker`, and `standard` names one",
-        ),
+        (of_repo("review", "standard"), "goes without a `checker`"),
         (
             format!("{REPO_CHECKS}agents = {{ checker = \"checker\" }}"),
             "goes without a `checker`",
@@ -98,18 +95,56 @@ async fn a_mistake_about_the_proof_stops_core(pool: PgPool) {
     }
 }
 
+/// The mistakes say nothing about the proof.
+#[sqlx::test]
+async fn a_mistake_never_brings_back_a_version_without_hidden_checks(pool: PgPool) {
+    folder(REPO_CHECKS).start(&pool).await.unwrap();
+    for (from, to, mistake) in [
+        ("standard", "standrad", "no workflow"),
+        ("\"make\"", "\"\"", "build"),
+        ("geonosis.test/poggle", "", "image"),
+        ("owner", "onwer", "onwer"),
+    ] {
+        let folder = folder(&changed(PRODUCT, from, to));
+        assert_names(&folder.error(&pool).await, &folder.0.join(FILE), mistake);
+    }
+    let same = folder(&changed(REPO_CHECKS, "review", "reveiw"));
+    let (_, ignored) = same.start(&pool).await.unwrap();
+    assert_eq!(ignored.len(), 1);
+}
+
 #[sqlx::test]
 async fn a_saved_version_that_lost_its_hidden_checks_is_no_version(pool: PgPool) {
     folder(PRODUCT).start(&pool).await.unwrap();
-    sqlx::raw_sql(
-        "alter table setup_version disable trigger user;
-        update setup_version set content = content #- '{settings,checks_repo}'",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    let error = folder(PRODUCT).error(&pool).await;
-    assert!(error.contains("hidden checks need"), "{error}");
+    sqlx::raw_sql("alter table setup_version disable trigger user")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for lost in ["{agents,checker}", "{settings,checks_repo}"] {
+        sqlx::query("update setup_version set content = content #- $1::text[]")
+            .bind(lost)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let error = folder(PRODUCT).error(&pool).await;
+        assert!(error.contains("hidden checks need"), "{error}");
+    }
+}
+
+#[sqlx::test]
+async fn nobody_builds_in_hidden_checks_that_any_open_issue_uses(pool: PgPool) {
+    folder(PRODUCT).start(&pool).await.unwrap();
+    let mut work = Work::new(pool.clone()).await;
+    work.until_running(is_plan).await;
+    let other = changed(PRODUCT, "poggle-checks", "other-checks");
+    folder(&other).start(&pool).await.unwrap();
+    work.issue = work.another_issue().await;
+    work.until_running(is_plan).await;
+    for checks in ["ada/poggle-checks", "ada/other-checks"] {
+        let folder = folder(&changed(REPO_CHECKS, "ada/site", checks));
+        let error = folder.error(&pool).await;
+        assert_names(&error, &folder.0.join(FILE), "holds hidden checks");
+    }
 }
 
 #[sqlx::test]
@@ -156,7 +191,7 @@ async fn issues_from_before_keep_their_hidden_checks(pool: PgPool) {
         .await
         .unwrap();
     let new = folder(REPO_CHECKS);
-    let mistake = "open issues started with hidden checks";
+    let mistake = "issues started with hidden checks";
     assert_names(&new.error(&pool).await, &new.0.join(FILE), mistake);
 
     folder(PRODUCT).start(&pool).await.unwrap();

@@ -36,34 +36,39 @@ pub(crate) enum MoveSetupError {
     Database(#[from] sqlx::Error),
 }
 
+/// An issue that no agent worked on yet goes with the newest setup of its product.
+async fn setup_of(
+    db: &mut PgConnection,
+    product: &ProductName,
+    own: Option<VersionNumber>,
+) -> sqlx::Result<Option<Version<Setup>>> {
+    let Some(number) = own else {
+        return setups::newest(db, product).await;
+    };
+    let content = setups::at(db, product, number).await?;
+    Ok(Some(Version { number, content }))
+}
+
 impl Saved {
     /// The first run of an agent chooses it, in the same change.
     pub(crate) async fn setup(&self, db: &mut PgConnection) -> sqlx::Result<Version<Setup>> {
-        if let Some(number) = self.setup {
-            let content = setups::at(db, &self.product, number).await?;
-            return Ok(Version { number, content });
+        let setup = setup_of(&mut *db, &self.product, self.setup).await?;
+        let setup = setup.ok_or(sqlx::Error::RowNotFound)?;
+        if self.setup.is_none() {
+            changed(store::set_setup(db, self.id, None, setup.number).await?)?;
         }
-        let newest = setups::newest(&mut *db, &self.product).await?;
-        let setup = newest.ok_or(sqlx::Error::RowNotFound)?;
-        changed(store::set_setup(db, self.id, None, setup.number).await?)?;
         Ok(setup)
     }
 }
 
-/// An issue that no agent worked on yet goes with the newest setup of its product. Before
-/// there were versions, every product had hidden checks.
+/// Before there were versions, every product had hidden checks.
 pub(super) async fn proof_of(
     db: &mut PgConnection,
     product: &ProductName,
-    setup: Option<VersionNumber>,
+    own: Option<VersionNumber>,
 ) -> sqlx::Result<ProofKind> {
-    let setup = match setup {
-        Some(number) => Some(setups::at(db, product, number).await?),
-        None => setups::newest(db, product)
-            .await?
-            .map(|newest| newest.content),
-    };
-    Ok(setup.map_or_default(|setup| setup.settings.proof.kind()))
+    let setup = setup_of(db, product, own).await?;
+    Ok(setup.map_or_default(|setup| setup.content.settings.proof.kind()))
 }
 
 impl Issues {

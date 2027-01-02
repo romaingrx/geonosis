@@ -106,7 +106,7 @@ impl CodeHost for GitHub {
             Job::Land(landing) => {
                 let checked = landing.checked_repos.iter();
                 let checked = checked.map(|repo| self.repository(repo));
-                let checked = checked.collect::<Result<Vec<_>, _>>()?;
+                let checked: Vec<_> = checked.collect();
                 let repository = self.repository(&landing.repo)?;
                 landing::carry_on(repository, &checked, run, landing, now).await?
             }

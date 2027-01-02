@@ -46,6 +46,10 @@ pub(crate) enum InvalidProof {
     Partial,
     #[error("`proof = \"repo-checks\"` goes without a `checks_repo` and a `program`")]
     Both,
+    #[error("hidden checks need a `checker`, in the workflow or under `agents`")]
+    NoChecker,
+    #[error("`proof = \"repo-checks\"` goes without a `checker`")]
+    UselessChecker,
 }
 
 impl Proof {

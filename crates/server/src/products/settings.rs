@@ -21,7 +21,7 @@ use crate::{
     people::{EnrollError, Login, System},
     setups::{
         self, Agent, Agents, HiddenChecks, InvalidProof, InvalidSetup, NamedAgent, Owner,
-        OwnerName, Program, Proof, RepoName, SavedProof, Setup,
+        OwnerName, Program, Proof, ProofKind, RepoName, SavedProof, SavedSetup, Setup,
     },
     wire::run_role,
 };
@@ -58,11 +58,7 @@ enum Mistake {
     ProofKind(de::Error),
     #[error(transparent)]
     Proof(#[from] InvalidProof),
-    #[error("hidden checks need a `checker`, and `{0}` names none")]
-    NoChecker(String),
-    #[error("`proof = \"repo-checks\"` goes without a `checker`, and `{0}` names one")]
-    UselessChecker(String),
-    #[error("open issues started with hidden checks. Start core once with the old settings first")]
+    #[error("issues started with hidden checks. Start core once with the old settings first")]
     OlderIssues,
     #[error(transparent)]
     Invalid(#[from] InvalidSetup),
@@ -73,25 +69,11 @@ enum Mistake {
 }
 
 impl SettingsError {
-    /// Nobody may guess how a product proves its changes, so no older version helps.
     fn is_about_proof(&self) -> bool {
-        match &*self.mistake {
-            Mistake::ProofKind(_)
-            | Mistake::Proof(_)
-            | Mistake::NoChecker(_)
-            | Mistake::UselessChecker(_)
-            | Mistake::OlderIssues => true,
-            Mistake::Unreadable(_)
-            | Mistake::Empty
-            | Mistake::Name
-            | Mistake::Toml(_)
-            | Mistake::NoWorkflow(_)
-            | Mistake::NoAgent(_)
-            | Mistake::OtherRole { .. }
-            | Mistake::Invalid(_)
-            | Mistake::Owner(_)
-            | Mistake::Versions(_) => false,
-        }
+        matches!(
+            *self.mistake,
+            Mistake::ProofKind(_) | Mistake::Proof(_) | Mistake::OlderIssues
+        )
     }
 }
 
@@ -112,6 +94,7 @@ pub enum Ignored {
 /// What the files say, before core looks at the database.
 #[derive(Debug)]
 pub struct Factory {
+    folder: PathBuf,
     products: Vec<Found>,
     /// In a file that several products can share. No product has it as its first mistake.
     others: Vec<SettingsError>,
@@ -124,6 +107,8 @@ struct Found {
     name: ProductName,
     /// Where it wants its hidden checks, also when its setup has a mistake.
     checks_repo: Option<Repo>,
+    /// What it says about its proof, also then. None when nobody can read it.
+    proof: Option<ProofKind>,
     setup: Result<Setup, SettingsError>,
 }
 
@@ -131,6 +116,8 @@ struct Found {
 #[derive(Debug)]
 pub struct Chosen {
     products: Vec<ChosenProduct>,
+    /// Repos with hidden checks that open issues still use.
+    left: Vec<Repo>,
     ignored: Vec<Ignored>,
 }
 
@@ -161,6 +148,13 @@ struct ProductFile {
     image: Text,
     program: Option<ProgramTable>,
     live_address: Option<Text>,
+}
+
+impl ProductFile {
+    fn proof(&self) -> Result<ProofKind, de::Error> {
+        let proof = self.proof.clone().map(Value::try_into).transpose()?;
+        Ok(proof.unwrap_or_default())
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -286,11 +280,13 @@ impl Factory {
             let file = read_toml::<ProductFile>(&path);
             let checks_repo = file.as_ref().ok().and_then(|file| file.checks_repo.clone());
             let checks_repo = checks_repo.map(|repo| repo.0);
+            let proof = file.as_ref().ok().and_then(|file| file.proof().ok());
             let setup = file.and_then(|file| setup(&path, file, &workflows, &agents));
             products.push(Found {
                 path,
                 name,
                 checks_repo,
+                proof,
                 setup,
             });
         }
@@ -306,10 +302,15 @@ impl Factory {
         };
         let shared = agents.mistakes().chain(workflows.mistakes());
         let others = shared.filter(is_other).cloned().collect();
-        Ok(Self { products, others })
+        Ok(Self {
+            folder,
+            products,
+            others,
+        })
     }
 
-    /// A product with a mistake goes on with its last version, when that is still valid.
+    /// A product with a mistake goes on with its last version, when that is still valid and
+    /// does not prove less than the file asks for.
     /// `starting` is the person who starts core, whose account is saved later.
     ///
     /// # Errors
@@ -322,23 +323,33 @@ impl Factory {
         starting: &Login,
         code_host: System,
     ) -> Result<Chosen, SettingsError> {
+        let left = setups::left_checks(pool).await;
+        let left = left.map_err(|error| wrong(&self.folder, error))?;
+        let in_use = left.iter().map(|(_, hidden)| &hidden.checks_repo.0);
+        let in_use: Vec<_> = in_use.cloned().collect();
         let wanted = self.products.iter();
-        let wanted: Vec<_> = wanted.filter_map(|one| one.checks_repo.clone()).collect();
+        let wanted = wanted.filter_map(|one| one.checks_repo.clone());
+        let wanted: Vec<_> = wanted.chain(in_use.iter().cloned()).collect();
         let mut products = Vec::new();
         let mut ignored: Vec<_> = self.others.into_iter().map(Ignored::Other).collect();
         for Found {
-            path, name, setup, ..
+            path,
+            name,
+            proof,
+            setup,
+            ..
         } in self.products
         {
             let check = async |content: &Setup| {
                 let checked = content.check(pool, starting, code_host).await;
                 checked.map_err(|error| wrong(&path, error))
             };
-            let hidden_checks = async |content: &Setup| match &content.settings.proof {
-                Proof::HiddenChecks(hidden) => Ok(Some(hidden.clone())),
+            let hidden_checks = |content: &Setup| match &content.settings.proof {
+                Proof::HiddenChecks(hidden) => Some(hidden.clone()),
                 Proof::RepoChecks => {
-                    let left = setups::left_checks(pool, &name).await;
-                    left.map_err(|error| wrong(&path, error))
+                    let mut left = left.iter();
+                    let own = left.find(|(product, _)| product == name.as_str());
+                    own.map(|(_, hidden)| hidden.clone())
                 }
             };
             let last = setups::newest(pool, &name).await;
@@ -352,7 +363,7 @@ impl Factory {
                             return Err(wrong(&path, Mistake::OlderIssues));
                         }
                         products.push(ChosenProduct {
-                            hidden_checks: hidden_checks(&setup).await?,
+                            hidden_checks: hidden_checks(&setup),
                             path,
                             name,
                             setup,
@@ -369,6 +380,11 @@ impl Factory {
                 return Err(mistake);
             };
             let Version { number, content } = last;
+            let proves_less =
+                content.settings.proof == Proof::RepoChecks && proof != Some(ProofKind::RepoChecks);
+            if proves_less {
+                return Err(mistake);
+            }
             let is_open = content.settings.check_repos(&wanted).is_err();
             let (false, Ok(owner)) = (is_open, check(&content).await?) else {
                 return Err(mistake);
@@ -379,7 +395,7 @@ impl Factory {
                 mistake,
             });
             products.push(ChosenProduct {
-                hidden_checks: hidden_checks(&content).await?,
+                hidden_checks: hidden_checks(&content),
                 path,
                 name,
                 setup: content,
@@ -387,7 +403,11 @@ impl Factory {
                 is_fallback: true,
             });
         }
-        Ok(Chosen { products, ignored })
+        Ok(Chosen {
+            products,
+            left: in_use,
+            ignored,
+        })
     }
 }
 
@@ -415,12 +435,14 @@ impl Chosen {
     /// # Errors
     ///
     /// Returns an error, and saves nothing, when a product builds in the hidden checks of
-    /// another. Nobody can tell which of the two has the mistake. Also when the database fails.
+    /// another, or of an open issue. Nobody can tell which of the two has the mistake. Also
+    /// when the database fails.
     pub async fn save(self, pool: &PgPool, starting: PersonId) -> Result<Products, SettingsError> {
         for ChosenProduct { path, setup, .. } in &self.products {
             let products = self.products.iter();
             let hidden = products.filter_map(|one| one.hidden_checks.as_ref());
             let hidden = hidden.map(|hidden| &hidden.checks_repo.0);
+            let hidden = hidden.chain(&self.left);
             let checked = setup.settings.check_repos(hidden);
             checked.map_err(|mistake| wrong(path, mistake))?;
         }
@@ -490,6 +512,7 @@ fn setup(
     workflows: &Shared<WorkflowFile>,
     agents: &Shared<AgentFile>,
 ) -> Result<Setup, SettingsError> {
+    let kind = file.proof();
     let name = file.workflow.0;
     let Some(shared) = workflows.0.get(&name) else {
         return Err(wrong(path, Mistake::NoWorkflow(name)));
@@ -511,30 +534,19 @@ fn setup(
         Some(_) => return Err(wrong(path, InvalidProof::Partial)),
         None => None,
     };
-    let kind = file.proof.map(Value::try_into).transpose();
     let proof = Proof::try_from(SavedProof {
-        proof: kind
-            .map_err(|error| wrong(path, Mistake::ProofKind(error)))?
-            .unwrap_or_default(),
+        proof: kind.map_err(|error| wrong(path, Mistake::ProofKind(error)))?,
         checks_repo: file.checks_repo,
         program,
     });
     let proof = proof.map_err(|mistake| wrong(path, mistake))?;
-    let checker = match (&proof, &replaced.checker, &workflow.checker) {
-        (Proof::HiddenChecks(_), Some(own), _) => Some(agents.find(path, Role::Checker, &own.0)?),
-        (Proof::HiddenChecks(_), None, Some(usual)) => {
-            Some(agents.find(&shared.path, Role::Checker, &usual.0)?)
-        }
-        (Proof::HiddenChecks(_), None, None) => {
-            return Err(wrong(path, Mistake::NoChecker(name)));
-        }
-        (Proof::RepoChecks, None, None) => None,
-        (Proof::RepoChecks, _, _) => return Err(wrong(path, Mistake::UselessChecker(name))),
-    };
-    Ok(Setup {
+    let checker = workflow.checker.as_ref().or(replaced.checker.as_ref());
+    let setup = Setup::try_from(SavedSetup {
         agents: Agents {
             planner: agent(Role::Planner, &replaced.planner, &workflow.planner)?,
-            checker,
+            checker: checker
+                .map(|usual| agent(Role::Checker, &replaced.checker, usual))
+                .transpose()?,
             builder: agent(Role::Builder, &replaced.builder, &workflow.builder)?,
             reviewer: agent(Role::Reviewer, &replaced.reviewer, &workflow.reviewer)?,
         },
@@ -546,7 +558,8 @@ fn setup(
             image: file.image.0,
             live_address: file.live_address.map(|address| address.0),
         },
-    })
+    });
+    setup.map_err(|mistake| wrong(path, mistake))
 }
 
 impl Shared<AgentFile> {

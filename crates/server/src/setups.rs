@@ -32,11 +32,41 @@ use crate::{
 
 /// No version is ever rewritten, so its shape can only grow.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(try_from = "SavedSetup")]
 pub struct Setup {
     /// The name of the workflow that its agents come from.
     pub workflow: String,
     pub agents: Agents,
     pub settings: Settings,
+}
+
+/// Its agents can still be the wrong ones for its proof.
+#[derive(Deserialize)]
+pub(crate) struct SavedSetup {
+    pub(crate) workflow: String,
+    pub(crate) agents: Agents,
+    pub(crate) settings: Settings,
+}
+
+impl TryFrom<SavedSetup> for Setup {
+    type Error = InvalidProof;
+
+    fn try_from(saved: SavedSetup) -> Result<Self, InvalidProof> {
+        let SavedSetup {
+            workflow,
+            agents,
+            settings,
+        } = saved;
+        match (&settings.proof, &agents.checker) {
+            (Proof::HiddenChecks(_), Some(_)) | (Proof::RepoChecks, None) => Ok(Self {
+                workflow,
+                agents,
+                settings,
+            }),
+            (Proof::HiddenChecks(_), None) => Err(InvalidProof::NoChecker),
+            (Proof::RepoChecks, Some(_)) => Err(InvalidProof::UselessChecker),
+        }
+    }
 }
 
 /// What does the work of a role. See decision 0006.

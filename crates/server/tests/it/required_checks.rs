@@ -112,6 +112,17 @@ async fn nothing_lands_while_another_repo_of_the_issue_requires_no_check() {
 }
 
 #[tokio::test]
+async fn nothing_lands_when_core_no_longer_knows_a_repo_of_the_issue() {
+    let work = GitHubTrial::new().await;
+    work.host.require(&repo(), with_rules());
+    let gone = Repo::parse("ada/gone").unwrap();
+    let (landing, run) = guarded(&work, &[repo(), gone]);
+    let progress = sent(&work, &landing, &run).await;
+    assert_refused(&progress, "ada/gone");
+    assert_eq!(work.main(), landing.base);
+}
+
+#[tokio::test]
 async fn a_rule_that_went_away_while_checks_ran_stops_the_landing() {
     let work = GitHubTrial::new().await;
     work.host.require(&repo(), with_rules());
@@ -161,6 +172,9 @@ async fn a_landing_whose_checks_are_late_ends() {
     work.host.set(Trouble::Blocked);
     sent(&work, &landing, &landing_run).await;
     let late = work.github.carry_on(&landing_run, LATE).await.unwrap();
-    assert_refused(&late.unwrap(), "Its checks did not finish in time.");
+    assert_refused(
+        &late.unwrap(),
+        "A check that main requires did not finish, or another rule of main stops it.",
+    );
     assert_eq!(work.main(), landing.base);
 }
