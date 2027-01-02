@@ -68,7 +68,7 @@ offline() {
   tests
   promises
   step pnpm run check:offline
-  echo 'Only CI checks the licenses of the crates, known weaknesses, the gateway and the pods.'
+  echo 'Only CI checks the licenses of the crates, known weaknesses, the gateway, the pods and unused public code (hawk).'
 }
 
 # CI runs these parts side by side.

@@ -11,10 +11,13 @@ fi
 
 if ! command -v docker >/dev/null && command -v initdb >/dev/null; then
   files=$(mktemp -d)
-  trap 'pg_ctl stop --silent --mode immediate --pgdata "$files/data"; rm -rf "$files"' EXIT
-  initdb --auth trust --username postgres --pgdata "$files/data" >/dev/null
+  trap 'pg_ctl stop --silent --mode immediate --pgdata "$files/data" || true; rm -rf "$files"' EXIT
+  initdb --encoding UTF8 --locale C.UTF-8 --auth trust --username postgres --pgdata "$files/data" >/dev/null
   pg_ctl start --silent --wait --pgdata "$files/data" --log "$files/log" \
-    --options "-c listen_addresses= -c unix_socket_directories=$files -c fsync=off -c max_connections=500"
+    --options "-c listen_addresses= -c unix_socket_directories=$files -c fsync=off -c max_connections=500" || {
+    cat "$files/log" >&2
+    exit 1
+  }
   DATABASE_URL="postgres://postgres@localhost/postgres?host=$files" "$@"
   exit
 fi

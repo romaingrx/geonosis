@@ -4,11 +4,19 @@ name: Sandbox
 on:
   pull_request:
     paths:
+      - .agents/Dockerfile
       - .github/workflows/sandbox.yml
+      - Cargo.lock
+      - package.json
+      - patches/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
       - prek.toml
       - rust-toolchain.toml
-      - .agents/Dockerfile
       - scripts/**
+  # A change of our code can need a network too, and this job is too slow for each one.
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 concurrency:
