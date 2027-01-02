@@ -1054,7 +1054,7 @@ msgstr "Hide all in {label}"
 msgid "Hide column"
 msgstr "Hide column"
 
-#: ../../apps/web/src/features/documents/version-problems.tsx
+#: ../../apps/web/src/features/documents/version-route.tsx
 msgid "History"
 msgstr "History"
 
@@ -1222,6 +1222,7 @@ msgstr "Live code of {title}"
 msgid "Load more"
 msgstr "Load more"
 
+#: ../../apps/web/src/features/documents/version-route.tsx
 #: ../../apps/web/src/features/issues/code/code-pending.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx

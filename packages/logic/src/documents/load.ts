@@ -44,5 +44,8 @@ export async function loadVersions<TKind extends DocumentKind>(
 		return start === undefined ? undefined : read(start);
 	};
 	const [version, before] = await Promise.all([read(number), beforeOf()]);
-	return { version, before };
+	// The changes go from old to new, whichever of both the address names first.
+	return before && before.info.number > number
+		? { version: before, before: version }
+		: { version, before };
 }

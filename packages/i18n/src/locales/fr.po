@@ -1054,7 +1054,7 @@ msgstr "Tout masquer dans {label}"
 msgid "Hide column"
 msgstr "Masquer la colonne"
 
-#: ../../apps/web/src/features/documents/version-problems.tsx
+#: ../../apps/web/src/features/documents/version-route.tsx
 msgid "History"
 msgstr "Historique"
 
@@ -1222,6 +1222,7 @@ msgstr "Code en direct de {title}"
 msgid "Load more"
 msgstr "Afficher plus"
 
+#: ../../apps/web/src/features/documents/version-route.tsx
 #: ../../apps/web/src/features/issues/code/code-pending.tsx
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx

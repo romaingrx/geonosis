@@ -1,3 +1,4 @@
+import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { WindowDialog } from "@geonosis/ui/patterns/window-dialog";
 import { useLingui } from "@lingui/react/macro";
 import {
@@ -10,7 +11,7 @@ import { LoadError } from "../../components/load-error";
 import { NotFound } from "../../components/not-found";
 
 /** The window without a version. The page of the document stays behind it. */
-function ProblemWindow({ children }: { children: ReactNode }) {
+function BareWindow({ children }: { children: ReactNode }) {
 	const { t } = useLingui();
 	const navigate = useNavigate();
 	const page = useParentMatches({
@@ -26,10 +27,21 @@ function ProblemWindow({ children }: { children: ReactNode }) {
 	);
 }
 
+function LoadingWindow() {
+	const { t } = useLingui();
+	return (
+		<BareWindow>
+			<output className="sr-only">{t`Loading`}</output>
+			<SectionsSkeleton sections={3} />
+		</BareWindow>
+	);
+}
+
 /** For a route whose component is a `VersionWindow`. */
-export const VERSION_PROBLEMS = {
+export const VERSION_ROUTE = {
+	pendingComponent: LoadingWindow,
 	errorComponent: ({ error }: ErrorComponentProps) => (
-		<LoadError error={error} frame={ProblemWindow} />
+		<LoadError error={error} frame={BareWindow} />
 	),
-	notFoundComponent: () => <NotFound frame={ProblemWindow} />,
+	notFoundComponent: () => <NotFound frame={BareWindow} />,
 };

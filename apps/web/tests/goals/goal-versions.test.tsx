@@ -9,7 +9,7 @@ import { errorResponse, makeGoal } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { HttpResponse } from "msw";
+import { delay, HttpResponse } from "msw";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTENT_ID } from "../../src/components/content";
 import { setupApp } from "../app";
@@ -430,6 +430,35 @@ describe("the changes of a version", () => {
 		).not.toBeChecked();
 		// The window stays, so the list keeps its place too.
 		expect(other).toHaveFocus();
+	});
+
+	it("go from old to new, whichever version the address names first", async () => {
+		keepVersions([FIRST, SECOND, THIRD]);
+		openApp("/goals/3/versions/1?since=3");
+		const history = await openedHistory();
+		expect(
+			history.getByRole("switch", { name: "Changes since version 1" }),
+		).toBeVisible();
+	});
+
+	it("say that a slow version loads, with the goal behind the window", async () => {
+		keepVersions([FIRST, SECOND]);
+		server.use(
+			handleGetVersion(async () => {
+				await delay("infinite");
+				return errorResponse("internal");
+			}),
+		);
+		openApp("/goals/3/versions/2");
+		const loading = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
+		expect(loading.getByRole("status")).toHaveTextContent("Loading");
+		expect(
+			screen.getByText("Most constants are folded", {
+				selector: "[data-slot=edit-region] *, [data-slot=edit-region]",
+			}),
+		).toBeInTheDocument();
 	});
 
 	it("follow each other with J and K", async () => {
