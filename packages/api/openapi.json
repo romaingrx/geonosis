@@ -2157,6 +2157,17 @@
         ],
         "summary": "Get the messages that the agent of the run that asks has not read.",
         "operationId": "get_unread_messages",
+        "parameters": [
+          {
+            "name": "wait",
+            "in": "query",
+            "description": "Answer as soon as there is a message, or after 25 seconds without one.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

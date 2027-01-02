@@ -261,8 +261,13 @@ async fn tells_of_a_tool_before_the_agent_goes_on() {
         until test -e toolu_2_ended; do sleep 0.01; done
         echo '{TEXT}'; echo '{UNKNOWN}'; echo '{DONE}'"
     );
+    let mut lines = 0_usize;
     let mut on_event = |event| {
         let seen = match &event {
+            Event::Output => {
+                lines = lines.saturating_add(1);
+                return;
+            }
             Event::ToolCall { id, .. } => id.clone(),
             Event::ToolCallUpdate { id, .. } => format!("{id}_ended"),
             Event::MessageRead { id } => id.to_string(),
@@ -274,6 +279,7 @@ async fn tells_of_a_tool_before_the_agent_goes_on() {
         .await
         .unwrap()
         .unwrap();
+    assert_eq!(lines, 6);
     let call = |id: &str, name: &str| Event::ToolCall {
         id: id.to_owned(),
         name: name.to_owned(),

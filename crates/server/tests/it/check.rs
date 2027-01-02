@@ -17,7 +17,7 @@ use api::{
 use axum::Router;
 use geo::product;
 use kernel::{commits::CommitHash, ids::RunId, repos::Commits, runs::Job};
-use server::products::Products;
+use server::{products::Products, signals::Signals};
 use sqlx::{PgPool, types::Json};
 use tokio::{net::TcpListener, process::Command};
 use uuid::Uuid;
@@ -145,6 +145,7 @@ pub(crate) async fn geo_works(
         Products::from_iter([work.product.clone()]),
         github.unwrap(),
         conversations(),
+        Signals::default(),
     ));
 
     let geo = geo();

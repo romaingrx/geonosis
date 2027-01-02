@@ -8,6 +8,7 @@ use std::{
     io::{self, ErrorKind, SeekFrom},
     iter,
     path::{Path, PathBuf},
+    slice,
     time::Duration,
 };
 
@@ -19,13 +20,28 @@ use thiserror::Error;
 use tokio::{
     fs::File,
     io::{AsyncReadExt as _, AsyncSeekExt as _},
+    select,
+    sync::watch,
     time::{error::Elapsed, sleep},
 };
 
 use super::outbox::{Outbox, Unsent, in_time};
 use crate::{core::Core, harness::Harness, reason::reason, token::without_tokens};
 
-const PAUSE: Duration = Duration::from_secs(2);
+/// Between the looks after an event, because a harness can save a line after it tells of it.
+const PAUSES: [Duration; 5] = [
+    SOON,
+    SOON,
+    Duration::from_millis(500),
+    Duration::from_secs(1),
+    Duration::from_secs(3),
+];
+
+/// An event does not put off a look that comes so soon.
+const SOON: Duration = Duration::from_millis(250);
+
+/// Until core gets again what it did not take.
+const BEFORE_NEXT_TRY: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Error)]
 enum Lost {
@@ -70,9 +86,26 @@ impl<'a> Conversation<'a> {
 
     /// Never ends, so that only the agent decides how long it works. Dropping the future loses
     /// nothing.
-    pub(super) async fn follow(&mut self) -> Infallible {
+    pub(super) async fn follow(&mut self, mut events: watch::Receiver<()>) -> Infallible {
+        let mut pauses = slice::Iter::default();
         let lost = loop {
-            sleep(PAUSE).await;
+            let pause = match pauses.next() {
+                Some(pause) => *pause,
+                None if self.outbox.has_waiting() => BEFORE_NEXT_TRY,
+                None => {
+                    // It fails only when the agent is done.
+                    drop(events.changed().await);
+                    pauses = PAUSES.iter();
+                    continue;
+                }
+            };
+            select! {
+                () = sleep(pause) => {}
+                Ok(()) = events.changed(), if pause > SOON => {
+                    pauses = PAUSES.iter();
+                    continue;
+                }
+            }
             match self.send_new(Until::LastLine).await {
                 Ok(()) => {}
                 Err(Lost::Unsent(error)) if error.can_go_away() => {}

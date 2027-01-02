@@ -213,49 +213,106 @@ async fn cluster_with(run: RunId) -> String {
     address
 }
 
-#[sqlx::test]
-async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
-    let database = pool.connect_options().to_url_lossy();
-    let mut work = Work::new(pool).await;
-    let is_build = |job: &Job| matches!(job, Job::Build { .. });
-    let run = work.until_running(is_build).await;
+/// Core with the pod of a build at work, and the address for pods.
+struct AtWork {
+    child: Child,
+    pods: SocketAddr,
+    _settings: Folder,
+}
 
+impl AtWork {
+    async fn start(pool: PgPool, host: &GitHost) -> Self {
+        let database = pool.connect_options().to_url_lossy();
+        let mut work = Work::new(pool).await;
+        let is_build = |job: &Job| matches!(job, Job::Build { .. });
+        let run = work.until_running(is_build).await;
+        let settings = Folder::new(&[("poggle", PRODUCT)]);
+        let key = settings.0.join("key.pem");
+        fs::write(&key, &*KEY).unwrap();
+        let kubeconfig = settings.0.join("kubeconfig.yaml");
+        let cluster = cluster_with(run).await;
+        let text = fs::read_to_string(KUBECONFIG).unwrap();
+        fs::write(&kubeconfig, text.replace("https://127.0.0.1:1", &cluster)).unwrap();
+
+        let pods = free_address().await;
+        let mut child = with_core(database.as_str(), &settings, &key)
+            .env("GEONOSIS_PODS_LISTEN", pods.to_string())
+            .env("GEONOSIS_KUBECONFIG", kubeconfig)
+            .env("GEONOSIS_GITHUB_API", &host.address)
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        while !accepts(pods).await {
+            assert_eq!(child.try_wait().unwrap(), None);
+            sleep(Duration::from_millis(5)).await;
+        }
+        Self {
+            child,
+            pods,
+            _settings: settings,
+        }
+    }
+
+    async fn ask(&self, what: &str) -> TcpStream {
+        let mut stream = TcpStream::connect(self.pods).await.unwrap();
+        let request = format!(
+            "{what} HTTP/1.1\r\nhost: geonosis\r\nauthorization: Bearer of-core\r\n\
+            connection: close\r\ncontent-length: 0\r\n\r\n"
+        );
+        stream.write_all(request.as_bytes()).await.unwrap();
+        stream
+    }
+}
+
+async fn host() -> GitHost {
     let repos = ["ada/poggle", "ada/site", "ada/poggle-checks"];
     let repos = repos.map(|repo| Repo::parse(repo).unwrap());
-    let host = GitHost::new(&repos.each_ref(), &KEY).await;
-    host.set(Trouble::Git(StatusCode::BAD_GATEWAY));
-    let products = Folder::new(&[("poggle", PRODUCT)]);
-    let key = products.0.join("key.pem");
-    fs::write(&key, &*KEY).unwrap();
-    let kubeconfig = products.0.join("kubeconfig.yaml");
-    let cluster = cluster_with(run).await;
-    let text = fs::read_to_string(KUBECONFIG).unwrap();
-    fs::write(&kubeconfig, text.replace("https://127.0.0.1:1", &cluster)).unwrap();
+    GitHost::new(&repos.each_ref(), &KEY).await
+}
 
-    let pods = free_address().await;
-    let mut child = with_core(database.as_str(), &products, &key)
-        .env("GEONOSIS_PODS_LISTEN", pods.to_string())
-        .env("GEONOSIS_KUBECONFIG", kubeconfig)
-        .env("GEONOSIS_GITHUB_API", &host.address)
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    while !accepts(pods).await {
-        assert_eq!(child.try_wait().unwrap(), None);
-        sleep(Duration::from_millis(5)).await;
-    }
-    let mut stream = TcpStream::connect(pods).await.unwrap();
-    let request = "POST /api/git/ada/poggle/git-upload-pack HTTP/1.1\r\nhost: geonosis\r\n\
-        authorization: Bearer of-core\r\nconnection: close\r\ncontent-length: 0\r\n\r\n";
-    stream.write_all(request.as_bytes()).await.unwrap();
+async fn stop(child: &Child, signal: &str) {
+    let id = child.id().unwrap().to_string();
+    let sent = Command::new("kill").args([signal, &id]).status().await;
+    assert!(sent.unwrap().success());
+}
+
+#[sqlx::test]
+async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
+    let host = host().await;
+    host.set(Trouble::Git(StatusCode::BAD_GATEWAY));
+    let mut core = AtWork::start(pool, &host).await;
+    let mut stream = core.ask("POST /api/git/ada/poggle/git-upload-pack").await;
     let mut answer = String::new();
     stream.read_to_string(&mut answer).await.unwrap();
     assert!(answer.starts_with("HTTP/1.1 500"), "{answer}");
-    child.start_kill().unwrap();
-    let output = child.wait_with_output().await.unwrap();
+    core.child.start_kill().unwrap();
+    let output = core.child.wait_with_output().await.unwrap();
     let log = String::from_utf8(output.stderr).unwrap();
     assert!(log.contains("GitHub answered 502"), "{log}");
     assert!(!log.contains(TOKEN), "{log}");
+}
+
+#[sqlx::test]
+async fn an_agent_that_waits_does_not_hold_up_the_end(pool: PgPool) {
+    let host = host().await;
+    let mut core = AtWork::start(pool, &host).await;
+    // The address is open before core answers.
+    let mut first = core.ask("GET /api/run/messages").await;
+    let mut ready = String::new();
+    first.read_to_string(&mut ready).await.unwrap();
+    assert!(ready.starts_with("HTTP/1.1 200"), "{ready}");
+
+    let mut stream = core.ask("GET /api/run/messages?wait=true").await;
+    let waits = timeout(Duration::from_secs(1), stream.read_u8()).await;
+    waits.unwrap_err();
+
+    stop(&core.child, "-TERM").await;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(answer.ends_with(r#"{"items":[]}"#), "{answer}");
+    let ended = timeout(Duration::from_secs(3), core.child.wait()).await;
+    assert!(ended.unwrap().unwrap().success());
 }
 
 #[sqlx::test]
@@ -350,9 +407,7 @@ async fn a_signal_to_stop_lets_an_open_request_end_first(pool: PgPool) {
         stream.write_all(request.as_bytes()).await.unwrap();
         until_a_query_waits(&pool).await;
 
-        let id = child.id().unwrap().to_string();
-        let sent = Command::new("kill").args([signal, &id]).status().await;
-        assert!(sent.unwrap().success());
+        stop(&child, signal).await;
         while accepts(people).await || accepts(pods).await {
             sleep(Duration::from_millis(5)).await;
         }
@@ -373,9 +428,7 @@ async fn an_open_page_does_not_hold_up_the_end(pool: PgPool) {
     page.write_all(request.as_bytes()).await.unwrap();
     assert!(page.read(&mut [0; 1024]).await.unwrap() > 0);
 
-    let id = child.id().unwrap().to_string();
-    let sent = Command::new("kill").args(["-TERM", &id]).status().await;
-    assert!(sent.unwrap().success());
+    stop(&child, "-TERM").await;
     let ended = timeout(Duration::from_secs(3), child.wait()).await;
     assert!(ended.unwrap().unwrap().success());
 }

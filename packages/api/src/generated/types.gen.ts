@@ -2819,7 +2819,12 @@ export type AddToConversationResponse = AddToConversationResponses[keyof AddToCo
 export type GetUnreadMessagesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Answer as soon as there is a message, or after 25 seconds without one.
+         */
+        wait?: boolean;
+    };
     url: '/api/run/messages';
 };
 
