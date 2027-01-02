@@ -25,7 +25,7 @@ import {
 	makeReply,
 } from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -512,6 +512,23 @@ describe("the thread of a comment", () => {
 		await userEvent.type(await replyField(), "Ours");
 		void router.navigate({ to: "/issues" });
 		expect(await screen.findByText("Discard changes?")).toBeVisible();
+	});
+
+	it("keeps a reply while the conversation of a run opens beside it", async () => {
+		const search = { run: "01a2c1ba-0000-7000-8000-000000000001" };
+		const { router } = await open({ comments: [makeComment()] });
+		await userEvent.click(button("Reply to “Ours or theirs?”"));
+		await userEvent.type(await replyField(), "Ours");
+		await act(() =>
+			router.navigate({
+				to: "/issues/$number",
+				params: { number: 7 },
+				search,
+			}),
+		);
+		expect(router.state.location.search).toEqual(search);
+		expect(screen.queryByText("Discard changes?")).toBeNull();
+		expect(await replyField()).toHaveTextContent("Ours");
 	});
 
 	it("says when it could not be resolved", async () => {

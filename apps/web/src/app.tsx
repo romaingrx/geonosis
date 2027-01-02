@@ -1,4 +1,5 @@
 import { i18n } from "@geonosis/i18n";
+import type { NavigationBlockerOptions } from "@geonosis/ui/forms";
 import { UIProvider } from "@geonosis/ui/providers/ui-provider";
 import { I18nProvider, useLingui } from "@lingui/react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ export function App({ router }: { router: AppRouter }) {
 				<UIProvider
 					theme={theme}
 					onThemeChange={setTheme}
-					renderNavigationBlocker={(when) => <Block {...when} />}
+					renderNavigationBlocker={(when) => <LeaveBlocker {...when} />}
 				>
 					<Pages router={router} />
 				</UIProvider>
@@ -24,6 +25,16 @@ export function App({ router }: { router: AppRouter }) {
 		</I18nProvider>
 	);
 }
+
+/** A page keeps its drafts while only its search changes. */
+const LeaveBlocker = ({ shouldBlockFn, ...when }: NavigationBlockerOptions) => (
+	<Block
+		{...when}
+		shouldBlockFn={async ({ current, next }) =>
+			current.pathname !== next.pathname && (await shouldBlockFn())
+		}
+	/>
+);
 
 /** Most shared components take their text once, when they render, so a new
  *  language draws the pages again. */

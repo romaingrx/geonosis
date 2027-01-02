@@ -26,25 +26,27 @@ interface RunConversationProps {
 	onClose: () => void;
 }
 
-/** The panel with the conversation of a run. */
+/** The panel with the conversation of a run. Each run that was open stays, so
+ *  it keeps what a person unfolded. */
 export function RunConversation({
 	issue,
 	open,
 	onClose,
 }: RunConversationProps) {
 	const { data } = useQuery(issueChangeQueryOptions(useApiClient(), issue));
-	const run = data?.runs.find(({ id }) => id === open);
-	// The panel still shows it while it closes.
-	const [shown, setShown] = useState(run);
-	if (run !== undefined && run !== shown) setShown(run);
-	return shown === undefined ? null : (
-		<OpenConversation
-			key={shown.id}
-			run={shown}
-			open={run !== undefined}
-			onClose={onClose}
-		/>
-	);
+	const [opened, setOpened] = useState<readonly string[]>([]);
+	if (open !== undefined && !opened.includes(open))
+		setOpened([...opened, open]);
+	return data?.runs
+		.filter(({ id }) => opened.includes(id))
+		.map((run) => (
+			<OpenConversation
+				key={run.id}
+				run={run}
+				open={run.id === open}
+				onClose={onClose}
+			/>
+		));
 }
 
 interface OpenConversationProps {
