@@ -4,6 +4,7 @@ import {
 	issueHistoryQueryOptions,
 	issueNumberSchema,
 	issueQueryOptions,
+	issueSearchSchema,
 } from "@geonosis/logic/issues";
 import { inlineMarkdownText } from "@geonosis/ui/components/markdown";
 import { DetailPageSkeleton } from "@geonosis/ui/patterns/loading";
@@ -12,12 +13,14 @@ import { noop, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { numberParams } from "../../components/number-params";
 import { Page } from "../../components/page";
+import { RunConversation } from "../../features/issues/conversation/run-conversation";
 import { IssuePage } from "../../features/issues/issue-page";
 import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/$number")({
 	staticData: { destination: null, section: "/issues" },
 	params: numberParams({ number: issueNumberSchema }),
+	validateSearch: issueSearchSchema,
 	loader: async ({ context: { client, queryClient }, params }) => {
 		// Their sections wait for them, and show their failures.
 		queryClient
@@ -43,14 +46,32 @@ export const Route = createFileRoute("/_app/issues/$number")({
 function IssueRoute() {
 	const client = useApiClient();
 	const { number } = Route.useParams();
+	const { run } = Route.useSearch();
+	const navigate = Route.useNavigate();
 	const { data: issue } = useSuspenseQuery(issueQueryOptions(client, number));
+	const closeRun = () =>
+		void navigate({ search: {}, replace: true, resetScroll: false });
 	return (
 		<Page
 			title={inlineMarkdownText(issue.title)}
 			place={`#${issue.number}`}
 			width="full"
+			aside={
+				<RunConversation
+					key={issue.number}
+					issue={issue.number}
+					open={run}
+					onClose={closeRun}
+				/>
+			}
 		>
-			<IssuePage key={issue.number} issue={issue} />
+			<IssuePage
+				key={issue.number}
+				issue={issue}
+				onBack={
+					run === undefined ? () => void navigate({ to: "/issues" }) : closeRun
+				}
+			/>
 		</Page>
 	);
 }

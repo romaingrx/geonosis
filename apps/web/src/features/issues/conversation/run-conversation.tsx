@@ -1,0 +1,135 @@
+import { toDisplayableError } from "@geonosis/logic/errors";
+import {
+	isAtWork,
+	issueChangeQueryOptions,
+	type Run,
+} from "@geonosis/logic/issues";
+import { Badge } from "@geonosis/ui/badge";
+import { Text } from "@geonosis/ui/components/text";
+import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
+import { QueryError } from "@geonosis/ui/patterns/query-error";
+import { MoneyValue } from "@geonosis/ui/value";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { useApiClient } from "../../../use-api-client";
+import { dollars } from "../change/dollars";
+import { RunWords } from "../change/run-words";
+import { harnessName, JOBS } from "../run-labels";
+import { ConversationPanel } from "./conversation-panel";
+import { useRunConversation } from "./use-run-conversation";
+
+interface RunConversationProps {
+	issue: number;
+	/** The run whose conversation is open. */
+	open: string | undefined;
+	onClose: () => void;
+}
+
+/** The panel with the conversation of a run. */
+export function RunConversation({
+	issue,
+	open,
+	onClose,
+}: RunConversationProps) {
+	const { data } = useQuery(issueChangeQueryOptions(useApiClient(), issue));
+	const run = data?.runs.find(({ id }) => id === open);
+	// The panel still shows it while it closes.
+	const [shown, setShown] = useState(run);
+	if (run !== undefined && run !== shown) setShown(run);
+	return shown === undefined ? null : (
+		<OpenConversation
+			key={shown.id}
+			run={shown}
+			open={run !== undefined}
+			onClose={onClose}
+		/>
+	);
+}
+
+interface OpenConversationProps {
+	run: Run;
+	open: boolean;
+	onClose: () => void;
+}
+
+function OpenConversation({ run, open, onClose }: OpenConversationProps) {
+	const { i18n } = useLingui();
+	const conversation = useRunConversation(run);
+	const { turns, isOver } = conversation;
+	return (
+		<ConversationPanel
+			open={open}
+			onClose={onClose}
+			title={i18n._(JOBS[run.job])}
+			badge={
+				run.agent ? (
+					<Badge variant="outline">{harnessName(run.agent.harness)}</Badge>
+				) : null
+			}
+			meta={
+				run.cost_micro_usd === null ? null : (
+					<Text as="span" size="caption" tone="muted">
+						<MoneyValue value={dollars(run.cost_micro_usd)} currency="USD" />
+					</Text>
+				)
+			}
+			turns={turns}
+			result={
+				isOver && run.summary?.kind === "shown" ? (
+					<RunWords run={run} comments={undefined} place="history" />
+				) : undefined
+			}
+			notice={<Notice run={run} conversation={conversation} />}
+		/>
+	);
+}
+
+interface NoticeProps {
+	run: Run;
+	conversation: ReturnType<typeof useRunConversation>;
+}
+
+/** Why a person does not see the whole conversation. */
+function Notice({
+	run,
+	conversation: { conversation, error, isLoading, refetch },
+}: NoticeProps) {
+	if (run.conversation?.state === "hidden")
+		return (
+			<Note>
+				<Trans>Hidden until this issue is closed.</Trans>
+			</Note>
+		);
+	if (error)
+		return (
+			<QueryError
+				error={toDisplayableError(error)}
+				onRetry={() => void refetch()}
+			/>
+		);
+	if (isLoading) return <SectionsSkeleton sections={2} />;
+	if (conversation?.isCurrent === false)
+		return (
+			<Note>
+				<Trans>Geonosis could not read the newest part yet.</Trans>
+			</Note>
+		);
+	if (isAtWork(run) || conversation?.isComplete) return null;
+	if (conversation?.isLoaded === false) return null;
+	return (
+		<Note>
+			{conversation ? (
+				<Trans>The end of this conversation is missing.</Trans>
+			) : (
+				<Trans>Geonosis has nothing of this conversation.</Trans>
+			)}
+		</Note>
+	);
+}
+
+const Note = ({ children }: { children: ReactNode }) => (
+	<Text as="p" tone="muted">
+		{children}
+	</Text>
+);

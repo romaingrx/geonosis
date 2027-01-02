@@ -28,6 +28,7 @@ export type {
 	Topic,
 } from "@geonosis/api/types";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
+export { isAtWork } from "./is-at-work";
 export { needsReason } from "./needs-reason";
 export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
@@ -40,6 +41,7 @@ export {
 export {
 	answerReasonSchema,
 	issueNumberSchema,
+	issueSearchSchema,
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";

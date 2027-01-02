@@ -1,13 +1,23 @@
-import type { Run } from "@geonosis/logic/issues";
-import { ActivityDetailText } from "@geonosis/ui/components/activity";
+import { isAtWork, type Run } from "@geonosis/logic/issues";
+import {
+	ActivityDetailRow,
+	ActivityDetailText,
+} from "@geonosis/ui/components/activity";
+import { ChevronRightIcon } from "@geonosis/ui/icons";
 import { MoneyValue } from "@geonosis/ui/value";
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { IssueComments } from "../../comments/embeds";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
+import { ConversationLink } from "../conversation/conversation-link";
+import { isReadable } from "../conversation/use-run-conversation";
 import { DescriptionVersionLink } from "../description/description-version-link";
 
+/** While the agent works, the line of what it does now leads there. */
+const hasConversation = (run: Run) => isReadable(run) && !isAtWork(run);
+
 export const hasDetails = (run: Run) =>
+	hasConversation(run) ||
 	run.summary !== null ||
 	run.model_answered !== null ||
 	run.cost_micro_usd !== null ||
@@ -49,6 +59,13 @@ export function RunDetails({
 					</DescriptionVersionLink>
 				</ActivityDetailText>
 			)}
+			{hasConversation(run) ? (
+				<ActivityDetailRow meta={<ChevronRightIcon />}>
+					<ConversationLink run={run.id}>
+						<Trans>Read the whole conversation</Trans>
+					</ConversationLink>
+				</ActivityDetailRow>
+			) : null}
 		</>
 	);
 }

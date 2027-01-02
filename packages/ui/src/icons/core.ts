@@ -16,6 +16,8 @@ export {
 	ChevronsLeftRight as WidenIcon,
 	ChevronsRightLeft as NarrowIcon,
 	ChevronsUpDown as ChevronUpDownIcon,
+	ChevronsDownUp as FoldIcon,
+	UnfoldVertical as UnfoldIcon,
 	ChevronUp as ChevronUpIcon,
 	Code as InlineCodeIcon,
 	Copy as CopyIcon,
