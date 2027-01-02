@@ -11,8 +11,9 @@ export const NOTED_MARK = "noted";
 /** A cut would draw two boxes, or two links. */
 const WHOLE_MARKS: ReadonlySet<string> = new Set(["code", "link"]);
 
-const textOf = ({ text = "", content = [] }: JSONContent): string =>
-	text + content.map((node) => textOf(node)).join("");
+/** A block ends its line, so that its last word does not touch the next one. */
+const textOf = ({ text, content = [] }: JSONContent): string =>
+	text ?? `${content.map((node) => textOf(node)).join("")}\n`;
 
 function markNode(
 	node: JSONContent,

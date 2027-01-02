@@ -18,6 +18,7 @@ import {
 	makeGoal,
 	makeIssue,
 } from "@geonosis/logic/testing";
+import type { TextQuote } from "@geonosis/ui/components/text-notes";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
@@ -68,6 +69,14 @@ const showIssue = (change: Partial<ChangeDetails>) =>
 			body: { ...NO_CHANGE, description: DESCRIPTION, ...change },
 		}),
 	);
+
+function showQuote(text: string, quote: TextQuote) {
+	const about = { kind: "passage", source: inDescription(1), quote } as const;
+	showIssue({
+		description: { ...DESCRIPTION, text },
+		comments: [{ ...commentOn(about.source, quote.exact), about }],
+	});
+}
 
 const showGoal = (text: Partial<GoalText>, comments: Comment[]) =>
 	server.use(
@@ -178,19 +187,27 @@ describe("a comment on words of a description", () => {
 		},
 	);
 
-	it("does not move to the same word somewhere else", async () => {
-		const comment = commentOn(inDescription(1), "cat");
-		const quote = { exact: "cat", prefix: "Feed the ", suffix: " daily." };
-		showIssue({
-			description: { ...DESCRIPTION, text: "Ask someone in education." },
-			comments: [
-				{ ...comment, about: { ...comment.about, quote } as Comment["about"] },
-			],
-		});
+	it.each([
+		["Show an export button there.", "export button", "Add the ", " here."],
+		["Do it!", "it", "Do ", "!"],
+		["Ask now.\n\nFeed the cat", "cat", "Feed the ", ""],
+		["the cat\n\nsat", "cat", "A ", " sits."],
+	])("finds its words in “%s”", async (text, exact, prefix, suffix) => {
+		showQuote(text, { exact, prefix, suffix });
 		openApp("/issues/7");
-		expect(await screen.findByText("About cat")).toBeVisible();
-		expect(screen.getByText(/These words were in/)).toBeVisible();
+		expect(await screen.findByText(`About ${exact}`)).toBeVisible();
+		expect(screen.getByText(exact, { selector: "mark" })).toBeVisible();
 	});
+
+	it.each(["Ask someone in education.", "Feed the category daily."])(
+		"does not take a part of a word in “%s”",
+		async (text) => {
+			showQuote(text, { exact: "cat", prefix: "Feed the ", suffix: " daily." });
+			openApp("/issues/7");
+			expect(await screen.findByText("About cat")).toBeVisible();
+			expect(screen.getByText(/These words were in/)).toBeVisible();
+		},
+	);
 
 	it("stands with the others on its words, whatever their version", async () => {
 		showIssue({

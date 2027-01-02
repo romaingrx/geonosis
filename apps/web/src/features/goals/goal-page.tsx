@@ -39,28 +39,25 @@ export function GoalPage({ goal, restored }: GoalPageProps) {
 		all: data?.items ?? [],
 		shownBy: [commentKeys.ofDocument(goal.document)],
 	});
-	const guard = <UnsavedChangesGuard isDirty={() => comments.hasUnsent} />;
 	if (editing !== null) {
 		return (
-			<>
-				{guard}
-				<GoalEditor
-					goal={goal}
-					restored={restored}
-					focus={editing}
-					onClose={() => {
-						setEditing(null);
-						if (restored) {
-							void navigate({
-								to: "/goals/$number",
-								params: { number: goal.number },
-								replace: true,
-								ignoreBlocker: true,
-							});
-						}
-					}}
-				/>
-			</>
+			<GoalEditor
+				goal={goal}
+				restored={restored}
+				hasUnsentComments={comments.hasUnsent}
+				focus={editing}
+				onClose={() => {
+					setEditing(null);
+					if (restored) {
+						void navigate({
+							to: "/goals/$number",
+							params: { number: goal.number },
+							replace: true,
+							ignoreBlocker: true,
+						});
+					}
+				}}
+			/>
 		);
 	}
 	return (
@@ -69,7 +66,7 @@ export function GoalPage({ goal, restored }: GoalPageProps) {
 			properties={<GoalProperties goal={goal} horizon={goal.text.horizon} />}
 			reference={<GoalVersions goal={goal} />}
 		>
-			{guard}
+			<UnsavedChangesGuard isDirty={() => comments.hasUnsent} />
 			<DetailLayout>
 				<GoalWords
 					text={goal.text}
