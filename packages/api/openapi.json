@@ -1455,6 +1455,117 @@
         }
       }
     },
+    "/api/issues/{number}/code/origins": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get why the older lines of a file are there, for a file that the change of an issue touches.",
+        "operationId": "get_issue_code_origins",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "description": "The question about the merge of this code.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "description": "The number of the part in the change, from 1.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "The name that the file has after the change.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOrigins"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The code host did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/issues/{number}/comments": {
       "post": {
         "tags": [
@@ -4077,9 +4188,13 @@
         "type": "object",
         "description": "The code that a question about a merge covers.",
         "required": [
+          "build",
           "parts"
         ],
         "properties": {
+          "build": {
+            "$ref": "#/components/schemas/LastBuild"
+          },
           "parts": {
             "type": "array",
             "items": {
@@ -5980,6 +6095,57 @@
         ],
         "description": "A [`ConversationPiece`], as people read it."
       },
+      "LastBuild": {
+        "type": "object",
+        "description": "The last build of a change. Nobody knows which one wrote a line.",
+        "required": [
+          "run",
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its number among all builds of the issue that handed in code, from 1.",
+            "minimum": 0
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LineOrigins": {
+        "type": "object",
+        "description": "Where the lines of a file came from that were there before the change.",
+        "required": [
+          "base",
+          "ranges",
+          "commits"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/CommitHash",
+            "description": "The commit in which the lines have these numbers."
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OriginCommit"
+            },
+            "description": "Each commit that a range names, once."
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OriginRange"
+            },
+            "description": "From the first line to the last. Empty for a new file."
+          }
+        },
+        "additionalProperties": false
+      },
       "LiveCodePage": {
         "type": "object",
         "required": [
@@ -6311,6 +6477,23 @@
           "text": {
             "type": "string",
             "maxLength": 50000
+          }
+        },
+        "additionalProperties": false
+      },
+      "MergeApproval": {
+        "type": "object",
+        "required": [
+          "person",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "person": {
+            "type": "string",
+            "description": "The login of the person."
           }
         },
         "additionalProperties": false
@@ -6655,6 +6838,181 @@
             "items": {
               "$ref": "#/components/schemas/OpenDecision"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Origin": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "An earlier part of the same change.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "this_change"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue",
+              "build",
+              "approvals",
+              "kind"
+            ],
+            "properties": {
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MergeApproval"
+                },
+                "description": "Who said yes to the merge. Each person is there once."
+              },
+              "build": {
+                "$ref": "#/components/schemas/LastBuild"
+              },
+              "issue": {
+                "$ref": "#/components/schemas/OriginIssue"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "landed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The line was there before this issue, and came back when its change was taken out.",
+            "required": [
+              "issue",
+              "kind"
+            ],
+            "properties": {
+              "issue": {
+                "$ref": "#/components/schemas/OriginIssue"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reverted"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No issue that this person can see made it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "commit"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "OriginCommit": {
+        "type": "object",
+        "required": [
+          "commit",
+          "subject",
+          "author",
+          "at",
+          "origin"
+        ],
+        "properties": {
+          "at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The headline of its message, as GitHub gives it. None for a commit without one."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OriginIssue": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal. None for work that restores a promise."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OriginRange": {
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "first": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "last": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         },
         "additionalProperties": false

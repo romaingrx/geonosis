@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id as \"id: KeyColumn\", attempt, job as \"job: JobColumn\", input,\n            main_commits,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where id = $1",
+  "query": "select id as \"id: KeyColumn\", issue_id as \"issue_id: KeyColumn\", attempt,\n            job as \"job: JobColumn\", input, main_commits,\n            place as \"place: PlaceColumn\", person_id as \"person_id: KeyColumn\",\n            status as \"status: StatusColumn\", outcome as \"outcome: OutcomeColumn\",\n            cause as \"cause: CauseColumn\", output, purpose as \"purpose: PurposeColumn\",\n            repo as \"repo: RepoColumn\", base_commit as \"base_commit: CommitColumn\",\n            head_commit as \"head_commit: CommitColumn\",\n            landed_commit as \"landed_commit: CommitColumn\", proof_id as \"proof_id: KeyColumn\",\n            expires_at\n        from run where issue_id = any($1) order by id",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "issue_id: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "issue_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "attempt",
         "type_info": "Int4",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "job: JobColumn",
         "type_info": {
           "Custom": {
@@ -54,7 +65,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "input",
         "type_info": "Jsonb",
         "origin": {
@@ -65,7 +76,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "main_commits",
         "type_info": "Jsonb",
         "origin": {
@@ -76,7 +87,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "place: PlaceColumn",
         "type_info": {
           "Custom": {
@@ -98,7 +109,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "person_id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
@@ -109,7 +120,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "status: StatusColumn",
         "type_info": {
           "Custom": {
@@ -131,7 +142,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "outcome: OutcomeColumn",
         "type_info": {
           "Custom": {
@@ -155,7 +166,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "cause: CauseColumn",
         "type_info": {
           "Custom": {
@@ -179,7 +190,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "output",
         "type_info": "Jsonb",
         "origin": {
@@ -190,7 +201,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "purpose: PurposeColumn",
         "type_info": {
           "Custom": {
@@ -211,7 +222,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "repo: RepoColumn",
         "type_info": "Text",
         "origin": {
@@ -222,7 +233,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "base_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -233,7 +244,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "head_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -244,7 +255,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "landed_commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -255,7 +266,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "proof_id: KeyColumn",
         "type_info": "Uuid",
         "origin": {
@@ -266,7 +277,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "expires_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -279,11 +290,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false,
+      true,
       true,
       false,
       false,
@@ -303,5 +315,5 @@
       false
     ]
   },
-  "hash": "dd9576d1cad8261f0b4bee21273944df597a8147cf09f7e51f4cf2460db61fe9"
+  "hash": "10be0809d52c3a067bdf57b327a7b8f3df0c1de7825e7246c7a9d4da11b4969e"
 }

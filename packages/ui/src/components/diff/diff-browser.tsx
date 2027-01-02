@@ -6,7 +6,7 @@ import { textVariants } from "../../lib/typography";
 import { cn } from "../../lib/utils";
 import { Skeleton } from "../../ui/skeleton";
 import { ChangedFiles } from "./changed-files";
-import type { DiffViewHandle } from "./diff-view";
+import type { DiffViewHandle, RenderLine } from "./diff-view";
 import { filesIn, foldersOf } from "./folders";
 import type { DiffFile, DiffLayout } from "./types";
 
@@ -23,6 +23,8 @@ export interface DiffBrowserProps {
 	source?: ReactNode;
 	/** A phone always gets one column. */
 	layout: DiffLayout;
+	/** Lets a person choose a line, and shows this under it. */
+	renderLine?: RenderLine | undefined;
 	/** Shown over the list of the files. */
 	children?: ReactNode;
 }
@@ -34,6 +36,7 @@ export function DiffBrowser({
 	isWhole,
 	source,
 	layout,
+	renderLine,
 	children,
 }: DiffBrowserProps) {
 	const isMobile = useIsMobile();
@@ -71,6 +74,7 @@ export function DiffBrowser({
 							files={inOrder}
 							layout={isMobile ? "unified" : layout}
 							source={source}
+							renderLine={renderLine}
 							onScrolled={setCurrent}
 						/>
 					</Suspense>

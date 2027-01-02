@@ -76,6 +76,33 @@ pub(super) async fn find(
     .await
 }
 
+/// The issues that put one of these commits on main, and that this person can see.
+pub(super) async fn that_landed(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    repo: &Repo,
+    commits: &[&str],
+) -> sqlx::Result<Vec<Issue>> {
+    sqlx::query_as!(
+        Issue,
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where role_in($1, issue.product) is not null and issue.id in (
+            select issue_id from run where repo = $2 and landed_commit = any($3)
+        )"#,
+        reader.person().uuid(),
+        repo.as_str(),
+        commits as _,
+    )
+    .fetch_all(db)
+    .await
+}
+
 pub(crate) struct Found {
     pub(crate) id: IssueId,
     pub(crate) product: ProductName,

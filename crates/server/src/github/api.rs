@@ -155,7 +155,7 @@ pub(super) struct Repository {
     pub(super) clone_url: String,
     repo: Repo,
     /// How GraphQL calls it.
-    id: String,
+    pub(super) id: String,
     /// The app itself.
     committer: Signature,
 }
@@ -227,7 +227,7 @@ struct HashAnswer {
     sha: CommitHash,
 }
 
-fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Error> {
+pub(super) fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Error> {
     CommitHash::parse(&String::deserialize(from)?).map_err(D::Error::custom)
 }
 
@@ -394,7 +394,7 @@ struct GraphError {
     message: String,
 }
 
-fn empty_answer() -> GitHubError {
+pub(super) fn empty_answer() -> GitHubError {
     GitHubError::Unclear("the answer is empty".to_owned())
 }
 
@@ -663,7 +663,7 @@ impl Repository {
         }
     }
 
-    async fn query<T: DeserializeOwned>(
+    pub(super) async fn query<T: DeserializeOwned>(
         &self,
         query: &str,
         variables: &Value,

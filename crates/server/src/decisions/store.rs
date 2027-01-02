@@ -20,8 +20,9 @@ use super::{
     questions::{CHECKS_ARE_WRONG, NewQuestion},
 };
 use crate::{
-    columns::ProductColumn,
+    columns::{LoginColumn, ProductColumn},
     keys::{Key as _, KeyColumn},
+    people::Login,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
@@ -249,6 +250,42 @@ pub(crate) async fn merge_version(
         issue.uuid(),
     );
     Ok(version.fetch_optional(db).await?.map(Version::new))
+}
+
+/// Somebody who said yes to a merge.
+pub(crate) struct MergeYes {
+    pub(crate) issue: IssueId,
+    pub(crate) version: Version,
+    pub(crate) person: Login,
+    pub(crate) at: OffsetDateTime,
+}
+
+/// From old to new.
+pub(crate) async fn merge_approvals(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+) -> sqlx::Result<Vec<MergeYes>> {
+    let issues: Vec<_> = issues.iter().map(|issue| issue.uuid()).collect();
+    let rows = sqlx::query!(
+        r#"select issue_id as "issue!: KeyColumn", version, login as "person: LoginColumn",
+            max(answered_at) as "at!"
+        from decision join person on person.id = answered_by
+        where issue_id = any($1) and subject = 'merge' and answer = 'yes'
+        group by issue_id, version, login
+        order by max(answered_at), login"#,
+        &issues,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| MergeYes {
+            issue: row.issue.into(),
+            version: Version::new(row.version),
+            person: row.person.into(),
+            at: row.at,
+        })
+        .collect())
 }
 
 /// Why somebody said no to the merge of this version.

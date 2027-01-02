@@ -45,7 +45,7 @@ export function RunDetails({
 			)}
 			{run.issue !== null && hasCode(run) ? (
 				<ActivityDetailText label={t`Code`}>
-					<LiveCodeLink issue={run.issue.number} run={run}>
+					<LiveCodeLink issue={run.issue.number} run={run.id}>
 						{t`What it changed`}
 					</LiveCodeLink>
 				</ActivityDetailText>

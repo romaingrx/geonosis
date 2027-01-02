@@ -3,12 +3,14 @@ import {
 	getIssue,
 	getIssueChange,
 	getIssueCode,
+	getIssueCodeOrigins,
 	getIssueHistory,
 	listIssues,
 	listOpenDecisions,
 } from "@geonosis/api/sdk";
 import {
 	zGetIssueChangeResponse,
+	zGetIssueCodeOriginsResponse,
 	zGetIssueCodeResponse,
 	zGetIssueHistoryResponse,
 	zGetIssueResponse,
@@ -18,7 +20,7 @@ import {
 import type { QueryState } from "@tanstack/react-query";
 import { sdkPagesQuery, sdkQuery } from "../clients";
 import type { RequestError } from "../errors";
-import { issueKeys } from "./keys";
+import { issueKeys, type PartFile } from "./keys";
 
 /** An agent or core can change an issue at any time. */
 const REFRESH_INTERVAL_MS = 5000;
@@ -67,6 +69,27 @@ export function issueCodeQueryOptions(
 		send: (signal) =>
 			getIssueCode({ client, path: { number }, query: { decision }, signal }),
 		staleTime: CODE_STALE_TIME_MS,
+	});
+}
+
+/** Where the older lines of a file came from. What is on main stays as it is. */
+export function lineOriginsQueryOptions(
+	client: Client,
+	number: number,
+	file: PartFile,
+) {
+	const { decision, part, path } = file;
+	return sdkQuery({
+		queryKey: issueKeys.lineOrigins(number, file),
+		schema: zGetIssueCodeOriginsResponse,
+		send: (signal) =>
+			getIssueCodeOrigins({
+				client,
+				path: { number },
+				query: { decision, part, path },
+				signal,
+			}),
+		staleTime: "static",
 	});
 }
 

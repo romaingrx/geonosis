@@ -4,8 +4,8 @@ use kernel::{
     issues::IssueState,
     repos::{Change, Commits, Difference},
     runs::{
-        Cause, Intent, Job, Landing, Moment, NotAccepted, NotSteered, Outcome, Output, Place, Pod,
-        Purpose, Role, Run, Status, as_landed, build_of,
+        Built, Cause, Intent, Job, Landed, Landing, Moment, NotAccepted, NotSteered, Outcome,
+        Output, Place, Pod, Purpose, Role, Run, Status, as_landed, build_of, landed_as,
     },
 };
 
@@ -94,7 +94,65 @@ fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
             },
         ),
     ];
-    assert_eq!(build_of(&runs, &change.version()), Some((&runs[0], change)));
+    let version = change.version();
+    let expected = Built {
+        run: &runs[0],
+        change,
+        number: 1,
+    };
+    assert_eq!(build_of(&runs, &version), Some(expected));
+}
+
+/// The second attempt built twice, and the third one after the change came out again.
+#[test]
+fn a_commit_on_main_leads_to_the_last_build_before_it() {
+    let passed = |output| Status::Ended(Outcome::Passed(output));
+    let run = |id, attempt, status| Run {
+        id: RunId::new(id),
+        attempt: Some(attempt),
+        ..build(status)
+    };
+    let built = |id, attempt| {
+        run(
+            id,
+            attempt,
+            passed(Output::Built(vec![part(repo("poggle"), commit(3))])),
+        )
+    };
+    let landed = |id, purpose, on_main| Run {
+        job: Job::Land(Landing {
+            purpose,
+            repo: repo("poggle"),
+            base: commit(1),
+            head: commit(3),
+            proof: RunId::new(1),
+        }),
+        ..run(id, 2, passed(Output::Landed(commit(on_main))))
+    };
+    let runs = [
+        built(1, 1),
+        built(2, 2),
+        run(3, 2, Status::Ended(Outcome::Failed)),
+        built(4, 2),
+        run(5, 2, Status::Ended(Outcome::Failed)),
+        landed(6, Purpose::Change, 7),
+        landed(7, Purpose::Revert, 8),
+        built(8, 3),
+    ];
+    let change = Change {
+        base: [(repo("poggle"), commit(1))].into(),
+        parts: vec![part(repo("poggle"), commit(3))],
+    };
+    let expected = Landed::Change(Built {
+        run: &runs[3],
+        change,
+        number: 3,
+    });
+    let of = |name, on_main| landed_as(&runs, &repo(name), &commit(on_main));
+    assert_eq!(of("poggle", 7), Some(expected));
+    assert_eq!(of("poggle", 8), Some(Landed::Revert));
+    assert_eq!(of("poggle", 9), None);
+    assert_eq!(of("other", 7), None);
 }
 
 #[test]
@@ -137,8 +195,13 @@ fn a_part_on_main_counts_as_it_landed_and_the_others_as_they_were_built() {
         base: commit(base),
         head: commit(head),
     };
+    let built = Built {
+        run: &runs[1],
+        change,
+        number: 1,
+    };
     assert_eq!(
-        as_landed(&runs, &runs[1], &change),
+        as_landed(&runs, &built),
         [difference("api", 5, 6), difference("web", 2, 4)]
     );
 }

@@ -81,11 +81,11 @@ async fn code(
     if row.subject != SubjectColumn::Merge {
         return Ok(Vec::new());
     }
-    let Some((build, change)) = build_of(runs, &Version::new(row.version.clone())) else {
+    let Some(built) = build_of(runs, &Version::new(row.version.clone())) else {
         return Ok(Vec::new());
     };
-    let titles = titles_of_build(db, build.id).await?;
-    Ok(wire::differences(&change, titles))
+    let titles = titles_of_build(db, built.run.id).await?;
+    Ok(wire::differences(&built.change, titles))
 }
 
 impl AskedRow {

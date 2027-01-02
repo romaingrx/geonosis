@@ -26,6 +26,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
 import { findFact } from "./facts";
+import { changedCode } from "./merge";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -164,7 +165,7 @@ beforeEach(() => {
 		}),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleGetMap(() => errorResponse("map_not_found")),
-		handleGetIssueCode({ body: { parts: [] } }),
+		handleGetIssueCode({ body: changedCode() }),
 	);
 });
 

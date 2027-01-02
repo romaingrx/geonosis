@@ -77,8 +77,8 @@ pub(super) struct Words {
 pub(crate) async fn find(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Option<Run>> {
     sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
-            main_commits,
+        r#"select id as "id: KeyColumn", issue_id as "issue_id: KeyColumn", attempt,
+            job as "job: JobColumn", input, main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -130,10 +130,22 @@ pub(super) async fn summary(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result
 
 /// From old to new.
 pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Vec<Run>> {
-    sqlx::query_as!(
+    Ok(of_issues(db, &[issue])
+        .await?
+        .remove(&issue)
+        .unwrap_or_default())
+}
+
+/// From old to new in each issue. Leaves out an issue without runs.
+pub(crate) async fn of_issues(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+) -> sqlx::Result<BTreeMap<IssueId, Vec<Run>>> {
+    let ids: Vec<_> = issues.iter().map(|issue| issue.uuid()).collect();
+    let rows = sqlx::query_as!(
         Row,
-        r#"select id as "id: KeyColumn", attempt, job as "job: JobColumn", input,
-            main_commits,
+        r#"select id as "id: KeyColumn", issue_id as "issue_id: KeyColumn", attempt,
+            job as "job: JobColumn", input, main_commits,
             place as "place: PlaceColumn", person_id as "person_id: KeyColumn",
             status as "status: StatusColumn", outcome as "outcome: OutcomeColumn",
             cause as "cause: CauseColumn", output, purpose as "purpose: PurposeColumn",
@@ -141,14 +153,18 @@ pub(crate) async fn of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::R
             head_commit as "head_commit: CommitColumn",
             landed_commit as "landed_commit: CommitColumn", proof_id as "proof_id: KeyColumn",
             expires_at
-        from run where issue_id = $1 order by id"#,
-        issue.uuid(),
+        from run where issue_id = any($1) order by id"#,
+        &ids,
     )
     .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(Run::try_from)
-    .collect()
+    .await?;
+    let mut runs: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for row in rows {
+        if let Some(issue) = row.issue_id {
+            runs.entry(issue.into()).or_default().push(row.try_into()?);
+        }
+    }
+    Ok(runs)
 }
 
 pub(super) async fn words(

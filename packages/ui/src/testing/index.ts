@@ -1,4 +1,5 @@
 export { testCommandId } from "./commands";
+export { codeLine } from "./code-line";
 export {
 	dataTable,
 	getDataTable,

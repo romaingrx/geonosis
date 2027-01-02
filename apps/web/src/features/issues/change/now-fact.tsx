@@ -37,7 +37,7 @@ export function NowFact({ issue, change, missing }: NowFactProps) {
 						<Trans>Running, {since}</Trans>
 						{run.job === "build" && (
 							<div>
-								<LiveCodeLink issue={issue} run={run}>
+								<LiveCodeLink issue={issue} run={run.id}>
 									{t`See the code`}
 								</LiveCodeLink>
 							</div>

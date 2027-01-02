@@ -69,3 +69,6 @@ export const openMergeOf = (
 /** The address of the same difference on GitHub. */
 export const gitHubUrl = ({ repo, base, head }: PartDifference): string =>
 	`https://github.com/${repo}/compare/${base}...${head}`;
+
+export const gitHubCommitUrl = (repo: string, commit: string): string =>
+	`https://github.com/${repo}/commit/${commit}`;

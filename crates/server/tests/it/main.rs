@@ -39,6 +39,7 @@ mod maps;
 mod messages;
 mod open_decisions;
 mod openapi;
+mod origins;
 mod outside;
 mod people;
 mod program;

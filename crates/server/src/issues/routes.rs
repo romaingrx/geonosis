@@ -5,6 +5,7 @@ use api::{
     errors::{ErrorBody, ErrorCode},
     feed::IssueEvent,
     issues as wire,
+    origins::{LineOrigins, OriginsQuery},
     pages::{Page, PageQuery},
     products as product_wire,
 };
@@ -46,6 +47,7 @@ use crate::{
     get_issue,
     get_issue_change,
     get_issue_code,
+    get_issue_code_origins,
     get_issue_history
 ))]
 pub(crate) struct Contract;
@@ -58,6 +60,7 @@ pub(crate) fn routes() -> Router<People> {
         .route("/issues/{number}", get(get_issue))
         .route("/issues/{number}/change", get(get_issue_change))
         .route("/issues/{number}/code", get(get_issue_code))
+        .route("/issues/{number}/code/origins", get(get_issue_code_origins))
         .route("/issues/{number}/history", get(get_issue_history))
 }
 
@@ -204,6 +207,37 @@ async fn get_issue_code(
     Ok(Json(code))
 }
 
+/// Get why the older lines of a file are there, for a file that the change of an issue touches.
+#[utoipa::path(
+    get,
+    path = "/issues/{number}/code/origins",
+    tag = "issues",
+    params(("number" = i32, Path, minimum = 1), OriginsQuery),
+    responses(
+        (status = OK, body = LineOrigins),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = BAD_GATEWAY, body = ErrorBody, description = "The code host did not answer"),
+        UsualErrors,
+    ),
+)]
+async fn get_issue_code_origins(
+    Depends(issues): Depends<Issues>,
+    State(people): State<People>,
+    Path(number): Path<IssueNumber>,
+    Query(OriginsQuery {
+        decision,
+        part,
+        path,
+    }): Query<OriginsQuery>,
+) -> Result<Json<LineOrigins>, Failure> {
+    let decision = DecisionId::from_uuid(decision);
+    let github = &people.github;
+    let origins = issues
+        .origins(number, decision, part, &path, github)
+        .await?;
+    Ok(Json(origins))
+}
+
 /// Get what happened to an issue, its runs and the questions about it, from new to old.
 #[utoipa::path(
     get,
@@ -249,7 +283,9 @@ impl From<CodeError> for Failure {
         let code = match &error {
             CodeError::Issue(issue) => issue.code(),
             CodeError::NoMerge => ErrorCode::DecisionNotFound,
-            CodeError::GitHub(GitHubError::NotConnected(_)) => ErrorCode::CodeNotFound,
+            CodeError::NoFile | CodeError::GitHub(GitHubError::NotConnected(_)) => {
+                ErrorCode::CodeNotFound
+            }
             CodeError::GitHub(cause) if cause.is_lasting() => ErrorCode::CodeNotFound,
             CodeError::GitHub(_) | CodeError::Late(_) => ErrorCode::CodeHostFailed,
         };

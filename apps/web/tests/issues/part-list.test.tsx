@@ -11,7 +11,18 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setupApp } from "../app";
-import { AT, answered, B, C, DOCS, file, merge, part, SHOP } from "./merge";
+import {
+	AT,
+	answered,
+	B,
+	C,
+	DOCS,
+	file,
+	merge,
+	part,
+	SHOP,
+	changedCode,
+} from "./merge";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -36,12 +47,10 @@ beforeEach(() => {
 		handleGetIssue({ body: makeIssue({ title: "Show the date" }) }),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleGetIssueCode({
-			body: {
-				parts: [
-					part(SHOP, [file("a.ts", 2), file("b.ts", 3, { removed: 1 })]),
-					part(DOCS, [file("c.md", 4)], false),
-				],
-			},
+			body: changedCode(
+				part(SHOP, [file("a.ts", 2), file("b.ts", 3, { removed: 1 })]),
+				part(DOCS, [file("c.md", 4)], false),
+			),
 		}),
 	);
 });

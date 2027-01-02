@@ -18,8 +18,18 @@ pub struct CodeQuery {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangedCode {
+    pub build: LastBuild,
     /// In the order in which they land.
     pub parts: Vec<PartCode>,
+}
+
+/// The last build of a change. Nobody knows which one wrote a line.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LastBuild {
+    pub run: Uuid,
+    /// Its number among all builds of the issue that handed in code, from 1.
+    pub number: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
