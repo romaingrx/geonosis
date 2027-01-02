@@ -18,7 +18,8 @@ use tokio::task::JoinError;
 use utoipa::OpenApi;
 
 use super::{
-    HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError, squashing::Squashed,
+    HandInError, HandedIn, InvalidHandIn, Runs, assignment::AssignmentError,
+    conversation::log_behind, squashing::Squashed,
 };
 use crate::{
     conversations::AppendError,
@@ -148,6 +149,12 @@ async fn add_to_conversation(
         .append(own.run, part.position, &part.pieces)
         .await
         .map_err(|error| refusal(own.run, &error))?;
+    // `geo` does not wait for it, because it can take long after a restart of core.
+    tokio::spawn(async move {
+        if let Err(error) = own.runs.translate(own.run, &pods.conversations).await {
+            log_behind(own.run, &error);
+        }
+    });
     Ok(Json(Kept { next }))
 }
 
@@ -157,6 +164,7 @@ fn refusal(run: RunId, error: &AppendError) -> Failure {
         AppendError::Gap { .. }
         | AppendError::Other(_)
         | AppendError::Ended
+        | AppendError::LongPath
         | AppendError::LongText => ErrorCode::InvalidRequest,
         AppendError::LongRun(_) | AppendError::FullDisk { .. } => {
             eprintln!("run {}: {error}", run.uuid());

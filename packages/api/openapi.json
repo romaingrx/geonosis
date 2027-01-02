@@ -1550,12 +1550,112 @@
         }
       }
     },
+    "/api/runs/{id}/atif": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the same conversation in ATIF v2.0, whatever the harness.",
+        "operationId": "get_run_atif",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtifPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{id}/conversation": {
       "get": {
         "tags": [
           "runs"
         ],
-        "summary": "Get what an agent was told, what it said, and each tool that it used with the result.",
+        "summary": "Get what an agent was told, what it said, and each tool that it used with the result, as its\nharness saved it.",
         "operationId": "get_run_conversation",
         "parameters": [
           {
@@ -2095,6 +2195,702 @@
         },
         "additionalProperties": false
       },
+      "AtifAction": {
+        "type": "object",
+        "description": "A tool, what the agent asked of it, or what came back.",
+        "required": [
+          "action_id"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "canonical": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifCanonical"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errored": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifContent"
+            },
+            "description": "Comes after the output of the events before it."
+          },
+          "start_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifAgent": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The harness."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifCanonical": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "shell_command"
+            ],
+            "properties": {
+              "shell_command": {
+                "type": "object",
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "file_read"
+            ],
+            "properties": {
+              "file_read": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "file_write"
+            ],
+            "properties": {
+              "file_write": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "operation": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/AtifFileWrite",
+                        "description": "None when the file could have existed before."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "skill_activate"
+            ],
+            "properties": {
+              "skill_activate": {
+                "type": "object",
+                "required": [
+                  "skill_name"
+                ],
+                "properties": {
+                  "skill_name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "What a tool does, whatever its harness calls it."
+      },
+      "AtifChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "trajectory"
+            ],
+            "properties": {
+              "trajectory": {
+                "$ref": "#/components/schemas/AtifTrajectory"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "step"
+            ],
+            "properties": {
+              "step": {
+                "$ref": "#/components/schemas/AtifStep"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Adds to the action of an earlier step.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/AtifAction",
+                "description": "Adds to the action of an earlier step."
+              }
+            }
+          }
+        ]
+      },
+      "AtifCompaction": {
+        "type": "object",
+        "description": "The harness made the context shorter.",
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the agent reads instead of what came before."
+          },
+          "tokens_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "tokens_before": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "trigger": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifContent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reasoning"
+            ],
+            "properties": {
+              "reasoning": {
+                "$ref": "#/components/schemas/AtifReasoning"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What ATIF has no name for.",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "What ATIF has no name for."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/AtifMedia"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action_id"
+            ],
+            "properties": {
+              "action_id": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AtifDocument": {
+        "type": "string",
+        "enum": [
+          "events"
+        ]
+      },
+      "AtifEnvironment": {
+        "type": "object",
+        "required": [
+          "cwd"
+        ],
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "The folder that the agent works in."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AtifChange"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_id",
+              "timestamp"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string"
+              },
+              "response_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Events with the same one belong to one answer of the model."
+              },
+              "timestamp": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          }
+        ]
+      },
+      "AtifExtension": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "Who says what `data` means."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifFileWrite": {
+        "type": "string",
+        "enum": [
+          "edit"
+        ]
+      },
+      "AtifMedia": {
+        "type": "object",
+        "required": [
+          "media_type",
+          "uri"
+        ],
+        "properties": {
+          "media_type": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Can hold the whole file, as a `data:` URI."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifMeta": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "document_type",
+          "extensions"
+        ],
+        "properties": {
+          "document_type": {
+            "$ref": "#/components/schemas/AtifDocument"
+          },
+          "extensions": {
+            "type": "object"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/AtifVersion"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifMetrics": {
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "properties": {
+          "cache_read_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "With those from and for the cache.",
+            "minimum": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifModel": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "is_current"
+        ],
+        "properties": {
+          "is_current": {
+            "type": "boolean",
+            "description": "False when core could not translate all that it has of the conversation."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifRecord"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifReasoning": {
+        "type": "object",
+        "description": "The provider can hide the text, and then only signs it.",
+        "properties": {
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifRecord": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The first line.",
+            "required": [
+              "meta",
+              "type"
+            ],
+            "properties": {
+              "meta": {
+                "$ref": "#/components/schemas/AtifMeta"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "meta"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "trajectory_id",
+              "event",
+              "type"
+            ],
+            "properties": {
+              "event": {
+                "$ref": "#/components/schemas/AtifEvent"
+              },
+              "trajectory_id": {
+                "type": "string",
+                "description": "An agent of its own, such as one for a skill, has its own."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "event"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What has no place in an event.",
+            "required": [
+              "extension",
+              "type"
+            ],
+            "properties": {
+              "extension": {
+                "$ref": "#/components/schemas/AtifExtension"
+              },
+              "trajectory_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One line of a file."
+      },
+      "AtifSource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "system"
+        ]
+      },
+      "AtifStep": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifAction"
+            },
+            "description": "Those that `content` names."
+          },
+          "compaction": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifCompaction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifContent"
+            }
+          },
+          "metrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifMetrics",
+                "description": "Of the whole answer until now."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/AtifSource"
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifTrajectory": {
+        "type": "object",
+        "description": "What is known by now about an agent.",
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifAgent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifEnvironment"
+            }
+          },
+          "parent_action_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The tool that started it."
+          },
+          "parent_trajectory_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifVersion": {
+        "type": "string",
+        "enum": [
+          "ATIF-v2.0"
+        ]
+      },
       "Author": {
         "oneOf": [
           {
@@ -2439,7 +3235,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ConversationPiece"
+              "$ref": "#/components/schemas/KeptPiece"
             }
           },
           "next": {
@@ -3736,6 +4532,64 @@
           }
         },
         "additionalProperties": false
+      },
+      "KeptPiece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "file",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Its path in the folder of the harness."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing is missing before it, and nothing comes after it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Core cannot read this one any more.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "broken"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A [`ConversationPiece`], as people read it."
       },
       "MapDifference": {
         "oneOf": [

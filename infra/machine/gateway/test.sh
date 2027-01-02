@@ -45,7 +45,8 @@ refuses_to_start 'no key of the provider' "${addresses[@]}"
 
 docker run --detach --name "$name" --network "$name" --network-alias gateway "${settings[@]}" "$name" >/dev/null
 docker run --rm --network "$name" --network-alias tests --user "$(id -u):$(id -g)" \
-  --volume "$keys:/keys" --volume "$geo:/usr/local/bin/geo:ro" "$name-tests" pytest --quiet || {
+  --volume "$keys:/keys" --volume "$geo:/usr/local/bin/geo:ro" \
+  --volume "$PWD/../../../crates/server/tests/it/recordings:/recordings:ro" "$name-tests" pytest --quiet || {
   docker logs "$name" >&2
   exit 1
 }

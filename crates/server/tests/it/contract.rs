@@ -1,7 +1,9 @@
 //! Compares what the server really answers with the contract that it publishes.
 
+use std::slice;
+
 use axum::http::{Method, StatusCode};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 pub(crate) fn contract() -> Value {
     serde_json::from_str(&server::openapi().unwrap()).unwrap()
@@ -66,10 +68,12 @@ fn check(contract: &Value, schema: &Value, value: &Value) -> Result<(), String> 
             Err(format!("{value} matches no option"))
         };
     }
-    for unknown in ["allOf", "anyOf"] {
-        if schema.get(unknown).is_some() {
-            return Err(format!("this test cannot read {unknown} yet"));
-        }
+    if let Some(parts) = schema["allOf"].as_array() {
+        let whole = json!({"oneOf": merged(contract, parts)});
+        return check(contract, &whole, value);
+    }
+    if schema.get("anyOf").is_some() {
+        return Err("this test cannot read anyOf yet".to_owned());
     }
     let kind = match value {
         Value::Null => "null",
@@ -100,6 +104,9 @@ fn check(contract: &Value, schema: &Value, value: &Value) -> Result<(), String> 
     let Some(fields) = value.as_object() else {
         return Ok(());
     };
+    if schema.get("properties").is_none() {
+        return Ok(());
+    }
     let required = schema["required"].as_array().into_iter().flatten();
     for name in required.filter_map(Value::as_str) {
         if !fields.contains_key(name) {
@@ -112,6 +119,31 @@ fn check(contract: &Value, schema: &Value, value: &Value) -> Result<(), String> 
             .ok_or_else(|| format!("{name} is not in the contract"))?;
         check(contract, expected, field).map_err(|problem| format!("{name}: {problem}"))
     })
+}
+
+/// An object with the fields of all the parts, once for each option of a part.
+fn merged(contract: &Value, parts: &[Value]) -> Vec<Value> {
+    let mut all = vec![(Map::new(), Vec::new())];
+    for part in parts {
+        let name = part["$ref"].as_str();
+        let part = name
+            .and_then(|name| contract.pointer(name.trim_start_matches('#')))
+            .unwrap_or(part);
+        let options = part["oneOf"].as_array();
+        let options = options.map_or_else(|| slice::from_ref(part), Vec::as_slice);
+        let with = |(fields, required): &(Map<_, _>, Vec<_>), option: &Value| {
+            let (mut fields, mut required) = (fields.clone(), required.clone());
+            fields.extend(option["properties"].as_object().unwrap().clone());
+            required.extend(option["required"].as_array().into_iter().flatten().cloned());
+            (fields, required)
+        };
+        all = all
+            .iter()
+            .flat_map(|one| options.iter().map(move |option| with(one, option)))
+            .collect();
+    }
+    let schema = |(fields, required)| json!({"type": "object", "properties": Value::Object(fields), "required": Value::Array(required)});
+    all.into_iter().map(schema).collect()
 }
 
 #[test]
