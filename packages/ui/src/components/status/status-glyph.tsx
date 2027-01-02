@@ -1,8 +1,11 @@
+import { RunningStatusIcon } from "../../icons";
 import { cn } from "../../lib/utils";
 import { STAGE, type StatusStage } from "./status-stages";
 
 export type StatusGlyphProps = {
 	stage: StatusStage;
+	/** From 0 to 1, for an active stage that knows how far it is. */
+	progress?: number;
 	className?: string;
 } & (
 	| {
@@ -23,9 +26,11 @@ export function StatusGlyph({
 	stage,
 	label,
 	decorative,
+	progress,
 	className,
 }: StatusGlyphProps) {
-	const Icon = STAGE[stage].icon;
+	const { icon: Icon, glyph } = STAGE[stage];
+	const iconClass = cn("size-4", glyph);
 	return (
 		<span
 			role={decorative ? undefined : "img"}
@@ -36,7 +41,11 @@ export function StatusGlyph({
 			data-stage={stage}
 			className={cn("inline-flex size-4 shrink-0", className)}
 		>
-			<Icon className={cn("size-4", STAGE[stage].text)} />
+			{stage === "active" && progress !== undefined ? (
+				<RunningStatusIcon progress={progress} className={iconClass} />
+			) : (
+				<Icon className={iconClass} />
+			)}
 		</span>
 	);
 }

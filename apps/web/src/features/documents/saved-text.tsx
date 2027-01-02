@@ -25,8 +25,6 @@ interface SavedTextProps {
 	placeholder: string;
 	/** Shows the text while nobody edits it, also an empty one. */
 	renderWords: (shown: Pick<SavedTextState, "words" | "version">) => ReactNode;
-	/** Starts to edit a text from the keyboard. */
-	editButton: ReactNode;
 	isEditing: boolean;
 	onEdit: () => void;
 	onDone: () => void;
@@ -50,7 +48,6 @@ export function SavedText({
 	label,
 	placeholder,
 	renderWords,
-	editButton,
 	isEditing,
 	onEdit,
 	onDone,
@@ -110,14 +107,12 @@ export function SavedText({
 					)}
 				</div>
 			)}
-			<div className="flex min-h-7 items-center gap-3">
+			<div className="flex items-center gap-3 empty:hidden">
 				{isEditing ? (
 					<Button type="button" variant="outline" size="sm" onClick={onDone}>
 						<Trans>Done</Trans>
 					</Button>
-				) : words === "" ? null : (
-					editButton
-				)}
+				) : null}
 				{wasOpened || status !== "saved" ? (
 					<SaveStatus
 						status={status}

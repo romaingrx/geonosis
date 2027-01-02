@@ -15,11 +15,14 @@ import { SectionsSkeleton } from "@geonosis/ui/patterns/loading";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { RecordMeta } from "../../components/record-meta";
 import { useApiClient } from "../../use-api-client";
 import { useComments } from "../comments/embeds";
 import { IssueChange } from "./change/issue-change";
-import { IssueFacts } from "./change/issue-facts";
-import { IssueProperties } from "./change/issue-properties";
+import { IssueCost } from "./change/issue-cost";
+import { IssueGoal } from "./change/issue-goal";
+import { IssueProof } from "./change/issue-proof";
+import { IssueStatus } from "./change/issue-status";
 import { DescriptionVersions } from "./description/description-versions";
 import { IssueDescription } from "./description/issue-description";
 import { IssueHistory } from "./history/issue-history";
@@ -52,31 +55,50 @@ export function IssuePage({ issue, onBack }: IssuePageProps) {
 	});
 	return (
 		<DetailBody
-			header={<DetailHeader title={<InlineMarkdown source={issue.title} />} />}
-			facts={<IssueFacts issue={issue} change={data} isLoading={isPending} />}
-			properties={<IssueProperties issue={issue} change={data} />}
+			header={
+				<DetailHeader
+					title={<InlineMarkdown source={issue.title} />}
+					meta={<RecordMeta record={issue} />}
+				/>
+			}
+			facts={
+				issue.goal === null ? null : (
+					<IssueGoal number={issue.goal} change={data} isLoading={isPending} />
+				)
+			}
+			properties={
+				<IssueStatus issue={issue} change={data} isLoading={isPending} />
+			}
 			reference={
 				data ? (
-					<DescriptionVersions
-						issue={issue.number}
-						description={data.description}
-					/>
+					<div className="flex flex-col gap-8">
+						<IssueProof change={data} />
+						<IssueCost runs={data.runs} />
+						<DescriptionVersions
+							issue={issue.number}
+							description={data.description}
+						/>
+					</div>
 				) : null
 			}
 		>
 			<UnsavedChangesGuard isDirty={() => comments.hasUnsent} />
 			<DetailLayout>
 				{data ? (
-					<>
-						<IssueDescription
-							issue={issue.number}
-							description={data.description}
-							comments={comments}
-							isEditing={isEditing}
-							onEditingChange={setIsEditing}
-						/>
-						<IssueChange issue={issue} change={data} comments={comments} />
-					</>
+					<IssueChange
+						issue={issue}
+						change={data}
+						comments={comments}
+						description={
+							<IssueDescription
+								issue={issue.number}
+								description={data.description}
+								comments={comments}
+								isEditing={isEditing}
+								onEditingChange={setIsEditing}
+							/>
+						}
+					/>
 				) : error ? (
 					<QueryError
 						error={toDisplayableError(error)}

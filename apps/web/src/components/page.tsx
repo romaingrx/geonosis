@@ -27,6 +27,8 @@ interface PageProps {
 	/** The link to the record that the page is a part of. */
 	parent?: ReactElement;
 	place?: string;
+	/** The buttons at the end of the top bar. */
+	actions?: ReactNode;
 	width?: keyof typeof WIDTH;
 	/** A panel beside the page, such as a `SidePanel`. */
 	aside?: ReactNode;
@@ -39,6 +41,7 @@ export function Page({
 	title,
 	parent,
 	place,
+	actions,
 	width = "record",
 	aside,
 	children,
@@ -50,7 +53,7 @@ export function Page({
 			<title>{`${title} · Geonosis`}</title>
 			<div className="flex min-h-0 flex-1">
 				<div className="flex min-w-0 flex-1 flex-col">
-					<div className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+					<div className="flex h-12 shrink-0 items-center gap-2 px-4">
 						<SidebarTrigger className="-ml-1" />
 						<div className="min-w-0 flex-1">
 							<DetailTopBar
@@ -81,19 +84,35 @@ export function Page({
 												<>
 													<BreadcrumbSeparator />
 													<BreadcrumbItem>
-														<BreadcrumbPage>{place}</BreadcrumbPage>
+														<BreadcrumbPage className="flex min-w-0 gap-2">
+															<span className="shrink-0 text-muted-foreground">
+																{place}
+															</span>
+															{place === title ? null : (
+																<span className="truncate max-md:hidden">
+																	{title}
+																</span>
+															)}
+														</BreadcrumbPage>
 													</BreadcrumbItem>
 												</>
 											)}
 										</BreadcrumbList>
 									)
 								}
-							/>
+							>
+								{actions}
+							</DetailTopBar>
 						</div>
 					</div>
 					<PageContent>
 						{/* The padding is in here, so a sticky header sticks to the edge. */}
-						<div className={cn("w-full px-4 pt-4 pb-8 md:px-6", WIDTH[width])}>
+						<div
+							className={cn(
+								"w-full px-4 pt-4 pb-8 md:px-6 md:pt-8",
+								WIDTH[width],
+							)}
+						>
 							{children}
 						</div>
 					</PageContent>

@@ -14,15 +14,16 @@
 .scheme-light,
 .scheme-dark {
 	/* Surfaces, from the page up */
-	--brand-background: light-dark(#f7f7f7, #0a0a0b);
-	--brand-surface: light-dark(#ffffff, #111113);
-	--brand-surface-subtle: light-dark(#f6f6f6, #17171a);
-	--brand-hover: light-dark(#f1f1f1, #1c1c1f);
+	--brand-frame: light-dark(#eeeeef, #060607);
+	--brand-background: light-dark(#fbfbfb, #0f0f11);
+	--brand-surface: light-dark(#ffffff, #151518);
+	--brand-surface-subtle: light-dark(#f6f6f6, #1b1b1f);
+	--brand-hover: light-dark(#f1f1f1, #202024);
 
 	/* Lines */
-	--brand-border-subtle: light-dark(#efefef, #1c1c1f);
-	--brand-border: light-dark(#e2e2e3, #29292d);
-	--brand-track: light-dark(#e4e4e6, #2b2b30);
+	--brand-border-subtle: light-dark(#efefef, #222226);
+	--brand-border: light-dark(#e2e2e3, #2c2c31);
+	--brand-track: light-dark(#e4e4e6, #2e2e34);
 
 	/* Text and icons. `icon-muted` never carries a meaning alone. */
 	--brand-text: light-dark(#1b1b1d, #ededee);
@@ -32,8 +33,12 @@
 
 	/* The accent as a text or a dot, then as a fill under a white text */
 	--brand-accent: light-dark(#6e56cf, #a493f0);
-	--brand-accent-fill: light-dark(#6e56cf, #6c55c9);
+	--brand-accent-fill: light-dark(#6e56cf, #745ed2);
 	--brand-on-accent-fill: light-dark(#ffffff, #ffffff);
+
+	/* For proven and done, and for what is under way. Only an icon or a bar. */
+	--brand-positive: light-dark(#1f8a4c, #5cc98a);
+	--brand-attention: light-dark(#c26a05, #f0a860);
 
 	/* For refused and failed, always beside an icon or a word */
 	--brand-danger: light-dark(#c93440, #f2707a);
@@ -64,10 +69,10 @@
 	--brand-size-figure: 1.5rem;
 	--brand-leading-figure: 1.15;
 	--brand-tracking-figure: -0.03em;
-	--brand-size-page: 1.0625rem;
+	--brand-size-page: 1.375rem;
 	--brand-leading-page: 1.3;
-	--brand-tracking-page: -0.018em;
-	--brand-size-title: 0.9375rem;
+	--brand-tracking-page: -0.022em;
+	--brand-size-title: 1.0625rem;
 	--brand-leading-title: 1.3;
 	--brand-size-body: 0.8125rem;
 	--brand-leading-body: 1.4;

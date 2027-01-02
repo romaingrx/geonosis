@@ -25,7 +25,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
-import { findFact } from "./facts";
+import { findFacts } from "./facts";
 import { changedCode } from "./merge";
 import { NO_CHANGE } from "./no-change";
 
@@ -172,7 +172,6 @@ beforeEach(() => {
 describe("the change on the page of an issue", () => {
 	it("shows why, what is proven and what waits for whom", async () => {
 		const { container } = await openChange();
-		expect(screen.getByText("They cancel")).toBeVisible();
 		expect(rows("What must be true").map((row) => row.textContent)).toEqual([
 			"It shows a dateOpen itProven",
 			"It shows a delayNot proven",
@@ -185,15 +184,15 @@ describe("the change on the page of an issue", () => {
 		expect(screen.getByText(/ada approved this goal/)).toHaveTextContent(
 			/: Good$/,
 		);
-		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
-		expect(await findFact("Proven")).toHaveTextContent("1 of 2");
-		expect(await findFact("Known cost")).toHaveTextContent("$0.41");
+		expect(await findFacts("Status")).toHaveTextContent("Waits for an answer");
+		expect(await findFacts("Proof")).toHaveTextContent("1 of 2 proven");
+		expect(await findFacts("Known cost")).toHaveTextContent("$0.41");
 		await expectNoAxeViolations(container);
 	});
 
 	it.each([
-		[["started", "asked"], "BuildRunning, "],
-		[["asked", "passed"], "BuildWaiting, "],
+		[["started", "asked"], "Build is running"],
+		[["asked", "passed"], "Build waits to start"],
 		[["passed"], "Nothing runs"],
 	] as const)("says what runs now: %o", async (statuses, words) => {
 		await openChange({
@@ -204,7 +203,7 @@ describe("the change on the page of an issue", () => {
 				status,
 			})),
 		});
-		expect(await findFact("Now")).toHaveTextContent(words);
+		expect(await findFacts("Status")).toHaveTextContent(words);
 	});
 
 	it("says when an answer was about other words of the goal", async () => {
@@ -240,21 +239,49 @@ describe("the change on the page of an issue", () => {
 			decisions: [MERGE],
 			runs: [{ ...RUN, status: "started" }],
 		});
-		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
+		expect(await findFacts("Status")).toHaveTextContent("Waits for an answer");
 	});
 
-	it("keeps the place of each fact while the change loads", async () => {
+	it("shows the stage and the place of the work while the change loads", async () => {
 		const answer = heldResponse();
 		server.use(handleGetIssueChange(() => answer.promise));
 		openApp("/issues/7");
-		expect(await findFact("Stage")).toHaveTextContent("Ship");
-		const labels = ["Now", "Proven", "Known cost"];
-		const facts = await Promise.all(labels.map((label) => findFact(label)));
-		expect(facts.map((fact) => fact.textContent)).toEqual(labels);
+		const status = await findFacts("Status");
+		expect(status).toHaveTextContent("Ship");
+		expect(within(status).getAllByRole("listitem")).toHaveLength(2);
 		answer.resolve(Response.json(CHANGE));
-		await waitFor(async () =>
-			expect(await findFact("Proven")).toHaveTextContent("1 of 2"),
+		await waitFor(() =>
+			expect(status).toHaveTextContent("Waits for an answer"),
 		);
+		expect(within(status).getAllByRole("listitem")).toHaveLength(2);
+	});
+
+	it("leads to its goal, and shows the goal in full only to ask about it", async () => {
+		const { unmount } = await openChange();
+		expect(
+			screen.getByRole("link", { name: "Goal 1 People see the date" }),
+		).toHaveAttribute("href", "/goals/1");
+		expect(screen.queryByText("They cancel")).not.toBeInTheDocument();
+		unmount();
+		await openChange({
+			decisions: [{ ...GOAL, state: { kind: "open", asked: "ada" } }],
+		});
+		expect(screen.getByText("They cancel")).toBeVisible();
+	});
+
+	it("adds up what each job cost", async () => {
+		await openChange({
+			runs: [
+				RUN,
+				{ ...RUN, id: GOAL.id },
+				{ ...RUN, id: MERGE.id, job: "check", cost_micro_usd: 100_000 },
+			],
+		});
+		expect(rows("Known cost").map((row) => row.textContent)).toEqual([
+			"Build$0.82",
+			"Check$0.10",
+			"Total$0.92",
+		]);
 	});
 
 	it("shows the Markdown of what people and agents wrote", async () => {
@@ -404,10 +431,9 @@ describe("the change on the page of an issue", () => {
 		openApp("/issues/7");
 		await screen.findByRole("heading", { name: "Show the date" });
 		const retry = await screen.findByRole("button", { name: "Retry" });
-		expect(await findFact("Stage")).toHaveTextContent("Ship");
-		expect(await findFact("Proven")).toHaveTextContent("—");
+		expect(await findFacts("Status")).toHaveTextContent("Ship");
 		server.use(handleGetIssueChange({ body: CHANGE }));
 		await userEvent.click(retry);
-		expect(await screen.findByText("They cancel")).toBeVisible();
+		expect(await findFacts("Proof")).toBeVisible();
 	});
 });

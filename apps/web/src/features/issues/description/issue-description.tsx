@@ -1,9 +1,7 @@
 import { type Description, issueKeys } from "@geonosis/logic/issues";
-import { CommandButton } from "@geonosis/ui/commands";
 import { useLingui } from "@lingui/react/macro";
 import { type Comments, DocumentWords } from "../../comments/embeds";
 import { SavedText, useSavedText } from "../../documents/embeds";
-import { EDIT_DESCRIPTION } from "../issue-commands";
 import { DescriptionVersionLink } from "./description-version-link";
 
 interface IssueDescriptionProps {
@@ -35,13 +33,6 @@ export function IssueDescription({
 			state={state}
 			label={t`Description`}
 			placeholder={t`Add a description`}
-			editButton={
-				<CommandButton
-					commandId={EDIT_DESCRIPTION}
-					size="sm"
-					variant="outline"
-				/>
-			}
 			renderWords={({ words, version }) => (
 				<DocumentWords
 					comments={comments}

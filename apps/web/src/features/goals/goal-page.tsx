@@ -63,7 +63,7 @@ export function GoalPage({ goal, restored }: GoalPageProps) {
 	return (
 		<DetailBody
 			header={<GoalHeader goal={goal} onEdit={() => setEditing("outcome")} />}
-			properties={<GoalProperties goal={goal} horizon={goal.text.horizon} />}
+			properties={<GoalProperties goal={goal} />}
 			reference={<GoalVersions goal={goal} />}
 		>
 			<UnsavedChangesGuard isDirty={() => comments.hasUnsent} />
