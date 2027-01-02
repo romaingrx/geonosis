@@ -175,7 +175,7 @@ export function ActivityDisclosure({
 				</EventLine>
 				<NowLine>{now}</NowLine>
 				<CollapsibleContent>
-					<ul className="mb-2 flex flex-col overflow-hidden rounded-lg border bg-card">
+					<ul className="mb-2 flex flex-col rounded-lg border bg-card">
 						{children}
 					</ul>
 				</CollapsibleContent>

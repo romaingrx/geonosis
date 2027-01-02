@@ -19,10 +19,13 @@
 	--brand-surface: light-dark(#ffffff, #151518);
 	--brand-surface-subtle: light-dark(#f6f6f6, #1b1b1f);
 	--brand-hover: light-dark(#f1f1f1, #202024);
+	--brand-floating: light-dark(#ffffff, #1d1d21);
+	--brand-floating-hover: light-dark(#f1f1f1, #27272c);
 
 	/* Lines */
 	--brand-border-subtle: light-dark(#efefef, #222226);
 	--brand-border: light-dark(#e2e2e3, #2c2c31);
+	--brand-floating-border: light-dark(#e2e2e3, #38383f);
 	--brand-track: light-dark(#e4e4e6, #2e2e34);
 
 	/* Text and icons. `icon-muted` never carries a meaning alone. */

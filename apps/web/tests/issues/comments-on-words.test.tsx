@@ -14,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
+import { marker, openThread, showHidden } from "../comments/open-thread";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -95,7 +96,7 @@ beforeEach(() => {
 });
 
 describe("a comment on words that a run said", () => {
-	it("holds the selected words, and stands under them", async () => {
+	it("holds the selected words, and stands beside them", async () => {
 		const sent: unknown[] = [];
 		server.use(
 			handleWriteComment(async ({ request }) => {
@@ -113,7 +114,7 @@ describe("a comment on words that a run said", () => {
 		);
 		await userEvent.keyboard("Ours or theirs?{Control>}{Enter}{/Control}");
 
-		expect(await screen.findAllByText("Ours or theirs?")).toHaveLength(2);
+		expect(await marker("date")).toBeVisible();
 		expect(sent).toEqual([{ about: COMMENT.about, text: "Ours or theirs?" }]);
 		expect(screen.queryByRole("form")).toBeNull();
 		expect(screen.getByText("date", { selector: "mark" })).toBeVisible();
@@ -134,23 +135,16 @@ describe("a comment on words that a run said", () => {
 		await waitFor(async () =>
 			expect(await screen.findByRole("textbox")).toHaveFocus(),
 		);
-		await userEvent.keyboard("Why?");
+		await userEvent.keyboard("Why?{Escape}");
 		const word = screen.getByText("two", { selector: "mark" });
+		await start(0, 3);
+		await waitFor(async () =>
+			expect(await screen.findByRole("textbox")).toHaveTextContent(""),
+		);
+		await userEvent.keyboard("{Escape}");
 		select(word, 0, 3);
-		await userEvent.click(
-			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
-		);
-		expect(screen.getByRole("textbox")).toHaveTextContent("Why?");
-		select(text, 0, 3);
-		await userEvent.click(
-			screen.getAllByRole("button", { name: "Comment" }).at(-1) ?? word,
-		);
-		await waitFor(() => expect(screen.getAllByRole("textbox")).toHaveLength(2));
-		const first = screen
-			.getAllByRole("textbox")
-			.find((one) => one.textContent === "Why?");
-		expect(first).toBeVisible();
-		expect(first).not.toHaveFocus();
+		await userEvent.click(screen.getByRole("button", { name: "Comment" }));
+		expect(await screen.findByRole("textbox")).toHaveTextContent("Why?");
 	});
 
 	it("has its place also when the activity does not load", async () => {
@@ -163,21 +157,17 @@ describe("a comment on words that a run said", () => {
 		expect(list).toHaveTextContent(/^date.*ada.*Ours or theirs\?/);
 	});
 
-	it("leaves its words without a mark when it is resolved, until a person asks", async () => {
+	it("leaves its words without a mark when it is resolved", async () => {
 		const resolved = { by: "ada", at: AT };
 		show({ runs: [RUN], comments: [{ ...COMMENT, resolved }] });
 		openApp("/issues/7");
 		await userEvent.click(await screen.findByRole("button", { name: /Plan/ }));
 		await screen.findByText("The date comes from checkout.");
 		expect(screen.queryByText("date", { selector: "mark" })).toBeNull();
-		const [section, run] = screen.getAllByRole("button", {
-			name: "Show 1 resolved comment",
-		});
-		if (!section || !run) throw new Error("a place has no button");
-		await userEvent.click(run);
-		expect(screen.getByText("date", { selector: "mark" })).toBeVisible();
+		await showHidden("1 resolved comment");
+		expect(screen.queryByText("date", { selector: "mark" })).toBeNull();
 		expect(screen.getAllByText("Ours or theirs?")).toHaveLength(1);
-		await userEvent.click(section);
+		await showHidden("Show 1 resolved comment");
 		expect(screen.getAllByText("Ours or theirs?")).toHaveLength(2);
 	});
 
@@ -222,8 +212,9 @@ describe("a comment on words that a run said", () => {
 		);
 		await userEvent.type(await screen.findByRole("textbox"), "Ours");
 		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
+		const thread = await openThread("date");
 		await userEvent.click(
-			await screen.findByRole("button", { name: /^Continue your reply to/ }),
+			thread.getByRole("button", { name: /^Continue your reply to/ }),
 		);
 		await waitFor(() =>
 			expect(screen.getByRole("textbox")).toHaveTextContent("Ours"),
@@ -251,12 +242,14 @@ describe("a comment on words that a run said", () => {
 		await userEvent.type(await screen.findByRole("textbox"), "Ours");
 		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
 		const elsewhere = { name: /^Continue your reply to/ };
-		await userEvent.click(await screen.findByRole("button", elsewhere));
+		const thread = await openThread("date");
+		await userEvent.click(thread.getByRole("button", elsewhere));
 		const send = { name: /^Reply(?! to| and)/ };
 		await userEvent.click(await screen.findByRole("button", send));
 		expect(screen.getByRole("button", elsewhere)).toBeDisabled();
 		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
 		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
+		await openThread("date");
 		expect(await screen.findByRole("button", send)).toHaveAttribute(
 			"aria-disabled",
 			"true",

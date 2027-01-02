@@ -87,7 +87,7 @@ function DrawerContent({
 					data-slot="drawer-content"
 					{...modal.popupProps}
 					className={cn(
-						"overlay-dim fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] transform-[translateY(var(--drawer-swipe-movement-y))] flex-col rounded-t-xl border-t bg-background pb-[env(safe-area-inset-bottom)] outline-hidden transition-transform duration-240 ease-out data-ending-style:transform-[translateY(calc(100%+2px))] data-ending-style:duration-160 data-starting-style:transform-[translateY(calc(100%+2px))] data-swiping:duration-0 data-swiping:select-none",
+						"overlay-dim fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] transform-[translateY(var(--drawer-swipe-movement-y))] flex-col rounded-t-xl border-t surface-floating pb-[env(safe-area-inset-bottom)] outline-hidden transition-transform duration-240 ease-out data-ending-style:transform-[translateY(calc(100%+2px))] data-ending-style:duration-160 data-starting-style:transform-[translateY(calc(100%+2px))] data-swiping:duration-0 data-swiping:select-none",
 						className,
 					)}
 					{...props}

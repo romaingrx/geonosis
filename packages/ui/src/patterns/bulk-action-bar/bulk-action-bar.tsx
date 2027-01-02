@@ -21,7 +21,7 @@ export function BulkActionBar({ count, children }: BulkActionBarProps) {
 			role="toolbar"
 			aria-label={t`Selection`}
 			data-slot="bulk-action-bar"
-			className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-1 rounded-lg border bg-popover py-1 pr-1 pl-3 text-popover-foreground shadow-float"
+			className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit items-center gap-1 rounded-lg border surface-floating py-1 pr-1 pl-3"
 		>
 			<Text as="span" className="pr-2 tabular-nums">
 				{plural(count, { one: "# selected", other: "# selected" })}

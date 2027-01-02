@@ -24,7 +24,7 @@ export function SlashMenu({ editor }: { editor: Editor }) {
 			// oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a `select` takes the focus from the text.
 			role="listbox"
 			aria-label={t`Insert a block`}
-			className="z-50 min-w-60 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-float"
+			className="z-50 min-w-60 overflow-y-auto rounded-lg border surface-floating p-1"
 		>
 			{groups.map((group, index) => (
 				<Fragment key={group.join(",")}>

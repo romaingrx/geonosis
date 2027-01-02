@@ -25,11 +25,15 @@ export function EditRegion({
 		props: {
 			"data-slot": "edit-region",
 			className: cn(
-				"-mx-2 cursor-text rounded-md px-2 transition-colors [&:hover:not(:has([data-not-text]:hover,[data-not-text]:focus-within))]:bg-accent",
+				"-mx-2 cursor-text rounded-md px-2 transition-colors [&:hover:not(:has([data-slot=noted-words]:hover,[data-not-text]:hover,[data-not-text]:focus-within))]:bg-accent",
 				className,
 			),
 			onClick: (event: MouseEvent) => {
-				if (!isOnControl(event.target) && !hasSelection()) onEdit();
+				// A window of the text stands elsewhere in the page.
+				const isInside =
+					event.target instanceof Node &&
+					event.currentTarget.contains(event.target);
+				if (isInside && !isOnControl(event.target) && !hasSelection()) onEdit();
 			},
 			children,
 		},
@@ -38,6 +42,7 @@ export function EditRegion({
 
 const isOnControl = (target: EventTarget) =>
 	target instanceof Element &&
-	target.closest(`a, button, [${NOT_TEXT}]`) !== null;
+	target.closest(`a, button, [data-slot="noted-words"], [${NOT_TEXT}]`) !==
+		null;
 
 const hasSelection = () => window.getSelection()?.isCollapsed === false;

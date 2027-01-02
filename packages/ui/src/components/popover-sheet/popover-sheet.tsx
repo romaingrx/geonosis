@@ -137,17 +137,20 @@ export interface PopoverSheetContentProps {
 	side?: "top" | "bottom" | "left" | "right";
 	align?: "start" | "center" | "end";
 	sideOffset?: number;
+	/** What the popover stands beside, if it is not the trigger. The phone
+	 *  sheet ignores it. */
+	anchor?: () => Element | null;
 	/** Styles the popover. The phone sheet ignores it, and the placement. */
 	className?: string;
 	/** The popover only. The phone sheet focuses itself, so the keyboard
 	 *  does not open over it. */
 	initialFocus?: boolean | RefObject<HTMLElement | null>;
 	/** The popover only. */
-	finalFocus?: RefObject<HTMLElement | null>;
+	finalFocus?: RefObject<HTMLElement | null> | (() => HTMLElement | null);
 	/** The phone sheet only: where the focus goes once the sheet is gone,
 	 *  such as back into a text that the sheet changed. A text field there
 	 *  opens the keyboard, so leave it out for a sheet under another one. */
-	sheetFinalFocus?: () => HTMLElement;
+	sheetFinalFocus?: () => HTMLElement | null;
 	"data-slot"?: string;
 	children: ReactNode;
 }
@@ -158,6 +161,7 @@ export function PopoverSheetContent({
 	side,
 	align,
 	sideOffset,
+	anchor,
 	className,
 	initialFocus,
 	finalFocus,
@@ -188,6 +192,7 @@ export function PopoverSheetContent({
 			side={side}
 			align={align}
 			sideOffset={sideOffset}
+			anchor={anchor}
 			className={className}
 			initialFocus={initialFocus}
 			finalFocus={finalFocus}

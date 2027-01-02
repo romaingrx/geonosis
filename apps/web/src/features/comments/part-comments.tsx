@@ -36,7 +36,7 @@ export function PartComments({
 				onResolved={onDone}
 			/>
 			{draft ? (
-				<div className="pt-2">
+				<div className="pt-2 in-data-[slot=note]:pt-0">
 					<CommentForm
 						comments={comments}
 						draft={draft}

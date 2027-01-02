@@ -52,7 +52,7 @@ export function WindowDialog({
 						</div>
 						{bar ? (
 							<div className="sticky bottom-0 flex justify-center pb-4">
-								<div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-popover py-1.5 pr-1.5 pl-3 shadow-float">
+								<div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border surface-floating py-1.5 pr-1.5 pl-3">
 									{bar}
 								</div>
 							</div>

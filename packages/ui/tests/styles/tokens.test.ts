@@ -86,6 +86,7 @@ const FILLS = [
 	"background",
 	"card",
 	"popover",
+	"popover-hover",
 	"well",
 	"muted",
 	"accent",
@@ -104,6 +105,22 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 			contrast(mix(of("foreground"), disabled, of(fill)), of(fill)),
 			"disabled text",
 		).toBeGreaterThanOrEqual(TEXT);
+	});
+
+	it("keep text readable on words with an open thread", () => {
+		for (const opacity of [0.2, 0.3])
+			for (const under of ["background", "card", "popover", "accent"]) {
+				const fill = mix(of("attention"), opacity, of(under));
+				expect(contrast(of("foreground"), fill)).toBeGreaterThanOrEqual(TEXT);
+			}
+	});
+
+	it("keep each level apart from the one below", () => {
+		expect(contrast(of("background"), of("sidebar"))).toBeGreaterThan(1.02);
+		expect(contrast(of("card"), of("background"))).toBeGreaterThan(1.02);
+		// In the light theme, its shadow tells a window from a card.
+		if (scheme === "dark")
+			expect(contrast(of("popover"), of("card"))).toBeGreaterThan(1.05);
 	});
 
 	it("keep each token of a code readable", () => {
@@ -170,7 +187,7 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 	it.each([
 		["accent", "background"],
 		["accent", "card"],
-		["accent", "popover"],
+		["popover-hover", "popover"],
 		["track", "well"],
 		["track", "muted"],
 	])("show a hover: --%s differs from --%s", (hover, fill) => {

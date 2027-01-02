@@ -69,7 +69,7 @@ function AlertDialogContent({
 					{...modal.popupProps}
 					className={cn(
 						MODAL_MOTION,
-						"overlay-dim relative m-auto grid w-full gap-4 rounded-xl border bg-background p-6 shadow-float outline-hidden sm:max-w-lg",
+						"overlay-dim relative m-auto grid w-full gap-4 rounded-xl border surface-floating p-6 outline-hidden sm:max-w-lg",
 						className,
 					)}
 					{...props}

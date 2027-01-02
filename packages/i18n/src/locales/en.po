@@ -178,6 +178,10 @@ msgstr "{changed, plural, one {changed # file} other {changed # files}}"
 msgid "{columnLabel} options"
 msgstr "{columnLabel} options"
 
+#: ../../apps/web/src/features/comments/commented-words.tsx
+msgid "{count, plural, one {# comment on “{words}”} other {# comments on “{words}”}}"
+msgstr "{count, plural, one {# comment on “{words}”} other {# comments on “{words}”}}"
+
 #: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
 msgid "{count, plural, one {# selected} other {# selected}}"
 msgstr "{count, plural, one {# selected} other {# selected}}"
@@ -186,6 +190,10 @@ msgstr "{count, plural, one {# selected} other {# selected}}"
 #: ../ui/src/lib/calendar-day.ts
 msgid "{dayText}, {timeText}"
 msgstr "{dayText}, {timeText}"
+
+#: ../../apps/web/src/features/comments/hidden-threads.tsx
+msgid "{earlier, plural, one {# comment on earlier words} other {# comments on earlier words}}"
+msgstr "{earlier, plural, one {# comment on earlier words} other {# comments on earlier words}}"
 
 #: ../../apps/web/src/features/issues/conversation/work-summary.tsx
 msgid "{failed, plural, one {# failed} other {# failed}}"
@@ -283,6 +291,10 @@ msgstr "{ran, plural, one {ran # command} other {ran # commands}}"
 #: ../../apps/web/src/features/issues/conversation/work-summary.tsx
 msgid "{read, plural, one {read # file} other {read # files}}"
 msgstr "{read, plural, one {read # file} other {read # files}}"
+
+#: ../../apps/web/src/features/comments/hidden-threads.tsx
+msgid "{resolved, plural, one {# resolved comment} other {# resolved comments}}"
+msgstr "{resolved, plural, one {# resolved comment} other {# resolved comments}}"
 
 #: ../../apps/web/src/features/comments/fold-button.tsx
 msgid "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
@@ -603,9 +615,9 @@ msgstr "Code of {title}"
 msgid "Combine"
 msgstr "Combine"
 
+#: ../../apps/web/src/commands/catalog.ts
 #: ../../apps/web/src/features/comments/comment-form.tsx
 #: ../../apps/web/src/features/comments/commented-part.tsx
-#: ../../apps/web/src/features/comments/commented-words.tsx
 msgid "Comment"
 msgstr "Comment"
 
@@ -1784,7 +1796,6 @@ msgstr "Reopen"
 msgid "Reopen the comment “{line}”"
 msgstr "Reopen the comment “{line}”"
 
-#: ../../apps/web/src/features/comments/comment-thread.tsx
 #: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply"
 msgstr "Reply"
@@ -1801,6 +1812,10 @@ msgstr "Reply and resolve"
 #: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply to “{line}”"
 msgstr "Reply to “{line}”"
+
+#: ../../apps/web/src/features/comments/comment-thread.tsx
+msgid "Reply…"
+msgstr "Reply…"
 
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Repos"
@@ -1982,6 +1997,10 @@ msgstr "Select {title}"
 #: ../ui/src/data-table/highlight/selection-checkbox.tsx
 msgid "Select row"
 msgstr "Select row"
+
+#: ../../apps/web/src/features/comments/commented-words.tsx
+msgid "Selected words"
+msgstr "Selected words"
 
 #: ../ui/src/patterns/bulk-action-bar/bulk-action-bar.tsx
 msgid "Selection"
@@ -2580,6 +2599,10 @@ msgstr "You’ll lose anything you’ve entered in this form."
 #: ../../apps/web/src/features/issues/answers/write-form.tsx
 msgid "Your answer"
 msgstr "Your answer"
+
+#: ../../apps/web/src/features/comments/commented-words.tsx
+msgid "Your comment on “{words}”"
+msgstr "Your comment on “{words}”"
 
 #: ../logic/src/errors/display.ts
 msgid "Your last change may not be saved. Check your connection, then reload the page before you try again."

@@ -8,6 +8,14 @@
 	box-decoration-break: clone;
 }
 
+/* Around a Markdown text that is smaller than the one it is about, such as a
+ * comment. */
+@utility markdown-small {
+	--text-prose: var(--text-sm);
+	--text-prose-heading: var(--text-sm);
+	--text-prose-title: var(--text-sm);
+}
+
 /*
  * The look of a Markdown text, the same in the editor and in the view.
  * TipTap gives both the same elements, so nothing here depends on which one

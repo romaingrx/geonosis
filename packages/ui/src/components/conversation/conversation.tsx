@@ -50,7 +50,7 @@ export function Conversation({
 						variant="outline"
 						size="sm"
 						onClick={follow}
-						className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-background shadow-float"
+						className="absolute bottom-3 left-1/2 -translate-x-1/2 surface-floating"
 					>
 						<SortDescIcon />
 						{newestLabel}
