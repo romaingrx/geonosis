@@ -1,37 +1,54 @@
-import type { Goal } from "@geonosis/logic/goals";
-import { PropertyChip, PropertyChips } from "@geonosis/ui/components/property";
+import type { Goal, GoalText } from "@geonosis/logic/goals";
 import { DetailBody, DetailLayout } from "@geonosis/ui/patterns/detail-layout";
-import { TruncatedText } from "@geonosis/ui/value";
-import { useLingui } from "@lingui/react/macro";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
+import { GoalEditor } from "./goal-editor";
+import type { GoalTextField } from "./goal-fields";
 import { GoalHeader } from "./goal-header";
+import { GoalProperties } from "./goal-properties";
+import { GoalVersions } from "./goal-versions";
 import { GoalWords } from "./goal-words";
-import { HORIZONS } from "./horizons";
 
 interface GoalPageProps {
 	goal: Goal;
+	/** The words of an older version, for a person who restores it. */
+	restored?: GoalText;
 }
 
-export function GoalPage({ goal }: GoalPageProps) {
-	const { t, i18n } = useLingui();
+export function GoalPage({ goal, restored }: GoalPageProps) {
+	const navigate = useNavigate();
+	/** The field that the person started with, or null while they read. */
+	const [editing, setEditing] = useState<GoalTextField | null>(
+		restored ? "outcome" : null,
+	);
+	if (editing !== null) {
+		return (
+			<GoalEditor
+				goal={goal}
+				restored={restored}
+				focus={editing}
+				onClose={() => {
+					setEditing(null);
+					if (restored) {
+						void navigate({
+							to: "/goals/$number",
+							params: { number: goal.number },
+							replace: true,
+							ignoreBlocker: true,
+						});
+					}
+				}}
+			/>
+		);
+	}
 	return (
 		<DetailBody
-			header={<GoalHeader goal={goal} />}
-			properties={
-				<PropertyChips>
-					<PropertyChip label={t`Product`}>
-						<TruncatedText text={goal.product} />
-					</PropertyChip>
-					<PropertyChip label={t`Owner`}>
-						<TruncatedText text={goal.owner} />
-					</PropertyChip>
-					<PropertyChip label={t`Roadmap`}>
-						{i18n._(HORIZONS[goal.text.horizon])}
-					</PropertyChip>
-				</PropertyChips>
-			}
+			header={<GoalHeader goal={goal} onEdit={() => setEditing("outcome")} />}
+			properties={<GoalProperties goal={goal} horizon={goal.text.horizon} />}
+			reference={<GoalVersions goal={goal} />}
 		>
 			<DetailLayout>
-				<GoalWords text={goal.text} />
+				<GoalWords text={goal.text} onEdit={setEditing} />
 			</DetailLayout>
 		</DetailBody>
 	);

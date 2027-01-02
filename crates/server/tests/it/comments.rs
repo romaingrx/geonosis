@@ -315,8 +315,8 @@ async fn the_history_names_who_wrote_and_resolved_but_holds_no_words(pool: PgPoo
 async fn a_comment_keeps_the_words_that_it_was_about(pool: PgPool) {
     let work = Work::new(pool).await;
     let first = comment(&work, &folds(1), "Why?").await;
-    reword(&work, VersionNumber::FIRST, 1, "It folds constants").await;
-    let second = comment(&work, &folds(1), "And sums?").await;
+    reword(&work, VersionNumber::FIRST, 2, "It folds constants").await;
+    let second = comment(&work, &folds(2), "And sums?").await;
     reword(&work, VersionNumber::new(2), 3, "It folds all").await;
     assert_eq!(second.words, "It folds constants");
     assert_eq!(first.words, "It folds");

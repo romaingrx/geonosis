@@ -140,7 +140,7 @@ pub(super) struct Asked {
 /// From old to new.
 pub(super) async fn answers(
     db: impl PgExecutor<'_>,
-    issue: IssueId,
+    issue: Option<IssueId>,
     goal: Option<GoalId>,
 ) -> sqlx::Result<Vec<AnswerRow>> {
     sqlx::query_as!(
@@ -149,7 +149,7 @@ pub(super) async fn answers(
             asked_id as "asked: KeyColumn", version, answer as "answer: Choice"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
-        issue.uuid(),
+        issue.map(IssueId::uuid),
         goal.map(GoalId::uuid),
     )
     .fetch_all(db)

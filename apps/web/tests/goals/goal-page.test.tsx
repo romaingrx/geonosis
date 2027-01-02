@@ -4,6 +4,7 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 	handleListIssues,
+	handleListVersions,
 } from "@geonosis/api/msw";
 import type { NewIssue } from "@geonosis/logic/issues";
 import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
@@ -11,13 +12,15 @@ import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "../issues/no-change";
 
 const { server, openApp } = setupApp();
 
 const GOAL = makeGoal();
+
+beforeEach(() => server.use(handleListVersions({ body: { items: [] } })));
 
 /** The server opens issue 8, and `sent` holds what the page asked for. */
 function takeIssues() {

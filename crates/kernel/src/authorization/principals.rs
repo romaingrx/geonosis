@@ -49,7 +49,6 @@ impl Principal {
         match self {
             Self::Person { .. } => match action {
                 Action::WriteGoal
-                | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
                 | Action::WriteComment
@@ -64,7 +63,6 @@ impl Principal {
             Self::Run { issue, .. } => match action {
                 Action::HandInRun => issue == resource.issue,
                 Action::WriteGoal
-                | Action::RewordGoal
                 | Action::WriteIssue
                 | Action::DropIssue
                 | Action::WriteComment
@@ -88,8 +86,7 @@ const fn is_for_geo(action: Action) -> bool {
         | Action::RenewClaim
         | Action::ReleaseClaim { .. }
         | Action::HandInRun => true,
-        Action::RewordGoal
-        | Action::DropIssue
+        Action::DropIssue
         | Action::WriteComment
         | Action::ResolveComment
         | Action::PauseProduct

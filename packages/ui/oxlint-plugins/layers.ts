@@ -33,6 +33,7 @@ const FEATURE_ORDER: readonly string[] = [
 	"preferences",
 	"session",
 	"maps",
+	"documents",
 	"goals",
 	"issues",
 	"waiting",

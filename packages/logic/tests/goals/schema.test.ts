@@ -8,8 +8,8 @@ const FIELDS: NewGoalFields = {
 	interface: null,
 	horizon: "now",
 	criteria: [
-		{ text: "It folds", check: "Run it" },
-		{ text: "It keeps errors", check: "Read a trace" },
+		{ criterion: null, text: "It folds", check: "Run it" },
+		{ criterion: null, text: "It keeps errors", check: "Read a trace" },
 	],
 };
 
@@ -23,9 +23,9 @@ describe("newGoalSchema", () => {
 				interface: "",
 				horizon: "now",
 				criteria: [
-					{ id: "1", revision: 1, text: "It folds", check: "Run it" },
+					{ id: "1.1", revision: 1, text: "It folds", check: "Run it" },
 					{
-						id: "2",
+						id: "1.2",
 						revision: 1,
 						text: "It keeps errors",
 						check: "Read a trace",

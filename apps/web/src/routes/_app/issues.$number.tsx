@@ -17,7 +17,7 @@ import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/issues/$number")({
 	staticData: { destination: null, section: "/issues" },
-	params: numberParams(issueNumberSchema),
+	params: numberParams({ number: issueNumberSchema }),
 	loader: async ({ context: { client, queryClient }, params }) => {
 		// Their sections wait for them, and show their failures.
 		queryClient

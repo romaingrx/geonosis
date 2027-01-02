@@ -30,6 +30,11 @@ export const zAnswerer = z.union([
     })
 ]);
 
+export const zApprovedEdit = z.object({
+    edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    version: z.string()
+});
+
 export const zAtifAgent = z.object({
     name: z.string(),
     version: z.string().nullish()
@@ -250,6 +255,7 @@ export const zErrorCode = z.enum([
     'goal_not_found',
     'decision_not_found',
     'comment_not_found',
+    'document_not_found',
     'run_not_found',
     'map_not_found',
     'conversation_not_found',
@@ -310,6 +316,14 @@ export const zGoalText = z.object({
     interface: z.string(),
     outcome: z.string().min(1),
     why: z.string().min(1)
+});
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export const zContent = z.object({
+    content: zGoalText,
+    kind: z.enum(['goal'])
 });
 
 export const zIssueState = z.enum([
@@ -432,6 +446,11 @@ export const zNewAnswer = z.object({
     version: z.string()
 });
 
+export const zNewVersion = z.object({
+    content: zContent,
+    read: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 /**
  * How a run ended.
  */
@@ -470,6 +489,8 @@ export const zPlantedMistake = z.object({
 export const zProductName = z.string().min(1).max(60).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 
 export const zGoal = z.object({
+    approved: z.array(zApprovedEdit),
+    document: z.uuid(),
     edit: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     owner: z.string(),
@@ -664,6 +685,10 @@ export const zRunSummary = z.union([
         kind: z.enum(['hidden'])
     })
 ]);
+
+export const zSavedVersion = z.object({
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
 
 /**
  * What speaks against a build.
@@ -1092,6 +1117,27 @@ export const zTriedCheck = z.object({
     on_stub: zVerdict
 });
 
+export const zVersionInfo = z.object({
+    at: zTimestamp,
+    by: z.string(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
+ * It never changes.
+ */
+export const zVersion = z.object({
+    content: zContent,
+    info: zVersionInfo
+});
+
+/**
+ * From new to old.
+ */
+export const zVersions = z.object({
+    items: z.array(zVersionInfo)
+});
+
 export const zWork = z.union([
     z.object({
         agent: zAgent,
@@ -1193,6 +1239,27 @@ export const zAnswerDecisionPath = z.object({
 });
 
 export const zAnswerDecisionResponse = z.void();
+
+export const zListVersionsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListVersionsResponse = zVersions;
+
+export const zSaveVersionBody = zNewVersion;
+
+export const zSaveVersionPath = z.object({
+    id: z.uuid()
+});
+
+export const zSaveVersionResponse = zSavedVersion;
+
+export const zGetVersionPath = z.object({
+    id: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+export const zGetVersionResponse = zVersion;
 
 /**
  * It may call this model

@@ -74,9 +74,8 @@ impl Content for Words {
         &self,
         before: Option<&GoalText>,
         number: VersionNumber,
-        may: impl Fn(Action) -> bool,
     ) -> Result<(), InvalidRevision> {
         let before = before.map_or(&[][..], |text| &text.criteria);
-        revisions::check(number, before, &self.0.criteria, may(Action::RewordGoal))
+        revisions::check(number, before, &self.0.criteria)
     }
 }

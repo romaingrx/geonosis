@@ -6,6 +6,7 @@
 	"sideEffects": false,
 	"exports": {
 		"./clients": "./src/clients/index.ts",
+		"./documents": "./src/documents/index.ts",
 		"./errors": "./src/errors/index.ts",
 		"./events": "./src/events/index.ts",
 		"./forms": "./src/forms/index.ts",

@@ -4,6 +4,7 @@ pub mod checks;
 pub mod comments;
 pub mod commits;
 pub mod decisions;
+pub mod documents;
 pub mod errors;
 pub mod feed;
 pub mod goals;

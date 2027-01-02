@@ -15,6 +15,8 @@ interface OpenDecisionsProps {
 	issue: number;
 	decisions: ReadonlyArray<Decision>;
 	runs: ReadonlyArray<Run>;
+	/** What changed since the last yes to the goal. */
+	goalChange: ReactNode;
 	/** What a yes to the change of the map allows. */
 	mapChange: ReactNode;
 	comments: Comments;
@@ -24,6 +26,7 @@ export function OpenDecisions({
 	issue,
 	decisions,
 	runs,
+	goalChange,
 	mapChange,
 	comments,
 }: OpenDecisionsProps) {
@@ -69,6 +72,7 @@ export function OpenDecisions({
 							) : null}
 							<div className="px-3 pt-1 pb-2 empty:hidden sm:pl-7.5">
 								<CodeLinks subject={decision.subject} />
+								{decision.subject.kind === "goal" ? goalChange : null}
 							</div>
 							{decision.subject.kind === "map_change" ? (
 								<div className="px-3 pt-1 pb-3 sm:pl-7.5">

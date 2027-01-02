@@ -3,6 +3,7 @@ import {
 	handleGetSession,
 	handleListIssues,
 	handleListMaps,
+	handleListVersions,
 } from "@geonosis/api/msw";
 import type { NewGoal } from "@geonosis/logic/goals";
 import { errorResponse, makeGoal } from "@geonosis/logic/testing";
@@ -12,10 +13,12 @@ import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setupApp } from "../app";
 
 const { server, openApp } = setupApp();
+
+beforeEach(() => server.use(handleListVersions({ body: { items: [] } })));
 
 const maps = (...products: string[]) =>
 	handleListMaps({
@@ -52,7 +55,10 @@ async function fillIn(user: UserEvent) {
 		await screen.findByRole("textbox", { name: "Outcome" }),
 		"Constants are folded",
 	);
-	await user.type(field("Why"), "Programs start faster");
+	await user.type(
+		await screen.findByRole("textbox", { name: "Why" }),
+		"Programs start faster",
+	);
 	await choose(user, "Roadmap", "Next");
 	await user.type(field("What must be true"), "It folds sums");
 	await user.type(field("How to check it"), "Run fold_sums");
@@ -97,13 +103,13 @@ describe("the page that writes a goal", () => {
 					horizon: "next",
 					criteria: [
 						{
-							id: "1",
+							id: "1.1",
 							revision: 1,
 							text: "It folds sums",
 							check: "Run fold_sums",
 						},
 						{
-							id: "2",
+							id: "1.2",
 							revision: 1,
 							text: "It keeps errors",
 							check: "Read a trace",
@@ -233,6 +239,6 @@ describe("the page that writes a goal", () => {
 			await screen.findByRole("button", { name: "Keep editing" }),
 		);
 		expect(router.state.location.pathname).toBe("/goals/new");
-		expect(field("Why")).toHaveValue("Programs start faster");
+		expect(field("Why")).toHaveTextContent("Programs start faster");
 	});
 });

@@ -49,7 +49,7 @@ pub(crate) async fn lock(
         Some(goal) => goals::find(&mut *db, goal.into()).await?,
         None => None,
     };
-    let answers = decisions::answers(&mut *db, id, goal.as_ref().map(|goal| goal.id)).await?;
+    let answers = decisions::answers(&mut *db, Some(id), goal.as_ref().map(|goal| goal.id)).await?;
     let owner = PersonId::from(row.owner);
 
     let issue = issues::Issue {
