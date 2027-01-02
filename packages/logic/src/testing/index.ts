@@ -11,3 +11,4 @@ export {
 } from "./issues";
 export { createTestQueryClient } from "./query-client";
 export { makeSession } from "./session";
+export { openSignals } from "./signals";

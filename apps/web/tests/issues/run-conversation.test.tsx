@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 const AT = "2027-01-01T19:38:00Z";
 const ID = "01a2c1ba-0000-7000-8000-000000000001";
@@ -144,7 +144,7 @@ it("shows a new step without a click", async () => {
 	await screen.findByRole("link", { name: "Reading fold.py" });
 
 	keep([...RECORDS, ...TESTS]);
-	await act(() => vi.advanceTimersByTimeAsync(15_000));
+	await tell({ kind: "conversation", run: ID });
 
 	expect(
 		await screen.findByRole("link", { name: "Running pytest" }),

@@ -1,4 +1,7 @@
-use axum::{body::Body, http::Request};
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use kernel::{
     comments::{CONTEXT_LIMIT, QUOTE_LIMIT, Remark},
     issues::Title,
@@ -7,6 +10,7 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use sqlx::{PgPool, types::Uuid};
+use tower::ServiceExt as _;
 
 use crate::{
     client::{ada, people_app, send},
@@ -99,6 +103,12 @@ async fn the_server_has_every_endpoint_of_the_contract(pool: PgPool) {
                 )
                 .body(Body::empty())
                 .unwrap();
+            if path == "/api/signals" {
+                let Ok(response) = app.oneshot(request).await;
+                // It has no end to wait for.
+                is_served |= response.status() == StatusCode::OK;
+                continue;
+            }
             let (_, body): (_, Value) = send(app, request).await;
             let code = body["code"].as_str().unwrap_or_default();
             is_served |= !["unknown_path", "method_not_allowed"].contains(&code);

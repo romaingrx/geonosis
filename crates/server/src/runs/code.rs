@@ -4,18 +4,26 @@ mod routes;
 
 use std::io;
 
-use api::code::{CodePart, CodePiece, LiveCodePage};
+use api::{
+    code::{CodePart, CodePiece, LiveCodePage},
+    signals::Signal,
+};
 use kernel::{
     ids::RunId,
     runs::{Job, Run},
 };
+use sqlx::PgPool;
 use thiserror::Error;
+use tokio::time::sleep;
 
 pub(crate) use self::routes::{PeopleContract, people_routes};
 use super::{Runs, conversation::ConversationError};
 use crate::{
     journal::{Extent, Journal, JournalError, Lines, ReadError},
+    keys::Key as _,
     pages::Slice,
+    reports::report,
+    signals,
 };
 
 #[derive(Debug, Error)]
@@ -38,18 +46,50 @@ pub(super) enum AddCodeError {
     NoBuild,
     #[error(transparent)]
     Unkept(#[from] JournalError),
+    #[error("cannot read the files of core: {0}")]
+    Failed(#[from] io::Error),
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
 }
 
 /// Keeps what `geo` saw, and returns where the next part starts.
 pub(super) async fn add(
     run: &Run,
     journal: &Journal,
+    pool: &PgPool,
     part: &CodePart,
 ) -> Result<u64, AddCodeError> {
     if !is_build(run) {
         return Err(AddCodeError::NoBuild);
     }
-    Ok(journal.append(run.id, part.position, &part.pieces).await?)
+    let was_old = is_old(journal, run.id).await?;
+    let next = journal.append(run.id, part.position, &part.pieces).await?;
+    let signal = Signal::Code { run: run.id.uuid() };
+    if was_old || !part.pieces.is_empty() {
+        signals::send(pool, &signal).await?;
+    }
+    tokio::spawn(tell_when_old(run.id, journal.clone(), pool.clone(), signal));
+    Ok(next)
+}
+
+/// Nothing else happens when a pod goes silent. Each part starts one, and only the one of the
+/// last part has something to tell.
+async fn tell_when_old(run: RunId, journal: Journal, pool: PgPool, signal: Signal) {
+    sleep(CodePart::SILENCE).await;
+    let told = async {
+        if is_old(&journal, run).await? {
+            signals::send(&pool, &signal).await?;
+        }
+        Ok::<_, AddCodeError>(())
+    };
+    if let Err(error) = told.await {
+        report(&error);
+    }
+}
+
+async fn is_old(journal: &Journal, run: RunId) -> io::Result<bool> {
+    let extent = journal.extent(run).await?;
+    Ok(extent.is_none_or(|extent| !is_current(extent, true)))
 }
 
 impl Runs {

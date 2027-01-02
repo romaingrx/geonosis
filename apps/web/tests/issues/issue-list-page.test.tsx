@@ -24,7 +24,7 @@ import {
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 function issue(number: number, fields: Partial<Issue> = {}): Issue {
 	return makeIssue({ number, title: `Issue ${number}`, ...fields });
@@ -87,7 +87,7 @@ describe("the list of issues", () => {
 		server.use(
 			handleListIssues({ body: { items: [issue(4), ...ISSUES], next: null } }),
 		);
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		expect(await row(4)).toBeVisible();
 	});
 

@@ -1715,6 +1715,21 @@ export const SignInWay = { NOTHING: 'nothing', GITHUB: 'github' } as const;
 export type SignInWay = typeof SignInWay[keyof typeof SignInWay];
 
 /**
+ * What can have changed. It never says how, so a page reads it again as usual.
+ */
+export type Signal = {
+    kind: 'anything';
+} | {
+    kind: 'saved';
+} | {
+    kind: 'conversation';
+    run: string;
+} | {
+    kind: 'code';
+    run: string;
+};
+
+/**
  * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
  * them again when they come more than once.
  */
@@ -3173,3 +3188,33 @@ export type ComeBackErrors = {
 };
 
 export type ComeBackError = ComeBackErrors[keyof ComeBackErrors];
+
+export type FollowSignalsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/signals';
+};
+
+export type FollowSignalsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type FollowSignalsError = FollowSignalsErrors[keyof FollowSignalsErrors];
+
+export type FollowSignalsResponses = {
+    200: Signal;
+};
+
+export type FollowSignalsResponse = FollowSignalsResponses[keyof FollowSignalsResponses];

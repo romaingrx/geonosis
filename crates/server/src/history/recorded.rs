@@ -1,3 +1,4 @@
+use api::signals::Signal;
 use kernel::actors::By;
 use sqlx::{Postgres, Transaction};
 
@@ -5,7 +6,7 @@ use super::{
     Entry,
     store::{self, Row},
 };
-use crate::events::Event;
+use crate::{events::Event, signals};
 
 #[derive(Debug)]
 pub struct Recorded {
@@ -57,6 +58,7 @@ impl Recorded {
                 return Ok(Saved::Before);
             }
         }
+        signals::send(&mut *self.transaction, &Signal::Saved).await?;
         self.transaction.commit().await?;
         Ok(Saved::Now)
     }

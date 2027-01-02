@@ -10,7 +10,7 @@ use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
     process::{Child, Command},
-    time::{Duration, sleep},
+    time::{Duration, sleep, timeout},
 };
 
 use crate::{
@@ -363,4 +363,19 @@ async fn a_signal_to_stop_lets_an_open_request_end_first(pool: PgPool) {
         assert!(answer.starts_with("HTTP/1.1 200"), "{signal}: {answer}");
         assert!(child.wait().await.unwrap().success(), "{signal}");
     }
+}
+
+#[sqlx::test]
+async fn an_open_page_does_not_hold_up_the_end(pool: PgPool) {
+    let (mut child, people, _) = start(&pool).await;
+    let mut page = TcpStream::connect(people).await.unwrap();
+    let request = "GET /api/signals HTTP/1.1\r\nhost: localhost\r\n\r\n";
+    page.write_all(request.as_bytes()).await.unwrap();
+    assert!(page.read(&mut [0; 1024]).await.unwrap() > 0);
+
+    let id = child.id().unwrap().to_string();
+    let sent = Command::new("kill").args(["-TERM", &id]).status().await;
+    assert!(sent.unwrap().success());
+    let ended = timeout(Duration::from_secs(3), child.wait()).await;
+    assert!(ended.unwrap().unwrap().success());
 }

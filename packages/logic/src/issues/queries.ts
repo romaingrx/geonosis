@@ -17,30 +17,15 @@ import {
 	zListIssuesResponse,
 	zListOpenDecisionsResponse,
 } from "@geonosis/api/zod";
-import type { QueryState } from "@tanstack/react-query";
-import { sdkPagesQuery, sdkQuery } from "../clients";
-import type { RequestError } from "../errors";
+import { SAVED, sdkPagesQuery, sdkQuery } from "../clients";
 import { issueKeys, type PartFile } from "./keys";
-
-/** An agent or core can change an issue at any time. */
-const REFRESH_INTERVAL_MS = 5000;
-const REFRESH_INTERVAL_AFTER_FAILED_PAGE_MS = 60_000;
-
-/** A refresh clears the error of a next page, so a person gets time to read it. */
-function refreshPages({ state }: { state: QueryState<unknown, RequestError> }) {
-	const isNextPageFailed =
-		state.status === "error" && state.fetchMeta?.fetchMore !== undefined;
-	return isNextPageFailed
-		? REFRESH_INTERVAL_AFTER_FAILED_PAGE_MS
-		: REFRESH_INTERVAL_MS;
-}
 
 export function issueQueryOptions(client: Client, number: number) {
 	return sdkQuery({
 		queryKey: issueKeys.detail(number),
 		schema: zGetIssueResponse,
 		send: (signal) => getIssue({ client, path: { number }, signal }),
-		refetchInterval: REFRESH_INTERVAL_MS,
+		changesWith: [SAVED],
 	});
 }
 
@@ -50,7 +35,7 @@ export function issueChangeQueryOptions(client: Client, number: number) {
 		queryKey: issueKeys.change(number),
 		schema: zGetIssueChangeResponse,
 		send: (signal) => getIssueChange({ client, path: { number }, signal }),
-		refetchInterval: REFRESH_INTERVAL_MS,
+		changesWith: [SAVED],
 	});
 }
 
@@ -99,7 +84,7 @@ export function openDecisionsQueryOptions(client: Client) {
 		queryKey: issueKeys.openDecisions(),
 		schema: zListOpenDecisionsResponse,
 		send: (signal) => listOpenDecisions({ client, signal }),
-		refetchInterval: REFRESH_INTERVAL_MS,
+		changesWith: [SAVED],
 	});
 }
 
@@ -108,7 +93,7 @@ export function issueListQueryOptions(client: Client) {
 		queryKey: issueKeys.list(),
 		schema: zListIssuesResponse,
 		send: (cursor, signal) => listIssues({ client, query: { cursor }, signal }),
-		refetchInterval: refreshPages,
+		changesWith: [SAVED],
 	});
 }
 
@@ -119,6 +104,6 @@ export function issueHistoryQueryOptions(client: Client, number: number) {
 		schema: zGetIssueHistoryResponse,
 		send: (cursor, signal) =>
 			getIssueHistory({ client, path: { number }, query: { cursor }, signal }),
-		refetchInterval: refreshPages,
+		changesWith: [SAVED],
 	});
 }

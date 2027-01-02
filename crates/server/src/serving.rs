@@ -19,6 +19,7 @@ use crate::{
     http::REQUEST_LIMIT,
     products::Products,
     reconciler::ProductPods,
+    signals::Signals,
     tokens::Tokens,
 };
 
@@ -59,14 +60,21 @@ pub async fn serve(
     core: impl Future<Output = Infallible>,
 ) -> io::Result<()> {
     let for_people = listeners.people;
+    let signals = Signals::default();
+    let relay_pool = pool.clone();
     let people_app = people_app(
         pool.clone(),
         for_people.sign_in,
         for_people.github,
         conversations.clone(),
+        signals.clone(),
     );
-    let people =
-        axum::serve(for_people.listener, people_app).with_graceful_shutdown(stop_signal()?);
+    let stop_people = stop_signal()?;
+    let stop_signals = signals.clone();
+    let people = axum::serve(for_people.listener, people_app).with_graceful_shutdown(async move {
+        stop_people.await;
+        stop_signals.end();
+    });
     let stop_pods = stop_signal()?;
     let pods = async {
         match listeners.pods {
@@ -91,6 +99,7 @@ pub async fn serve(
     let core = async {
         select! {
             never = core => match never {},
+            never = signals.relay(&relay_pool) => never,
             () = stop_core => Ok(()),
         }
     };

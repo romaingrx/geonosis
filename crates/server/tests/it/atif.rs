@@ -26,6 +26,7 @@ use server::{
     authentication::SignIn,
     conversations::{Conversations, Limits},
     github::GitHub,
+    signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::sleep;
@@ -172,6 +173,7 @@ impl Work {
             SignIn::Off(person),
             GitHub::default(),
             core,
+            Signals::default(),
         );
         let ask = Request::get(path_of(run)).body(Body::empty()).unwrap();
         let (status, page) = send(app, ask).await;
