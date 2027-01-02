@@ -6,12 +6,16 @@ mod service;
 mod store;
 
 use api::{
-    comments::{self as wire, CommentPart},
+    comments::{self as wire, CommentPart, PassageSource},
     times::Timestamp,
 };
-use kernel::{comments::Part, ids::CommentId};
+use kernel::{
+    comments::{Part, Source},
+    ids::CommentId,
+};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
+use uuid::Uuid;
 
 pub use self::service::{CommentError, Comments};
 pub(crate) use self::{
@@ -32,9 +36,33 @@ pub(crate) struct Comment {
     /// What the part said then. A change of the map is JSON.
     pub(crate) words: String,
     pub(crate) text: String,
+    pub(crate) by: Login,
+    at: OffsetDateTime,
+    /// From old to new.
+    pub(crate) replies: Vec<Reply>,
+    /// None while it is open.
+    resolved: Option<Resolution>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Reply {
+    pub(crate) id: Uuid,
+    pub(crate) text: String,
+    pub(crate) by: Login,
+    at: OffsetDateTime,
+}
+
+/// Whether the next agents read it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Open,
+    Resolved,
+}
+
+#[derive(Clone)]
+struct Resolution {
     by: Login,
     at: OffsetDateTime,
-    is_open: bool,
 }
 
 /// The row of the comment says what it is about, and holds every word.
@@ -43,8 +71,12 @@ pub(crate) struct Comment {
 pub enum CommentFact {
     #[serde(rename = "comment.written")]
     Written,
+    #[serde(rename = "comment.replied")]
+    Replied { reply: Uuid },
     #[serde(rename = "comment.resolved")]
     Resolved,
+    #[serde(rename = "comment.reopened")]
+    Reopened,
 }
 
 impl Subject for CommentId {
@@ -59,7 +91,10 @@ impl Subject for CommentId {
 
     fn told(fact: &CommentFact) -> Option<Message> {
         match fact {
-            CommentFact::Written | CommentFact::Resolved => None,
+            CommentFact::Written
+            | CommentFact::Replied { .. }
+            | CommentFact::Resolved
+            | CommentFact::Reopened => None,
         }
     }
 }
@@ -69,7 +104,10 @@ impl Comment {
         match self.about {
             CommentPart::Cover { .. } => Part::Cover,
             CommentPart::MapChange { .. } => Part::MapChange,
-            CommentPart::RunPassage { .. } => Part::RunPassage,
+            CommentPart::Passage {
+                source: PassageSource::Run { .. },
+                ..
+            } => Part::Passage(Source::Run),
         }
     }
 }
@@ -83,6 +121,22 @@ impl From<Comment> for wire::Comment {
             text: comment.text,
             by: comment.by.as_str().to_owned(),
             at: Timestamp(comment.at),
+            replies: comment.replies.into_iter().map(Into::into).collect(),
+            resolved: comment.resolved.map(|resolved| wire::CommentResolution {
+                by: resolved.by.as_str().to_owned(),
+                at: Timestamp(resolved.at),
+            }),
+        }
+    }
+}
+
+impl From<Reply> for wire::CommentReply {
+    fn from(reply: Reply) -> Self {
+        Self {
+            id: reply.id,
+            text: reply.text,
+            by: reply.by.as_str().to_owned(),
+            at: Timestamp(reply.at),
         }
     }
 }

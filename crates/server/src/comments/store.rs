@@ -6,10 +6,11 @@ use kernel::{
     ids::{CommentId, IssueId, PersonId},
     products::ProductName,
 };
-use sqlx::{PgExecutor, types::Json};
+use sqlx::{PgConnection, PgExecutor, types::Json};
 use time::OffsetDateTime;
+use uuid::Uuid;
 
-use super::Comment;
+use super::{Comment, Reply, Resolution, State};
 use crate::{
     columns::{LoginColumn, ProductColumn, json},
     goals::Goal,
@@ -24,13 +25,21 @@ struct Row {
     text: String,
     by: LoginColumn,
     at: OffsetDateTime,
-    is_open: bool,
+    resolved_by: Option<LoginColumn>,
+    resolved_at: Option<OffsetDateTime>,
+}
+
+struct ReplyRow {
+    id: Uuid,
+    text: String,
+    by: LoginColumn,
+    at: OffsetDateTime,
 }
 
 pub(super) struct Locked {
     pub(super) issue: IssueId,
     pub(super) product: ProductName,
-    pub(super) is_open: bool,
+    pub(super) state: State,
 }
 
 impl TryFrom<Row> for Comment {
@@ -45,8 +54,23 @@ impl TryFrom<Row> for Comment {
             text: row.text,
             by: row.by.into(),
             at: row.at,
-            is_open: row.is_open,
+            replies: Vec::new(),
+            resolved: row
+                .resolved_by
+                .zip(row.resolved_at)
+                .map(|(by, at)| Resolution { by: by.into(), at }),
         })
+    }
+}
+
+impl From<ReplyRow> for Reply {
+    fn from(row: ReplyRow) -> Self {
+        Self {
+            id: row.id,
+            text: row.text,
+            by: row.by.into(),
+            at: row.at,
+        }
     }
 }
 
@@ -64,7 +88,7 @@ fn words(part: &CommentPart, criteria: Option<Json<Vec<Criterion>>>) -> sqlx::Re
         CommentPart::MapChange { difference } => {
             serde_json::to_string(difference).map_err(|error| sqlx::Error::Decode(error.into()))
         }
-        CommentPart::RunPassage { quote, .. } => Ok(quote.exact.clone()),
+        CommentPart::Passage { quote, .. } => Ok(quote.exact.clone()),
     }
 }
 
@@ -77,37 +101,64 @@ const fn is_criterion(part: &CommentPart) -> bool {
             cover: Covered::Promise { .. },
         }
         | CommentPart::MapChange { .. }
-        | CommentPart::RunPassage { .. } => false,
+        | CommentPart::Passage { .. } => false,
     }
 }
 
 /// From old to new, also those that are resolved.
 pub(crate) async fn of_issue(
-    db: impl PgExecutor<'_>,
+    db: &mut PgConnection,
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
     let rows = sqlx::query_as!(
         Row,
         r#"select comment.id as "id: KeyColumn", about as "about: Json<CommentPart>",
-            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
-            written_at as at, resolved_at is null as "is_open!"
+            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>",
+            text, author.login as "by: LoginColumn", written_at as at,
+            resolver.login as "resolved_by?: LoginColumn", resolved_at
         from comment
-        join person on person.id = written_by
+        join person author on author.id = written_by
+        left join person resolver on resolver.id = resolved_by
         where issue_id = $1"#,
+        issue.uuid(),
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let mut comments = rows
+        .into_iter()
+        .map(|row| Comment::try_from(row).map(|comment| (comment.id, comment)))
+        .collect::<sqlx::Result<BTreeMap<_, _>>>()?;
+    let replies = sqlx::query!(
+        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
+            login as "by: LoginColumn", reply.written_at as at
+        from comment_reply reply
+        join comment on comment.id = comment_id
+        join person on person.id = reply.written_by
+        where issue_id = $1
+        order by reply.id"#,
         issue.uuid(),
     )
     .fetch_all(db)
     .await?;
-    let comments = rows.into_iter().map(Comment::try_from);
-    comments
-        .map(|comment| comment.map(|comment| (comment.id, comment)))
-        .collect()
+    for row in replies {
+        if let Some(comment) = comments.get_mut(&row.comment.into()) {
+            comment.replies.push(Reply {
+                id: row.id,
+                text: row.text,
+                by: row.by.into(),
+                at: row.at,
+            });
+        }
+    }
+    Ok(comments)
 }
 
 /// Those that nobody has resolved, from old to new.
-pub(crate) async fn open(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Vec<Comment>> {
+pub(crate) async fn open(db: &mut PgConnection, issue: IssueId) -> sqlx::Result<Vec<Comment>> {
     let comments = of_issue(db, issue).await?.into_values();
-    Ok(comments.filter(|comment| comment.is_open).collect())
+    Ok(comments
+        .filter(|comment| comment.resolved.is_none())
+        .collect())
 }
 
 pub(super) async fn insert(
@@ -127,8 +178,9 @@ pub(super) async fn insert(
             returning *
         )
         select written.id as "id: KeyColumn", about as "about: Json<CommentPart>",
-            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>", text, login as "by: LoginColumn",
-            written_at as at, resolved_at is null as "is_open!"
+            content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>",
+            text, login as "by: LoginColumn", written_at as at,
+            null as "resolved_by: LoginColumn", resolved_at
         from written
         join person on person.id = written_by"#,
         issue.uuid(),
@@ -143,7 +195,7 @@ pub(super) async fn insert(
     row.try_into()
 }
 
-/// Keeps others from resolving it until the end of the transaction.
+/// Keeps others from changing its state until the end of the transaction.
 pub(super) async fn lock(
     db: impl PgExecutor<'_>,
     comment: CommentId,
@@ -160,16 +212,52 @@ pub(super) async fn lock(
     Ok(row.map(|row| Locked {
         issue: row.issue.into(),
         product: row.product.into(),
-        is_open: row.is_open,
+        state: if row.is_open {
+            State::Open
+        } else {
+            State::Resolved
+        },
     }))
 }
 
-pub(super) async fn resolve(db: impl PgExecutor<'_>, comment: CommentId) -> sqlx::Result<bool> {
-    let resolved = sqlx::query!(
-        "update comment set resolved_at = now() where id = $1 and resolved_at is null",
+pub(super) async fn reply(
+    db: impl PgExecutor<'_>,
+    comment: CommentId,
+    person: PersonId,
+    remark: &Remark,
+) -> sqlx::Result<Reply> {
+    let row = sqlx::query_as!(
+        ReplyRow,
+        r#"with written as (
+            insert into comment_reply (comment_id, text, written_by) values ($1, $2, $3)
+            returning *
+        )
+        select written.id, text, login as "by: LoginColumn", written_at as at
+        from written
+        join person on person.id = written_by"#,
         comment.uuid(),
+        remark.as_str(),
+        person.uuid(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(row.into())
+}
+
+/// Nobody has resolved an open comment.
+pub(super) async fn set_resolved(
+    db: impl PgExecutor<'_>,
+    comment: CommentId,
+    by: Option<PersonId>,
+) -> sqlx::Result<bool> {
+    let set = sqlx::query!(
+        "update comment
+        set resolved_by = $2, resolved_at = case when $2::uuid is not null then now() end
+        where id = $1",
+        comment.uuid(),
+        by.map(PersonId::uuid),
     )
     .execute(db)
     .await?;
-    Ok(resolved.rows_affected() == 1)
+    Ok(set.rows_affected() == 1)
 }

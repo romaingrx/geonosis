@@ -3,7 +3,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    comments::Comment,
+    comments::{Comment, CommentReply},
     decisions::{AnswerReason, Topic},
     issues::{IssuePlan, IssueState},
     runs::{Cause, Job, Outcome},
@@ -147,7 +147,14 @@ pub enum IssueChange {
     Commented {
         comment: Comment,
     },
+    CommentReplied {
+        comment: Comment,
+        reply: CommentReply,
+    },
     CommentResolved {
+        comment: Comment,
+    },
+    CommentReopened {
         comment: Comment,
     },
 }

@@ -352,7 +352,7 @@ export type Cause = typeof Cause[keyof typeof Cause];
  */
 export type ChangeDetails = {
     /**
-     * Those that nobody has resolved, from old to new.
+     * From old to new, also those that are resolved.
      */
     comments: Array<Comment>;
     /**
@@ -396,7 +396,7 @@ export type CheckResult = {
 };
 
 /**
- * What a person says about one part of an issue.
+ * What a person says about one part of an issue, with everything that people answered.
  */
 export type Comment = {
     about: CommentPart;
@@ -406,6 +406,11 @@ export type Comment = {
      */
     by: string;
     id: string;
+    /**
+     * From old to new.
+     */
+    replies: Array<CommentReply>;
+    resolved?: CommentResolution | null;
     text: string;
     /**
      * What the part said then. A change of the map is JSON, as agents read it.
@@ -423,9 +428,27 @@ export type CommentPart = {
     difference: MapDifference;
     kind: 'map_change';
 } | {
-    kind: 'run_passage';
+    kind: 'passage';
     quote: TextQuote;
-    run: string;
+    source: PassageSource;
+};
+
+export type CommentReply = {
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    text: string;
+};
+
+/**
+ * Who resolved a comment.
+ */
+export type CommentResolution = {
+    at: Timestamp;
+    by: string;
 };
 
 /**
@@ -826,7 +849,14 @@ export type IssueChange = {
     kind: 'commented';
 } | {
     comment: Comment;
+    kind: 'comment_replied';
+    reply: CommentReply;
+} | {
+    comment: Comment;
     kind: 'comment_resolved';
+} | {
+    comment: Comment;
+    kind: 'comment_reopened';
 };
 
 /**
@@ -1025,6 +1055,14 @@ export type NewIssue = {
     title: string;
 };
 
+export type NewReply = {
+    /**
+     * Whether the comment is then resolved. Without it, the reply opens a resolved one again.
+     */
+    resolve: boolean;
+    text: string;
+};
+
 export type NewVersion = {
     content: Content;
     /**
@@ -1115,6 +1153,14 @@ export type PartDifference = {
      * The title of the issue when there is none.
      */
     title: string | null;
+};
+
+/**
+ * What a run said.
+ */
+export type PassageSource = {
+    kind: 'run';
+    run: string;
 };
 
 export type Place = {
@@ -1454,6 +1500,74 @@ export type WrittenCheck = {
     name: string;
     proves: Array<Covered>;
 };
+
+export type ReopenCommentData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/reopen';
+};
+
+export type ReopenCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ReopenCommentError = ReopenCommentErrors[keyof ReopenCommentErrors];
+
+export type ReopenCommentResponses = {
+    204: void;
+};
+
+export type ReopenCommentResponse = ReopenCommentResponses[keyof ReopenCommentResponses];
+
+export type ReplyToCommentData = {
+    body: NewReply;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/replies';
+};
+
+export type ReplyToCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ReplyToCommentError = ReplyToCommentErrors[keyof ReplyToCommentErrors];
+
+export type ReplyToCommentResponses = {
+    201: CommentReply;
+};
+
+export type ReplyToCommentResponse = ReplyToCommentResponses[keyof ReplyToCommentResponses];
 
 export type ResolveCommentData = {
     body?: never;

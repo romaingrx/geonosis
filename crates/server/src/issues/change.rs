@@ -64,7 +64,7 @@ impl Issues {
         let about = loaded.about();
         let decisions =
             decisions::details(&mut db, reader, &about, goal_id, &needed, &loaded.runs).await?;
-        let comments = comments::open(&mut *db, loaded.issue.id).await?;
+        let comments = comments::of_issue(&mut db, loaded.issue.id).await?;
         let runs = runs::details(&mut *db, conversations, &loaded.runs, &about).await?;
 
         let goal = match &loaded.goal {
@@ -82,7 +82,7 @@ impl Issues {
             planned_map: loaded.plan.map_change.map_or_default(|map| map.0),
             decisions,
             runs,
-            comments: comments.into_iter().map(Into::into).collect(),
+            comments: comments.into_values().map(Into::into).collect(),
         })
     }
 }

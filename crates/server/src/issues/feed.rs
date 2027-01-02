@@ -70,7 +70,7 @@ impl Issues {
             .ok_or(IssueError::NotFound(number))?;
         let runs = runs::of_issue(&mut *db, issue.id).await?;
         let decisions = decisions::of_issue(&mut *db, issue.id, issue.state).await?;
-        let comments = comments::of_issue(&mut *db, issue.id).await?;
+        let comments = comments::of_issue(&mut db, issue.id).await?;
         let subjects = subjects(
             issue.number,
             runs.iter().map(|run| (run.id, run_job(&run.job))),
@@ -236,10 +236,17 @@ impl Named {
     }
 
     fn of_comment(&self, id: CommentId, fact: &CommentFact) -> sqlx::Result<IssueChange> {
-        let comment = self.comments.get(&id).cloned().ok_or_else(missing)?.into();
+        let found = self.comments.get(&id).ok_or_else(missing)?;
+        let comment = found.clone().into();
         Ok(match fact {
             CommentFact::Written => IssueChange::Commented { comment },
+            CommentFact::Replied { reply } => {
+                let reply = found.replies.iter().find(|one| one.id == *reply);
+                let reply = reply.cloned().ok_or_else(missing)?.into();
+                IssueChange::CommentReplied { comment, reply }
+            }
             CommentFact::Resolved => IssueChange::CommentResolved { comment },
+            CommentFact::Reopened => IssueChange::CommentReopened { comment },
         })
     }
 }

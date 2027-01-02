@@ -2,12 +2,74 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
     responseFallback?: 'error' | 'passthrough';
 };
+
+export type HandleReopenCommentResponse = {
+    body: ReopenCommentResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/comments/{id}/reopen` operation.
+ */
+export function handleReopenComment(response?: HandleReopenCommentResponse | HttpResponseResolver<{
+    id: string;
+}, never, null | ReopenCommentErrors[400] | ReopenCommentErrors[401] | ReopenCommentErrors[403] | ReopenCommentErrors[404] | ReopenCommentErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/comments/:id/reopen`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleReplyToCommentResponse = {
+    body: ReplyToCommentResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/comments/{id}/replies` operation.
+ */
+export function handleReplyToComment(response?: HandleReplyToCommentResponse | HttpResponseResolver<{
+    id: string;
+}, ReplyToCommentData['body'], ReplyToCommentResponses[201] | ReplyToCommentErrors[400] | ReplyToCommentErrors[401] | ReplyToCommentErrors[403] | ReplyToCommentErrors[404] | ReplyToCommentErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, ReplyToCommentData['body']>(`${options?.baseUrl ?? '*'}/api/comments/:id/replies`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
 
 export type HandleResolveCommentResponse = {
     body: ResolveCommentResponses[204];
@@ -774,6 +836,14 @@ export function handleComeBack(response?: HandleComeBackResponse | HttpResponseR
 
 export type MswHandlerFactories = {
     /**
+     * Handler for the `POST /api/comments/{id}/reopen` operation.
+     */
+    reopenComment: typeof handleReopenComment;
+    /**
+     * Handler for the `POST /api/comments/{id}/replies` operation.
+     */
+    replyToComment: typeof handleReplyToComment;
+    /**
      * Handler for the `POST /api/comments/{id}/resolve` operation.
      */
     resolveComment: typeof handleResolveComment;
@@ -894,6 +964,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return (response, options) => handler(response, { ...config, ...options });
     }
     const pick: CreateMswHandlersResult['pick'] = {
+        reopenComment: wrap(handleReopenComment),
+        replyToComment: wrap(handleReplyToComment),
         resolveComment: wrap(handleResolveComment),
         listOpenDecisions: wrap(handleListOpenDecisions),
         answerDecision: wrap(handleAnswerDecision),
@@ -933,6 +1005,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         return [
             invoke(pick.getVersion, overrides.getVersion),
             invoke(pick.comeBack, overrides.comeBack),
+            invoke(pick.reopenComment, overrides.reopenComment),
+            invoke(pick.replyToComment, overrides.replyToComment),
             invoke(pick.resolveComment, overrides.resolveComment),
             invoke(pick.answerDecision, overrides.answerDecision),
             invoke(pick.listVersions, overrides.listVersions),

@@ -1,9 +1,17 @@
-use api::{changes::Covered, comments::CommentPart};
+use std::iter;
+
+use api::{
+    changes::Covered,
+    comments::{CommentPart, PassageSource},
+};
 
 use kernel::characters::is_hidden_in_prose;
 
 use super::{Quoted, Section};
-use crate::comments::{Comment, Parts};
+use crate::{
+    comments::{Comment, Parts},
+    people::Login,
+};
 
 const RULE: &str = "\
 Keep these comments in mind. The goal, the criteria and the approved change of the map win over them.";
@@ -28,7 +36,10 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
             cover: Covered::Promise { .. },
         } => "promise",
         CommentPart::MapChange { .. } => "change of the map",
-        CommentPart::RunPassage { .. } => "passage of what an earlier run said",
+        CommentPart::Passage {
+            source: PassageSource::Run { .. },
+            ..
+        } => "passage of what an earlier run said",
     };
     let about = if parts.has(&comment.about) {
         format!("About this {kind}:")
@@ -39,9 +50,12 @@ fn quoted(comment: &Comment, parts: &Parts) -> String {
     };
     // A person saw the words of a run without these, and agreed to no more.
     let words = comment.words.replace(is_hidden_in_prose, "");
-    format!(
-        "{about}\n\n{}\n\nThe comment:\n\n{}",
-        Quoted(&words),
-        Quoted(&comment.text)
-    )
+    let mut thread = format!("{about}\n\n{}\n\n", Quoted(&words));
+    let said = |verb, by: &Login, text| format!("{} {verb}:\n\n{}", by.as_str(), Quoted(text));
+    let first = said("commented", &comment.by, &comment.text);
+    let replies = comment.replies.iter();
+    let replies = replies.map(|reply| said("replied", &reply.by, &reply.text));
+    let all: Vec<_> = iter::once(first).chain(replies).collect();
+    thread.push_str(&all.join("\n\n"));
+    thread
 }
