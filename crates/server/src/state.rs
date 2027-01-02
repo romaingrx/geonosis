@@ -59,6 +59,7 @@ pub(crate) struct Pods {
     pub(crate) open_requests: OpenRequests,
     pub(crate) github: GitHub,
     pub(crate) conversations: Conversations,
+    pub(crate) signals: Signals,
 }
 
 #[derive(Debug, Error)]

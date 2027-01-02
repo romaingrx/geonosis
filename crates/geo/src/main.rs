@@ -9,7 +9,7 @@ use std::{
 use api::checks::{FilePath, PRODUCT_PORT};
 use clap::{Parser, Subcommand};
 use geo::{
-    harness::ClaudeCode,
+    harness::{ClaudeCode, Event},
     issues,
     product::{self, BUILD_LIMIT, QUESTION_LIMIT, StandIn},
     reason::reason,
@@ -71,7 +71,9 @@ async fn run(command: Command) -> Result<ExitCode, Box<dyn Error>> {
         Command::Work => {
             let claude_code = ClaudeCode::new("claude".into());
             work::work(&Settings::of_pod()?, &[&claude_code], &mut |event| {
-                println!("{event}");
+                if event != Event::Output {
+                    println!("{event}");
+                }
             })
             .await?;
         }

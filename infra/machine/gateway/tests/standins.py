@@ -3,6 +3,7 @@
 import json
 import subprocess
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -170,6 +171,8 @@ class Core:
             self.heard[part["position"] :] = part["pieces"]
             exchange.reply(200, {"next": len(self.heard)})
         elif path == "/api/run/messages":
+            if urlsplit(exchange.path).query == "wait=true":
+                self.wait()
             exchange.reply(200, {"items": self.messages})
         elif path.startswith("/api/run/messages/"):
             self.messages = [message for message in self.messages if message["id"] not in path]
@@ -181,6 +184,11 @@ class Core:
             self.git(exchange, path.removeprefix("/api/git"), body)
         else:
             exchange.reply(404, {})
+
+    def wait(self) -> None:
+        end = time.monotonic() + 25
+        while not self.messages and time.monotonic() < end:
+            time.sleep(0.02)
 
     def write(self, words: str) -> None:
         self.messages.append({"id": str(uuid.uuid4()), "prompt": f"A person wrote to you.\n\n> {words}\n"})

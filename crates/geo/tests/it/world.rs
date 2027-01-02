@@ -29,7 +29,13 @@ use axum::{
 };
 use geo::{harness::Gateway, token::TokenFile, work::Settings};
 use time::OffsetDateTime;
-use tokio::{io::AsyncWriteExt as _, net::TcpListener, process, spawn, time::sleep};
+use tokio::{
+    io::AsyncWriteExt as _,
+    net::TcpListener,
+    process, select, spawn,
+    sync::Notify,
+    time::{sleep, timeout},
+};
 use uuid::Uuid;
 
 pub(crate) const RUN: Uuid = Uuid::from_u128(7);
@@ -46,6 +52,7 @@ struct Core {
     repos: PathBuf,
     token: PathBuf,
     said: Mutex<Said>,
+    restarts: Notify,
 }
 
 struct Said {
@@ -59,6 +66,8 @@ struct Said {
     heard: Vec<ConversationPiece>,
     conversation: Conversations,
     messages: Vec<UnreadMessage>,
+    /// An older core answers a question for messages at once.
+    is_old: bool,
     is_deaf: bool,
     code: Vec<CodePiece>,
     code_parts: usize,
@@ -113,10 +122,12 @@ impl World {
                 heard: Vec::new(),
                 conversation: Conversations::default(),
                 messages: Vec::new(),
+                is_old: false,
                 is_deaf: false,
                 code: Vec::new(),
                 code_parts: 0,
             }),
+            restarts: Notify::new(),
         });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -181,6 +192,24 @@ impl World {
         self.core.said.lock().unwrap().is_deaf = true;
     }
 
+    pub(crate) fn grow_old(&self) {
+        self.core.said.lock().unwrap().is_old = true;
+    }
+
+    /// Cuts off a call that waits, and answers the next two with an error. People write these
+    /// messages in between.
+    pub(crate) fn restart_soon(&self, messages: &'static [u128]) {
+        let core = Arc::clone(&self.core);
+        spawn(async move {
+            sleep(Duration::from_millis(500)).await;
+            let mut said = core.said.lock().unwrap();
+            said.outage = 2;
+            said.messages.extend(messages.iter().copied().map(message));
+            drop(said);
+            core.restarts.notify_waiters();
+        });
+    }
+
     pub(crate) fn go_silent_for(&self, calls: usize) {
         self.core.said.lock().unwrap().outage = calls;
     }
@@ -227,11 +256,9 @@ impl World {
     }
 
     /// A person writes to the agent.
-    pub(crate) fn write(&self, number: u128, prompt: &str) {
-        self.core.said.lock().unwrap().messages.push(UnreadMessage {
-            id: Uuid::from_u128(number),
-            prompt: prompt.to_owned(),
-        });
+    pub(crate) fn write(&self, number: u128) {
+        let mut said = self.core.said.lock().unwrap();
+        said.messages.push(message(number));
     }
 
     /// The messages that core does not know as read.
@@ -250,6 +277,13 @@ impl World {
 
 pub(crate) fn in_seconds(seconds: i64) -> Timestamp {
     Timestamp(OffsetDateTime::now_utc().saturating_add(time::Duration::seconds(seconds)))
+}
+
+fn message(number: u128) -> UnreadMessage {
+    UnreadMessage {
+        id: Uuid::from_u128(number),
+        prompt: format!("Message {number}"),
+    }
 }
 
 fn build_from(base: &str) -> Assignment {
@@ -326,8 +360,11 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
             keep(&core, heard).await
         }
         "/api/run/messages" => {
-            let items = core.said.lock().unwrap().messages.clone();
-            Json(UnreadMessages { items }).into_response()
+            let waits = parts.uri.query() == Some("wait=true");
+            select! {
+                items = unread(&core, waits) => Json(UnreadMessages { items }).into_response(),
+                () = core.restarts.notified() => StatusCode::BAD_GATEWAY.into_response(),
+            }
         }
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
@@ -373,6 +410,19 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
             git(&core.repos, (method, &path, query), &parts.headers, &body).await
         }
     }
+}
+
+async fn unread(core: &Core, waits: bool) -> Vec<UnreadMessage> {
+    let look = || core.said.lock().unwrap().messages.clone();
+    if waits && !core.said.lock().unwrap().is_old {
+        let written = async {
+            while look().is_empty() {
+                sleep(Duration::from_millis(20)).await;
+            }
+        };
+        drop(timeout(Duration::from_secs(25), written).await);
+    }
+    look()
 }
 
 /// A position counts the pieces here. `geo` must not care.

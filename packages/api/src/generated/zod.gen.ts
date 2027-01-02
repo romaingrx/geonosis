@@ -1743,6 +1743,10 @@ export const zAddToConversationBody = zConversationPart;
 
 export const zAddToConversationResponse = zKept;
 
+export const zGetUnreadMessagesQuery = z.object({
+    wait: z.boolean().optional()
+});
+
 export const zGetUnreadMessagesResponse = zUnreadMessages;
 
 export const zConfirmMessagePath = z.object({

@@ -12,7 +12,10 @@ use api::{
 };
 use thiserror::Error;
 use time::OffsetDateTime;
-use tokio::time::{Instant, error::Elapsed, sleep};
+use tokio::{
+    sync::watch,
+    time::{Instant, error::Elapsed, sleep, timeout},
+};
 
 use super::outbox::{Outbox, Unsent, in_time};
 use crate::{
@@ -23,8 +26,11 @@ use crate::{
 
 const PAUSE: Duration = Duration::from_secs(2);
 
+/// On top of [`PAUSE`], because a command can change files for long without an event.
+const LONGEST_WAIT: Duration = Duration::from_secs(6);
+
 /// Core takes the code for old when it hears nothing for [`CodePart::SILENCE`].
-const LONGEST_SILENCE: Duration = Duration::from_secs(10);
+const LONGEST_SILENCE: Duration = PAUSE.saturating_add(LONGEST_WAIT);
 
 /// Of the JSON. Nobody reads a longer one.
 const MOST_PATCH_BYTES: usize = 256 * 1024;
@@ -83,10 +89,9 @@ impl<'a> LiveCode<'a> {
 
     /// Never ends, so that only the agent decides how long it works. Dropping the future loses
     /// nothing.
-    pub(super) async fn follow(&mut self) -> Infallible {
+    pub(super) async fn follow(&mut self, mut events: watch::Receiver<()>) -> Infallible {
         let mut was_lost = false;
         let refused = loop {
-            sleep(PAUSE).await;
             match self.send_new().await {
                 Ok(()) => was_lost = false,
                 Err(Lost::Unsent(error)) if !error.can_go_away() => break error,
@@ -96,6 +101,8 @@ impl<'a> LiveCode<'a> {
                     log(&lost);
                 }
             }
+            sleep(PAUSE).await;
+            drop(timeout(LONGEST_WAIT, events.changed()).await);
         };
         self.is_refused = true;
         log(&refused.into());

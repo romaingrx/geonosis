@@ -29,9 +29,10 @@ use server::{
     conversations::{Conversations, Limits},
     github::GitHub,
     products::Products,
+    signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::{
     atif,
@@ -96,13 +97,24 @@ pub(crate) fn with_token(mut request: Request<Body>) -> Request<Body> {
 impl Work {
     /// The side for pods, after a start with these conversations.
     pub(crate) fn core(&self, run: RunId, conversations: Conversations) -> Router {
+        self.core_with(&self.pool, run, conversations, Signals::default())
+    }
+
+    pub(crate) fn core_with(
+        &self,
+        pool: &PgPool,
+        run: RunId,
+        conversations: Conversations,
+        signals: Signals,
+    ) -> Router {
         server::pods_app(
-            self.pool.clone(),
+            pool.clone(),
             Arc::new(Known::of(run)),
             Arc::new(ProductAt(None)),
             Products::from_iter([self.product.clone()]),
             GitHub::default(),
             conversations,
+            signals,
         )
     }
 
@@ -299,7 +311,15 @@ async fn a_run_cannot_keep_core_busy_with_parts(pool: PgPool) {
     }
     let (status, _) = ask().await.unwrap();
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // The question for messages waits for its turn instead.
+    let request = Request::get("/api/run/messages").body(Body::empty());
+    let answer = tokio::spawn(send::<Value>(core.clone(), with_token(request.unwrap())));
+    sleep(Duration::from_millis(500)).await;
+    assert!(!answer.is_finished());
     file.unlock().unwrap();
+    let answer = timeout(Duration::from_secs(5), answer).await;
+    assert_eq!(answer.unwrap().unwrap().0, StatusCode::OK);
 }
 
 #[sqlx::test]

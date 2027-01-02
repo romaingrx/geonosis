@@ -1,11 +1,16 @@
 //! What people write to agents at work.
 
-use std::slice;
+use std::{
+    iter::repeat_with,
+    slice,
+    time::{Duration, Instant},
+};
 
 use api::{
     errors::{ErrorBody, ErrorCode},
     messages::{Message, RunMessages, UnreadMessages},
     runs::RunResult,
+    signals::Signal,
 };
 use axum::{
     body::Body,
@@ -13,11 +18,18 @@ use axum::{
 };
 use kernel::{actors::Caller, ids::RunId, messages::Words, runs::Job};
 use serde_json::{Value, json};
-use sqlx::{PgPool, types::Uuid};
+use server::signals::Signals;
+use sqlx::{PgPool, postgres::PgPoolOptions, types::Uuid};
+use tokio::{
+    task::JoinHandle,
+    time::{advance, pause, resume, sleep, timeout},
+};
 
 use crate::{
     assignment::{is_build, is_check, is_plan, is_review, is_writing},
-    client::{enroll, get, get_as, json_post, member, post, post_as},
+    client::{enroll, get, get_as, json_post, member, post, post_as, send},
+    conversations::{conversations, with_token},
+    signals::{Relay, SOON},
     work::{Work, built, failed_checks},
 };
 
@@ -270,4 +282,103 @@ async fn a_message_never_changes(pool: PgPool) {
         let rule = refused.into_database_error().unwrap();
         assert!(rule.constraint().unwrap().ends_with("final"), "{change}");
     }
+}
+
+/// Core for the pod of this run, and the answer to its request that waits.
+fn wait(work: &Work, pool: &PgPool, run: RunId, signals: &Signals) -> JoinHandle<Waited> {
+    let core = work.core_with(pool, run, conversations(), signals.clone());
+    let request = Request::get("/api/run/messages?wait=true").body(Body::empty());
+    tokio::spawn(send(core, with_token(request.unwrap())))
+}
+
+type Waited = (StatusCode, Value);
+
+const A_MOMENT: Duration = Duration::from_millis(500);
+
+#[sqlx::test]
+async fn a_request_waits_for_a_message(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_build).await;
+    let signals = Signals::default();
+    let _relay = Relay::start(&pool, signals.clone());
+    let waiting = wait(&work, &pool, run, &signals);
+    sleep(A_MOMENT).await;
+    tell(&pool, &Signal::Saved).await;
+    sleep(A_MOMENT).await;
+    assert!(!waiting.is_finished());
+    write(&work, run, 1, "Leave powers out").await;
+    let (_, unread) = timeout(SOON, waiting).await.unwrap().unwrap();
+    assert_eq!(unread["items"][0]["id"], json!(Uuid::from_u128(1)));
+}
+
+/// `geo` asks again after each answer, so this is at most three times a minute.
+#[sqlx::test]
+async fn a_request_without_a_message_waits_25_seconds(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_build).await;
+    let waiting = wait(&work, &pool, run, &Signals::default());
+    for seconds in [20, 5] {
+        sleep(A_MOMENT).await;
+        assert!(!waiting.is_finished());
+        pause();
+        advance(Duration::from_secs(seconds)).await;
+        resume();
+    }
+    let answer = timeout(SOON, waiting).await.unwrap().unwrap();
+    assert_eq!(answer, (StatusCode::OK, json!({"items": []})));
+}
+
+#[sqlx::test]
+async fn a_run_that_ended_while_it_waited_reads_nothing(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let first = work.until_running(is_build).await;
+    let signals = Signals::default();
+    let _relay = Relay::start(&pool, signals.clone());
+    let waiting = wait(&work, &pool, first, &signals);
+    sleep(A_MOMENT).await;
+    break_off(&work, first).await;
+    let next = work.until_running(is_build).await;
+    write(&work, next, 1, "Leave powers out").await;
+    let (status, error) = timeout(SOON, waiting).await.unwrap().unwrap();
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["code"], json!(ErrorCode::RunEnded));
+}
+
+/// Each core counts the open requests of its run, so this is like 20 runs.
+#[sqlx::test]
+async fn twenty_requests_that_wait_slow_down_no_other(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_build).await;
+    let signals = Signals::default();
+    let _relay = Relay::start(&pool, signals.clone());
+    let options = pool.connect_options().as_ref().clone();
+    let small = PgPoolOptions::new()
+        .max_connections(2)
+        .connect_lazy_with(options);
+    let waiting: Vec<_> = repeat_with(|| wait(&work, &small, run, &signals))
+        .take(20)
+        .collect();
+    sleep(A_MOMENT).await;
+    for _ in 0..10_u8 {
+        tell(&pool, &Signal::Saved).await;
+        let start = Instant::now();
+        let (status, _): (_, Value) = get(&small, &path(run)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(start.elapsed() < Duration::from_secs(1));
+    }
+    assert!(!waiting.iter().any(JoinHandle::is_finished));
+    write(&work, run, 1, "Leave powers out").await;
+    for one in waiting {
+        let (_, unread) = timeout(SOON, one).await.unwrap().unwrap();
+        assert_eq!(unread["items"][0]["id"], json!(Uuid::from_u128(1)));
+    }
+}
+
+async fn tell(pool: &PgPool, signal: &Signal) {
+    let signal = serde_json::to_string(signal).unwrap();
+    sqlx::query("select pg_notify('signal', $1)")
+        .bind(signal)
+        .execute(pool)
+        .await
+        .unwrap();
 }

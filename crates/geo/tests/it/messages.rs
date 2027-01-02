@@ -19,6 +19,9 @@ use crate::world::{World, in_seconds, shell};
 enum Act {
     /// A person writes the message with this number.
     Write(u128),
+    /// Core restarts while the agent waits, and a person writes these.
+    RestartSoon(&'static [u128]),
+    WaitInVain(Duration),
     OutageFor(usize),
     /// The agent waits for a message and reads it.
     Read,
@@ -73,7 +76,9 @@ impl Harness for Agent<'_> {
     ) -> Result<Finished, HarnessError> {
         for act in &self.acts {
             match act {
-                Act::Write(number) => self.world.write(*number, &format!("Message {number}")),
+                Act::Write(number) => self.world.write(*number),
+                Act::RestartSoon(messages) => self.world.restart_soon(messages),
+                Act::WaitInVain(time) => drop(timeout(*time, inbox.next()).await.unwrap_err()),
                 Act::OutageFor(calls) => self.world.go_silent_for(*calls),
                 Act::Read => self.read(inbox.next().await, on_event).await,
                 Act::Answer => {
@@ -154,4 +159,29 @@ async fn what_the_agent_did_not_read_stays_unread() {
     let agent = Agent::new(&world, &acts);
     assert!(!agent.run().await);
     assert_eq!(world.unread(), [2]);
+}
+
+#[tokio::test]
+async fn a_restart_of_core_while_geo_waits_loses_and_repeats_nothing() {
+    let world = World::new("messages_restart").await;
+    let acts = [Act::RestartSoon(&[1, 2]), Act::Read, Act::Read, Act::Answer];
+    let agent = Agent::new(&world, &acts);
+    assert!(agent.run().await);
+    assert_eq!(agent.numbers().await, [1, 2]);
+    assert_eq!(world.unread(), [0; 0]);
+}
+
+#[tokio::test]
+async fn geo_asks_again_only_after_core_waited() {
+    for (is_old, calls) in [(false, 1), (true, 3)] {
+        let world = World::new(&format!("messages_quiet_{is_old}")).await;
+        if is_old {
+            world.grow_old();
+        }
+        let agent = Agent::new(&world, &[Act::WaitInVain(Duration::from_secs(5))]);
+        assert!(agent.run().await);
+        let asked = world.calls();
+        let asked = asked.iter().filter(|call| *call == "GET /api/run/messages");
+        assert_eq!(asked.count(), calls, "{is_old}");
+    }
 }
