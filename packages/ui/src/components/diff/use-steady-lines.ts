@@ -4,15 +4,18 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 import { movedLine } from "./moved-line";
 import type { DiffFile } from "./types";
 
+type View = CodeViewHandle<undefined, undefined>;
+
 interface Seen {
 	files: ReadonlyArray<DiffFile>;
 	top: ScrollAnchor | undefined;
 }
 
-/** Keeps the lines in view where they are when their own file changes. The
- *  library finds a line by its number, so it only does that for other files. */
+/** Keeps the lines in view where they are when the files change. The library
+ *  only does that for other files, because it finds a line by its number, and
+ *  not at the very top. */
 export function useSteadyLines(
-	view: RefObject<CodeViewHandle<undefined, undefined> | null>,
+	view: RefObject<View | null>,
 	files: ReadonlyArray<DiffFile>,
 ): void {
 	const seen = useRef<Seen>(undefined);
@@ -22,19 +25,44 @@ export function useSteadyLines(
 		const top = seen.current && topAfter(seen.current, files);
 		if (top) shown?.scrollToAnchor(top);
 		return () => {
-			seen.current = { files, top: shown?.captureScrollAnchor() };
+			seen.current = { files, top: shown ? topLine(shown) : undefined };
 		};
 	}, [view, files]);
+}
+
+/** The library gives the header of a file, or only a position, when no line is
+ *  at the top. Then it is the first line of that file. */
+function topLine(view: View): ScrollAnchor | undefined {
+	const top = view.captureScrollAnchor();
+	const viewer = view.getInstance();
+	if (!viewer || !top || top.type === "line") return top;
+	const files = viewer.getRenderedItems();
+	const file =
+		top.type === "item" ? files.find(({ id }) => id === top.id) : files[0];
+	const line =
+		file?.type === "diff" ? file.instance.getNumericScrollAnchor(0) : undefined;
+	const start = file && viewer.getTopForItem(file.id);
+	if (!file || !line || start === undefined) return top;
+	return {
+		type: "line",
+		id: file.id,
+		lineNumber: line.lineNumber,
+		side: line.side,
+		viewportOffset: start + line.top - viewer.getScrollTop(),
+	};
 }
 
 function topAfter(
 	{ files, top }: Seen,
 	next: ReadonlyArray<DiffFile>,
 ): ScrollAnchor | undefined {
-	if (top?.type !== "line") return undefined;
+	const isSame =
+		files.length === next.length &&
+		files.every((file, at) => file === next[at]);
+	if (isSame || top?.type !== "line") return undefined;
 	const before = patchOf(files, top.id);
 	const after = patchOf(next, top.id);
-	if (!before || !after || before === after) return undefined;
+	if (!before || !after) return undefined;
 	const { lineNumber, side = "additions" } = top;
 	const moved = movedLine(before, after, { lineNumber, side });
 	return moved && { ...top, ...moved };

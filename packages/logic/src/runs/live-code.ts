@@ -27,9 +27,15 @@ export const NO_CODE: LiveCode = {
 export function withPage(code: LiveCode, page: LiveCodePage): LiveCode {
 	const files = new Map(code.files.map((one) => [keyOf(one), one]));
 	for (const piece of page.items) {
-		if (piece.kind === "changed") files.set(keyOf(piece), fileOf(piece));
-		if (piece.kind === "restored") {
-			files.delete(keyOf({ repo: piece.repo, file: piece }));
+		switch (piece.kind) {
+			case "changed":
+				files.set(keyOf(piece), fileOf(piece));
+				break;
+			case "restored":
+				files.delete(keyOf({ repo: piece.repo, file: piece }));
+				break;
+			case "end":
+				break;
 		}
 	}
 	return {

@@ -1,7 +1,10 @@
 //! What changed in a checkout, also without a commit. The agent can use git at the same time, so
 //! nothing here writes into its `.git`.
 
-use std::path::{Path, PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use api::code::{ChangedFile, FileChange};
 use tokio::fs;
@@ -45,6 +48,10 @@ const DIFF: [&str; 15] = [
     "--dst-prefix=b/",
 ];
 
+/// Otherwise the code of a folder that git does not ignore yet takes the memory of the pod.
+const MOST_BYTES: u64 = 16 * 1024 * 1024;
+const MOST_FILES: usize = 2000;
+
 pub(crate) struct Comparison {
     repo: PathBuf,
     base: String,
@@ -65,7 +72,7 @@ impl Comparison {
             objects: folder.join("objects"),
         };
         fs::create_dir_all(&comparison.objects).await?;
-        fs::copy(checkout.folder.join(".git/index"), &comparison.start).await?;
+        copy(&checkout.folder.join(".git/index"), &comparison.start).await?;
         Ok(comparison)
     }
 
@@ -76,7 +83,7 @@ impl Comparison {
         if fs::try_exists(&lock).await? {
             fs::remove_file(lock).await?;
         }
-        fs::copy(&self.start, &self.index).await?;
+        copy(&self.start, &self.index).await?;
         let others = ["ls-files", "--others", "--exclude-standard", "-z"];
         let others = self.git(&others).await?;
         // Git cannot add a repo in the repo that has no commit yet.
@@ -92,7 +99,11 @@ impl Comparison {
         diff.extend([self.base.as_str(), "--"]);
         let output = self.git(&diff).await?;
         let output = without_tokens(&String::from_utf8_lossy(&output));
-        Ok(files(&output))
+        let files = files(&output);
+        if files.len() > MOST_FILES {
+            return Err(GitError::Large);
+        }
+        Ok(files)
     }
 
     async fn git(&self, arguments: &[&str]) -> Result<Vec<u8>, GitError> {
@@ -106,8 +117,16 @@ impl Comparison {
                 "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                 self.repo.join(".git/objects"),
             );
-        bytes(command, arguments).await
+        bytes(command, arguments, MOST_BYTES).await
     }
+}
+
+/// Git looks again at a file that is as new as its index, so the copy has to be as old.
+async fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    fs::copy(from, to).await?;
+    let changed_at = fs::metadata(from).await?.modified()?;
+    let copied = fs::File::options().write(true).open(to).await?;
+    copied.into_std().await.set_modified(changed_at)
 }
 
 /// Reads the list of the files, then the count of lines of each, and then the patches, all in the

@@ -10,7 +10,7 @@ use api::{
 };
 use backon::Retryable as _;
 use thiserror::Error;
-use tokio::process::Command;
+use tokio::{io::AsyncReadExt as _, process::Command, try_join};
 use uuid::Uuid;
 
 use crate::{
@@ -55,6 +55,8 @@ pub enum GitError {
         status: ExitStatus,
         message: String,
     },
+    #[error("the change is too large to follow it")]
+    Large,
 }
 
 impl GitError {
@@ -73,7 +75,7 @@ impl GitError {
             "refusing to allow",
         ];
         match self {
-            Self::Start(_) | Self::Token(_) => false,
+            Self::Start(_) | Self::Token(_) | Self::Large => false,
             Self::Failed { message, .. } => !REFUSALS.iter().any(|one| message.contains(one)),
         }
     }
@@ -249,14 +251,32 @@ fn sign_in(command: &mut Command, remote: &str, token: &Token) {
 }
 
 async fn output(command: Command, arguments: &[&str]) -> Result<String, GitError> {
-    let bytes = bytes(command, arguments).await?;
+    let bytes = bytes(command, arguments, u64::MAX).await?;
     Ok(String::from_utf8_lossy(&bytes).trim_end().to_owned())
 }
 
-async fn bytes(mut command: Command, arguments: &[&str]) -> Result<Vec<u8>, GitError> {
-    let output = command.output().await?;
+/// Stops git when it prints more than `most` bytes.
+async fn bytes(mut command: Command, arguments: &[&str], most: u64) -> Result<Vec<u8>, GitError> {
+    let mut git = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    let printed = git.stdout.take();
+    let read = async {
+        let mut bytes = Vec::new();
+        if let Some(printed) = printed {
+            let mut printed = printed.take(most);
+            printed.read_to_end(&mut bytes).await?;
+            if printed.limit() == 0 {
+                return Err(GitError::Large);
+            }
+        }
+        Ok(bytes)
+    };
+    let (bytes, output) = try_join!(read, async { Ok(git.wait_with_output().await?) })?;
     if output.status.success() {
-        Ok(output.stdout)
+        Ok(bytes)
     } else {
         Err(GitError::Failed {
             command: arguments.first().copied().unwrap_or_default().to_owned(),

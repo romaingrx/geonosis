@@ -22,7 +22,6 @@ mod duty;
 mod live_code;
 mod outbox;
 
-pub(crate) use self::outbox::Part;
 use self::{check::check, conversation::Conversation, duty::Duty, live_code::LiveCode};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},

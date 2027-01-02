@@ -90,7 +90,20 @@ describe("the page with the code of a build at work", () => {
 	it("says when the code may be older", async () => {
 		keep([changed(file("date.ts", 1))], false);
 		openApp(PAGE);
-		expect(await screen.findByText(/^This code may be older/)).toBeVisible();
+		expect(await screen.findByText(/^This may be older/)).toBeVisible();
+	});
+
+	it("says when it cannot ask for newer code", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		onTestFinished(() => void vi.useRealTimers());
+		keep([changed(file("date.ts", 1))]);
+		openApp(PAGE);
+		expect(await screen.findByText("The agent is at work")).toBeVisible();
+
+		server.use(handleGetRunCode(() => errorResponse("internal")));
+		await act(() => vi.advanceTimersByTimeAsync(30_000));
+		expect(screen.getByText(/^This may be older/)).toBeVisible();
+		expect(await fileNames()).toEqual(["date.ts+1"]);
 	});
 
 	it("names a file without lines", async () => {
@@ -106,9 +119,9 @@ describe("the page with the code of a build at work", () => {
 
 	it.each([
 		["started", true, "The agent has not changed a file yet"],
-		["started", false, "Nothing has arrived from the agent yet"],
+		["started", false, "No change is known"],
 		["passed", true, "This run changed no file"],
-		["broken", false, "There is no code of this run"],
+		["broken", false, "No change is known"],
 	] as const)(
 		"says why there is no file: %s, current %s",
 		async (status, isCurrent, reason) => {
@@ -148,7 +161,7 @@ describe("the page with the code of a build that ended", () => {
 		keep([changed(file("date.ts", 1)), { kind: "end" }]);
 		openApp(PAGE);
 		expect(
-			await screen.findByText("This is the last state of this run."),
+			await screen.findByText("The run has ended, this is its last state"),
 		).toBeVisible();
 		expect(screen.queryByText(/may be missing/)).toBeNull();
 		expect(screen.queryByRole("link", { name: /may land/ })).toBeNull();
@@ -159,7 +172,9 @@ describe("the page with the code of a build that ended", () => {
 		keep([changed(file("date.ts", 1))], false);
 		openApp(PAGE);
 		expect(
-			await screen.findByText("Its last changes may be missing here."),
+			await screen.findByText(
+				"The run has ended, its last changes may be missing",
+			),
 		).toBeVisible();
 	});
 

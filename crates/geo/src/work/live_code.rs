@@ -48,6 +48,7 @@ pub(super) struct LiveCode<'a> {
     /// The newest piece of each file says this.
     told: BTreeMap<String, ChangedFile>,
     sent_at: Option<Instant>,
+    is_refused: bool,
 }
 
 impl<'a> LiveCode<'a> {
@@ -71,6 +72,7 @@ impl<'a> LiveCode<'a> {
                 start,
                 told: BTreeMap::new(),
                 sent_at: None,
+                is_refused: false,
             }),
             Err(error) => {
                 log(&error.into());
@@ -95,16 +97,28 @@ impl<'a> LiveCode<'a> {
                 }
             }
         };
+        self.is_refused = true;
         log(&refused.into());
         pending().await
     }
 
     /// Sends the rest, and says that nothing comes after it. `left` is the time of the run.
     pub(super) async fn finish(mut self, left: Duration) {
+        if self.is_refused {
+            return;
+        }
         let sent = in_time(left, async {
-            self.compare().await?;
-            self.outbox.add([CodePiece::End]);
-            Ok(self.outbox.send().await?)
+            let mut compared = self.compare().await;
+            if matches!(compared, Err(GitError::Failed { .. })) {
+                // A file can go away while git reads it.
+                sleep(PAUSE).await;
+                compared = self.compare().await;
+            }
+            if compared.is_ok() {
+                self.outbox.add([CodePiece::End]);
+            }
+            self.outbox.send().await?;
+            Ok(compared.map(drop)?)
         });
         if let Err(lost) = sent.await {
             log(&lost);
@@ -128,7 +142,7 @@ impl<'a> LiveCode<'a> {
     }
 
     /// Whether core has to hear of something.
-    async fn compare(&mut self) -> Result<bool, Lost> {
+    async fn compare(&mut self) -> Result<bool, GitError> {
         let mut now = by_path(self.comparison.changed().await?);
         now.retain(|path, file| self.start.get(path) != Some(file));
         let at = Timestamp(OffsetDateTime::now_utc());

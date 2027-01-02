@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -39,19 +45,32 @@ const FILES: ReadonlyArray<DiffFile> = [
 	},
 ];
 
-const show = (layout: DiffLayout = "unified", files = FILES, isWhole = true) =>
-	render(
-		<ThemeProvider>
-			<DiffBrowser
-				files={files}
-				layout={layout}
-				isWhole={isWhole}
-				source={<a href="https://example.com">All of it</a>}
-			>
-				The parts
-			</DiffBrowser>
-		</ThemeProvider>,
-	);
+/** Each line is as high as any element here. */
+const LINE_HEIGHT = 800;
+
+const nextFrame = () =>
+	new Promise((resolve) => {
+		requestAnimationFrame(resolve);
+	});
+
+const browser = (
+	files = FILES,
+	layout: DiffLayout = "unified",
+	isWhole = true,
+) => (
+	<ThemeProvider>
+		<DiffBrowser
+			files={files}
+			layout={layout}
+			isWhole={isWhole}
+			source={<a href="https://example.com">All of it</a>}
+		>
+			The parts
+		</DiffBrowser>
+	</ThemeProvider>
+);
+const show = (layout?: DiffLayout, files?: typeof FILES, isWhole?: boolean) =>
+	render(browser(files, layout, isWhole));
 
 /** What the library drew, which it keeps in a shadow root for each file. */
 const drawn = (container: HTMLElement) =>
@@ -220,4 +239,40 @@ describe("DiffBrowser", () => {
 		await userEvent.tab();
 		expect(code).toHaveFocus();
 	});
+});
+
+describe("the lines in view", () => {
+	const lines = (from: number, count: number): DiffFile => ({
+		path: "src/date.ts",
+		change: { kind: "added" },
+		added: count,
+		removed: 0,
+		patch: [
+			`@@ -0,0 +1,${count} @@`,
+			...Array.from({ length: count }, (_, at) => `+line ${from + at}`),
+		].join("\n"),
+	});
+
+	it.each([0, 400])(
+		"stay when lines come in above, from %i px",
+		async (top) => {
+			giveElementsSize();
+			const { container, rerender } = render(browser([lines(0, 200)]));
+			await waitFor(() =>
+				expect(drawn(container)[0]?.textContent).toContain("line 1"),
+			);
+			const scroller = screen.getByRole("region", { name: "Differences" });
+			// jsdom does not scroll.
+			scroller.scrollTo = (to?: ScrollToOptions | number) => {
+				if (typeof to === "object") scroller.scrollTop = to.top ?? 0;
+			};
+			scroller.scrollTop = top;
+			fireEvent.scroll(scroller);
+			await nextFrame();
+			rerender(browser([lines(-10, 210)]));
+			await waitFor(() =>
+				expect(scroller.scrollTop).toBe(top + 10 * LINE_HEIGHT),
+			);
+		},
+	);
 });

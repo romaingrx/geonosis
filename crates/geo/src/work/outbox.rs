@@ -2,50 +2,16 @@
 
 use std::{collections::VecDeque, time::Duration};
 
-use api::{
-    code::{CodePart, CodePiece},
-    runs::{ConversationPart, ConversationPiece},
-};
-use serde::Serialize;
 use thiserror::Error;
 use tokio::time::{error::Elapsed, timeout};
 
-use crate::core::{Core, CoreError};
+use crate::core::{Core, CoreError, Part};
 
 /// How long core may keep the result waiting for the last pieces.
 const LAST_PARTS: Duration = Duration::from_mins(1);
 
 /// Of the JSON. It stays below what core reads of one request.
 const PART_BYTES: usize = 1024 * 1024;
-
-pub(crate) trait Part: Serialize + Send + Sync {
-    type Piece: Clone + Serialize + Send + Sync;
-
-    /// Where core takes it.
-    const PATH: &str;
-
-    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self;
-}
-
-impl Part for ConversationPart {
-    type Piece = ConversationPiece;
-
-    const PATH: &str = "run/conversation";
-
-    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
-        Self { position, pieces }
-    }
-}
-
-impl Part for CodePart {
-    type Piece = CodePiece;
-
-    const PATH: &str = "run/code";
-
-    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
-        Self { position, pieces }
-    }
-}
 
 #[derive(Debug, Error)]
 pub(super) enum Unsent {

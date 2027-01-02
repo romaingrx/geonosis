@@ -276,6 +276,43 @@ async fn a_git_that_fails_once_does_not_end_it() {
 }
 
 #[tokio::test]
+async fn a_change_that_is_too_large_comes_back_once_it_is_ignored() {
+    let world = run(
+        "code_too_large",
+        vec![
+            Act::Run("echo d >> kept"),
+            Act::UntilSeen(&["kept"]),
+            Act::Run("mkdir many; for i in $(seq 2100); do echo $i > many/$i; done"),
+            Act::Sleep(Duration::from_secs(5)),
+            Act::UntilSeen(&["kept"]),
+            Act::Run("rm -r many; mkdir big; seq 120000 > big/1; for i in $(seq 2 30); do cp big/1 big/$i; done"),
+            Act::Sleep(Duration::from_secs(5)),
+            Act::UntilSeen(&["kept"]),
+            Act::Run("echo big >> .gitignore"),
+            Act::UntilSeen(&[".gitignore", "kept"]),
+            COMMIT,
+        ],
+    )
+    .await;
+    assert_eq!(world.code().last(), Some(&CodePiece::End));
+}
+
+#[tokio::test]
+async fn a_change_of_the_same_size_right_after_the_start_is_seen() {
+    run(
+        "code_same_size",
+        vec![
+            Act::Run(
+                "git config core.trustctime false; touch -r kept ../../at; touch -r kept ../../.live-code/start; printf 'a\\nb\\nX\\n' > kept; touch -r ../../at kept",
+            ),
+            Act::UntilSeen(&["kept"]),
+            COMMIT,
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn the_build_counts_when_core_takes_no_code() {
     for (name, like) in [
         ("code_refused", Conversations::Refused),

@@ -1,18 +1,18 @@
 use std::time::Duration;
 
 use api::{
+    code::{CodePart, CodePiece},
     errors::ErrorBody,
-    runs::{Assignment, HandIn, Kept},
+    runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
 };
 use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
 use crate::{
     patience::PATIENCE,
     token::{TokenError, TokenFile},
-    work::Part,
 };
 
 const CALL_LIMIT: Duration = Duration::from_secs(30);
@@ -21,6 +21,36 @@ pub(crate) struct Core {
     http: Client,
     address: String,
     token: TokenFile,
+}
+
+/// Of what a run tells core while it works.
+pub(crate) trait Part: Serialize + Send + Sync {
+    type Piece: Clone + Serialize + Send + Sync;
+
+    /// Where core takes it.
+    const PATH: &str;
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self;
+}
+
+impl Part for ConversationPart {
+    type Piece = ConversationPiece;
+
+    const PATH: &str = "run/conversation";
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
+        Self { position, pieces }
+    }
+}
+
+impl Part for CodePart {
+    type Piece = CodePiece;
+
+    const PATH: &str = "run/code";
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
+        Self { position, pieces }
+    }
 }
 
 #[derive(Debug, Error)]
