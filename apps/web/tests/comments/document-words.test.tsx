@@ -347,6 +347,40 @@ describe("a thread beside its words", () => {
 		expect(box).toHaveFocus();
 	});
 
+	it("opens a reopened comment also after one whose words are gone", async () => {
+		const resolved = { by: "ada", at: "2026-12-29T10:00:00Z" };
+		const lost = commentOn(inDescription(1), "gone");
+		const here = commentOn(inDescription(4), "sums");
+		showIssue({
+			comments: [
+				{ ...lost, resolved },
+				{ ...here, resolved },
+			],
+		});
+		server.use(
+			handleReopenComment(({ params }) => {
+				showIssue({
+					comments: [
+						lost,
+						params.id === lost.id ? { ...here, resolved } : here,
+					],
+				});
+				return new HttpResponse(null, { status: 204 });
+			}),
+		);
+		openApp("/issues/7");
+		await showHidden("2 resolved comments");
+		await userEvent.click(
+			screen.getByRole("button", { name: "Reopen the comment “About gone”" }),
+		);
+		await screen.findByText("1 comment on earlier words", { exact: false });
+		await userEvent.click(
+			screen.getByRole("button", { name: "Reopen the comment “About sums”" }),
+		);
+		const dialog = within(await screen.findByRole("dialog"));
+		expect(dialog.getByText("About sums")).toBeVisible();
+	});
+
 	it("counts each comment on words that are gone", async () => {
 		showIssue({
 			comments: [

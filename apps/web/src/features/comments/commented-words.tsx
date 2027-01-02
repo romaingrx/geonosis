@@ -48,10 +48,8 @@ export function CommentedWords({
 }: CommentedWordsProps) {
 	const { t } = useLingui();
 	const threads = wordThreads(comments, source);
-	const { region, opened, change, write, leave, reopen } = useOpenedThread(
-		comments,
-		threads,
-	);
+	const { region, windowRef, opened, change, write, leave, reopen } =
+		useOpenedThread(comments, threads);
 
 	/** `window` is the key of the window that it stands in, if any. */
 	const contentOf = (
@@ -101,7 +99,11 @@ export function CommentedWords({
 								)}
 							/>
 						),
-						content: contentOf(thread, key),
+						content: (
+							<div ref={key === opened ? windowRef : null} className="contents">
+								{contentOf(thread, key)}
+							</div>
+						),
 					},
 		};
 	};
