@@ -5,4 +5,8 @@ alter table decision alter column options type jsonb using case
     else jsonb_build_object('kind', 'pick', 'options', options)
 end;
 alter table decision rename column options to input;
-alter table decision add constraint an_input_has_a_kind check (input ? 'kind');
+alter table decision add constraint an_input_is_complete check (coalesce(
+    case input ->> 'kind'
+        when 'pick' then jsonb_typeof(input -> 'options') = 'array'
+        when 'write' then jsonb_typeof(input -> 'suggestions') = 'array'
+    end, false));

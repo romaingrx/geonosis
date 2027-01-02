@@ -128,12 +128,13 @@ async fn an_agent_asks_and_reads_that_no_answer_comes_now() {
     let fields = &tools["tools"][0]["inputSchema"];
     assert_eq!(fields["required"], json!(["question"]));
 
-    let text = client.ask(&json!({"question": "Which operators?"}));
+    let asked = json!({"question": "Which operators of eyJ.eyJ.first-token?", "suggestions": ["eyJ.eyJ.token-7"]});
+    let text = client.ask(&asked);
     let text = text.unwrap();
     assert!(text.contains("no answer comes in this run"), "{text}");
     let question = NewQuestion {
-        question: "Which operators?".to_owned(),
-        suggestions: Vec::new(),
+        question: "Which operators of [token]?".to_owned(),
+        suggestions: vec!["[token]".to_owned()],
     };
     assert_eq!(world.asked(), [question.clone(), question]);
     client.end();

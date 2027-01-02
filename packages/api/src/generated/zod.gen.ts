@@ -533,8 +533,8 @@ export const zContent = z.union([
 ]);
 
 export const zNewAnswer = z.object({
-    option: z.string(),
-    reason: z.string().min(1).nullable(),
+    option: z.string().min(1).max(10000),
+    reason: z.string().min(1).max(10000).nullable(),
     version: z.string()
 });
 

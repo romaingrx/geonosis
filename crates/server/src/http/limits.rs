@@ -45,8 +45,8 @@ pub(crate) async fn finish(request: Request, next: Next) -> Result<Response, Fai
         .map_err(|broken| Failure::new(ErrorCode::Internal, &BrokenRequest(broken)))
 }
 
-/// `geo` sends its conversation and its code and asks for messages side by side, and tries again
-/// when an answer gets lost.
+/// `geo` sends its conversation, its code and the questions of an agent and asks for messages side
+/// by side, and tries again when an answer gets lost or this is too few.
 const REQUESTS_OF_A_RUN: usize = 3;
 
 #[derive(Debug, Error)]

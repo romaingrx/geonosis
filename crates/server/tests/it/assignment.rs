@@ -935,10 +935,6 @@ An earlier run asked:
 
 > Which operators?
 
-What that run did:
-
-> Done
-
 A person answered:
 
 > Both
@@ -946,6 +942,10 @@ A person answered:
 They added:
 
 > Good
+
+What that run did:
+
+> Done
 ",
         commit(1).as_str()
     );
@@ -973,6 +973,7 @@ async fn the_next_planner_reads_each_answer(pool: PgPool) {
     ] {
         assert!(prompt.contains(said), "{prompt}");
     }
+    assert_eq!(prompt.matches("What that run did:").count(), 1, "{prompt}");
 }
 
 #[sqlx::test]

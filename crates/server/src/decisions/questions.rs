@@ -55,25 +55,35 @@ pub struct RunQuestion {
     suggestions: Vec<String>,
 }
 
-/// In characters.
-const QUESTION_LIMIT: usize = 2_000;
-const SUGGESTION_LIMIT: usize = 200;
-const SUGGESTIONS: usize = 10;
-
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum InvalidQuestion {
     #[error("a question and its suggestions cannot be empty")]
     Empty,
-    #[error("a question can have at most {QUESTION_LIMIT} characters")]
+    #[error(
+        "a question can have at most {} characters",
+        RunQuestion::MAX_CHARACTERS
+    )]
     Long,
-    #[error("a suggestion can have at most {SUGGESTION_LIMIT} characters")]
+    #[error(
+        "a suggestion can have at most {} characters",
+        RunQuestion::MAX_SUGGESTION_CHARACTERS
+    )]
     LongSuggestion,
-    #[error("a question can have at most {SUGGESTIONS} suggestions")]
+    #[error(
+        "a question can have at most {} suggestions",
+        RunQuestion::MAX_SUGGESTIONS
+    )]
     ManySuggestions,
     #[error("a person cannot see all characters of this question or of a suggestion")]
     HiddenCharacter,
     #[error("the same suggestion comes twice")]
     Repeated,
+}
+
+impl RunQuestion {
+    pub const MAX_CHARACTERS: usize = 2_000;
+    pub const MAX_SUGGESTION_CHARACTERS: usize = 200;
+    pub const MAX_SUGGESTIONS: usize = 10;
 }
 
 impl TryFrom<Wire> for RunQuestion {
@@ -92,15 +102,15 @@ impl TryFrom<Wire> for RunQuestion {
         {
             return Err(InvalidQuestion::HiddenCharacter);
         }
-        if suggestions.len() > SUGGESTIONS {
+        if suggestions.len() > Self::MAX_SUGGESTIONS {
             return Err(InvalidQuestion::ManySuggestions);
         }
-        if question.chars().count() > QUESTION_LIMIT {
+        if question.chars().count() > Self::MAX_CHARACTERS {
             return Err(InvalidQuestion::Long);
         }
         if suggestions
             .iter()
-            .any(|one| one.chars().count() > SUGGESTION_LIMIT)
+            .any(|one| one.chars().count() > Self::MAX_SUGGESTION_CHARACTERS)
         {
             return Err(InvalidQuestion::LongSuggestion);
         }

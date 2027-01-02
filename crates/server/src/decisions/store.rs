@@ -100,6 +100,8 @@ pub(crate) struct Words {
 /// What an earlier run of the same job asked, and what a person said.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Earlier {
+    /// The run that asked.
+    pub run: RunId,
     pub question: String,
     /// What the run that asked had done when it ended. None when core ended it.
     pub summary: Option<String>,
@@ -259,14 +261,14 @@ pub(crate) async fn of_issue(
 pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
     sqlx::query_as!(
         Earlier,
-        r#"select question, asker.summary, answer as "answer!: ChoiceColumn",
+        r#"select asker.id as "run: KeyColumn", question, asker.summary, answer as "answer!: ChoiceColumn",
             reason
         from run
         join run asker on asker.issue_id = run.issue_id and asker.job = run.job
             and asker.id < run.id
         join decision on decision.run_id = asker.id and from_run and answer is not null
         where run.id = $1
-        order by decision.id"#,
+        order by asker.id, decision.id"#,
         run.uuid(),
     )
     .fetch_all(db)

@@ -6820,7 +6820,9 @@
         ],
         "properties": {
           "option": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
           },
           "reason": {
             "type": [
@@ -6828,6 +6830,7 @@
               "null"
             ],
             "description": "Only a yes to an approval needs none.",
+            "maxLength": 10000,
             "minLength": 1
           },
           "version": {

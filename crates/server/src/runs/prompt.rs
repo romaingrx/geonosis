@@ -7,6 +7,7 @@ use api::goals::Criterion;
 use kernel::{
     comments::{QUOTE_LIMIT, Remark},
     messages::Words,
+    reasons::Reason,
 };
 
 mod build;
@@ -28,7 +29,10 @@ pub(super) use self::{
     review::ReviewBrief,
     wanted::Wanted,
 };
-use crate::{decisions::Earlier, goals::Goal};
+use crate::{
+    decisions::{Choice, Earlier},
+    goals::Goal,
+};
 
 pub(super) type Section = (&'static str, String);
 
@@ -48,29 +52,28 @@ const ASKING: &str = "\
 ";
 
 fn earlier_section(earlier: &[Earlier]) -> Section {
-    let told = earlier.iter().map(|one| {
-        let Earlier {
-            question,
-            summary,
-            answer,
-            reason,
-        } = one;
-        let done = summary.as_ref().map_or_else(String::new, |summary| {
-            format!("What that run did:\n\n{}\n\n", Quoted(summary))
-        });
-        let why = reason.as_ref().map_or_else(String::new, |reason| {
+    let told: Vec<_> = earlier
+        .chunk_by(|one, next| one.run == next.run)
+        .map(answered_run)
+        .collect();
+    ("What a person answered", told.join("\n\n"))
+}
+
+/// All questions of one run, with what it did once.
+fn answered_run(asked: &[Earlier]) -> String {
+    let done = asked.first().and_then(|one| one.summary.as_ref());
+    let done = done.map(|summary| format!("What that run did:\n\n{}", Quoted(summary)));
+    let answers = asked.iter().map(|one| {
+        let why = one.reason.as_ref().map_or_else(String::new, |reason| {
             format!("\n\nThey added:\n\n{}", Quoted(reason))
         });
         format!(
-            "An earlier run asked:\n\n{}\n\n{done}A person answered:\n\n{}{why}",
-            Quoted(question),
-            Quoted(answer.as_str()),
+            "An earlier run asked:\n\n{}\n\nA person answered:\n\n{}{why}",
+            Quoted(&one.question),
+            Quoted(one.answer.as_str()),
         )
     });
-    (
-        "What a person answered",
-        told.collect::<Vec<_>>().join("\n\n"),
-    )
+    answers.chain(done).collect::<Vec<_>>().join("\n\n")
 }
 
 fn named(criterion: &Criterion) -> String {
@@ -95,8 +98,10 @@ const WORDS_LIMIT: usize = 10_000;
 const _: () = assert!(
     Remark::MAX_CHARACTERS <= WORDS_LIMIT
         && QUOTE_LIMIT <= WORDS_LIMIT
-        && Words::MAX_CHARACTERS <= WORDS_LIMIT,
-    "no comment and no message is cut"
+        && Words::MAX_CHARACTERS <= WORDS_LIMIT
+        && Choice::MAX_CHARACTERS <= WORDS_LIMIT
+        && Reason::MAX_CHARACTERS <= WORDS_LIMIT,
+    "nothing that a person says to an agent is cut"
 );
 
 /// Splits also where only some readers see a new line, which [`str::lines`] does not.

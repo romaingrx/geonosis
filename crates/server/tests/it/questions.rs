@@ -22,6 +22,7 @@ use server::{
 };
 use sqlx::PgPool;
 
+use crate::assignment::{is_build, is_plan};
 use crate::work::{Work, built, commit, planned, reason, repo, service};
 
 const OPERATORS: &str = "Which operators?";
@@ -30,14 +31,6 @@ const FOR_THE_OWNER: &str = "select count(*) from decision join issue on issue.i
     where from_run and asked_id = owner_id and answer is null";
 const AT_WORK: &str = "select count(*) from run where status = 'started'";
 const FAILURES: &str = "select failures::bigint from issue";
-
-const fn is_plan(job: &Job) -> bool {
-    matches!(job, Job::Plan)
-}
-
-const fn is_build(job: &Job) -> bool {
-    matches!(job, Job::Build { .. })
-}
 
 async fn planned_and_asked(work: &mut Work, question: &str) -> RunId {
     let run = work.until_running(is_plan).await;
@@ -130,10 +123,17 @@ async fn the_owner_picks_an_option_or_answers_in_own_words(pool: PgPool) {
 fn nobody_can_ask_or_answer_nothing() {
     for blank in ["", " \n", "\u{200B}"] {
         assert_eq!(Choice::parse(blank), Err(InvalidChoice::Blank));
-        serde_json::from_value::<Choice>(json!(blank)).unwrap_err();
         assert_eq!(parsed(blank, &[]), Err(InvalidQuestion::Empty));
         assert_eq!(parsed(OPERATORS, &[blank]), Err(InvalidQuestion::Empty));
     }
+}
+
+#[test]
+fn no_answer_is_longer_than_an_agent_reads() {
+    let longest = "é".repeat(Choice::MAX_CHARACTERS);
+    Choice::parse(&longest).unwrap();
+    let long = Choice::parse(&format!("{longest}!"));
+    assert_eq!(long, Err(InvalidChoice::TooLong));
 }
 
 #[test]
@@ -210,6 +210,7 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
 
     let next = work.until_running(is_plan).await;
     let told = Earlier {
+        run: first,
         question: OPERATORS.to_owned(),
         summary: Some("Done".to_owned()),
         answer: Choice::parse("Both").unwrap(),
@@ -226,7 +227,7 @@ async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
 
 /// What the version before the migration wrote.
 const OLD_OPTIONS: &str = "
-    alter table decision drop constraint an_input_has_a_kind;
+    alter table decision drop constraint an_input_is_complete;
     alter table decision alter column input type jsonb
         using coalesce(input -> 'options', input -> 'suggestions');
     alter table decision rename column input to options;

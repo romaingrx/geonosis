@@ -411,6 +411,21 @@ describe("a question of a run", () => {
 		);
 	});
 
+	it("shows what the run said once for two of its questions", async () => {
+		const other = { ...ASKED, id: GOAL.id, question: "Floats too?" };
+		const summary = {
+			kind: "shown",
+			can_be_quoted: true,
+			text: "I folded sums",
+		} as const;
+		show({ decisions: [ASKED, other], runs: [{ ...RUN, summary }] });
+		openApp("/issues/7");
+		const second = await screen.findByRole("button", { name: /Floats too\?/ });
+		expect(screen.getAllByText("said")).toHaveLength(1);
+		await userEvent.click(second);
+		expect(screen.getAllByText("said")).toHaveLength(1);
+	});
+
 	it("takes only own words when there is no suggestion", async () => {
 		const sent = record(() => new HttpResponse(null, { status: 204 }));
 		await open({ ...ASKED, input: { kind: "write", suggestions: [] } });

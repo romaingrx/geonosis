@@ -174,10 +174,7 @@ impl Run {
 
     /// The commits that it built or combined.
     pub(crate) fn change(&self) -> Option<Change> {
-        let Output::Built(parts) = self.output()? else {
-            return None;
-        };
-        self.job.change(parts.clone())
+        self.made(self.output()?)
     }
 
     /// Whether this caller may hand in this result now. A worker that lost its claim
@@ -243,15 +240,17 @@ impl Run {
             Err(NotAccepted::Ended)
         } else if !self.job.can_end_with(outcome) {
             Err(NotAccepted::WrongResult)
-        } else if self.built(outcome).is_some_and(|change| !change.is_new()) {
+        } else if let Outcome::Passed(output) = outcome
+            && self.made(output).is_some_and(|change| !change.is_new())
+        {
             Err(NotAccepted::NothingNew)
         } else {
             Ok(())
         }
     }
 
-    fn built(&self, outcome: &Outcome) -> Option<Change> {
-        let Outcome::Passed(Output::Built(parts)) = outcome else {
+    fn made(&self, output: &Output) -> Option<Change> {
+        let Output::Built(parts) = output else {
             return None;
         };
         self.job.change(parts.clone())

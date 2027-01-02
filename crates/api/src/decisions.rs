@@ -34,7 +34,7 @@ pub enum Input {
 #[serde(deny_unknown_fields)]
 pub struct NewQuestion {
     /// What you have to know, in words that are clear without the code.
-    #[schema(min_length = 1, max_length = 2000)]
+    #[schema(min_length = 1, max_length = 2_000)]
     pub question: String,
     /// Answers to pick from, if there are any, each with at most 200 characters. The person can
     /// also answer in own words.
@@ -187,9 +187,10 @@ pub enum Answerer {
 pub struct NewAnswer {
     /// The version that the person read. When it changed since, the answer is refused.
     pub version: String,
+    #[schema(min_length = 1, max_length = 10_000)]
     pub option: String,
     /// Only a yes to an approval needs none.
-    #[schema(required, min_length = 1)]
+    #[schema(required, min_length = 1, max_length = 10_000)]
     #[serde(deserialize_with = "Option::deserialize")]
     pub reason: Option<String>,
 }

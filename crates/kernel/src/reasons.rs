@@ -12,17 +12,24 @@ pub struct Reason(String);
 pub enum InvalidReason {
     #[error("a decision needs a reason")]
     Blank,
+    #[error("a reason has at most {} characters", Reason::MAX_CHARACTERS)]
+    TooLong,
     #[error("a reason has no control characters or hidden text")]
     HiddenCharacter,
 }
 
 impl Reason {
+    /// A prompt would cut a longer one, and its author would not know.
+    pub const MAX_CHARACTERS: usize = 10_000;
+
     /// # Errors
     ///
-    /// Returns an error when the text is blank, or a person cannot see all of it.
+    /// Returns an error when the text is blank or too long, or a person cannot see all of it.
     pub fn parse(text: &str) -> Result<Self, InvalidReason> {
         if is_blank(text) {
             Err(InvalidReason::Blank)
+        } else if text.chars().count() > Self::MAX_CHARACTERS {
+            Err(InvalidReason::TooLong)
         } else if text.contains(is_hidden_in_prose) {
             Err(InvalidReason::HiddenCharacter)
         } else {

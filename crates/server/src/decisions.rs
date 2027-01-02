@@ -47,14 +47,15 @@ const YES: &str = "yes";
 const NO: &str = "no";
 
 /// One of the options of a question, or own words.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
-#[serde(try_from = "String")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choice(String);
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum InvalidChoice {
     #[error("an answer cannot be empty")]
     Blank,
+    #[error("an answer has at most {} characters", Choice::MAX_CHARACTERS)]
+    TooLong,
     #[error("an answer has no control characters or hidden text")]
     HiddenCharacter,
 }
@@ -69,11 +70,22 @@ pub struct NewAnswer {
 }
 
 impl Choice {
+    /// A prompt would cut a longer one, and its author would not know.
+    pub const MAX_CHARACTERS: usize = 10_000;
+
     /// # Errors
     ///
-    /// Returns an error when the text is blank, or a person cannot see all of it.
+    /// Returns an error when the text is blank or too long, or a person cannot see all of it.
     pub fn parse(text: &str) -> Result<Self, InvalidChoice> {
-        text.to_owned().try_into()
+        if is_blank(text) {
+            Err(InvalidChoice::Blank)
+        } else if text.chars().count() > Self::MAX_CHARACTERS {
+            Err(InvalidChoice::TooLong)
+        } else if text.contains(is_hidden_in_prose) {
+            Err(InvalidChoice::HiddenCharacter)
+        } else {
+            Ok(Self(text.to_owned()))
+        }
     }
 
     #[must_use]
@@ -89,20 +101,6 @@ impl Choice {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-impl TryFrom<String> for Choice {
-    type Error = InvalidChoice;
-
-    fn try_from(text: String) -> Result<Self, InvalidChoice> {
-        if is_blank(&text) {
-            Err(InvalidChoice::Blank)
-        } else if text.contains(is_hidden_in_prose) {
-            Err(InvalidChoice::HiddenCharacter)
-        } else {
-            Ok(Self(text))
-        }
     }
 }
 

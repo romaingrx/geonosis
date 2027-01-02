@@ -23,7 +23,7 @@ use tokio::task::JoinError;
 use crate::{
     core::{Core, CoreError},
     reason::reason,
-    token::TokenFile,
+    token::{TokenFile, without_tokens},
     work::{SettingsError, schema, setting},
 };
 
@@ -80,8 +80,16 @@ struct Tools {
 impl Tools {
     /// The inner error is for the agent, which then goes on.
     async fn ask(&self, arguments: Map<String, Value>) -> Result<(), String> {
-        let question: NewQuestion =
+        let asked: NewQuestion =
             from_value(Value::Object(arguments)).map_err(|error| error.to_string())?;
+        let question = NewQuestion {
+            question: without_tokens(&asked.question),
+            suggestions: asked
+                .suggestions
+                .iter()
+                .map(|one| without_tokens(one))
+                .collect(),
+        };
         self.core
             .ask(&question)
             .await
