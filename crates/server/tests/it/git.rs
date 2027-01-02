@@ -20,7 +20,9 @@ use axum::{
 };
 use futures_util::{StreamExt as _, future, stream};
 use geo::{
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, Inbox, OnEvent, Session, Task},
+    harness::{
+        Ending, Finished, Gateway, Harness, HarnessError, Inbox, Message, OnEvent, Session, Task,
+    },
     token::TokenFile,
     work::{Settings, WorkError, work},
 };
@@ -37,6 +39,7 @@ use serde_json::{Value, json};
 use server::{
     people::{self, Login},
     products::Products,
+    signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
@@ -44,17 +47,21 @@ use tokio::{
     join,
     net::TcpListener,
     process::Command,
-    sync::oneshot,
-    time::{Instant, advance, pause, resume, sleep},
+    sync::{
+        mpsc::{UnboundedSender, unbounded_channel},
+        oneshot,
+    },
+    time::{Instant, advance, pause, resume, sleep, timeout},
 };
 use tower::ServiceExt as _;
 
 use crate::{
-    client::json_post,
+    client::{json_post, post},
     conversations::conversations,
     git_host::{GitHost, TOKEN, Trouble},
     github::{KEY, connect, site},
     questions::say,
+    signals::Relay,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
     work::{REPO, Real, Work, built_at, checks_repo, handed_in, part, repo},
 };
@@ -74,6 +81,7 @@ struct Pod {
     /// On main, but newer than the start of the run.
     newer: CommitHash,
     app: Router,
+    signals: Signals,
     address: String,
     folder: PathBuf,
 }
@@ -177,6 +185,7 @@ impl Pod {
         people::enroll_account(&work.pool, &ada, &account)
             .await
             .unwrap();
+        let signals = Signals::default();
         let app = server::pods_app(
             work.pool.clone(),
             Arc::new(Known::of(run)),
@@ -184,6 +193,7 @@ impl Pod {
             Products::from_iter([work.product.clone()]),
             github,
             conversations(),
+            signals.clone(),
         );
         host.set(Trouble::None);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -200,6 +210,7 @@ impl Pod {
             base,
             newer,
             app,
+            signals,
             address,
             folder,
         };
@@ -1629,4 +1640,48 @@ async fn geo_tells_core_why_a_run_broke_off(pool: PgPool) {
     let told = "select count(*) from run where job = 'build' and outcome = 'broken'
         and cause = 'broke_off' and summary like '%no credit is left%'";
     assert_eq!(pod.work.number(told).await, 1);
+}
+
+/// Hands the message that it waits for to the test.
+struct Reader(UnboundedSender<Message>);
+
+#[async_trait]
+impl Harness for Reader {
+    fn name(&self) -> &'static str {
+        "claude-code"
+    }
+
+    async fn work(
+        &self,
+        _task: &Task,
+        inbox: &dyn Inbox,
+        _on_event: &mut OnEvent<'_>,
+    ) -> Result<Finished, HarnessError> {
+        self.0.send(inbox.next().await).unwrap();
+        Err(HarnessError::Broken("it has read enough".to_owned()))
+    }
+
+    async fn session(&self) -> io::Result<Session> {
+        Ok(Session::default())
+    }
+}
+
+#[sqlx::test]
+async fn a_message_reaches_the_agent_within_a_second(pool: PgPool) {
+    let pod = Pod::new(pool.clone()).await;
+    let _relay = Relay::start(&pool, pod.signals.clone());
+    let (reader, mut read) = unbounded_channel();
+    let reader = Reader(reader);
+    let person = async {
+        // Until `geo` waits at core.
+        sleep(Duration::from_secs(3)).await;
+        let path = format!("/api/runs/{}/messages", Uuid::from_u128(pod.run.get()));
+        let message = json!({"id": Uuid::from_u128(1), "text": "Leave powers out"});
+        let (status, _) = post::<Value>(&pool, &path, &message).await;
+        assert_eq!(status, StatusCode::CREATED);
+        timeout(Duration::from_secs(1), read.recv()).await
+    };
+    let (worked, message) = join!(pod.let_geo_work(&reader), person);
+    worked.unwrap_err();
+    assert_eq!(message.unwrap().unwrap().id, Uuid::from_u128(1));
 }

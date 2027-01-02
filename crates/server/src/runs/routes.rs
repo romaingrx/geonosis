@@ -18,7 +18,11 @@ use kernel::{
 };
 use sqlx::PgPool;
 use thiserror::Error;
-use tokio::{sync::OwnedSemaphorePermit, task::JoinError};
+use tokio::{
+    sync::OwnedSemaphorePermit,
+    task::JoinError,
+    time::{error::Elapsed, timeout},
+};
 use utoipa::OpenApi;
 
 use super::{
@@ -31,7 +35,7 @@ use super::{
 use crate::{
     conversations::AppendError,
     decisions::{InvalidQuestion, RunQuestion, RunQuestionError},
-    http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
+    http::{self, Failure, Json, OpenRequests, REQUEST_LIMIT, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
     journal::JournalError,
     keys::Key as _,
@@ -59,7 +63,7 @@ pub(crate) fn routes() -> Router<Pods> {
 /// The run of the pod that asks. No path names a run, so a pod cannot ask for another one.
 #[derive(Clone)]
 pub(crate) struct Own {
-    run: RunId,
+    pub(crate) run: RunId,
     pub(crate) product: Product,
     runs: Runs,
     open_requests: OpenRequests,
@@ -75,6 +79,8 @@ pub(crate) enum NotOpen {
     Busy(#[from] TooManyRequests),
     #[error("a query broke off")]
     Broken(#[from] JoinError),
+    #[error("a query did not end in time")]
+    Late(#[from] Elapsed),
     #[error(transparent)]
     Refused(#[from] HandInError),
 }
@@ -85,18 +91,45 @@ impl Own {
         self.open_requests.admit(self.run)
     }
 
-    /// The run, which must still be at work. Only the query counts as an open request, also when
-    /// the caller hangs up, because GitHub can keep the rest of a request waiting.
+    /// The run, which must still be at work. Only the query counts as an open request, because
+    /// GitHub can keep the rest of a request waiting.
     pub(crate) async fn open(&self, now: Moment) -> Result<Run, NotOpen> {
-        let permit = self.admit()?;
-        let own = self.clone();
-        let query = async move {
-            let found = own.runs.open(&own.product, own.run, now).await;
-            drop(permit);
-            found
-        };
-        Ok(tokio::spawn(query).await??)
+        Ok(counted(self.admit()?, self.clone().at_work(now)).await??)
     }
+
+    /// The same, but it waits while the run has too many open requests.
+    pub(crate) async fn open_in_turn(&self, now: Moment) -> Result<Run, NotOpen> {
+        Ok(self.in_turn(self.clone().at_work(now)).await??)
+    }
+
+    /// Only the query counts as an open request, and it waits while the run has too many.
+    pub(crate) async fn in_turn<T: Send + 'static>(
+        &self,
+        query: impl Future<Output = T> + Send + 'static,
+    ) -> Result<T, NotOpen> {
+        let answer = async {
+            let permit = self.open_requests.admit_in_turn(self.run).await?;
+            Ok(counted(permit, query).await?)
+        };
+        timeout(REQUEST_LIMIT, answer).await?
+    }
+
+    async fn at_work(self, now: Moment) -> Result<Run, HandInError> {
+        self.runs.open(&self.product, self.run, now).await
+    }
+}
+
+/// The query holds the permit until it ends, also when the caller hangs up.
+async fn counted<T: Send + 'static>(
+    permit: OwnedSemaphorePermit,
+    query: impl Future<Output = T> + Send + 'static,
+) -> Result<T, JoinError> {
+    tokio::spawn(async move {
+        let answer = query.await;
+        drop(permit);
+        answer
+    })
+    .await
 }
 
 impl FromRequestParts<Pods> for Own {
@@ -105,8 +138,10 @@ impl FromRequestParts<Pods> for Own {
     async fn from_request_parts(parts: &mut Parts, state: &Pods) -> Result<Self, Failure> {
         let Depends(runs) = Depends::<Runs>::from_request_parts(parts, state).await?;
         let run = runs.asking()?;
-        let _permit = state.open_requests.admit(run)?;
-        let name = runs.product(run).await?;
+        let permit = state.open_requests.admit(run)?;
+        let asking = runs.clone();
+        let name = counted(permit, async move { asking.product(run).await });
+        let name = name.await.map_err(NotOpen::from)??;
         let product = state.products.find(&name).cloned();
         Ok(Self {
             run,
@@ -370,7 +405,7 @@ impl From<NotOpen> for Failure {
     fn from(error: NotOpen) -> Self {
         match error {
             NotOpen::Busy(busy) => busy.into(),
-            NotOpen::Broken(_) => Self::new(ErrorCode::Internal, &error),
+            NotOpen::Broken(_) | NotOpen::Late(_) => Self::new(ErrorCode::Internal, &error),
             NotOpen::Refused(refused) => refused.into(),
         }
     }

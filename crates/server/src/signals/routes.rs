@@ -10,7 +10,7 @@ use axum::{
     },
     routing::get,
 };
-use futures_util::{Stream, StreamExt as _};
+use futures_util::{Stream, StreamExt as _, stream};
 use tokio::time::sleep;
 use utoipa::OpenApi;
 
@@ -41,7 +41,9 @@ async fn follow_signals(
     State(people): State<People>,
     _signed_in: Context,
 ) -> Sse<impl Stream<Item = Result<Event, axum::Error>>> {
-    let signals = people.signals.follow().take_until(sleep(LONGEST));
+    let signals = stream::iter([Signal::Anything])
+        .chain(people.signals.follow())
+        .take_until(sleep(LONGEST));
     Sse::new(signals.map(|signal| Event::default().json_data(signal)))
         .keep_alive(KeepAlive::default())
 }

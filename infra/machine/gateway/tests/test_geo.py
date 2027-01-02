@@ -228,6 +228,21 @@ def test_the_agent_reads_what_a_person_writes(pod: Pod, provider: Provider, core
     assert core.messages == []
 
 
+def test_core_hears_a_step_within_a_second(pod: Pod, provider: Provider, core: Core) -> None:
+    provider.asks = [bash("sleep 1; echo folded; git commit --quiet --allow-empty --message empty"), ANSWER]
+    geo = pod.start()
+    wait_for(lambda: len(provider.asks) == 1)
+    provider.go_on.clear()
+    wait_for(lambda: len(provider.received) == 2)
+    # The agent waits for the model now, so this is the last line of its step.
+    time.sleep(1)
+    heard = json.dumps(core.heard)
+    provider.go_on.set()
+    end(geo)
+    assert "tool_result" in heard
+    assert "folded" in heard
+
+
 CHECK = {"name": "folds", "proves": [{"id": "folds", "revision": 1}], "kind": "new"}
 ANSWERS: dict[str, dict[str, object]] = {
     "plan": {"summary": "s", "criteria": CHECK["proves"], "repos": [REPO], "map_change": []},

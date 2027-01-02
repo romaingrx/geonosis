@@ -406,7 +406,9 @@ export const operations = [
     {
         path: '/api/run/messages',
         method: 'GET',
-        query: [],
+        query: [
+            'wait'
+        ],
         response: zGetUnreadMessagesResponse,
         errors: {
             400: zErrorBody,

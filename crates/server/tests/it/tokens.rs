@@ -9,6 +9,7 @@ use server::{
     github::GitHub,
     products::Products,
     reconciler::{OutsideError, ProductPods},
+    signals::Signals,
     tokens::{Audience, Tokens},
 };
 use sqlx::PgPool;
@@ -75,5 +76,6 @@ pub(crate) fn pods_app_with(pool: PgPool, known: Known, products: Products) -> R
         products,
         github,
         conversations(),
+        Signals::default(),
     )
 }

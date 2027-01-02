@@ -33,19 +33,29 @@ use crate::{
     work::Work,
 };
 
-const SOON: Duration = Duration::from_secs(5);
+pub(crate) const SOON: Duration = Duration::from_secs(5);
 const A_WHILE: Duration = Duration::from_secs(1);
 
-/// A server with its relay, which ends with the test.
-pub(crate) struct Listening {
-    pub(crate) app: Router,
-    relay: JoinHandle<Infallible>,
+/// Ends with the test.
+pub(crate) struct Relay(JoinHandle<Infallible>);
+
+impl Relay {
+    pub(crate) fn start(pool: &PgPool, signals: Signals) -> Self {
+        let pool = pool.clone();
+        Self(tokio::spawn(async move { signals.relay(&pool).await }))
+    }
 }
 
-impl Drop for Listening {
+impl Drop for Relay {
     fn drop(&mut self) {
-        self.relay.abort();
+        self.0.abort();
     }
+}
+
+/// A server with its relay.
+pub(crate) struct Listening {
+    pub(crate) app: Router,
+    _relay: Relay,
 }
 
 impl Listening {
@@ -58,9 +68,10 @@ impl Listening {
             conversations(),
             signals.clone(),
         );
-        let pool = pool.clone();
-        let relay = tokio::spawn(async move { signals.relay(&pool).await });
-        Self { app, relay }
+        Self {
+            app,
+            _relay: Relay::start(pool, signals),
+        }
     }
 
     /// Returns once Postgres passes signals on.

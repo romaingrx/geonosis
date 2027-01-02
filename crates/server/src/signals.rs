@@ -11,7 +11,7 @@ use std::{
 };
 
 use api::signals::Signal;
-use futures_util::{Stream, StreamExt as _, stream};
+use futures_util::{Stream, StreamExt as _, future::ready, stream};
 use sqlx::{
     PgPool,
     postgres::{PgListener, PgPoolOptions},
@@ -94,6 +94,16 @@ impl Signals {
         drop(self.to_pages.send(signal));
     }
 
+    /// Something was saved. Those that wait together are one.
+    pub(crate) fn follow_saved(&self) -> impl Stream<Item = ()> + use<> {
+        let saved = |signal: &Signal| ready(matches!(signal, Signal::Saved | Signal::Anything));
+        self.follow()
+            .filter(saved)
+            .ready_chunks(MOST_WAITING)
+            .map(drop)
+    }
+
+    /// From this call on.
     fn follow(&self) -> impl Stream<Item = Signal> + use<> {
         let heard = stream::unfold(self.to_pages.subscribe(), async |mut signals| {
             let signal = match signals.recv().await {
@@ -104,8 +114,6 @@ impl Signals {
             Some((signal, signals))
         });
         let mut is_ended = self.is_ended.subscribe();
-        stream::iter([Signal::Anything])
-            .chain(heard)
-            .take_until(async move { drop(is_ended.wait_for(|is_ended| *is_ended).await) })
+        heard.take_until(async move { drop(is_ended.wait_for(|is_ended| *is_ended).await) })
     }
 }

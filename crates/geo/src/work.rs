@@ -13,6 +13,7 @@ use reqwest::StatusCode;
 use thiserror::Error;
 use tokio::{
     join, select,
+    sync::watch,
     time::{Instant, timeout},
 };
 
@@ -201,8 +202,10 @@ async fn hand_in(
                 .find(|one| one.name() == agent.harness)
                 .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
             let inbox = CoreInbox::new(core);
+            let happened = watch::Sender::new(());
             let mut on_event = |event: Event| {
                 inbox.note(&event);
+                happened.send_replace(());
                 on_event(event);
             };
             let mut conversation = Conversation::new(core, *harness);
@@ -214,9 +217,9 @@ async fn hand_in(
                     (agent, prompt),
                     &inbox,
                     end,
-                    &mut on_event,
+                    (&mut on_event, happened.subscribe()),
                 ) => asked,
-                never = conversation.follow() => match never {},
+                never = conversation.follow(happened.subscribe()) => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
             join!(inbox.finish(left), conversation.finish(left));
@@ -233,7 +236,7 @@ async fn ask_agent(
     (agent, prompt): (&Agent, &str),
     inbox: &dyn Inbox,
     end: Instant,
-    on_event: &mut OnEvent<'_>,
+    (on_event, events): (&mut OnEvent<'_>, watch::Receiver<()>),
 ) -> Result<HandIn, WorkError> {
     let Assignment {
         run,
@@ -294,7 +297,7 @@ async fn ask_agent(
     };
     let following = async {
         match &mut live_code {
-            Some(live_code) => live_code.follow().await,
+            Some(live_code) => live_code.follow(events).await,
             None => pending().await,
         }
     };

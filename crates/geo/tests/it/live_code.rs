@@ -8,7 +8,7 @@ use api::{
 };
 use async_trait::async_trait;
 use geo::{
-    harness::{Ending, Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task},
+    harness::{Ending, Event, Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task},
     work::work,
 };
 use serde_json::json;
@@ -27,6 +27,8 @@ const START: &str = "printf 'a\\nb\\nc\\n' > kept
 
 enum Act {
     Run(&'static str),
+    /// The same, but the harness says nothing of it.
+    RunSilently(&'static str),
     /// Until core has exactly these changed files.
     UntilSeen(&'static [&'static str]),
     Sleep(Duration),
@@ -47,11 +49,15 @@ impl Harness for Agent<'_> {
         &self,
         task: &Task,
         _inbox: &dyn Inbox,
-        _on_event: &mut OnEvent<'_>,
+        on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         for act in &self.acts {
             match act {
-                Act::Run(script) => drop(shell(&task.folder, script)),
+                Act::Run(script) => {
+                    shell(&task.folder, script);
+                    on_event(Event::Output);
+                }
+                Act::RunSilently(script) => drop(shell(&task.folder, script)),
                 Act::UntilSeen(paths) => {
                     let seen = async {
                         while !files(self.world).keys().eq(*paths) {
@@ -360,4 +366,18 @@ async fn only_a_build_sends_its_code() {
         assert_eq!(world.code_parts(), 0, "{job:?}");
         assert_ne!(shell(&world.settings.folder, "find . -name check"), "");
     }
+}
+
+#[tokio::test]
+async fn a_change_without_an_event_is_seen() {
+    run(
+        "code_silent",
+        vec![
+            Act::Sleep(Duration::from_secs(1)),
+            Act::RunSilently("echo d >> kept"),
+            Act::UntilSeen(&["kept"]),
+            COMMIT,
+        ],
+    )
+    .await;
 }

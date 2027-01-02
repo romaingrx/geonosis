@@ -75,6 +75,7 @@ pub async fn serve(
         stop_people.await;
         stop_signals.end();
     });
+    let for_pods = signals.clone();
     let stop_pods = stop_signal()?;
     let pods = async {
         match listeners.pods {
@@ -87,7 +88,15 @@ pub async fn serve(
             }) => {
                 axum::serve(
                     listener,
-                    pods_app(pool, tokens, product_pods, products, github, conversations),
+                    pods_app(
+                        pool,
+                        tokens,
+                        product_pods,
+                        products,
+                        github,
+                        conversations,
+                        for_pods,
+                    ),
                 )
                 .with_graceful_shutdown(stop_pods)
                 .await

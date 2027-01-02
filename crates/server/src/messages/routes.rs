@@ -1,29 +1,38 @@
+use std::{pin::pin, time::Duration};
+
 use api::{
     errors::{ErrorBody, ErrorCode},
     messages as wire,
 };
 use axum::{
     Router,
+    extract::State,
     http::StatusCode,
     middleware,
     routing::{get, post},
 };
+use futures_util::StreamExt as _;
 use kernel::{
     ids::{MessageId, RunId},
     messages::{InvalidWords, Words},
     runs::NotSteered,
 };
+use serde::Deserialize;
+use tokio::time::sleep;
 use utoipa::OpenApi;
 use uuid::Uuid;
 
 use super::{MessageError, Messages, Unread, service::Written};
 use crate::{
-    http::{self, Failure, Json, Path, UsualErrors},
+    http::{self, Failure, InTime, Json, Path, Query, UsualErrors},
     keys::Key as _,
     moments,
     runs::{Own, steering},
     state::{Depends, People, Pods},
 };
+
+/// `geo` gives up later than this.
+const LONGEST_WAIT: Duration = Duration::from_secs(25);
 
 #[derive(OpenApi)]
 #[openapi(paths(write_message, get_run_messages))]
@@ -42,9 +51,13 @@ pub(crate) struct PodContract;
 
 pub(crate) fn pod_routes() -> Router<Pods> {
     Router::new()
-        .route("/run/messages", get(get_unread_messages))
         .route("/run/messages/{id}/read", post(confirm_message))
         .layer(middleware::from_fn(http::finish))
+}
+
+/// Of the same contract, without the limit for the time of a request.
+pub(crate) fn waiting_routes() -> Router<Pods> {
+    Router::new().route("/run/messages", get(get_unread_messages))
 }
 
 /// Write to the agent of a run while it works. It reads the message at its next step.
@@ -98,11 +111,20 @@ async fn get_run_messages(
     Ok(Json(written.into()))
 }
 
+#[derive(Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Asked {
+    /// Answer as soon as there is a message, or after 25 seconds without one.
+    #[serde(default)]
+    wait: bool,
+}
+
 /// Get the messages that the agent of the run that asks has not read.
 #[utoipa::path(
     get,
     path = "/run/messages",
     tag = "runs",
+    params(Asked),
     responses(
         (status = OK, body = wire::UnreadMessages),
         (status = FORBIDDEN, body = ErrorBody),
@@ -112,12 +134,23 @@ async fn get_run_messages(
     ),
 )]
 async fn get_unread_messages(
-    own: Own,
-    Depends(messages): Depends<Messages>,
+    State(pods): State<Pods>,
+    InTime(own): InTime<Own>,
+    InTime(Depends(messages)): InTime<Depends<Messages>>,
+    Query(Asked { wait }): Query<Asked>,
 ) -> Result<Json<wire::UnreadMessages>, Failure> {
-    let run = own.open(moments::now()?).await?;
-    let _permit = own.admit()?;
-    let unread = messages.unread(run.id).await?;
+    // Before the first look, so that nothing is saved between the two.
+    let mut saved = pin!(pods.signals.follow_saved().take_until(sleep(LONGEST_WAIT)));
+    let look = async || {
+        let (messages, run) = (messages.clone(), own.run);
+        let unread = own.in_turn(async move { messages.unread(run).await });
+        Ok::<_, Failure>(unread.await??)
+    };
+    let mut unread = look().await?;
+    while wait && unread.is_empty() && saved.next().await.is_some() {
+        unread = look().await?;
+    }
+    own.open_in_turn(moments::now()?).await?;
     Ok(Json(wire::UnreadMessages {
         items: unread.into_iter().map(Into::into).collect(),
     }))

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-pub(crate) use self::routes::{Contract, PodContract, pod_routes, routes};
+pub(crate) use self::routes::{Contract, PodContract, pod_routes, routes, waiting_routes};
 pub use self::service::{MessageError, Messages};
 use crate::{
     history::{self, Subject},

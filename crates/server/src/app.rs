@@ -87,18 +87,24 @@ pub fn pods_app(
     products: Products,
     github: GitHub,
     conversations: Conversations,
+    signals: Signals,
 ) -> Router {
-    // git has no place in the contract, and limits of its own.
-    let git = Router::new().nest(API, git::routes());
-    nest(pod_subjects()).merge(git).with_state(Pods {
-        pool,
-        tokens,
-        product_addresses: product_pods,
-        products,
-        open_requests: OpenRequests::default(),
-        github,
-        conversations,
-    })
+    // These have limits of their own, and git has no place in the contract.
+    let slow = git::routes()
+        .merge(messages::waiting_routes())
+        .method_not_allowed_fallback(http::method_not_allowed);
+    nest(pod_subjects())
+        .merge(Router::new().nest(API, slow))
+        .with_state(Pods {
+            pool,
+            tokens,
+            product_addresses: product_pods,
+            products,
+            open_requests: OpenRequests::default(),
+            github,
+            conversations,
+            signals,
+        })
 }
 
 fn nest<S: Clone + Send + Sync + 'static>(

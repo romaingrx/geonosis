@@ -112,9 +112,19 @@ pub struct Gateway {
 /// The words are those of the Agent Client Protocol.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    ToolCall { id: String, name: String },
-    ToolCallUpdate { id: String, status: ToolStatus },
-    MessageRead { id: Uuid },
+    /// The harness wrote something, and may have saved more of the conversation.
+    Output,
+    ToolCall {
+        id: String,
+        name: String,
+    },
+    ToolCallUpdate {
+        id: String,
+        status: ToolStatus,
+    },
+    MessageRead {
+        id: Uuid,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,6 +138,7 @@ pub type OnEvent<'a> = dyn FnMut(Event) + Send + 'a;
 impl fmt::Display for Event {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Output => write!(f, "output"),
             Self::ToolCall { id, name } => write!(f, "{id} {} started", name.escape_debug()),
             Self::ToolCallUpdate { id, status } => match status {
                 ToolStatus::Completed => write!(f, "{id} completed"),

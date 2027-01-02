@@ -126,6 +126,13 @@ impl Core {
         answer.read()
     }
 
+    /// Waits for one, but less than [`CALL_LIMIT`].
+    pub(crate) async fn next_messages(&self) -> Result<UnreadMessages, CoreError> {
+        let path = "run/messages?wait=true";
+        let answer = self.call(path, |to| self.http.get(to)).await?;
+        answer.read()
+    }
+
     /// Says that the agent read this message. Saying it again is fine.
     pub(crate) async fn confirm(&self, message: Uuid) -> Result<(), CoreError> {
         let path = format!("run/messages/{message}/read");

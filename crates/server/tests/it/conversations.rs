@@ -29,6 +29,7 @@ use server::{
     conversations::{Conversations, Limits},
     github::GitHub,
     products::Products,
+    signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
@@ -96,13 +97,24 @@ pub(crate) fn with_token(mut request: Request<Body>) -> Request<Body> {
 impl Work {
     /// The side for pods, after a start with these conversations.
     pub(crate) fn core(&self, run: RunId, conversations: Conversations) -> Router {
+        self.core_with(&self.pool, run, conversations, Signals::default())
+    }
+
+    pub(crate) fn core_with(
+        &self,
+        pool: &PgPool,
+        run: RunId,
+        conversations: Conversations,
+        signals: Signals,
+    ) -> Router {
         server::pods_app(
-            self.pool.clone(),
+            pool.clone(),
             Arc::new(Known::of(run)),
             Arc::new(ProductAt(None)),
             Products::from_iter([self.product.clone()]),
             GitHub::default(),
             conversations,
+            signals,
         )
     }
 

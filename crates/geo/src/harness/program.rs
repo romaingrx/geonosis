@@ -123,7 +123,9 @@ impl<P: Protocol> Conversation<'_, P> {
             let Some(line) = line else {
                 return Ok(());
             };
-            match self.protocol.read(serde_json::from_str(&line)?, on_event) {
+            let progress = self.protocol.read(serde_json::from_str(&line)?, on_event);
+            on_event(Event::Output);
+            match progress {
                 Progress::AtWork => {}
                 Progress::Read(id) => {
                     if self.unread.remove(&id) {
