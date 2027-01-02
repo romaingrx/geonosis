@@ -46,16 +46,21 @@ class Turn:
     blocks: list[Block]
     # Near the limit, Claude Code shortens the conversation.
     input_tokens: int = USAGE["input_tokens"]
+    # What a person writes when the model is asked for this turn.
+    message: str | None = None
 
 
 @dataclass
 class Scripted(Provider):
     turns: Iterator[Turn] = field(default_factory=lambda: iter(()))
+    core: Core = field(default_factory=Core)
     count: Iterator[int] = field(default_factory=lambda: itertools.count(1))
 
     @override
     def stream(self, exchange: Exchange) -> None:
         turn = next(self.turns)
+        if turn.message is not None:
+            self.core.write(turn.message)
         usage = {**USAGE, "input_tokens": turn.input_tokens}
         message = {**MESSAGE, "id": f"msg_{next(self.count)}", "usage": usage}
         exchange.start_events()
@@ -141,6 +146,14 @@ def sessions() -> dict[str, list[Turn]]:
             Turn([tool("Skill", skill="count")]),
             Turn([bash("ls | wc -l")]),
             Turn([text("There is one file.")]),
+        ],
+        # `geo` brings the first one while the tool runs, and the second one after the answer.
+        "messages": [
+            Turn([bash("sleep 4; echo one")], message="Leave powers out"),
+            Turn([bash("echo two")]),
+            Turn(
+                [tool("StructuredOutput", summary="Folded all but powers", parts=[])], message="/clear And name it fold"
+            ),
         ],
         "shortened": [
             Turn([bash("echo before")]),
@@ -256,9 +269,9 @@ def main() -> None:
     provider_server, core_server = Server(9000, Provider()), Server(9001, Core())
     for name, turns in sessions().items():
         commit = new_repo()
-        provider = Scripted(turns=iter([*turns, *last_turns()]))
-        provider.go_on.set()
         core = Core(token=TOKEN, repos=CORE, assignment=assignment(commit))
+        provider = Scripted(turns=iter([*turns, *last_turns()]), core=core)
+        provider.go_on.set()
         provider_server.stand_in, core_server.stand_in = provider, core
         work()
         assert [done["result"]["kind"] for done in core.handed_in] == ["built"], core.handed_in

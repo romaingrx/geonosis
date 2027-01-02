@@ -195,6 +195,20 @@ impl Job {
         }
     }
 
+    /// Only work that a person may steer. A review and the hidden checks stay independent.
+    pub(super) const fn can_be_steered(&self) -> bool {
+        match self {
+            Self::Plan | Self::Build { .. } => true,
+            Self::WriteChecks { .. }
+            | Self::TryChecks { .. }
+            | Self::Check { .. }
+            | Self::Review { .. }
+            | Self::Combine { .. }
+            | Self::Land(_)
+            | Self::LiveCheck => false,
+        }
+    }
+
     pub(super) fn can_end_with(&self, outcome: &Outcome) -> bool {
         match outcome {
             Outcome::Broken(_) | Outcome::Failed => true,

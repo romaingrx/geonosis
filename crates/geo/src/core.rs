@@ -3,12 +3,14 @@ use std::time::Duration;
 use api::{
     code::{CodePart, CodePiece},
     errors::ErrorBody,
+    messages::UnreadMessages,
     runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
 };
 use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
+use uuid::Uuid;
 
 use crate::{
     patience::PATIENCE,
@@ -108,6 +110,18 @@ impl Core {
             .call(P::PATH, |to| self.http.post(to).json(part))
             .await?;
         answer.read()
+    }
+
+    pub(crate) async fn unread_messages(&self) -> Result<UnreadMessages, CoreError> {
+        let answer = self.call("run/messages", |to| self.http.get(to)).await?;
+        answer.read()
+    }
+
+    /// Says that the agent read this message. Saying it again is fine.
+    pub(crate) async fn confirm(&self, message: Uuid) -> Result<(), CoreError> {
+        let path = format!("run/messages/{message}/read");
+        self.call(&path, |to| self.http.post(to)).await?;
+        Ok(())
     }
 
     pub(crate) async fn hand_in(&self, handed_in: &HandIn) -> Result<(), CoreError> {

@@ -4,6 +4,8 @@ import { cn } from "../../lib/utils";
 import { StatusDot } from "../status";
 
 interface MessageProps {
+	/** The avatar of the author. */
+	mark?: ReactNode;
 	/** Who wrote it. */
 	author: ReactNode;
 	/** When it was sent or read. */
@@ -12,7 +14,7 @@ interface MessageProps {
 }
 
 /** What a person wrote: a card on the right. */
-export function Message({ author, meta, children }: MessageProps) {
+export function Message({ mark, author, meta, children }: MessageProps) {
 	return (
 		<article
 			data-slot="conversation-message"
@@ -20,12 +22,17 @@ export function Message({ author, meta, children }: MessageProps) {
 		>
 			<header
 				className={cn(
-					textVariants({ size: "caption", tone: "muted" }),
+					textVariants({ size: "caption" }),
 					"flex min-w-0 items-center gap-2",
+					// The color of a plain avatar is the one of this card.
+					"**:data-[slot=avatar-fallback]:bg-primary-fill **:data-[slot=avatar-fallback]:text-primary-fill-foreground",
 				)}
 			>
-				{author}
-				{meta}
+				{mark}
+				<span className={textVariants({ weight: "medium" })}>{author}</span>
+				{meta === undefined ? null : (
+					<span className={textVariants({ tone: "muted" })}>{meta}</span>
+				)}
 			</header>
 			<div
 				className={cn(

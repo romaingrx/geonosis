@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use axum::http::StatusCode;
 use geo::{
     core::CoreError,
-    harness::{Ending, Finished, Harness, HarnessError, OnEvent, Session, Task},
+    harness::{Ending, Finished, Harness, HarnessError, Inbox, OnEvent, Session, Task},
     token::TokenFile,
     work::{WorkError, work},
 };
@@ -49,6 +49,7 @@ impl Harness for Script {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         let schema = task.schema.to_string();
@@ -80,6 +81,7 @@ impl Harness for Stuck {
     async fn work(
         &self,
         _task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         forever().await;
@@ -106,6 +108,7 @@ impl Harness for BreaksOff {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         shell(&task.folder, &self.script);
@@ -191,6 +194,7 @@ impl Harness for TwoParts {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         let part = |title: &str| {
@@ -557,9 +561,10 @@ impl Harness for Outage<'_> {
     async fn work(
         &self,
         task: &Task,
+        inbox: &dyn Inbox,
         on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
-        let finished = self.1.work(task, on_event).await;
+        let finished = self.1.work(task, inbox, on_event).await;
         self.0.go_silent_for(2);
         finished
     }

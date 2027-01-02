@@ -15,7 +15,7 @@ use crate::{
     github::GitHub,
     goals,
     http::{self, OpenRequests},
-    issues,
+    issues, messages,
     products::Products,
     reconciler::ProductPods,
     runs, saved_maps,
@@ -39,6 +39,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
         (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
+        (messages::routes(), messages::Contract::openapi()),
         (runs::people_routes(), runs::PeopleContract::openapi()),
         (runs::code_routes(), runs::CodeContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
@@ -51,6 +52,7 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
     vec![
         (runs::routes(), runs::Contract::openapi()),
         (gateway::routes(), gateway::Contract::openapi()),
+        (messages::pod_routes(), messages::PodContract::openapi()),
     ]
 }
 

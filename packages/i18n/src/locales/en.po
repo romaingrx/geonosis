@@ -1212,6 +1212,10 @@ msgstr "Maximum"
 msgid "merges without a person"
 msgstr "merges without a person"
 
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Message"
+msgstr "Message"
+
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "Min must be ≤ Max."
 msgstr "Min must be ≤ Max."
@@ -1403,6 +1407,10 @@ msgstr "Not in the plan"
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "Not proven"
 msgstr "Not proven"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "not read"
+msgstr "not read"
 
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
@@ -1618,6 +1626,14 @@ msgstr "Ran {command}"
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Read {file}"
 msgstr "Read {file}"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "read {time}"
+msgstr "read {time}"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "read by the next run {time}"
+msgstr "read by the next run {time}"
 
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Read the whole conversation"
@@ -1894,6 +1910,14 @@ msgstr "Select row"
 msgid "Selection"
 msgstr "Selection"
 
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Send"
+msgstr "Send"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "sent, read after this step"
+msgstr "sent, read after this step"
+
 #: ../../apps/web/src/frame/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app/settings/index.tsx
 msgid "Settings"
@@ -1984,6 +2008,10 @@ msgstr "Stage"
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
 msgstr "State"
+
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Steers this run, approves nothing"
+msgstr "Steers this run, approves nothing"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
@@ -2431,6 +2459,10 @@ msgstr "Working for {time}"
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Write checks"
 msgstr "Write checks"
+
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Write to the agent"
+msgstr "Write to the agent"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Wrong check"

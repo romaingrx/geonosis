@@ -1212,6 +1212,10 @@ msgstr "Maximum"
 msgid "merges without a person"
 msgstr "les fusions sans personne"
 
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Message"
+msgstr "Message"
+
 #: ../ui/src/data-table/filters/kinds/range.tsx
 msgid "Min must be ≤ Max."
 msgstr "Le min doit être ≤ au max."
@@ -1403,6 +1407,10 @@ msgstr "Absent du plan"
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
 msgid "Not proven"
 msgstr "Non prouvé"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "not read"
+msgstr "non lu"
 
 #: ../ui/src/components/save-status/save-status.tsx
 msgid "Not saved"
@@ -1618,6 +1626,14 @@ msgstr "A lancé {command}"
 #: ../../apps/web/src/features/issues/conversation/act-line.tsx
 msgid "Read {file}"
 msgstr "A lu {file}"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "read {time}"
+msgstr "lu à {time}"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "read by the next run {time}"
+msgstr "lu par l’exécution suivante à {time}"
 
 #: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Read the whole conversation"
@@ -1894,6 +1910,14 @@ msgstr "Sélectionner la ligne"
 msgid "Selection"
 msgstr "Sélection"
 
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Send"
+msgstr "Envoyer"
+
+#: ../../apps/web/src/features/issues/conversation/message-view.tsx
+msgid "sent, read after this step"
+msgstr "envoyé, lu après cette étape"
+
 #: ../../apps/web/src/frame/app-sidebar.tsx
 #: ../../apps/web/src/routes/_app/settings/index.tsx
 msgid "Settings"
@@ -1984,6 +2008,10 @@ msgstr "Étape"
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
 msgstr "État"
+
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Steers this run, approves nothing"
+msgstr "Oriente cette exécution, n’approuve rien"
 
 #: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Step {step} of {total}"
@@ -2431,6 +2459,10 @@ msgstr "Travaille depuis {time}"
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Write checks"
 msgstr "Écrire les vérifications"
+
+#: ../../apps/web/src/features/issues/conversation/message-form.tsx
+msgid "Write to the agent"
+msgstr "Écrire à l’agent"
 
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Wrong check"

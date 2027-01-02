@@ -28,12 +28,13 @@ pub(crate) use self::{
     code::{PeopleContract as CodeContract, people_routes as code_routes},
     conversation::{PeopleContract, people_routes},
     details::{About, DetailsError, details},
+    prompt::steering,
     results::Said,
     routes::{Contract, NotOpen, Own, routes},
     service::{ask, end, renew, save_images, start},
     store::{
-        NewRun, found_map, landing_beside, lock, of_issue, open_in_pods, plans_of_issue,
-        titles_of_build,
+        Locked, NewRun, find, found_map, landing_beside, lock, of_issue, open_in_pods,
+        plans_of_issue, product, titles_of_build,
     },
 };
 pub use self::{
@@ -54,7 +55,7 @@ use crate::{
 ///
 /// Returns an error when the database fails.
 pub async fn is_current(db: impl PgExecutor<'_>, run: RunId, now: Moment) -> sqlx::Result<bool> {
-    let run = store::find(db, run).await?;
+    let run = find(db, run).await?;
     Ok(run.is_some_and(|run| run.is_open() && run.expires_at > now))
 }
 

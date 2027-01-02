@@ -21,5 +21,5 @@ macro_rules! id {
 }
 
 id!(
-    PersonId, AppId, GoalId, IssueId, RunId, DecisionId, CommentId, DocumentId
+    PersonId, AppId, GoalId, IssueId, RunId, DecisionId, CommentId, DocumentId, MessageId
 );

@@ -1,6 +1,6 @@
 import type { AtifRecord } from "@geonosis/api/types";
 import { i18n } from "@geonosis/i18n";
-import { turnsOf } from "@geonosis/logic/conversations";
+import { placeMessages, turnsOf } from "@geonosis/logic/conversations";
 import { atifRecords } from "@geonosis/logic/testing";
 import { FixedNow } from "@geonosis/ui/components/timezone";
 import { UIProvider } from "@geonosis/ui/providers/ui-provider";
@@ -35,7 +35,8 @@ const sheetWith = (records: ReadonlyArray<AtifRecord>, isOver: boolean) => (
 					open
 					onClose={() => {}}
 					title="Build"
-					turns={turnsOf(records, isOver)}
+					run="1"
+					turns={placeMessages(turnsOf(records, isOver), []).turns}
 					result={isOver ? "All done." : undefined}
 				/>
 			</FixedNow>

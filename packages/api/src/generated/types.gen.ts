@@ -736,6 +736,7 @@ export const ErrorCode = {
     DECISION_NOT_FOUND: 'decision_not_found',
     COMMENT_NOT_FOUND: 'comment_not_found',
     DOCUMENT_NOT_FOUND: 'document_not_found',
+    MESSAGE_NOT_FOUND: 'message_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
     CODE_NOT_FOUND: 'code_not_found',
@@ -1142,6 +1143,32 @@ export type Markdown = {
     text: string;
 };
 
+export type Message = {
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    /**
+     * Also the id of the event in the conversation where the agent read it.
+     */
+    id: string;
+    read: MessageRead | null;
+    /**
+     * The run that it was written to.
+     */
+    run: string;
+    text: string;
+};
+
+export type MessageRead = {
+    at: Timestamp;
+    /**
+     * A later run of the same job, when the first one ended before its agent read it.
+     */
+    run: string;
+};
+
 /**
  * A comment as the history names it, without what people answered.
  */
@@ -1215,6 +1242,14 @@ export type NewIssue = {
 export type NewIssueWithGoal = {
     goal: GoalText;
     product: ProductName;
+};
+
+export type NewMessage = {
+    /**
+     * Chosen by who sends it, so that a message sent twice is one message.
+     */
+    id: string;
+    text: string;
 };
 
 export type NewReply = {
@@ -1451,6 +1486,17 @@ export type RunIssue = {
     number: number;
 };
 
+/**
+ * Everything that was written to a run or read by it, from old to new.
+ */
+export type RunMessages = {
+    /**
+     * Whether whoever asks can write to the agent now.
+     */
+    can_write: boolean;
+    items: Array<Message>;
+};
+
 export type RunResult = {
     kind: 'passed';
 } | {
@@ -1631,6 +1677,21 @@ export type TriedCheck = {
      * On a feature that is there but does nothing useful.
      */
     on_stub: Verdict;
+};
+
+export type UnreadMessage = {
+    id: string;
+    /**
+     * What the agent gets: the words of the person, after a sentence of core about them.
+     */
+    prompt: string;
+};
+
+/**
+ * What the agent of a run has to read next, from old to new.
+ */
+export type UnreadMessages = {
+    items: Array<UnreadMessage>;
 };
 
 export const Verdict = {
@@ -2577,6 +2638,74 @@ export type AddToConversationResponses = {
 
 export type AddToConversationResponse = AddToConversationResponses[keyof AddToConversationResponses];
 
+export type GetUnreadMessagesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/run/messages';
+};
+
+export type GetUnreadMessagesErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetUnreadMessagesError = GetUnreadMessagesErrors[keyof GetUnreadMessagesErrors];
+
+export type GetUnreadMessagesResponses = {
+    200: UnreadMessages;
+};
+
+export type GetUnreadMessagesResponse = GetUnreadMessagesResponses[keyof GetUnreadMessagesResponses];
+
+export type ConfirmMessageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/run/messages/{id}/read';
+};
+
+export type ConfirmMessageErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ConfirmMessageError = ConfirmMessageErrors[keyof ConfirmMessageErrors];
+
+export type ConfirmMessageResponses = {
+    204: void;
+};
+
+export type ConfirmMessageResponse = ConfirmMessageResponses[keyof ConfirmMessageResponses];
+
 export type HandInData = {
     body: HandIn;
     path?: never;
@@ -2745,6 +2874,74 @@ export type GetRunConversationResponses = {
 };
 
 export type GetRunConversationResponse = GetRunConversationResponses[keyof GetRunConversationResponses];
+
+export type GetRunMessagesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/runs/{id}/messages';
+};
+
+export type GetRunMessagesErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunMessagesError = GetRunMessagesErrors[keyof GetRunMessagesErrors];
+
+export type GetRunMessagesResponses = {
+    200: RunMessages;
+};
+
+export type GetRunMessagesResponse = GetRunMessagesResponses[keyof GetRunMessagesResponses];
+
+export type WriteMessageData = {
+    body: NewMessage;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/runs/{id}/messages';
+};
+
+export type WriteMessageErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteMessageError = WriteMessageErrors[keyof WriteMessageErrors];
+
+export type WriteMessageResponses = {
+    201: Message;
+};
+
+export type WriteMessageResponse = WriteMessageResponses[keyof WriteMessageResponses];
 
 export type EndSessionData = {
     body?: never;

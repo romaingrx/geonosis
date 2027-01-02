@@ -1,5 +1,6 @@
 use std::{
     env, fs,
+    future::pending,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
@@ -10,6 +11,7 @@ use api::{
     code::{CodePart, CodePiece},
     commits::{CommitHash, RepoCommit},
     errors::{ErrorBody, ErrorCode},
+    messages::{UnreadMessage, UnreadMessages},
     repos::RepoName,
     runs::{Agent, Assignment, ConversationPart, ConversationPiece, HandIn, Job, Kept, Role, Work},
     times::Timestamp,
@@ -54,6 +56,8 @@ struct Said {
     handed_in: Vec<HandIn>,
     heard: Vec<ConversationPiece>,
     conversation: Conversations,
+    messages: Vec<UnreadMessage>,
+    is_deaf: bool,
     code: Vec<CodePiece>,
     code_parts: usize,
 }
@@ -105,6 +109,8 @@ impl World {
                 handed_in: Vec::new(),
                 heard: Vec::new(),
                 conversation: Conversations::default(),
+                messages: Vec::new(),
+                is_deaf: false,
                 code: Vec::new(),
                 code_parts: 0,
             }),
@@ -156,6 +162,11 @@ impl World {
         change(&mut self.core.said.lock().unwrap().assignment);
     }
 
+    /// Core does not answer when the agent read a message.
+    pub(crate) fn go_deaf(&self) {
+        self.core.said.lock().unwrap().is_deaf = true;
+    }
+
     pub(crate) fn go_silent_for(&self, calls: usize) {
         self.core.said.lock().unwrap().outage = calls;
     }
@@ -195,6 +206,20 @@ impl World {
 
     pub(crate) fn treat_conversations(&self, like: Conversations) {
         self.core.said.lock().unwrap().conversation = like;
+    }
+
+    /// A person writes to the agent.
+    pub(crate) fn write(&self, number: u128, prompt: &str) {
+        self.core.said.lock().unwrap().messages.push(UnreadMessage {
+            id: Uuid::from_u128(number),
+            prompt: prompt.to_owned(),
+        });
+    }
+
+    /// The messages that core does not know as read.
+    pub(crate) fn unread(&self) -> Vec<u128> {
+        let messages = &self.core.said.lock().unwrap().messages;
+        messages.iter().map(|one| one.id.as_u128()).collect()
     }
 
     pub(crate) fn branches(&self) -> String {
@@ -277,6 +302,10 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
             };
             keep(&core, heard).await
         }
+        "/api/run/messages" => {
+            let items = core.said.lock().unwrap().messages.clone();
+            Json(UnreadMessages { items }).into_response()
+        }
         "/api/run/result" => {
             let handed_in = serde_json::from_slice(&body).unwrap();
             let mut said = core.said.lock().unwrap();
@@ -290,6 +319,15 @@ async fn answer(State(core): State<Arc<Core>>, request: Request) -> Response {
                 message: "a part is wrong".to_owned(),
             };
             (status, Json(error)).into_response()
+        }
+        _ if path.ends_with("/read") => {
+            let is_deaf = core.said.lock().unwrap().is_deaf;
+            if is_deaf {
+                return pending().await;
+            }
+            let messages = &mut core.said.lock().unwrap().messages;
+            messages.retain(|message| !path.contains(&message.id.to_string()));
+            StatusCode::NO_CONTENT.into_response()
         }
         _ => {
             let query = parts.uri.query().unwrap_or_default();

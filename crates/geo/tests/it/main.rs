@@ -8,6 +8,7 @@ mod claude_code;
 mod conversation;
 mod issues;
 mod live_code;
+mod messages;
 mod product;
 mod work;
 mod world;
