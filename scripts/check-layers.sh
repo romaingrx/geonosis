@@ -60,7 +60,7 @@ refuse '\bdocument_version\b|\b(from|join|into|update|truncate)[[:space:]]+(only
 mapfile -t others < <(find . -name '*.rs' ! -path ./comments/store.rs)
 refuse '\bcontent_of\(' 'Ask Documents. Only the comments of an issue read many versions in one query.' "${others[@]}"
 subjects=$(sed -nE 's/^(pub(\(crate\))? )?mod ([a-z_]+);$/\3/p' lib.rs \
-  | grep --invert-match --line-regexp --extended-regexp 'authorization|columns|context|documents|history|keys|people|products|wire' \
+  | grep --invert-match --line-regexp --extended-regexp 'authorization|columns|context|documents|history|keys|people|products' \
   | paste --serial --delimiters='|')
 refuse "\b($subjects)::" 'What a text is for depends on the documents, never the other way.' documents.rs documents/*.rs
 # The gateway only asks whether a run is at work, and has no service.
