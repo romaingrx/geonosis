@@ -102,10 +102,22 @@ export const catalog = defineCommands({
 			},
 		},
 	},
-	/** An older version of any document. */
+	/** The window with the versions of any document. */
 	documentVersion: {
-		extends: "entityDetail",
+		extends: "global",
 		commands: {
+			nextChange: {
+				keys: ["J"],
+				label: msg`Next change`,
+				group: COMMAND_GROUPS.Navigation,
+				hideFrom: ["palette"],
+			},
+			previousChange: {
+				keys: ["K"],
+				label: msg`Previous change`,
+				group: COMMAND_GROUPS.Navigation,
+				hideFrom: ["palette"],
+			},
 			restore: {
 				keys: ["R"],
 				label: msg`Restore this version`,

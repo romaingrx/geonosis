@@ -1,10 +1,19 @@
-import type { JSONContent } from "@tiptap/core";
+import { type JSONContent, Mark } from "@tiptap/core";
 import { Fragment, memo, useMemo } from "react";
-import { NoteStack } from "../text-notes";
-import { annotateDocument } from "./annotate-document";
+import { NotedWords, NoteStack } from "../text-notes";
+import { annotateDocument, NOTED_MARK } from "./annotate-document";
 import type { AnnotatedMarkdownProps } from "./annotated-markdown";
 import { MARKDOWN_CLASS } from "./classes";
-import { readMarkdown, renderMarkdown } from "./markdown-content";
+import {
+	type Additions,
+	readMarkdown,
+	renderMarkdown,
+} from "./markdown-content";
+
+const NOTES: Additions = {
+	extensions: [Mark.create({ name: NOTED_MARK })],
+	marks: { [NOTED_MARK]: NotedWords },
+};
 
 interface BlocksProps {
 	nodes: JSONContent[];
@@ -14,7 +23,7 @@ interface BlocksProps {
  *  person. So equal blocks stay as they are. */
 const Blocks = memo(
 	function Blocks({ nodes }: BlocksProps) {
-		return renderMarkdown({ type: "doc", content: nodes });
+		return renderMarkdown({ type: "doc", content: nodes }, NOTES);
 	},
 	(before, after) =>
 		JSON.stringify(before.nodes) === JSON.stringify(after.nodes),

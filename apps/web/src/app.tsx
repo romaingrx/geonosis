@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Block, RouterProvider } from "@tanstack/react-router";
 import { usePreferences } from "./features/preferences/store";
 import type { AppRouter } from "./router";
+import { isSamePage } from "./same-page";
 
 /** The app and the tests render this, so both have the same providers. */
 export function App({ router }: { router: AppRouter }) {
@@ -26,16 +27,13 @@ export function App({ router }: { router: AppRouter }) {
 	);
 }
 
-/** The page of an issue keeps its drafts while a conversation opens beside it. */
+/** A page keeps its drafts while its history or a conversation opens. */
 const LeaveBlocker = ({ shouldBlockFn, ...when }: NavigationBlockerOptions) => (
 	<Block
 		{...when}
-		shouldBlockFn={async ({ current, next }) => {
-			const stays =
-				current.routeId === "/_app/issues/$number" &&
-				current.pathname === next.pathname;
-			return !stays && (await shouldBlockFn());
-		}}
+		shouldBlockFn={async ({ current, next }) =>
+			!isSamePage(current, next) && (await shouldBlockFn())
+		}
 	/>
 );
 

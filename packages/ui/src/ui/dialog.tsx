@@ -1,5 +1,6 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { t } from "@lingui/core/macro";
+import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 import type * as React from "react";
 import { BACKDROP_MOTION, MODAL_MOTION } from "../lib/motion";
@@ -47,23 +48,39 @@ function DialogOverlay({
 	);
 }
 
+const dialogContentVariants = cva(
+	"overlay-dim relative m-auto w-full rounded-xl border bg-background shadow-float outline-hidden",
+	{
+		variants: {
+			size: {
+				default: "grid gap-4 p-6 sm:max-w-lg",
+				/** Almost as large as the page, and its parts scroll. */
+				window: "flex h-full max-h-240 max-w-6xl flex-col overflow-hidden",
+			},
+		},
+		defaultVariants: { size: "default" },
+	},
+);
+
 function DialogContent({
 	className,
+	size,
 	children,
 	showCloseButton = true,
 	instant = false,
 	scrim = "default",
 	...props
-}: DialogPrimitive.Popup.Props & {
-	showCloseButton?: boolean;
-	/** Open and close with no motion, for a dialog that a shortcut opens
-	 *  many times a day. Reduced motion keeps a fade
-	 *  through `transition-property`, so the duration is 0 too. */
-	instant?: boolean;
-	/** `subtle` keeps the page readable under a dialog that the person
-	 *  opens to go somewhere else, such as the command palette. */
-	scrim?: "default" | "subtle";
-}) {
+}: DialogPrimitive.Popup.Props &
+	VariantProps<typeof dialogContentVariants> & {
+		showCloseButton?: boolean;
+		/** Open and close with no motion, for a dialog that a shortcut opens
+		 *  many times a day. Reduced motion keeps a fade
+		 *  through `transition-property`, so the duration is 0 too. */
+		instant?: boolean;
+		/** `subtle` keeps the page readable under a dialog that the person
+		 *  opens to go somewhere else, such as the command palette. */
+		scrim?: "default" | "subtle";
+	}) {
 	const modal = useModalLayer("dialog");
 	return (
 		<DialogPortal>
@@ -83,7 +100,7 @@ function DialogContent({
 					{...modal.popupProps}
 					className={cn(
 						MODAL_MOTION,
-						"overlay-dim relative m-auto grid w-full gap-4 rounded-xl border bg-background p-6 shadow-float outline-hidden sm:max-w-lg",
+						dialogContentVariants({ size }),
 						instant &&
 							"transition-none duration-0 data-ending-style:duration-0",
 						className,

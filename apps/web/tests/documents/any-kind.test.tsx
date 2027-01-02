@@ -15,15 +15,16 @@ import {
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
+import { useState } from "react";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { CompareWith } from "../../src/features/documents/compare-with";
 import {
 	DocumentEditor,
 	useNewVersion,
+	VersionWindow,
 	VersionsList,
 } from "../../src/features/documents/embeds";
 import { createQueryClient } from "../../src/query-client";
@@ -42,6 +43,7 @@ function NotePage() {
 		queryKey: KEY,
 		queryFn: () => [...saved],
 	});
+	const [hasHistory, setHasHistory] = useState(false);
 	const newest = { number: notes.length, content: notes.at(-1) ?? "" };
 	const { read, save, state } = useNewVersion({
 		document: NOTE,
@@ -57,12 +59,25 @@ function NotePage() {
 					<a href={`/notes/9?version=${number}`}>{label}</a>
 				)}
 			/>
-			<CompareWith
-				document={NOTE}
-				number={2}
-				value={1}
-				onChange={() => undefined}
-			/>
+			{hasHistory ? (
+				<VersionWindow
+					title="History of note 9"
+					version={noteVersion(2)}
+					before={noteVersion(1)}
+					newest={newest.number}
+					list={null}
+					onClose={() => setHasHistory(false)}
+					onRestore={() => setHasHistory(false)}
+					renderWords={(words) => <p>{words}</p>}
+					renderChanges={(before, after) => (
+						<TextDiff before={before} after={after} />
+					)}
+				/>
+			) : (
+				<button type="button" onClick={() => setHasHistory(true)}>
+					History
+				</button>
+			)}
 			<Form {...form}>
 				<DocumentEditor
 					document={NOTE}
@@ -93,6 +108,11 @@ function NotePage() {
 }
 
 const saved = ["Buy milk"];
+
+const noteVersion = (number: number) => ({
+	info: { number, by: "ada", at: "2026-12-22T10:00:00Z" },
+	content: { content: saved[number - 1] ?? "" },
+});
 
 it("edits a document of another kind, and shows its versions", async () => {
 	const user = userEvent.setup();
@@ -157,5 +177,10 @@ it("edits a document of another kind, and shows its versions", async () => {
 		await screen.findByRole("link", { name: "Version 3" }),
 	).toHaveAttribute("href", "/notes/9?version=3");
 	expect(saved).toEqual(["Buy milk", "Buy bread", "Buy tea"]);
-	expect(screen.getByRole("combobox", { name: "Compare with" })).toBeVisible();
+	await user.click(screen.getByRole("button", { name: "History" }));
+	const history = within(
+		await screen.findByRole("dialog", { name: "History of note 9" }),
+	);
+	expect(history.getByRole("deletion")).toHaveTextContent("milk");
+	expect(history.getByRole("insertion")).toHaveTextContent("bread");
 });
