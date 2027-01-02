@@ -20,6 +20,8 @@ interface GoalEditorProps {
 	goal: Goal;
 	restored: GoalText | undefined;
 	focus: GoalTextField;
+	/** The page keeps them, and loses them when the person leaves it. */
+	hasUnsentComments: boolean;
 	onClose: () => void;
 }
 
@@ -28,6 +30,7 @@ export function GoalEditor({
 	goal,
 	restored,
 	focus,
+	hasUnsentComments,
 	onClose,
 }: GoalEditorProps) {
 	const { t } = useLingui();
@@ -44,7 +47,7 @@ export function GoalEditor({
 		return text !== undefined && needsNewYes(read, text);
 	};
 	return (
-		<Form {...form} isDirty={isRestored}>
+		<Form {...form} isDirty={isRestored || hasUnsentComments}>
 			<DocumentEditor
 				document={goal.document}
 				newest={goal.edit}

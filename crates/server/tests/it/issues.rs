@@ -181,9 +181,15 @@ async fn every_state_can_be_read(pool: PgPool) {
         ("closed", IssueState::Closed),
     ] {
         let number: i32 = sqlx::query_scalar(
-            "insert into issue (product, title, owner_id, state, covers, repos)
-            values ('poggle', 'Any', $1, $2::text::issue_state, '[{}]', '{poggle}')
-            returning number",
+            r#"with described as (
+                insert into document (kind, product) values ('description', 'poggle') returning id
+            ), written as (
+                insert into document_version (document_id, number, content, saved_by)
+                select id, 1, '{"text": ""}', $1 from described
+            )
+            insert into issue (id, product, title, owner_id, state, covers, repos)
+            select id, 'poggle', 'Any', $1, $2::text::issue_state, '[{}]', '{poggle}'
+            from described returning number"#,
         )
         .bind(owner)
         .bind(name)

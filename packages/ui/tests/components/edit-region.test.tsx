@@ -1,4 +1,5 @@
 import { EditRegion } from "@geonosis/ui/components/edit-region";
+import { AnnotatedProse } from "@geonosis/ui/components/text-notes";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -24,6 +25,19 @@ describe("EditRegion", () => {
 	it("leaves a link alone", async () => {
 		const { onEdit, user } = setup();
 		await user.click(screen.getByRole("link"));
+		expect(onEdit).not.toHaveBeenCalled();
+	});
+
+	it("leaves a note in the text alone", async () => {
+		const quote = { exact: "words", prefix: "", suffix: "" };
+		const note = { key: "1", quote, content: <p>A note</p> };
+		const onEdit = vi.fn<() => void>();
+		render(
+			<EditRegion onEdit={onEdit}>
+				<AnnotatedProse source="Some words" notes={[note]} />
+			</EditRegion>,
+		);
+		await userEvent.click(screen.getByText("A note"));
 		expect(onEdit).not.toHaveBeenCalled();
 	});
 

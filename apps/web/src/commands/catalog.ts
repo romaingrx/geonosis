@@ -92,6 +92,16 @@ export const catalog = defineCommands({
 			},
 		},
 	},
+	issueDetail: {
+		extends: "entityDetail",
+		commands: {
+			editDescription: {
+				keys: ["E"],
+				label: msg`Edit description`,
+				group: EDIT_GROUP,
+			},
+		},
+	},
 	/** An older version of any document. */
 	documentVersion: {
 		extends: "entityDetail",

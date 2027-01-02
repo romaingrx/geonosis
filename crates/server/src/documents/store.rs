@@ -55,7 +55,7 @@ pub(super) async fn insert<C: Content>(
 }
 
 /// Keeps others from saving a version until the end of the transaction.
-pub(super) async fn lock(
+pub(crate) async fn lock(
     db: impl PgExecutor<'_>,
     document: DocumentId,
 ) -> sqlx::Result<Option<Head>> {
@@ -102,6 +102,22 @@ pub(crate) async fn newest<C: Content>(
     Ok(row.into())
 }
 
+pub(crate) async fn at<C: Content>(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+    number: VersionNumber,
+) -> sqlx::Result<C::Saved> {
+    let content = sqlx::query_scalar!(
+        r#"select content as "content: Json<C::Saved>" from document_version
+        where document_id = $1 and number = $2"#,
+        document.uuid(),
+        number.get(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(content.0)
+}
+
 /// The database refuses a `number` that is not the next one.
 pub(super) async fn append(
     db: impl PgExecutor<'_>,
@@ -140,6 +156,22 @@ pub(crate) async fn all<C: Content>(
     .fetch_all(db)
     .await?;
     Ok(rows.into_iter().map(Version::from).collect())
+}
+
+/// Whether this reader may know that the document exists.
+pub(crate) async fn is_visible(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    document: DocumentId,
+) -> sqlx::Result<bool> {
+    let found = sqlx::query!(
+        "select from document where id = $1 and role_in($2, product) is not null",
+        document.uuid(),
+        reader.person().uuid(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(found.is_some())
 }
 
 pub(super) async fn versions_for(

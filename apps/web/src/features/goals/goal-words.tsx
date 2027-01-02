@@ -21,11 +21,18 @@ interface GoalWordsProps extends Pick<Goal, "text"> {
 		criterion: Criterion,
 		row: (slots: FactRowSlots) => ReactNode,
 	) => ReactNode;
+	/** Shows the reason or the interface, also an empty one. */
+	renderText?: (field: "why" | "interface") => ReactNode;
 	/** A click on a text starts to edit it. Without it, a person can only read. */
 	onEdit?: (field: GoalTextField) => void;
 }
 
-export function GoalWords({ text, renderCriterion, onEdit }: GoalWordsProps) {
+export function GoalWords({
+	text,
+	renderCriterion,
+	renderText,
+	onEdit,
+}: GoalWordsProps) {
 	const { t } = useLingui();
 	const editable = (field: GoalTextField, shown: ReactNode) =>
 		onEdit ? (
@@ -36,12 +43,23 @@ export function GoalWords({ text, renderCriterion, onEdit }: GoalWordsProps) {
 	const criteria = t`Criteria of the goal`;
 	return (
 		<div className="flex flex-col gap-6">
-			{editable("why", <MarkdownView source={text.why} />)}
+			{editable(
+				"why",
+				renderText?.("why") ?? <MarkdownView source={text.why} />,
+			)}
 			{text.interface === "" ? (
-				<Section title={t`Interface`} empty />
+				<div>
+					<Section title={t`Interface`} empty />
+					{renderText?.("interface")}
+				</div>
 			) : (
 				<Section title={t`Interface`} size="group">
-					{editable("interface", <MarkdownView source={text.interface} />)}
+					{editable(
+						"interface",
+						renderText?.("interface") ?? (
+							<MarkdownView source={text.interface} />
+						),
+					)}
 				</Section>
 			)}
 			<Section title={criteria} size="group">

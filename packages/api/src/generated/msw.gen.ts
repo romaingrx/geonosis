@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses } from './types.gen';
+import type { AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, EndSessionErrors, EndSessionResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunConversationErrors, GetRunConversationResponses, GetSessionErrors, GetSessionResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -149,6 +149,68 @@ export function handleAnswerDecision(response?: HandleAnswerDecisionResponse | H
         const body = response?.body;
         if (body !== undefined) {
             return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListDocumentCommentsResponse = {
+    body: ListDocumentCommentsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/documents/{id}/comments` operation.
+ */
+export function handleListDocumentComments(response?: HandleListDocumentCommentsResponse | HttpResponseResolver<{
+    id: string;
+}, never, ListDocumentCommentsResponses[200] | ListDocumentCommentsErrors[400] | ListDocumentCommentsErrors[401] | ListDocumentCommentsErrors[404] | ListDocumentCommentsErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        id: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/documents/:id/comments`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleWriteDocumentCommentResponse = {
+    body: WriteDocumentCommentResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/documents/{id}/comments` operation.
+ */
+export function handleWriteDocumentComment(response?: HandleWriteDocumentCommentResponse | HttpResponseResolver<{
+    id: string;
+}, WriteDocumentCommentData['body'], WriteDocumentCommentResponses[201] | WriteDocumentCommentErrors[400] | WriteDocumentCommentErrors[401] | WriteDocumentCommentErrors[403] | WriteDocumentCommentErrors[404] | WriteDocumentCommentErrors[409] | WriteDocumentCommentErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        id: string;
+    }, WriteDocumentCommentData['body']>(`${options?.baseUrl ?? '*'}/api/documents/:id/comments`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;
@@ -887,6 +949,14 @@ export type MswHandlerFactories = {
      */
     answerDecision: typeof handleAnswerDecision;
     /**
+     * Handler for the `GET /api/documents/{id}/comments` operation.
+     */
+    listDocumentComments: typeof handleListDocumentComments;
+    /**
+     * Handler for the `POST /api/documents/{id}/comments` operation.
+     */
+    writeDocumentComment: typeof handleWriteDocumentComment;
+    /**
      * Handler for the `GET /api/documents/{id}/versions` operation.
      */
     listVersions: typeof handleListVersions;
@@ -1004,6 +1074,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         resolveComment: wrap(handleResolveComment),
         listOpenDecisions: wrap(handleListOpenDecisions),
         answerDecision: wrap(handleAnswerDecision),
+        listDocumentComments: wrap(handleListDocumentComments),
+        writeDocumentComment: wrap(handleWriteDocumentComment),
         listVersions: wrap(handleListVersions),
         saveVersion: wrap(handleSaveVersion),
         getVersion: wrap(handleGetVersion),
@@ -1045,6 +1117,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.replyToComment, overrides.replyToComment),
             invoke(pick.resolveComment, overrides.resolveComment),
             invoke(pick.answerDecision, overrides.answerDecision),
+            invoke(pick.listDocumentComments, overrides.listDocumentComments),
+            invoke(pick.writeDocumentComment, overrides.writeDocumentComment),
             invoke(pick.listVersions, overrides.listVersions),
             invoke(pick.saveVersion, overrides.saveVersion),
             invoke(pick.getIssueChange, overrides.getIssueChange),

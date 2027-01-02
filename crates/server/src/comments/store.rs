@@ -3,16 +3,20 @@ use std::collections::BTreeMap;
 use api::{changes::Covered, comments::CommentPart, goals::Criterion};
 use kernel::{
     comments::Remark,
-    ids::{CommentId, IssueId, PersonId},
+    ids::{CommentId, DocumentId, IssueId, PersonId},
     products::ProductName,
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::{Comment, Reply, Resolution, State};
+use super::{
+    Comment, Reply, Resolution, State,
+    parts::{is_criterion, part},
+};
 use crate::{
     columns::{LoginColumn, ProductColumn, json},
+    documents::Kind,
     goals::Goal,
     keys::{Key as _, KeyColumn},
 };
@@ -20,6 +24,8 @@ use crate::{
 struct Row {
     id: KeyColumn,
     about: Json<CommentPart>,
+    /// Of the document that holds the words.
+    kind: Option<Kind>,
     /// Of the goal when the person wrote it. None for a part that holds its own words.
     criteria: Option<Json<Vec<Criterion>>>,
     text: String,
@@ -37,7 +43,8 @@ struct ReplyRow {
 }
 
 pub(super) struct Locked {
-    pub(super) issue: IssueId,
+    /// None for a comment on a document.
+    pub(super) issue: Option<IssueId>,
     pub(super) product: ProductName,
     pub(super) state: State,
 }
@@ -47,8 +54,11 @@ impl TryFrom<Row> for Comment {
 
     fn try_from(row: Row) -> sqlx::Result<Self> {
         let words = words(&row.about, row.criteria)?;
+        let part = part(&row.about, row.kind)
+            .ok_or_else(|| sqlx::Error::Decode("the document has no kind".into()))?;
         Ok(Self {
             id: row.id.into(),
+            part,
             about: row.about.0,
             words,
             text: row.text,
@@ -92,47 +102,79 @@ fn words(part: &CommentPart, criteria: Option<Json<Vec<Criterion>>>) -> sqlx::Re
     }
 }
 
-const fn is_criterion(part: &CommentPart) -> bool {
-    match part {
-        CommentPart::Cover {
-            cover: Covered::Criterion { .. },
-        } => true,
-        CommentPart::Cover {
-            cover: Covered::Promise { .. },
-        }
-        | CommentPart::MapChange { .. }
-        | CommentPart::Passage { .. } => false,
-    }
-}
-
-/// From old to new, also those that are resolved.
+/// From old to new, also those that are resolved, and with those on its description and its
+/// goal.
 pub(crate) async fn of_issue(
     db: &mut PgConnection,
     issue: IssueId,
 ) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
+    let ids = ids_of_issue(&mut *db, issue).await?;
+    read(db, &ids).await
+}
+
+/// Those that nobody has resolved, from old to new. They stay so until the end of the transaction.
+pub(crate) async fn open(db: &mut PgConnection, issue: IssueId) -> sqlx::Result<Vec<Comment>> {
+    let ids = ids_of_issue(&mut *db, issue).await?;
+    // Otherwise a reply could open one again after it is read and before its replies are.
+    sqlx::query!("select from comment where id = any($1) for share", &ids)
+        .execute(&mut *db)
+        .await?;
+    let comments = read(db, &ids).await?.into_values();
+    Ok(comments
+        .filter(|comment| comment.resolved.is_none())
+        .collect())
+}
+
+/// From old to new, also those that are resolved.
+pub(super) async fn of_document(
+    db: &mut PgConnection,
+    document: DocumentId,
+) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
+    let ids = sqlx::query_scalar!(
+        "select id from comment where document_id = $1",
+        document.uuid()
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    read(db, &ids).await
+}
+
+/// The description has the id of its issue.
+async fn ids_of_issue(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
+        "select id from comment
+        where issue_id = $1 or document_id = $1
+            or document_id = (select goal_id from issue where id = $1)",
+        issue.uuid(),
+    )
+    .fetch_all(db)
+    .await
+}
+
+async fn read(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<BTreeMap<CommentId, Comment>> {
     let rows = sqlx::query_as!(
         Row,
         r#"select comment.id as "id: KeyColumn", about as "about: Json<CommentPart>",
+            kind_of(document_id) as "kind: Kind",
             content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>",
-            text, author.login as "by: LoginColumn", written_at as at,
-            resolver.login as "resolved_by?: LoginColumn", resolved_at
+            text, login as "by: LoginColumn", written_at as at,
+            (select login from person where id = resolved_by) as "resolved_by: LoginColumn",
+            resolved_at
         from comment
-        join person author on author.id = written_by
-        left join person resolver on resolver.id = resolved_by
-        where issue_id = $1"#,
-        issue.uuid(),
+        join person on person.id = written_by
+        where comment.id = any($1)"#,
+        ids,
     )
     .fetch_all(&mut *db)
     .await?;
     let replies = sqlx::query!(
-        r#"select comment_id as "comment: KeyColumn", reply.id, reply.text,
-            login as "by: LoginColumn", reply.written_at as at
+        r#"select comment_id as "comment: KeyColumn", reply.id, text,
+            login as "by: LoginColumn", written_at as at
         from comment_reply reply
-        join comment on comment.id = comment_id
-        join person on person.id = reply.written_by
-        where issue_id = $1
+        join person on person.id = written_by
+        where comment_id = any($1)
         order by reply.id"#,
-        issue.uuid(),
+        ids,
     )
     .fetch_all(db)
     .await?;
@@ -153,24 +195,10 @@ pub(crate) async fn of_issue(
     Ok(comments)
 }
 
-/// Those that nobody has resolved, from old to new. They stay so until the end of the transaction.
-pub(crate) async fn open(db: &mut PgConnection, issue: IssueId) -> sqlx::Result<Vec<Comment>> {
-    // Otherwise a reply could open one again after it is read and before its replies are.
-    sqlx::query!(
-        "select from comment where issue_id = $1 for share",
-        issue.uuid(),
-    )
-    .execute(&mut *db)
-    .await?;
-    let comments = of_issue(db, issue).await?.into_values();
-    Ok(comments
-        .filter(|comment| comment.resolved.is_none())
-        .collect())
-}
-
+/// Words of a document belong to no issue.
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
-    issue: IssueId,
+    issue: Option<IssueId>,
     about: &CommentPart,
     goal: Option<&Goal>,
     person: PersonId,
@@ -185,12 +213,13 @@ pub(super) async fn insert(
             returning *
         )
         select written.id as "id: KeyColumn", about as "about: Json<CommentPart>",
+            kind_of(document_id) as "kind: Kind",
             content_of(goal_id, goal_version) -> 'criteria' as "criteria: Json<Vec<Criterion>>",
             text, login as "by: LoginColumn", written_at as at,
             null as "resolved_by: LoginColumn", resolved_at
         from written
         join person on person.id = written_by"#,
-        issue.uuid(),
+        issue.map(IssueId::uuid),
         json(about)?,
         goal.map(|goal| goal.id.uuid()),
         goal.map(|goal| goal.edit.get()),
@@ -208,16 +237,17 @@ pub(super) async fn lock(
     comment: CommentId,
 ) -> sqlx::Result<Option<Locked>> {
     let row = sqlx::query!(
-        r#"select issue.id as "issue: KeyColumn", product as "product: ProductColumn",
+        r#"select issue_id as "issue: KeyColumn",
+            coalesce(product, product_of(document_id)) as "product!: ProductColumn",
             resolved_at is null as "is_open!"
-        from comment join issue on issue.id = issue_id
+        from comment left join issue on issue.id = issue_id
         where comment.id = $1 for no key update of comment"#,
         comment.uuid(),
     )
     .fetch_optional(db)
     .await?;
     Ok(row.map(|row| Locked {
-        issue: row.issue.into(),
+        issue: row.issue.map(Into::into),
         product: row.product.into(),
         state: if row.is_open {
             State::Open

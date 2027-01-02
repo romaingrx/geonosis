@@ -1,11 +1,11 @@
 import type { Decision, Run } from "@geonosis/logic/issues";
 import { HeadingSection } from "@geonosis/ui/components/heading";
 import { type ReactNode, useState } from "react";
+import type { IssueComments } from "../../comments/embeds";
 import { AnswerForm } from "../answers/answer-form";
 import { useDrafts } from "../answers/drafts";
 import { UnsentDrafts } from "../answers/unsent-drafts";
 import { AskedParts } from "../code/asked-parts";
-import type { Comments } from "../comments/use-comments";
 import { AskedRun } from "./asked-run";
 import { FailedCheck } from "./failed-check";
 import { OpenDecision } from "./open-decision";
@@ -19,7 +19,7 @@ interface OpenDecisionsProps {
 	goalChange: ReactNode;
 	/** What a yes to the change of the map allows. */
 	mapChange: ReactNode;
-	comments: Comments;
+	comments: IssueComments;
 }
 
 export function OpenDecisions({

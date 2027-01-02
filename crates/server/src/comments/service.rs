@@ -1,17 +1,20 @@
+use api::comments::CommentPart;
 use kernel::{
     authorization::{Action, Denied, Resource},
     comments::Remark,
-    ids::CommentId,
+    ids::{CommentId, DocumentId, IssueId},
 };
 use thiserror::Error;
 
 use super::{
     Comment, CommentFact, NamedPart, Parts, Reply, State,
+    parts::NamedWords,
     store::{self, Locked},
 };
 use crate::{
     context::Context,
-    goals,
+    documents,
+    goals::{self, Goal},
     history::{Authorized, Change, Entry, changed},
     issues,
     numbers::IssueNumber,
@@ -26,11 +29,13 @@ pub struct Comments(Context);
 pub enum CommentError {
     #[error("issue {0} does not exist")]
     UnknownIssue(IssueNumber),
+    #[error("this document does not exist")]
+    UnknownDocument,
     #[error("this comment does not exist")]
     NotFound,
     #[error(transparent)]
     NotAllowed(#[from] Denied),
-    #[error("the issue does not have this part, or it changed after you read it")]
+    #[error("this part is not here, or it changed after you read it")]
     Outdated,
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
@@ -71,20 +76,43 @@ impl Comments {
         if !Parts::of_issue(&planned, goal.as_ref(), &runs).has(about.part()) {
             return Err(CommentError::Outdated);
         }
-        let person = change.person();
-        let connection = change.connection();
-        let comment = store::insert(
-            connection,
-            issue.id,
-            about.part(),
-            goal.as_ref(),
-            person,
-            remark,
-        )
-        .await?;
-        let written = Entry::new(&issue.product, comment.id, &CommentFact::Written)?;
-        change.record(written).save().await?;
-        Ok(comment)
+        insert(change, Some(issue.id), about.part(), goal.as_ref(), remark).await
+    }
+
+    /// Saves what a person says about words of any version, because another one can be saved
+    /// while they write.
+    pub(super) async fn write_on(
+        &self,
+        document: DocumentId,
+        words: &NamedWords,
+        remark: &Remark,
+    ) -> Result<Comment, CommentError> {
+        let mut change = self.0.begin().await?;
+        let head = documents::lock(change.connection(), document).await?;
+        let head = head.ok_or(CommentError::UnknownDocument)?;
+        let change = change
+            .authorize(Action::WriteComment, Resource::product(&head.product))
+            .await
+            .map_err(|error| error.or_hidden(CommentError::UnknownDocument))?;
+        let about = words
+            .of(document, head.kind)
+            .filter(|_| head.has(words.version))
+            .ok_or(CommentError::Outdated)?;
+        insert(change, None, &about, None, remark).await
+    }
+
+    /// From old to new, also those that are resolved.
+    pub(super) async fn of_document(
+        &self,
+        document: DocumentId,
+    ) -> Result<Vec<Comment>, CommentError> {
+        let reader = self.0.reader()?;
+        let mut db = self.0.snapshot().await?;
+        if !documents::is_visible(&mut *db, reader, document).await? {
+            return Err(CommentError::UnknownDocument);
+        }
+        let comments = store::of_document(&mut db, document).await?;
+        Ok(comments.into_values().collect())
     }
 
     /// Saves the reply and leaves the comment in this state, or saves nothing.
@@ -128,11 +156,25 @@ impl Comments {
         let found = store::lock(change.connection(), comment).await?;
         let found = found.ok_or(CommentError::NotFound)?;
         let change = change
-            .authorize(action, Resource::issue(&found.product, found.issue))
+            .authorize(action, Resource::new(&found.product, found.issue))
             .await
             .map_err(|error| error.or_hidden(CommentError::NotFound))?;
         Ok((change, found))
     }
+}
+
+async fn insert(
+    mut change: Change<Authorized>,
+    issue: Option<IssueId>,
+    about: &CommentPart,
+    goal: Option<&Goal>,
+    remark: &Remark,
+) -> Result<Comment, CommentError> {
+    let person = change.person();
+    let comment = store::insert(change.connection(), issue, about, goal, person, remark).await?;
+    let written = Entry::new(change.product(), comment.id, &CommentFact::Written)?;
+    change.record(written).save().await?;
+    Ok(comment)
 }
 
 /// None when it is in this state already.

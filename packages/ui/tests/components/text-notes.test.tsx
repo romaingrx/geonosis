@@ -77,7 +77,7 @@ describe("a note on some words of a Markdown text", () => {
 
 	it("marks inline code and links as a whole", async () => {
 		const source = "Ask the `server` or [its long docs](https://example.com).";
-		const notes = [note("erver or its"), note("docs")];
+		const notes = [note("erver or its", "Ask the s", " long"), note("docs")];
 		render(<AnnotatedMarkdown source={source} notes={notes} />);
 		await screen.findAllByText("A note");
 		expect(marked()).toEqual(["server", " or ", "its long docs"]);
@@ -92,6 +92,13 @@ describe("a note on some words of a Markdown text", () => {
 		expect(screen.getByLabelText("Below")).toBe(field);
 		rerender(view([below]));
 		expect(screen.getByLabelText("Below")).toBe(field);
+	});
+
+	it("leaves the other words where a person may have selected them", async () => {
+		const { rerender } = render(view([]));
+		const last = await screen.findByText("Done.", { selector: "p" });
+		rerender(view([]));
+		expect(screen.getByText("Done.")).toBe(last);
 	});
 
 	it("stands under the text with its words when they are gone", async () => {

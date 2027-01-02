@@ -191,6 +191,10 @@ msgstr "{from} uses {to}"
 msgid "{from}–{to} of {total} {label}"
 msgstr "{from}–{to} of {total} {label}"
 
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "{hidden, plural, one {Show # earlier save} other {Show # earlier saves}}"
+msgstr "{hidden, plural, one {Show # earlier save} other {Show # earlier saves}}"
+
 #: ../ui/src/components/show-more/show-more-fields-button.tsx
 msgid "{hidden, plural, one {Show # more field} other {Show # more fields}}"
 msgstr "{hidden, plural, one {Show # more field} other {Show # more fields}}"
@@ -240,11 +244,11 @@ msgstr "{openComments, plural, one {# open comment} other {# open comments}}"
 msgid "{proven} of {total}"
 msgstr "{proven} of {total}"
 
-#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+#: ../../apps/web/src/features/comments/fold-button.tsx
 msgid "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
 msgstr "{resolved, plural, one {Hide # resolved comment} other {Hide # resolved comments}}"
 
-#: ../../apps/web/src/features/issues/comments/fold-button.tsx
+#: ../../apps/web/src/features/comments/fold-button.tsx
 msgid "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
 msgstr "{resolved, plural, one {Show # resolved comment} other {Show # resolved comments}}"
 
@@ -252,9 +256,14 @@ msgstr "{resolved, plural, one {Show # resolved comment} other {Show # resolved 
 msgid "{shown} +{overflow} more"
 msgstr "{shown} +{overflow} more"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "{writer} resolved this <0/>"
 msgstr "{writer} resolved this <0/>"
+
+#. placeholder {0}: version.info.number
+#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
+msgid "#{number}, version {0} of the description"
+msgstr "#{number}, version {0} of the description"
 
 #: ../ui/src/data-table/filters/filter-readout.tsx
 msgid "+{hidden} more"
@@ -306,6 +315,10 @@ msgstr "Add a column to the right"
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 msgid "Add a criterion"
 msgstr "Add a criterion"
+
+#: ../../apps/web/src/features/issues/description/issue-description.tsx
+msgid "Add a description"
+msgstr "Add a description"
 
 #: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "Add a reason"
@@ -407,8 +420,8 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
+#: ../../apps/web/src/features/comments/comment-composer.tsx
 #: ../../apps/web/src/features/documents/document-editor.tsx
-#: ../../apps/web/src/features/issues/comments/comment-composer.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
 msgid "Cancel"
@@ -516,22 +529,22 @@ msgstr "Code of {title}"
 msgid "Combine"
 msgstr "Combine"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
-#: ../../apps/web/src/features/issues/comments/commented-part.tsx
-#: ../../apps/web/src/features/issues/comments/commented-words.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/commented-part.tsx
+#: ../../apps/web/src/features/comments/commented-words.tsx
 msgid "Comment"
 msgstr "Comment"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
 msgid "Comment for the next agent"
 msgstr "Comment for the next agent"
 
-#: ../../apps/web/src/features/issues/comments/comment-form.tsx
-#: ../../apps/web/src/features/issues/comments/commented-part.tsx
+#: ../../apps/web/src/features/comments/comment-form.tsx
+#: ../../apps/web/src/features/comments/commented-part.tsx
 msgid "Comment on “{name}”"
 msgstr "Comment on “{name}”"
 
-#: ../../apps/web/src/features/issues/comments/comment-threads.tsx
+#: ../../apps/web/src/features/comments/comment-threads.tsx
 msgid "Comments"
 msgstr "Comments"
 
@@ -571,11 +584,11 @@ msgstr "Continue with GitHub"
 msgid "Continue with my words"
 msgstr "Continue with my words"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Continue your reply"
 msgstr "Continue your reply"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Continue your reply to “{line}”"
 msgstr "Continue your reply to “{line}”"
 
@@ -676,6 +689,14 @@ msgstr "Delete the table"
 msgid "Descending"
 msgstr "Descending"
 
+#: ../../apps/web/src/features/issues/description/issue-description.tsx
+msgid "Description"
+msgstr "Description"
+
+#: ../../apps/web/src/features/issues/history/run-details.tsx
+msgid "Description it read"
+msgstr "Description it read"
+
 #: ../../apps/web/src/features/issues/change/map-change.tsx
 msgid "Difference"
 msgstr "Difference"
@@ -704,6 +725,10 @@ msgstr "Displays the mobile sidebar."
 msgid "Divider"
 msgstr "Divider"
 
+#: ../../apps/web/src/features/documents/saved-text.tsx
+msgid "Done"
+msgstr "Done"
+
 #: ../ui/src/components/file-fallback/file-fallback.tsx
 msgid "Download"
 msgstr "Download"
@@ -727,6 +752,10 @@ msgstr "Drawing of the map"
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Edit"
 msgstr "Edit"
+
+#: ../../apps/web/src/commands/catalog.ts
+msgid "Edit description"
+msgstr "Edit description"
 
 #: ../../apps/web/src/commands/catalog.ts
 msgid "Edit goal"
@@ -922,6 +951,7 @@ msgstr "Insert a block"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
+#: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
 msgstr "Interface"
 
@@ -1059,6 +1089,7 @@ msgstr "Load more"
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 #: ../../apps/web/src/routes/_app/goals.new.tsx
 #: ../../apps/web/src/routes/_app/issues.$number_.code.$decision.tsx
+#: ../../apps/web/src/routes/_app/issues.$number_.description.versions.$version.tsx
 #: ../../apps/web/src/routes/_app/issues.$number.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 #: ../../apps/web/src/routes/_app/map.tsx
@@ -1528,29 +1559,29 @@ msgstr "Removed promise"
 msgid "Renamed"
 msgstr "Renamed"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Reopen"
 msgstr "Reopen"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Reopen the comment “{line}”"
 msgstr "Reopen the comment “{line}”"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply"
 msgstr "Reply"
 
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply and reopen"
 msgstr "Reply and reopen"
 
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply and resolve"
 msgstr "Reply and resolve"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
-#: ../../apps/web/src/features/issues/comments/reply-form.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/reply-form.tsx
 msgid "Reply to “{line}”"
 msgstr "Reply to “{line}”"
 
@@ -1567,11 +1598,11 @@ msgstr "Request failed (HTTP {0})."
 msgid "required checks of the repo failed"
 msgstr "required checks of the repo failed"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Resolve"
 msgstr "Resolve"
 
-#: ../../apps/web/src/features/issues/comments/comment-thread.tsx
+#: ../../apps/web/src/features/comments/comment-thread.tsx
 msgid "Resolve the comment “{line}”"
 msgstr "Resolve the comment “{line}”"
 
@@ -1767,6 +1798,10 @@ msgstr "Show fewer fields"
 msgid "Show fewer versions"
 msgstr "Show fewer versions"
 
+#: ../../apps/web/src/features/documents/versions-list.tsx
+msgid "Show only the last save"
+msgstr "Show only the last save"
+
 #: ../../apps/web/src/features/issues/history/issue-history.tsx
 msgid "Show only the newest"
 msgstr "Show only the newest"
@@ -1919,6 +1954,10 @@ msgstr "The server did not answer."
 msgid "Theme"
 msgstr "Theme"
 
+#: ../../apps/web/src/features/comments/document-words.tsx
+msgid "These words were in {link}."
+msgstr "These words were in {link}."
+
 #: ../ui/src/components/diff/diff-browser.tsx
 msgid "This change is too large to show here. Some files are missing."
 msgstr "This change is too large to show here. Some files are missing."
@@ -1964,6 +2003,10 @@ msgstr "This is the plan. No code is proven yet."
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "This issue then stops. A new goal needs a new issue."
 
+#: ../../apps/web/src/features/documents/saved-text.tsx
+msgid "This page keeps trying. Leave it open."
+msgstr "This page keeps trying. Leave it open."
+
 #: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "This question changed while this page was open."
 msgstr "This question changed while this page was open."
@@ -1975,6 +2018,10 @@ msgstr "This question needs no answer any more."
 #: ../auth/src/components/sign-in-with-github.tsx
 msgid "This sign-in took too long or began in another browser. Try again."
 msgstr "This sign-in took too long or began in another browser. Try again."
+
+#: ../../apps/web/src/features/issues/description/description-version-page.tsx
+msgid "This version is empty."
+msgstr "This version is empty."
 
 #: ../ui/src/components/date-picker/date-time-picker.tsx
 msgid "Time"
@@ -2057,9 +2104,11 @@ msgstr "Used by"
 msgid "Uses"
 msgstr "Uses"
 
+#. placeholder {0}: run.description
 #. placeholder {0}: version.number
 #: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/documents/versions-list.tsx
+#: ../../apps/web/src/features/issues/history/run-details.tsx
 msgid "Version {0}"
 msgstr "Version {0}"
 
@@ -2067,9 +2116,17 @@ msgstr "Version {0}"
 msgid "Version {number} is new"
 msgstr "Version {number} is new"
 
+#: ../../apps/web/src/features/comments/document-words.tsx
+msgid "version {version}"
+msgstr "version {version}"
+
 #: ../../apps/web/src/features/documents/versions-list.tsx
 msgid "Versions"
 msgstr "Versions"
+
+#: ../../apps/web/src/features/issues/description/description-versions.tsx
+msgid "Versions of the description"
+msgstr "Versions of the description"
 
 #: ../ui/src/data-table/views/view-switcher.tsx
 msgid "View actions"
@@ -2114,7 +2171,7 @@ msgstr "We hit an unexpected problem."
 
 #. placeholder {0}: before.info.number
 #. placeholder {1}: after.info.number
-#: ../../apps/web/src/features/goals/goal-version-page.tsx
+#: ../../apps/web/src/features/documents/version-page.tsx
 msgid "What changed from version {0} to version {1}"
 msgstr "What changed from version {0} to version {1}"
 

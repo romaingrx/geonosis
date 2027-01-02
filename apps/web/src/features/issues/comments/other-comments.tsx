@@ -1,85 +1,74 @@
 import {
 	type Comment,
 	type CommentPart,
-	type PassageSource,
 	partKey,
-} from "@geonosis/logic/issues";
+} from "@geonosis/logic/comments";
 import { Text } from "@geonosis/ui/components/text";
 import { textVariants } from "@geonosis/ui/lib/typography";
 import { cn } from "@geonosis/ui/lib/utils";
 import { Section } from "@geonosis/ui/patterns/section";
 import { ProseValue } from "@geonosis/ui/value";
-import type { MessageDescriptor } from "@lingui/core";
-import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef } from "react";
-import { CommentForm } from "./comment-form";
-import { CommentThreads } from "./comment-threads";
-import { FoldButton } from "./fold-button";
+import {
+	type CommentDraft,
+	CommentForm,
+	CommentThreads,
+	FoldButton,
+	type IssueComments,
+	useFold,
+} from "../../comments/embeds";
 import { PartWords } from "./part-words";
-import type { CommentDraft, Comments } from "./use-comments";
-import { useFold } from "./use-fold";
-
-/** The text that somebody quoted can be folded, or on a later page. */
-const SOURCE_TITLES: Readonly<
-	Record<PassageSource["kind"], MessageDescriptor>
-> = { run: msg`Comments on what runs said` };
 
 interface OtherCommentsProps {
-	comments: Comments;
-	/** The parts that have a row on the page. */
-	shown: ReadonlyArray<CommentPart>;
-	/** The parts that the issue has now. */
-	current: ReadonlyArray<CommentPart>;
+	comments: IssueComments;
+	/** Whether the part has a place on the page. */
+	isShown: (about: CommentPart) => boolean;
+	/** Whether the issue has the part now. */
+	isCurrent: (about: CommentPart) => boolean;
 }
 
-/** The comments, and the unsent ones, on parts without a row. */
+const isOfRun = (about: CommentPart) =>
+	about.kind === "passage" && about.source.kind === "run";
+
+/** The comments, and the unsent ones, on parts without a place on the page. */
 export function OtherComments({
 	comments,
-	shown,
-	current,
+	isShown,
+	isCurrent,
 }: OtherCommentsProps) {
-	const { t, i18n } = useLingui();
-	const shownKeys = new Set(shown.map((part) => partKey(part)));
-	const currentKeys = new Set(current.map((part) => partKey(part)));
-	const unshown = comments.all.filter(
-		({ about }) => !shownKeys.has(partKey(about)),
-	);
-	const others = unshown.filter(({ about }) => about.kind !== "passage");
-	const isCurrent = ({ about }: Pick<Comment, "about">) =>
-		currentKeys.has(partKey(about));
+	const { t } = useLingui();
+	const unshown = comments.all.filter(({ about }) => !isShown(about));
+	const others = unshown.filter(({ about }) => !isOfRun(about));
 	const unsent = comments.drafts.filter(
-		({ about }) => about.kind !== "passage" && !shownKeys.has(partKey(about)),
+		({ about }) => !isOfRun(about) && !isShown(about),
 	);
 	return (
 		<>
 			<PartSection
 				title={t`Comments on the goal`}
 				comments={comments}
-				all={others.filter((one) => isCurrent(one))}
-				unsent={unsent.filter((one) => one.text !== null && isCurrent(one))}
+				all={others.filter(({ about }) => isCurrent(about))}
+				unsent={unsent.filter(
+					(one) => one.text !== null && isCurrent(one.about),
+				)}
 			/>
-			{Object.entries(SOURCE_TITLES).map(([source, title]) => (
-				<PartSection
-					key={source}
-					title={i18n._(title)}
-					comments={comments}
-					all={unshown.filter(
-						({ about }) =>
-							about.kind === "passage" && about.source.kind === source,
-					)}
-				/>
-			))}
+			{/* The text can be folded, or on a later page. */}
+			<PartSection
+				title={t`Comments on what runs said`}
+				comments={comments}
+				all={unshown.filter(({ about }) => isOfRun(about))}
+			/>
 			<PartSection
 				title={t`Comments on an earlier version`}
 				comments={comments}
-				all={others.filter((one) => !isCurrent(one))}
+				all={others.filter(({ about }) => !isCurrent(about))}
 			/>
 			{comments.drafts.length === 0 ? null : (
 				<output className="flex flex-col gap-3 empty:hidden">
 					{unsent.map((draft) => {
 						const { about, name, text } = draft;
-						return !text || isCurrent(draft) ? null : (
+						return !text || isCurrent(about) ? null : (
 							<div key={partKey(about)} className="flex flex-col gap-1">
 								<Text as="p">
 									<Trans>
@@ -106,7 +95,7 @@ function PartSection({
 	unsent,
 }: {
 	title: string;
-	comments: Comments;
+	comments: IssueComments;
 	all: ReadonlyArray<Comment>;
 	unsent?: ReadonlyArray<CommentDraft>;
 }) {

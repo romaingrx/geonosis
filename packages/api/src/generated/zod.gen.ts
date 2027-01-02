@@ -243,6 +243,24 @@ export const zCriterion = z.object({
 });
 
 /**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export const zDescription = z.object({
+    document: z.uuid(),
+    number: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    text: z.string()
+});
+
+/**
+ * Which text of a document it is.
+ */
+export const zDocumentField = z.enum([
+    'text',
+    'why',
+    'interface'
+]);
+
+/**
  * What went wrong. A code never changes its meaning.
  */
 export const zErrorCode = z.enum([
@@ -342,14 +360,6 @@ export const zGoalText = z.object({
     interface: z.string(),
     outcome: z.string().min(1),
     why: z.string().min(1)
-});
-
-/**
- * What a version holds, with one entry for each kind of document.
- */
-export const zContent = z.object({
-    content: zGoalText,
-    kind: z.enum(['goal'])
 });
 
 export const zIssueState = z.enum([
@@ -466,6 +476,24 @@ export const zMapShape = z.object({
     systems: z.array(zMapSystem)
 });
 
+export const zMarkdown = z.object({
+    text: z.string().max(50000)
+});
+
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export const zContent = z.union([
+    z.object({
+        content: zGoalText,
+        kind: z.enum(['goal'])
+    }),
+    z.object({
+        content: zMarkdown,
+        kind: z.enum(['description'])
+    })
+]);
+
 export const zNewAnswer = z.object({
     option: z.string(),
     reason: z.string().min(1).nullable(),
@@ -494,12 +522,20 @@ export const zOutcome = z.enum([
 ]);
 
 /**
- * What a run said.
+ * The text that a person quotes.
  */
-export const zPassageSource = z.object({
-    kind: z.enum(['run']),
-    run: z.uuid()
-});
+export const zPassageSource = z.union([
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        document: z.uuid(),
+        field: zDocumentField,
+        kind: z.enum(['document']),
+        version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+    })
+]);
 
 export const zPlace = z.union([
     z.object({
@@ -845,6 +881,16 @@ export const zNewComment = z.object({
 });
 
 /**
+ * A comment on some words of a document.
+ */
+export const zNewDocumentComment = z.object({
+    field: zDocumentField,
+    quote: zTextQuote,
+    text: z.string().min(1).max(10000),
+    version: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
  * An exact moment, with its offset from UTC.
  */
 export const zTimestamp = z.iso.datetime({ offset: true });
@@ -940,7 +986,8 @@ export const zCommentResolution = z.object({
 });
 
 /**
- * What a person says about one part of an issue, with everything that people answered.
+ * What a person says about one part of an issue or a document, with everything that people
+ * answered.
  */
 export const zComment = z.object({
     about: zCommentPart,
@@ -951,6 +998,13 @@ export const zComment = z.object({
     resolved: zCommentResolution.nullish(),
     text: z.string(),
     words: z.string()
+});
+
+/**
+ * From old to new.
+ */
+export const zComments = z.object({
+    items: z.array(zComment)
 });
 
 export const zDecisionState = z.union([
@@ -1012,6 +1066,7 @@ export const zRun = z.object({
     conversation: zRunConversation.nullable(),
     cost_micro_usd: z.int().nullable(),
     created_at: zTimestamp,
+    description: z.int().gte(1).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     id: z.uuid(),
     issue: zRunIssue.nullable(),
     job: zJob,
@@ -1029,6 +1084,7 @@ export const zChangeDetails = z.object({
     comments: z.array(zComment),
     covers: z.array(zCover),
     decisions: z.array(zDecision),
+    description: zDescription,
     goal: zGoal.nullable(),
     planned_map: z.array(zMapDifference),
     proof: zChangeProof.nullable(),
@@ -1342,6 +1398,20 @@ export const zAnswerDecisionPath = z.object({
 });
 
 export const zAnswerDecisionResponse = z.void();
+
+export const zListDocumentCommentsPath = z.object({
+    id: z.uuid()
+});
+
+export const zListDocumentCommentsResponse = zComments;
+
+export const zWriteDocumentCommentBody = zNewDocumentComment;
+
+export const zWriteDocumentCommentPath = z.object({
+    id: z.uuid()
+});
+
+export const zWriteDocumentCommentResponse = zComment;
 
 export const zListVersionsPath = z.object({
     id: z.uuid()

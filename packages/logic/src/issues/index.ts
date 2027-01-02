@@ -6,13 +6,11 @@ export type {
 	ChangeDetails,
 	ChangedCode,
 	ChangedFile,
-	Comment,
-	CommentPart,
-	CommentReply,
 	Covered,
 	Answerer,
 	Decision,
 	DecisionSubject,
+	Description,
 	FailedChecks,
 	Issue,
 	IssueChange,
@@ -21,14 +19,11 @@ export type {
 	IssueState,
 	Job,
 	NewAnswer,
-	NewComment,
 	NewIssue,
-	NewReply,
 	OpenDecision,
 	Outcome,
 	PartCode,
 	PartDifference,
-	PassageSource,
 	Run,
 	RunStatus,
 	RunSummary,
@@ -38,16 +33,8 @@ export type {
 export { answererName } from "./answerer-name";
 export { codeOf, gitHubUrl, staleCode } from "./merge-code";
 export { askedRunIds, askedRunOf } from "./asked-run-of";
-export { partKey } from "./part-key";
 export { needsReason } from "./needs-reason";
-export {
-	answerDecisionMutation,
-	openIssueMutation,
-	replyKey,
-	replyToCommentMutation,
-	settleCommentMutation,
-	writeCommentMutation,
-} from "./mutations";
+export { answerDecisionMutation, openIssueMutation } from "./mutations";
 export {
 	issueChangeQueryOptions,
 	issueCodeQueryOptions,
@@ -60,8 +47,8 @@ export {
 	answerReasonSchema,
 	codeSearchSchema,
 	decisionIdSchema,
-	commentTextSchema,
 	issueNumberSchema,
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";
+export { issueKeys } from "./keys";

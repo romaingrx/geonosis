@@ -1,6 +1,10 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
-import { handleGetSession, handleListOpenDecisions } from "@geonosis/api/msw";
+import {
+	handleGetSession,
+	handleListDocumentComments,
+	handleListOpenDecisions,
+} from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { makeSession } from "@geonosis/logic/testing";
 import {
@@ -56,6 +60,8 @@ export function setupApp() {
 			handleGetSession({ body: makeSession() }),
 			// The sidebar of every page counts them.
 			handleListOpenDecisions({ body: { items: [] } }),
+			// A document has none, until a test says otherwise.
+			handleListDocumentComments({ body: { items: [] } }),
 		],
 	});
 	return { server, openApp };

@@ -5,6 +5,7 @@ use crate::{decisions::MapRefusal, goals::Goal};
 
 pub(in crate::runs) struct PlanBrief<'a> {
     pub(in crate::runs) title: Title,
+    pub(in crate::runs) description: Section,
     pub(in crate::runs) goal: &'a Goal,
     pub(in crate::runs) repos: &'a [Repo],
     /// The version of the map change in the last plan.
@@ -22,7 +23,8 @@ Plan the change below for the repo in this folder. Read its code and the map of 
 
 impl PlanBrief<'_> {
     pub(in crate::runs) fn prompt(&self) -> String {
-        let mut sections = vec![("The change", self.title.as_str().to_owned())];
+        let title = self.title.as_str().to_owned();
+        let mut sections = vec![("The change", title), self.description.clone()];
         sections.extend(goal_sections(self.goal));
         sections.extend([
             ("The criteria of the goal", self.criteria()),

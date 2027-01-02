@@ -381,6 +381,172 @@
         }
       }
     },
+    "/api/documents/{id}/comments": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "List the comments on the words of a document, from old to new.",
+        "operationId": "list_document_comments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Comment on some words of a document. The next agents that may read the document read it\ntoo.",
+        "operationId": "write_document_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDocumentComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{id}/versions": {
       "get": {
         "tags": [
@@ -3231,6 +3397,7 @@
         "type": "object",
         "description": "Everything about the change of one issue that a person needs to decide on it.",
         "required": [
+          "description",
           "goal",
           "covers",
           "planned_map",
@@ -3260,6 +3427,9 @@
               "$ref": "#/components/schemas/Decision"
             },
             "description": "Also those about its goal and its runs, from old to new."
+          },
+          "description": {
+            "$ref": "#/components/schemas/Description"
           },
           "goal": {
             "oneOf": [
@@ -3402,7 +3572,7 @@
       },
       "Comment": {
         "type": "object",
-        "description": "What a person says about one part of an issue, with everything that people answered.",
+        "description": "What a person says about one part of an issue or a document, with everything that people\nanswered.",
         "required": [
           "id",
           "about",
@@ -3562,6 +3732,22 @@
         },
         "additionalProperties": false
       },
+      "Comments": {
+        "type": "object",
+        "description": "From old to new.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CommitHash": {
         "type": "string",
         "description": "The full hash of a git commit.",
@@ -3583,6 +3769,26 @@
                 "type": "string",
                 "enum": [
                   "goal"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What an issue is about.",
+            "required": [
+              "content",
+              "kind"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/Markdown",
+                "description": "What an issue is about."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "description"
                 ]
               }
             }
@@ -4071,6 +4277,41 @@
           }
         ],
         "description": "What the decision is about. Goals and issues are named by their number."
+      },
+      "Description": {
+        "type": "object",
+        "description": "What the issue is about. The routes of documents read and save its versions.",
+        "required": [
+          "document",
+          "number",
+          "text"
+        ],
+        "properties": {
+          "document": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id as a document."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The newest version.",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DocumentField": {
+        "type": "string",
+        "description": "Which text of a document it is.",
+        "enum": [
+          "text",
+          "why",
+          "interface"
+        ]
       },
       "ErrorBody": {
         "type": "object",
@@ -5359,6 +5600,19 @@
         },
         "additionalProperties": false
       },
+      "Markdown": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 50000
+          }
+        },
+        "additionalProperties": false
+      },
       "NamedComment": {
         "type": "object",
         "description": "A comment as the history names it, without what people answered.",
@@ -5426,12 +5680,42 @@
         "properties": {
           "about": {
             "$ref": "#/components/schemas/CommentPart",
-            "description": "A part that the issue has now. Another one is refused."
+            "description": "A part that the issue has now. Another one is refused, and so are words of a document."
           },
           "text": {
             "type": "string",
             "maxLength": 10000,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewDocumentComment": {
+        "type": "object",
+        "description": "A comment on some words of a document.",
+        "required": [
+          "version",
+          "field",
+          "quote",
+          "text"
+        ],
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/DocumentField"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/TextQuote"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The one that the caller read, which can be an older one.",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -5731,6 +6015,36 @@
                 "format": "uuid"
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "A text that people edit, as it was in this version.",
+            "required": [
+              "document",
+              "version",
+              "field",
+              "kind"
+            ],
+            "properties": {
+              "document": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "field": {
+                "$ref": "#/components/schemas/DocumentField"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "document"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              }
+            }
           }
         ],
         "description": "The text that a person quotes."
@@ -5882,6 +6196,7 @@
           "cost_micro_usd",
           "summary",
           "conversation",
+          "description",
           "created_at"
         ],
         "properties": {
@@ -5917,6 +6232,15 @@
           },
           "created_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "description": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The version of the description that its agent read. None for an agent that reads none.",
+            "minimum": 1
           },
           "id": {
             "type": "string",

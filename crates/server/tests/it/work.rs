@@ -241,6 +241,15 @@ impl Work {
         DocumentId::new(id.as_u128())
     }
 
+    pub(crate) async fn description(&self) -> DocumentId {
+        let id: Uuid = sqlx::query_scalar("select id from issue where number = $1")
+            .bind(self.issue.get())
+            .fetch_one(&self.pool)
+            .await
+            .unwrap();
+        DocumentId::new(id.as_u128())
+    }
+
     pub(crate) async fn save_goal(
         &self,
         caller: Caller,

@@ -1,4 +1,4 @@
-import type { Comment } from "@geonosis/logic/issues";
+import type { Comment } from "@geonosis/logic/comments";
 import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { useLingui } from "@lingui/react/macro";
 import { describeDifference } from "../../maps/embeds";

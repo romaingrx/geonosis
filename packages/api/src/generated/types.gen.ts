@@ -363,6 +363,7 @@ export type ChangeDetails = {
      * Also those about its goal and its runs, from old to new.
      */
     decisions: Array<Decision>;
+    description: Description;
     goal: Goal | null;
     /**
      * Empty when the shape of the product should stay the same.
@@ -418,7 +419,8 @@ export type CheckResult = {
 };
 
 /**
- * What a person says about one part of an issue, with everything that people answered.
+ * What a person says about one part of an issue or a document, with everything that people
+ * answered.
  */
 export type Comment = {
     about: CommentPart;
@@ -474,6 +476,13 @@ export type CommentResolution = {
 };
 
 /**
+ * From old to new.
+ */
+export type Comments = {
+    items: Array<Comment>;
+};
+
+/**
  * The full hash of a git commit.
  */
 export type CommitHash = string;
@@ -484,6 +493,12 @@ export type CommitHash = string;
 export type Content = {
     content: GoalText;
     kind: 'goal';
+} | {
+    /**
+     * What an issue is about.
+     */
+    content: Markdown;
+    kind: 'description';
 };
 
 export type ConversationPage = {
@@ -637,6 +652,35 @@ export type DecisionSubject = {
 } | {
     kind: 'trust';
 };
+
+/**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export type Description = {
+    /**
+     * Its id as a document.
+     */
+    document: string;
+    /**
+     * The newest version.
+     */
+    number: number;
+    text: string;
+};
+
+/**
+ * Which text of a document it is.
+ */
+export const DocumentField = {
+    TEXT: 'text',
+    WHY: 'why',
+    INTERFACE: 'interface'
+} as const;
+
+/**
+ * Which text of a document it is.
+ */
+export type DocumentField = typeof DocumentField[keyof typeof DocumentField];
 
 /**
  * The body of every error that the API returns.
@@ -1053,6 +1097,10 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type Markdown = {
+    text: string;
+};
+
 /**
  * A comment as the history names it, without what people answered.
  */
@@ -1084,10 +1132,23 @@ export type NewAnswer = {
 
 export type NewComment = {
     /**
-     * A part that the issue has now. Another one is refused.
+     * A part that the issue has now. Another one is refused, and so are words of a document.
      */
     about: CommentPart;
     text: string;
+};
+
+/**
+ * A comment on some words of a document.
+ */
+export type NewDocumentComment = {
+    field: DocumentField;
+    quote: TextQuote;
+    text: string;
+    /**
+     * The one that the caller read, which can be an older one.
+     */
+    version: number;
 };
 
 export type NewGoal = {
@@ -1220,11 +1281,16 @@ export type PartDifference = {
 };
 
 /**
- * What a run said.
+ * The text that a person quotes.
  */
 export type PassageSource = {
     kind: 'run';
     run: string;
+} | {
+    document: string;
+    field: DocumentField;
+    kind: 'document';
+    version: number;
 };
 
 export type Place = {
@@ -1295,6 +1361,10 @@ export type Run = {
      */
     cost_micro_usd: number | null;
     created_at: Timestamp;
+    /**
+     * The version of the description that its agent read. None for an agent that reads none.
+     */
+    description: number | null;
     id: string;
     issue: RunIssue | null;
     job: Job;
@@ -1731,6 +1801,74 @@ export type AnswerDecisionResponses = {
 };
 
 export type AnswerDecisionResponse = AnswerDecisionResponses[keyof AnswerDecisionResponses];
+
+export type ListDocumentCommentsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/comments';
+};
+
+export type ListDocumentCommentsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListDocumentCommentsError = ListDocumentCommentsErrors[keyof ListDocumentCommentsErrors];
+
+export type ListDocumentCommentsResponses = {
+    200: Comments;
+};
+
+export type ListDocumentCommentsResponse = ListDocumentCommentsResponses[keyof ListDocumentCommentsResponses];
+
+export type WriteDocumentCommentData = {
+    body: NewDocumentComment;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/comments';
+};
+
+export type WriteDocumentCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteDocumentCommentError = WriteDocumentCommentErrors[keyof WriteDocumentCommentErrors];
+
+export type WriteDocumentCommentResponses = {
+    201: Comment;
+};
+
+export type WriteDocumentCommentResponse = WriteDocumentCommentResponses[keyof WriteDocumentCommentResponses];
 
 export type ListVersionsData = {
     body?: never;

@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     history::{Entry, changed},
-    issues::Saved,
+    issues::{self, Saved},
 };
 
 /// None when another open run is in the way.
@@ -23,7 +23,14 @@ pub(crate) async fn ask(
     about: &Saved,
     new: &NewRun<'_>,
 ) -> sqlx::Result<Option<(RunId, Entry)>> {
-    let Some(run) = store::insert(db, about, new, &worker(about, new)).await? else {
+    let description = match new.job.facts().role {
+        Some(role) if role.reads_description() => {
+            Some(issues::description(&mut *db, about.id).await?.number)
+        }
+        Some(_) | None => None,
+    };
+    let worker = worker(about, new);
+    let Some(run) = store::insert(db, about, new, &worker, description).await? else {
         return Ok(None);
     };
     let asked = RunFact::asked(about.id, new.job);

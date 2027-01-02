@@ -10,17 +10,23 @@ use api::{
     goals::GoalText,
 };
 use axum::http::StatusCode;
-use kernel::{actors::Caller, ids::DocumentId, issues::IssueState, steps::Step};
+use kernel::{
+    actors::Caller,
+    ids::{DocumentId, RunId},
+    issues::IssueState,
+    steps::Step,
+};
 use serde_json::json;
 use server::{
     documents::{Content, DocumentError, Documents, Kind, SaveError, Stored, VersionNumber},
     goals::Words,
+    issues::Description,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
 
 use crate::{
-    assignment::is_build,
+    assignment::{is_build, is_plan},
     client::{enroll, get, get_as, member, post, post_as},
     history::facts,
     work::{Work, goal_text, service},
@@ -46,6 +52,19 @@ impl Sample for Words {
     }
 }
 
+impl Sample for Description {
+    fn saying(text: &str) -> Self {
+        Self::parse(wire::Markdown {
+            text: text.to_owned(),
+        })
+        .unwrap()
+    }
+
+    fn wire(&self) -> wire::Content {
+        wire::Content::Description(self.saved().clone())
+    }
+}
+
 /// Runs the rules for each kind that the database knows. A kind without an arm does not
 /// compile.
 macro_rules! for_each_kind {
@@ -58,6 +77,7 @@ macro_rules! for_each_kind {
         for kind in kinds {
             match kind {
                 Kind::Goal => $rule::<Words>(&work, work.document().await).await,
+                Kind::Description => $rule::<Description>(&work, work.description().await).await,
             }
         }
     };
@@ -192,6 +212,30 @@ async fn a_person_without_a_role_learns_nothing(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_run_neither_reads_nor_saves_a_document(pool: PgPool) {
+    async fn rule<C: Sample>(work: &Work, document: DocumentId) {
+        let id: Uuid = sqlx::query_scalar("select id from run")
+            .fetch_one(&work.pool)
+            .await
+            .unwrap();
+        let run = Caller::Run(RunId::new(id.as_u128()));
+        let documents: Documents = service(&work.pool, run);
+        let listed = documents.versions(document).await;
+        assert!(listed.is_err(), "{listed:?}");
+        let version = documents.version(document, VersionNumber::FIRST).await;
+        assert!(version.is_err(), "{version:?}");
+        let new = C::saying("Size");
+        let saved = documents.save(document, VersionNumber::FIRST, &new).await;
+        assert!(saved.is_err(), "{saved:?}");
+        assert_eq!(numbers(work, document).await, [1]);
+    }
+    let mut work = Work::new(pool).await;
+    work.until_running(is_plan).await;
+    rule::<Words>(&work, work.document().await).await;
+    rule::<Description>(&work, work.description().await).await;
+}
+
+#[sqlx::test]
 async fn who_waits_for_a_version_reads_it(pool: PgPool) {
     async fn rule<C: Sample>(work: &Work, document: DocumentId) {
         let mut first = work.pool.begin().await.unwrap();
@@ -316,13 +360,21 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
         .await;
 
-    let before = seen(&work).await;
+    let mut before = seen(&work).await;
+    for run in &mut before.change.runs {
+        run.description = None;
+    }
     assert_eq!(before.versions.len(), 3);
     assert_eq!(before.change.comments[0].words, "It folds");
 
     for script in [
+        include_str!("before_comments_on_documents.sql"),
+        include_str!("before_descriptions.sql"),
         include_str!("before_documents.sql"),
         include_str!("../../migrations/0011_create_document.sql"),
+        include_str!("../../migrations/0013_add_document_kind_description.sql"),
+        include_str!("../../migrations/0014_create_issue_description.sql"),
+        include_str!("../../migrations/0015_comment_on_documents.sql"),
     ] {
         sqlx::raw_sql(script).execute(&pool).await.unwrap();
     }

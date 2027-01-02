@@ -1,4 +1,5 @@
-import { type ChangeDetails, partKey } from "@geonosis/logic/issues";
+import { partKey } from "@geonosis/logic/comments";
+import type { ChangeDetails } from "@geonosis/logic/issues";
 import {
 	InlineMarkdown,
 	inlineMarkdownText,
@@ -7,12 +8,11 @@ import { StatusGlyph } from "@geonosis/ui/components/status";
 import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { FactList, FactRow } from "../../../components/fact-list";
-import { CommentedPart } from "../comments/commented-part";
-import type { Comments } from "../comments/use-comments";
+import { CommentedPart, type IssueComments } from "../../comments/embeds";
 
 /** What the issue makes true, and whether the newest commits prove it. */
 interface CoverListProps extends Pick<ChangeDetails, "covers"> {
-	comments: Comments;
+	comments: IssueComments;
 }
 
 export function CoverList({ covers, comments }: CoverListProps) {

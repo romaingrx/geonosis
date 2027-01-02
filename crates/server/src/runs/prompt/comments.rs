@@ -1,15 +1,13 @@
 use std::iter;
 
-use api::{
-    changes::Covered,
-    comments::{CommentPart, PassageSource},
+use kernel::{
+    characters::is_hidden_in_prose,
+    comments::{Part, Source},
 };
-
-use kernel::characters::is_hidden_in_prose;
 
 use super::{Quoted, Section};
 use crate::{
-    comments::{Comment, Parts},
+    comments::{Comment, Parts, is_criterion},
     people::Login,
 };
 
@@ -28,27 +26,22 @@ pub(in crate::runs) fn comments_section(comments: &[Comment], parts: &Parts) -> 
 }
 
 fn quoted(comment: &Comment, parts: &Parts) -> String {
-    let kind = match &comment.about {
-        CommentPart::Cover {
-            cover: Covered::Criterion { .. },
-        } => "criterion",
-        CommentPart::Cover {
-            cover: Covered::Promise { .. },
-        } => "promise",
-        CommentPart::MapChange { .. } => "change of the map",
-        CommentPart::Passage {
-            source: PassageSource::Run { .. },
-            ..
-        } => "passage of what an earlier run said",
+    let kind = match comment.part {
+        Part::Cover if is_criterion(&comment.about) => "criterion",
+        Part::Cover => "promise",
+        Part::MapChange => "change of the map",
+        Part::Passage(Source::Run) => "passage of what an earlier run said",
+        Part::Passage(Source::Goal) => "passage of the goal",
+        Part::Passage(Source::Description) => "passage of the description",
     };
     let about = if parts.has(&comment.about) {
         format!("About this {kind}:")
     } else if parts.has_another_version(&comment.about) {
-        format!("About an earlier version of a {kind}:")
+        format!("About another version of a {kind}:")
     } else {
         format!("About a {kind} that is not in this change:")
     };
-    // A person saw the words of a run without these, and agreed to no more.
+    // A person saw the words without these, and agreed to no more.
     let words = comment.words.replace(is_hidden_in_prose, "");
     let mut thread = format!("{about}\n\n{}\n\n", Quoted(&words));
     let said = |verb, by: &Login, text| format!("{} {verb}:\n\n{}", by.as_str(), Quoted(text));

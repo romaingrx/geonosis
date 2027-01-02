@@ -1,6 +1,7 @@
 import { useRender } from "@base-ui/react/use-render";
 import type { MouseEvent, ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { NOT_TEXT } from "../text-notes";
 
 interface EditRegionProps {
 	onEdit: () => void;
@@ -10,8 +11,8 @@ interface EditRegionProps {
 	children: ReactNode;
 }
 
-/** A text that a click starts to edit. Links in it still work, and a person can
- *  still select its words. The page needs a button for the keyboard too. */
+/** A text that a click starts to edit. Links and notes in it still work, and a
+ *  person can still select its words. The page needs a button for the keyboard too. */
 export function EditRegion({
 	onEdit,
 	render,
@@ -24,7 +25,7 @@ export function EditRegion({
 		props: {
 			"data-slot": "edit-region",
 			className: cn(
-				"-mx-2 cursor-text rounded-md px-2 transition-colors hover:bg-accent",
+				"-mx-2 cursor-text rounded-md px-2 transition-colors [&:hover:not(:has([data-not-text]:hover,[data-not-text]:focus-within))]:bg-accent",
 				className,
 			),
 			onClick: (event: MouseEvent) => {
@@ -36,6 +37,7 @@ export function EditRegion({
 }
 
 const isOnControl = (target: EventTarget) =>
-	target instanceof Element && target.closest("a, button") !== null;
+	target instanceof Element &&
+	target.closest(`a, button, [${NOT_TEXT}]`) !== null;
 
 const hasSelection = () => window.getSelection()?.isCollapsed === false;

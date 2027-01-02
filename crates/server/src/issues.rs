@@ -1,5 +1,6 @@
 mod change;
 mod code;
+mod description;
 mod feed;
 mod messages;
 mod open_decisions;
@@ -28,16 +29,18 @@ use crate::{
     wire::{issue_state, setback},
 };
 
+pub use self::{
+    description::{Description, InvalidDescription},
+    planning::InvalidPlan,
+    service::{DropError, Issues},
+};
 pub(crate) use self::{
+    description::{description, description_at, document},
     messages::waiting,
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, current_covers, lock},
     store::{Planned, find_by_number, forget_failures, in_progress, planned, state_around},
-};
-pub use self::{
-    planning::InvalidPlan,
-    service::{DropError, Issues},
 };
 
 pub(crate) struct Issue {

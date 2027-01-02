@@ -1,5 +1,6 @@
 import {
 	restoreSearchSchema,
+	versionOf,
 	versionQueryOptions,
 	versionsQueryOptions,
 } from "@geonosis/logic/documents";
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/_app/goals/$number")({
 							versionQueryOptions(client, document, deps.restore),
 						),
 			]);
-			return restored;
+			return restored && versionOf(restored, "goal");
 		}),
 	component: GoalRoute,
 	pendingComponent: GoalPending,

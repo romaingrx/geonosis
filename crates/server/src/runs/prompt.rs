@@ -9,6 +9,7 @@ use kernel::comments::{QUOTE_LIMIT, Remark};
 mod build;
 mod checks;
 mod comments;
+mod description;
 mod plan;
 mod review;
 mod wanted;
@@ -17,6 +18,7 @@ pub(super) use self::{
     build::BuildBrief,
     checks::{ChecksBrief, Weak},
     comments::comments_section,
+    description::description_section,
     plan::PlanBrief,
     review::ReviewBrief,
     wanted::Wanted,
@@ -64,6 +66,19 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The words of somebody, so that a heading in them is no heading of the prompt.
+struct WholeQuote<'a>(&'a str);
+
+impl fmt::Display for WholeQuote<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, line) in lines(self.0).enumerate() {
+            let start = if index == 0 { "" } else { "\n" };
+            write!(f, "{start}{}", format!("> {line}").trim_end())?;
+        }
+        Ok(())
+    }
+}
+
+/// A [`WholeQuote`] of the first words.
 struct Quoted<'a>(&'a str);
 
 impl fmt::Display for Quoted<'_> {
@@ -71,10 +86,7 @@ impl fmt::Display for Quoted<'_> {
         let Self(words) = self;
         let end = words.char_indices().nth(WORDS_LIMIT);
         let kept = end.and_then(|(end, _)| words.get(..end));
-        for (index, line) in lines(kept.unwrap_or(words)).enumerate() {
-            let start = if index == 0 { "" } else { "\n" };
-            write!(f, "{start}{}", format!("> {line}").trim_end())?;
-        }
+        write!(f, "{}", WholeQuote(kept.unwrap_or(words)))?;
         if kept.is_some() {
             write!(f, "\n\nOnly the first {WORDS_LIMIT} characters are here.")?;
         }
