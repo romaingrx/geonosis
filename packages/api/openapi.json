@@ -1865,6 +1865,93 @@
         }
       }
     },
+    "/api/run/code": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Add to what core keeps of the code of a build. An empty part says that nothing changed.",
+        "operationId": "add_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodePart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kept"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/run/conversation": {
       "post": {
         "tags": [
@@ -2081,6 +2168,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AtifPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/code": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get what the agent of a build changed since it started, also while it works.",
+        "operationId": "get_run_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveCodePage"
                 }
               }
             }
@@ -3638,6 +3825,103 @@
           }
         },
         "additionalProperties": false
+      },
+      "CodePart": {
+        "type": "object",
+        "description": "What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it\nsays that nothing changed.",
+        "required": [
+          "position",
+          "pieces"
+        ],
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodePiece"
+            }
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `next` of the part before, or 0.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "CodePiece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The whole difference of this file, so an older one of it does not count any more.",
+            "required": [
+              "at",
+              "repo",
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "file": {
+                "$ref": "#/components/schemas/ChangedFile"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "changed"
+                ]
+              },
+              "repo": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The file is again as it was at the start.",
+            "required": [
+              "at",
+              "repo",
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "restored"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing is missing before it, and nothing comes after it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What an agent changed since its run started, as `geo` saw it."
       },
       "Comment": {
         "type": "object",
@@ -5371,6 +5655,31 @@
           }
         ],
         "description": "A [`ConversationPiece`], as people read it."
+      },
+      "LiveCodePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "is_current"
+        ],
+        "properties": {
+          "is_current": {
+            "type": "boolean",
+            "description": "False when the agent can have changed more than core heard of."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodePiece"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
+          }
+        },
+        "additionalProperties": false
       },
       "MapDifference": {
         "oneOf": [

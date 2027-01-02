@@ -1,9 +1,17 @@
-import type { Decision, Issue, PartCode } from "@geonosis/logic/issues";
-import { DiffBrowser, DiffLayoutControl } from "@geonosis/ui/components/diff";
+import type {
+	Decision,
+	Issue,
+	PartCode,
+	PartDifference,
+} from "@geonosis/logic/issues";
+import { DiffBrowser } from "@geonosis/ui/components/diff";
 import { useIsMobile } from "@geonosis/ui/hooks/use-mobile";
+import { MetaRow } from "@geonosis/ui/patterns/meta-row";
+import { CommitValue } from "../../../components/commit-value";
 import { usePreferences } from "../../preferences/embeds";
 import { CodeHeader } from "./code-header";
 import { CodeNotices } from "./code-notices";
+import { LayoutControl } from "./layout-control";
 import { MergeAnswer } from "./merge-answer";
 import { PartSteps } from "./part-steps";
 import { SourceLink } from "./source-link";
@@ -24,16 +32,16 @@ export function CodeContent({
 }: CodeContentProps) {
 	const isMobile = useIsMobile();
 	const layout = usePreferences((state) => state.diffLayout);
-	const setLayout = usePreferences((state) => state.setDiffLayout);
 	const shown = parts[part - 1] ?? parts[0];
 	return (
 		<>
-			<CodeHeader issue={issue.title} part={shown?.difference}>
+			<CodeHeader
+				title={shown?.difference.title ?? issue.title}
+				facts={shown ? <PartFacts difference={shown.difference} /> : undefined}
+			>
+				<LayoutControl />
 				{isMobile ? null : (
-					<>
-						<DiffLayoutControl value={layout} onChange={setLayout} />
-						<MergeAnswer key={decision} issue={issue.number} shown={decision} />
-					</>
+					<MergeAnswer key={decision} issue={issue.number} shown={decision} />
 				)}
 			</CodeHeader>
 			<CodeNotices issue={issue.number} shown={decision} parts={parts} />
@@ -54,5 +62,15 @@ export function CodeContent({
 				</div>
 			) : null}
 		</>
+	);
+}
+
+function PartFacts({ difference }: { difference: PartDifference }) {
+	return (
+		<MetaRow>
+			{difference.repo}
+			<CommitValue commit={difference.head} />
+			<SourceLink difference={difference} />
+		</MetaRow>
 	);
 }

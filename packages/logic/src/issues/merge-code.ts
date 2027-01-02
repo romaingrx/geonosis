@@ -1,7 +1,9 @@
 import type {
+	ChangeDetails,
 	Decision,
 	DecisionSubject,
 	PartDifference,
+	Run,
 } from "@geonosis/api/types";
 
 /** The code that a question is about, which only a merge has. */
@@ -53,6 +55,16 @@ export function staleCode(
 	}
 	return question ? null : { reason: "settled", waiting };
 }
+
+const newestBuild = (runs: ReadonlyArray<Run>): Run | undefined =>
+	runs.findLast(({ job }) => job === "build");
+
+/** The question about a merge of what this build made, while it waits. */
+export const openMergeOf = (
+	run: Run,
+	{ decisions, runs }: Pick<ChangeDetails, "decisions" | "runs">,
+): Decision | undefined =>
+	newestBuild(runs)?.id === run.id ? openMerge(decisions) : undefined;
 
 /** The address of the same difference on GitHub. */
 export const gitHubUrl = ({ repo, base, head }: PartDifference): string =>

@@ -419,6 +419,35 @@ export type CheckResult = {
 };
 
 /**
+ * What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it
+ * says that nothing changed.
+ */
+export type CodePart = {
+    pieces: Array<CodePiece>;
+    /**
+     * The `next` of the part before, or 0.
+     */
+    position: number;
+};
+
+/**
+ * What an agent changed since its run started, as `geo` saw it.
+ */
+export type CodePiece = {
+    at: Timestamp;
+    file: ChangedFile;
+    kind: 'changed';
+    repo: string;
+} | {
+    at: Timestamp;
+    kind: 'restored';
+    path: string;
+    repo: string;
+} | {
+    kind: 'end';
+};
+
+/**
  * What a person says about one part of an issue or a document, with everything that people
  * answered.
  */
@@ -1010,6 +1039,18 @@ export type KeptPiece = {
     kind: 'end';
 } | {
     kind: 'broken';
+};
+
+export type LiveCodePage = {
+    /**
+     * False when the agent can have changed more than core heard of.
+     */
+    is_current: boolean;
+    items: Array<CodePiece>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
 };
 
 /**
@@ -2470,6 +2511,39 @@ export type GetAssignmentResponses = {
 
 export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
 
+export type AddCodeData = {
+    body: CodePart;
+    path?: never;
+    query?: never;
+    url: '/api/run/code';
+};
+
+export type AddCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AddCodeError = AddCodeErrors[keyof AddCodeErrors];
+
+export type AddCodeResponses = {
+    200: Kept;
+};
+
+export type AddCodeResponse = AddCodeResponses[keyof AddCodeResponses];
+
 export type AddToConversationData = {
     body: ConversationPart;
     path?: never;
@@ -2585,6 +2659,49 @@ export type GetRunAtifResponses = {
 };
 
 export type GetRunAtifResponse = GetRunAtifResponses[keyof GetRunAtifResponses];
+
+export type GetRunCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/code';
+};
+
+export type GetRunCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunCodeError = GetRunCodeErrors[keyof GetRunCodeErrors];
+
+export type GetRunCodeResponses = {
+    200: LiveCodePage;
+};
+
+export type GetRunCodeResponse = GetRunCodeResponses[keyof GetRunCodeResponses];
 
 export type GetRunConversationData = {
     body?: never;

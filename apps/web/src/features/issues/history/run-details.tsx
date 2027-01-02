@@ -1,13 +1,17 @@
-import type { Run } from "@geonosis/logic/issues";
+import { hasStarted, type Run } from "@geonosis/logic/issues";
 import { ActivityDetailText } from "@geonosis/ui/components/activity";
 import { MoneyValue } from "@geonosis/ui/value";
 import { useLingui } from "@lingui/react/macro";
 import type { IssueComments } from "../../comments/embeds";
 import { dollars } from "../change/dollars";
 import { RunWords } from "../change/run-words";
+import { LiveCodeLink } from "../code/live-code-link";
 import { DescriptionVersionLink } from "../description/description-version-link";
 
+const hasCode = (run: Run) => run.job === "build" && hasStarted(run);
+
 export const hasDetails = (run: Run) =>
+	hasCode(run) ||
 	run.summary !== null ||
 	run.model_answered !== null ||
 	run.cost_micro_usd !== null ||
@@ -29,6 +33,13 @@ export function RunDetails({
 					<RunWords run={run} comments={comments} place="history" />
 				</ActivityDetailText>
 			)}
+			{run.issue !== null && hasCode(run) ? (
+				<ActivityDetailText label={t`Code`}>
+					<LiveCodeLink issue={run.issue.number} run={run}>
+						{t`What it changed`}
+					</LiveCodeLink>
+				</ActivityDetailText>
+			) : null}
 			{run.model_answered === null ? null : (
 				<ActivityDetailText label={t`Model`}>
 					{run.model_answered}

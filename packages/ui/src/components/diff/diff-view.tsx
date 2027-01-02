@@ -15,6 +15,7 @@ import { fileDiff } from "./file-diff";
 import { FileHeader } from "./file-header";
 import { DIFF_STYLE, DIFF_THEME } from "./theme";
 import type { DiffFile, DiffLayout } from "./types";
+import { useSteadyLines } from "./use-steady-lines";
 
 export interface DiffViewHandle {
 	scrollTo: (path: string) => void;
@@ -24,8 +25,8 @@ interface DiffViewProps {
 	ref: Ref<DiffViewHandle>;
 	files: ReadonlyArray<DiffFile>;
 	layout: DiffLayout;
-	/** Leads to the same change elsewhere. */
-	source: ReactNode;
+	/** Leads to the same change elsewhere, if there is one. */
+	source?: ReactNode;
 	/** Called with the path of the file at the top. */
 	onScrolled: (path: string) => void;
 }
@@ -45,6 +46,7 @@ export function DiffView({
 }: DiffViewProps) {
 	const { resolvedTheme } = useTheme();
 	const view = useRef<CodeViewHandle<undefined, undefined>>(null);
+	useSteadyLines(view, files);
 	useImperativeHandle(ref, () => ({
 		scrollTo: (id) =>
 			view.current?.scrollTo({ type: "item", id, align: "start" }),
@@ -63,6 +65,7 @@ export function DiffView({
 			files.map((file) => ({
 				id: file.path,
 				type: "diff" as const,
+				version: versionOf(file),
 				fileDiff: fileDiff(file),
 			})),
 		[files],
@@ -97,6 +100,18 @@ export function DiffView({
 			}}
 		/>
 	);
+}
+
+const versions = new WeakMap<DiffFile, number>();
+let newest = 0;
+
+/** The library draws a file again only when this changes. */
+function versionOf(file: DiffFile): number {
+	const known = versions.get(file);
+	if (known !== undefined) return known;
+	newest += 1;
+	versions.set(file, newest);
+	return newest;
 }
 
 /** The keys that scroll only reach an element that takes the focus. */

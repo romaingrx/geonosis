@@ -20,7 +20,7 @@ export interface DiffBrowserProps {
 	/** False when the change has more files than these. */
 	isWhole: boolean;
 	/** Leads to the whole change, for all that is missing here. */
-	source: ReactNode;
+	source?: ReactNode;
 	/** A phone always gets one column. */
 	layout: DiffLayout;
 	/** Shown over the list of the files. */
@@ -40,7 +40,10 @@ export function DiffBrowser({
 	const folders = foldersOf(files);
 	const inOrder = filesIn(folders);
 	const view = useRef<DiffViewHandle>(null);
-	const [current, setCurrent] = useState(inOrder[0]?.path);
+	const [chosen, setCurrent] = useState<string>();
+	// The chosen one can be gone.
+	const { path: current } =
+		inOrder.find(({ path }) => path === chosen) ?? inOrder[0] ?? {};
 	return (
 		<>
 			{isWhole ? null : (

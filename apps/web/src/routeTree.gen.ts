@@ -24,6 +24,7 @@ import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settin
 import { Route as AppGoalsNumberVersionsVersionRouteImport } from './routes/_app/goals.$number_.versions.$version'
 import { Route as AppIssuesNumberCodeDecisionRouteImport } from './routes/_app/issues.$number_.code.$decision'
 import { Route as AppIssuesNumberDescriptionVersionsVersionRouteImport } from './routes/_app/issues.$number_.description.versions.$version'
+import { Route as AppIssuesNumberRunsRunCodeRouteImport } from './routes/_app/issues.$number_.runs.$run.code'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -102,6 +103,12 @@ const AppIssuesNumberDescriptionVersionsVersionRoute =
     path: '/issues/$number/description/versions/$version',
     getParentRoute: () => AppRoute,
   } as any)
+const AppIssuesNumberRunsRunCodeRoute =
+  AppIssuesNumberRunsRunCodeRouteImport.update({
+    id: '/issues/$number_/runs/$run/code',
+    path: '/issues/$number/runs/$run/code',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
   '/issues/$number/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/issues/$number/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -134,6 +142,7 @@ export interface FileRoutesByTo {
   '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
   '/issues/$number/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/issues/$number/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,6 +161,7 @@ export interface FileRoutesById {
   '/_app/goals/$number_/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
   '/_app/issues/$number_/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
   '/_app/issues/$number_/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/_app/issues/$number_/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/goals/$number/versions/$version'
     | '/issues/$number/code/$decision'
     | '/issues/$number/description/versions/$version'
+    | '/issues/$number/runs/$run/code'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/goals/$number/versions/$version'
     | '/issues/$number/code/$decision'
     | '/issues/$number/description/versions/$version'
+    | '/issues/$number/runs/$run/code'
   id:
     | '__root__'
     | '/_app'
@@ -203,6 +215,7 @@ export interface FileRouteTypes {
     | '/_app/goals/$number_/versions/$version'
     | '/_app/issues/$number_/code/$decision'
     | '/_app/issues/$number_/description/versions/$version'
+    | '/_app/issues/$number_/runs/$run/code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -317,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIssuesNumberDescriptionVersionsVersionRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/issues/$number_/runs/$run/code': {
+      id: '/_app/issues/$number_/runs/$run/code'
+      path: '/issues/$number/runs/$run/code'
+      fullPath: '/issues/$number/runs/$run/code'
+      preLoaderRoute: typeof AppIssuesNumberRunsRunCodeRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -334,6 +354,7 @@ interface AppRouteChildren {
   AppGoalsNumberVersionsVersionRoute: typeof AppGoalsNumberVersionsVersionRoute
   AppIssuesNumberCodeDecisionRoute: typeof AppIssuesNumberCodeDecisionRoute
   AppIssuesNumberDescriptionVersionsVersionRoute: typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  AppIssuesNumberRunsRunCodeRoute: typeof AppIssuesNumberRunsRunCodeRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -351,6 +372,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIssuesNumberCodeDecisionRoute: AppIssuesNumberCodeDecisionRoute,
   AppIssuesNumberDescriptionVersionsVersionRoute:
     AppIssuesNumberDescriptionVersionsVersionRoute,
+  AppIssuesNumberRunsRunCodeRoute: AppIssuesNumberRunsRunCodeRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

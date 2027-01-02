@@ -1,5 +1,6 @@
 use std::{
     env::{self, VarError},
+    future::pending,
     io,
     path::PathBuf,
     time::SystemTime,
@@ -18,8 +19,10 @@ use tokio::{
 mod check;
 mod conversation;
 mod duty;
+mod live_code;
+mod outbox;
 
-use self::{check::check, conversation::Conversation, duty::Duty};
+use self::{check::check, conversation::Conversation, duty::Duty, live_code::LiveCode};
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
@@ -190,7 +193,7 @@ async fn hand_in(
                 .ok_or_else(|| WorkError::UnknownHarness(agent.harness.clone()))?;
             let mut conversation = Conversation::new(core, *harness);
             let asked = select! {
-                asked = ask_agent(settings, *harness, &assignment, (agent, prompt), on_event) => asked,
+                asked = ask_agent((settings, core), *harness, &assignment, (agent, prompt), end, on_event) => asked,
                 never = conversation.follow() => match never {},
             };
             let left = end.saturating_duration_since(Instant::now());
@@ -202,10 +205,11 @@ async fn hand_in(
 }
 
 async fn ask_agent(
-    settings: &Settings,
+    (settings, core): (&Settings, &Core),
     harness: &dyn Harness,
     assignment: &Assignment,
     (agent, prompt): (&Agent, &str),
+    end: Instant,
     on_event: &mut OnEvent<'_>,
 ) -> Result<HandIn, WorkError> {
     let Assignment {
@@ -241,21 +245,38 @@ async fn ask_agent(
     for repo in beside {
         fetch(repo, &repo.commit).await?;
     }
-    let finished = harness
-        .work(
-            &Task {
-                prompt: prompt.to_owned(),
-                folder: checkout.folder().to_owned(),
-                schema: duty.schema().map_err(WorkError::Schema)?,
-                model: Model {
-                    name: agent.model.clone(),
-                    effort: agent.effort.clone(),
-                    gateway: settings.gateway.clone(),
-                },
-            },
-            on_event,
-        )
-        .await?;
+    let task = Task {
+        prompt: prompt.to_owned(),
+        folder: checkout.folder().to_owned(),
+        schema: duty.schema().map_err(WorkError::Schema)?,
+        model: Model {
+            name: agent.model.clone(),
+            effort: agent.effort.clone(),
+            gateway: settings.gateway.clone(),
+        },
+    };
+    let mut live_code = match duty {
+        Duty::Build => {
+            let folder = settings.folder.join(".live-code");
+            LiveCode::start(core, &start.repo, &checkout, &folder).await
+        }
+        Duty::Plan | Duty::WriteChecks | Duty::Review => None,
+    };
+    let following = async {
+        match &mut live_code {
+            Some(live_code) => live_code.follow().await,
+            None => pending().await,
+        }
+    };
+    let finished = select! {
+        finished = harness.work(&task, on_event) => finished,
+        never = following => match never {},
+    };
+    if let Some(live_code) = live_code {
+        let left = end.saturating_duration_since(Instant::now());
+        live_code.finish(left).await;
+    }
+    let finished = finished?;
     let (result, summary) = match &finished.ending {
         Ending::Refused => (RunResult::Refused, "The model refused the task.".to_owned()),
         Ending::Answered(answer) => duty.finish(&checkout, &start.repo, answer).await?,
