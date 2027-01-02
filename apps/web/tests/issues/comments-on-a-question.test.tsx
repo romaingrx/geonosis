@@ -218,6 +218,14 @@ describe("a comment on words of a question", () => {
 		).toHaveTextContent("Promised?");
 	});
 
+	it("leaves the headings of the question under its title", async () => {
+		show({ decisions: [{ ...ASKED, question: "# Dates\n\nOurs?" }] });
+		openApp("/issues/7");
+		expect(
+			await screen.findByRole("heading", { name: "Dates", level: 3 }),
+		).toBeVisible();
+	});
+
 	it("has no place in a question of core", async () => {
 		show({
 			decisions: [

@@ -4,7 +4,7 @@ import {
 	CollapsibleTrigger,
 } from "@geonosis/ui/collapsible";
 import { CollapsibleChevron } from "@geonosis/ui/components/collapsible-chevron";
-import { Heading } from "@geonosis/ui/components/heading";
+import { Heading, HeadingSection } from "@geonosis/ui/components/heading";
 import { InlineMarkdown } from "@geonosis/ui/components/markdown";
 import { StatusDot } from "@geonosis/ui/components/status";
 import { textVariants } from "@geonosis/ui/lib/typography";
@@ -96,7 +96,7 @@ export function OpenDecision({
 							"px-3 pb-2 sm:pl-7.5",
 						)}
 					>
-						{words}
+						<HeadingSection>{words}</HeadingSection>
 					</div>
 				) : null}
 				{children}

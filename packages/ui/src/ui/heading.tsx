@@ -36,7 +36,7 @@ export interface HeadingProps extends ComponentProps<"h2"> {
 }
 
 export function Heading({ size, tone, className, ...props }: HeadingProps) {
-	const Tag = `h${useContext(OutlineContext).level}` as const;
+	const Tag = `h${useHeadingLevel()}` as const;
 	return (
 		<Tag
 			data-slot="heading"
@@ -45,6 +45,9 @@ export function Heading({ size, tone, className, ...props }: HeadingProps) {
 		/>
 	);
 }
+
+/** The rank of a heading at this place. */
+export const useHeadingLevel = () => useContext(OutlineContext).level;
 
 /** Ranks the headings of `children` one level under the heading before
  *  them. Use it for the body of a container that has a title. */

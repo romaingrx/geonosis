@@ -65,7 +65,7 @@ describe("MarkdownContent", () => {
 		render(<MarkdownContent source={source} />);
 
 		expect(
-			screen.getByRole("heading", { level: 1, name: "Heading one" }),
+			screen.getByRole("heading", { level: 2, name: "Heading one" }),
 		).toBeInTheDocument();
 		expect(
 			screen.getByText("Quoted note").closest("blockquote"),
@@ -240,6 +240,9 @@ describe("MarkdownContent", () => {
 
 		const { container } = render(<MarkdownContent source={source} />);
 
+		// Only the view stands in the outline of a page.
+		for (const heading of container.querySelectorAll("h2"))
+			heading.removeAttribute("aria-level");
 		expect(container.innerHTML).toBe(html);
 	});
 });
