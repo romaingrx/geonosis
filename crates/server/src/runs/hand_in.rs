@@ -165,7 +165,7 @@ impl Runs {
             }
             (Output::Checks(commit), _) => {
                 drop(change);
-                let checks_repo = &product.checks_repo;
+                let checks_repo = product.checks_repo().ok_or(NotAccepted::WrongResult)?;
                 let checked = check_pushed(github, &locked.run, checks_repo, &commit);
                 timeout(GITHUB_LIMIT, checked).await??;
                 Ok(Squashed::Nothing)
@@ -268,7 +268,7 @@ async fn check_pushed(
     head: &CommitHash,
 ) -> Result<(), HandInError> {
     require_newest(github, run.id, checks_repo, head).await?;
-    let base = run.may_read(checks_repo, checks_repo);
+    let base = run.may_read(checks_repo, Some(checks_repo));
     let base = base.ok_or_else(|| HandInError::OtherHistory(checks_repo.clone()))?;
     require_on_top(github, checks_repo, head, &base).await
 }

@@ -1,4 +1,4 @@
-//! Runs the hidden checks here, against the product in the other pod.
+//! Runs the hidden checks here, against the product in the other pod, and compares maps.
 
 use std::path::Path;
 
@@ -28,12 +28,43 @@ pub(super) async fn check(
     end: Instant,
 ) -> Result<HandIn, WorkError> {
     let (result, summary) = results(settings, assignment, address, names, end).await?;
-    Ok(HandIn {
+    Ok(hand_in(result, &summary))
+}
+
+/// Compares only the maps. No code of the change runs.
+pub(super) async fn compare(
+    settings: &Settings,
+    assignment: &Assignment,
+) -> Result<HandIn, WorkError> {
+    let (Job::Compare, [start], [head]) = (
+        assignment.job,
+        assignment.code.as_slice(),
+        assignment.change.as_slice(),
+    ) else {
+        return Err(WorkError::Repos(assignment.code.len()));
+    };
+    let (parent, core, token) = (&settings.folder, &settings.address, &settings.token);
+    let run = assignment.run;
+    let product = Checkout::fetch(parent, core, token, run, start, &head.commit).await?;
+    Ok(
+        match map_difference(product.folder(), &start.commit, &head.commit).await? {
+            Ok(map) => hand_in(RunResult::Compared { map }, "The map is true for the code."),
+            Err(reason) => hand_in(RunResult::Failed, &untrue(&reason)),
+        },
+    )
+}
+
+fn hand_in(result: RunResult, summary: &str) -> HandIn {
+    HandIn {
         result,
         summary: said(&summary.chars().take(SUMMARY_LIMIT).collect::<String>()),
         model_answered: None,
         cost_micro_usd: None,
-    })
+    }
+}
+
+fn untrue(reason: &str) -> String {
+    format!("The map is not true for the code.\n\n{reason}")
 }
 
 async fn results(
@@ -83,10 +114,7 @@ async fn prove(
 ) -> Result<(RunResult, String), WorkError> {
     let map = match map_difference(repo, &base.commit, &head.commit).await? {
         Ok(map) => map,
-        Err(reason) => {
-            let summary = format!("The map is not true for the code.\n\n{reason}");
-            return Ok((RunResult::Failed, summary));
-        }
+        Err(reason) => return Ok((RunResult::Failed, untrue(&reason))),
     };
     if let BuildAnswer::NotBuilt { errors } = bench.build(repo, &head.commit).await? {
         let summary = format!("The product does not build.\n\n{errors}");

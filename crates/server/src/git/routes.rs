@@ -109,14 +109,14 @@ impl FromRequestParts<Pods> for Code {
 impl Code {
     fn readable(&self) -> Result<CommitHash, GitCallError> {
         self.run
-            .may_read(&self.repo, &self.own.product.checks_repo)
+            .may_read(&self.repo, self.own.product.checks_repo())
             .ok_or(GitCallError::NotAllowed)
     }
 
     fn writable(&self) -> Result<String, GitCallError> {
         if self
             .run
-            .may_write(&self.repo, &self.own.product.checks_repo)
+            .may_write(&self.repo, self.own.product.checks_repo())
         {
             Ok(runs::branch(self.run.id.uuid()))
         } else {

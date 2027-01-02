@@ -25,7 +25,9 @@ impl Job {
             Self::Plan | Self::TryChecks { .. } => Start::Main,
             Self::Build { start, .. } => Start::At(start),
             Self::WriteChecks { .. } => Start::MainAndChecks,
-            Self::Check { change, .. } | Self::Review { change } => Start::BaseOf(change),
+            Self::Check { change, .. } | Self::Compare { change } | Self::Review { change } => {
+                Start::BaseOf(change)
+            }
             Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => Start::Nothing,
         }
     }
@@ -38,6 +40,7 @@ impl Job {
             Self::Plan
             | Self::WriteChecks { .. }
             | Self::Build { .. }
+            | Self::Compare { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
@@ -59,9 +62,9 @@ impl Run {
 
     /// The one commit of this repo that its pod may fetch, with everything under it.
     #[must_use]
-    pub fn may_read(&self, repo: &Repo, checks_repo: &Repo) -> Option<CommitHash> {
+    pub fn may_read(&self, repo: &Repo, checks_repo: Option<&Repo>) -> Option<CommitHash> {
         match (self.job.checks(), self.job.start()) {
-            (Some(checks), _) if repo == checks_repo => Some(checks.clone()),
+            (Some(checks), _) if Some(repo) == checks_repo => Some(checks.clone()),
             (_, Start::Main | Start::MainAndChecks | Start::At(_)) => {
                 self.start_commits()?.get(repo).cloned()
             }
@@ -72,13 +75,14 @@ impl Run {
 
     /// Whether its pod may push to this repo, and then only to the branch of this run.
     #[must_use]
-    pub fn may_write(&self, repo: &Repo, checks_repo: &Repo) -> bool {
+    pub fn may_write(&self, repo: &Repo, checks_repo: Option<&Repo>) -> bool {
         match &self.job {
             Job::Build { base, .. } => base.contains_key(repo),
-            Job::WriteChecks { .. } => repo == checks_repo,
+            Job::WriteChecks { .. } => Some(repo) == checks_repo,
             Job::Plan
             | Job::TryChecks { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::Combine { .. }
             | Job::Land(_)

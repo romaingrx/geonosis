@@ -8,7 +8,7 @@ use octocrab::{FromResponse, Octocrab, map_github_error, secrecy::SecretString};
 use reqwest::{Client, redirect::Policy};
 use serde::{
     Deserialize, Deserializer, Serialize,
-    de::{DeserializeOwned, Error as _},
+    de::{DeserializeOwned, Error as _, IgnoredAny},
 };
 use serde_json::{Value, json};
 use thiserror::Error;
@@ -261,6 +261,43 @@ struct MergedCommit {
     tree: TreeAnswer,
 }
 
+/// A rule that is not about checks has no list of them.
+#[derive(Deserialize)]
+struct RuleAnswer {
+    parameters: Option<RuleParameters>,
+}
+
+#[derive(Deserialize)]
+struct RuleParameters {
+    #[serde(default)]
+    required_status_checks: Vec<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+struct BranchAnswer {
+    protection: Option<ProtectionAnswer>,
+}
+
+/// The older way to set the rules of a branch.
+#[derive(Deserialize)]
+struct ProtectionAnswer {
+    required_status_checks: Option<ProtectedChecks>,
+}
+
+#[derive(Deserialize)]
+struct ProtectedChecks {
+    enforcement_level: Enforcement,
+    contexts: Vec<IgnoredAny>,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Enforcement {
+    Off,
+    #[serde(other)]
+    On,
+}
+
 #[derive(Deserialize)]
 struct CompareAnswer {
     status: Position,
@@ -455,6 +492,28 @@ impl Repository {
     pub(super) async fn main_commit(&self) -> Result<CommitHash, GitHubError> {
         let main: RefAnswer = self.get("git/ref/heads/main").await?;
         Ok(main.object.sha)
+    }
+
+    pub(super) fn name(&self) -> &str {
+        self.repo.as_str()
+    }
+
+    pub(super) async fn main_requires_a_check(&self) -> Result<bool, GitHubError> {
+        let rules: Vec<RuleAnswer> = self.get("rules/branches/main?per_page=100").await?;
+        let has_checks = |rule: RuleAnswer| {
+            let parameters = rule.parameters;
+            parameters.is_some_and(|parameters| !parameters.required_status_checks.is_empty())
+        };
+        if rules.into_iter().any(has_checks) {
+            return Ok(true);
+        }
+        let branch: BranchAnswer = self.get("branches/main").await?;
+        let checks = branch
+            .protection
+            .and_then(|protection| protection.required_status_checks);
+        Ok(checks.is_some_and(|checks| {
+            checks.enforcement_level != Enforcement::Off && !checks.contexts.is_empty()
+        }))
     }
 
     /// Whether this commit is on main, or under it.

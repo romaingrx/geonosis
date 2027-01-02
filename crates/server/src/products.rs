@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kernel::{ids::PersonId, products::ProductName, repos::Repo};
 
 pub use self::settings::{Chosen, Factory, Ignored, SettingsError};
-use crate::setups::Program;
+use crate::setups::HiddenChecks;
 
 /// What core knows about a product. It comes from files that no agent can change. Its agents
 /// are those of the [setup](crate::setups) that an issue has.
@@ -16,15 +16,27 @@ pub struct Product {
     pub owner: PersonId,
     /// Every repo that a planner can choose from.
     pub repos: Vec<Repo>,
-    /// Private. It holds the hidden checks.
-    pub checks_repo: Repo,
+    /// Also when only an open issue still needs them, because it started with them.
+    pub hidden_checks: Option<HiddenChecks>,
     /// The image of its pods. It is on the machine already, and runs as user 1000. It holds
     /// `geo`, which starts in every pod.
     pub image: String,
-    pub program: Program,
     /// Where the product runs after a merge. None when it runs nowhere, and then nothing
     /// needs a live check.
     pub live_address: Option<String>,
+}
+
+impl Product {
+    pub(crate) fn checks_repo(&self) -> Option<&Repo> {
+        self.hidden_checks
+            .as_ref()
+            .map(|hidden| &hidden.checks_repo.0)
+    }
+
+    /// Also the one with the hidden checks.
+    pub(crate) fn every_repo(&self) -> impl Iterator<Item = &Repo> {
+        self.repos.iter().chain(self.checks_repo())
+    }
 }
 
 /// The settings of every product that core works on.

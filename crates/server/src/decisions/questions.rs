@@ -8,7 +8,7 @@ use kernel::{
     characters::{is_blank, is_hidden, is_hidden_in_prose},
     gates::{Approval, Gap, Unapproved},
     ids::{GoalId, IssueId, RunId},
-    issues::Fault,
+    issues::{Fault, Proving},
     products::ProductName,
     steps::Question,
 };
@@ -256,7 +256,16 @@ impl<'a> NewQuestion<'a> {
                 About::MapChange(saved.id),
                 "Can this issue change the map of the product?",
             ),
-            Approval::Merge => (About::Merge(saved.id), "Can these commits go to main?"),
+            Approval::Merge => (
+                About::Merge(saved.id),
+                match saved.issue.proving {
+                    Proving::HiddenChecks => "Can these commits go to main?",
+                    Proving::RepoChecks { .. } => {
+                        "Can these commits go to main? No hidden checks ran. The checks of the repo \
+                         run before they land."
+                    }
+                },
+            ),
         };
         Ok(Self {
             product: &saved.product,

@@ -49,6 +49,7 @@
                 "try_checks",
                 "build",
                 "check",
+                "compare",
                 "review",
                 "combine",
                 "land",

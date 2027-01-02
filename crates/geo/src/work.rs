@@ -26,7 +26,11 @@ mod outbox;
 
 pub(crate) use self::duty::schema;
 use self::{
-    check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox, live_code::LiveCode,
+    check::{check, compare},
+    conversation::Conversation,
+    duty::Duty,
+    inbox::CoreInbox,
+    live_code::LiveCode,
 };
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
@@ -226,6 +230,7 @@ async fn hand_in(
             asked
         }
         Work::Check { address, names } => check(settings, &assignment, address, names, end).await,
+        Work::Compare => compare(settings, &assignment).await,
     }
 }
 

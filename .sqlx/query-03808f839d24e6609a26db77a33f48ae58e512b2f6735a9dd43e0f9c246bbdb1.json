@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select description_version as \"description: VersionNumber\",\n            goal_id as \"goal: KeyColumn\", goal_version as \"goal_version: VersionNumber\"\n        from run where issue_id = $1 and job = 'plan' order by id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "description: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "description_version"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "goal: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "goal_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "goal_version: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "goal_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "03808f839d24e6609a26db77a33f48ae58e512b2f6735a9dd43e0f9c246bbdb1"
+}

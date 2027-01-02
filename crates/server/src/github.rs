@@ -104,13 +104,18 @@ impl CodeHost for GitHub {
                 .await?
                 .map(Progress::from),
             Job::Land(landing) => {
-                landing::carry_on(self.repository(&landing.repo)?, run, landing, now).await?
+                let checked = landing.checked_repos.iter();
+                let checked = checked.map(|repo| self.repository(repo));
+                let checked: Vec<_> = checked.collect();
+                let repository = self.repository(&landing.repo)?;
+                landing::carry_on(repository, &checked, run, landing, now).await?
             }
             Job::Plan
             | Job::WriteChecks { .. }
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::LiveCheck => None,
         })

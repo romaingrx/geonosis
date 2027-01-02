@@ -665,6 +665,10 @@ msgstr "Comments on the goal"
 msgid "Comments on what runs said"
 msgstr "Comments on what runs said"
 
+#: ../../apps/web/src/features/issues/run-labels.ts
+msgid "Compare maps"
+msgstr "Compare maps"
+
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
 msgstr "contains"
@@ -1889,6 +1893,10 @@ msgstr "Retry"
 msgid "Review"
 msgstr "Review"
 
+#: ../../apps/web/src/features/issues/change/issue-proof.tsx
+msgid "Review and checks of the repo"
+msgstr "Review and checks of the repo"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "Right"
 msgstr "Right"
@@ -2261,6 +2269,10 @@ msgid "The language did not load. Check your connection, then try again."
 msgstr "The language did not load. Check your connection, then try again."
 
 #: ../../apps/web/src/features/issues/history/labels.ts
+msgid "the map is not true for the code"
+msgstr "the map is not true for the code"
+
+#: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the merge"
 msgstr "the merge"
 
@@ -2279,6 +2291,10 @@ msgstr "The reason stays hidden until the issue is closed."
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "The record search failed. Type again to retry."
 msgstr "The record search failed. Type again to retry."
+
+#: ../../apps/web/src/features/issues/change/cover-list.tsx
+msgid "The reviewer and the checks of the repo judge these."
+msgstr "The reviewer and the checks of the repo judge these."
 
 #: ../../apps/web/src/features/issues/code/live-code-facts.tsx
 msgid "The run has ended, its last changes may be missing"

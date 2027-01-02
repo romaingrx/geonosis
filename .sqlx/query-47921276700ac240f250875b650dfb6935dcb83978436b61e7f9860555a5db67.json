@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists(select from issue\n            where product = $1 and setup_version is null\n                and exists(select from run\n                    where issue_id = issue.id and place = 'pod' and harness is not null)\n        ) as \"has_some!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_some!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "47921276700ac240f250875b650dfb6935dcb83978436b61e7f9860555a5db67"
+}

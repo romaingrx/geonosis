@@ -61,11 +61,24 @@ Until you do this, core only answers people.
    folder when it starts. An issue keeps the version that it began with, until its
    owner moves it on the page. On a machine that has `/etc/geonosis/products`, first
    copy those values unchanged and start core once, because open issues go on with them.
+   See below for a product without hidden checks.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
    Geonosis itself has [one](../.agents/Dockerfile). Build it from the commit that the
    machine runs: `git archive HEAD | sudo docker build --file .agents/Dockerfile --tag geonosis-sandbox:1 -`
 5. Run `setup.sh` again. It says when a setting is missing.
+
+A product can go without hidden checks. Then a reviewer and the checks that its repo runs
+on GitHub judge each change. In its `product.toml`, write `proof = "repo-checks"` and
+leave out `checks_repo` and `program`. Its workflow names no `checker`. Before that:
+
+- Main of every repo of the product must require at least one check, in a rule on GitHub.
+  Otherwise nothing lands. Never let the app bypass the rules of main. Use GitHub Actions
+  or another app with check runs: core does not see why an older commit status failed.
+- List what decides how the checks run under `safeguards` in `architecture.toml`: their
+  scripts, package manifests and test settings. A change of them then waits for a yes.
+- Copy the database before the first product does this. An older version of core cannot
+  read such a product. Issues that are open keep their hidden checks.
 
 The address of the command must open in your browser on port 4004. A virtual
 machine from before that port was in [lima.yaml](machine/lima.yaml) gets it with

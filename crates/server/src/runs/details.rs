@@ -87,9 +87,11 @@ impl About<'_> {
                 .setup
                 .zip(words.agents)
                 .zip(role)
-                .map(|((version, agents), role)| wire::RunSetup {
-                    version: version.get(),
-                    agent: agents.of(role).name.clone(),
+                .and_then(|((version, agents), role)| {
+                    Some(wire::RunSetup {
+                        version: version.get(),
+                        agent: agents.of(role)?.name.clone(),
+                    })
                 }),
             model_answered: words.model_answered.filter(|_| is_shown),
             cost_micro_usd: words.cost_micro_usd,

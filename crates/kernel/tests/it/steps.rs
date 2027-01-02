@@ -625,6 +625,7 @@ fn on_hold_only_live_checks_and_reverts_start() {
             base: commit(1),
             head: commit(2),
             proof: RunId::new(1),
+            checked_repos: BTreeSet::new(),
         })
     };
     let combine = |intent| Job::Combine {

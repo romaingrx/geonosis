@@ -1,7 +1,7 @@
 use kernel::products::ProductName;
 use sqlx::{PgExecutor, types::Json};
 
-use super::Setup;
+use super::{HiddenChecks, Setup};
 use crate::{
     columns::json,
     documents::{Version, VersionNumber},
@@ -71,6 +71,43 @@ pub(super) async fn insert(
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// The hidden checks that open issues of any product started with, from the newest version.
+pub(crate) async fn left_checks(
+    db: impl PgExecutor<'_>,
+) -> sqlx::Result<Vec<(String, HiddenChecks)>> {
+    let used = sqlx::query!(
+        r#"select product, content as "content: Json<Setup>" from setup_version
+        where exists(select from issue
+            where issue.product = setup_version.product
+                and issue.setup_version = setup_version.number and state <> 'closed')
+        order by number desc"#,
+    )
+    .fetch_all(db)
+    .await?;
+    let used = used.into_iter().filter_map(|row| {
+        let hidden = row.content.0.settings.proof.hidden_checks()?;
+        Some((row.product, hidden))
+    });
+    Ok(used.collect())
+}
+
+/// Whether [`give_to_older_issues`] would give a version to an issue.
+pub(crate) async fn has_older_issues(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        r#"select exists(select from issue
+            where product = $1 and setup_version is null
+                and exists(select from run
+                    where issue_id = issue.id and place = 'pod' and harness is not null)
+        ) as "has_some!""#,
+        product.as_str(),
+    )
+    .fetch_one(db)
+    .await
 }
 
 /// Agents worked on these issues before there were versions.

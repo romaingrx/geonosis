@@ -4,7 +4,7 @@ use kernel::{ids::PersonId, repos::Repo};
 use sqlx::PgPool;
 use thiserror::Error;
 
-use super::{Settings, Setup};
+use super::{Proof, Settings, Setup};
 use crate::people::{self, EnrollError, Login, System};
 
 #[derive(Debug, Error)]
@@ -53,7 +53,11 @@ impl Setup {
         starting: &Login,
         code_host: System,
     ) -> Result<Result<Owner, InvalidSetup>, EnrollError> {
-        if let Err(mistake) = self.settings.check_repos([&self.settings.checks_repo.0]) {
+        let hidden = match &self.settings.proof {
+            Proof::HiddenChecks(hidden) => Some(&hidden.checks_repo.0),
+            Proof::RepoChecks => None,
+        };
+        if let Err(mistake) = self.settings.check_repos(hidden) {
             return Ok(Err(mistake));
         }
         let owner = &self.settings.owner.0;

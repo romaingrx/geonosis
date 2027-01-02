@@ -82,6 +82,7 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
             },
             "planned_map": [],
             "proof": null,
+            "proof_kind": "hidden_checks",
             "decisions": [],
             "runs": [],
             "comments": [],

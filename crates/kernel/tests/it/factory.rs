@@ -14,7 +14,7 @@ use kernel::{
     criteria::Covered,
     gates::{Approval, Main, Unapproved},
     ids::{PersonId, RunId},
-    issues::{Builder, Fault, Goal, Issue, IssueState, MapApproval, OwnerAccess},
+    issues::{Builder, Fault, Goal, Issue, IssueState, MapApproval, OwnerAccess, Proving},
     repos::{Commits, Part, Repo},
     runs::{Cause, Job, Landing, Moment, Outcome, Output, Run, Status},
     steps::{Blame, Question, Seen, Step, World, next_step},
@@ -114,6 +114,7 @@ impl Factory {
                 },
                 merge_answers: Vec::new(),
                 builder: Builder::Factory,
+                proving: Proving::HiddenChecks,
                 deployed: true,
                 paused: false,
                 undecided: false,
@@ -136,6 +137,21 @@ impl Factory {
             unanswered: BTreeSet::new(),
             next_commit: 100,
         }
+    }
+
+    /// The repo of the product has its own checks, and there are no hidden ones.
+    pub(crate) fn with_repo_checks(mut self) -> Self {
+        self.issue.proving = Proving::RepoChecks { planned_for: None };
+        self
+    }
+
+    /// A criterion gets another meaning.
+    pub(crate) fn change_meaning(&mut self) {
+        let revise = |covered: &Covered| match covered {
+            Covered::Criterion { id, revision } => criterion(id, revision.saturating_add(1)),
+            Covered::Promise { .. } => covered.clone(),
+        };
+        self.issue.covers = self.issue.covers.iter().map(revise).collect();
     }
 
     pub(crate) fn next(&self) -> Step {
@@ -195,6 +211,12 @@ impl Factory {
 
     pub(crate) fn save(&mut self, job: Job) {
         let number = u128::try_from(self.issue.runs.len()).expect("a small number");
+        let basis = self.issue.basis();
+        if job == Job::Plan
+            && let Proving::RepoChecks { planned_for } = &mut self.issue.proving
+        {
+            *planned_for = Some(basis);
+        }
         self.issue.runs.push(Run {
             id: RunId::new(number.saturating_add(1)),
             attempt: Some(self.issue.attempt),
@@ -318,8 +340,8 @@ impl Factory {
                 self.make(edits.map(|edit| edit.difference().repo.clone()).collect())
             }
             // Main has a part of the map change as soon as a part of the change landed.
-            Job::Check { .. } if self.issue.has_landed() => Output::Map(None),
-            Job::Check { .. } => Output::Map(self.issue.map.planned.clone()),
+            Job::Check { .. } | Job::Compare { .. } if self.issue.has_landed() => Output::Map(None),
+            Job::Check { .. } | Job::Compare { .. } => Output::Map(self.issue.map.planned.clone()),
             Job::Land(landing) => return self.land(landing),
         })
     }

@@ -10,7 +10,7 @@ use sqlx::{PgConnection, PgPool};
 use super::{
     RunFact,
     results::Said,
-    store::{self, NewRun, Worker},
+    store::{self, NewRun, Texts, Worker},
 };
 use crate::{
     history::{Entry, changed},
@@ -23,14 +23,19 @@ pub(crate) async fn ask(
     about: &Saved,
     new: &NewRun<'_>,
 ) -> sqlx::Result<Option<(RunId, Entry)>> {
-    let description = match new.job.facts().role {
-        Some(role) if role.reads_description() => {
-            Some(issues::description(&mut *db, about.id).await?.number)
-        }
-        Some(_) | None => None,
+    let texts = match new.job.facts().role {
+        Some(role) => Texts {
+            description: if role.reads_description() {
+                Some(issues::description(&mut *db, about.id).await?.number)
+            } else {
+                None
+            },
+            goal: about.goal.as_ref().map(|goal| (goal.id, goal.edit)),
+        },
+        None => Texts::default(),
     };
     let worker = worker(about, new);
-    let Some(run) = store::insert(db, about, new, &worker, description).await? else {
+    let Some(run) = store::insert(db, about, new, &worker, texts).await? else {
         return Ok(None);
     };
     let asked = RunFact::asked(about.id, new.job);

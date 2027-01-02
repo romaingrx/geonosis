@@ -64,11 +64,12 @@ impl Runs {
         let (Some(start), Some(issue)) = (locked.run.start_commits(), locked.issue) else {
             return Err(AssignmentError::NoWork);
         };
-        let checks_repo = &product.checks_repo;
         let mut start = code(start);
-        start.retain(|one| one.repo.0 != checks_repo.as_str());
-        let checks = locked.run.may_read(checks_repo, checks_repo);
-        let checks = checks.map(|commit| repo_commit(checks_repo, &commit));
+        let checks = product.checks_repo().and_then(|repo| {
+            start.retain(|one| one.repo.0 != repo.as_str());
+            let commit = locked.run.may_read(repo, Some(repo))?;
+            Some(repo_commit(repo, &commit))
+        });
         let to_read = match locked.run.job.start() {
             Start::BaseOf(built) => code(&built.head()),
             Start::Main | Start::MainAndChecks | Start::At(_) | Start::Nothing => Vec::new(),
@@ -83,6 +84,8 @@ impl Runs {
                 address: format!("http://{address}"),
                 names: written.checks.into_iter().map(|one| one.name).collect(),
             }
+        } else if let Job::Compare { .. } = locked.run.job {
+            Work::Compare
         } else {
             let (Some(agent), Some(role)) = (locked.agent, locked.run.job.facts().role) else {
                 return Err(AssignmentError::NoWork);
@@ -146,6 +149,7 @@ async fn prompt(
                 goes_on_from: (start != base).then(|| base.clone()),
                 earlier: decisions::earlier(db, run.id).await?,
                 messages,
+                proving: saved.issue.proving,
             };
             Ok(brief.prompt()?)
         }
@@ -174,6 +178,7 @@ async fn prompt(
         }
         Job::TryChecks { .. }
         | Job::Check { .. }
+        | Job::Compare { .. }
         | Job::Combine { .. }
         | Job::Land(_)
         | Job::LiveCheck => Err(AssignmentError::NoWork),

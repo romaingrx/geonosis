@@ -139,14 +139,14 @@ const fn is_check(job: &Job) -> bool {
 fn the_hidden_checks_prove_what_they_were_written_for() {
     let mut factory = Factory::new(&["poggle"]).at_open_gate(IssueState::Prove);
     let found = proven(&factory).unwrap();
-    assert_eq!(*found.covers, BTreeSet::from([criterion("sums", 1)]));
+    assert_eq!(found.covers, Some(&BTreeSet::from([criterion("sums", 1)])));
     assert_eq!(Some(found.change.clone()), factory.issue.built());
 
     // A new meaning does not change what was proven.
     factory.issue.covers = BTreeSet::from([criterion("sums", 2)]);
     assert_eq!(
-        *proven(&factory).unwrap().covers,
-        BTreeSet::from([criterion("sums", 1)])
+        proven(&factory).unwrap().covers,
+        Some(&BTreeSet::from([criterion("sums", 1)]))
     );
 }
 

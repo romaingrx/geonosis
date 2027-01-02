@@ -402,6 +402,7 @@ pub(crate) fn reverted_because<'run>(mut runs: impl Iterator<Item = &'run Run>) 
         | Job::TryChecks { .. }
         | Job::Build { .. }
         | Job::Check { .. }
+        | Job::Compare { .. }
         | Job::Review { .. }
         | Job::Land(_)
         | Job::LiveCheck => None,

@@ -70,6 +70,8 @@ struct Site {
     moves: usize,
     merge_branches: Vec<String>,
     git_calls: Vec<Vec<u8>>,
+    /// What main of each repo requires: its rules, and the older protection of the branch.
+    required: BTreeMap<String, [Value; 2]>,
     /// By their code. GitHub takes each one once.
     grants: BTreeMap<String, Grant>,
 }
@@ -100,6 +102,8 @@ pub(crate) enum Trouble {
     App(Value),
     /// The rights that somebody accepted for it.
     Accepted(Value),
+    /// The app may not read what main requires.
+    HiddenRules,
     /// The app lost its access to every repo.
     Hidden,
     RateLimit,
@@ -162,6 +166,7 @@ impl GitHost {
             moves: 0,
             merge_branches: Vec::new(),
             git_calls: Vec::new(),
+            required: BTreeMap::new(),
             grants: BTreeMap::new(),
         }));
         let app = Router::new()
@@ -226,6 +231,17 @@ impl GitHost {
         site.pulls.clear();
         site.git_calls.clear();
         site.trouble = trouble;
+    }
+
+    /// The rules of main, and the older protection of the branch.
+    pub(crate) fn require(&self, repo: &Repo, required: [Value; 2]) {
+        let name = repo.as_str().to_owned();
+        lock(&self.shared).required.insert(name, required);
+    }
+
+    /// The checks finished, and nothing blocks main any more.
+    pub(crate) fn allow_moves(&self) {
+        lock(&self.shared).trouble = Trouble::None;
     }
 
     /// How many calls came since the last [`Self::set`].
@@ -477,6 +493,7 @@ async fn disturb(State(shared): State<Shared>, request: Request, next: Next) -> 
         | Trouble::Checks(_)
         | Trouble::App(_)
         | Trouble::Accepted(_)
+        | Trouble::HiddenRules
         | Trouble::Git(_)
         | Trouble::Stuck
         | Trouble::Move(_) => next.run(request).await,
@@ -723,10 +740,36 @@ async fn repo_call(
             return merge(&folder, &body);
         }
         ("GET", "compare", range) => compare(&folder, range),
+        ("GET", "rules", _) if matches!(lock(&shared).trouble, Trouble::HiddenRules) => {
+            Err(refuse(
+                StatusCode::FORBIDDEN,
+                "Resource not accessible by integration",
+            ))
+        }
+        ("GET", "rules", "branches/main") => Ok(Json(required(&shared, &owner, &name)[0].clone())),
+        ("GET", "branches", "main") => {
+            let [_, protection] = required(&shared, &owner, &name);
+            Ok(Json(json!({"name": "main", "protection": protection})))
+        }
         ("POST", "pulls", _) => open_pull(&shared, &folder, &body),
         _ => Err(missing()),
     };
     answer.map(IntoResponse::into_response)
+}
+
+/// A repo without rules is the usual one.
+fn required(shared: &Shared, owner: &str, name: &str) -> [Value; 2] {
+    let found = lock(shared)
+        .required
+        .get(&format!("{owner}/{name}"))
+        .cloned();
+    found.unwrap_or_else(|| {
+        let off = json!({"enforcement_level": "off", "contexts": [], "checks": []});
+        [
+            json!([]),
+            json!({"enabled": false, "required_status_checks": off}),
+        ]
+    })
 }
 
 fn string<'a>(body: &'a Value, field: &str) -> &'a str {
@@ -1009,6 +1052,7 @@ fn move_main(shared: &Shared, body: &Value) -> Answer {
         | Trouble::After(_)
         | Trouble::App(_)
         | Trouble::Accepted(_)
+        | Trouble::HiddenRules
         | Trouble::Hidden
         | Trouble::RateLimit
         | Trouble::Silent

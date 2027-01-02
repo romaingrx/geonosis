@@ -115,6 +115,7 @@ async fn only_a_planner_and_a_builder_read_the_description(pool: PgPool) {
             runs::Job::WriteChecks
             | runs::Job::TryChecks
             | runs::Job::Check
+            | runs::Job::Compare
             | runs::Job::Review
             | runs::Job::Combine
             | runs::Job::Land

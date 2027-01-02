@@ -1,6 +1,6 @@
 //! What the kernel knows about a run, as the columns of its table hold it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use api::changes::Covered;
 use kernel::{
@@ -45,7 +45,7 @@ macro_rules! column {
 }
 
 column!(JobColumn, "job", Job: Plan, WriteChecks, TryChecks, Build, Check,
-    Review, Combine, Land, LiveCheck);
+    Compare, Review, Combine, Land, LiveCheck);
 column!(PurposeColumn, "purpose", Purpose: Change, Revert);
 column!(PlaceColumn, "place", Place: Pod, Local, Core);
 column!(StatusColumn, "run_status", Status: Asked, Started, Ended);
@@ -130,6 +130,14 @@ struct Reviewed {
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Guarded {
+    /// Empty for a landing from before, which was for hidden checks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    checked_repos: Vec<String>,
+}
+
+#[derive(Deserialize, Serialize)]
 struct Checked {
     base: Hashes,
     #[serde(flatten)]
@@ -172,7 +180,10 @@ struct Found {
 impl<'a> JobColumns<'a> {
     pub(super) fn new(job: &'a Job) -> sqlx::Result<Self> {
         let input = match job {
-            Job::Plan | Job::Land(_) | Job::LiveCheck => Ok(Value::Object(Map::new())),
+            Job::Plan | Job::LiveCheck => Ok(Value::Object(Map::new())),
+            Job::Land(landing) => json(Guarded {
+                checked_repos: names(&landing.checked_repos),
+            }),
             Job::WriteChecks { covers, interface } => json(Wanted {
                 covers: wire::covers(covers),
                 interface: interface.as_ref().map(text),
@@ -190,7 +201,7 @@ impl<'a> JobColumns<'a> {
                 made: made(&change.parts),
                 checks: checks.as_str().to_owned(),
             }),
-            Job::Review { change } => json(Reviewed {
+            Job::Compare { change } | Job::Review { change } => json(Reviewed {
                 base: hashes(&change.base),
                 made: made(&change.parts),
             }),
@@ -210,6 +221,7 @@ impl<'a> JobColumns<'a> {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::LiveCheck => (None, None),
         };
@@ -331,12 +343,12 @@ impl Row {
                     checks: CommitHash::parse(&checked.checks)?,
                 }
             }
-            JobColumn::Review => {
-                let reviewed: Reviewed = read(&self.input)?;
-                Job::Review {
-                    change: change(&reviewed.base, &reviewed.made)?,
-                }
-            }
+            JobColumn::Compare => Job::Compare {
+                change: self.reviewed()?,
+            },
+            JobColumn::Review => Job::Review {
+                change: self.reviewed()?,
+            },
             JobColumn::Combine => Job::Combine {
                 intent: match self.purpose()? {
                     Purpose::Change => Intent::Change,
@@ -352,9 +364,19 @@ impl Row {
                 base: present(self.base_commit.clone())?.into(),
                 head: present(self.head_commit.clone())?.into(),
                 proof: present(self.proof_id)?.into(),
+                checked_repos: read::<Guarded>(&self.input)?
+                    .checked_repos
+                    .iter()
+                    .map(|repo| Repo::parse(repo))
+                    .collect::<Result<_, _>>()?,
             }),
             JobColumn::LiveCheck => Job::LiveCheck,
         })
+    }
+
+    fn reviewed(&self) -> Read<Change> {
+        let Reviewed { base, made } = read(&self.input)?;
+        change(&base, &made)
     }
 
     fn purpose(&self) -> Read<Purpose> {
@@ -393,7 +415,7 @@ fn outcome(
             JobColumn::Build | JobColumn::Combine => {
                 Output::Built(parts(&read(&present(output)?)?)?)
             }
-            JobColumn::Check => {
+            JobColumn::Check | JobColumn::Compare => {
                 Output::Map(read::<Found>(&present(output)?)?.map.map(Version::new))
             }
             JobColumn::Land => Output::Landed(present(landed)?.into()),
@@ -408,6 +430,10 @@ fn read<T: DeserializeOwned>(value: &Value) -> Read<T> {
 /// Postgres lets this column be empty only for another kind of run.
 fn present<T>(column: Option<T>) -> Read<T> {
     column.ok_or_else(|| "a run misses a column that its kind needs".into())
+}
+
+fn names(repos: &BTreeSet<Repo>) -> Vec<String> {
+    repos.iter().map(|repo| repo.as_str().to_owned()).collect()
 }
 
 fn text(version: &Version) -> String {

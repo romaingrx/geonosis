@@ -35,6 +35,10 @@ pub enum Job {
         change: Change,
         checks: CommitHash,
     },
+    /// Reads the map of a change, for an issue without hidden checks.
+    Compare {
+        change: Change,
+    },
     Review {
         change: Change,
     },
@@ -56,9 +60,11 @@ pub struct Landing {
     /// Main moves only from this commit.
     pub base: CommitHash,
     pub head: CommitHash,
-    /// The run that allows it: the check of these commits, or for a revert the run that
-    /// failed.
+    /// The run that allows it: the check or the comparison of these commits, or for a revert
+    /// the run that failed.
     pub proof: RunId,
+    /// Main of each has to require a check, because nothing else ran the change.
+    pub checked_repos: BTreeSet<Repo>,
 }
 
 impl Landing {
@@ -127,7 +133,7 @@ pub struct Facts {
 /// The pods of a run. Two pods share no files, no processes and no network address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Pod {
-    /// An agent at work, without the hidden checks.
+    /// An agent at work, or a comparison of maps. It knows nothing about hidden checks.
     Work,
     /// The product, which answers what it is asked. It holds no token.
     Product,
@@ -158,9 +164,11 @@ impl Job {
             Self::TryChecks { .. } | Self::Check { .. } => {
                 (None, &[Pod::Product, Pod::Checks], true, 60)
             }
+            Self::Compare { .. } => (None, &[Pod::Work], true, 15),
             Self::LiveCheck => (None, &[Pod::Checks], true, 15),
             Self::Combine { .. } => (None, &[], true, 15),
-            Self::Land(_) => (None, &[], false, 15),
+            // The code host starts the required checks only now.
+            Self::Land(_) => (None, &[], false, 60),
         };
         Facts {
             role,
@@ -193,6 +201,7 @@ impl Job {
             | Self::TryChecks { .. }
             | Self::Build { .. }
             | Self::Check { .. }
+            | Self::Compare { .. }
             | Self::Review { .. } => false,
         }
     }
@@ -205,6 +214,7 @@ impl Job {
             Self::WriteChecks { .. }
             | Self::TryChecks { .. }
             | Self::Check { .. }
+            | Self::Compare { .. }
             | Self::Review { .. }
             | Self::Combine { .. }
             | Self::Land(_)
@@ -234,6 +244,7 @@ impl Job {
             | Self::WriteChecks { .. }
             | Self::TryChecks { .. }
             | Self::Check { .. }
+            | Self::Compare { .. }
             | Self::Review { .. }
             | Self::Land(_)
             | Self::LiveCheck => None,
@@ -251,7 +262,7 @@ impl Job {
                     .change(parts.clone())
                     .is_some_and(|change| change.fits_base()))
             }
-            Self::Check { .. } => matches!(output, Output::Map(_)),
+            Self::Check { .. } | Self::Compare { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),
         }
     }

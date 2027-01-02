@@ -1,6 +1,6 @@
 use std::fmt;
 
-use kernel::repos::Commits;
+use kernel::{issues::Proving, repos::Commits};
 
 use super::{ASKING, Quoted, Section, Wanted, earlier_section, join};
 use crate::{decisions::Earlier, runs::messages::Message};
@@ -16,19 +16,28 @@ pub(in crate::runs) struct BuildBrief {
     pub(in crate::runs) earlier: Vec<Earlier>,
     /// From old to new.
     pub(in crate::runs) messages: Vec<Message>,
+    pub(in crate::runs) proving: Proving,
 }
 
 const RULES: &str = "\
 Build the change below in the repo in this folder, and follow the instructions of the repo.
 
 - Commit everything on the current branch. What is not committed is lost.
-- Checks that you do not see test the change afterwards. They know only what is written below.
-  Never ask a person about them.
 - The change lands as one pull request, unless you name its parts. Then each part becomes a pull
   request with one commit, in your order. Name parts only when each one makes sense alone and
   keeps the checks of the repo green, because main is at that state between them.
 - A part ends at one of your commits, and the next part starts there. The last part ends at your
   last commit.
+";
+
+const HIDDEN_CHECKS: &str = "\
+- Checks that you do not see test the change afterwards. They know only what is written below.
+  Never ask a person about them.
+";
+
+const REPO_CHECKS: &str = "\
+- Only a reviewer and the checks of the repo judge the change. So write a test for each thing
+  that must be true, and let a check of the repo run it.
 ";
 
 impl BuildBrief {
@@ -45,7 +54,11 @@ impl BuildBrief {
             "Why the last attempt was not good enough",
             messages.join("\n\n"),
         ));
-        Ok(join(&format!("{RULES}{ASKING}"), sections))
+        let judges = match self.proving {
+            Proving::HiddenChecks => HIDDEN_CHECKS,
+            Proving::RepoChecks { .. } => REPO_CHECKS,
+        };
+        Ok(join(&format!("{RULES}{judges}{ASKING}"), sections))
     }
 
     fn start(&self) -> String {

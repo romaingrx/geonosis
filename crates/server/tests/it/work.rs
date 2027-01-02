@@ -37,7 +37,8 @@ use server::{
     products::Product,
     runs::{HandInError, HandedIn, Runs},
     setups::{
-        self, Agent, Agents, NamedAgent, OwnerName, Program, RepoName as SavedRepo, Settings, Setup,
+        self, Agent, Agents, HiddenChecks, NamedAgent, OwnerName, Program, Proof,
+        RepoName as SavedRepo, Settings, Setup,
     },
     steps::{Sight, StepError, take},
 };
@@ -163,10 +164,17 @@ pub(crate) fn reason(text: &str) -> Reason {
     Reason::parse(text).unwrap()
 }
 
-pub(crate) fn program() -> Program {
+fn program() -> Program {
     Program {
         build: "make".to_owned(),
         path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+    }
+}
+
+pub(crate) fn hidden_checks() -> HiddenChecks {
+    HiddenChecks {
+        checks_repo: SavedRepo(checks_repo()),
+        program: program(),
     }
 }
 
@@ -183,7 +191,7 @@ pub(crate) fn setup() -> Setup {
     };
     let agents = Agents {
         planner: agent("claude-planner"),
-        checker: agent("claude-checker"),
+        checker: Some(agent("claude-checker")),
         builder: agent("claude-builder"),
         reviewer: agent("claude-reviewer"),
     };
@@ -193,12 +201,19 @@ pub(crate) fn setup() -> Setup {
         settings: Settings {
             owner: OwnerName(Login::parse("ada").unwrap()),
             repos: vec![SavedRepo(repo())],
-            checks_repo: SavedRepo(checks_repo()),
+            proof: Proof::HiddenChecks(hidden_checks()),
             image: "poggle".to_owned(),
-            program: program(),
             live_address: Some("http://localhost".to_owned()),
         },
     }
+}
+
+/// Its changes are proven by the checks of its own repo.
+pub(crate) fn repo_checks_setup() -> Setup {
+    let mut setup = setup();
+    setup.agents.checker = None;
+    setup.settings.proof = Proof::RepoChecks;
+    setup
 }
 
 /// A service for this caller, without a request.
@@ -215,6 +230,14 @@ pub(crate) fn asking(question: &str) -> NewQuestion {
 
 impl Work {
     pub(crate) async fn new(pool: PgPool) -> Self {
+        Self::set_up(pool, &setup()).await
+    }
+
+    pub(crate) async fn with_repo_checks(pool: PgPool) -> Self {
+        Self::set_up(pool, &repo_checks_setup()).await
+    }
+
+    async fn set_up(pool: PgPool, setup: &Setup) -> Self {
         let ada = ada(&pool).await;
         let product = ProductName::parse("poggle").unwrap();
         let words = Words::parse(goal_text()).unwrap();
@@ -226,9 +249,8 @@ impl Work {
                 name: product,
                 owner: ada,
                 repos: vec![repo()],
-                checks_repo: checks_repo(),
+                hidden_checks: setup.settings.proof.clone().hidden_checks(),
                 image: "poggle".to_owned(),
-                program: program(),
                 live_address: Some("http://localhost".to_owned()),
             },
             pool,
@@ -245,7 +267,7 @@ impl Work {
             real: None,
             written: vec![("folds", CheckKind::New)],
         };
-        work.save_setup(&setup()).await;
+        work.save_setup(setup).await;
         work.issue = work.another_issue().await;
         work
     }
@@ -415,6 +437,17 @@ impl Work {
                 .unwrap();
         }
         self.until_asked().await;
+    }
+
+    /// The run of the first job like this, which needs no pod.
+    pub(crate) async fn until_launched(
+        &mut self,
+        wanted: impl Fn(&Job) -> bool + Send + Sync,
+    ) -> RunId {
+        self.run_until(|step| matches!(step, Step::Start(job) if wanted(job)))
+            .await;
+        self.run_until(|step| matches!(step, Step::Launch(_))).await;
+        *self.jobs.last_key_value().unwrap().0
     }
 
     /// The run of the first job like this, once its pod runs.
@@ -613,6 +646,7 @@ impl Work {
                 }],
                 map: Vec::new(),
             },
+            Job::Compare { .. } => RunResult::Compared { map: Vec::new() },
             Job::Review { .. } | Job::Combine { .. } | Job::Land(_) | Job::LiveCheck => {
                 RunResult::Passed
             }

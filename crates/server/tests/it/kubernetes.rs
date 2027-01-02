@@ -29,7 +29,7 @@ use server::{
     kubernetes::{Addresses, KubernetesPods, KubernetesProductPods, KubernetesTokens, PodSize},
     products::Product,
     reconciler::{PodState, Pods as _, ProductPods as _},
-    setups::Program,
+    setups::{HiddenChecks, Program, RepoName},
     tokens::{Audience, Tokens as _},
 };
 use sqlx::{ConnectOptions as _, PgPool};
@@ -81,12 +81,14 @@ fn product(image: &str) -> Product {
         name: ProductName::parse("poggle").unwrap(),
         owner: PersonId::new(1),
         repos: vec![repo()],
-        checks_repo: repo(),
+        hidden_checks: Some(HiddenChecks {
+            checks_repo: RepoName(repo()),
+            program: Program {
+                build: "make $(OUT)".to_owned(),
+                path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
+            },
+        }),
         image: format!("geonosis.test/{image}"),
-        program: Program {
-            build: "make $(OUT)".to_owned(),
-            path: FilePath::try_from("out/poggle".to_owned()).unwrap(),
-        },
         live_address: None,
     }
 }

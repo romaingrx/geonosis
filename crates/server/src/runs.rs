@@ -35,7 +35,7 @@ pub(crate) use self::{
     service::{ask, end, renew, save_images, start},
     store::{
         AgentOf, Locked, NewRun, find, found_map, landing_beside, lock, of_issue, of_issues,
-        open_in_pods, plans_of_issue, product, titles_of_build,
+        open_in_pods, plans_of_issue, product, texts_of_plan, titles_of_build,
     },
 };
 pub use self::{

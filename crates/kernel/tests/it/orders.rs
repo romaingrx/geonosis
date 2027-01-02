@@ -7,7 +7,7 @@ use kernel::{
     actors::Caller,
     gates::Gap,
     ids::{PersonId, RunId},
-    issues::{Builder, Fault, Issue, IssueState, OwnerAccess},
+    issues::{Builder, Fault, Issue, IssueState, OwnerAccess, Proving},
     repos::{Change, Repo},
     runs::{
         Cause, Job, Landing, Moment, NotAccepted, Outcome, Output, Place, Purpose, Run, Status,
@@ -29,6 +29,7 @@ const LANDS_ONCE: &str = "nothing lands twice";
 const ASKS_FIRST: &str = "after a failed check nothing starts, and a person says who was wrong";
 const SAYS_WHY: &str = "an issue that goes back to its builder says why";
 const STAYS_FAILED: &str = "nothing lands in an attempt whose required checks failed";
+const NEW_MEANING: &str = "nothing lands that was planned, built or checked for an older meaning";
 const LEAVES_MAIN: &str = "a new attempt starts without the old change on main";
 
 /// The decisions of the kernel. A test for a planted mistake replaces one of them.
@@ -50,6 +51,7 @@ struct Orders {
     parts: &'static [&'static str],
     /// How many troubles one issue can meet.
     troubles: u8,
+    has_hidden_checks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -59,6 +61,8 @@ struct State {
     troubles: u8,
     /// A result was saved for a run that was over.
     wrote_late: bool,
+    /// The newest run when a criterion got another meaning.
+    last_before_new_meaning: Option<RunId>,
 }
 
 /// What core holds in memory. A restart forgets it.
@@ -98,6 +102,8 @@ enum Trouble {
     ClaimsExpire,
     /// Another issue lands.
     MainMoves(Repo),
+    /// A person gives a criterion another meaning.
+    MeaningChanges,
     Pause,
     /// The owner of the issue loses access to the product. This person takes over.
     OwnerLeaves(Option<PersonId>),
@@ -109,6 +115,9 @@ impl Model for Orders {
 
     fn init_states(&self) -> Vec<State> {
         let mut factory = Factory::new(self.parts);
+        if !self.has_hidden_checks {
+            factory = factory.with_repo_checks();
+        }
         factory.issue.builder = self.builder;
         let mut factory = factory.at_open_gate(IssueState::Plan);
         factory.issue.state = IssueState::Build;
@@ -118,6 +127,7 @@ impl Model for Orders {
             core: Core::Idle,
             troubles: self.troubles,
             wrote_late: false,
+            last_before_new_meaning: None,
         }]
     }
 
@@ -156,6 +166,10 @@ impl Model for Orders {
         }
         if state.troubles > 0 && issue.state != IssueState::Closed {
             events.extend(state.possible_troubles().map(Event::Trouble));
+            // With hidden checks another trouble never follows, which keeps the model small.
+            if !self.has_hidden_checks || state.troubles == 1 {
+                events.push(Event::Trouble(Trouble::MeaningChanges));
+            }
         }
     }
 
@@ -186,6 +200,10 @@ impl Model for Orders {
                     Trouble::Lose(id) => drop(state.factory.world.seen.remove(&id)),
                     Trouble::ClaimsExpire => state.factory.world.now = state.later(),
                     Trouble::MainMoves(repo) => state.factory.move_main(repo),
+                    Trouble::MeaningChanges => {
+                        state.last_before_new_meaning = issue.runs.last().map(|run| run.id);
+                        state.factory.change_meaning();
+                    }
                     Trouble::Pause => issue.paused = true,
                     Trouble::OwnerLeaves(next) => issue.owner_access = lost(next),
                 }
@@ -195,7 +213,7 @@ impl Model for Orders {
     }
 
     fn properties(&self) -> Vec<Property<Self>> {
-        vec![
+        [
             Property::<Self>::always(LOST_CLAIM, |_, state| !state.wrote_late),
             Property::<Self>::always(CHECKED_COMMIT, |_, state| {
                 state
@@ -211,6 +229,9 @@ impl Model for Orders {
             }),
             Property::<Self>::always(CHECKED_EVERY_MAIN, |model, state| {
                 state.sends_what_was_checked(&model.rules)
+            }),
+            Property::<Self>::always(NEW_MEANING, |model, state| {
+                state.sends_what_was_made_for_this_meaning(&model.rules)
             }),
             Property::<Self>::always(NO_STRANGER, |model, state| {
                 state.factory.issue.owner_access == OwnerAccess::Kept
@@ -260,38 +281,52 @@ impl Model for Orders {
             Property::<Self>::always("an issue never waits for nothing", |model, state| {
                 !state.is_stuck(&model.rules)
             }),
-            Property::<Self>::sometimes("an issue closes after a lost build", |_, state| {
-                state.closed_after(|run| {
-                    matches!(run.job, Job::Build { .. })
-                        && (run.status == ended(Cause::TimedOut)
-                            || run.status == ended(Cause::Lost))
-                })
-            }),
-            Property::<Self>::sometimes(
-                "an issue closes after main moved under a landing",
-                |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
-            ),
-            Property::<Self>::sometimes("an issue closes after a question", |_, state| {
-                state.closed_after(|run| state.unfinished(run).is_some())
-            }),
-            Property::<Self>::sometimes(
-                "an issue closes after required checks failed",
-                |_, state| state.closed_after(is_failed_landing),
-            ),
-            Property::<Self>::sometimes("an issue closes for its new owner", |_, state| {
-                state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
-            }),
-            Property::<Self>::sometimes("an issue closes after wrong checks", |_, state| {
-                let faults = &state.factory.issue.faults;
-                state.closed_after(|run| faults.get(&run.id) == Some(&Fault::Checks))
-            }),
-            Property::<Self>::sometimes("an issue closes after a revert", |_, state| {
-                state.closed_after(|run| {
-                    landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
-                })
-            }),
         ]
+        .into_iter()
+        .chain(endings())
+        .collect()
     }
+}
+
+/// What the model has to reach, or its rules prove nothing.
+fn endings() -> [Property<Orders>; 8] {
+    [
+        Property::<Orders>::sometimes("an issue closes after a lost build", |_, state| {
+            state.closed_after(|run| {
+                matches!(run.job, Job::Build { .. })
+                    && (run.status == ended(Cause::TimedOut) || run.status == ended(Cause::Lost))
+            })
+        }),
+        Property::<Orders>::sometimes(
+            "an issue closes after main moved under a landing",
+            |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
+        ),
+        Property::<Orders>::sometimes("an issue closes after a question", |_, state| {
+            state.closed_after(|run| state.unfinished(run).is_some())
+        }),
+        Property::<Orders>::sometimes(
+            "an issue closes after required checks failed",
+            |_, state| state.closed_after(is_failed_landing),
+        ),
+        Property::<Orders>::sometimes("an issue closes for its new owner", |_, state| {
+            state.factory.issue.owner == BOB && state.factory.issue.state == IssueState::Closed
+        }),
+        Property::<Orders>::sometimes("an issue closes after wrong checks", |model, state| {
+            if !model.has_hidden_checks {
+                return true;
+            }
+            let faults = &state.factory.issue.faults;
+            state.closed_after(|run| faults.get(&run.id) == Some(&Fault::Checks))
+        }),
+        Property::<Orders>::sometimes("an issue closes after a new meaning", |_, state| {
+            state.closed_after(|run| Some(run.id) == state.last_before_new_meaning)
+        }),
+        Property::<Orders>::sometimes("an issue closes after a revert", |_, state| {
+            state.closed_after(|run| {
+                landing(run).is_some_and(|landing| landing.purpose == Purpose::Revert)
+            })
+        }),
+    ]
 }
 
 impl State {
@@ -448,7 +483,7 @@ impl State {
         on_main
     }
 
-    /// The changes that passed the newest hidden checks of their time.
+    /// The changes that passed the newest hidden checks of their time, or whose map was compared.
     fn checked(&self) -> Vec<&Change> {
         let mut newest = None;
         let mut checked = Vec::new();
@@ -460,6 +495,9 @@ impl State {
                 (Job::Check { change, checks }, Status::Ended(Outcome::Passed(_)))
                     if newest == Some(checks) =>
                 {
+                    checked.push(change);
+                }
+                (Job::Compare { change }, Status::Ended(Outcome::Passed(_))) => {
                     checked.push(change);
                 }
                 _ => {}
@@ -481,19 +519,45 @@ impl State {
             })
     }
 
+    /// The landing that core sends next, with the world that it saw.
+    fn next_landing(&self, rules: &Rules) -> Option<(Landing, &World)> {
+        let Core::Looked(world) = &self.core else {
+            return None;
+        };
+        let step = (rules.next_step)(&self.factory.issue, world);
+        if let Step::Launch(Launch::Land { landing, .. }) = step {
+            Some((landing, world))
+        } else {
+            None
+        }
+    }
+
     /// The code host guards only the repo that lands, so core has to compare the others.
     fn sends_what_was_checked(&self, rules: &Rules) -> bool {
-        let Core::Looked(world) = &self.core else {
-            return true;
-        };
-        let Step::Launch(Launch::Land { landing, .. }) =
-            (rules.next_step)(&self.factory.issue, world)
-        else {
-            return true;
-        };
-        self.has_check(&landing, |change, landed| {
-            change.after(landed) == world.main.commits
+        self.next_landing(rules).is_none_or(|(landing, world)| {
+            self.has_check(&landing, |change, landed| {
+                change.after(landed) == world.main.commits
+            })
         })
+    }
+
+    /// After a part landed, the rest follows as it was planned.
+    fn sends_what_was_made_for_this_meaning(&self, rules: &Rules) -> bool {
+        let issue = &self.factory.issue;
+        let Some((landing, _)) = self.next_landing(rules) else {
+            return true;
+        };
+        let is_newer = |run: &Run| Some(run.id) > self.last_before_new_meaning;
+        let newest_is_newer = |is_meant: fn(&Job) -> bool| {
+            let mut ours = issue.runs.iter().rev();
+            ours.find(|run| run.attempt == Some(issue.attempt) && is_meant(&run.job))
+                .is_some_and(is_newer)
+        };
+        landing.purpose == Purpose::Revert
+            || issue.has_landed()
+            || issue.run(landing.proof).is_some_and(is_newer)
+                && newest_is_newer(|job| matches!(job, Job::Build { .. }))
+                && newest_is_newer(|job| matches!(job, Job::Review { .. }))
     }
 
     fn nothing_lands_twice(&self) -> bool {
@@ -559,6 +623,7 @@ impl State {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. }
             | Job::LiveCheck => false,
         };
@@ -648,6 +713,7 @@ impl State {
             | Job::TryChecks { .. }
             | Job::Build { .. }
             | Job::Check { .. }
+            | Job::Compare { .. }
             | Job::Review { .. } => false,
         })
     }
@@ -695,6 +761,14 @@ const POGGLE: Orders = Orders {
     builder: Builder::Claim,
     parts: &["poggle"],
     troubles: 2,
+    has_hidden_checks: true,
+};
+
+/// A product that proves its changes with the checks of its own repo.
+const GEONOSIS: Orders = Orders {
+    parts: &["geonosis"],
+    has_hidden_checks: false,
+    ..POGGLE
 };
 
 fn explore(orders: Orders) -> CheckerBuilder<Orders> {
@@ -760,6 +834,79 @@ fn the_rules_hold_when_core_starts_the_builder() {
     .spawn_bfs()
     .join()
     .assert_properties();
+}
+
+#[test]
+fn the_rules_hold_without_hidden_checks() {
+    explore(GEONOSIS).spawn_bfs().join().assert_properties();
+}
+
+#[test]
+fn the_rules_hold_without_hidden_checks_in_two_repos() {
+    explore(Orders {
+        parts: &["api", "web"],
+        troubles: 1,
+        ..GEONOSIS
+    })
+    .spawn_bfs()
+    .join()
+    .assert_properties();
+}
+
+#[test]
+fn a_change_whose_map_nobody_compared_is_found() {
+    // A review counts as the comparison too.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        let mut added = Vec::new();
+        for run in &issue.runs {
+            if let Job::Review { change } = &run.job
+                && matches!(run.status, Status::Ended(Outcome::Passed(_)))
+            {
+                let mut compared = run.clone();
+                compared.job = Job::Compare {
+                    change: change.clone(),
+                };
+                let map = issue.map.planned.clone();
+                compared.status = Status::Ended(Outcome::Passed(Output::Map(map)));
+                added.push(compared);
+            }
+        }
+        issue.runs.extend(added);
+        next_step(&issue, world)
+    };
+    finds_in(
+        Orders {
+            rules: Rules {
+                next_step,
+                ..KERNEL
+            },
+            ..GEONOSIS
+        },
+        CHECKED_COMMIT,
+    );
+}
+
+#[test]
+fn a_plan_for_an_older_meaning_is_found() {
+    // Core does not look at what the plan was made for.
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        issue.proving = Proving::RepoChecks {
+            planned_for: Some(issue.basis()),
+        };
+        next_step(&issue, world)
+    };
+    finds_in(
+        Orders {
+            rules: Rules {
+                next_step,
+                ..KERNEL
+            },
+            ..GEONOSIS
+        },
+        NEW_MEANING,
+    );
 }
 
 #[test]

@@ -41,11 +41,11 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
         runs as wire,
     };
     let run_job = names!(Job: Plan, WriteChecks, TryChecks, Build, Check,
-        Review, Combine, Land, LiveCheck);
+        Compare, Review, Combine, Land, LiveCheck);
     let api_job = {
         use wire::Job;
-        names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Review,
-            Combine, Land, LiveCheck)
+        names!(Job: Plan, WriteChecks, TryChecks, Build, Check, Compare,
+            Review, Combine, Land, LiveCheck)
     };
     assert_eq!(run_job, api_job);
     assert_eq!(

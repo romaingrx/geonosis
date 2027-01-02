@@ -400,6 +400,7 @@ const fn has_words(because: &Setback) -> bool {
         Setback::Build { .. }
         | Setback::Review { .. }
         | Setback::RequiredChecks { .. }
+        | Setback::Map { .. }
         | Setback::Refused { .. } => true,
         Setback::HiddenChecks | Setback::LiveCheck | Setback::Conflict | Setback::SameMap => false,
     }
@@ -412,6 +413,7 @@ fn an_agent_reads_about_every_setback_and_no_words_of_a_hidden_check() {
         Setback::Build { run },
         Setback::Review { run },
         Setback::RequiredChecks { run },
+        Setback::Map { run },
         Setback::HiddenChecks,
         Setback::LiveCheck,
         Setback::Conflict,

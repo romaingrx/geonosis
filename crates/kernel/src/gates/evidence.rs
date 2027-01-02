@@ -30,13 +30,13 @@ pub(super) fn newest(
         .take_while(|run| run.is_open() || !issue.retried.contains(&run.id))
         .peekable();
     let Some(run) = runs.peek().copied() else {
-        return Err(Gap::Missing(job()?));
+        return Err(Gap::Missing(job()?.into()));
     };
     match &run.status {
         Status::Asked | Status::Started => Err(Gap::Open(run.id)),
         Status::Ended(Outcome::Passed(_)) => Ok(run),
         Status::Ended(Outcome::Failed | Outcome::WrongCheck) => Err(Gap::Failed(run.id)),
-        Status::Ended(Outcome::Stopped) => Err(Gap::Missing(job()?)),
+        Status::Ended(Outcome::Stopped) => Err(Gap::Missing(job()?.into())),
         Status::Ended(Outcome::Broken(_)) => {
             let broken = runs
                 .take_while(|other| matches!(other.status, Status::Ended(Outcome::Broken(_))))
@@ -44,7 +44,7 @@ pub(super) fn newest(
             if broken >= BROKEN_LIMIT {
                 Err(Gap::Stuck(run.id))
             } else {
-                Err(Gap::Missing(job()?))
+                Err(Gap::Missing(job()?.into()))
             }
         }
     }

@@ -80,11 +80,12 @@ pub async fn take(
     Ok(save(change, product, &saved, step, &world, &sight.summaries).await?)
 }
 
-/// None while the code host does not answer for one of the repos.
+/// None while the code host does not answer for one of the repos, or nobody knows the one
+/// with the hidden checks.
 fn main_of(product: &Product, start: Start<'_>, main: &Commits) -> Option<Commits> {
     let checks = match start {
         Start::Main => None,
-        Start::MainAndChecks => Some(&product.checks_repo),
+        Start::MainAndChecks => Some(product.checks_repo()?),
         Start::At(_) | Start::BaseOf(_) | Start::Nothing => return Some(Commits::new()),
     };
     let repos = product.repos.iter().chain(checks);
@@ -114,13 +115,20 @@ async fn save(
                 Some(role) => Some((saved.setup(&mut *db).await?, role)),
                 None => None,
             };
+            let agent = match &setup {
+                Some((setup, role)) => {
+                    let named = setup.content.agents.of(*role);
+                    Some(AgentOf {
+                        setup: setup.number,
+                        agent: &named.ok_or(sqlx::Error::RowNotFound)?.agent,
+                    })
+                }
+                None => None,
+            };
             let new = NewRun {
                 job,
                 place: job.place(),
-                agent: setup.as_ref().map(|(setup, role)| AgentOf {
-                    setup: setup.number,
-                    agent: &setup.content.agents.of(*role).agent,
-                }),
+                agent,
                 expires_at: world.now.plus(facts.time_limit),
                 main,
             };

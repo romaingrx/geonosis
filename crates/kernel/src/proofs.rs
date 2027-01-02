@@ -6,20 +6,22 @@ use alloc::{
 
 use crate::{
     approvals::Version,
+    commits::CommitHash,
     criteria::{Covered, unproven},
     ids::RunId,
     repos::Change,
     runs::{Cause, Job, Outcome, Output, Run, first_landing, of_attempt, reverted_because},
 };
 
-/// The hidden checks that passed on a change.
+/// What passed on a change: the hidden checks, or only the comparison of its map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Proof<'runs> {
     pub run: RunId,
     pub change: &'runs Change,
     /// The map change that was found in the code, if there is one.
     pub map: Option<&'runs Version>,
-    pub covers: &'runs BTreeSet<Covered>,
+    /// What the hidden checks proved. A comparison of the map proves no criterion.
+    pub covers: Option<&'runs BTreeSet<Covered>>,
 }
 
 /// What the hidden checks did before anything was built.
@@ -137,18 +139,21 @@ pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
         Some(landing) => ours().find(|run| run.id == landing.proof),
         None => ours().rfind(|run| touches_commits(&run.job)),
     }?;
-    let (Job::Check { change, checks }, Some(Output::Map(map))) = (&run.job, run.output()) else {
+    let Some(Output::Map(map)) = run.output() else {
         return None;
     };
-    let covers = runs.iter().rev().find_map(|other| {
-        if let Job::WriteChecks { covers, .. } = &other.job
-            && other.checks() == Some(checks)
-        {
-            Some(covers)
-        } else {
-            None
-        }
-    })?;
+    let (change, covers) = match &run.job {
+        Job::Check { change, checks } => (change, Some(covered_by(runs, checks)?)),
+        Job::Compare { change } => (change, None),
+        Job::Plan
+        | Job::WriteChecks { .. }
+        | Job::TryChecks { .. }
+        | Job::Build { .. }
+        | Job::Review { .. }
+        | Job::Combine { .. }
+        | Job::Land(_)
+        | Job::LiveCheck => return None,
+    };
     Some(Proof {
         run: run.id,
         change,
@@ -157,10 +162,22 @@ pub fn proof(runs: &[Run], attempt: u32) -> Option<Proof<'_>> {
     })
 }
 
+fn covered_by<'runs>(runs: &'runs [Run], checks: &CommitHash) -> Option<&'runs BTreeSet<Covered>> {
+    runs.iter().rev().find_map(|run| {
+        if let Job::WriteChecks { covers, .. } = &run.job
+            && run.checks() == Some(checks)
+        {
+            Some(covers)
+        } else {
+            None
+        }
+    })
+}
+
 /// Whether a job makes the commits of the change or checks them.
 const fn touches_commits(job: &Job) -> bool {
     match job {
-        Job::Build { .. } | Job::Combine { .. } | Job::Check { .. } => true,
+        Job::Build { .. } | Job::Combine { .. } | Job::Check { .. } | Job::Compare { .. } => true,
         Job::Plan
         | Job::WriteChecks { .. }
         | Job::TryChecks { .. }

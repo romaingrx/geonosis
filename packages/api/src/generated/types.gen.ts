@@ -381,6 +381,7 @@ export type ChangeDetails = {
      */
     planned_map: Array<MapDifference>;
     proof: ChangeProof | null;
+    proof_kind: ProofKind;
     /**
      * From old to new.
      */
@@ -389,7 +390,7 @@ export type ChangeDetails = {
 };
 
 /**
- * What passed the hidden checks.
+ * What passed the hidden checks, or what the comparison of the map saw.
  */
 export type ChangeProof = {
     code: Array<RepoCommit>;
@@ -590,7 +591,7 @@ export type Cover = {
      */
     covered: Covered;
     /**
-     * Whether the newest commits passed the hidden checks for this meaning.
+     * Whether the newest commits passed the hidden checks for this meaning. Nothing else counts.
      */
     is_proven: boolean;
     text: string;
@@ -1064,6 +1065,7 @@ export const Job = {
     TRY_CHECKS: 'try_checks',
     BUILD: 'build',
     CHECK: 'check',
+    COMPARE: 'compare',
     REVIEW: 'review',
     COMBINE: 'combine',
     LAND: 'land',
@@ -1575,6 +1577,16 @@ export type ProductMap = {
 export type ProductName = string;
 
 /**
+ * What shows that the change of an issue is right.
+ */
+export const ProofKind = { HIDDEN_CHECKS: 'hidden_checks', REPO_CHECKS: 'repo_checks' } as const;
+
+/**
+ * What shows that the change of an issue is right.
+ */
+export type ProofKind = typeof ProofKind[keyof typeof ProofKind];
+
+/**
  * One commit in one repo.
  */
 export type RepoCommit = {
@@ -1696,6 +1708,12 @@ export type RunResult = {
     map: Array<MapDifference>;
     results: Array<CheckResult>;
 } | {
+    kind: 'compared';
+    /**
+     * The difference between the map in the code and the one of its base.
+     */
+    map: Array<MapDifference>;
+} | {
     kind: 'failed';
 } | {
     kind: 'wrong_check';
@@ -1768,6 +1786,9 @@ export type Setback = {
     run: string;
 } | {
     kind: 'required_checks';
+    run: string;
+} | {
+    kind: 'map';
     run: string;
 } | {
     kind: 'hidden_checks';
@@ -1926,6 +1947,8 @@ export type Work = {
     address: string;
     kind: 'check';
     names: Array<string>;
+} | {
+    kind: 'compare';
 };
 
 export type WrittenCheck = {

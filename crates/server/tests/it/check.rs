@@ -81,6 +81,10 @@ pub(crate) async fn ended(work: &Work, run: RunId) -> Ended {
 
 /// Lets core and `geo` check a change to the map, the manifest and the program.
 async fn check(pool: PgPool, changed: [&str; 3]) -> Ended {
+    checked(Work::new(pool).await, changed).await
+}
+
+async fn checked(mut work: Work, changed: [&str; 3]) -> Ended {
     let host = GitHost::new(&[&repo(), &checks_repo()], &KEY).await;
     let commit = |parents: &[&CommitHash], [map, manifest, program]: [&str; 3]| {
         let files = [
@@ -97,7 +101,6 @@ async fn check(pool: PgPool, changed: [&str; 3]) -> Ended {
     let checks = host.commit(&checks_repo(), &[&start], "Checks", &checks);
     let checks = host.executable(&checks_repo(), &checks, "check");
 
-    let mut work = Work::new(pool).await;
     work.main = Commits::from([(repo(), base), (checks_repo(), start)]);
     work.real = Some(Real {
         earlier: Vec::new(),
@@ -105,7 +108,7 @@ async fn check(pool: PgPool, changed: [&str; 3]) -> Ended {
         checks,
     });
     let run = work
-        .until_running(|job| matches!(job, Job::Check { .. }))
+        .until_running(|job| matches!(job, Job::Check { .. } | Job::Compare { .. }))
         .await;
     let output = geo_works(&work, &host, run, None).await;
     assert!(output.status.success(), "{output:?}");
@@ -191,7 +194,7 @@ async fn product(folder: PathBuf) -> SocketAddr {
 }
 
 fn map_of(report: &RunResult) -> Option<&[MapDifference]> {
-    if let RunResult::Checked { map, .. } = report {
+    if let RunResult::Checked { map, .. } | RunResult::Compared { map } = report {
         Some(map)
     } else {
         None
@@ -232,5 +235,46 @@ async fn a_change_with_a_wrong_map_fails(pool: PgPool) {
         checked.summary.contains("fold/Cargo.toml"),
         "{}",
         checked.summary
+    );
+}
+
+#[sqlx::test]
+async fn a_comparison_finds_the_map_change_and_runs_no_code(pool: PgPool) {
+    let manifest = format!("{MANIFEST}\n[dependencies]\nserde = \"1\"");
+    // A check would fail, because this does not build.
+    let program = "#!/bin/sh\n# broken";
+    let work = Work::with_repo_checks(pool).await;
+    let compared = checked(work, [MAP, &manifest, program]).await;
+    assert_eq!(compared.outcome, "passed", "{}", compared.summary);
+    let added = MapDifference::LibraryAdded {
+        part: "fold".to_owned(),
+        library: "serde".to_owned(),
+    };
+    assert_eq!(compared.report, RunResult::Compared { map: vec![added] });
+}
+
+#[sqlx::test]
+async fn a_comparison_finds_a_changed_file_that_is_guarded(pool: PgPool) {
+    let map = MAP.replace("safeguards = []", "safeguards = [\"fold/program\"]");
+    let work = Work::with_repo_checks(pool).await;
+    let compared = checked(work, [&map, MANIFEST, RIGHT]).await;
+    assert_eq!(compared.outcome, "passed", "{}", compared.summary);
+    let changed = MapDifference::SafeguardChanged {
+        file: "fold/program".to_owned(),
+    };
+    assert!(map_of(&compared.report).unwrap().contains(&changed));
+}
+
+#[sqlx::test]
+async fn a_comparison_of_a_wrong_map_fails_and_says_why(pool: PgPool) {
+    let map = MAP.replace("\"fold\"]", "\"folding\"]");
+    let work = Work::with_repo_checks(pool).await;
+    let compared = checked(work, [&map, MANIFEST, RIGHT]).await;
+    assert_eq!(compared.outcome, "failed");
+    assert_eq!(compared.report, RunResult::Failed);
+    assert!(
+        compared.summary.contains("fold/Cargo.toml"),
+        "{}",
+        compared.summary
     );
 }

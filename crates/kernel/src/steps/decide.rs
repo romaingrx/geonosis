@@ -80,7 +80,7 @@ fn give_up_attempt(issue: &Issue, to: IssueState, blame: Blame, world: &World) -
 fn close_while_held(issue: &Issue, gap: Gap) -> Option<Step> {
     match gap {
         Gap::Missing(job) if job.runs_while_held() && issue.accepts_work_in(job.place()) => {
-            Some(Step::Start(job))
+            Some(Step::Start(*job))
         }
         // A broken change is on main and does not come out alone.
         Gap::Failed(id) | Gap::Stuck(id)
@@ -115,8 +115,12 @@ fn close(issue: &Issue, gap: Gap) -> Option<Step> {
         Gap::Outdated => Some(back(IssueState::Plan, Blame::Nobody)),
         Gap::MapUnchanged(_) => Some(back(IssueState::Build, Blame::Build)),
         Gap::Stuck(_) | Gap::TooManyAttempts => Some(Step::Ask(Question::Help(gap))),
-        Gap::Missing(Job::Build { .. }) if issue.builder == Builder::Claim => None,
-        Gap::Missing(job) => Some(Step::Start(job)),
+        Gap::Missing(job)
+            if matches!(*job, Job::Build { .. }) && issue.builder == Builder::Claim =>
+        {
+            None
+        }
+        Gap::Missing(job) => Some(Step::Start(*job)),
         Gap::Unapproved(unapproved) => Some(ask(issue, unapproved)),
         Gap::Failed(id) => failed(issue, id),
     }
@@ -132,6 +136,7 @@ fn failed(issue: &Issue, id: RunId) -> Option<Step> {
         // `next_step` asks about it before it looks at the gaps.
         Job::Check { .. } => None,
         Job::Build { .. }
+        | Job::Compare { .. }
         | Job::Review { .. }
         | Job::Land(Landing {
             purpose: Purpose::Change,

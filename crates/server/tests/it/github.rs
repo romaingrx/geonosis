@@ -47,9 +47,9 @@ pub(crate) fn site() -> Repo {
 }
 
 /// Core with two repos on GitHub.
-struct GitHubTrial {
-    host: GitHost,
-    github: GitHub,
+pub(crate) struct GitHubTrial {
+    pub(crate) host: GitHost,
+    pub(crate) github: GitHub,
 }
 
 pub(crate) type Files<'a> = &'a [(&'a str, &'a [u8])];
@@ -65,15 +65,15 @@ fn files(expected: Files<'_>) -> BTreeMap<String, Vec<u8>> {
 const BY_ADA: &str =
     "Ada <ada@example.com>, geonosis[bot] <8+geonosis[bot]@users.noreply.github.com>";
 
-const EARLY: Moment = Moment(0);
+pub(crate) const EARLY: Moment = Moment(0);
 /// The time limit of every run.
-const LATE: Moment = Moment(1);
+pub(crate) const LATE: Moment = Moment(1);
 
-fn new_run() -> RunId {
+pub(crate) fn new_run() -> RunId {
     RunId::new(Uuid::new_v4().as_u128())
 }
 
-const fn run(id: RunId, job: Job) -> Run {
+pub(crate) const fn run(id: RunId, job: Job) -> Run {
     Run {
         id,
         attempt: Some(1),
@@ -87,7 +87,7 @@ const fn run(id: RunId, job: Job) -> Run {
 
 impl GitHubTrial {
     /// Every repo starts with one commit.
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         let repos = [repo(), site()];
         let host = GitHost::new(&repos.each_ref(), &KEY).await;
         for repo in &repos {
@@ -137,14 +137,14 @@ impl GitHubTrial {
         (show("--format=%P"), show("--format=%s"), files)
     }
 
-    async fn land(&self, id: RunId, landing: &Landing) -> Outcome {
+    pub(crate) async fn land(&self, id: RunId, landing: &Landing) -> Outcome {
         self.until_finished(&run(id, Job::Land(landing.clone())), async || {
             self.github.start_landing(id, landing).await
         })
         .await
     }
 
-    async fn look(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
+    pub(crate) async fn look(&self, run: &Run, now: Moment) -> Result<Option<Seen>, OutsideError> {
         let progress = self.github.carry_on(run, now).await?;
         Ok(progress.map(|progress| progress.seen))
     }
@@ -165,12 +165,12 @@ impl GitHubTrial {
         panic!("the run never ended");
     }
 
-    fn main(&self) -> CommitHash {
+    pub(crate) fn main(&self) -> CommitHash {
         self.host.main(&repo())
     }
 
     /// One commit on top of main, ready to land.
-    fn ready_to_land(&self) -> Landing {
+    pub(crate) fn ready_to_land(&self) -> Landing {
         let files: Files<'_> = &[("a", b"2\n")];
         let main = self.main();
         self.landing(&self.host.commit(&repo(), &[&main], "Fold\n\nMore", files))
@@ -183,6 +183,7 @@ impl GitHubTrial {
             base: self.main(),
             head: head.clone(),
             proof: RunId::new(1),
+            checked_repos: BTreeSet::new(),
         }
     }
 
@@ -480,28 +481,28 @@ async fn a_landing_waits_for_the_rules_of_main_until_its_time_limit() {
 const NOW: &str = "2027-01-01T12:00:00Z";
 
 /// A check run that main requires.
-fn required(name: &str, conclusion: Option<&str>) -> Value {
+pub(crate) fn required(name: &str, conclusion: Option<&str>) -> Value {
     json!({"name": name, "conclusion": conclusion, "isRequired": true, "completedAt": NOW})
 }
 
-fn suite(runs: &[Value]) -> Value {
+pub(crate) fn suite(runs: &[Value]) -> Value {
     json!({"checkRuns": {"nodes": runs}})
 }
 
 /// What core sees at its next look at a landing whose commit has these check suites.
-async fn look_at_checks(suites: Value) -> Progress {
+async fn look_at_checks(suites: Value, now: Moment) -> Progress {
     let work = GitHubTrial::new().await;
     let landing = work.ready_to_land();
     let id = new_run();
     work.github.start_landing(id, &landing).await.unwrap();
     let landing_run = Run {
-        // Core asked for it 15 minutes earlier, a second before `NOW`.
-        expires_at: Moment(1_798_805_699),
+        // Core asked for it an hour earlier, a second before `NOW`.
+        expires_at: Moment(1_798_808_399),
         ..run(id, Job::Land(landing.clone()))
     };
     work.host.set(Trouble::Checks(suites));
     work.look(&landing_run, EARLY).await.unwrap();
-    let progress = work.github.carry_on(&landing_run, EARLY).await.unwrap();
+    let progress = work.github.carry_on(&landing_run, now).await.unwrap();
     assert_eq!(work.main(), landing.base);
     progress.unwrap()
 }
@@ -523,14 +524,16 @@ async fn a_landing_fails_at_once_with_the_names_of_the_required_checks_that_fail
         seen: Seen::Finished(Outcome::Failed),
         summary: Some("build\nlint\ntest".to_owned()),
     };
-    assert_eq!(look_at_checks(suites).await, failed);
+    for now in [EARLY, Moment(u64::MAX)] {
+        assert_eq!(look_at_checks(suites.clone(), now).await, failed);
+    }
 }
 
 #[tokio::test]
 async fn a_failed_check_without_a_visible_name_still_ends_the_landing() {
     let suites = json!([suite(&[required("\u{200B}", Some("FAILURE"))])]);
     let failed = Seen::Finished(Outcome::Failed).into();
-    assert_eq!(look_at_checks(suites).await, failed);
+    assert_eq!(look_at_checks(suites, EARLY).await, failed);
 }
 
 #[tokio::test]
@@ -546,7 +549,7 @@ async fn a_landing_waits_while_its_required_checks_can_still_pass() {
         required("cancelled", Some("CANCELLED")),
         required("waits for a person", Some("ACTION_REQUIRED")),
     ])]);
-    assert_eq!(look_at_checks(suites).await, Seen::Running.into());
+    assert_eq!(look_at_checks(suites, EARLY).await, Seen::Running.into());
 }
 
 #[tokio::test]
