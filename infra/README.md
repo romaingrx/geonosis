@@ -63,6 +63,8 @@ Until you do this, core only answers people.
    copy those values unchanged and start core once, because open issues go on with them.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
+   Geonosis itself has [one](../.agents/Dockerfile). Build it from the commit that the
+   machine runs: `git archive HEAD | sudo docker build --file .agents/Dockerfile --tag geonosis-sandbox:1 -`
 5. Run `setup.sh` again. It says when a setting is missing.
 
 The address of the command must open in your browser on port 4004. A virtual
