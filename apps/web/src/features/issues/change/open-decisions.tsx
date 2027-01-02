@@ -81,9 +81,7 @@ export function OpenDecisions({
 									issue={issue}
 									decision={decision}
 									draft={draftOf(decision.id)}
-									openComments={
-										comments.all.filter((one) => !one.resolved).length
-									}
+									comments={comments.all}
 									isReplacement={isReplacement(decision)}
 									onKeep={(reason) => keep(decision, reason)}
 									onDrop={() => drop(decision.id)}

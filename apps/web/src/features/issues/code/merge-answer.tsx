@@ -62,7 +62,7 @@ export function MergeAnswer({ issue, shown }: MergeAnswerProps) {
 					issue={issue}
 					decision={decision}
 					draft={draftOf(decision.id)}
-					openComments={data.comments.length}
+					comments={data.comments}
 					// This question names the code on the page, so there is no other one in mind.
 					isReplacement={false}
 					onKeep={(reason) => keep(decision, reason)}

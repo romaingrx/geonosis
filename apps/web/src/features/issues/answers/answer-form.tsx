@@ -1,3 +1,4 @@
+import type { Comment } from "@geonosis/logic/comments";
 import {
 	answerDecisionMutation,
 	answerReasonSchema,
@@ -20,7 +21,7 @@ interface AnswerFormProps {
 	issue: number;
 	decision: Decision;
 	draft: string | null;
-	openComments: number;
+	comments: ReadonlyArray<Comment>;
 	/** Whether a person may still have the question before this one in mind. */
 	isReplacement: boolean;
 	onKeep: (reason: string | null) => void;
@@ -31,7 +32,7 @@ export function AnswerForm({
 	issue,
 	decision: { id, subject, version, question, options },
 	draft,
-	openComments,
+	comments,
 	isReplacement,
 	onKeep,
 	onDrop,
@@ -52,6 +53,7 @@ export function AnswerForm({
 		onError: (_, { answer: { reason } }) => onKeep(reason),
 	});
 	const isSent = isPending || isSuccess;
+	const openComments = comments.filter(({ resolved }) => !resolved).length;
 	const isSure = async (option: string) => {
 		if (subject.kind === "goal" && option === "no") {
 			return confirm({

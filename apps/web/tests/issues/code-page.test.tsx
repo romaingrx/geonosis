@@ -12,7 +12,12 @@ import {
 	issueChangeQueryOptions,
 	type PartCode,
 } from "@geonosis/logic/issues";
-import { errorResponse, makeIssue, makeSession } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeComment,
+	makeIssue,
+	makeSession,
+} from "@geonosis/logic/testing";
 import { giveElementsSize } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { noop } from "@tanstack/react-query";
@@ -223,6 +228,27 @@ describe("an answer on the page with the code", () => {
 			option: "yes",
 			reason: null,
 		});
+	});
+
+	it("counts the open comments only", async () => {
+		server.use(
+			handleGetIssueChange({
+				body: {
+					...NO_CHANGE,
+					decisions: [QUESTION],
+					comments: [
+						makeComment({ id: crypto.randomUUID() }),
+						makeComment({
+							id: crypto.randomUUID(),
+							resolved: { by: "ada", at: "2026-12-31T10:00:00Z" },
+						}),
+					],
+				},
+			}),
+		);
+		openApp(pageOf(QUESTION));
+		await openAnswer();
+		expect(await screen.findByText("1 open comment")).toBeVisible();
 	});
 
 	it("asks for the reason of a no, and keeps it on the issue page", async () => {
