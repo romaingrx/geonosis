@@ -6,6 +6,7 @@ use kernel::{
     actors::Caller,
     products::ProductName,
     repos::{Commits, Difference, Edit},
+    runs::Job,
 };
 use server::{
     decisions::Decisions,
@@ -20,13 +21,14 @@ use tokio::{
 
 use crate::{
     outside::{Outside, PACE, Trouble},
-    work::{Work, commit, reason, repo, service},
+    work::{Work, commit, planned, reason, repo, service},
 };
 
 /// Whether every issue is closed.
 const CLOSED: &str = "select count(*) from (select 1) one
     where not exists(select from issue where state <> 'closed')";
 const RUNS: &str = "select count(*) from run";
+const PLANS: &str = "select count(*) from run where job = 'plan'";
 const NOT_PASSED: &str = "select count(*) from run where outcome is distinct from 'passed'";
 
 /// Core works until this is true, and nobody else does anything.
@@ -124,6 +126,45 @@ async fn core_can_stop_at_every_call_outside(pool: PgPool) {
     assert_eq!(once.len(), started.len(), "no run starts twice");
     let started = i64::try_from(started.len()).unwrap();
     assert_eq!(work.number(RUNS).await, started);
+    assert_eq!(work.number(NOT_PASSED).await, 0, "no work was lost");
+}
+
+#[sqlx::test]
+async fn nothing_starts_while_a_question_is_open(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.approve_goal().await;
+    let outside = Outside::new(Trouble::None);
+    until(&work, &outside, || !outside.world().pods.is_empty()).await;
+    let run = *outside.world().pods.keys().next().unwrap();
+    let caller = Caller::Run(run);
+    work.ask(caller, run, "Which operators?").await.unwrap();
+    for_a_moment(&work, &outside).await;
+    assert!(outside.world().pods.contains_key(&run), "it goes on");
+
+    work.hand_in(caller, run, planned()).await.unwrap();
+    until(&work, &outside, || outside.world().pods.is_empty()).await;
+    for_a_moment(&work, &outside).await;
+    assert!(outside.world().pods.is_empty());
+    assert_eq!(work.number(RUNS).await, 1);
+
+    until_closed(&mut work, &outside).await;
+    assert_eq!(work.number(PLANS).await, 2);
+}
+
+#[sqlx::test]
+async fn one_run_starts_after_an_answer_wherever_core_stops(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(|job| *job == Job::Plan).await;
+    let caller = Caller::Run(run);
+    work.ask(caller, run, "Which operators?").await.unwrap();
+    work.hand_in(caller, run, planned()).await.unwrap();
+
+    let outside = Outside::new(Trouble::Stops);
+    until_closed(&mut work, &outside).await;
+    assert_eq!(work.number(PLANS).await, 2, "one before and one after it");
+    let started = outside.world().started.clone();
+    let once: BTreeSet<_> = started.iter().collect();
+    assert_eq!(once.len(), started.len(), "no run starts twice");
     assert_eq!(work.number(NOT_PASSED).await, 0, "no work was lost");
 }
 

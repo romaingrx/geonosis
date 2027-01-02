@@ -101,10 +101,12 @@ pub enum Cause {
 
 #[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
 pub enum NotAccepted {
-    #[error("this run has ended, so it can hand in nothing")]
+    #[error("this run is over")]
     Ended,
     #[error("this is not a result of this kind of run")]
     WrongResult,
+    #[error("this kind of run cannot ask a person")]
+    MayNotAsk,
     #[error("this run belongs to somebody else")]
     NotYours,
 }
@@ -141,7 +143,7 @@ impl Run {
     ///
     /// Returns an error when the run is over, or nobody may steer it.
     pub fn check_steered(&self, now: Moment) -> Result<(), NotSteered> {
-        if self.place != Place::Pod || !self.job.can_be_steered() {
+        if self.place != Place::Pod || !self.job.talks_with_people() {
             Err(NotSteered::Independent)
         } else if !self.is_open() || self.is_expired(now) {
             Err(NotSteered::Ended)
@@ -173,19 +175,7 @@ impl Run {
         let Output::Built(parts) = self.output()? else {
             return None;
         };
-        match &self.job {
-            Job::Build { base } | Job::Combine { base, .. } => Some(Change {
-                base: base.clone(),
-                parts: parts.clone(),
-            }),
-            Job::Plan
-            | Job::WriteChecks { .. }
-            | Job::TryChecks { .. }
-            | Job::Check { .. }
-            | Job::Review { .. }
-            | Job::Land(_)
-            | Job::LiveCheck => None,
-        }
+        self.job.change(parts.clone())
     }
 
     /// Whether this caller may hand in this result now. A worker that lost its claim
@@ -201,6 +191,30 @@ impl Run {
         now: Moment,
         outcome: &Outcome,
     ) -> Result<(), NotAccepted> {
+        self.check_worker(caller, now)?;
+        self.accept(outcome)
+    }
+
+    /// Whether this caller may ask a person something now.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over or belongs to somebody else, or may not ask.
+    pub fn ask(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
+        self.check_worker(caller, now)?;
+        if self.job.talks_with_people() {
+            Ok(())
+        } else {
+            Err(NotAccepted::MayNotAsk)
+        }
+    }
+
+    /// Whether the run is still at work for this caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the run is over or belongs to somebody else.
+    pub fn check_worker(&self, caller: Caller, now: Moment) -> Result<(), NotAccepted> {
         let is_theirs = match (self.place, caller) {
             (Place::Pod, Caller::Run(run)) => run == self.id,
             (Place::Local(owner), Caller::Geo(person)) => {
@@ -210,10 +224,10 @@ impl Run {
         };
         if !is_theirs {
             Err(NotAccepted::NotYours)
-        } else if self.is_expired(now) {
+        } else if !self.is_open() || self.is_expired(now) {
             Err(NotAccepted::Ended)
         } else {
-            self.accept(outcome)
+            Ok(())
         }
     }
 
@@ -311,7 +325,7 @@ pub fn landed_as<'run>(
     }
 }
 
-const fn is_build(run: &Run) -> bool {
+pub(crate) const fn is_build(run: &Run) -> bool {
     matches!(run.job, Job::Build { .. })
 }
 

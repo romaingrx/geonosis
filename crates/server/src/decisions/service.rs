@@ -1,6 +1,6 @@
 use kernel::{
     authorization::{Action, Denied, Resource},
-    ids::{DecisionId, GoalId, IssueId, PersonId},
+    ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
     products::ProductName,
     reasons::Reason,
     steps::Question,
@@ -11,7 +11,7 @@ use thiserror::Error;
 use super::{
     Choice, DecisionFact, NewAnswer,
     answers::Answers,
-    questions::NewQuestion,
+    questions::{NewQuestion, RunQuestion},
     store::{self, SubjectColumn},
 };
 use crate::{
@@ -84,7 +84,9 @@ impl Decisions {
             )
             .await?,
         )?;
-        if let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue) {
+        if !asked.is_from_run
+            && let (SubjectColumn::Question, Some(issue)) = (asked.subject, asked.issue)
+        {
             issues::forget_failures(db, issue).await?;
         }
         let answered = DecisionFact::Answered {
@@ -168,15 +170,38 @@ pub(crate) async fn ask(
     };
     let mut entries = Vec::new();
     for person in people {
-        if let Some(decision) = store::insert(&mut *db, &new, person).await? {
-            let asked = DecisionFact::Asked {
-                subject: new.about.subject().into(),
-                person: person.uuid(),
-            };
-            entries.push(Entry::new(new.product, decision, &asked)?);
-        }
+        entries.extend(ask_person(&mut *db, &new, person).await?);
     }
     Ok(entries)
+}
+
+/// None when this person has the same question already.
+async fn ask_person(
+    db: &mut PgConnection,
+    new: &NewQuestion<'_>,
+    person: PersonId,
+) -> sqlx::Result<Option<Entry>> {
+    let Some(decision) = store::insert(db, new, person).await? else {
+        return Ok(None);
+    };
+    let asked = DecisionFact::Asked {
+        subject: new.about.subject().into(),
+        person: person.uuid(),
+    };
+    Entry::new(new.product, decision, &asked).map(Some)
+}
+
+/// None when the run asked the same before.
+pub(crate) async fn ask_from_run(
+    db: &mut PgConnection,
+    product: &ProductName,
+    issue: IssueId,
+    run: RunId,
+    owner: PersonId,
+    question: &RunQuestion,
+) -> sqlx::Result<Option<Entry>> {
+    let new = NewQuestion::from_run(product, issue, run, question);
+    ask_person(db, &new, owner).await
 }
 
 /// Gives the question that the owner of the issue did not answer to the next owner. An
@@ -200,7 +225,7 @@ impl store::Asked {
     fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
         if !self.is_open || self.version != answer.version {
             Err(DecisionError::Outdated)
-        } else if !self.choices.contains(&answer.choice) {
+        } else if !self.is_from_run && !self.choices.contains(&answer.choice) {
             Err(DecisionError::UnknownOption(answer.choice.clone()))
         } else if answer.reason.is_none() && self.subject.needs_reason(&answer.choice) {
             Err(DecisionError::NeedsReason)

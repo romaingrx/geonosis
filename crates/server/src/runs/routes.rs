@@ -292,7 +292,10 @@ impl HandInError {
     const fn code(&self) -> ErrorCode {
         match self {
             Self::NotFound => ErrorCode::RunNotFound,
-            Self::NotAllowed(_) | Self::NotAccepted(NotAccepted::NotYours) => ErrorCode::NotAllowed,
+            Self::NotAllowed(_)
+            | Self::NotAccepted(NotAccepted::NotYours | NotAccepted::MayNotAsk) => {
+                ErrorCode::NotAllowed
+            }
             Self::NotAccepted(NotAccepted::Ended) => ErrorCode::RunEnded,
             Self::NotAccepted(NotAccepted::WrongResult)
             | Self::InvalidResult(_)

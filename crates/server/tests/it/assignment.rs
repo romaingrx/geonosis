@@ -34,6 +34,7 @@ use tower::ServiceExt as _;
 use crate::{
     client::{enroll, get, json_post, key, send},
     limits::until_a_query_waits,
+    questions::say,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, pods_app_with},
     work::{
         REPO, Work, built, checks_repo, commit, covers, criterion, failed_checks, goal_text,
@@ -891,6 +892,25 @@ async fn each_run_gets_only_its_own_work(pool: PgPool) {
         work.assignment(second).await.run,
         Uuid::from_u128(second.get())
     );
+}
+
+#[sqlx::test]
+async fn an_answer_lets_the_build_start_from_what_it_made(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_build).await;
+    let question = "Which operators?";
+    work.ask(Caller::Run(run), run, question).await.unwrap();
+    work.hand_in(Caller::Run(run), run, built(200))
+        .await
+        .unwrap();
+    say(&work, "Both").await.unwrap();
+
+    let next = work.until_running(is_build).await;
+    let made = RepoCommit {
+        repo: RepoName(REPO.to_owned()),
+        commit: CommitHash(commit(200).as_str().to_owned()),
+    };
+    assert_eq!(work.assignment(next).await.code, [made]);
 }
 
 #[sqlx::test]

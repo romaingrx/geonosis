@@ -1,5 +1,6 @@
 //! The runs of every issue, and what they hand in.
 
+mod ask;
 mod assignment;
 mod code;
 mod columns;

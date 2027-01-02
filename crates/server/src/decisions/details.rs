@@ -18,6 +18,7 @@ use kernel::{
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
 use super::{
+    Choice,
     needed::Needed,
     store::{self, AskedRow, SubjectColumn},
 };
@@ -110,7 +111,7 @@ impl AskedRow {
                 (Some(option), Some(login), Some(at)) => DecisionState::Answered {
                     asked: Some(self.asked),
                     answer: Answer {
-                        option: option.0,
+                        option: Choice::from(option).0,
                         reason,
                         // Postgres lets nobody else answer for a person.
                         by: Answerer::Person { login },

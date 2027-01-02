@@ -11,8 +11,17 @@ use crate::{
 pub(super) fn built(issue: &Issue, main: &Main) -> Evidence<Change> {
     let is_build = |job: &Job| matches!(job, Job::Build { .. });
     let run = newest(issue, is_build, || {
+        // Commits on an older main need the base that they were made on.
+        if let Some(unfinished) = issue.unfinished_build() {
+            return Ok(Job::Build {
+                start: unfinished.head(),
+                base: unfinished.base,
+            });
+        }
+        let base = base(issue, main)?;
         Ok(Job::Build {
-            base: base(issue, main)?,
+            start: base.clone(),
+            base,
         })
     })?;
     run.change().ok_or(Gap::Failed(run.id))

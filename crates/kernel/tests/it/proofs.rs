@@ -163,7 +163,10 @@ fn nothing_is_proven_before_the_newest_commits_pass() {
 
     let mut rebuilt = proved;
     let base = rebuilt.world.main.commits.clone();
-    rebuilt.save(Job::Build { base });
+    rebuilt.save(Job::Build {
+        start: base.clone(),
+        base,
+    });
     assert_eq!(proven(&rebuilt), None);
 }
 

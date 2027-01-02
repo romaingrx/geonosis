@@ -29,13 +29,14 @@ impl Answers {
     pub(super) fn new(rows: Vec<AnswerRow>) -> sqlx::Result<Self> {
         let mut answers = Self::default();
         for row in rows {
+            let said = row.answer.map(Choice::from);
             let approvals = match row.subject {
                 SubjectColumn::Goal => &mut answers.goal,
                 SubjectColumn::MapChange => &mut answers.map,
                 SubjectColumn::Merge => &mut answers.merge,
                 SubjectColumn::Question | SubjectColumn::Access => {
                     let helps = row.subject == SubjectColumn::Question;
-                    match (row.answer, row.run) {
+                    match (said, row.run) {
                         (None, _) => answers.undecided = true,
                         (Some(answer), Some(run)) if helps || answer == Choice::yes() => {
                             answers.retried.insert(run.into());
@@ -45,7 +46,7 @@ impl Answers {
                     continue;
                 }
                 SubjectColumn::FailedCheck => {
-                    let Some(answer) = row.answer else {
+                    let Some(answer) = said else {
                         answers.undecided = true;
                         continue;
                     };
@@ -57,7 +58,7 @@ impl Answers {
                 }
                 SubjectColumn::Pause | SubjectColumn::Trust => continue,
             };
-            let answer = match row.answer {
+            let answer = match said {
                 Some(answer) if answer == Choice::yes() => Answer::Yes,
                 Some(_) => Answer::No,
                 None => continue,

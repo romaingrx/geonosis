@@ -1,7 +1,7 @@
 //! Explores every order of events around one issue. Core, the workers and the code host are
 //! small fakes, and every decision comes from the real functions of the kernel.
 
-use std::{mem, num::NonZero, thread::available_parallelism};
+use std::{collections::BTreeMap, mem, num::NonZero, thread::available_parallelism};
 
 use kernel::{
     actors::Caller,
@@ -23,6 +23,8 @@ const CHECKED_COMMIT: &str = "only a commit that passed its checks lands";
 const CHECKED_MAIN: &str = "a commit lands on the main that it was checked on";
 const CHECKED_EVERY_MAIN: &str = "core sends only what was checked on the main of every repo";
 const NO_STRANGER: &str = "core starts nothing for an owner without access";
+const WAITS: &str = "nothing starts before the answer to a question";
+const GOES_ON: &str = "a build after a question has the base and the commits of the one that asked";
 const LANDS_ONCE: &str = "nothing lands twice";
 const ASKS_FIRST: &str = "after a failed check nothing starts, and a person says who was wrong";
 const SAYS_WHY: &str = "an issue that goes back to its builder says why";
@@ -43,6 +45,7 @@ const KERNEL: Rules = Rules {
 
 struct Orders {
     rules: Rules,
+    builder: Builder,
     /// The repo of each part.
     parts: &'static [&'static str],
     /// How many troubles one issue can meet.
@@ -78,6 +81,7 @@ enum Event {
     /// A worker, a pod or the code host is done. A worker can say so again and again.
     Finish(RunId),
     Resume,
+    Answer,
     /// The owner says who was wrong when this check failed.
     Blame(RunId, Fault),
     /// Somebody gives the owner their access back.
@@ -88,6 +92,7 @@ enum Event {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Trouble {
     Fail(RunId, Outcome),
+    Ask(RunId),
     /// The pod is gone, or core stopped while it combined commits.
     Lose(RunId),
     ClaimsExpire,
@@ -102,10 +107,9 @@ impl Model for Orders {
     type State = State;
     type Action = Event;
 
-    /// The plan is done, and the build waits for a worker.
     fn init_states(&self) -> Vec<State> {
         let mut factory = Factory::new(self.parts);
-        factory.issue.builder = Builder::Claim;
+        factory.issue.builder = self.builder;
         let mut factory = factory.at_open_gate(IssueState::Plan);
         factory.issue.state = IssueState::Build;
         factory.world.seen.clear();
@@ -124,7 +128,7 @@ impl Model for Orders {
             Core::Looked(_) => events.extend([Event::Decide, Event::Restart]),
             Core::Sending(_) => events.extend([Event::Send, Event::Restart]),
         }
-        if claim(issue, &world.main).is_ok() {
+        if issue.builder == Builder::Claim && claim(issue, &world.main).is_ok() {
             // To swap the two workers changes nothing until Ada, who owns the issue, loses it.
             // A claim of somebody else is still tried then, after a lost one.
             let workers = if issue.runs.iter().any(is_local) {
@@ -139,6 +143,9 @@ impl Model for Orders {
             events.push(Event::Resume);
         }
         if issue.undecided {
+            if !state.factory.unanswered.is_empty() {
+                events.push(Event::Answer);
+            }
             let checks = issue.runs.iter().filter(|run| state.is_unanswered(run));
             events.extend(checks.flat_map(|run| {
                 [Fault::Change, Fault::Checks].map(|fault| Event::Blame(run.id, fault))
@@ -163,6 +170,7 @@ impl Model for Orders {
             Event::Claim(person) => state.claim(person),
             Event::Finish(id) => return state.finish(&self.rules, id, None),
             Event::Resume => issue.paused = false,
+            Event::Answer => state.factory.answer(),
             Event::Blame(check, fault) => {
                 issue.faults.insert(check, fault);
                 issue.undecided = false;
@@ -174,6 +182,7 @@ impl Model for Orders {
                     Trouble::Fail(id, outcome) => {
                         return state.finish(&self.rules, id, Some(outcome));
                     }
+                    Trouble::Ask(id) => return state.ask(id),
                     Trouble::Lose(id) => drop(state.factory.world.seen.remove(&id)),
                     Trouble::ClaimsExpire => state.factory.world.now = state.later(),
                     Trouble::MainMoves(repo) => state.factory.move_main(repo),
@@ -209,6 +218,10 @@ impl Model for Orders {
                         .next_job(&model.rules)
                         .is_none_or(|job| job.place() == Place::Core && job.runs_while_held())
             }),
+            Property::<Self>::always(WAITS, |model, state| {
+                !state.factory.issue.undecided || state.starts_nothing(&model.rules)
+            }),
+            Property::<Self>::always(GOES_ON, |_, state| state.goes_on()),
             Property::<Self>::always(LANDS_ONCE, |_, state| state.nothing_lands_twice()),
             Property::<Self>::always(ASKS_FIRST, |model, state| {
                 state.asks_who_was_wrong(&model.rules)
@@ -247,13 +260,20 @@ impl Model for Orders {
             Property::<Self>::always("an issue never waits for nothing", |model, state| {
                 !state.is_stuck(&model.rules)
             }),
-            Property::<Self>::sometimes("an issue closes after a lost claim", |_, state| {
-                state.closed_after(|run| run.status == ended(Cause::TimedOut))
+            Property::<Self>::sometimes("an issue closes after a lost build", |_, state| {
+                state.closed_after(|run| {
+                    matches!(run.job, Job::Build { .. })
+                        && (run.status == ended(Cause::TimedOut)
+                            || run.status == ended(Cause::Lost))
+                })
             }),
             Property::<Self>::sometimes(
                 "an issue closes after main moved under a landing",
                 |_, state| state.closed_after(|run| run.status == ended(Cause::Refused)),
             ),
+            Property::<Self>::sometimes("an issue closes after a question", |_, state| {
+                state.closed_after(|run| state.unfinished(run).is_some())
+            }),
             Property::<Self>::sometimes(
                 "an issue closes after required checks failed",
                 |_, state| state.closed_after(is_failed_landing),
@@ -343,6 +363,17 @@ impl State {
         Some(self)
     }
 
+    fn ask(mut self, id: RunId) -> Option<Self> {
+        let run = self.factory.issue.run(id)?;
+        let caller = match run.place {
+            Place::Local(person) => Caller::Geo(person),
+            Place::Pod | Place::Core => Caller::Run(id),
+        };
+        run.ask(caller, self.factory.world.now).ok()?;
+        self.factory.save_question(id);
+        Some(self)
+    }
+
     const fn later(&self) -> Moment {
         Moment(self.factory.world.now.0.saturating_add(1))
     }
@@ -364,6 +395,11 @@ impl State {
                 .filter(|outcome| run.accept(outcome).is_ok())
                 .map(|outcome| Trouble::Fail(run.id, outcome))
         });
+        let questions = self
+            .at_work()
+            .filter(|run| run.is_open() && matches!(run.job, Job::Build { .. }))
+            .filter(|run| !self.factory.unanswered.contains(&run.id))
+            .map(|run| Trouble::Ask(run.id));
         let losses = self
             .at_work()
             .filter(|run| run.is_open() && !is_local(run) && run.job.facts().can_be_stopped)
@@ -373,6 +409,7 @@ impl State {
             .iter()
             .any(|run| run.is_open() && is_local(run) && run.expires_at > world.now);
         failures
+            .chain(questions)
             .chain(losses)
             .chain(has_claim.then_some(Trouble::ClaimsExpire))
             .chain(issue.repos.iter().cloned().map(Trouble::MainMoves))
@@ -563,6 +600,44 @@ impl State {
         }
     }
 
+    fn unfinished(&self, run: &Run) -> Option<Change> {
+        if let Job::Build { base, .. } = &run.job
+            && let Status::Ended(Outcome::Passed(Output::Built(parts))) = &run.status
+            && self.factory.issue.retried.contains(&run.id)
+        {
+            Some(Change {
+                base: base.clone(),
+                parts: parts.clone(),
+            })
+        } else {
+            None
+        }
+    }
+
+    fn starts_nothing(&self, rules: &Rules) -> bool {
+        let Factory { issue, world, .. } = &self.factory;
+        self.next_job(rules).is_none() && claim(issue, &world.main).is_err()
+    }
+
+    /// Commits with the wrong base would look as if they were made on a newer main.
+    fn goes_on(&self) -> bool {
+        let mut asked = BTreeMap::new();
+        self.factory.issue.runs.iter().all(|run| {
+            let Job::Build { base, start } = &run.job else {
+                return true;
+            };
+            let goes_on = asked
+                .get(&run.attempt)
+                .map_or(base == start, |left: &Change| {
+                    (&left.base, &left.head()) == (base, start)
+                });
+            if let Some(left) = self.unfinished(run) {
+                asked.insert(run.attempt, left);
+            }
+            goes_on
+        })
+    }
+
     fn starts_nothing_new(&self, rules: &Rules) -> bool {
         self.next_job(rules).is_none_or(|job| match job {
             Job::LiveCheck => true,
@@ -615,51 +690,76 @@ const fn ended(cause: Cause) -> Status {
     Status::Ended(Outcome::Broken(cause))
 }
 
-fn explore(rules: Rules, parts: &'static [&'static str], troubles: u8) -> CheckerBuilder<Orders> {
-    Orders {
-        rules,
-        parts,
-        troubles,
-    }
-    .checker()
-    .threads(available_parallelism().map_or(1, NonZero::get))
+const POGGLE: Orders = Orders {
+    rules: KERNEL,
+    builder: Builder::Claim,
+    parts: &["poggle"],
+    troubles: 2,
+};
+
+fn explore(orders: Orders) -> CheckerBuilder<Orders> {
+    orders
+        .checker()
+        .threads(available_parallelism().map_or(1, NonZero::get))
 }
 
 #[test]
 fn the_rules_hold_for_one_repo_and_any_two_troubles() {
-    explore(KERNEL, &["poggle"], 2)
-        .spawn_bfs()
-        .join()
-        .assert_properties();
+    explore(POGGLE).spawn_bfs().join().assert_properties();
 }
 
 #[test]
 fn the_rules_hold_for_two_repos_and_any_trouble() {
-    explore(KERNEL, &["api", "web", "api"], 1)
-        .spawn_bfs()
-        .join()
-        .assert_properties();
+    explore(Orders {
+        parts: &["api", "web", "api"],
+        troubles: 1,
+        ..POGGLE
+    })
+    .spawn_bfs()
+    .join()
+    .assert_properties();
 }
 
 #[test]
 fn the_rules_hold_for_two_parts_in_one_repo_and_any_trouble() {
-    explore(KERNEL, &["poggle", "poggle"], 1)
-        .spawn_bfs()
-        .join()
-        .assert_properties();
+    explore(Orders {
+        parts: &["poggle", "poggle"],
+        troubles: 1,
+        ..POGGLE
+    })
+    .spawn_bfs()
+    .join()
+    .assert_properties();
 }
 
 /// The checker has to find a planted mistake through the rule that it breaks.
 fn finds(mistake: Rules, rule: &'static str) {
-    finds_with(mistake, rule, &["poggle"], 2);
+    finds_in(
+        Orders {
+            rules: mistake,
+            ..POGGLE
+        },
+        rule,
+    );
 }
 
-fn finds_with(mistake: Rules, rule: &'static str, parts: &'static [&'static str], troubles: u8) {
-    explore(mistake, parts, troubles)
+fn finds_in(orders: Orders, rule: &'static str) {
+    explore(orders)
         .finish_when(HasDiscoveries::AnyOf([rule].into()))
         .spawn_bfs()
         .join()
         .assert_any_discovery(rule);
+}
+
+#[test]
+fn the_rules_hold_when_core_starts_the_builder() {
+    explore(Orders {
+        builder: Builder::Factory,
+        ..POGGLE
+    })
+    .spawn_bfs()
+    .join()
+    .assert_properties();
 }
 
 #[test]
@@ -732,7 +832,15 @@ fn an_issue_that_goes_back_with_a_part_on_main_is_found() {
         next_step,
         ..KERNEL
     };
-    finds_with(mistake, LEAVES_MAIN, &["api", "web"], 1);
+    finds_in(
+        Orders {
+            rules: mistake,
+            parts: &["api", "web"],
+            troubles: 1,
+            ..POGGLE
+        },
+        LEAVES_MAIN,
+    );
 }
 
 #[test]
@@ -755,7 +863,15 @@ fn a_part_that_is_forgotten_when_another_one_of_its_repo_comes_out_is_found() {
         next_step,
         ..KERNEL
     };
-    finds_with(mistake, LEAVES_MAIN, &["poggle", "poggle"], 1);
+    finds_in(
+        Orders {
+            rules: mistake,
+            parts: &["poggle", "poggle"],
+            troubles: 1,
+            ..POGGLE
+        },
+        LEAVES_MAIN,
+    );
 }
 
 #[test]
@@ -776,7 +892,15 @@ fn a_part_that_lands_on_the_commit_of_another_issue_unchecked_is_found() {
         next_step,
         ..KERNEL
     };
-    finds_with(mistake, CHECKED_EVERY_MAIN, &["poggle", "poggle"], 1);
+    finds_in(
+        Orders {
+            rules: mistake,
+            parts: &["poggle", "poggle"],
+            troubles: 1,
+            ..POGGLE
+        },
+        CHECKED_EVERY_MAIN,
+    );
 }
 
 #[test]
@@ -831,7 +955,7 @@ fn a_check_on_an_old_main_is_found() {
     let next_step = |issue: &Issue, world: &World| {
         let mut issue = issue.clone();
         for run in &mut issue.runs {
-            if let Job::Build { base }
+            if let Job::Build { base, .. }
             | Job::Check {
                 change: Change { base, .. },
                 ..
@@ -869,5 +993,68 @@ fn a_merge_repeated_after_a_restart_is_found() {
             ..KERNEL
         },
         LANDS_ONCE,
+    );
+}
+
+#[test]
+fn work_before_the_answer_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut issue = issue.clone();
+        issue.undecided = false;
+        next_step(&issue, world)
+    };
+    finds(
+        Rules {
+            next_step,
+            ..KERNEL
+        },
+        WAITS,
+    );
+}
+
+#[test]
+fn a_build_that_goes_on_with_a_new_base_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut step = next_step(issue, world);
+        if let Step::Start(Job::Build { base, .. }) = &mut step {
+            base.clone_from(&world.main.commits);
+        }
+        step
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_in(
+        Orders {
+            rules: mistake,
+            builder: Builder::Factory,
+            ..POGGLE
+        },
+        GOES_ON,
+    );
+}
+
+#[test]
+fn a_build_that_starts_over_after_the_answer_is_found() {
+    let next_step = |issue: &Issue, world: &World| {
+        let mut step = next_step(issue, world);
+        if let Step::Start(Job::Build { base, start }) = &mut step {
+            base.clone_from(&world.main.commits);
+            start.clone_from(base);
+        }
+        step
+    };
+    let mistake = Rules {
+        next_step,
+        ..KERNEL
+    };
+    finds_in(
+        Orders {
+            rules: mistake,
+            builder: Builder::Factory,
+            ..POGGLE
+        },
+        GOES_ON,
     );
 }

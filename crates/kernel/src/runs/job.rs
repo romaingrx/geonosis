@@ -1,4 +1,4 @@
-use alloc::collections::BTreeSet;
+use alloc::{collections::BTreeSet, vec::Vec};
 use core::time::Duration;
 
 use crate::{
@@ -6,7 +6,7 @@ use crate::{
     commits::CommitHash,
     criteria::Covered,
     ids::RunId,
-    repos::{Change, Commits, Difference, Repo},
+    repos::{Change, Commits, Difference, Part, Repo},
     runs::{Outcome, Output, Place},
 };
 
@@ -27,6 +27,8 @@ pub enum Job {
     },
     Build {
         base: Commits,
+        /// Where the builder starts: the base, or what a build that asked a person left.
+        start: Commits,
     },
     /// Runs the hidden checks on a change, and reads its map.
     Check {
@@ -195,8 +197,9 @@ impl Job {
         }
     }
 
-    /// Only work that a person may steer. A review and the hidden checks stay independent.
-    pub(super) const fn can_be_steered(&self) -> bool {
+    /// Only work that a person may ask about or steer. A review and the hidden checks stay
+    /// independent, and a question could give a hidden check away.
+    pub(super) const fn talks_with_people(&self) -> bool {
         match self {
             Self::Plan | Self::Build { .. } => true,
             Self::WriteChecks { .. }
@@ -219,18 +222,34 @@ impl Job {
         }
     }
 
+    /// These parts on the main branches that this job builds on.
+    #[must_use]
+    pub fn change(&self, parts: Vec<Part>) -> Option<Change> {
+        match self {
+            Self::Build { base, .. } | Self::Combine { base, .. } => Some(Change {
+                base: base.clone(),
+                parts,
+            }),
+            Self::Plan
+            | Self::WriteChecks { .. }
+            | Self::TryChecks { .. }
+            | Self::Check { .. }
+            | Self::Review { .. }
+            | Self::Land(_)
+            | Self::LiveCheck => None,
+        }
+    }
+
     fn can_leave(&self, output: &Output) -> bool {
         match self {
             Self::Plan | Self::TryChecks { .. } | Self::Review { .. } | Self::LiveCheck => {
                 *output == Output::Nothing
             }
             Self::WriteChecks { .. } => matches!(output, Output::Checks(_)),
-            Self::Build { base } | Self::Combine { base, .. } => {
-                matches!(output, Output::Built(parts) if Change {
-                    base: base.clone(),
-                    parts: parts.clone(),
-                }
-                .is_whole())
+            Self::Build { .. } | Self::Combine { .. } => {
+                matches!(output, Output::Built(parts) if self
+                    .change(parts.clone())
+                    .is_some_and(|change| change.is_whole()))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),

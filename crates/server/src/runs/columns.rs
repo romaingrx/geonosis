@@ -114,6 +114,15 @@ struct Based {
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Building {
+    base: Hashes,
+    /// None when it starts at its base.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    start: Option<Hashes>,
+}
+
+#[derive(Deserialize, Serialize)]
 struct Reviewed {
     base: Hashes,
     #[serde(flatten)]
@@ -171,7 +180,11 @@ impl<'a> JobColumns<'a> {
             Job::TryChecks { checks } => json(Tried {
                 checks: checks.as_str().to_owned(),
             }),
-            Job::Build { base } | Job::Combine { base, .. } => json(Based { base: hashes(base) }),
+            Job::Build { base, start } => json(Building {
+                base: hashes(base),
+                start: (start != base).then(|| hashes(start)),
+            }),
+            Job::Combine { base, .. } => json(Based { base: hashes(base) }),
             Job::Check { change, checks } => json(Checked {
                 base: hashes(&change.base),
                 made: made(&change.parts),
@@ -304,9 +317,13 @@ impl Row {
             JobColumn::TryChecks => Job::TryChecks {
                 checks: CommitHash::parse(&read::<Tried>(&self.input)?.checks)?,
             },
-            JobColumn::Build => Job::Build {
-                base: commits(&read::<Based>(&self.input)?.base)?,
-            },
+            JobColumn::Build => {
+                let Building { base, start } = read(&self.input)?;
+                Job::Build {
+                    start: commits(start.as_ref().unwrap_or(&base))?,
+                    base: commits(&base)?,
+                }
+            }
             JobColumn::Check => {
                 let checked: Checked = read(&self.input)?;
                 Job::Check {

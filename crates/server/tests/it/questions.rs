@@ -1,0 +1,286 @@
+//! A run asks a person something, and the answer starts its job again once the run is over.
+
+use api::runs::RunResult;
+use kernel::{
+    actors::Caller,
+    gates::Gap,
+    ids::{DecisionId, RunId},
+    issues::IssueState,
+    repos::Commits,
+    runs::{Intent, Job, Moment, NotAccepted},
+    steps::{Launch, Question, Step},
+};
+use serde_json::json;
+use server::{
+    claims::Claims,
+    decisions::{
+        Choice, DecisionError, Decisions, Earlier, EmptyChoice, EmptyQuestion, NewAnswer,
+        RunQuestion, earlier,
+    },
+    issues::Issues,
+    runs::HandInError,
+};
+use sqlx::PgPool;
+
+use crate::work::{Work, built, commit, planned, reason, repo, service};
+
+const OPERATORS: &str = "Which operators?";
+const QUESTIONS: &str = "select count(*) from decision where from_run";
+const FOR_THE_OWNER: &str = "select count(*) from decision join issue on issue.id = issue_id
+    where from_run and asked_id = owner_id and answer is null";
+const AT_WORK: &str = "select count(*) from run where status = 'started'";
+const FAILURES: &str = "select failures::bigint from issue";
+
+const fn is_plan(job: &Job) -> bool {
+    matches!(job, Job::Plan)
+}
+
+const fn is_build(job: &Job) -> bool {
+    matches!(job, Job::Build { .. })
+}
+
+async fn planned_and_asked(work: &mut Work, question: &str) -> RunId {
+    let run = work.until_running(is_plan).await;
+    work.ask(Caller::Run(run), run, question).await.unwrap();
+    work.hand_in(Caller::Run(run), run, planned())
+        .await
+        .unwrap();
+    run
+}
+
+/// Answers the oldest open question.
+pub(crate) async fn say(work: &Work, choice: &str) -> Result<(), DecisionError> {
+    let (id, answer) = work.open_decisions().await.remove(0);
+    let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
+    let answer = NewAnswer {
+        choice: Choice::parse(choice).unwrap(),
+        ..answer
+    };
+    decisions.answer(id, &answer).await
+}
+
+#[sqlx::test]
+async fn a_run_asks_and_goes_on(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let run = work.until_running(is_plan).await;
+    // The answer of core to the first one can get lost.
+    for question in [OPERATORS, OPERATORS, "Also on floats?"] {
+        work.ask(Caller::Run(run), run, question).await.unwrap();
+    }
+    let saved = (
+        work.number(QUESTIONS).await,
+        work.number(FOR_THE_OWNER).await,
+        work.number(AT_WORK).await,
+    );
+    assert_eq!(saved, (2, 2, 1));
+
+    // One answer comes while it is still at work, and stops nothing.
+    say(&work, "Both").await.unwrap();
+    assert_eq!(work.take().await.unwrap(), Step::Wait);
+    work.hand_in(Caller::Run(run), run, planned())
+        .await
+        .unwrap();
+    assert_eq!(work.step().await, Step::Remove(run));
+    assert_eq!(work.take().await.unwrap(), Step::Wait, "one is still open");
+    say(&work, "Both").await.unwrap();
+    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
+    assert_eq!(next, Step::Start(Job::Plan));
+    let late = work.ask(Caller::Run(run), run, OPERATORS).await;
+    assert!(has_ended(&late), "{late:?}");
+}
+
+#[sqlx::test]
+async fn an_answer_can_take_back_what_blocked_the_issue(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let first = work.issue;
+    let blocker = work.another_issue().await;
+    work.issue = first;
+    let run = work.until_running(is_plan).await;
+    let question = "Does it wait for the other issue?";
+    work.ask(Caller::Run(run), run, question).await.unwrap();
+    let mut planned = planned();
+    if let RunResult::Planned { blocked_by, .. } = &mut planned {
+        blocked_by.push(blocker.get());
+    }
+    work.hand_in(Caller::Run(run), run, planned).await.unwrap();
+    say(&work, "No").await.unwrap();
+    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
+    assert_eq!(next, Step::Start(Job::Plan));
+}
+
+#[sqlx::test]
+async fn the_owner_picks_an_option_or_answers_in_own_words(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    for choice in ["Only sums", "Sums first, and products next week"] {
+        planned_and_asked(&mut work, OPERATORS).await;
+        say(&work, choice).await.unwrap();
+    }
+    let run = work.until_running(is_plan).await;
+    let said: Vec<_> = earlier(&pool, run)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|earlier| earlier.answer.to_string())
+        .collect();
+    assert_eq!(said, ["Only sums", "Sums first, and products next week"]);
+}
+
+#[test]
+fn nobody_can_ask_or_answer_nothing() {
+    for blank in ["", " \n"] {
+        assert_eq!(Choice::parse(blank), Err(EmptyChoice));
+        serde_json::from_value::<Choice>(json!(blank)).unwrap_err();
+        assert_eq!(RunQuestion::parse(blank, &[]), Err(EmptyQuestion));
+        let option = RunQuestion::parse(OPERATORS, &[blank.to_owned()]);
+        assert_eq!(option, Err(EmptyQuestion));
+    }
+}
+
+#[sqlx::test]
+async fn a_question_of_core_takes_only_its_options(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    work.until_help_is_asked().await;
+    let own = say(&work, "Ask somebody else").await;
+    assert!(matches!(own, Err(DecisionError::UnknownOption(_))));
+    say(&work, "try again").await.unwrap();
+}
+
+#[sqlx::test]
+async fn the_next_run_reads_what_was_asked_done_and_answered(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let first = planned_and_asked(&mut work, OPERATORS).await;
+    assert_eq!(earlier(&pool, first).await.unwrap(), []);
+    say(&work, "Both").await.unwrap();
+
+    let next = work.until_running(is_plan).await;
+    let told = Earlier {
+        question: OPERATORS.to_owned(),
+        summary: Some("Done".to_owned()),
+        answer: Choice::parse("Both").unwrap(),
+        reason: Some("Good".to_owned()),
+    };
+    assert_eq!(earlier(&pool, next).await.unwrap(), [told]);
+    let build = work.until_running(is_build).await;
+    assert_eq!(
+        earlier(&pool, build).await.unwrap(),
+        [],
+        "another job asked it"
+    );
+}
+
+#[sqlx::test]
+async fn an_answer_to_a_run_forgives_no_failure(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    for _ in 0..2_u8 {
+        let run = work.until_running(is_build).await;
+        work.hand_in(Caller::Run(run), run, RunResult::Failed)
+            .await
+            .unwrap();
+        work.run_until(|step| matches!(step, Step::Back { .. }))
+            .await;
+    }
+    let run = work.until_running(is_build).await;
+    work.ask(Caller::Run(run), run, OPERATORS).await.unwrap();
+    work.hand_in(Caller::Run(run), run, built(50))
+        .await
+        .unwrap();
+    say(&work, "Both").await.unwrap();
+    assert_eq!(work.number(FAILURES).await, 2);
+
+    let last = work.until_running(is_build).await;
+    work.hand_in(Caller::Run(last), last, RunResult::Failed)
+        .await
+        .unwrap();
+    let help = Step::Ask(Question::Help(Gap::TooManyAttempts));
+    work.run_until(|step| *step == help).await;
+    assert_eq!(work.number(FAILURES).await, 0, "core asked this one");
+}
+
+#[sqlx::test]
+async fn only_a_run_at_work_can_ask(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    work.until_claimable().await;
+    let claims: Claims = service(&pool, Caller::Geo(work.ada));
+    let run = claims
+        .claim(&work.product, work.issue, work.main.clone(), work.now)
+        .await
+        .unwrap();
+    let in_time = work.now;
+    work.now = Moment(work.now.0.saturating_add(86_400));
+    let late = work.ask(Caller::Geo(work.ada), run, OPERATORS).await;
+    assert!(has_ended(&late), "{late:?}");
+
+    work.now = in_time;
+    let issues: Issues = service(&pool, Caller::Web(work.ada));
+    issues
+        .drop(&work.product, work.issue, &reason("Not needed"))
+        .await
+        .unwrap();
+    let dropped = work.ask(Caller::Geo(work.ada), run, OPERATORS).await;
+    assert!(has_ended(&dropped), "{dropped:?}");
+    assert_eq!(work.number(QUESTIONS).await, 0);
+}
+
+const fn has_ended(result: &Result<(), HandInError>) -> bool {
+    matches!(result, Err(HandInError::NotAccepted(NotAccepted::Ended)))
+}
+
+#[sqlx::test]
+async fn a_build_goes_on_from_its_commits_after_another_issue_landed(pool: PgPool) {
+    let mut work = Work::new(pool).await;
+    let of_product = |main: &Commits| Commits::from([(repo(), main[&repo()].clone())]);
+    let old_main = of_product(&work.main);
+    let run = work.until_running(is_build).await;
+    work.ask(Caller::Run(run), run, OPERATORS).await.unwrap();
+    work.hand_in(Caller::Run(run), run, built(50))
+        .await
+        .unwrap();
+    let (waiting, _) = work.open_decisions().await.remove(0);
+    assert_eq!(work.step().await, Step::Remove(run));
+
+    let first = work.issue;
+    work.issue = work.another_issue().await;
+    until_closed_beside(&mut work, waiting).await;
+    assert_ne!(of_product(&work.main), old_main);
+
+    work.issue = first;
+    say(&work, "Both").await.unwrap();
+    let next = work.run_until(|step| matches!(step, Step::Start(_))).await;
+    let build = Job::Build {
+        base: old_main,
+        start: Commits::from([(repo(), commit(50))]),
+    };
+    assert_eq!(next, Step::Start(build.clone()));
+    let launched = work.step().await;
+    assert!(
+        matches!(&launched, Step::Launch(Launch::Pod(sent)) if sent.job == build),
+        "{launched:?}"
+    );
+    let is_landing = |step: &Step| matches!(step, Step::Start(Job::Combine { .. } | Job::Land(_)));
+    let combine = Job::Combine {
+        intent: Intent::Change,
+        base: of_product(&work.main),
+    };
+    assert_eq!(work.run_until(is_landing).await, Step::Start(combine));
+    work.run_until(|step| *step == Step::Advance(IssueState::Closed))
+        .await;
+}
+
+async fn until_closed_beside(work: &mut Work, waiting: DecisionId) {
+    let decisions: Decisions = service(&work.pool, Caller::Web(work.ada));
+    loop {
+        let step = work.take().await.unwrap();
+        if matches!(step, Step::Ask(_)) {
+            for (id, answer) in work.open_decisions().await {
+                if id != waiting {
+                    decisions.answer(id, &answer).await.unwrap();
+                }
+            }
+        } else {
+            work.follow(&step).await;
+        }
+        if step == Step::Advance(IssueState::Closed) {
+            break;
+        }
+    }
+}

@@ -11,7 +11,7 @@ use kernel::{
 use utoipa::OpenApi;
 use uuid::Uuid;
 
-use super::{Choice, DecisionError, Decisions, NewAnswer};
+use super::{Choice, DecisionError, Decisions, EmptyChoice, NewAnswer};
 use crate::{
     http::{Failure, Json, Path, UsualErrors},
     keys::Key as _,
@@ -48,7 +48,7 @@ async fn answer_decision(
 ) -> Result<StatusCode, Failure> {
     let answer = NewAnswer {
         version: Version::new(new.version),
-        choice: Choice::new(&new.option),
+        choice: Choice::parse(&new.option)?,
         reason: new.reason.as_deref().map(Reason::parse).transpose()?,
     };
     decisions.answer(DecisionId::from_uuid(id), &answer).await?;
@@ -57,6 +57,12 @@ async fn answer_decision(
 
 impl From<InvalidReason> for Failure {
     fn from(error: InvalidReason) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
+    }
+}
+
+impl From<EmptyChoice> for Failure {
+    fn from(error: EmptyChoice) -> Self {
         Self::new(ErrorCode::InvalidRequest, &error)
     }
 }
