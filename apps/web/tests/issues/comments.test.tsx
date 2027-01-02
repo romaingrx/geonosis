@@ -64,7 +64,7 @@ const GOAL_QUESTION: Decision = {
 	subject: { kind: "goal", goal: 3 },
 	version: "the goal",
 	question: "Do you want this goal?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 

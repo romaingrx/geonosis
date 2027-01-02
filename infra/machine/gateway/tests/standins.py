@@ -147,6 +147,7 @@ class Core:
     repos: Path | None = None
     assignment: dict[str, Any] = field(default_factory=dict)
     handed_in: list[dict[str, Any]] = field(default_factory=list)
+    asked: list[dict[str, Any]] = field(default_factory=list)
     heard: list[dict[str, str]] = field(default_factory=list)
     # What people wrote to the agent, and it did not read yet.
     messages: list[dict[str, str]] = field(default_factory=list)
@@ -161,6 +162,9 @@ class Core:
             exchange.reply(403, {"code": "not_allowed", "message": "another token"})
         elif path == "/api/run":
             exchange.reply(200, self.assignment)
+        elif path == "/api/run/question":
+            self.asked.append(json.loads(body))
+            exchange.send(204, {}, b"")
         elif path == "/api/run/conversation":
             part = json.loads(body)
             self.heard[part["position"] :] = part["pieces"]

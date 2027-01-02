@@ -2,7 +2,7 @@
 
 import { type DefaultBodyType, http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AddCodeData, AddCodeErrors, AddCodeResponses, AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskGithubErrors, ClientOptions, ComeBackErrors, ConfirmMessageErrors, ConfirmMessageResponses, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueWithGoalData, CreateIssueWithGoalErrors, CreateIssueWithGoalResponses, EndSessionErrors, EndSessionResponses, FollowSignalsErrors, FollowSignalsResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeOriginsErrors, GetIssueCodeOriginsResponses, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunCodeErrors, GetRunCodeResponses, GetRunConversationErrors, GetRunConversationResponses, GetRunMessagesErrors, GetRunMessagesResponses, GetSessionErrors, GetSessionResponses, GetUnreadMessagesErrors, GetUnreadMessagesResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses, WriteMessageData, WriteMessageErrors, WriteMessageResponses } from './types.gen';
+import type { AddCodeData, AddCodeErrors, AddCodeResponses, AddToConversationData, AddToConversationErrors, AddToConversationResponses, AllowModelCallErrors, AllowModelCallResponses, AnswerDecisionData, AnswerDecisionErrors, AnswerDecisionResponses, AskData, AskErrors, AskGithubErrors, AskResponses, ClientOptions, ComeBackErrors, ConfirmMessageErrors, ConfirmMessageResponses, CreateGoalData, CreateGoalErrors, CreateGoalResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueWithGoalData, CreateIssueWithGoalErrors, CreateIssueWithGoalResponses, EndSessionErrors, EndSessionResponses, FollowSignalsErrors, FollowSignalsResponses, GetAssignmentErrors, GetAssignmentResponses, GetGoalErrors, GetGoalResponses, GetIssueChangeErrors, GetIssueChangeResponses, GetIssueCodeErrors, GetIssueCodeOriginsErrors, GetIssueCodeOriginsResponses, GetIssueCodeResponses, GetIssueErrors, GetIssueHistoryErrors, GetIssueHistoryResponses, GetIssueResponses, GetMapErrors, GetMapResponses, GetRunAtifErrors, GetRunAtifResponses, GetRunCodeErrors, GetRunCodeResponses, GetRunConversationErrors, GetRunConversationResponses, GetRunMessagesErrors, GetRunMessagesResponses, GetSessionErrors, GetSessionResponses, GetUnreadMessagesErrors, GetUnreadMessagesResponses, GetVersionErrors, GetVersionResponses, HandInData, HandInErrors, HandInResponses, ListDocumentCommentsErrors, ListDocumentCommentsResponses, ListIssuesErrors, ListIssuesResponses, ListMapsErrors, ListMapsResponses, ListOpenDecisionsErrors, ListOpenDecisionsResponses, ListVersionsErrors, ListVersionsResponses, ReopenCommentErrors, ReopenCommentResponses, ReplyToCommentData, ReplyToCommentErrors, ReplyToCommentResponses, ResolveCommentErrors, ResolveCommentResponses, SaveVersionData, SaveVersionErrors, SaveVersionResponses, WriteCommentData, WriteCommentErrors, WriteCommentResponses, WriteDocumentCommentData, WriteDocumentCommentErrors, WriteDocumentCommentResponses, WriteMessageData, WriteMessageErrors, WriteMessageResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -866,6 +866,33 @@ export function handleConfirmMessage(response?: HandleConfirmMessageResponse | H
     }, options);
 }
 
+export type HandleAskResponse = {
+    body: AskResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `POST /api/run/question` operation.
+ */
+export function handleAsk(response?: HandleAskResponse | HttpResponseResolver<never, AskData['body'], null | AskErrors[400] | AskErrors[401] | AskErrors[403] | AskErrors[404] | AskErrors[409] | AskErrors[500]>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, AskData['body']>(`${options?.baseUrl ?? '*'}/api/run/question`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleHandInResponse = {
     body: HandInResponses[202];
     status?: 202;
@@ -1308,6 +1335,10 @@ export type MswHandlerFactories = {
      */
     confirmMessage: typeof handleConfirmMessage;
     /**
+     * Handler for the `POST /api/run/question` operation.
+     */
+    ask: typeof handleAsk;
+    /**
      * Handler for the `POST /api/run/result` operation.
      */
     handIn: typeof handleHandIn;
@@ -1397,6 +1428,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         addToConversation: wrap(handleAddToConversation),
         getUnreadMessages: wrap(handleGetUnreadMessages),
         confirmMessage: wrap(handleConfirmMessage),
+        ask: wrap(handleAsk),
         handIn: wrap(handleHandIn),
         getRunAtif: wrap(handleGetRunAtif),
         getRunCode: wrap(handleGetRunCode),
@@ -1445,6 +1477,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.addCode, overrides.addCode),
             invoke(pick.addToConversation, overrides.addToConversation),
             invoke(pick.getUnreadMessages, overrides.getUnreadMessages),
+            invoke(pick.ask, overrides.ask),
             invoke(pick.handIn, overrides.handIn),
             invoke(pick.askGithub, overrides.askGithub),
             invoke(pick.getGoal, overrides.getGoal),

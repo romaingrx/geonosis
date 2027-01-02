@@ -50,7 +50,7 @@ const MERGE: Decision = {
 	},
 	version: HEAD,
 	question: "Do you want to merge this?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 
@@ -234,12 +234,17 @@ describe("the change on the page of an issue", () => {
 		]);
 	});
 
-	it("names a question before the run that goes on", async () => {
+	it("names a question, then the run that goes on", async () => {
 		await openChange({
 			decisions: [MERGE],
 			runs: [{ ...RUN, status: "started" }],
 		});
-		expect(await findFacts("Status")).toHaveTextContent("Waits for an answer");
+		expect(rows("Status").map((row) => row.textContent)).toEqual([
+			"ShipStep 4 of 5",
+			"Waits for an answer",
+			expect.stringMatching(/^Build is running/),
+			"See the code",
+		]);
 	});
 
 	it("shows the stage and the place of the work while the change loads", async () => {

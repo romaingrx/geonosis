@@ -33,7 +33,7 @@ const makeDecision = (
 	subject,
 	version: "1",
 	question: "Go on?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 	...fields,
 });
@@ -47,7 +47,11 @@ const PLANS = [
 
 describe("askedRunOf", () => {
 	it("is the run that asked", () => {
-		const question = makeDecision({ kind: "question", issue: 7, run: "build" });
+		const question = makeDecision({
+			kind: "question",
+			issue: 7,
+			asker: { kind: "run", run: "build" },
+		});
 		expect(askedRunOf(question, PLANS)?.id).toBe("build");
 	});
 
@@ -65,7 +69,7 @@ describe("askedRunOf", () => {
 describe("askedRunIds", () => {
 	it("leaves out the questions that have an answer", () => {
 		const answered = makeDecision(
-			{ kind: "question", issue: 7, run: "first plan" },
+			{ kind: "question", issue: 7, asker: { kind: "run", run: "first plan" } },
 			{
 				state: {
 					kind: "answered",
@@ -79,7 +83,11 @@ describe("askedRunIds", () => {
 				},
 			},
 		);
-		const open = makeDecision({ kind: "question", issue: 7, run: "build" });
+		const open = makeDecision({
+			kind: "question",
+			issue: 7,
+			asker: { kind: "run", run: "build" },
+		});
 		expect(askedRunIds([answered, open], PLANS)).toEqual(new Set(["build"]));
 	});
 });

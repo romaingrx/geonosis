@@ -32,7 +32,7 @@ const ask = (
 	subject,
 	version: "1",
 	question: "Go on?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state,
 });
 const ANSWERED: Decision["state"] = {

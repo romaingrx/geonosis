@@ -256,7 +256,7 @@ msgstr "{name} en attente"
 msgid "{number, plural, one {Its build} other {Last of # builds}}"
 msgstr "{number, plural, one {Sa construction} other {La dernière de # constructions}}"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/open-comment-count.tsx
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
 msgstr "{openComments, plural, one {# commentaire ouvert} other {# commentaires ouverts}}"
 
@@ -312,6 +312,10 @@ msgstr "+{hidden} autres"
 msgid "+{overflow} more"
 msgstr "+{overflow} autres"
 
+#: ../../apps/web/src/features/issues/change/waiting.tsx
+msgid "<0/> asks {asked}"
+msgstr "<0/> demande à {asked}"
+
 #: ../../apps/web/src/features/issues/change/asked-run.tsx
 msgid "<0/> said"
 msgstr "<0/> a dit"
@@ -359,7 +363,7 @@ msgstr "Ajouter un critère"
 msgid "Add a description"
 msgstr "Ajouter une description"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Add a reason"
 msgstr "Ajouter une raison"
 
@@ -958,6 +962,10 @@ msgstr "Du commit <0/>, enregistrée <1/>"
 #: ../ui/src/commands/groups.ts
 msgid "General"
 msgstr "Général"
+
+#: ../../apps/web/src/features/issues/change/waiting.tsx
+msgid "Geonosis asks {asked}"
+msgstr "Geonosis demande à {asked}"
 
 #: ../../apps/web/src/features/issues/conversation/run-conversation.tsx
 msgid "Geonosis could not read the newest part yet."
@@ -1718,7 +1726,7 @@ msgstr "Lire toute la conversation"
 msgid "Reading {file}"
 msgstr "Lit {file}"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Reason"
 msgstr "Raison"
 
@@ -1901,23 +1909,23 @@ msgstr "Vues enregistrées"
 msgid "Saving…"
 msgstr "Enregistrement…"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Say no"
 msgstr "Dire non"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Say no to this goal?"
 msgstr "Dire non à cet objectif ?"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Say why"
 msgstr "Dites pourquoi"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Say yes"
 msgstr "Dire oui"
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "Say yes to the new version?"
 msgstr "Dire oui à la nouvelle version ?"
 
@@ -1990,6 +1998,10 @@ msgstr "Sélection"
 #: ../../apps/web/src/features/issues/conversation/message-form.tsx
 msgid "Send"
 msgstr "Envoyer"
+
+#: ../../apps/web/src/features/issues/answers/write-form.tsx
+msgid "Send answer"
+msgstr "Envoyer la réponse"
 
 #: ../../apps/web/src/features/issues/conversation/message-view.tsx
 msgid "sent, read after this step"
@@ -2277,7 +2289,7 @@ msgstr "C’est la première version."
 msgid "This is the plan. No code is proven yet."
 msgstr "C’est le plan. Aucun code n’est encore prouvé."
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "This issue then stops. A new goal needs a new issue."
 msgstr "Cette issue s’arrête alors. Un nouvel objectif demande une nouvelle issue."
 
@@ -2289,7 +2301,7 @@ msgstr "Peut-être déjà dépassé"
 msgid "This page keeps trying. Leave it open."
 msgstr "Cette page réessaie. Laissez-la ouverte."
 
-#: ../../apps/web/src/features/issues/answers/answer-form.tsx
+#: ../../apps/web/src/features/issues/answers/pick-form.tsx
 msgid "This question changed while this page was open."
 msgstr "Cette question a changé pendant que cette page était ouverte."
 
@@ -2454,7 +2466,7 @@ msgstr "En attente de vous"
 msgid "Waits for"
 msgstr "Attend"
 
-#: ../../apps/web/src/features/issues/change/open-decision.tsx
+#: ../../apps/web/src/features/issues/change/waiting.tsx
 msgid "Waits for {asked}"
 msgstr "Attend {asked}"
 
@@ -2542,6 +2554,14 @@ msgstr "Écrire les vérifications"
 msgid "Write to the agent"
 msgstr "Écrire à l’agent"
 
+#: ../../apps/web/src/features/issues/answers/write-form.tsx
+msgid "Write your answer"
+msgstr "Écrivez votre réponse"
+
+#: ../../apps/web/src/features/issues/answers/write-form.tsx
+msgid "Write your answer, or add to one of these"
+msgstr "Écrivez votre réponse, ou complétez une de celles-ci"
+
 #: ../../apps/web/src/features/issues/run-labels.ts
 msgid "Wrong check"
 msgstr "Vérification erronée"
@@ -2564,6 +2584,10 @@ msgstr "Vous avez écrit :"
 #: ../ui/src/forms/form-navigation-guard.tsx
 msgid "You’ll lose anything you’ve entered in this form."
 msgstr "Tout ce que vous avez saisi dans ce formulaire sera perdu."
+
+#: ../../apps/web/src/features/issues/answers/write-form.tsx
+msgid "Your answer"
+msgstr "Votre réponse"
 
 #: ../logic/src/errors/display.ts
 msgid "Your last change may not be saved. Check your connection, then reload the page before you try again."

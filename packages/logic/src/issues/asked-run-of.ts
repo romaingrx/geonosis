@@ -6,7 +6,7 @@ export function askedRunOf(
 	runs: ReadonlyArray<Run>,
 ): Run | undefined {
 	if (subject.kind === "question") {
-		return runs.find(({ id }) => id === subject.run);
+		return runs.find(({ id }) => id === subject.asker.run);
 	}
 	if (subject.kind === "map_change") {
 		return runs.findLast(

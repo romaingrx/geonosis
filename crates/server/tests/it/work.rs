@@ -6,6 +6,7 @@ use api::{
     changes::Covered,
     checks::FilePath,
     commits::{BuiltPart, CommitHash as WireCommit},
+    decisions::NewQuestion,
     goals::{Criterion, GoalText, Horizon},
     issues::Issue,
     repos::RepoName,
@@ -176,6 +177,13 @@ pub(crate) fn agents() -> Agents {
 /// A service for this caller, without a request.
 pub(crate) fn service<T: From<Context>>(pool: &PgPool, caller: Caller) -> T {
     Context::new(pool.clone(), caller).into()
+}
+
+pub(crate) fn asking(question: &str) -> NewQuestion {
+    NewQuestion {
+        question: question.to_owned(),
+        suggestions: vec!["Both".to_owned(), "Only sums".to_owned()],
+    }
 }
 
 impl Work {
@@ -431,8 +439,7 @@ impl Work {
         run: RunId,
         question: &str,
     ) -> Result<(), HandInError> {
-        let options = ["Both".to_owned(), "Only sums".to_owned()];
-        let question = RunQuestion::parse(question, &options).unwrap();
+        let question = RunQuestion::try_from(asking(question)).unwrap();
         let runs: Runs = service(&self.pool, caller);
         let product = &self.product.name;
         runs.ask(product, run, &question, self.now).await
@@ -441,7 +448,8 @@ impl Work {
     /// The open questions, each with an answer that chooses its first option.
     pub(crate) async fn open_decisions(&self) -> Vec<(DecisionId, NewAnswer)> {
         let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
-            "select id, version, options ->> 0 from decision where answer is null order by id",
+            "select id, version, coalesce(input -> 'options', input -> 'suggestions') ->> 0
+            from decision where answer is null order by id",
         )
         .fetch_all(&self.pool)
         .await

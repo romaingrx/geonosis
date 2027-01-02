@@ -29,7 +29,7 @@ const OPEN: Decision = {
 	subject: { kind: "goal", goal: 1 },
 	version: "1",
 	question: "Go on?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 
@@ -37,23 +37,21 @@ describe("workNow", () => {
 	const started = makeRun({ status: "started" });
 	const asked = makeRun({ status: "asked" });
 
-	it("names an open question before a run", () => {
-		expect(workNow([OPEN], [started])).toEqual({ kind: "question" });
+	it("names a question and the run that goes on", () => {
+		expect(workNow([OPEN], [started])).toEqual({
+			isAsked: true,
+			run: started,
+		});
+		expect(workNow([OPEN], [asked])).toEqual({ isAsked: true });
 	});
 
 	it("names a run at work before one that waits", () => {
-		expect(workNow([], [started, asked])).toEqual({
-			kind: "run",
-			run: started,
-		});
-		expect(workNow([], [makeRun(), asked])).toEqual({
-			kind: "run",
-			run: asked,
-		});
+		expect(workNow([], [started, asked]).run).toBe(started);
+		expect(workNow([], [makeRun(), asked]).run).toBe(asked);
 	});
 
 	it("is nothing once every run is over", () => {
-		expect(workNow([], [makeRun()])).toBeUndefined();
+		expect(workNow([], [makeRun()])).toEqual({ isAsked: false });
 	});
 });
 

@@ -103,6 +103,7 @@ impl Pod {
                     token: TokenFile::new(token),
                 },
             },
+            tools: None,
         };
         Self { folder, task }
     }

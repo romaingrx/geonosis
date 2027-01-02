@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use api::{
     code::{CodePart, CodePiece},
+    decisions::NewQuestion,
     errors::ErrorBody,
     messages::UnreadMessages,
     runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
@@ -90,6 +91,8 @@ impl Core {
         // A redirect would turn a hand-in into a question.
         let http = Client::builder()
             .redirect(Policy::none())
+            // The settings of a repo can name one, which would then get the token.
+            .no_proxy()
             .build()
             .map_err(CoreError::Start)?;
         Ok(Self {
@@ -102,6 +105,12 @@ impl Core {
     pub(crate) async fn assignment(&self) -> Result<Assignment, CoreError> {
         let answer = self.call("run", |to| self.http.get(to)).await?;
         answer.read()
+    }
+
+    pub(crate) async fn ask(&self, question: &NewQuestion) -> Result<(), CoreError> {
+        self.call("run/question", |to| self.http.post(to).json(question))
+            .await?;
+        Ok(())
     }
 
     /// The same part can come twice.

@@ -16,6 +16,7 @@ backon.workspace = true
 clap.workspace = true
 num-traits.workspace = true
 reqwest.workspace = true
+rmcp.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror = { workspace = true, features = ["std"] }

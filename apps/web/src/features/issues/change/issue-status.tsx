@@ -1,7 +1,9 @@
 import {
 	type ChangeDetails,
+	isAtWork,
 	type Issue,
 	issueStates,
+	type Run,
 	workNow,
 } from "@geonosis/logic/issues";
 import { StatusDot, StatusGlyph } from "@geonosis/ui/components/status";
@@ -39,7 +41,7 @@ export function IssueStatus({ issue, change, isLoading }: IssueStatusProps) {
 				{i18n._(label)}
 			</PropertyRow>
 			{change ? (
-				<NowRow issue={issue} change={change} />
+				<WorkRows issue={issue} change={change} />
 			) : isLoading ? (
 				<PropertyRow>
 					<Skeleton className="h-4 w-32" />
@@ -49,38 +51,42 @@ export function IssueStatus({ issue, change, isLoading }: IssueStatusProps) {
 	);
 }
 
-interface NowRowProps {
+interface WorkRowsProps {
 	issue: Issue;
 	change: ChangeDetails;
 }
 
-function NowRow({ issue, change: { decisions, runs } }: NowRowProps) {
+function WorkRows({ issue, change: { decisions, runs } }: WorkRowsProps) {
+	const { t } = useLingui();
+	const { isAsked, run } = workNow(decisions, runs);
+	return (
+		<>
+			{isAsked ? (
+				<PropertyRow icon={<StatusDot tone="accent" decorative />}>
+					{t`Waits for an answer`}
+				</PropertyRow>
+			) : null}
+			{run ? <RunRows issue={issue.number} run={run} /> : null}
+			{isAsked || run || issue.state === "closed" ? null : (
+				<PropertyRow icon={<StatusGlyph stage="pending" decorative />}>
+					{t`Nothing runs`}
+				</PropertyRow>
+			)}
+		</>
+	);
+}
+
+function RunRows({ issue, run }: { issue: number; run: Run }) {
 	const { t, i18n } = useLingui();
-	const now = workNow(decisions, runs);
-	if (now === undefined) {
-		return issue.state === "closed" ? null : (
-			<PropertyRow icon={<StatusGlyph stage="pending" decorative />}>
-				{t`Nothing runs`}
-			</PropertyRow>
-		);
-	}
-	if (now.kind === "question") {
-		return (
-			<PropertyRow icon={<StatusDot tone="accent" decorative />}>
-				{t`Waits for an answer`}
-			</PropertyRow>
-		);
-	}
-	const { id, job, status, created_at: since } = now.run;
-	const name = i18n._(JOBS[job]);
-	const isRunning = status === "started";
+	const name = i18n._(JOBS[run.job]);
+	const isRunning = isAtWork(run);
 	return (
 		<>
 			<PropertyRow
 				icon={
 					<StatusGlyph stage={isRunning ? "active" : "pending"} decorative />
 				}
-				end={<Time date={since} format="compact" />}
+				end={<Time date={run.created_at} format="compact" />}
 			>
 				{isRunning ? (
 					<Trans>{name} is running</Trans>
@@ -88,9 +94,9 @@ function NowRow({ issue, change: { decisions, runs } }: NowRowProps) {
 					<Trans>{name} waits to start</Trans>
 				)}
 			</PropertyRow>
-			{isRunning && job === "build" ? (
+			{isRunning && run.job === "build" ? (
 				<PropertyRow icon={<span />}>
-					<LiveCodeLink issue={issue.number} run={id}>
+					<LiveCodeLink issue={issue} run={run.id}>
 						{t`See the code`}
 					</LiveCodeLink>
 				</PropertyRow>

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into decision\n            (product, subject, goal_id, issue_id, run_id, from_run, version, question, options,\n            asked_id)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n        on conflict do nothing\n        returning id",
+  "query": "insert into decision\n            (product, subject, goal_id, issue_id, run_id, from_run, version, question, input,\n            asked_id)\n        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n        on conflict do nothing\n        returning id",
   "describe": {
     "columns": [
       {
@@ -49,5 +49,5 @@
       false
     ]
   },
-  "hash": "2d41ce3ce4ea6403426d35deaebe34e6886d66e6cd2aa48b7d6bdf7aefbaf1cf"
+  "hash": "0785f065739391e27d78e95bd20fa9c517d9dc08f3a95c515d8804b6b5eb3a0d"
 }

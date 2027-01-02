@@ -10,5 +10,6 @@ mod issues;
 mod live_code;
 mod messages;
 mod product;
+mod tools;
 mod work;
 mod world;

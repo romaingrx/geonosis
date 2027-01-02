@@ -71,6 +71,7 @@ export {
 	issueSearchSchema,
 	issueStates,
 	newIssueTitleSchema,
+	ownWordsSchema,
 } from "./schema";
 export { issueKeys, type PartFile } from "./keys";
 export { workNow } from "./work-now";

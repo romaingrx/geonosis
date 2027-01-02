@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use api::{
-    decisions::{AnswerReason, Topic},
+    decisions::{AnswerReason, Input, Topic},
     runs::RunResult,
 };
 use kernel::{
@@ -100,6 +100,8 @@ pub(crate) struct Words {
 /// What an earlier run of the same job asked, and what a person said.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Earlier {
+    /// The run that asked.
+    pub run: RunId,
     pub question: String,
     /// What the run that asked had done when it ended. None when core ended it.
     pub summary: Option<String>,
@@ -124,11 +126,12 @@ pub(super) struct AskedRow {
     pub(super) goal: Option<i32>,
     pub(super) issue: Option<i32>,
     pub(super) run: Option<KeyColumn>,
+    pub(super) from_run: bool,
     pub(super) report: Option<Json<RunResult>>,
     pub(super) summary: Option<String>,
     pub(super) version: String,
     pub(super) question: String,
-    pub(super) options: Json<Vec<Choice>>,
+    pub(super) input: Json<Input>,
     pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
     pub(super) asked_at: OffsetDateTime,
@@ -144,7 +147,7 @@ pub(super) struct Asked {
     pub(super) subject: SubjectColumn,
     pub(super) issue: Option<IssueId>,
     pub(super) version: Version,
-    pub(super) choices: Vec<Choice>,
+    pub(super) input: Input,
     pub(super) is_open: bool,
     /// A run asked it, not core.
     pub(super) is_from_run: bool,
@@ -180,8 +183,8 @@ pub(super) async fn asked(
         r#"select decision.id as "id: KeyColumn", decision.product as "product: ProductColumn",
             subject as "subject: SubjectColumn", goal.number as "goal?",
             issue.number as "issue?", run_id as "run: KeyColumn",
-            run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
-            options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
+            from_run, run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
+            decision.input as "input: Json<Input>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
             uuid_extract_timestamp(decision.id) as "asked_at!",
             answer as "answer: ChoiceColumn", reason, answerer.login as "answered_by?", answered_at
         from decision
@@ -258,18 +261,26 @@ pub(crate) async fn of_issue(
 pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
     sqlx::query_as!(
         Earlier,
-        r#"select question, asker.summary, answer as "answer!: ChoiceColumn",
+        r#"select asker.id as "run: KeyColumn", question, asker.summary, answer as "answer!: ChoiceColumn",
             reason
         from run
         join run asker on asker.issue_id = run.issue_id and asker.job = run.job
             and asker.id < run.id
         join decision on decision.run_id = asker.id and from_run and answer is not null
         where run.id = $1
-        order by decision.id"#,
+        order by asker.id, decision.id"#,
         run.uuid(),
     )
     .fetch_all(db)
     .await
+}
+
+pub(super) async fn count_from_run(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<i64> {
+    let count = sqlx::query_scalar!(
+        r#"select count(*) as "count!" from decision where run_id = $1 and from_run"#,
+        run.uuid(),
+    );
+    count.fetch_one(db).await
 }
 
 /// What this question about a merge of this issue covers.
@@ -402,7 +413,7 @@ pub(super) async fn insert(
 ) -> sqlx::Result<Option<DecisionId>> {
     let id = sqlx::query_scalar!(
         "insert into decision
-            (product, subject, goal_id, issue_id, run_id, from_run, version, question, options,
+            (product, subject, goal_id, issue_id, run_id, from_run, version, question, input,
             asked_id)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         on conflict do nothing
@@ -415,7 +426,7 @@ pub(super) async fn insert(
         new.about.is_from_run(),
         new.version.as_str(),
         new.text,
-        Json(&new.choices) as Json<&Vec<Choice>>,
+        Json(&new.input) as Json<&Input>,
         asked.uuid(),
     )
     .fetch_optional(db)
@@ -446,7 +457,7 @@ pub(super) async fn lock(
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
             issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
-            options as "options: Json<Vec<Choice>>", answer is null as "is_open!", from_run
+            input as "input: Json<Input>", answer is null as "is_open!", from_run
         from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
@@ -458,7 +469,7 @@ pub(super) async fn lock(
         subject: row.subject,
         issue: row.issue.map(IssueId::from),
         version: Version::new(row.version),
-        choices: row.options.0,
+        input: row.input.0,
         is_open: row.is_open,
         is_from_run: row.from_run,
     }))

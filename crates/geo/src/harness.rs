@@ -7,8 +7,9 @@
 mod claude_code;
 mod program;
 
-use std::{fmt, io, path::PathBuf};
+use std::{collections::BTreeMap, fmt, io, path::PathBuf};
 
+use api::runs::{ADDRESS, TOKEN_FILE};
 use async_trait::async_trait;
 use num_traits::ToPrimitive as _;
 use serde_json::Value;
@@ -68,6 +69,29 @@ pub struct Task {
     /// The JSON Schema of the answer.
     pub schema: Value,
     pub model: Model,
+    /// Its tools come on top of those of the harness.
+    pub tools: Option<ToolServer>,
+}
+
+/// How to start the server of [`crate::tools`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToolServer {
+    pub program: PathBuf,
+    pub arguments: Vec<String>,
+    pub environment: BTreeMap<String, String>,
+}
+
+impl ToolServer {
+    pub(crate) fn new(program: PathBuf, address: String, token: &TokenFile) -> Self {
+        let token = token.path().display().to_string();
+        Self {
+            program,
+            arguments: vec!["serve-tools".to_owned()],
+            environment: [(ADDRESS, address), (TOKEN_FILE, token)]
+                .map(|(name, value)| (name.to_owned(), value))
+                .into(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

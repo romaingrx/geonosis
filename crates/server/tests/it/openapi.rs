@@ -7,8 +7,10 @@ use kernel::{
     issues::Title,
     messages::Words,
     products::ProductName,
+    reasons::Reason,
 };
 use serde_json::{Value, json};
+use server::decisions::{Choice, RunQuestion};
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
 
@@ -49,6 +51,18 @@ fn the_contract_and_the_kernel_agree_on_the_longest_texts() {
     assert_eq!(remark["maxLength"], json!(Remark::MAX_CHARACTERS));
     let message = &contract()["components"]["schemas"]["NewMessage"]["properties"]["text"];
     assert_eq!(message["maxLength"], json!(Words::MAX_CHARACTERS));
+    let answer = &contract()["components"]["schemas"]["NewAnswer"]["properties"];
+    assert_eq!(answer["option"]["maxLength"], json!(Choice::MAX_CHARACTERS));
+    assert_eq!(answer["reason"]["maxLength"], json!(Reason::MAX_CHARACTERS));
+    let question = &contract()["components"]["schemas"]["NewQuestion"]["properties"];
+    assert_eq!(
+        question["question"]["maxLength"],
+        json!(RunQuestion::MAX_CHARACTERS)
+    );
+    assert_eq!(
+        question["suggestions"]["maxItems"],
+        json!(RunQuestion::MAX_SUGGESTIONS)
+    );
     let quote = &contract()["components"]["schemas"]["TextQuote"]["properties"];
     let limits = [QUOTE_LIMIT, CONTEXT_LIMIT, CONTEXT_LIMIT].map(|limit| json!(limit));
     assert_eq!(

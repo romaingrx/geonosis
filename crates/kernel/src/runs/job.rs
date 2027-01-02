@@ -249,7 +249,7 @@ impl Job {
             Self::Build { .. } | Self::Combine { .. } => {
                 matches!(output, Output::Built(parts) if self
                     .change(parts.clone())
-                    .is_some_and(|change| change.is_whole()))
+                    .is_some_and(|change| change.fits_base()))
             }
             Self::Check { .. } => matches!(output, Output::Map(_)),
             Self::Land(_) => matches!(output, Output::Landed(_)),

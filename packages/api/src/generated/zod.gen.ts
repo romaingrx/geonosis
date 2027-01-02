@@ -35,6 +35,20 @@ export const zApprovedEdit = z.object({
     version: z.string()
 });
 
+/**
+ * The answer lets the job of the run try again.
+ */
+export const zAsker = z.union([
+    z.object({
+        kind: z.enum(['run']),
+        run: z.uuid()
+    }),
+    z.object({
+        kind: z.enum(['core']),
+        run: z.uuid().nullable()
+    })
+]);
+
 export const zAtifAgent = z.object({
     name: z.string(),
     version: z.string().nullish()
@@ -363,6 +377,21 @@ export const zGoalText = z.object({
     why: z.string().min(1)
 });
 
+/**
+ * How a person can answer. The server saves it and the page draws it, so another way to answer
+ * is one more kind.
+ */
+export const zInput = z.union([
+    z.object({
+        kind: z.enum(['pick']),
+        options: z.array(z.string())
+    }),
+    z.object({
+        kind: z.enum(['write']),
+        suggestions: z.array(z.string())
+    })
+]);
+
 export const zIssueState = z.enum([
     'plan',
     'build',
@@ -504,14 +533,22 @@ export const zContent = z.union([
 ]);
 
 export const zNewAnswer = z.object({
-    option: z.string(),
-    reason: z.string().min(1).nullable(),
+    option: z.string().min(1).max(10000),
+    reason: z.string().min(1).max(10000).nullable(),
     version: z.string()
 });
 
 export const zNewMessage = z.object({
     id: z.uuid(),
     text: z.string().min(1).max(4000)
+});
+
+/**
+ * What a run asks the owner of its issue, and what an agent writes to ask it.
+ */
+export const zNewQuestion = z.object({
+    question: z.string().min(1).max(2000),
+    suggestions: z.array(z.string()).max(10).optional()
 });
 
 export const zNewReply = z.object({
@@ -692,9 +729,9 @@ export const zDecisionSubject = z.union([
         run: z.uuid()
     }),
     z.object({
+        asker: zAsker,
         issue: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
-        kind: z.enum(['question']),
-        run: z.uuid().nullable()
+        kind: z.enum(['question'])
     }),
     z.object({
         found: zFailedChecks.nullable(),
@@ -1109,7 +1146,7 @@ export const zDecisionState = z.union([
  */
 export const zDecision = z.object({
     id: z.uuid(),
-    options: z.array(z.string()),
+    input: zInput,
     product: zProductName,
     question: z.string(),
     state: zDecisionState,
@@ -1713,6 +1750,13 @@ export const zConfirmMessagePath = z.object({
 });
 
 export const zConfirmMessageResponse = z.void();
+
+export const zAskBody = zNewQuestion;
+
+/**
+ * It is saved
+ */
+export const zAskResponse = z.void();
 
 export const zHandInBody = zHandIn;
 

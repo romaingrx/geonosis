@@ -23,13 +23,16 @@ mod inbox;
 mod live_code;
 mod outbox;
 
+pub(crate) use self::duty::schema;
 use self::{
     check::check, conversation::Conversation, duty::Duty, inbox::CoreInbox, live_code::LiveCode,
 };
 use crate::{
     checkout::{Checkout, GitError, Unfinished},
     core::{Core, CoreError},
-    harness::{Ending, Event, Gateway, Harness, HarnessError, Inbox, Model, OnEvent, Task},
+    harness::{
+        Ending, Event, Gateway, Harness, HarnessError, Inbox, Model, OnEvent, Task, ToolServer,
+    },
     product::ProductError,
     reason::reason,
     token::{TokenFile, without_tokens},
@@ -41,6 +44,8 @@ pub struct Settings {
     pub token: TokenFile,
     pub gateway: Gateway,
     pub folder: PathBuf,
+    /// `geo` itself, which the harness starts again for its tools.
+    pub program: PathBuf,
 }
 
 #[derive(Debug, Error)]
@@ -50,8 +55,8 @@ pub enum SettingsError {
         name: &'static str,
         source: VarError,
     },
-    #[error("cannot tell the current folder")]
-    Folder(#[from] io::Error),
+    #[error("cannot tell the current folder or program")]
+    Place(#[from] io::Error),
 }
 
 #[derive(Debug, Error)]
@@ -105,11 +110,12 @@ impl Settings {
                 token: TokenFile::new(setting(GATEWAY_TOKEN_FILE)?.into()),
             },
             folder: env::current_dir()?,
+            program: env::current_exe()?,
         })
     }
 }
 
-fn setting(name: &'static str) -> Result<String, SettingsError> {
+pub(crate) fn setting(name: &'static str) -> Result<String, SettingsError> {
     env::var(name).map_err(|source| SettingsError::Setting { name, source })
 }
 
@@ -271,6 +277,13 @@ async fn ask_agent(
             effort: agent.effort.clone(),
             gateway: settings.gateway.clone(),
         },
+        tools: duty.may_ask().then(|| {
+            ToolServer::new(
+                settings.program.clone(),
+                settings.address.clone(),
+                &settings.token,
+            )
+        }),
     };
     let mut live_code = match duty {
         Duty::Build => {

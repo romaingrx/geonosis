@@ -3,7 +3,10 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::Criterion;
-use crate::{checkout::Checkout, work::WorkError};
+use crate::{
+    checkout::{Checkout, Unfinished},
+    work::WorkError,
+};
 
 /// The hidden checks that you wrote.
 #[derive(Deserialize, ToSchema)]
@@ -34,6 +37,9 @@ impl Checks {
         checkout: &Checkout,
     ) -> Result<(RunResult, String), WorkError> {
         let commit = checkout.push().await??;
+        if commit == *checkout.base() {
+            return Err(Unfinished::NoCommit.into());
+        }
         let checks = self.checks.into_iter().map(|check| WrittenCheck {
             name: check.name,
             proves: check.proves.into_iter().map(Criterion::covered).collect(),

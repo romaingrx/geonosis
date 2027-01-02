@@ -16,7 +16,7 @@ const ROW = "flex min-h-10 items-center gap-2.5 px-3 py-2";
 
 interface OpenDecisionProps {
 	question: string;
-	asked: string;
+	waiting: ReactNode;
 	hasDraft: boolean;
 	isOpen: boolean;
 	/** Undefined for the only question, which cannot fold. */
@@ -28,7 +28,7 @@ interface OpenDecisionProps {
 
 export function OpenDecision({
 	question,
-	asked,
+	waiting,
 	hasDraft,
 	isOpen,
 	onOpenChange,
@@ -53,11 +53,7 @@ export function OpenDecision({
 						"min-w-0 truncate",
 					)}
 				>
-					{hasDraft && !isOpen ? (
-						<Trans>Draft</Trans>
-					) : (
-						<Trans>Waits for {asked}</Trans>
-					)}
+					{hasDraft && !isOpen ? <Trans>Draft</Trans> : waiting}
 				</span>
 			</span>
 		</>

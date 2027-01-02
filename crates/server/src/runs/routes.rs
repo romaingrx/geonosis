@@ -1,5 +1,6 @@
 use api::{
     code::CodePart,
+    decisions::NewQuestion,
     errors::{ErrorBody, ErrorCode},
     runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
     signals::Signal,
@@ -29,6 +30,7 @@ use super::{
 };
 use crate::{
     conversations::AppendError,
+    decisions::{InvalidQuestion, RunQuestion, RunQuestionError},
     http::{self, Failure, Json, OpenRequests, TooManyRequests, UsualErrors},
     issues::InvalidPlan,
     journal::JournalError,
@@ -41,12 +43,13 @@ use crate::{
 };
 
 #[derive(OpenApi)]
-#[openapi(paths(get_assignment, add_to_conversation, add_code, hand_in))]
+#[openapi(paths(get_assignment, ask, add_to_conversation, add_code, hand_in))]
 pub(crate) struct Contract;
 
 pub(crate) fn routes() -> Router<Pods> {
     Router::new()
         .route("/run", get(get_assignment))
+        .route("/run/question", post(ask))
         .route("/run/conversation", post(add_to_conversation))
         .route("/run/code", post(add_code))
         .route("/run/result", post(hand_in))
@@ -135,6 +138,31 @@ async fn get_assignment(State(pods): State<Pods>, own: Own) -> Result<Json<Assig
         .assignment(&own.product, own.run, now, pods.product_addresses.as_ref())
         .await?;
     Ok(Json(assignment))
+}
+
+/// Ask the owner of the issue something. The run goes on, and the next run of the same job gets
+/// the answer. The same question can come twice.
+#[utoipa::path(
+    post,
+    path = "/run/question",
+    tag = "runs",
+    request_body = NewQuestion,
+    responses(
+        (status = NO_CONTENT, description = "It is saved"),
+        (status = UNAUTHORIZED, body = ErrorBody),
+        (status = FORBIDDEN, body = ErrorBody),
+        (status = NOT_FOUND, body = ErrorBody),
+        (status = CONFLICT, body = ErrorBody),
+        UsualErrors,
+    ),
+)]
+async fn ask(own: Own, Json(question): Json<NewQuestion>) -> Result<StatusCode, Failure> {
+    let question = RunQuestion::try_from(question)?;
+    let _permit = own.open_requests.admit(own.run)?;
+    let now = moments::now()?;
+    let product = &own.product.name;
+    own.runs.ask(product, own.run, &question, now).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Add to what core keeps of the agent's words. No pod can read them.
@@ -288,6 +316,12 @@ impl From<InvalidHandIn> for Failure {
     }
 }
 
+impl From<InvalidQuestion> for Failure {
+    fn from(error: InvalidQuestion) -> Self {
+        Self::new(ErrorCode::InvalidRequest, &error)
+    }
+}
+
 impl HandInError {
     const fn code(&self) -> ErrorCode {
         match self {
@@ -297,11 +331,12 @@ impl HandInError {
                 ErrorCode::NotAllowed
             }
             Self::NotAccepted(NotAccepted::Ended) => ErrorCode::RunEnded,
-            Self::NotAccepted(NotAccepted::WrongResult)
+            Self::NotAccepted(NotAccepted::WrongResult | NotAccepted::NothingNew)
             | Self::InvalidResult(_)
             | Self::NotPushed(_)
             | Self::OtherHistory(_)
             | Self::OtherParts
+            | Self::Question(RunQuestionError::TooMany)
             | Self::InvalidPlan(
                 InvalidPlan::UnknownCriterion(_)
                 | InvalidPlan::UnknownPromise(_)
@@ -317,6 +352,7 @@ impl HandInError {
             | Self::NoAuthor
             | Self::NotSquashed
             | Self::InvalidPlan(InvalidPlan::Database(_))
+            | Self::Question(RunQuestionError::Database(_))
             | Self::Database(_)
             | Self::GitHub(_)
             | Self::Silent(_) => ErrorCode::Internal,
