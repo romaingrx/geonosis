@@ -1,15 +1,16 @@
 import { ActivityEvent } from "@geonosis/ui/components/activity";
-import { StatusGlyph } from "@geonosis/ui/components/status";
+import { MoveIcon } from "@geonosis/ui/icons";
 import type { ReactNode } from "react";
+import { IconBullet } from "./icon-bullet";
 
 interface StateLineProps {
 	at: string;
 	children: ReactNode;
 }
 
-/** A move of the issue, which is over once it is in the history. */
+/** A move of the issue, forward or back. */
 export const StateLine = ({ at, children }: StateLineProps) => (
-	<ActivityEvent bullet={<StatusGlyph stage="ended" decorative />} time={at}>
+	<ActivityEvent bullet={<IconBullet icon={MoveIcon} />} time={at}>
 		{children}
 	</ActivityEvent>
 );
