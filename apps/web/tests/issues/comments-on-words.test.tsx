@@ -249,16 +249,25 @@ describe("a comment on words that a run said", () => {
 		);
 		await userEvent.type(await screen.findByRole("textbox"), "Ours");
 		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
-		const elsewhere = await screen.findByRole("button", {
-			name: /^Continue your reply to/,
-		});
-		expect(elsewhere).toBeEnabled();
-		await userEvent.click(
-			screen.getByRole("button", { name: /^Reply(?! to| and)/ }),
+		const elsewhere = { name: /^Continue your reply to/ };
+		await userEvent.click(await screen.findByRole("button", elsewhere));
+		const send = { name: /^Reply(?! to| and)/ };
+		await userEvent.click(await screen.findByRole("button", send));
+		expect(screen.getByRole("button", elsewhere)).toBeDisabled();
+		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
+		await userEvent.click(screen.getByRole("button", { name: /Plan/ }));
+		expect(await screen.findByRole("button", send)).toHaveAttribute(
+			"aria-disabled",
+			"true",
 		);
-		expect(elsewhere).toBeDisabled();
 		sending.dispatchEvent(new Event("refuse"));
-		await waitFor(() => expect(elsewhere).toBeEnabled());
+		await waitFor(() =>
+			expect(screen.getByRole("button", send)).not.toHaveAttribute(
+				"aria-disabled",
+				"true",
+			),
+		);
+		expect(screen.getByRole("button", elsewhere)).toBeEnabled();
 	});
 
 	it("keeps the box of a reply when the comment is resolved meanwhile", async () => {

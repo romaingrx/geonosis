@@ -88,6 +88,7 @@ export function CommentThread({
 							comments={comments}
 							comment={comment}
 							text={draft.text}
+							isSent={isSending}
 							onWrite={write}
 							onClose={() => {
 								comments.dropReply(id);

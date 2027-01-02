@@ -13,6 +13,8 @@ interface ReplyFormProps {
 	comments: Comments;
 	comment: Comment;
 	text: string | null;
+	/** Also when a form that is gone sends it. */
+	isSent: boolean;
 	onWrite: (text: string | null) => void;
 	onClose: () => void;
 	onResolved: () => void;
@@ -22,6 +24,7 @@ export function ReplyForm({
 	comments: { issue },
 	comment: { id, text: comment, resolved },
 	text: draft,
+	isSent,
 	onWrite,
 	onClose,
 	onResolved,
@@ -42,7 +45,7 @@ export function ReplyForm({
 			name={t`Reply to “${line}”`}
 			label={t`Reply`}
 			text={draft}
-			isSent={isPending}
+			isSent={isSent}
 			error={error}
 			onWrite={onWrite}
 			onSend={(text, action) => mutate({ text, resolve: action === RESOLVE })}
@@ -52,7 +55,7 @@ export function ReplyForm({
 				variant="outline"
 				size="sm"
 				pending={isPending && !isResolving}
-				disabled={isPending}
+				disabled={isSent}
 			>
 				{resolved ? <Trans>Reply and reopen</Trans> : <Trans>Reply</Trans>}
 			</SubmitButton>
@@ -63,7 +66,7 @@ export function ReplyForm({
 					size="sm"
 					hotkey="Mod+Alt+Enter"
 					pending={isPending && isResolving}
-					disabled={isPending}
+					disabled={isSent}
 				>
 					<Trans>Reply and resolve</Trans>
 				</SubmitButton>
