@@ -33,6 +33,7 @@ export function GoalPage({ goal, restored }: GoalPageProps) {
 						void navigate({
 							to: "/goals/$number",
 							params: { number: goal.number },
+							replace: true,
 							ignoreBlocker: true,
 						});
 					}

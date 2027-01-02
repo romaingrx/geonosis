@@ -1,13 +1,12 @@
 //! Nothing else reads or writes the tables `document` and `document_version`.
 
-use api::documents as wire;
 use kernel::{
     ids::{DocumentId, PersonId},
     products::ProductName,
 };
 use sqlx::{PgConnection, PgExecutor, types::Json};
 
-use super::{Content, Head, Kind, Listed, Version, VersionNumber};
+use super::{Content, Head, Kind, Listed, Stored, Version, VersionNumber};
 use crate::{
     columns::{LoginColumn, ProductColumn, json},
     context::Reader,
@@ -168,10 +167,10 @@ pub(super) async fn version_for(
     reader: Reader,
     document: DocumentId,
     number: VersionNumber,
-) -> sqlx::Result<Option<(Listed, wire::Content)>> {
+) -> sqlx::Result<Option<Stored>> {
     let row = sqlx::query!(
         r#"select number as "number: VersionNumber", login as "by: LoginColumn", saved_at as at,
-            jsonb_build_object('kind', document.kind, 'content', content) as "content!: Json<wire::Content>"
+            document.kind as "kind: Kind", content
         from document
         join document_version on document_id = document.id
         join person on person.id = saved_by
@@ -182,12 +181,13 @@ pub(super) async fn version_for(
     )
     .fetch_optional(db)
     .await?;
-    Ok(row.map(|row| {
-        let listed = Listed {
+    Ok(row.map(|row| Stored {
+        info: Listed {
             number: row.number,
             by: row.by.into(),
             at: row.at,
-        };
-        (listed, row.content.0)
+        },
+        kind: row.kind,
+        content: row.content,
     }))
 }

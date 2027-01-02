@@ -24,27 +24,18 @@ const sameWords = (
 ): boolean => a.text === b.text && a.check === b.check;
 
 /** Other words count as another meaning, which takes the number of the edit
- *  that makes it. The server refuses any other revision. */
+ *  that makes it. The server refuses any other revision. The id of a new
+ *  criterion starts with that number too, so no id comes back. */
 export function reviseCriteria(
 	rows: readonly CriterionWords[],
 	{ edit, criteria }: GoalBase,
 ): Criterion[] {
-	let highest = Math.max(
-		0,
-		...[...criteria, ...rows]
-			.map(({ id }) => Number(id))
-			.filter((id) => Number.isSafeInteger(id)),
-	);
-	return rows.map(({ id, text, check }) => {
+	const revision = edit + 1;
+	return rows.map(({ id, text, check }, index) => {
 		const before = criteria.find((one) => one.id === id);
 		return before !== undefined && sameWords(before, { text, check })
 			? before
-			: {
-					id: id ?? String((highest += 1)),
-					revision: edit + 1,
-					text,
-					check,
-				};
+			: { id: id ?? `${revision}.${index + 1}`, revision, text, check };
 	});
 }
 
@@ -70,24 +61,24 @@ export function needsNewYes(goal: Goal, text: GoalText): boolean {
 }
 
 export type CriterionDifference =
-	| { kind: "new" | "same"; id: string; after: Criterion }
+	| { kind: "new"; id: string; after: Criterion }
 	| { kind: "gone"; id: string; before: Criterion }
 	| { kind: "changed"; id: string; before: Criterion; after: Criterion };
 
-/** In the order of `after`, then those that are gone. */
+/** Those that differ: in the order of `after`, then those that are gone. */
 export function compareCriteria(
 	before: readonly Criterion[],
 	after: readonly Criterion[],
 ): CriterionDifference[] {
 	const gone = before.filter(({ id }) => after.every((one) => one.id !== id));
 	return [
-		...after.map((one): CriterionDifference => {
+		...after.flatMap((one): CriterionDifference[] => {
 			const { id } = one;
 			const old = before.find((other) => other.id === id);
-			if (old === undefined) return { kind: "new", id, after: one };
+			if (old === undefined) return [{ kind: "new", id, after: one }];
 			return sameWords(old, one)
-				? { kind: "same", id, after: one }
-				: { kind: "changed", id, before: old, after: one };
+				? []
+				: [{ kind: "changed", id, before: old, after: one }];
 		}),
 		...gone.map((one): CriterionDifference => ({
 			kind: "gone",

@@ -9,7 +9,7 @@ import { Button } from "@geonosis/ui/button";
 import { AlertIcon } from "@geonosis/ui/icons";
 import { Section } from "@geonosis/ui/patterns/section";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useApiClient } from "../../use-api-client";
 
@@ -30,10 +30,9 @@ export function NewerVersion({
 	children,
 }: NewerVersionProps) {
 	const { t } = useLingui();
-	const { data } = useSuspenseQuery(
-		versionsQueryOptions(useApiClient(), document),
-	);
-	const by = data.items.find((version) => version.number === number)?.by;
+	// A failure only hides the name. It must not take the words of the person away.
+	const { data } = useQuery(versionsQueryOptions(useApiClient(), document));
+	const by = data?.items.find((version) => version.number === number)?.by;
 	return (
 		<div className="flex flex-col gap-6 border-b pb-6">
 			<Alert>

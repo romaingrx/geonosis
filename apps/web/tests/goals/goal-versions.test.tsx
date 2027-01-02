@@ -76,7 +76,7 @@ const save = (user: UserEvent) =>
 	user.click(screen.getByRole("button", { name: /^Save goal/ }));
 const marked = (role: "insertion" | "deletion") =>
 	screen.queryAllByRole(role).map(({ textContent }) => textContent);
-const AGAIN = "ada has to say yes again after this change.";
+const NEEDS_YES = "This change needs a yes from ada.";
 
 describe("the editor of a goal", () => {
 	it("saves each field as one new version", async () => {
@@ -152,9 +152,9 @@ describe("the editor of a goal", () => {
 		await screen.findByRole("heading", { name: "Constants are folded" });
 		await user.keyboard("e");
 		await user.type(await field("Why"), " now");
-		expect(screen.queryByText(AGAIN)).not.toBeInTheDocument();
+		expect(screen.queryByText(NEEDS_YES)).not.toBeInTheDocument();
 		await user.type(await field("Outcome"), " again");
-		expect(await screen.findByText(AGAIN)).toBeVisible();
+		expect(await screen.findByText(NEEDS_YES)).toBeVisible();
 	});
 
 	it("keeps the words when somebody saved meanwhile, and shows what they changed", async () => {
@@ -189,6 +189,21 @@ describe("the editor of a goal", () => {
 				{ id: "2", revision: 3, text: "It keeps errors" },
 			],
 		});
+	});
+
+	it("keeps the words when nobody can say who saved meanwhile", async () => {
+		const user = userEvent.setup();
+		const { saveElsewhere } = keepVersions([FIRST]);
+		const { queryClient } = openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Constants are folded" });
+		await user.keyboard("e");
+		await user.type(await field("Outcome"), " again");
+		queryClient.removeQueries({ type: "inactive" });
+		server.use(handleListVersions(() => errorResponse("internal")));
+		saveElsewhere(SECOND);
+		await save(user);
+		expect(await screen.findByText("Version 2 is new")).toBeVisible();
+		expect(await field("Outcome")).toHaveValue("Constants are folded again");
 	});
 
 	it("keeps the words when the server refuses them", async () => {
@@ -282,6 +297,10 @@ describe("the versions of a goal", () => {
 			await screen.findByRole("heading", { name: "Constants are folded" }),
 		).toBeVisible();
 		expect(router.state.location.href).toBe("/goals/3");
+		router.history.back();
+		expect(
+			await screen.findByRole("button", { name: /^Restore this version/ }),
+		).toBeVisible();
 		expect(texts.slice(0, 3)).toEqual([FIRST, SECOND, THIRD]);
 		expect(texts[3]).toEqual({
 			...FIRST,

@@ -46,11 +46,24 @@ describe("the words that a person saves", () => {
 			];
 		});
 		expect(criteria.map(({ id, revision }) => [id, revision])).toEqual([
-			["8", 5],
+			["5.1", 5],
 			["7", 5],
-			["9", 5],
+			["5.3", 5],
 		]);
 	});
+});
+
+it("gives no criterion the id of one that is gone", () => {
+	const gone = edited((fields) => fields.criteria.pop());
+	const added = edited(
+		(fields) =>
+			fields.criteria.push({ criterion: null, text: "b", check: "b" }),
+		{ ...GOAL, edit: 5, text: gone },
+	);
+	expect(compareCriteria(GOAL.text.criteria, added.criteria)).toMatchObject([
+		{ kind: "new", id: "6.2" },
+		{ kind: "gone", id: "2" },
+	]);
 });
 
 describe("goalVersion", () => {
@@ -116,14 +129,13 @@ const one = (id: string, text: string) => ({
 });
 
 describe("compareCriteria", () => {
-	it("finds the new, the changed, the same and the gone ones", () => {
+	it("finds the new, the changed and the gone ones", () => {
 		const found = compareCriteria(
 			[one("1", "a"), one("2", "b"), one("3", "c")],
 			[one("4", "d"), one("3", "c"), one("2", "B")],
 		);
 		expect(found.map(({ id, kind }) => [id, kind])).toEqual([
 			["4", "new"],
-			["3", "same"],
 			["2", "changed"],
 			["1", "gone"],
 		]);

@@ -13,7 +13,7 @@ use axum::http::StatusCode;
 use kernel::{actors::Caller, ids::DocumentId, issues::IssueState, steps::Step};
 use serde_json::json;
 use server::{
-    documents::{Content, DocumentError, Documents, Kind, Listed, SaveError, VersionNumber},
+    documents::{Content, DocumentError, Documents, Kind, SaveError, Stored, VersionNumber},
     goals::Words,
 };
 use sqlx::{PgPool, types::Uuid};
@@ -23,7 +23,7 @@ use crate::{
     assignment::is_build,
     client::{enroll, get, get_as, member, post, post_as},
     history::facts,
-    work::{Work, criterion, goal_text, service},
+    work::{Work, goal_text, service},
 };
 
 /// Content that differs only in this text, and keeps to the rules of its kind.
@@ -122,8 +122,12 @@ async fn every_version_keeps_its_content(pool: PgPool) {
         assert_eq!(by, [(3, "bob"), (2, "ada"), (1, "ada")]);
         for (number, text) in [(2, "Size"), (3, "Clarity")] {
             let number = VersionNumber::new(number);
-            let (info, content) = documents.version(document, number).await.unwrap();
-            assert_eq!((info.number, content), (number, C::saying(text).wire()));
+            let stored = documents.version(document, number).await.unwrap();
+            let content = serde_json::to_value(C::saying(text).saved()).unwrap();
+            assert_eq!(
+                (stored.info.number, stored.kind, stored.content),
+                (number, C::KIND, content)
+            );
         }
         let missing = documents.version(document, VersionNumber::new(4)).await;
         assert!(matches!(missing, Err(DocumentError::NotFound)));
@@ -255,7 +259,7 @@ async fn the_page_saves_lists_and_reads_versions(pool: PgPool) {
 #[derive(Debug, PartialEq)]
 struct Seen {
     document: DocumentId,
-    versions: Vec<(Listed, wire::Content)>,
+    versions: Vec<Stored>,
     change: ChangeDetails,
 }
 
@@ -294,7 +298,7 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
         .edit_goal(
             VersionNumber::FIRST,
             GoalText {
-                criteria: vec![criterion(1, "It folds constants")],
+                outcome: "Sums are folded".to_owned(),
                 ..goal_text()
             },
         )
@@ -302,7 +306,7 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
     let bob = member(&pool, "bob").await;
     let third = Words::parse(GoalText {
         why: "Size".to_owned(),
-        criteria: vec![criterion(1, "It folds constants")],
+        outcome: "Sums are folded".to_owned(),
         ..goal_text()
     });
     let agent_of_bob = Caller::Geo(bob);

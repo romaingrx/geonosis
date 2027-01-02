@@ -41,11 +41,6 @@ msgstr "{0, plural, one {Saisissez un nombre avec # décimale au plus, p. ex. 12
 msgid "{0} field"
 msgstr "Champ {0}"
 
-#. placeholder {0}: goal.owner
-#: ../../apps/web/src/features/goals/goal-editor.tsx
-msgid "{0} has to say yes again after this change."
-msgstr "Après ce changement, {0} doit redire oui."
-
 #. placeholder {0}: i18n._(THEMES[next].label)
 #: ../ui/src/components/theme/theme-toggle.tsx
 msgid "{0} mode"
@@ -378,7 +373,7 @@ msgstr "Construire"
 msgid "Bulleted list"
 msgstr "Liste à puces"
 
-#: ../../apps/web/src/features/goals/goal-editor.tsx
+#: ../../apps/web/src/features/documents/document-editor.tsx
 #: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
@@ -1148,10 +1143,6 @@ msgstr "Aucun champ ne correspond."
 msgid "No options match."
 msgstr "Aucune option ne correspond."
 
-#: ../../apps/web/src/features/documents/compare-with.tsx
-msgid "No other version"
-msgstr "Aucune autre version"
-
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "No results"
 msgstr "Aucun résultat"
@@ -1213,6 +1204,7 @@ msgstr "Non prouvé"
 msgid "Not saved"
 msgstr "Non enregistré"
 
+#: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Nothing"
 msgstr "Rien"
@@ -1799,6 +1791,11 @@ msgstr "Le serveur n’a pas répondu."
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Thème"
+
+#. placeholder {0}: goal.owner
+#: ../../apps/web/src/features/goals/goal-editor.tsx
+msgid "This change needs a yes from {0}."
+msgstr "Ce changement demande un oui de {0}."
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "this column"

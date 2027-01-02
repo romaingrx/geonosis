@@ -198,15 +198,13 @@ async fn a_new_meaning_is_not_proven(pool: PgPool) {
         work.edit_goal(read, text).await
     };
 
-    let edited = edit(VersionNumber::FIRST, vec![criterion(1, "It folds them")]).await;
+    assert!(change(&work).await.covers[0].is_proven);
+    let edited = edit(VersionNumber::FIRST, vec![criterion(2, "It folds all")]).await;
     let details = change(&work).await;
-    assert_eq!(details.covers[0].text, "It folds them");
-    assert!(details.covers[0].is_proven);
+    assert_eq!(details.covers[0].text, "It folds all");
+    assert!(!details.covers[0].is_proven);
 
-    let edited = edit(edited, vec![criterion(3, "It folds all")]).await;
-    assert!(!change(&work).await.covers[0].is_proven);
-
-    let mut other = criterion(4, "It is fast");
+    let mut other = criterion(3, "It is fast");
     other.id = "fast".to_owned();
     edit(edited, vec![other]).await;
     assert_eq!(change(&work).await.covers, []);

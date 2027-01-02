@@ -11,7 +11,7 @@ use utoipa::OpenApi;
 use uuid::Uuid;
 
 use crate::{
-    documents::{DocumentError, Documents, Listed, SaveError, VersionNumber},
+    documents::{DocumentError, Documents, Kind, Listed, SaveError, VersionNumber},
     goals::Words,
     http::{Failure, Json, Path, UsualErrors},
     keys::Key as _,
@@ -70,11 +70,18 @@ async fn get_version(
     Path((id, number)): Path<(Uuid, i32)>,
 ) -> Result<Json<wire::Version>, Failure> {
     let number = VersionNumber::new(number);
-    let (info, content) = documents.version(DocumentId::from_uuid(id), number).await?;
+    let stored = documents.version(DocumentId::from_uuid(id), number).await?;
     Ok(Json(wire::Version {
-        info: info.into(),
-        content,
+        content: content(stored.kind, stored.content)?,
+        info: stored.info.into(),
     }))
+}
+
+fn content(kind: Kind, saved: serde_json::Value) -> Result<Content, DocumentError> {
+    let content = match kind {
+        Kind::Goal => serde_json::from_value(saved).map(Content::Goal),
+    };
+    content.map_err(|error| sqlx::Error::Decode(error.into()).into())
 }
 
 /// Save a new version of a document. The same content again makes none.

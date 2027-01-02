@@ -33,7 +33,7 @@ async fn edit(
 }
 
 #[sqlx::test]
-async fn an_agent_cannot_change_the_words_that_were_approved(pool: PgPool) {
+async fn nobody_can_change_the_words_that_were_approved(pool: PgPool) {
     let work = Work::new(pool).await;
     let new = |revision| {
         with(|text| {
@@ -46,19 +46,14 @@ async fn an_agent_cannot_change_the_words_that_were_approved(pool: PgPool) {
         .create(&work.product.name, &with(|_| ()))
         .await
         .unwrap();
-    let reworded = edit(&work, agent, 1, new(1)).await;
-    assert!(matches!(
-        reworded,
-        Err(SaveError::Refused(InvalidRevision::Reworded(_)))
-    ));
-    let person = edit(&work, Caller::Web(work.ada), 1, new(1)).await;
-    assert_eq!(person.unwrap(), VersionNumber::new(2));
-    edit(&work, agent, 2, new(3)).await.unwrap();
-    let older = edit(&work, Caller::Web(work.ada), 3, new(1)).await;
-    assert!(matches!(
-        older,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    let person = Caller::Web(work.ada);
+    for caller in [agent, person] {
+        let reworded = edit(&work, caller, 1, new(1)).await;
+        assert!(matches!(reworded, Err(SaveError::Refused(_))));
+    }
+    edit(&work, agent, 1, new(2)).await.unwrap();
+    let older = edit(&work, person, 2, new(1)).await;
+    assert!(matches!(older, Err(SaveError::Refused(_))));
 }
 
 #[sqlx::test]
@@ -77,10 +72,7 @@ async fn a_criterion_that_was_gone_comes_back_with_a_new_meaning(pool: PgPool) {
         })
     };
     let approved = edit(&work, agent, 2, back(1)).await;
-    assert!(matches!(
-        approved,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    assert!(matches!(approved, Err(SaveError::Refused(_))));
     edit(&work, agent, 2, back(3)).await.unwrap();
 }
 
@@ -109,10 +101,7 @@ async fn a_revision_counts_from_one(pool: PgPool) {
     let work = Work::new(pool).await;
     let zero = with(|text| text.criteria = vec![criterion(0, "It folds")]);
     let result = edit(&work, Caller::Web(work.ada), 1, zero).await;
-    assert!(matches!(
-        result,
-        Err(SaveError::Refused(InvalidRevision::Wrong(_)))
-    ));
+    assert!(matches!(result, Err(SaveError::Refused(_))));
 }
 
 #[test]

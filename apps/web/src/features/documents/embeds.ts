@@ -1,4 +1,5 @@
 export { CompareWith } from "./compare-with";
-export { NewerVersion } from "./newer-version";
+export { DocumentEditor } from "./document-editor";
+export { useNewVersion } from "./use-new-version";
 export { VersionHeader } from "./version-header";
 export { VersionsList } from "./versions-list";

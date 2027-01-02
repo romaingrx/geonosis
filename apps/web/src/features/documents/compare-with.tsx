@@ -30,7 +30,7 @@ export function CompareWith({
 				label={t`Compare with`}
 				value={value === undefined ? null : String(value)}
 				options={[
-					{ value: null, label: t`No other version` },
+					{ value: null, label: t`Nothing` },
 					...others.map((version) => ({
 						value: String(version.number),
 						label: t`Version ${version.number}`,

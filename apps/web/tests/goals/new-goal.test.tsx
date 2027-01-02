@@ -103,13 +103,13 @@ describe("the page that writes a goal", () => {
 					horizon: "next",
 					criteria: [
 						{
-							id: "1",
+							id: "1.1",
 							revision: 1,
 							text: "It folds sums",
 							check: "Run fold_sums",
 						},
 						{
-							id: "2",
+							id: "1.2",
 							revision: 1,
 							text: "It keeps errors",
 							check: "Read a trace",

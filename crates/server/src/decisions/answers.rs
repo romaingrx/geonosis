@@ -13,7 +13,7 @@ use super::{
     store::{AnswerRow, SubjectColumn},
 };
 
-/// What people said about one issue, from old to new.
+/// What people said about an issue and its goal, from old to new.
 #[derive(Default)]
 pub(crate) struct Answers {
     pub(crate) goal: Vec<Answered>,

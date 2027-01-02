@@ -1,6 +1,5 @@
 import { type GoalTextFields, horizons } from "@geonosis/logic/goals";
 import {
-	LabeledField,
 	MarkdownField,
 	RowsField,
 	SelectField,
@@ -35,11 +34,10 @@ export function GoalFields({ focus, children }: GoalFieldsProps) {
 	const { t, i18n } = useLingui();
 	return (
 		<>
-			<LabeledField<GoalTextFields>
+			<TextareaField<GoalTextFields>
 				name="outcome"
 				label={t`Outcome`}
 				description={t`What is true once it is done.`}
-				autoComplete="off"
 				// oxlint-disable-next-line jsx-a11y/no-autofocus -- a person comes here to write.
 				autoFocus={focus === "outcome"}
 			/>

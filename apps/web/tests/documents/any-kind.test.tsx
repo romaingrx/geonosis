@@ -1,25 +1,29 @@
 import { createClient } from "@geonosis/api/client";
 import { operations } from "@geonosis/api/contract";
-import { handleListVersions } from "@geonosis/api/msw";
+import { handleListVersions, handleSaveVersion } from "@geonosis/api/msw";
 import { setupMswServer } from "@geonosis/api/testing/node";
 import { i18n } from "@geonosis/i18n";
+import { errorResponse, makeGoal } from "@geonosis/logic/testing";
 import { TextDiff } from "@geonosis/ui/components/text-diff";
 import { Form, MarkdownField, useZodForm } from "@geonosis/ui/forms";
 import { UIProvider } from "@geonosis/ui/providers/ui-provider";
 import { I18nProvider } from "@lingui/react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useSuspenseQuery } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRouteWithContext,
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import {
 	CompareWith,
-	NewerVersion,
+	DocumentEditor,
+	useNewVersion,
 	VersionsList,
 } from "../../src/features/documents/embeds";
 import { createQueryClient } from "../../src/query-client";
@@ -28,12 +32,24 @@ import type { RouterContext } from "../../src/router-context";
 const server = setupMswServer({ operations, handlers: [] });
 
 const NOTE = "0198c0de-0000-7000-8000-000000000009";
+const KEY = ["note"];
+const { text: GOAL } = makeGoal();
+
+const noteSchema = z.object({ note: z.string() });
 
 /** A page for a kind of document that the app does not have. */
 function NotePage() {
-	const form = useZodForm(z.object({ note: z.string().nullable() }), {
-		note: "Buy milk",
+	const { data: notes } = useSuspenseQuery<readonly string[]>({
+		queryKey: KEY,
+		queryFn: () => [...saved],
 	});
+	const newest = { number: notes.length, content: notes.at(-1) ?? "" };
+	const { read, save, state } = useNewVersion({
+		document: NOTE,
+		newest,
+		shownBy: [KEY],
+	});
+	const form = useZodForm(noteSchema, { note: newest.content });
 	return (
 		<>
 			<VersionsList
@@ -48,25 +64,56 @@ function NotePage() {
 				value={1}
 				onChange={() => undefined}
 			/>
-			<NewerVersion document={NOTE} number={2} onContinue={() => undefined}>
-				<TextDiff before="Buy milk" after="Buy bread" />
-			</NewerVersion>
 			<Form {...form}>
-				<MarkdownField<{ note: string | null }> name="note" label="Note" />
+				<DocumentEditor
+					document={NOTE}
+					newest={newest.number}
+					state={state}
+					title="Edit note"
+					saveLabel="Save note"
+					properties={null}
+					comparison={<TextDiff before={read} after={newest.content} />}
+					notice={null}
+					isDirty={form.formState.isDirty}
+					onSubmit={(event) =>
+						void form.handleSubmit(({ note }) =>
+							// The API only knows goals yet, so one of them carries the note.
+							save(
+								{ kind: "goal", content: { ...GOAL, why: note } },
+								() => undefined,
+							),
+						)(event)
+					}
+					onClose={() => undefined}
+				>
+					<MarkdownField<z.input<typeof noteSchema>> name="note" label="Note" />
+				</DocumentEditor>
 			</Form>
 		</>
 	);
 }
 
-it("shows the versions, the comparison and the editor of another kind", async () => {
+const saved = ["Buy milk"];
+
+it("edits a document of another kind, and shows its versions", async () => {
+	const user = userEvent.setup();
 	server.use(
-		handleListVersions({
-			body: {
-				items: [
-					{ number: 2, by: "grace", at: "2026-12-22T10:00:00Z" },
-					{ number: 1, by: "ada", at: "2026-12-21T10:00:00Z" },
-				],
-			},
+		handleListVersions(() =>
+			HttpResponse.json({
+				items: saved
+					.map((_, index) => ({
+						number: index + 1,
+						by: index === 1 ? "grace" : "ada",
+						at: "2026-12-22T10:00:00Z",
+					}))
+					.toReversed(),
+			}),
+		),
+		handleSaveVersion(async ({ request }) => {
+			const { read, content } = await request.json();
+			if (read !== saved.length) return errorResponse("outdated");
+			saved.push(content.content.why);
+			return HttpResponse.json({ number: saved.length });
 		}),
 	);
 	const queryClient = createQueryClient();
@@ -94,15 +141,22 @@ it("shows the versions, the comparison and the editor of another kind", async ()
 			</QueryClientProvider>
 		</I18nProvider>,
 	);
-	const list = await screen.findByRole("list", { name: "Versions" });
-	expect(within(list).getByRole("link", { name: "Version 1" })).toHaveAttribute(
-		"href",
-		"/notes/9?version=1",
-	);
-	expect(screen.getByRole("combobox", { name: "Compare with" })).toBeVisible();
-	expect(screen.getByText("grace saved version 2")).toBeVisible();
+	const note = await screen.findByRole("textbox", { name: "Note" });
+	await user.clear(note);
+	await user.type(note, "Buy tea");
+	saved.push("Buy bread");
+	const save = screen.getByRole("button", { name: /^Save note/ });
+	await user.click(save);
+	expect(await screen.findByText("grace saved version 2")).toBeVisible();
 	expect(screen.getByRole("deletion")).toHaveTextContent("milk");
+	expect(note).toHaveTextContent("Buy tea");
+	await user.click(
+		screen.getByRole("button", { name: "Continue with my words" }),
+	);
+	await user.click(save);
 	expect(
-		await screen.findByRole("textbox", { name: "Note" }),
-	).toHaveTextContent("Buy milk");
+		await screen.findByRole("link", { name: "Version 3" }),
+	).toHaveAttribute("href", "/notes/9?version=3");
+	expect(saved).toEqual(["Buy milk", "Buy bread", "Buy tea"]);
+	expect(screen.getByRole("combobox", { name: "Compare with" })).toBeVisible();
 });

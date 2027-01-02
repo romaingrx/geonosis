@@ -31,9 +31,7 @@ export function GoalComparison({ before, after }: GoalComparisonProps) {
 		},
 		{ title: t`Interface`, before: before.interface, after: after.interface },
 	].filter((text) => text.before !== text.after);
-	const criteria = compareCriteria(before.criteria, after.criteria).filter(
-		({ kind }) => kind !== "same",
-	);
+	const criteria = compareCriteria(before.criteria, after.criteria);
 	if (texts.length === 0 && criteria.length === 0) {
 		return (
 			<Text as="p" tone="muted">
@@ -88,7 +86,6 @@ function CriterionRow({ difference }: { difference: CriterionDifference }) {
 				</FactRow>
 			);
 		case "new":
-		case "same":
 			return (
 				<FactRow
 					mark={<CreateIcon className="size-4 text-primary" />}

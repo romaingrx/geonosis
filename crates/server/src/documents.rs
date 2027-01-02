@@ -49,7 +49,6 @@ pub trait Content: Send + Sync {
         &self,
         before: Option<&Self::Saved>,
         number: VersionNumber,
-        may: impl Fn(Action) -> bool,
     ) -> Result<(), Self::Refused>;
 }
 
@@ -88,6 +87,14 @@ pub struct Listed {
     pub number: VersionNumber,
     pub by: Login,
     pub at: OffsetDateTime,
+}
+
+/// A version with its content as it was saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stored {
+    pub info: Listed,
+    pub kind: Kind,
+    pub content: serde_json::Value,
 }
 
 /// A document without its content.

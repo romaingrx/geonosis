@@ -41,11 +41,6 @@ msgstr "{0, plural, one {Enter a number with at most # decimal, such as 1234.5.}
 msgid "{0} field"
 msgstr "{0} field"
 
-#. placeholder {0}: goal.owner
-#: ../../apps/web/src/features/goals/goal-editor.tsx
-msgid "{0} has to say yes again after this change."
-msgstr "{0} has to say yes again after this change."
-
 #. placeholder {0}: i18n._(THEMES[next].label)
 #: ../ui/src/components/theme/theme-toggle.tsx
 msgid "{0} mode"
@@ -378,7 +373,7 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
-#: ../../apps/web/src/features/goals/goal-editor.tsx
+#: ../../apps/web/src/features/documents/document-editor.tsx
 #: ../../apps/web/src/features/issues/comments/comment-form.tsx
 #: ../ui/src/components/confirm-dialog/confirm-provider.tsx
 #: ../ui/src/forms/form-dialog.tsx
@@ -1148,10 +1143,6 @@ msgstr "No matching field."
 msgid "No options match."
 msgstr "No options match."
 
-#: ../../apps/web/src/features/documents/compare-with.tsx
-msgid "No other version"
-msgstr "No other version"
-
 #: ../ui/src/commands/palette-dialog.tsx
 msgid "No results"
 msgstr "No results"
@@ -1213,6 +1204,7 @@ msgstr "Not proven"
 msgid "Not saved"
 msgstr "Not saved"
 
+#: ../../apps/web/src/features/documents/compare-with.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Nothing"
 msgstr "Nothing"
@@ -1799,6 +1791,11 @@ msgstr "The server did not answer."
 #: ../ui/src/components/theme/theme-submenu.tsx
 msgid "Theme"
 msgstr "Theme"
+
+#. placeholder {0}: goal.owner
+#: ../../apps/web/src/features/goals/goal-editor.tsx
+msgid "This change needs a yes from {0}."
+msgstr "This change needs a yes from {0}."
 
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "this column"
