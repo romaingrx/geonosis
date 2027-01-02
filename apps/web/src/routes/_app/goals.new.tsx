@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_app/goals/new")({
 			icon: CreateIcon,
 			command: catalog.commands.global.newGoal,
 		},
+		section: "/goals",
 	},
 	loader: async ({ context: { client, queryClient } }) => {
 		await queryClient.infiniteQuery({
@@ -29,8 +30,9 @@ export const Route = createFileRoute("/_app/goals/new")({
 
 function NewGoalRoute() {
 	const { t } = useLingui();
+	const title = t`New goal`;
 	return (
-		<Page title={t`New goal`}>
+		<Page title={title} place={title}>
 			<NewGoalForm />
 		</Page>
 	);

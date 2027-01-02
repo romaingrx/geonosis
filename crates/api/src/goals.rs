@@ -27,6 +27,24 @@ pub struct Goal {
     pub text: GoalText,
 }
 
+/// A goal in a list, and how far it is.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GoalSummary {
+    #[schema(minimum = 1)]
+    pub number: i32,
+    pub product: ProductName,
+    /// The login of the person who approves it.
+    pub owner: String,
+    pub outcome: String,
+    pub horizon: Horizon,
+    /// How many issues it has, with the closed ones.
+    #[schema(minimum = 0)]
+    pub issues: i32,
+    #[schema(minimum = 0)]
+    pub closed: i32,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ApprovedEdit {

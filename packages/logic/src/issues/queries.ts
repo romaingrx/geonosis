@@ -97,6 +97,17 @@ export function issueListQueryOptions(client: Client) {
 	});
 }
 
+/** The issues of one goal, from new to old. */
+export function goalIssuesQueryOptions(client: Client, goal: number) {
+	return sdkPagesQuery({
+		queryKey: issueKeys.ofGoal(goal),
+		schema: zListIssuesResponse,
+		send: (cursor, signal) =>
+			listIssues({ client, query: { goal, cursor }, signal }),
+		changesWith: [SAVED],
+	});
+}
+
 /** What happened to the issue, from new to old. */
 export function issueHistoryQueryOptions(client: Client, number: number) {
 	return sdkPagesQuery({

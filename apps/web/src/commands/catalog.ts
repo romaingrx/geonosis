@@ -19,6 +19,10 @@ export const catalog = defineCommands({
 				keys: [[NAV_PREFIX, "I"]],
 				group: COMMAND_GROUPS.Navigation,
 			},
+			goToGoals: {
+				keys: [[NAV_PREFIX, "G"]],
+				group: COMMAND_GROUPS.Navigation,
+			},
 			goToWaiting: {
 				keys: [[NAV_PREFIX, "W"]],
 				group: COMMAND_GROUPS.Navigation,
@@ -47,13 +51,13 @@ export const catalog = defineCommands({
 		extends: "global",
 		commands: {
 			nextRow: {
-				keys: ["J", "ArrowDown"],
+				keys: ["J"],
 				label: msg`Next row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
 			},
 			previousRow: {
-				keys: ["K", "ArrowUp"],
+				keys: ["K"],
 				label: msg`Previous row`,
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
@@ -64,10 +68,24 @@ export const catalog = defineCommands({
 				group: LIST_GROUP,
 				hideFrom: ["palette"],
 			},
+			// Apart from J and K, because a list inside a longer page leaves them to the page.
+			arrowDown: {
+				keys: ["ArrowDown"],
+				label: msg`Next row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette", "shortcuts"],
+			},
+			arrowUp: {
+				keys: ["ArrowUp"],
+				label: msg`Previous row`,
+				group: LIST_GROUP,
+				hideFrom: ["palette", "shortcuts"],
+			},
 		},
 	},
+	/** A page of a record can list others, so the keys of a list work there too. */
 	entityDetail: {
-		extends: "global",
+		extends: "entityList",
 		commands: {
 			back: {
 				keys: ["Escape"],

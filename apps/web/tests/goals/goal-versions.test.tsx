@@ -1,5 +1,6 @@
 import {
 	handleGetGoal,
+	handleListIssues,
 	handleGetVersion,
 	handleListVersions,
 	handleSaveVersion,
@@ -44,6 +45,7 @@ function keepVersions(
 	goal: Partial<Goal> = {},
 ): { texts: GoalText[]; saveElsewhere: (text: GoalText) => void } {
 	server.use(
+		handleListIssues({ body: { items: [], next: null } }),
 		handleGetGoal(() => {
 			const text = texts.at(-1);
 			if (text === undefined) return errorResponse("goal_not_found");

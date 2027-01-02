@@ -34,13 +34,13 @@ async function pages(name = "Pages") {
 }
 
 describe("the frame of the app", () => {
-	it("links every page that a command opens", () => {
+	it("links every page that a command opens, but the one a button opens", () => {
 		const { router } = openApp("/issues");
 		const destinations = Object.values({ ...router.routesById }).filter(
 			({ options }) => options.staticData.destination,
 		);
 		expect(destinations.map(({ to }) => to).toSorted()).toEqual(
-			[...APP_PAGES, SETTINGS, ...SETTINGS_PAGES].toSorted(),
+			[...APP_PAGES, "/goals/new", SETTINGS, ...SETTINGS_PAGES].toSorted(),
 		);
 	});
 
@@ -83,14 +83,14 @@ describe("the frame of the app", () => {
 		expect(useSidebarStore.getState().isOpen).toBe(false);
 	});
 
-	it("marks the issues on the page of a goal", async () => {
+	it("marks the goals on the page of a goal", async () => {
 		server.use(
 			handleGetGoal({ body: makeGoal({ number: 5 }) }),
 			handleListVersions({ body: { items: [] } }),
 		);
 		openApp("/goals/5");
 		const nav = await pages();
-		expect(nav.getByRole("link", { name: "Issues" })).toHaveAttribute(
+		expect(nav.getByRole("link", { name: "Goals" })).toHaveAttribute(
 			"data-active",
 			"true",
 		);

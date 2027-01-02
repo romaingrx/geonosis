@@ -174,6 +174,11 @@ msgstr "{by} saved version {number}"
 msgid "{changed, plural, one {changed # file} other {changed # files}}"
 msgstr "{changed, plural, one {changed # file} other {changed # files}}"
 
+#: ../../apps/web/src/features/goals/goal-list.tsx
+#: ../../apps/web/src/features/issues/goal-issues.tsx
+msgid "{closed} of {issues} closed"
+msgstr "{closed} of {issues} closed"
+
 #: ../ui/src/data-table/core/data-table-column-header.tsx
 msgid "{columnLabel} options"
 msgstr "{columnLabel} options"
@@ -1019,6 +1024,10 @@ msgstr "Goal {number}"
 msgid "Goal #{goal}"
 msgstr "Goal #{goal}"
 
+#: ../../apps/web/src/routes/_app/goals.index.tsx
+msgid "Goals"
+msgstr "Goals"
+
 #: ../../apps/web/src/features/goals/goal-changes.tsx
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 msgid "Gone"
@@ -1107,6 +1116,8 @@ msgstr "is"
 msgid "is any of"
 msgstr "is any of"
 
+#: ../../apps/web/src/features/goals/goal-list.tsx
+#: ../../apps/web/src/features/issues/goal-issues.tsx
 #: ../../apps/web/src/routes/_app/issues.index.tsx
 msgid "Issues"
 msgstr "Issues"
@@ -1383,6 +1394,15 @@ msgstr "No filters match."
 msgid "No goal"
 msgstr "No goal"
 
+#: ../../apps/web/src/features/goals/goal-list.tsx
+msgid "No goals yet"
+msgstr "No goals yet"
+
+#: ../../apps/web/src/features/goals/goal-list.tsx
+msgid "No issues"
+msgstr "No issues"
+
+#: ../../apps/web/src/features/issues/goal-issues.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 msgid "No issues yet"
 msgstr "No issues yet"
@@ -1512,7 +1532,7 @@ msgstr "Nothing waits for you"
 msgid "Now"
 msgstr "Now"
 
-#: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/features/issues/issue-rows.tsx
 msgid "Number"
 msgstr "Number"
 
@@ -1572,6 +1592,7 @@ msgstr "or"
 
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-fields.tsx
+#: ../../apps/web/src/features/goals/goal-list.tsx
 msgid "Outcome"
 msgstr "Outcome"
 
@@ -1580,7 +1601,7 @@ msgid "Outside"
 msgstr "Outside"
 
 #: ../../apps/web/src/components/record-meta.tsx
-#: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/features/issues/issue-rows.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Owner"
 msgstr "Owner"
@@ -1655,13 +1676,15 @@ msgid "Previous week"
 msgstr "Previous week"
 
 #: ../../apps/web/src/components/record-meta.tsx
+#: ../../apps/web/src/features/goals/goal-list.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
-#: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/features/issues/issue-rows.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Product"
 msgstr "Product"
 
+#: ../../apps/web/src/features/goals/goal-list.tsx
 #: ../ui/src/components/stepper/stepper.tsx
 msgid "Progress"
 msgstr "Progress"
@@ -2086,6 +2109,7 @@ msgstr "Something went wrong."
 msgid "Sort by"
 msgstr "Sort by"
 
+#: ../../apps/web/src/features/issues/issue-rows.tsx
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
 msgstr "State"
@@ -2325,7 +2349,7 @@ msgstr "Time"
 msgid "title"
 msgstr "title"
 
-#: ../../apps/web/src/features/issues/issue-list.tsx
+#: ../../apps/web/src/features/issues/issue-rows.tsx
 msgid "Title"
 msgstr "Title"
 
@@ -2465,6 +2489,13 @@ msgstr "Waits for {asked}"
 #: ../../apps/web/src/features/issues/change/issue-status.tsx
 msgid "Waits for an answer"
 msgstr "Waits for an answer"
+
+#: ../../apps/web/src/components/waits-for-you.tsx
+#: ../../apps/web/src/features/goals/goal-list.tsx
+#: ../../apps/web/src/features/goals/goal-questions.tsx
+#: ../../apps/web/src/features/issues/issue-rows.tsx
+msgid "Waits for you"
+msgstr "Waits for you"
 
 #: ../ui/src/components/diff/file-header.tsx
 msgid "was {old}"

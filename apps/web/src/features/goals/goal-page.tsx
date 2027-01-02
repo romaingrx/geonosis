@@ -9,7 +9,7 @@ import { DetailBody, DetailLayout } from "@geonosis/ui/patterns/detail-layout";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useApiClient } from "../../use-api-client";
 import { useComments } from "../comments/embeds";
 import { CommentedGoalText } from "./commented-goal-text";
@@ -24,9 +24,11 @@ interface GoalPageProps {
 	goal: Goal;
 	/** The words of an older version, for a person who restores it. */
 	restored?: GoalText;
+	/** The list of its issues, which a higher feature has. */
+	issues: ReactNode;
 }
 
-export function GoalPage({ goal, restored }: GoalPageProps) {
+export function GoalPage({ goal, restored, issues }: GoalPageProps) {
 	const navigate = useNavigate();
 	/** The field that the person started with, or null while they read. */
 	const [editing, setEditing] = useState<GoalTextField | null>(
@@ -74,7 +76,9 @@ export function GoalPage({ goal, restored }: GoalPageProps) {
 						<CommentedGoalText goal={goal} field={field} comments={comments} />
 					)}
 					onEdit={setEditing}
-				/>
+				>
+					{issues}
+				</GoalWords>
 				{error && !data ? (
 					<QueryError
 						error={toDisplayableError(error)}

@@ -9,24 +9,37 @@ import { catalog, type ListContexts } from "./catalog";
 
 interface ListCommands {
 	hasRows: boolean;
+	/** The arrow keys scroll the page and do not move through the rows. */
+	isSection: boolean;
 	cursor: HighlightCursor;
 	open: (id: string) => void;
 }
 
 export function useListCommands(
 	scope: Scope<ListContexts>,
-	{ hasRows, cursor, open }: ListCommands,
+	{ hasRows, isSection, cursor, open }: ListCommands,
 ): void {
-	const { nextRow, previousRow, openRow } = catalog.commands.entityList;
+	const { nextRow, previousRow, openRow, arrowDown, arrowUp } =
+		catalog.commands.entityList;
+	const next = () => cursor.move("next");
+	const previous = () => cursor.move("previous");
 	useActivateScope(scope);
 	useRegisterCommands(scope, [
 		commandSpec(scope, nextRow, {
 			enabled: hasRows,
-			run: () => cursor.move("next"),
+			run: next,
+		}),
+		commandSpec(scope, arrowDown, {
+			enabled: hasRows && !isSection,
+			run: next,
 		}),
 		commandSpec(scope, previousRow, {
 			enabled: hasRows,
-			run: () => cursor.move("previous"),
+			run: previous,
+		}),
+		commandSpec(scope, arrowUp, {
+			enabled: hasRows && !isSection,
+			run: previous,
 		}),
 		commandSpec(scope, openRow, {
 			enabled: hasRows,

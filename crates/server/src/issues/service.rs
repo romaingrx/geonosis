@@ -93,8 +93,13 @@ impl Issues {
             .ok_or(IssueError::NotFound(number))
     }
 
-    pub(crate) async fn list(&self, slice: &Slice<IssueNumber>) -> Result<Vec<Issue>, IssueError> {
-        Ok(store::list(self.0.pool(), self.0.reader()?, slice).await?)
+    /// Of all goals when there is no `goal`.
+    pub(crate) async fn list(
+        &self,
+        goal: Option<GoalNumber>,
+        slice: &Slice<IssueNumber>,
+    ) -> Result<Vec<Issue>, IssueError> {
+        Ok(store::list(self.0.pool(), self.0.reader()?, goal, slice).await?)
     }
 
     pub(crate) async fn create(

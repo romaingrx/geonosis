@@ -11,6 +11,7 @@ export interface PartFile {
 
 export const issueKeys = {
 	list: () => ["issues", "list"] as const,
+	ofGoal: (goal: number) => ["issues", "of-goal", goal] as const,
 	openDecisions: () => ["issues", "open-decisions"] as const,
 	detail: (number: number) => ["issues", "detail", number] as const,
 	change: (number: number) => [...issueKeys.detail(number), "change"] as const,

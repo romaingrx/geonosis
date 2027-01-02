@@ -102,6 +102,31 @@ pub(crate) async fn newest<C: Content>(
     Ok(row.into())
 }
 
+/// The same for many documents, in their order. One that does not exist is an error.
+pub(crate) async fn newest_of<C: Content>(
+    db: impl PgExecutor<'_>,
+    documents: &[DocumentId],
+) -> sqlx::Result<Vec<Version<C::Saved>>> {
+    let rows = sqlx::query_as!(
+        Row,
+        r#"select number as "number: VersionNumber", content as "content: Json<C::Saved>"
+        from unnest($1::uuid[]) with ordinality as asked (asked_id, place)
+        join document on id = asked_id
+        join document_version on document_id = id and number = version
+        order by place"#,
+        &documents
+            .iter()
+            .map(|document| document.uuid())
+            .collect::<Vec<_>>(),
+    )
+    .fetch_all(db)
+    .await?;
+    if rows.len() != documents.len() {
+        return Err(sqlx::Error::RowNotFound);
+    }
+    Ok(rows.into_iter().map(Version::from).collect())
+}
+
 pub(crate) async fn at<C: Content>(
     db: impl PgExecutor<'_>,
     document: DocumentId,

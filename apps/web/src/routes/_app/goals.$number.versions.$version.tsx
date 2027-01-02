@@ -13,7 +13,7 @@ import { GoalVersionWindow } from "../../features/goals/goal-version-window";
 import { useApiClient } from "../../use-api-client";
 
 export const Route = createFileRoute("/_app/goals/$number/versions/$version")({
-	staticData: { destination: null, section: "/issues" },
+	staticData: { destination: null, section: "/goals" },
 	params: pageParams({ version: versionNumberSchema }),
 	validateSearch: comparisonSearchSchema,
 	loaderDeps: ({ search: { since } }) => ({ since }),

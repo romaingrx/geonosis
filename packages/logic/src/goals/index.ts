@@ -1,7 +1,13 @@
-export type { Goal, GoalText, Horizon, NewGoal } from "@geonosis/api/types";
+export type {
+	Goal,
+	GoalSummary,
+	GoalText,
+	Horizon,
+	NewGoal,
+} from "@geonosis/api/types";
 export { goalKeys } from "./keys";
 export { createGoalMutation } from "./mutations";
-export { goalQueryOptions } from "./queries";
+export { goalListQueryOptions, goalQueryOptions } from "./queries";
 export {
 	type GoalTextFields,
 	type GoalToSave,
