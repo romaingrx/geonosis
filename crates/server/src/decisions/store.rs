@@ -268,10 +268,11 @@ pub(crate) async fn merge_approvals(
     let issues: Vec<_> = issues.iter().map(|issue| issue.uuid()).collect();
     let rows = sqlx::query!(
         r#"select issue_id as "issue!: KeyColumn", version, login as "person: LoginColumn",
-            answered_at as "at!"
+            max(answered_at) as "at!"
         from decision join person on person.id = answered_by
         where issue_id = any($1) and subject = 'merge' and answer = 'yes'
-        order by answered_at, decision.id"#,
+        group by issue_id, version, login
+        order by max(answered_at), login"#,
         &issues,
     )
     .fetch_all(db)

@@ -1134,7 +1134,7 @@ export const zOriginCommit = z.object({
     author: z.string().nullable(),
     commit: zCommitHash,
     origin: zOrigin,
-    subject: z.string()
+    subject: z.string().nullable()
 });
 
 /**

@@ -1,4 +1,7 @@
-import { registerCustomCSSVariableTheme } from "@pierre/diffs";
+import {
+	type AnnotationSide,
+	registerCustomCSSVariableTheme,
+} from "@pierre/diffs";
 import type { CSSProperties } from "react";
 
 /** Its tokens take the colors that `lib/shiki.ts` gives to every code. */
@@ -40,11 +43,33 @@ const VARIABLES: Record<`--diffs-${string}`, string> = {
 	"--diffs-line-height": "20px",
 	"--diffs-addition-color-override": "var(--code-token-inserted)",
 	"--diffs-deletion-color-override": "var(--code-token-deleted)",
-	// Also the color of the chosen line.
-	"--diffs-modified-color-override": "var(--primary)",
+	// The number of the chosen line.
+	"--diffs-modified-color-override": "var(--foreground)",
 	"--diffs-bg-addition-override": tint("--code-token-inserted"),
 	"--diffs-bg-deletion-override": tint("--code-token-deleted"),
 	"--diffs-bg-separator-override": "var(--well)",
 };
 
 export const DIFF_STYLE: CSSProperties = VARIABLES;
+
+/** A chosen line gets a ring and keeps its colors, which say what changed. With
+ *  two columns the library marks both sides of a change, so the side counts. */
+export const DIFF_CSS = `
+	[data-selected-line] {
+		--diffs-computed-selected-line-bg: var(--diffs-computed-diff-line-bg);
+	}
+	[data-line][data-selected-line] {
+		box-shadow: inset 0 0 0 2px var(--chosen, var(--ring));
+	}
+	[data-line-type="change-addition"] {
+		--chosen: var(--chosen-additions, transparent);
+	}
+	[data-line-type="change-deletion"] {
+		--chosen: var(--chosen-deletions, transparent);
+	}
+`;
+
+/** Marks a changed line on this side only. */
+export const chosenSide = (side: AnnotationSide) => ({
+	[`--chosen-${side}`]: "var(--ring)",
+});

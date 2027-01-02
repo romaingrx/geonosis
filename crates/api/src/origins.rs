@@ -44,8 +44,9 @@ pub struct OriginRange {
 #[serde(deny_unknown_fields)]
 pub struct OriginCommit {
     pub commit: CommitHash,
-    /// The first line of its message.
-    pub subject: String,
+    /// The first line of its message. None for a commit without one.
+    #[schema(required)]
+    pub subject: Option<String>,
     #[schema(required)]
     pub author: Option<String>,
     #[schema(required)]
@@ -61,7 +62,7 @@ pub enum Origin {
     Landed {
         issue: OriginIssue,
         build: LastBuild,
-        /// Everybody who had to say yes to the merge.
+        /// Who said yes to the merge. Each person is there once.
         approvals: Vec<MergeApproval>,
     },
     /// The line was there before this issue, and came back when its change was taken out.

@@ -91,6 +91,14 @@ async fn neighbouring_lines_lead_to_the_issues_that_wrote_them(pool: PgPool) {
     let second = reading.work.issue;
     reading.next(&[THIRD]).await;
     let ada = reading.work.ada;
+    // An admin can also answer for somebody else who was asked.
+    sqlx::query(
+        "insert into decision select (jsonb_populate_record(yes, jsonb_build_object('id', uuidv7()))).*
+            from decision yes where subject = 'merge' and answer = 'yes'",
+    )
+    .execute(&reading.work.pool)
+    .await
+    .unwrap();
     let origins = reading.read(ada, "1", "a").await;
 
     let base = reading.work.main.get(&repo()).map(CommitHash::as_str);
@@ -121,8 +129,8 @@ async fn neighbouring_lines_lead_to_the_issues_that_wrote_them(pool: PgPool) {
 
     let old = of_line(&origins, 1);
     assert_eq!(
-        (old.subject.as_str(), &old.origin),
-        ("Main", &Origin::Commit)
+        (old.subject.as_deref(), &old.origin),
+        (Some("Main"), &Origin::Commit)
     );
     assert_eq!(old.author.as_deref(), Some("Ada"));
     assert!(old.at.is_some());
@@ -136,7 +144,7 @@ async fn a_renamed_file_keeps_the_origins_of_its_old_name(pool: PgPool) {
     let after: Files<'_> = &[("name", b"one\ntwo\nthree\n")];
     let reading = Reading::new(pool, MAIN, after).await;
     let origins = reading.read(reading.work.ada, "1", "name").await;
-    assert_eq!(of_line(&origins, 3).subject, "Main");
+    assert_eq!(of_line(&origins, 3).subject.as_deref(), Some("Main"));
 }
 
 #[sqlx::test]

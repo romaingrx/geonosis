@@ -238,7 +238,7 @@ msgstr "{name} a refusé {goal}, {time}"
 
 #: ../../apps/web/src/features/issues/code/origin-facts.tsx
 msgid "{number, plural, one {Its build} other {Last of # builds}}"
-msgstr "{number, plural, one {Son build} other {Le dernier de # builds}}"
+msgstr "{number, plural, one {Sa construction} other {La dernière de # constructions}}"
 
 #: ../../apps/web/src/features/issues/answers/answer-form.tsx
 msgid "{openComments, plural, one {# open comment} other {# open comments}}"
@@ -431,6 +431,11 @@ msgstr "Construire"
 #: ../ui/src/components/format-menu/formats.ts
 msgid "Bulleted list"
 msgstr "Liste à puces"
+
+#. placeholder {0}: visible(commit.author)
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "By {0}"
+msgstr "Par {0}"
 
 #: ../../apps/web/src/features/issues/code/older-line.tsx
 msgid "Came back when <0/> was taken out"

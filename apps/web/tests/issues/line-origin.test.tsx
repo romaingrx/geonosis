@@ -64,7 +64,7 @@ const ORIGINS: LineOrigins = {
 	commits: [
 		commit("1", landed(5, "Parse the date", 3)),
 		commit("2", landed(6, "Show the day", 1)),
-		commit("3", { kind: "commit" }, "Start the shop"),
+		commit("3", { kind: "commit" }, "Start\u202E the shop"),
 		commit("4", {
 			kind: "reverted",
 			issue: { number: 4, title: "Drop the day", goal: null },
@@ -144,8 +144,8 @@ describe("why a line is there", () => {
 	it("shows only the commit when no issue made the line", async () => {
 		openPage();
 		const answer = await open("third", "Line 4");
-		await within(answer).findByText("Start the shop");
-		expect(answer).toHaveTextContent(/Ada Lovelace.*Dec 31, 2026/);
+		await within(answer).findByText("Start⟨U+202E⟩ the shop");
+		expect(answer).toHaveTextContent(/By Ada Lovelace.*Dec 31, 2026/);
 		const links = within(answer).getAllByRole("link");
 		expect(links.map((link) => link.getAttribute("href"))).toEqual([
 			`https://github.com/ada/shop/commit/${"3".repeat(40)}`,
@@ -168,8 +168,13 @@ describe("why a line is there", () => {
 		const retry = await within(answer).findByRole("button", { name: "Retry" });
 		expect(codeLine("second")).toBeDefined();
 		giveOrigins();
-		await userEvent.click(retry);
+		retry.focus();
+		await userEvent.keyboard("{Enter}");
 		await within(answer).findByRole("link", { name: "#5 Parse the date" });
+		expect(answer).toHaveFocus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(answer).not.toBeInTheDocument());
+		expect(codeLine("first")).toBeDefined();
 	});
 
 	it("reads the code again when it landed on a newer main", async () => {

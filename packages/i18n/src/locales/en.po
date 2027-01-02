@@ -432,6 +432,11 @@ msgstr "Build"
 msgid "Bulleted list"
 msgstr "Bulleted list"
 
+#. placeholder {0}: visible(commit.author)
+#: ../../apps/web/src/features/issues/code/older-line.tsx
+msgid "By {0}"
+msgstr "By {0}"
+
 #: ../../apps/web/src/features/issues/code/older-line.tsx
 msgid "Came back when <0/> was taken out"
 msgstr "Came back when <0/> was taken out"

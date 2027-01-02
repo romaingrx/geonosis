@@ -951,7 +951,7 @@ fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
             return None;
         };
         let (first, count): (u32, u32) = (first.parse().ok()?, count.parse().ok()?);
-        let show = ["show", "--no-patch", "--format=%an%n%aI%n%B", hash];
+        let show = ["show", "--no-patch", "--format=%an%n%aI%n%s", hash];
         let shown = line(git(&folder, &show, b"").ok()?);
         let about: Vec<_> = shown.splitn(3, '\n').collect();
         Some(json!({
@@ -959,7 +959,7 @@ fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
             "endingLine": first.saturating_add(count).saturating_sub(1),
             "commit": {
                 "oid": hash,
-                "message": about[2],
+                "messageHeadline": about[2],
                 "author": {"name": about[0], "date": about[1]},
             },
         }))

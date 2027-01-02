@@ -15,7 +15,7 @@ import { fileDiff } from "./file-diff";
 import { FileHeader } from "./file-header";
 import { LineAnswer } from "./line-answer";
 import { diffLine, type FileLine, lineName } from "./lines";
-import { DIFF_STYLE, DIFF_THEME } from "./theme";
+import { chosenSide, DIFF_CSS, DIFF_STYLE, DIFF_THEME } from "./theme";
 import type { DiffFile, DiffLayout, DiffLine } from "./types";
 import { useChosenLine } from "./use-chosen-line";
 import { useSteadyLines, type View } from "./use-steady-lines";
@@ -117,7 +117,7 @@ export function DiffView({
 				}}
 				items={items}
 				selectedLines={line ? selectionOf(line) : null}
-				style={DIFF_STYLE}
+				style={{ ...DIFF_STYLE, ...(line && chosenSide(line.row.place.side)) }}
 				className="h-full overflow-auto"
 				renderCustomHeader={({ id }) => {
 					const file = files.find(({ path }) => path === id);
@@ -154,6 +154,7 @@ export function DiffView({
 				options={{
 					theme: { light: DIFF_THEME, dark: DIFF_THEME },
 					themeType: resolvedTheme,
+					unsafeCSS: DIFF_CSS,
 					diffStyle: layout,
 					diffIndicators: "bars",
 					lineDiffType: "word",

@@ -12,3 +12,4 @@ export {
 	type DiffLayout,
 	type DiffLine,
 } from "./types";
+export { visible } from "./visible";

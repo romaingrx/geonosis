@@ -4,9 +4,11 @@ import {
 	lineOriginsQueryOptions,
 	type OriginCommit,
 } from "@geonosis/logic/issues";
+import { visible } from "@geonosis/ui/components/diff";
 import { Time } from "@geonosis/ui/components/timezone";
 import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { Skeleton } from "@geonosis/ui/skeleton";
+import { NoValue } from "@geonosis/ui/value";
 import { Trans } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadErrorDisplay } from "../../../components/load-error-display";
@@ -69,7 +71,7 @@ function NewerMain({
 			<Trans>The change landed on newer code.</Trans>{" "}
 			<button
 				type="button"
-				className="underline"
+				className="touch-hit-area relative underline"
 				onClick={() =>
 					void queryClient.invalidateQueries({
 						queryKey: issueKeys.code(issue, decision),
@@ -122,8 +124,10 @@ function CommitStory({ repo, commit }: { repo: string; commit: OriginCommit }) {
 			);
 		case "commit":
 			return (
-				<LineStory title={commit.subject}>
-					{commit.author}
+				<LineStory
+					title={commit.subject ? visible(commit.subject) : <NoValue />}
+				>
+					{commit.author && <Trans>By {visible(commit.author)}</Trans>}
 					{commit.at && <Time date={commit.at} format="compact" />}
 					{source}
 				</LineStory>

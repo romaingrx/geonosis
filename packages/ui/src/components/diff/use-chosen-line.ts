@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type RefObject, useState } from "react";
-import { type FileLine, lineAt, lineBeside } from "./lines";
+import { type FileLine, lineAt, lineAtEdge, lineBeside } from "./lines";
 import type { LinePlace } from "./rows";
 import type { DiffFile } from "./types";
 import { topLine, type View } from "./use-steady-lines";
@@ -17,10 +17,10 @@ export function useChosenLine(
 ) {
 	const [line, setLine] = useState<ChosenLine>();
 
-	/** The keys start at the line at the top. */
+	/** The keys start at the line at the top, if one is in view. */
 	const first = () => {
 		const top = view.current ? topLine(view.current) : undefined;
-		if (top?.type !== "line") return undefined;
+		if (top?.type !== "line") return lineAtEdge(files, 1);
 		const { id, side = "additions", lineNumber } = top;
 		return lineAt(files, id, { side, lineNumber });
 	};

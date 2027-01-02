@@ -11,9 +11,10 @@ interface LineStoryProps {
 /** Why a line is there, in one sentence and its facts. */
 export function LineStory({ title, children }: LineStoryProps) {
 	return (
-		<div className="flex flex-col gap-1">
+		<div className="flex flex-col gap-1 pointer-coarse:gap-6">
 			<p className={textVariants()}>{title}</p>
-			<MetaRow>{children}</MetaRow>
+			{/* Keeps 44 px between the links of two lines, for a finger. */}
+			<MetaRow className="pointer-coarse:*:gap-y-6">{children}</MetaRow>
 		</div>
 	);
 }

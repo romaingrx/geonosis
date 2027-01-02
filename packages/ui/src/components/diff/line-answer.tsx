@@ -21,7 +21,17 @@ export function LineAnswer({ label, onShown, children }: LineAnswerProps) {
 			aria-live="polite"
 			className="border-y bg-well px-4 py-3 font-sans outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 		>
-			{children}
+			<div
+				role="presentation"
+				onClick={({ target }) => {
+					// The button can go away once it is pressed, and the focus with it.
+					if (target instanceof Element && target.closest("button")) {
+						answer.current?.focus({ preventScroll: true });
+					}
+				}}
+			>
+				{children}
+			</div>
 		</section>
 	);
 }

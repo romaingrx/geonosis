@@ -1297,7 +1297,7 @@ export type Origin = {
     kind: 'this_change';
 } | {
     /**
-     * Everybody who had to say yes to the merge.
+     * Who said yes to the merge. Each person is there once.
      */
     approvals: Array<MergeApproval>;
     build: LastBuild;
@@ -1316,9 +1316,9 @@ export type OriginCommit = {
     commit: CommitHash;
     origin: Origin;
     /**
-     * The first line of its message.
+     * The first line of its message. None for a commit without one.
      */
-    subject: string;
+    subject: string | null;
 };
 
 export type OriginIssue = {

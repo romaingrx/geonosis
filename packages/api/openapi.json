@@ -6466,7 +6466,7 @@
                 "items": {
                   "$ref": "#/components/schemas/MergeApproval"
                 },
-                "description": "Everybody who had to say yes to the merge."
+                "description": "Who said yes to the merge. Each person is there once."
               },
               "build": {
                 "$ref": "#/components/schemas/LastBuild"
@@ -6551,8 +6551,11 @@
             "$ref": "#/components/schemas/Origin"
           },
           "subject": {
-            "type": "string",
-            "description": "The first line of its message."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first line of its message. None for a commit without one."
           }
         },
         "additionalProperties": false

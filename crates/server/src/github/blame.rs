@@ -21,7 +21,7 @@ const BLAME: &str = "query($repository: ID!, $commit: GitObjectID!, $path: Strin
                         ranges {
                             startingLine
                             endingLine
-                            commit { oid message author { name date } }
+                            commit { oid messageHeadline author { name date } }
                         }
                     }
                 }
@@ -38,7 +38,8 @@ pub(crate) struct Blame {
 }
 
 pub(crate) struct BlamedCommit {
-    pub(crate) subject: String,
+    /// None for a commit without a message.
+    pub(crate) subject: Option<String>,
     pub(crate) author: Option<String>,
     pub(crate) at: Option<Timestamp>,
 }
@@ -72,10 +73,11 @@ struct RangeAnswer {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct BlamedAnswer {
     #[serde(deserialize_with = "commit_hash")]
     oid: CommitHash,
-    message: String,
+    message_headline: String,
     author: Option<AuthorAnswer>,
 }
 
@@ -114,7 +116,7 @@ impl GitHub {
 
 impl From<BlamedAnswer> for BlamedCommit {
     fn from(commit: BlamedAnswer) -> Self {
-        let subject = commit.message.lines().next().unwrap_or_default().to_owned();
+        let subject = Some(commit.message_headline).filter(|subject| !subject.is_empty());
         let (author, at) = commit
             .author
             .map_or((None, None), |author| (author.name, author.date));

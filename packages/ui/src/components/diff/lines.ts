@@ -33,7 +33,7 @@ export function lineBeside(
 }
 
 /** The first line, or the last one on the way back. A file can have none. */
-function lineAtEdge(
+export function lineAtEdge(
 	files: ReadonlyArray<DiffFile>,
 	step: 1 | -1,
 ): FileLine | undefined {
