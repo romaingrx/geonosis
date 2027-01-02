@@ -8,6 +8,15 @@ use crate::{goals::GoalText, times::Timestamp};
 #[serde(tag = "kind", content = "content", rename_all = "snake_case")]
 pub enum Content {
     Goal(GoalText),
+    /// What an issue is about.
+    Description(Markdown),
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Markdown {
+    #[schema(max_length = 50_000)]
+    pub text: String,
 }
 
 /// From new to old.

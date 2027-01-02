@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select run.id as \"id: KeyColumn\", attempt as \"attempt!\", login, harness, provider, model_asked,\n            effort, model_answered, cost_micro_usd, summary, created_at\n        from run join person on person.id = person_id\n        where issue_id = $1",
+  "query": "select run.id as \"id: KeyColumn\", attempt as \"attempt!\", login, harness, provider, model_asked,\n            effort, model_answered, cost_micro_usd, summary, created_at,\n            description_version as \"description: VersionNumber\"\n        from run join person on person.id = person_id\n        where issue_id = $1",
   "describe": {
     "columns": [
       {
@@ -123,6 +123,17 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 11,
+        "name": "description: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "description_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -141,8 +152,9 @@
       true,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "59d43c44c11e62c9e0c0b9303e1c27a947143e06c18fda476fd56df4b32f6aad"
+  "hash": "6f63a71f2ffa9f85f912b8424516e5e952c369aa02f594f3fb004f605880ef48"
 }

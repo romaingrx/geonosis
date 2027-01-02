@@ -19,6 +19,7 @@ mod contract;
 mod conversations;
 mod database;
 mod decisions;
+mod descriptions;
 mod documents;
 mod feed;
 mod gateway;

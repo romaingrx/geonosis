@@ -22,7 +22,8 @@
             "name": "document_kind",
             "kind": {
               "Enum": [
-                "goal"
+                "goal",
+                "description"
               ]
             }
           }

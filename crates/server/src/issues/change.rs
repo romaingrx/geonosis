@@ -3,7 +3,7 @@
 use std::slice;
 
 use api::{
-    changes::{ChangeDetails, ChangeProof, Cover, Covered},
+    changes::{ChangeDetails, ChangeProof, Cover, Covered, Description},
     decisions::OpenDecision,
 };
 use kernel::{
@@ -17,6 +17,7 @@ use sqlx::PgConnection;
 
 use super::{
     Issue, Issues,
+    description::{description, document},
     saved::{count, current_covers, goal_approval, map_approval},
     service::IssueError,
     store,
@@ -27,6 +28,7 @@ use crate::{
     conversations::Conversations,
     decisions::{self, Needed},
     goals::{self, Goal},
+    keys::Key as _,
     numbers::IssueNumber,
     runs, wire,
 };
@@ -72,7 +74,14 @@ impl Issues {
             None => None,
         };
 
+        let description = description(&mut *db, loaded.issue.id).await?;
+
         Ok(ChangeDetails {
+            description: Description {
+                document: document(loaded.issue.id).uuid(),
+                number: description.number.get(),
+                text: description.content.text,
+            },
             covers: loaded.covers(proof.as_ref()),
             proof: proof.zip(found_map).map(|(proof, map)| ChangeProof {
                 code: wire::code(&proof.change.head()),

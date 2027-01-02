@@ -58,7 +58,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
             "issue_state",
             names!(IssueState: Plan, Build, Prove, Ship, Closed),
         ),
-        ("document_kind", names!(Kind: Goal)),
+        ("document_kind", names!(Kind: Goal, Description)),
         ("builder", names!(Builder: Factory, Claim)),
         ("purpose", names!(Purpose: Change, Revert)),
         ("place", names!(Place: Pod, Local, Core)),

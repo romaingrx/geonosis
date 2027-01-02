@@ -20,8 +20,14 @@ fn rule(result: sqlx::Result<Uuid>) -> String {
 async fn issue(pool: &PgPool, problem: Option<&str>) -> sqlx::Result<Uuid> {
     let owner = key(ada(pool).await);
     sqlx::query_scalar(
-        "insert into issue (product, title, owner_id, state, event_key)
-        values ('poggle', 'Any', $1, 'plan', $2) returning id",
+        r#"with described as (
+            insert into document (kind, product) values ('description', 'poggle') returning id
+        ), written as (
+            insert into document_version (document_id, number, content, saved_by)
+            select id, 1, '{"text": ""}', $1 from described
+        )
+        insert into issue (id, product, title, owner_id, state, event_key)
+        select id, 'poggle', 'Any', $1, 'plan', $2 from described returning id"#,
     )
     .bind(owner)
     .bind(problem)

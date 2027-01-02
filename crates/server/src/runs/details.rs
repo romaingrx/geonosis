@@ -18,6 +18,7 @@ use super::{
 };
 use crate::{
     conversations::{Conversations, Extent},
+    documents::VersionNumber,
     keys::Key as _,
     numbers::IssueNumber,
     wire::{run_agent, run_job},
@@ -94,6 +95,7 @@ impl About<'_> {
                 }
             }),
             conversation: role.map(|_| conversation::summary(extent, is_shown)),
+            description: words.description.map(VersionNumber::get),
             created_at: Timestamp(words.created_at),
         }
     }

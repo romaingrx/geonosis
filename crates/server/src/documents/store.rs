@@ -102,6 +102,22 @@ pub(crate) async fn newest<C: Content>(
     Ok(row.into())
 }
 
+pub(crate) async fn at<C: Content>(
+    db: impl PgExecutor<'_>,
+    document: DocumentId,
+    number: VersionNumber,
+) -> sqlx::Result<C::Saved> {
+    let content = sqlx::query_scalar!(
+        r#"select content as "content: Json<C::Saved>" from document_version
+        where document_id = $1 and number = $2"#,
+        document.uuid(),
+        number.get(),
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(content.0)
+}
+
 /// The database refuses a `number` that is not the next one.
 pub(super) async fn append(
     db: impl PgExecutor<'_>,

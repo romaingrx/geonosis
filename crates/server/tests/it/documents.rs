@@ -15,6 +15,7 @@ use serde_json::json;
 use server::{
     documents::{Content, DocumentError, Documents, Kind, SaveError, Stored, VersionNumber},
     goals::Words,
+    issues::Description,
 };
 use sqlx::{PgPool, types::Uuid};
 use tokio::time::timeout;
@@ -46,6 +47,19 @@ impl Sample for Words {
     }
 }
 
+impl Sample for Description {
+    fn saying(text: &str) -> Self {
+        Self::parse(wire::Markdown {
+            text: text.to_owned(),
+        })
+        .unwrap()
+    }
+
+    fn wire(&self) -> wire::Content {
+        wire::Content::Description(self.saved().clone())
+    }
+}
+
 /// Runs the rules for each kind that the database knows. A kind without an arm does not
 /// compile.
 macro_rules! for_each_kind {
@@ -58,6 +72,7 @@ macro_rules! for_each_kind {
         for kind in kinds {
             match kind {
                 Kind::Goal => $rule::<Words>(&work, work.document().await).await,
+                Kind::Description => $rule::<Description>(&work, work.description().await).await,
             }
         }
     };
@@ -316,13 +331,19 @@ async fn the_edits_of_goals_become_versions(pool: PgPool) {
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
         .await;
 
-    let before = seen(&work).await;
+    let mut before = seen(&work).await;
+    for run in &mut before.change.runs {
+        run.description = None;
+    }
     assert_eq!(before.versions.len(), 3);
     assert_eq!(before.change.comments[0].words, "It folds");
 
     for script in [
+        include_str!("before_descriptions.sql"),
         include_str!("before_documents.sql"),
         include_str!("../../migrations/0011_create_document.sql"),
+        include_str!("../../migrations/0013_add_document_kind_description.sql"),
+        include_str!("../../migrations/0014_create_issue_description.sql"),
     ] {
         sqlx::raw_sql(script).execute(&pool).await.unwrap();
     }

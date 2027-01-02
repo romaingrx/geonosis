@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use api::{changes::Covered, maps::MapDifference};
 use kernel::{
-    ids::{GoalId, IssueId, PersonId, RunId},
+    ids::{DocumentId, GoalId, IssueId, PersonId, RunId},
     issues::{Builder, IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -187,6 +187,7 @@ pub(super) async fn open_of(
 
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
+    document: DocumentId,
     product: &ProductName,
     title: &Title,
     owner: PersonId,
@@ -195,8 +196,8 @@ pub(super) async fn insert(
     sqlx::query_as!(
         Issue,
         r#"with created as (
-            insert into issue (product, title, state, owner_id, goal_id)
-            values ($1, $2, 'plan', $3, $4)
+            insert into issue (id, product, title, state, owner_id, goal_id)
+            values ($1, $2, $3, 'plan', $4, $5)
             returning id, number, product, title, state, owner_id, goal_id
         )
         select created.id as "id: KeyColumn", created.number as "number: IssueNumber",
@@ -206,6 +207,7 @@ pub(super) async fn insert(
         from created
         join person on person.id = created.owner_id
         left join goal on goal.id = goal_id"#,
+        document.uuid(),
         product.as_str(),
         title.as_str(),
         owner.uuid(),

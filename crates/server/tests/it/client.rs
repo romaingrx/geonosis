@@ -44,11 +44,13 @@ pub(crate) fn on_github(id: &str) -> Account {
 /// A person who sees only the product `poggle`.
 pub(crate) async fn member(pool: &PgPool, login: &str) -> PersonId {
     let person = enroll(pool, login).await;
-    sqlx::query("insert into member (person_id, product) values ($1, 'poggle')")
-        .bind(key(person))
-        .execute(pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "insert into member (person_id, product) values ($1, 'poggle') on conflict do nothing",
+    )
+    .bind(key(person))
+    .execute(pool)
+    .await
+    .unwrap();
     person
 }
 

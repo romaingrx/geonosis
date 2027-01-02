@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use kernel::{
     authorization::{Action, Denied, Resource},
     ids::PersonId,
@@ -10,13 +12,13 @@ use sqlx::PgConnection;
 use thiserror::Error;
 
 use super::{
-    Issue, IssueFact,
+    Description, Issue, IssueFact,
     saved::{Saved, lock},
     store,
 };
 use crate::{
     context::Context,
-    goals,
+    documents, goals,
     history::{Entry, changed},
     numbers::{GoalNumber, IssueNumber},
     pages::Slice,
@@ -52,6 +54,12 @@ pub(crate) enum IssueError {
     Runs(#[from] runs::DetailsError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
+}
+
+impl From<Infallible> for IssueError {
+    fn from(never: Infallible) -> Self {
+        match never {}
+    }
 }
 
 impl From<Context> for Issues {
@@ -94,7 +102,10 @@ impl Issues {
             ),
             None => None,
         };
-        let issue = store::insert(db, product, title, owner, goal).await?;
+        let empty = Description::default();
+        let document = documents::create::<_, IssueError>(&mut change, &empty).await?;
+        let connection = change.connection();
+        let issue = store::insert(connection, document, product, title, owner, goal).await?;
         change.record(issue.created()?).save().await?;
         Ok(issue)
     }

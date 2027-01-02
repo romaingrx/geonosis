@@ -75,6 +75,11 @@ async fn an_issue_without_a_plan_has_no_change(pool: PgPool) {
                 "text": goal_text(),
             },
             "covers": [],
+            "description": {
+                "document": Uuid::from_u128(work.description().await.get()),
+                "number": 1,
+                "text": "",
+            },
             "planned_map": [],
             "proof": null,
             "decisions": [],
@@ -158,6 +163,7 @@ async fn a_change_has_these_names(pool: PgPool) {
             "cost_micro_usd": 12,
             "summary": {"kind": "shown", "text": "Done", "can_be_quoted": true},
             "conversation": {"state": "missing"},
+            "description": 1,
             "created_at": run["created_at"],
         })
     );
