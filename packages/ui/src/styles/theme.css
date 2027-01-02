@@ -24,6 +24,8 @@
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-destructive: var(--destructive);
 	--color-destructive-foreground: var(--destructive-foreground);
+	--color-positive: var(--positive);
+	--color-attention: var(--attention);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-icon-muted: var(--icon-muted);
@@ -121,6 +123,8 @@
 		--primary-fill-foreground: var(--brand-on-accent-fill);
 		--secondary: var(--brand-hover);
 		--secondary-foreground: var(--brand-text);
+		--positive: var(--brand-positive);
+		--attention: var(--brand-attention);
 		--destructive: var(--brand-danger);
 		--destructive-foreground: var(--brand-on-danger);
 		--muted: var(--brand-hover);
@@ -152,7 +156,7 @@
 		--ring: var(--brand-text-tertiary);
 		--scrim: var(--brand-scrim);
 		--scrim-subtle: var(--brand-scrim-subtle);
-		--sidebar: var(--brand-background);
+		--sidebar: var(--brand-frame);
 		--sidebar-foreground: var(--brand-text);
 		--sidebar-accent: var(--brand-track);
 		--sidebar-accent-foreground: var(--brand-text);

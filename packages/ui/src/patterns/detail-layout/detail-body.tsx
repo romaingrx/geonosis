@@ -4,10 +4,10 @@ import { createPortal } from "react-dom";
 export interface DetailBodyProps {
 	/** The `DetailHeader` of the record. */
 	header: ReactNode;
-	/** The `KeyFacts` of the record, under the header and over the tabs. */
+	/** What the record belongs to or its key facts, under the header. */
 	facts?: ReactNode;
-	/** The `PropertyChips` of the record. A wide body shows them as rows
-	 *  with labels at the top of the sidebar, a narrow body as chips under
+	/** The `PropertyChips` or the first `PropertyGroup` of the record. A wide
+	 *  body shows them at the top of the sidebar, a narrow body under
 	 *  the header and its key facts. A page that shows them after the
 	 *  content on a narrow body puts them first in `reference`. */
 	properties?: ReactNode;
@@ -26,9 +26,8 @@ export interface DetailBodyProps {
 
 /**
  * The frame of a record page and of its peek. A wide body has a content
- * column of at most 720 px for the header and the body, and a 320 px
- * sidebar on its right that stays in place on every tab. The rule of the
- * sidebar runs down the full height of the body. The layout follows the
+ * column of at most 720 px for the header and the body, and a 272 px
+ * sidebar on its right that stays in place on every tab. The layout follows the
  * width of the body, not of the window: a peek sheet and a phone get one
  * column.
  *
@@ -61,16 +60,16 @@ export function DetailBody({
 			data-slot="detail-body"
 			className="@container/detail flex w-full min-w-0 flex-1 flex-col"
 		>
-			<div className="flex min-w-0 flex-1 flex-col gap-6 detail-wide:grid detail-wide:grid-cols-[minmax(0,1fr)_20rem] detail-wide:grid-rows-[auto_1fr] detail-wide:gap-x-10 detail-narrow:pb-8">
+			<div className="flex min-w-0 flex-1 flex-col gap-6 detail-wide:grid detail-wide:grid-cols-[minmax(0,1fr)_17rem] detail-wide:grid-rows-[auto_1fr] detail-wide:gap-x-10 detail-narrow:pb-8">
 				<div className="flex min-w-0 flex-col gap-6 detail-wide:col-start-1 detail-wide:row-start-1 detail-wide:mx-auto detail-wide:w-full detail-wide:max-w-180">
 					{header}
 					{facts}
 				</div>
 				<aside
 					data-slot="detail-body-sidebar"
-					className="contents detail-wide:col-start-2 detail-wide:row-span-2 detail-wide:row-start-1 detail-wide:block detail-wide:min-w-0 detail-wide:border-l detail-wide:pl-6"
+					className="contents detail-wide:col-start-2 detail-wide:row-span-2 detail-wide:row-start-1 detail-wide:block detail-wide:min-w-0"
 				>
-					<div className="contents detail-wide:sticky detail-wide:top-0 detail-wide:flex detail-wide:flex-col detail-wide:gap-8">
+					<div className="contents detail-wide:sticky detail-wide:top-0 detail-wide:flex detail-wide:flex-col detail-wide:gap-8 detail-wide:pt-1">
 						{properties ? (
 							<div className="min-w-0 detail-narrow:-mt-2">{properties}</div>
 						) : null}

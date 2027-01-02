@@ -102,9 +102,7 @@ async function write(text: string) {
 
 async function startToWrite(text: string) {
 	await userEvent.click(
-		await screen.findByRole("button", {
-			name: /^(Edit|Add a) description/,
-		}),
+		await screen.findByRole("button", { name: /^Edit description/ }),
 	);
 	await write(text);
 }

@@ -23,7 +23,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
-import { findFact } from "./facts";
+import { findFacts } from "./facts";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp, tell } = setupApp();
@@ -459,7 +459,7 @@ describe("an open page", () => {
 		startFakeClock();
 		show({});
 		openApp("/issues/7");
-		expect(await findFact("Stage")).toHaveTextContent("Build");
+		expect(await findFacts("Status")).toHaveTextContent("Build");
 		server.use(
 			handleGetIssue({ body: makeIssue({ goal: 3, state: "ship" }) }),
 			handleGetIssueHistory({
@@ -478,7 +478,7 @@ describe("an open page", () => {
 		);
 		await tell();
 		expect(await screen.findByText(/moved the issue/)).toBeVisible();
-		expect(await findFact("Stage")).toHaveTextContent("Ship");
+		expect(await findFacts("Status")).toHaveTextContent("Ship");
 	});
 });
 

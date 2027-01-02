@@ -42,7 +42,7 @@ export function GoalWords({
 		);
 	const criteria = t`Criteria of the goal`;
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-9">
 			{editable(
 				"why",
 				renderText?.("why") ?? <MarkdownView source={text.why} />,
@@ -53,7 +53,7 @@ export function GoalWords({
 					{renderText?.("interface")}
 				</div>
 			) : (
-				<Section title={t`Interface`} size="group">
+				<Section title={t`Interface`}>
 					{editable(
 						"interface",
 						renderText?.("interface") ?? (
@@ -62,7 +62,7 @@ export function GoalWords({
 					)}
 				</Section>
 			)}
-			<Section title={criteria} size="group">
+			<Section title={criteria}>
 				<FactList label={criteria}>
 					{text.criteria.map((criterion, index) => {
 						const row = (slots?: FactRowSlots) => (

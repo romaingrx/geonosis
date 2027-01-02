@@ -305,10 +305,15 @@ describe("a comment on words of a goal", () => {
 			],
 		});
 		openApp("/issues/7");
-		expect(await screen.findByText("About faster")).toBeVisible();
-		expect(screen.getByText("faster", { selector: "mark" })).toBeVisible();
-		expect(screen.getByText("About poggle run")).toBeVisible();
-		expect(screen.getByRole("link", { name: "version 3" })).toBeVisible();
+		const list = within(
+			await screen.findByRole("list", { name: "Comments on the goal" }),
+		);
+		for (const words of ["faster", "poggle run"]) {
+			expect(list.getByText(words)).toBeVisible();
+			expect(list.getByText(`About ${words}`)).toBeVisible();
+		}
+		for (const link of list.getAllByRole("link", { name: "version 3" }))
+			expect(link).toHaveAttribute("href", "/goals/3/versions/3");
 	});
 
 	it("keeps what a person writes while they edit the goal", async () => {

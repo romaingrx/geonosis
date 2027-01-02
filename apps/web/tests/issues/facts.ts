@@ -1,8 +1,5 @@
 import { screen } from "@testing-library/react";
 
-/** One of the key facts under the title, with its hint. */
-export async function findFact(label: string) {
-	const term = await screen.findByText(label, { selector: "dt" });
-	if (!term.parentElement) throw new Error(`${label} stands alone`);
-	return term.parentElement;
-}
+/** One group of facts in the sidebar, by its title. */
+export const findFacts = (title: string) =>
+	screen.findByRole("list", { name: title });

@@ -3,6 +3,7 @@ export {
 	AlertCircle as AlertIcon,
 	ArrowDown as SortDescIcon,
 	ArrowDownUp as SortIcon,
+	ArrowRight as MoveIcon,
 	ArrowUp as SendIcon,
 	ArrowUp as SortAscIcon,
 	ArrowUpRight as ExternalIcon,

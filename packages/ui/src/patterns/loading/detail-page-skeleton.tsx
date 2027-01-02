@@ -4,7 +4,7 @@ import { DetailCardsSkeleton } from "./detail-cards-skeleton";
 import { PropertyListSkeleton } from "./property-list-skeleton";
 
 interface DetailPageSkeletonProps {
-	/** The page shows `KeyFacts` under its header. */
+	/** The page says under its header what the record belongs to. */
 	facts?: boolean;
 	/** The page shows tabs over its body. */
 	tabs?: boolean;
@@ -13,8 +13,8 @@ interface DetailPageSkeletonProps {
 	aside?: boolean;
 }
 
-/** The shape of a record page while the record loads: the title, the
- *  description, the line of facts, the properties, then the body. */
+/** The shape of a record page while the record loads: the title
+ *  and its line, the facts, the properties, then the body. */
 export function DetailPageSkeleton({
 	facts = false,
 	tabs = false,
@@ -25,17 +25,15 @@ export function DetailPageSkeleton({
 			header={
 				<div className="flex flex-col gap-1">
 					<Skeleton className="h-7 w-80 max-w-full" />
-					<Skeleton className="h-5 w-full max-w-prose" />
-					<Skeleton className="h-5 w-72 max-w-full" />
+					<Skeleton className="h-5 w-48" />
 				</div>
 			}
-			facts={facts ? <Skeleton className="h-28 detail-wide:h-15" /> : undefined}
+			facts={facts ? <Skeleton className="h-10" /> : undefined}
 			properties={
-				<div className="flex gap-1.5 overflow-hidden *:shrink-0 detail-wide:flex-col detail-wide:gap-2 detail-wide:*:w-full">
-					<Skeleton className="h-7 w-28" />
-					<Skeleton className="h-7 w-32" />
-					<Skeleton className="h-7 w-32" />
-					<Skeleton className="h-7 w-24" />
+				<div className="flex flex-col gap-2">
+					<Skeleton className="h-4 w-16" />
+					<Skeleton className="h-6" />
+					<Skeleton className="h-6" />
 				</div>
 			}
 			aside={aside ? <PropertyListSkeleton rows={2} /> : undefined}

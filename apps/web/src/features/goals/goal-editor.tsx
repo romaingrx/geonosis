@@ -11,10 +11,10 @@ import {
 import { Text } from "@geonosis/ui/components/text";
 import { Form, useZodForm, WatchedFields } from "@geonosis/ui/forms";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { RecordMeta } from "../../components/record-meta";
 import { DocumentEditor, useNewVersion } from "../documents/embeds";
 import { GoalComparison } from "./goal-comparison";
 import { GoalFields, type GoalTextField } from "./goal-fields";
-import { GoalProperties } from "./goal-properties";
 
 interface GoalEditorProps {
 	goal: Goal;
@@ -54,7 +54,7 @@ export function GoalEditor({
 				state={state}
 				title={t`Edit goal ${goal.number}`}
 				saveLabel={t`Save goal`}
-				properties={<GoalProperties goal={goal} />}
+				properties={<RecordMeta record={goal} />}
 				comparison={<GoalComparison before={read.text} after={goal.text} />}
 				notice={
 					<WatchedFields<GoalTextFields>

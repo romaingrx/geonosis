@@ -13,6 +13,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
+import { GoalActions } from "../../features/goals/goal-actions";
 import { GoalPage } from "../../features/goals/goal-page";
 import { useApiClient } from "../../use-api-client";
 
@@ -53,8 +54,9 @@ function GoalRoute() {
 	return (
 		<Page
 			title={inlineMarkdownText(goal.text.outcome)}
-			place={t`Goal ${goal.number}`}
+			record={t`Goal ${goal.number}`}
 			width="full"
+			actions={<GoalActions />}
 		>
 			<GoalPage
 				key={`${number} ${restored?.info.number ?? ""}`}

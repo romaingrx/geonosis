@@ -45,7 +45,7 @@ export function VersionsList({
 	const title = ownTitle ?? t`Versions`;
 	if (data === undefined && error === null) return null;
 	return (
-		<Section title={title} size="label">
+		<Section title={title} size="label" tone="muted">
 			{data === undefined ? (
 				<QueryError
 					error={toDisplayableError(error)}

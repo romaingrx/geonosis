@@ -3,6 +3,7 @@ export { CommentThreads } from "./comment-threads";
 export { CommentedPart } from "./commented-part";
 export { CommentedWords } from "./commented-words";
 export { DocumentWords } from "./document-words";
+export { EarlierWords } from "./earlier-words";
 export { FoldButton } from "./fold-button";
 export {
 	type CommentDraft,

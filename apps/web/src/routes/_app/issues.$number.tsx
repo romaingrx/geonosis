@@ -14,6 +14,7 @@ import { orNotFound } from "../../components/or-not-found";
 import { Page } from "../../components/page";
 import { pageParams } from "../../components/page-params";
 import { RunConversation } from "../../features/issues/conversation/run-conversation";
+import { IssueActions } from "../../features/issues/issue-actions";
 import { IssuePage } from "../../features/issues/issue-page";
 import { useApiClient } from "../../use-api-client";
 
@@ -51,8 +52,9 @@ function IssueRoute() {
 	return (
 		<Page
 			title={inlineMarkdownText(issue.title)}
-			place={`#${issue.number}`}
+			record={`#${issue.number}`}
 			width="full"
+			actions={<IssueActions />}
 			aside={
 				<RunConversation
 					key={issue.number}

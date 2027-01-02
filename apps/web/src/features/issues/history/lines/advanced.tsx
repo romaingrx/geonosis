@@ -7,7 +7,7 @@ export function AdvancedLine({ author, at, change }: LineProps<"advanced">) {
 	const from = <StateName state={change.from} />;
 	const to = <StateName state={change.to} />;
 	return (
-		<StateLine to={change.to} at={at}>
+		<StateLine at={at}>
 			<Trans>
 				{author} moved the issue: {from} → {to}
 			</Trans>

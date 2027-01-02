@@ -123,6 +123,8 @@ describe.each(["light", "dark"] as const)("the %s colors", (scheme) => {
 			"primary",
 			"primary-fill",
 			"destructive",
+			"positive",
+			"attention",
 		]) {
 			expect(contrast(of(shape), of(fill)), shape).toBeGreaterThanOrEqual(
 				SHAPE,

@@ -13,7 +13,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
-import { findFact } from "./facts";
+import { findFacts } from "./facts";
 import { AT, file, merge, SHOP } from "./merge";
 import { NO_CHANGE } from "./no-change";
 
@@ -206,7 +206,7 @@ describe("the page with the code of a build that ended", () => {
 
 it("is one click away from the issue while the agent builds", async () => {
 	openApp("/issues/7");
-	const now = await findFact("Now");
+	const now = await findFacts("Status");
 	expect(
 		await within(now).findByRole("link", { name: "See the code" }),
 	).toHaveAttribute("href", PAGE);

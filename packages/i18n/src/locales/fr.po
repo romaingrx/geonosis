@@ -240,9 +240,17 @@ msgstr "{name} a approuvé {goal}, {time}"
 msgid "{name} for <0>{0}</0>"
 msgstr "{name} pour <0>{0}</0>"
 
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
+msgid "{name} is running"
+msgstr "{name} en cours"
+
 #: ../../apps/web/src/features/issues/change/goal-answers.tsx
 msgid "{name} refused {goal}, {time}"
 msgstr "{name} a refusé {goal}, {time}"
+
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
+msgid "{name} waits to start"
+msgstr "{name} en attente"
 
 #: ../../apps/web/src/features/issues/code/origin-facts.tsx
 msgid "{number, plural, one {Its build} other {Last of # builds}}"
@@ -264,9 +272,9 @@ msgstr "Approuvé par {person}, <0/>"
 msgid "{position} of {count}"
 msgstr "{position} sur {count}"
 
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
-msgid "{proven} of {total}"
-msgstr "{proven} sur {total}"
+#: ../../apps/web/src/features/issues/change/issue-proof.tsx
+msgid "{proven} of {total} proven"
+msgstr "{proven} sur {total} prouvés"
 
 #: ../../apps/web/src/features/issues/conversation/work-summary.tsx
 msgid "{ran, plural, one {ran # command} other {ran # commands}}"
@@ -626,10 +634,6 @@ msgstr "Commentaires sur l’objectif"
 #: ../../apps/web/src/features/issues/comments/other-comments.tsx
 msgid "Comments on what runs said"
 msgstr "Commentaires sur ce que des exécutions ont dit"
-
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Commit"
-msgstr "Commit"
 
 #: ../ui/src/data-table/filters/kinds/text.tsx
 msgid "contains"
@@ -999,10 +1003,6 @@ msgstr "Aller à"
 msgid "Go to the newest"
 msgstr "Aller au plus récent"
 
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
-msgid "Goal"
-msgstr "Objectif"
-
 #. placeholder {0}: goal.number
 #: ../../apps/web/src/routes/_app/goals.$number.tsx
 msgid "Goal {0}"
@@ -1011,6 +1011,10 @@ msgstr "Objectif {0}"
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "Goal {goal}"
 msgstr "Objectif {goal}"
+
+#: ../../apps/web/src/features/issues/change/issue-goal.tsx
+msgid "Goal {number}"
+msgstr "Objectif {number}"
 
 #: ../../apps/web/src/features/issues/code/origin-facts.tsx
 msgid "Goal #{goal}"
@@ -1091,7 +1095,6 @@ msgstr "Insérer un bloc"
 #: ../../apps/web/src/features/goals/goal-comparison.tsx
 #: ../../apps/web/src/features/goals/goal-fields.tsx
 #: ../../apps/web/src/features/goals/goal-words.tsx
-#: ../../apps/web/src/features/issues/change/issue-change.tsx
 msgid "Interface"
 msgstr "Interface"
 
@@ -1166,7 +1169,7 @@ msgstr "Continuer la saisie"
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+#: ../../apps/web/src/features/issues/change/issue-cost.tsx
 msgid "Known cost"
 msgstr "Coût connu"
 
@@ -1505,7 +1508,7 @@ msgstr "Il n’y a rien à cette adresse."
 msgid "Nothing matches “{query}”. Try a different search."
 msgstr "Aucun résultat pour « {query} ». Essayez une autre recherche."
 
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
 msgid "Nothing runs"
 msgstr "Rien ne tourne"
 
@@ -1514,7 +1517,6 @@ msgid "Nothing waits for you"
 msgstr "Rien ne vous attend"
 
 #: ../../apps/web/src/features/goals/horizons.ts
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
 msgid "Now"
 msgstr "Maintenant"
 
@@ -1585,8 +1587,7 @@ msgstr "Résultat"
 msgid "Outside"
 msgstr "Externe"
 
-#: ../../apps/web/src/features/goals/goal-properties.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
+#: ../../apps/web/src/components/record-meta.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/part-facts.tsx
 msgid "Owner"
@@ -1661,9 +1662,8 @@ msgstr "Ligne précédente"
 msgid "Previous week"
 msgstr "Semaine précédente"
 
-#: ../../apps/web/src/features/goals/goal-properties.tsx
+#: ../../apps/web/src/components/record-meta.tsx
 #: ../../apps/web/src/features/goals/new-goal-form.tsx
-#: ../../apps/web/src/features/issues/change/issue-properties.tsx
 #: ../../apps/web/src/features/issues/issue-list.tsx
 #: ../../apps/web/src/features/maps/map-browser.tsx
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
@@ -1678,6 +1678,10 @@ msgstr "Progression"
 msgid "Promises"
 msgstr "Promesses"
 
+#: ../../apps/web/src/features/issues/change/issue-proof.tsx
+msgid "Proof"
+msgstr "Preuves"
+
 #: ../ui/src/data-table/views/view-settings-popover.tsx
 msgid "Properties"
 msgstr "Propriétés"
@@ -1687,7 +1691,6 @@ msgid "Prove"
 msgstr "Prouver"
 
 #: ../../apps/web/src/features/issues/change/cover-list.tsx
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
 msgid "Proven"
 msgstr "Prouvé"
 
@@ -1869,10 +1872,6 @@ msgstr "Lancez « geonosis map save » dans le dépôt d’un produit pour voir 
 msgid "Running {command}"
 msgstr "Lance {command}"
 
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
-msgid "Running, {since}"
-msgstr "En cours, {since}"
-
 #: ../../apps/web/src/features/issues/conversation/step-view.tsx
 msgid "Said"
 msgstr "A dit"
@@ -1976,7 +1975,7 @@ msgstr "Recherche des fiches…"
 msgid "Searching…"
 msgstr "Recherche en cours…"
 
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
 msgid "See the code"
 msgstr "Voir le code"
 
@@ -2095,19 +2094,19 @@ msgstr "Une erreur est survenue."
 msgid "Sort by"
 msgstr "Trier par"
 
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
-msgid "Stage"
-msgstr "Étape"
-
 #: ../../apps/web/src/features/waiting/waiting-list.tsx
 msgid "State"
 msgstr "État"
+
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
+msgid "Status"
+msgstr "Statut"
 
 #: ../../apps/web/src/features/issues/conversation/message-form.tsx
 msgid "Steers this run, approves nothing"
 msgstr "Oriente cette exécution, n’approuve rien"
 
-#: ../../apps/web/src/features/issues/change/issue-facts.tsx
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
 msgid "Step {step} of {total}"
 msgstr "Étape {step} sur {total}"
 
@@ -2196,6 +2195,10 @@ msgstr "La fin de cette conversation manque."
 msgid "the goal"
 msgstr "l’objectif"
 
+#: ../../apps/web/src/features/issues/change/issue-change.tsx
+msgid "The goal"
+msgstr "L’objectif"
+
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "the hidden checks failed"
 msgstr "les vérifications cachées ont échoué"
@@ -2241,7 +2244,7 @@ msgstr "Le serveur n’a pas répondu."
 msgid "Theme"
 msgstr "Thème"
 
-#: ../../apps/web/src/features/comments/document-words.tsx
+#: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "These words were in {link}."
 msgstr "Ces mots étaient dans la {link}."
 
@@ -2355,6 +2358,10 @@ msgstr "Afficher ou masquer la barre latérale"
 msgid "Too large to show"
 msgstr "Trop grand pour être montré"
 
+#: ../../apps/web/src/features/issues/change/issue-cost.tsx
+msgid "Total"
+msgstr "Total"
+
 #: ../ui/src/patterns/empty-state/empty-state.tsx
 msgid "Try a different search or clear your filters."
 msgstr "Essayez une autre recherche ou effacez vos filtres."
@@ -2426,7 +2433,7 @@ msgstr "Version {0}"
 msgid "Version {number} is new"
 msgstr "La version {number} est nouvelle"
 
-#: ../../apps/web/src/features/comments/document-words.tsx
+#: ../../apps/web/src/features/comments/earlier-words.tsx
 msgid "version {version}"
 msgstr "version {version}"
 
@@ -2455,10 +2462,6 @@ msgstr "Vues"
 msgid "Waiting for you"
 msgstr "En attente de vous"
 
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
-msgid "Waiting, {since}"
-msgstr "En attente, {since}"
-
 #: ../../apps/web/src/features/issues/history/labels.ts
 msgid "Waits for"
 msgstr "Attend"
@@ -2467,7 +2470,7 @@ msgstr "Attend"
 msgid "Waits for {asked}"
 msgstr "Attend {asked}"
 
-#: ../../apps/web/src/features/issues/change/now-fact.tsx
+#: ../../apps/web/src/features/issues/change/issue-status.tsx
 msgid "Waits for an answer"
 msgstr "Attend une réponse"
 

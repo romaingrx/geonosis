@@ -35,7 +35,7 @@ To change the identity, change only `brand.css`. The tests in `packages/ui/tests
 - `primary` is the accent, for a text or a dot that rule 5 of the page rules allows. `primary-fill` is the fill of the main button, with `primary-fill-foreground` on it.
 - `accent` is the fill of a hovered or selected row, not the accent color. On a `well` or `muted` fill, a hover is `track`.
 - `icon-muted` is for a quiet icon, never for a text.
-- Done is a gray check. There is no success or warning color: add one when a screen needs it.
+- `positive` marks done and proven, `attention` marks what is under way. Both are for icons and bars, never for words.
 - Checkboxes, switches and selected dates use the text color.
 - `shadow-float` is for floating windows only. Everything else has a border.
 - An icon is 16 px. A list row is `h-row`, which grows on a phone.
