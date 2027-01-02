@@ -74,13 +74,14 @@ function listen(
 	const form = button?.form;
 	if (!button || !form) return undefined;
 	const onKeyDown = (e: KeyboardEvent) => {
-		if (e.defaultPrevented || e.isComposing) return;
-		if (!matchesKeyboardEvent(e, hotkey)) return;
+		if (e.defaultPrevented || !matchesKeyboardEvent(e, hotkey)) return;
 		if (button.disabled || button.getAttribute("aria-disabled") === "true")
 			return;
 		e.preventDefault();
 		form.requestSubmit(button);
 	};
-	form.addEventListener("keydown", onKeyDown);
-	return () => form.removeEventListener("keydown", onKeyDown);
+	// A rich text box keeps each Enter for itself, so the form takes it first.
+	form.addEventListener("keydown", onKeyDown, { capture: true });
+	return () =>
+		form.removeEventListener("keydown", onKeyDown, { capture: true });
 }

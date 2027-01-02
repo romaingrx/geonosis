@@ -1,5 +1,11 @@
 import { Form, MarkdownField, SubmitButton } from "@geonosis/ui/forms";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { type UseFormReturn, useForm, useWatch } from "react-hook-form";
@@ -72,8 +78,8 @@ describe("MarkdownField", () => {
 		);
 		const editor = await screen.findByRole("textbox", { name: "Text" });
 
-		await userEvent.click(editor);
-		await userEvent.keyboard("{Control>}{Enter}{/Control}");
+		// The editor reads `keyCode`, as browsers send it.
+		fireEvent.keyDown(editor, { key: "Enter", keyCode: 13, ctrlKey: true });
 
 		expect(submit).toHaveBeenCalledOnce();
 		expect(editor).toHaveTextContent("Hello");

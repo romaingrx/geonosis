@@ -87,7 +87,7 @@ export function CommentThread({
 						<Button
 							variant="ghost"
 							size="sm"
-							className="-my-1 -ml-1 w-fit text-muted-foreground"
+							className="-my-1 -ml-2.5 w-fit text-muted-foreground"
 							aria-label={t`Reply to “${line}”`}
 							onClick={() => {
 								setIsHere(true);
