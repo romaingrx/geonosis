@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupApp } from "../app";
 import { NO_CHANGE } from "./no-change";
 
-const { server, openApp } = setupApp();
+const { server, openApp, tell } = setupApp();
 
 type Change = IssueEvent["change"];
 
@@ -349,7 +349,7 @@ describe("the history of an issue", () => {
 			cause: null,
 		});
 		server.use(answer(ended, ...steps));
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		const run = await screen.findByRole("button", { name: /ended Build/ });
 		expect(run).toHaveFocus();
 		expect(run).toHaveAttribute("aria-expanded", "true");
@@ -371,7 +371,7 @@ describe("the history of an issue", () => {
 			event({ kind: "reassigned", from: "bob", to: "ada" }),
 		);
 		server.use(answer(...newer, ...steps));
-		await vi.advanceTimersByTimeAsync(5000);
+		await tell();
 		await waitFor(() =>
 			expect(screen.getAllByText(/changed the owner/)).toHaveLength(6),
 		);

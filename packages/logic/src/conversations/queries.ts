@@ -2,10 +2,8 @@ import type { Client } from "@geonosis/api/client";
 import { getRunAtif } from "@geonosis/api/sdk";
 import type { AtifPage, AtifRecord } from "@geonosis/api/types";
 import { zGetRunAtifResponse } from "@geonosis/api/zod";
-import { sdkGrowingQuery } from "../clients";
+import { SAVED, sdkGrowingQuery } from "../clients";
 import { conversationKeys } from "./keys";
-
-const REFRESH_INTERVAL_MS = 5000;
 
 /** What the page has of a conversation by now. */
 export interface Conversation {
@@ -56,7 +54,7 @@ export function conversationQueryOptions(client: Client, run: string) {
 		add: withPage,
 		// To compare hundreds of megabytes costs more than it saves.
 		structuralSharing: false,
-		refetchInterval: ({ state }) =>
-			state.data?.isComplete ? false : REFRESH_INTERVAL_MS,
+		changesWith: [SAVED, { kind: "conversation", run }],
+		isBroken: ({ isCurrent }) => !isCurrent,
 	});
 }

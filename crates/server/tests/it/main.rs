@@ -48,6 +48,7 @@ mod records;
 mod runs;
 mod saved_maps;
 mod settings;
+mod signals;
 mod steps;
 mod tokens;
 mod trial;

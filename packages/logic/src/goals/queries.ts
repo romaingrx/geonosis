@@ -1,7 +1,7 @@
 import type { Client } from "@geonosis/api/client";
 import { getGoal } from "@geonosis/api/sdk";
 import { zGetGoalResponse } from "@geonosis/api/zod";
-import { sdkQuery } from "../clients";
+import { SAVED, sdkQuery } from "../clients";
 import { goalKeys } from "./keys";
 
 export function goalQueryOptions(client: Client, number: number) {
@@ -9,5 +9,6 @@ export function goalQueryOptions(client: Client, number: number) {
 		queryKey: goalKeys.detail(number),
 		schema: zGetGoalResponse,
 		send: (signal) => getGoal({ client, path: { number }, signal }),
+		changesWith: [SAVED],
 	});
 }

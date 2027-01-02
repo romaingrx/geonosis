@@ -11,9 +11,20 @@ import {
 	sdkQuery,
 	sdkQueryOrNull,
 } from "@geonosis/logic/clients";
+import { conversationQueryOptions } from "@geonosis/logic/conversations";
 import { HttpError } from "@geonosis/logic/errors";
 import { createTestQueryClient, errorResponse } from "@geonosis/logic/testing";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { environmentManager, QueryObserver } from "@tanstack/react-query";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	expectTypeOf,
+	it,
+	onTestFinished,
+	vi,
+} from "vitest";
 import { z } from "zod";
 
 const queryKey = ["test"] as const;
@@ -117,5 +128,43 @@ it("takes its types from the request", () => {
 		// @ts-expect-error -- the schema has only a part of the answer.
 		schema: z.object({ number: z.number() }),
 		send: (signal) => getGoal({ client, path: { number: 7 }, signal }),
+	});
+});
+
+/** Shows a conversation, and stops with the test. */
+function follow(client: Client) {
+	vi.useFakeTimers();
+	onTestFinished(() => void vi.useRealTimers());
+	onTestFinished(
+		new QueryObserver(
+			createTestQueryClient(),
+			conversationQueryOptions(client, "run"),
+		).subscribe(() => {}),
+	);
+}
+
+describe("a query that the server says when to read again", () => {
+	const SECOND_MS = 1000;
+	const page = { items: [], next: "1", is_current: true };
+
+	// Without a browser, TanStack Query has no timers.
+	beforeAll(() => environmentManager.setIsServer(() => false));
+	afterAll(() => environmentManager.setIsServer(() => true));
+
+	it.each([
+		["nothing", () => Response.json(page), 0],
+		["a failure every 5 seconds", () => errorResponse("internal"), 12],
+		[
+			"what core could not translate every minute",
+			() => Response.json({ ...page, is_current: false }),
+			1,
+		],
+	])("asks again by itself after %s", async (_, answer, times) => {
+		const fetch = vi.fn(() => Promise.resolve(answer()));
+		follow(createClient({ baseUrl: "http://geonosis.test", fetch }));
+		await vi.advanceTimersByTimeAsync(0);
+		const before = fetch.mock.calls.length;
+		await vi.advanceTimersByTimeAsync(61 * SECOND_MS);
+		expect(fetch.mock.calls.length - before).toBe(times);
 	});
 });

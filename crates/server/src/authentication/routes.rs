@@ -16,7 +16,8 @@ use super::{
     settings::{GITHUB_LIMIT, QUESTION, SESSION, SIGN_IN_PAGE, WAY_BACK, WAY_TO_GITHUB},
 };
 use crate::{
-    http::{Failure, Json, LocalAddress, Query, REQUEST_LIMIT, UsualErrors, report},
+    http::{Failure, Json, LocalAddress, Query, REQUEST_LIMIT, UsualErrors},
+    reports::report,
     state::{Depends, People},
 };
 
