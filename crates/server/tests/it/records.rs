@@ -194,9 +194,9 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
     let answer = |by: Uuid, kind: &'static str| {
         sqlx::query_scalar::<_, Uuid>(
             "insert into decision
-                (product, issue_id, subject, version, question, asked_id, options, answer,
+                (product, issue_id, subject, version, question, asked_id, input, answer,
                  reason, answered_by, answered_by_kind, answered_at)
-            values ('poggle', $3, 'merge', '1', 'Merge it?', $1, '[]', 'yes',
+            values ('poggle', $3, 'merge', '1', 'Merge it?', $1, jsonb_build_object('kind', 'pick', 'options', '[]'::jsonb), 'yes',
                 'Good', $2, $4::actor_kind, now())
             returning id",
         )
@@ -219,7 +219,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 57] = [
+const REFUSED: [(&str, &str); 59] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -376,6 +376,16 @@ const REFUSED: [(&str, &str); 57] = [
         "map_shape_check",
         "insert into map (product, commit, shape) values ('poggle', repeat('a', 40), '[]')",
     ),
+    (
+        "an_input_is_complete",
+        "insert into decision (product, subject, version, question, asked_id, input)
+        select 'poggle', 'question', '1', 'Which one?', id, '{\"kind\": \"pick\"}' from person",
+    ),
+    (
+        "an_input_is_complete",
+        "insert into decision (product, subject, version, question, asked_id, input)
+        select 'poggle', 'question', '1', 'Which one?', id, '{\"kind\": \"guess\"}' from person",
+    ),
     // The history.
     (
         "the_actor_is_named",
@@ -440,8 +450,8 @@ async fn a_row_that_breaks_a_rule_is_refused(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     check_run(&pool, id).await;
     sqlx::raw_sql(
-        "insert into decision (product, subject, version, question, asked_id, options)
-        select 'poggle', 'question', '1', 'Which one?', id, '[]' from person;",
+        "insert into decision (product, subject, version, question, asked_id, input)
+        select 'poggle', 'question', '1', 'Which one?', id, jsonb_build_object('kind', 'pick', 'options', '[]'::jsonb) from person;",
     )
     .execute(&pool)
     .await
@@ -498,9 +508,9 @@ async fn nobody_can_change_what_happened(pool: PgPool) {
     sqlx::raw_sql(
         "update run set status = 'ended', outcome = 'failed', ended_at = now(), report = '{}',
             image = 'sha256:1';
-        insert into decision (product, subject, version, question, asked_id, options, answer,
+        insert into decision (product, subject, version, question, asked_id, input, answer,
             reason, answered_by, answered_by_kind, answered_at)
-        select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
+        select 'poggle', 'question', '1', 'Which one?', id, jsonb_build_object('kind', 'pick', 'options', '[]'::jsonb), 'yes', 'Good', id, 'person',
             now() from person;
         with new as (
             insert into document (kind, product) values ('goal', 'poggle') returning id
@@ -539,8 +549,8 @@ async fn a_person_is_asked_once_also_about_long_words(pool: PgPool) {
         .collect();
     let ask = || {
         sqlx::query_scalar::<_, Uuid>(
-            "insert into decision (product, subject, version, question, asked_id, options)
-            select 'poggle', 'question', $1, 'Which one?', id, '[]' from person returning id",
+            "insert into decision (product, subject, version, question, asked_id, input)
+            select 'poggle', 'question', $1, 'Which one?', id, jsonb_build_object('kind', 'pick', 'options', '[]'::jsonb) from person returning id",
         )
         .bind(&long)
         .fetch_one(&pool)

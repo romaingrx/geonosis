@@ -127,14 +127,15 @@ async fn prompt(
                 goal: saved.goal.as_ref().ok_or(AssignmentError::NoWork)?,
                 repos: &product.repos,
                 planned: version(&planned.map_change.map_or_default(|map| map.0))?,
-                refusals: decisions::map_refusals(db, issue).await?,
+                refusals: decisions::map_refusals(&mut *db, issue).await?,
                 comments,
+                earlier: decisions::earlier(db, run.id).await?,
             };
             Ok(brief.prompt())
         }
-        Job::Build { .. } => {
-            let description = description(db, issue, run.id).await?;
-            let messages = messages(db, &saved).await?;
+        Job::Build { base, start } => {
+            let description = description(&mut *db, issue, run.id).await?;
+            let messages = messages(&mut *db, &saved).await?;
             let brief = BuildBrief {
                 wanted: Wanted {
                     planned,
@@ -142,6 +143,8 @@ async fn prompt(
                 },
                 description,
                 comments,
+                goes_on_from: (start != base).then(|| base.clone()),
+                earlier: decisions::earlier(db, run.id).await?,
                 messages,
             };
             Ok(brief.prompt()?)

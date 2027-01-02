@@ -33,3 +33,7 @@ export const newIssueTitleSchema = z.object({
 export const answerReasonSchema = z.object({
 	reason: startsEmpty(zNewAnswer.shape.reason.unwrap()),
 });
+
+export const ownWordsSchema = z.object({
+	words: startsEmpty(zNewAnswer.shape.option),
+});

@@ -50,7 +50,7 @@ const MERGE: Decision = {
 	},
 	version: HEAD,
 	question: "Do you want to merge this?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 
@@ -240,7 +240,9 @@ describe("the change on the page of an issue", () => {
 			decisions: [MERGE],
 			runs: [{ ...RUN, status: "started" }],
 		});
-		expect(await findFact("Now")).toHaveTextContent("Waits for an answer");
+		expect(await findFact("Now")).toHaveTextContent(
+			/Waits for an answer.*Build Running, .*See the code/,
+		);
 	});
 
 	it("keeps the place of each fact while the change loads", async () => {

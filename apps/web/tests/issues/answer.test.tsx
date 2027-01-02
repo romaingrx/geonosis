@@ -34,7 +34,7 @@ const MERGE: Decision = {
 	subject: { kind: "merge", issue: 7, code: [] },
 	version: "the first commit",
 	question: "Do you want to merge this?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 };
 
@@ -85,6 +85,8 @@ async function openQuestion(decision: Decision, goal = false) {
 	await screen.findByRole("form", { name: decision.question });
 	return app;
 }
+
+const ownAnswer = () => screen.getByRole("textbox", { name: "Your answer" });
 
 const reason = () => screen.getByRole("textbox", { name: "Reason" });
 
@@ -156,8 +158,12 @@ describe("an answer on the page of an issue", () => {
 	it("is one of the options of the question", async () => {
 		await openQuestion({
 			...MERGE,
-			subject: { kind: "question", issue: 7, run: null },
-			options: ["Try again", "Stop"],
+			subject: {
+				kind: "question",
+				issue: 7,
+				asker: { kind: "core", run: null },
+			},
+			input: { kind: "pick", options: ["Try again", "Stop"] },
 		});
 		const buttons = within(screen.getByRole("form")).getAllByRole("button");
 		expect(buttons.map((button) => button.textContent)).toEqual([
@@ -177,7 +183,14 @@ describe("an answer on the page of an issue", () => {
 		async (summary, words) => {
 			show({
 				decisions: [
-					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
+					{
+						...MERGE,
+						subject: {
+							kind: "question",
+							issue: 7,
+							asker: { kind: "core", run: RUN.id },
+						},
+					},
 				],
 				runs: [
 					{
@@ -215,8 +228,12 @@ describe("an answer on the page of an issue", () => {
 		[
 			{
 				...MERGE,
-				subject: { kind: "question", issue: 7, run: null },
-				options: ["yes", "Stop"],
+				subject: {
+					kind: "question",
+					issue: 7,
+					asker: { kind: "core", run: null },
+				},
+				input: { kind: "pick", options: ["yes", "Stop"] },
 			} satisfies Decision,
 			"Yes",
 		],
@@ -334,6 +351,107 @@ describe("an answer on the page of an issue", () => {
 		);
 		await waitFor(() => expect(sent).toHaveLength(1));
 	});
+});
+
+describe("a question of a run", () => {
+	const ASKED: Decision = {
+		...MERGE,
+		subject: {
+			kind: "question",
+			issue: 7,
+			asker: { kind: "run", run: RUN.id },
+		},
+		question: "Which operators?",
+		input: { kind: "write", suggestions: ["Both", "Only sums"] },
+	};
+	const open = async (decision = ASKED) => {
+		show({ decisions: [decision], runs: [{ ...RUN, job: "build" }] });
+		const app = openApp("/issues/7");
+		await screen.findByRole("form", { name: decision.question });
+		return app;
+	};
+
+	it("says which run asks, and one of core says so too", async () => {
+		const { container, unmount } = await open();
+		expect(screen.getByText("asks ada")).toHaveTextContent("Build asks ada");
+		await expectNoAxeViolations(container);
+		unmount();
+		await openQuestion({
+			...MERGE,
+			subject: {
+				kind: "question",
+				issue: 7,
+				asker: { kind: "core", run: RUN.id },
+			},
+		});
+		expect(screen.getByText("Geonosis asks ada")).toBeVisible();
+	});
+
+	it.each([
+		["a suggestion", null, "Both", { option: "Both", reason: null }],
+		[
+			"a suggestion with more words",
+			"Sums first",
+			"Both",
+			{ option: "Both", reason: "Sums first" },
+		],
+		[
+			"own words",
+			"Only on integers",
+			"Send answer",
+			{ option: "Only on integers", reason: null },
+		],
+	])("takes %s", async (_, typed, button, answer) => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await open();
+		if (typed !== null) await userEvent.type(ownAnswer(), typed);
+		await userEvent.click(option(button));
+		await waitFor(() =>
+			expect(sent).toEqual([expect.objectContaining(answer)]),
+		);
+	});
+
+	it("shows what the run said once for two of its questions", async () => {
+		const other = { ...ASKED, id: GOAL.id, question: "Floats too?" };
+		const summary = {
+			kind: "shown",
+			can_be_quoted: true,
+			text: "I folded sums",
+		} as const;
+		show({ decisions: [ASKED, other], runs: [{ ...RUN, summary }] });
+		openApp("/issues/7");
+		const second = await screen.findByRole("button", { name: /Floats too\?/ });
+		expect(screen.getAllByText("said")).toHaveLength(1);
+		await userEvent.click(second);
+		expect(screen.getAllByText("said")).toHaveLength(1);
+	});
+
+	it("takes only own words when there is no suggestion", async () => {
+		const sent = record(() => new HttpResponse(null, { status: 204 }));
+		await open({ ...ASKED, input: { kind: "write", suggestions: [] } });
+		await userEvent.click(option("Send answer"));
+		expect(await screen.findByText("This field is required.")).toBeVisible();
+		expect(ownAnswer()).toHaveFocus();
+		expect(sent).toEqual([]);
+	});
+
+	it.each(["Send answer", "Both"])(
+		"keeps what was typed when %s comes too late",
+		async (button) => {
+			record(() => {
+				show({ decisions: [answered(ASKED, null)] });
+				return errorResponse("outdated");
+			});
+			await open();
+			await userEvent.type(ownAnswer(), "Only on integers");
+			await userEvent.click(option(button));
+			await waitFor(() =>
+				expect(screen.getByRole("status")).toHaveTextContent(
+					/You wrote:.*Only on integers/,
+				),
+			);
+		},
+	);
 });
 
 describe("an open page", () => {
@@ -628,7 +746,10 @@ describe("a failed hidden check", () => {
 			found: { names: ["folds constants"], summary: "It kept 1 + 1" },
 		},
 		question: "A hidden check failed. Who was wrong?",
-		options: ["the change is wrong", "the checks are wrong"],
+		input: {
+			kind: "pick",
+			options: ["the change is wrong", "the checks are wrong"],
+		},
 	};
 
 	it("shows what failed and sends who was wrong", async () => {

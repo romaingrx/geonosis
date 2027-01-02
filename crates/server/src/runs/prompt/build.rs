@@ -1,13 +1,19 @@
 use std::fmt;
 
-use super::{Quoted, Section, Wanted, join};
-use crate::runs::messages::Message;
+use kernel::repos::Commits;
+
+use super::{ASKING, Quoted, Section, Wanted, earlier_section, join};
+use crate::{decisions::Earlier, runs::messages::Message};
 
 /// Everything that a builder gets to know. What the hidden checks found has no place here.
 pub(in crate::runs) struct BuildBrief {
     pub(in crate::runs) wanted: Wanted,
     pub(in crate::runs) description: Section,
     pub(in crate::runs) comments: Section,
+    /// What an earlier run built on, when this one goes on from there.
+    pub(in crate::runs) goes_on_from: Option<Commits>,
+    /// From old to new.
+    pub(in crate::runs) earlier: Vec<Earlier>,
     /// From old to new.
     pub(in crate::runs) messages: Vec<Message>,
 }
@@ -16,8 +22,8 @@ const RULES: &str = "\
 Build the change below in the repo in this folder, and follow the instructions of the repo.
 
 - Commit everything on the current branch. What is not committed is lost.
-- Nobody can answer a question. Decide yourself, and say what you decided.
 - Checks that you do not see test the change afterwards. They know only what is written below.
+  Never ask a person about them.
 - The change lands as one pull request, unless you name its parts. Then each part becomes a pull
   request with one commit, in your order. Name parts only when each one makes sense alone and
   keeps the checks of the repo green, because main is at that state between them.
@@ -28,13 +34,34 @@ Build the change below in the repo in this folder, and follow the instructions o
 impl BuildBrief {
     pub(in crate::runs) fn prompt(&self) -> serde_json::Result<String> {
         let mut sections = self.wanted.sections()?;
-        sections.extend([self.description.clone(), self.comments.clone()]);
+        sections.extend([
+            self.description.clone(),
+            ("Where you start", self.start()),
+            self.comments.clone(),
+            earlier_section(&self.earlier),
+        ]);
         let messages: Vec<_> = self.messages.iter().map(ToString::to_string).collect();
         sections.push((
             "Why the last attempt was not good enough",
             messages.join("\n\n"),
         ));
-        Ok(join(RULES, sections))
+        Ok(join(&format!("{RULES}{ASKING}"), sections))
+    }
+
+    fn start(&self) -> String {
+        let bases = self.goes_on_from.iter().flatten();
+        let bases: Vec<_> = bases
+            .map(|(_, base)| format!("`{}`", base.as_str()))
+            .collect();
+        if bases.is_empty() {
+            return String::new();
+        }
+        format!(
+            "The branch holds what an earlier run built on top of {}. Go on from there and keep \
+             its commits. A part can end at one of them. When nothing is left to change, add no \
+             commit.",
+            bases.join(" and ")
+        )
     }
 }
 

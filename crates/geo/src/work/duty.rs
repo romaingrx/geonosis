@@ -52,6 +52,14 @@ impl Duty {
         }
     }
 
+    /// The prompts of these jobs say so.
+    pub(super) const fn may_ask(self) -> bool {
+        match self {
+            Self::Plan | Self::Build => true,
+            Self::WriteChecks | Self::Review => false,
+        }
+    }
+
     pub(super) fn schema(self) -> serde_json::Result<Value> {
         match self {
             Self::Plan => schema::<Plan>(),
@@ -81,7 +89,7 @@ fn read<T: DeserializeOwned>(answer: &str) -> Result<T, WorkError> {
 }
 
 /// An agent reads the comments of the type in it.
-fn schema<T: ToSchema>() -> serde_json::Result<Value> {
+pub(crate) fn schema<T: ToSchema>() -> serde_json::Result<Value> {
     let mut schema = serde_json::to_value(T::schema())?;
     close(&mut schema);
     Ok(schema)

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select product as \"product: ProductColumn\", subject as \"subject: SubjectColumn\",\n            issue_id as \"issue: KeyColumn\", asked_id as \"asked: KeyColumn\", version,\n            options as \"options: Json<Vec<Choice>>\", answer is null as \"is_open!\", from_run\n        from decision where id = $1 for no key update",
+  "query": "select product as \"product: ProductColumn\", subject as \"subject: SubjectColumn\",\n            issue_id as \"issue: KeyColumn\", asked_id as \"asked: KeyColumn\", version,\n            input as \"input: Json<Input>\", answer is null as \"is_open!\", from_run\n        from decision where id = $1 for no key update",
   "describe": {
     "columns": [
       {
@@ -76,12 +76,12 @@
       },
       {
         "ordinal": 5,
-        "name": "options: Json<Vec<Choice>>",
+        "name": "input: Json<Input>",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "decision",
-            "name": "options"
+            "name": "input"
           }
         }
       },
@@ -119,5 +119,5 @@
       false
     ]
   },
-  "hash": "e6d0581d3fdca0a46fede7809ddec0289e808a25aa4f15a3e1284f58ee4bd5f1"
+  "hash": "b77c01a5e08354b265614cb67827fd226516b578b58762062973376ff669be82"
 }

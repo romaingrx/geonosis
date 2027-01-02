@@ -1,3 +1,4 @@
+use api::decisions::Input;
 use kernel::{
     authorization::{Action, Denied, Resource},
     ids::{DecisionId, GoalId, IssueId, PersonId, RunId},
@@ -11,7 +12,7 @@ use thiserror::Error;
 use super::{
     Choice, DecisionFact, NewAnswer,
     answers::Answers,
-    questions::{NewQuestion, RunQuestion},
+    questions::{NewQuestion, RunQuestion, takes},
     store::{self, SubjectColumn},
 };
 use crate::{
@@ -191,6 +192,17 @@ async fn ask_person(
     Entry::new(new.product, decision, &asked).map(Some)
 }
 
+/// For one run.
+const QUESTIONS_LIMIT: i64 = 5;
+
+#[derive(Debug, Error)]
+pub enum RunQuestionError {
+    #[error("a run can ask at most {QUESTIONS_LIMIT} questions")]
+    TooMany,
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+}
+
 /// None when the run asked the same before.
 pub(crate) async fn ask_from_run(
     db: &mut PgConnection,
@@ -199,9 +211,13 @@ pub(crate) async fn ask_from_run(
     run: RunId,
     owner: PersonId,
     question: &RunQuestion,
-) -> sqlx::Result<Option<Entry>> {
+) -> Result<Option<Entry>, RunQuestionError> {
     let new = NewQuestion::from_run(product, issue, run, question);
-    ask_person(db, &new, owner).await
+    let asked = ask_person(&mut *db, &new, owner).await?;
+    if asked.is_some() && store::count_from_run(db, run).await? > QUESTIONS_LIMIT {
+        return Err(RunQuestionError::TooMany);
+    }
+    Ok(asked)
 }
 
 /// Gives the question that the owner of the issue did not answer to the next owner. An
@@ -222,12 +238,19 @@ pub(crate) async fn reassign(
 }
 
 impl store::Asked {
+    fn needs_reason(&self, choice: &Choice) -> bool {
+        match self.input {
+            Input::Pick { .. } => self.subject.needs_reason(choice),
+            Input::Write { .. } => false,
+        }
+    }
+
     fn check(&self, answer: &NewAnswer) -> Result<(), DecisionError> {
         if !self.is_open || self.version != answer.version {
             Err(DecisionError::Outdated)
-        } else if !self.is_from_run && !self.choices.contains(&answer.choice) {
+        } else if !takes(&self.input, &answer.choice) {
             Err(DecisionError::UnknownOption(answer.choice.clone()))
-        } else if answer.reason.is_none() && self.subject.needs_reason(&answer.choice) {
+        } else if answer.reason.is_none() && self.needs_reason(&answer.choice) {
             Err(DecisionError::NeedsReason)
         } else {
             Ok(())

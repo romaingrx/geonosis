@@ -145,6 +145,10 @@ impl Checkout {
         &self.folder
     }
 
+    pub(crate) const fn base(&self) -> &CommitHash {
+        &self.base
+    }
+
     async fn finished(&self) -> Result<Result<CommitHash, Unfinished>, GitError> {
         let status = ["status", "--porcelain"];
         let changed = self.git(&status).await?;
@@ -166,9 +170,6 @@ impl Checkout {
             return Ok(Err(Unfinished::NotCommitted(left.join("\n"))));
         }
         let head = self.git(&["rev-parse", "HEAD"]).await?;
-        if head == self.base.0 {
-            return Ok(Err(Unfinished::NoCommit));
-        }
         let not_contained = format!("^{head}");
         let missing = self
             .git(&["rev-list", "--max-count=1", &self.base.0, &not_contained])

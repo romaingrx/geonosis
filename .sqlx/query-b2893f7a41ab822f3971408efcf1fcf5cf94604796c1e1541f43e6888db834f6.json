@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\",\n            run.report as \"report: Json<RunResult>\", run.summary as \"summary?\", version, question,\n            options as \"options: Json<Vec<Choice>>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            uuid_extract_timestamp(decision.id) as \"asked_at!\",\n            answer as \"answer: ChoiceColumn\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        left join run on run.id = run_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
+  "query": "select decision.id as \"id: KeyColumn\", decision.product as \"product: ProductColumn\",\n            subject as \"subject: SubjectColumn\", goal.number as \"goal?\",\n            issue.number as \"issue?\", run_id as \"run: KeyColumn\",\n            from_run, run.report as \"report: Json<RunResult>\", run.summary as \"summary?\", version, question,\n            decision.input as \"input: Json<Input>\", asked_id as \"asked_id!: KeyColumn\", asked.login as asked,\n            uuid_extract_timestamp(decision.id) as \"asked_at!\",\n            answer as \"answer: ChoiceColumn\", reason, answerer.login as \"answered_by?\", answered_at\n        from decision\n        join person asked on asked.id = asked_id\n        left join person answerer on answerer.id = answered_by\n        left join goal on goal.id = decision.goal_id\n        left join issue on issue.id = decision.issue_id\n        left join run on run.id = run_id\n        where decision.issue_id = $1\n            or run_id in (select id from run where issue_id = $1)\n            or (subject = 'goal' and decision.goal_id = $2)\n        order by decision.id",
   "describe": {
     "columns": [
       {
@@ -87,6 +87,17 @@
       },
       {
         "ordinal": 6,
+        "name": "from_run",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "decision",
+            "name": "from_run"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "report: Json<RunResult>",
         "type_info": "Jsonb",
         "origin": {
@@ -97,7 +108,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "summary?",
         "type_info": "Text",
         "origin": {
@@ -108,7 +119,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "version",
         "type_info": "Text",
         "origin": {
@@ -119,7 +130,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "question",
         "type_info": "Text",
         "origin": {
@@ -130,18 +141,18 @@
         }
       },
       {
-        "ordinal": 10,
-        "name": "options: Json<Vec<Choice>>",
+        "ordinal": 11,
+        "name": "input: Json<Input>",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "decision",
-            "name": "options"
+            "name": "input"
           }
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "asked_id!: KeyColumn",
         "type_info": "Uuid",
         "origin": {
@@ -152,7 +163,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "asked",
         "type_info": "Text",
         "origin": {
@@ -163,13 +174,13 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "asked_at!",
         "type_info": "Timestamptz",
         "origin": "Expression"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "answer: ChoiceColumn",
         "type_info": "Text",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "reason",
         "type_info": "Text",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "answered_by?",
         "type_info": "Text",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "answered_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -226,6 +237,7 @@
       false,
       false,
       true,
+      false,
       true,
       true,
       false,
@@ -240,5 +252,5 @@
       true
     ]
   },
-  "hash": "2e3ba5aa9c4d903c6357af921bc6ef523355ff8e02289a8b7384bb611af66cfb"
+  "hash": "b2893f7a41ab822f3971408efcf1fcf5cf94604796c1e1541f43e6888db834f6"
 }

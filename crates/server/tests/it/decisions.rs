@@ -2,7 +2,7 @@ use std::slice;
 
 use api::{
     changes::ChangeDetails,
-    decisions::{Decision, DecisionState, DecisionSubject, FailedChecks},
+    decisions::{Decision, DecisionState, DecisionSubject, FailedChecks, Input},
     errors::ErrorCode,
 };
 use axum::http::StatusCode;
@@ -182,7 +182,10 @@ async fn only_a_yes_to_an_approval_needs_no_reason(pool: PgPool) {
     work.take().await.unwrap();
     let question = open(&work).await.remove(0);
     assert!(matches!(question.subject, DecisionSubject::Question { .. }));
-    for option in &question.options {
+    let Input::Pick { options } = &question.input else {
+        panic!("core takes only its own options")
+    };
+    for option in options {
         let other = answer(&pool, question.id, &without_reason(&question, option)).await;
         assert_eq!(other, refused, "{option}");
     }

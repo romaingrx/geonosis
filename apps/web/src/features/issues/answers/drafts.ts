@@ -4,8 +4,8 @@ import { create } from "zustand";
 
 export interface Draft extends Pick<Decision, "id" | "question"> {
 	issue: number;
-	/** Null when a yes without a reason was not saved. */
-	reason: string | null;
+	/** Null when an answer without own words was not saved. */
+	words: string | null;
 }
 
 interface DraftsState {
@@ -41,11 +41,11 @@ export function useDrafts(issue: number) {
 	const drafts = all.filter((draft) => draft.issue === issue);
 	return {
 		drafts,
-		/** The reason that was typed for this question. */
+		/** What was typed for this question. */
 		draftOf: (id: Draft["id"]) =>
-			drafts.find((draft) => draft.id === id)?.reason ?? null,
-		keep: ({ id, question }: Decision, reason: string | null) =>
-			keep({ id, question, issue, reason }),
+			drafts.find((draft) => draft.id === id)?.words ?? null,
+		keep: ({ id, question }: Decision, words: string | null) =>
+			keep({ id, question, issue, words }),
 		drop,
 	};
 }

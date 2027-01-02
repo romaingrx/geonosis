@@ -48,6 +48,8 @@ allow-build-scripts = [
   "proc-macro2",
   "psm",
   "quote",
+  "ref-cast",
+  "rmcp",
   "rustls",
   "rustversion",
   "serde",
@@ -55,6 +57,7 @@ allow-build-scripts = [
   "serde_json",
   "stacker",
   "thiserror",
+  "unicode-general-category",
   "zerocopy",
   "zmij",
 ]

@@ -21,6 +21,7 @@ use super::{
 };
 use crate::{
     context::Context,
+    decisions::RunQuestionError,
     github::{CommitWords, GitHub, GitHubError},
     history::{Authorized, Change, Recorded},
     issues::{self, InvalidPlan, IssueFact, Plan},
@@ -64,6 +65,8 @@ pub enum HandInError {
     OtherParts,
     #[error("GitHub did not answer in time")]
     Silent(#[from] Elapsed),
+    #[error(transparent)]
+    Question(#[from] RunQuestionError),
     #[error("the database failed: {0}")]
     Database(#[from] sqlx::Error),
 }

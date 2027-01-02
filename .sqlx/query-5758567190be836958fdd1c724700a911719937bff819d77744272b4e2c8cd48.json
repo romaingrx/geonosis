@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select question, asker.summary, answer as \"answer!: ChoiceColumn\",\n            reason\n        from run\n        join run asker on asker.issue_id = run.issue_id and asker.job = run.job\n            and asker.id < run.id\n        join decision on decision.run_id = asker.id and from_run and answer is not null\n        where run.id = $1\n        order by decision.id",
+  "query": "select asker.id as \"run: KeyColumn\", question, asker.summary, answer as \"answer!: ChoiceColumn\",\n            reason\n        from run\n        join run asker on asker.issue_id = run.issue_id and asker.job = run.job\n            and asker.id < run.id\n        join decision on decision.run_id = asker.id and from_run and answer is not null\n        where run.id = $1\n        order by asker.id, decision.id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "run: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "question",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "summary",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "answer!: ChoiceColumn",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "reason",
         "type_info": "Text",
         "origin": {
@@ -55,10 +66,11 @@
     },
     "nullable": [
       false,
+      false,
       true,
       true,
       true
     ]
   },
-  "hash": "fe8c443a4f22147f3f414254ce0a2de1c73a03ecde3127b87d0ec3616f342d81"
+  "hash": "5758567190be836958fdd1c724700a911719937bff819d77744272b4e2c8cd48"
 }

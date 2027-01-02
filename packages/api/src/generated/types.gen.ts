@@ -20,7 +20,7 @@ export type Answer = {
     at: Timestamp;
     by: Answerer;
     /**
-     * One of the options, or own words for the question of a run.
+     * One of the options, or own words where the question takes them.
      */
     option: string;
     reason: AnswerReason | null;
@@ -49,6 +49,17 @@ export type Answerer = {
 export type ApprovedEdit = {
     edit: number;
     version: string;
+};
+
+/**
+ * The answer lets the job of the run try again.
+ */
+export type Asker = {
+    kind: 'run';
+    run: string;
+} | {
+    kind: 'core';
+    run: string | null;
 };
 
 /**
@@ -620,10 +631,7 @@ export type Criterion = {
  */
 export type Decision = {
     id: string;
-    /**
-     * `yes` and `no` for each approval. The question of a run can have none.
-     */
-    options: Array<string>;
+    input: Input;
     product: ProductName;
     question: string;
     state: DecisionState;
@@ -666,12 +674,9 @@ export type DecisionSubject = {
     kind: 'access';
     run: string;
 } | {
+    asker: Asker;
     issue: number | null;
     kind: 'question';
-    /**
-     * The run that asked, or that got nowhere. The answer lets its job try again.
-     */
-    run: string | null;
 } | {
     found: FailedChecks | null;
     issue: number;
@@ -861,6 +866,18 @@ export const Horizon = {
  * The place on the roadmap.
  */
 export type Horizon = typeof Horizon[keyof typeof Horizon];
+
+/**
+ * How a person can answer. The server saves it and the page draws it, so another way to answer
+ * is one more kind.
+ */
+export type Input = {
+    kind: 'pick';
+    options: Array<string>;
+} | {
+    kind: 'write';
+    suggestions: Array<string>;
+};
 
 export type Issue = {
     /**
@@ -1288,6 +1305,21 @@ export type NewMessage = {
      */
     id: string;
     text: string;
+};
+
+/**
+ * What a run asks the owner of its issue, and what an agent writes to ask it.
+ */
+export type NewQuestion = {
+    /**
+     * What you have to know, in words that are clear without the code.
+     */
+    question: string;
+    /**
+     * Answers to pick from, if there are any, each with at most 200 characters. The person can
+     * also answer in own words.
+     */
+    suggestions?: Array<string>;
 };
 
 export type NewReply = {
@@ -2851,6 +2883,42 @@ export type ConfirmMessageResponses = {
 };
 
 export type ConfirmMessageResponse = ConfirmMessageResponses[keyof ConfirmMessageResponses];
+
+export type AskData = {
+    body: NewQuestion;
+    path?: never;
+    query?: never;
+    url: '/api/run/question';
+};
+
+export type AskErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AskError = AskErrors[keyof AskErrors];
+
+export type AskResponses = {
+    /**
+     * It is saved
+     */
+    204: void;
+};
+
+export type AskResponse = AskResponses[keyof AskResponses];
 
 export type HandInData = {
     body: HandIn;

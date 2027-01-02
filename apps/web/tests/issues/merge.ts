@@ -19,7 +19,7 @@ export const merge = (id: number, code: PartDifference[]): Decision => ({
 	subject: { kind: "merge", issue: 7, code },
 	version: `version ${id}`,
 	question: "Can these commits go to main?",
-	options: ["yes", "no"],
+	input: { kind: "pick", options: ["yes", "no"] },
 	state: { kind: "open", asked: "ada" },
 });
 

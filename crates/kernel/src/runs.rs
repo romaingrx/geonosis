@@ -105,6 +105,8 @@ pub enum NotAccepted {
     Ended,
     #[error("this is not a result of this kind of run")]
     WrongResult,
+    #[error("this build, or a part of it, changes nothing")]
+    NothingNew,
     #[error("this kind of run cannot ask a person")]
     MayNotAsk,
     #[error("this run belongs to somebody else")]
@@ -172,10 +174,7 @@ impl Run {
 
     /// The commits that it built or combined.
     pub(crate) fn change(&self) -> Option<Change> {
-        let Output::Built(parts) = self.output()? else {
-            return None;
-        };
-        self.job.change(parts.clone())
+        self.made(self.output()?)
     }
 
     /// Whether this caller may hand in this result now. A worker that lost its claim
@@ -241,9 +240,20 @@ impl Run {
             Err(NotAccepted::Ended)
         } else if !self.job.can_end_with(outcome) {
             Err(NotAccepted::WrongResult)
+        } else if let Outcome::Passed(output) = outcome
+            && self.made(output).is_some_and(|change| !change.is_new())
+        {
+            Err(NotAccepted::NothingNew)
         } else {
             Ok(())
         }
+    }
+
+    fn made(&self, output: &Output) -> Option<Change> {
+        let Output::Built(parts) = output else {
+            return None;
+        };
+        self.job.change(parts.clone())
     }
 }
 

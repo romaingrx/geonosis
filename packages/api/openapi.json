@@ -2307,6 +2307,87 @@
         }
       }
     },
+    "/api/run/question": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Ask the owner of the issue something. The run goes on, and the next run of the same job gets\nthe answer. The same question can come twice.",
+        "operationId": "ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is saved"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/run/result": {
       "post": {
         "tags": [
@@ -3152,7 +3233,7 @@
           },
           "option": {
             "type": "string",
-            "description": "One of the options, or own words for the question of a run."
+            "description": "One of the options, or own words where the question takes them."
           },
           "reason": {
             "oneOf": [
@@ -3296,6 +3377,53 @@
           }
         },
         "additionalProperties": false
+      },
+      "Asker": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "About a run that got nowhere, or about the whole issue.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "core"
+                ]
+              },
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "The answer lets the job of the run try again."
       },
       "Assignment": {
         "type": "object",
@@ -4848,7 +4976,7 @@
           "subject",
           "version",
           "question",
-          "options",
+          "input",
           "state"
         ],
         "properties": {
@@ -4856,12 +4984,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "options": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "`yes` and `no` for each approval. The question of a run can have none."
+          "input": {
+            "$ref": "#/components/schemas/Input"
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
@@ -5022,10 +5146,13 @@
             "type": "object",
             "required": [
               "issue",
-              "run",
+              "asker",
               "kind"
             ],
             "properties": {
+              "asker": {
+                "$ref": "#/components/schemas/Asker"
+              },
               "issue": {
                 "type": [
                   "integer",
@@ -5038,14 +5165,6 @@
                 "enum": [
                   "question"
                 ]
-              },
-              "run": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid",
-                "description": "The run that asked, or that got nowhere. The answer lets its job try again."
               }
             }
           },
@@ -5476,6 +5595,55 @@
           "next",
           "later"
         ]
+      },
+      "Input": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Only one of these.",
+            "required": [
+              "options",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "pick"
+                ]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One of these, or own words.",
+            "required": [
+              "suggestions",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "write"
+                ]
+              },
+              "suggestions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "description": "How a person can answer. The server saves it and the page draws it, so another way to answer\nis one more kind."
       },
       "Issue": {
         "type": "object",
@@ -6652,7 +6820,9 @@
         ],
         "properties": {
           "option": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
           },
           "reason": {
             "type": [
@@ -6660,6 +6830,7 @@
               "null"
             ],
             "description": "Only a yes to an approval needs none.",
+            "maxLength": 10000,
             "minLength": 1
           },
           "version": {
@@ -6795,6 +6966,30 @@
             "type": "string",
             "maxLength": 4000,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewQuestion": {
+        "type": "object",
+        "description": "What a run asks the owner of its issue, and what an agent writes to ask it.",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "What you have to know, in words that are clear without the code.",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Answers to pick from, if there are any, each with at most 200 characters. The person can\nalso answer in own words.",
+            "maxItems": 10
           }
         },
         "additionalProperties": false

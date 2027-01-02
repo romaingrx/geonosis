@@ -54,11 +54,11 @@ function UnsentDraft({ draft, onDrop }: UnsentDraftProps) {
 					“{question}” was answered or changed meanwhile. This page shows what
 					is saved now.
 				</Trans>{" "}
-				{draft.reason === null ? null : <Trans>You wrote:</Trans>}
+				{draft.words === null ? null : <Trans>You wrote:</Trans>}
 			</Text>
-			{draft.reason === null ? null : (
+			{draft.words === null ? null : (
 				<ProseValue
-					text={draft.reason}
+					text={draft.words}
 					className={textVariants({ tone: "muted", leading: "prose" })}
 				/>
 			)}

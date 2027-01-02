@@ -112,13 +112,16 @@ impl Change {
             .collect()
     }
 
-    /// Whether each part brings something new to a repo of the base.
+    /// Whether each part is for a repo of the base.
     #[must_use]
-    pub fn is_whole(&self) -> bool {
-        let differences = self.differences();
-        !self.parts.is_empty()
-            && differences.len() == self.parts.len()
-            && differences.iter().all(|part| part.base != part.head)
+    pub fn fits_base(&self) -> bool {
+        self.differences().len() == self.parts.len()
+    }
+
+    /// Whether there is a part, and each one brings something new.
+    #[must_use]
+    pub fn is_new(&self) -> bool {
+        !self.parts.is_empty() && self.differences().iter().all(|part| part.base != part.head)
     }
 
     /// What a person approves when they approve the merge of these parts.
