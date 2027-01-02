@@ -7,7 +7,7 @@ on:
       - .github/workflows/sandbox.yml
       - prek.toml
       - rust-toolchain.toml
-      - sandbox/**
+      - .agents/Dockerfile
       - scripts/**
   workflow_dispatch:
 
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Build the image
-        run: git archive HEAD | docker build --file sandbox/Dockerfile --tag geonosis-sandbox -
+        run: git archive HEAD | docker build --file .agents/Dockerfile --tag geonosis-sandbox -
 
       - name: Run the checks as an agent would
         run: |
