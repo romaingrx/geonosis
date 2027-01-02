@@ -10,6 +10,7 @@ on:
       - crates/server/src/github/**
       - crates/server/src/main.rs
       - crates/server/src/products/**
+      - crates/server/src/setups/**
       - infra/machine/**
       - rust-toolchain.toml
   workflow_dispatch:

@@ -275,8 +275,8 @@ impl Factory {
     ///
     /// # Errors
     ///
-    /// Returns an error when a product with a mistake has no valid version, when a product
-    /// builds in the hidden checks of another, or when the database fails.
+    /// Returns an error when a product with a mistake has no valid version, or when the
+    /// database fails.
     pub async fn choose(
         self,
         pool: &PgPool,
@@ -333,12 +333,6 @@ impl Factory {
                 is_fallback: true,
             });
         }
-        // Nobody can tell which of the two products has the mistake, so core stops.
-        for ChosenProduct { path, setup, .. } in &products {
-            let hidden = products.iter().map(|one| &one.setup.settings.checks_repo.0);
-            let checked = setup.settings.check_repos(hidden);
-            checked.map_err(|mistake| wrong(path, mistake))?;
-        }
         Ok(Chosen { products, ignored })
     }
 }
@@ -359,8 +353,15 @@ impl Chosen {
     ///
     /// # Errors
     ///
-    /// Returns an error when the database fails.
+    /// Returns an error, and saves nothing, when a product builds in the hidden checks of
+    /// another. Nobody can tell which of the two has the mistake. Also when the database fails.
     pub async fn save(self, pool: &PgPool, starting: PersonId) -> Result<Products, SettingsError> {
+        for ChosenProduct { path, setup, .. } in &self.products {
+            let products = self.products.iter();
+            let hidden = products.map(|one| &one.setup.settings.checks_repo.0);
+            let checked = setup.settings.check_repos(hidden);
+            checked.map_err(|mistake| wrong(path, mistake))?;
+        }
         let mut products = Vec::new();
         for ChosenProduct {
             path,
