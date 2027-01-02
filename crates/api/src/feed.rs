@@ -138,7 +138,7 @@ pub enum IssueChange {
         decision: Uuid,
         topic: Topic,
         question: String,
-        /// One of the options.
+        /// One of the options, or own words for the question of a run.
         option: String,
         /// None when a person said yes and gave no reason.
         #[schema(required)]

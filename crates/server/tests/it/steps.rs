@@ -296,6 +296,7 @@ async fn a_run_ends_at_the_time_limit_of_its_job(pool: PgPool) {
     let started = work.now;
     let build = Job::Build {
         base: Commits::from([(repo(), commit(1))]),
+        start: Commits::from([(repo(), commit(1))]),
     };
     let run = work.until_running(|job| *job == build).await;
     let limit = started.plus(build.facts().time_limit);

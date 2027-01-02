@@ -8,15 +8,16 @@ use kernel::{
     products::ProductName,
     steps::Question,
 };
+use thiserror::Error;
 
-use super::{Choice, store::SubjectColumn};
+use super::{Choice, EmptyChoice, store::SubjectColumn};
 use crate::{issues::Saved, keys::Key as _};
 
 pub(super) struct NewQuestion<'a> {
     pub(super) product: &'a ProductName,
     pub(super) about: About,
     pub(super) version: Version,
-    pub(super) text: &'static str,
+    pub(super) text: &'a str,
     pub(super) choices: Vec<Choice>,
 }
 
@@ -25,9 +26,9 @@ pub(super) enum About {
     Goal(GoalId),
     MapChange(IssueId),
     Merge(IssueId),
-    Help {
+    Question {
         issue: IssueId,
-        run: Option<RunId>,
+        asker: Asker,
     },
     FailedCheck {
         issue: IssueId,
@@ -35,6 +36,39 @@ pub(super) enum About {
     },
     /// The whole product.
     Pause,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Asker {
+    Run(RunId),
+    /// About a run that got nowhere, or about the whole issue.
+    Core(Option<RunId>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunQuestion {
+    text: String,
+    options: Vec<Choice>,
+}
+
+#[derive(Clone, Copy, Debug, Error, PartialEq, Eq)]
+#[error("a question and its options cannot be empty")]
+pub struct EmptyQuestion;
+
+impl RunQuestion {
+    /// # Errors
+    ///
+    /// Returns an error when the text or an option is blank.
+    pub fn parse(text: &str, options: &[String]) -> Result<Self, EmptyQuestion> {
+        if text.trim().is_empty() {
+            return Err(EmptyQuestion);
+        }
+        let options: Result<_, _> = options.iter().map(|option| Choice::parse(option)).collect();
+        Ok(Self {
+            text: text.to_owned(),
+            options: options.map_err(|EmptyChoice| EmptyQuestion)?,
+        })
+    }
 }
 
 pub(super) const CHECKS_ARE_WRONG: &str = "the checks are wrong";
@@ -57,7 +91,7 @@ impl About {
             Self::Goal(_) => SubjectColumn::Goal,
             Self::MapChange(_) => SubjectColumn::MapChange,
             Self::Merge(_) => SubjectColumn::Merge,
-            Self::Help { .. } => SubjectColumn::Question,
+            Self::Question { .. } => SubjectColumn::Question,
             Self::FailedCheck { .. } => SubjectColumn::FailedCheck,
             Self::Pause => SubjectColumn::Pause,
         }
@@ -68,7 +102,7 @@ impl About {
             Self::Goal(goal) => Some(goal),
             Self::MapChange(_)
             | Self::Merge(_)
-            | Self::Help { .. }
+            | Self::Question { .. }
             | Self::FailedCheck { .. }
             | Self::Pause => None,
         }
@@ -78,7 +112,7 @@ impl About {
         match self {
             Self::MapChange(issue)
             | Self::Merge(issue)
-            | Self::Help { issue, .. }
+            | Self::Question { issue, .. }
             | Self::FailedCheck { issue, .. } => Some(issue),
             Self::Goal(_) | Self::Pause => None,
         }
@@ -86,10 +120,23 @@ impl About {
 
     pub(super) const fn run(self) -> Option<RunId> {
         match self {
-            Self::Help { run, .. } => run,
+            Self::Question { asker, .. } => match asker {
+                Asker::Run(run) => Some(run),
+                Asker::Core(run) => run,
+            },
             Self::FailedCheck { run, .. } => Some(run),
             Self::Goal(_) | Self::MapChange(_) | Self::Merge(_) | Self::Pause => None,
         }
+    }
+
+    pub(super) const fn is_from_run(self) -> bool {
+        matches!(
+            self,
+            Self::Question {
+                asker: Asker::Run(_),
+                ..
+            }
+        )
     }
 }
 
@@ -109,6 +156,24 @@ impl<'a> NewQuestion<'a> {
             version: Version::new("pause".to_owned()),
             text: "Should all new work and merges of this product stop?",
             choices: vec![Choice::yes(), Choice::no()],
+        }
+    }
+
+    pub(super) fn from_run(
+        product: &'a ProductName,
+        issue: IssueId,
+        run: RunId,
+        asked: &'a RunQuestion,
+    ) -> Self {
+        Self {
+            product,
+            about: About::Question {
+                issue,
+                asker: Asker::Run(run),
+            },
+            version: Version::new(run.uuid().to_string()),
+            text: &asked.text,
+            choices: asked.options.clone(),
         }
     }
 
@@ -143,7 +208,7 @@ impl<'a> NewQuestion<'a> {
             },
             version: Version::new(run.uuid().to_string()),
             text: "A hidden check failed. Who was wrong?",
-            choices: FAULTS.map(|(option, _)| Choice::new(option)).to_vec(),
+            choices: FAULTS.map(|(option, _)| Choice(option.to_owned())).to_vec(),
         }
     }
 
@@ -171,13 +236,13 @@ impl<'a> NewQuestion<'a> {
         };
         Self {
             product: &saved.product,
-            about: About::Help {
+            about: About::Question {
                 issue: saved.id,
-                run,
+                asker: Asker::Core(run),
             },
             version: Version::new(version),
             text,
-            choices: vec![Choice::new(choice)],
+            choices: vec![Choice(choice.to_owned())],
         }
     }
 }

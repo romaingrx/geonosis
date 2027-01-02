@@ -23,7 +23,7 @@ impl Job {
     pub const fn start(&self) -> Start<'_> {
         match self {
             Self::Plan | Self::TryChecks { .. } => Start::Main,
-            Self::Build { base } => Start::At(base),
+            Self::Build { start, .. } => Start::At(start),
             Self::WriteChecks { .. } => Start::MainAndChecks,
             Self::Check { change, .. } | Self::Review { change } => Start::BaseOf(change),
             Self::Combine { .. } | Self::Land(_) | Self::LiveCheck => Start::Nothing,
@@ -74,7 +74,7 @@ impl Run {
     #[must_use]
     pub fn may_write(&self, repo: &Repo, checks_repo: &Repo) -> bool {
         match &self.job {
-            Job::Build { base } => base.contains_key(repo),
+            Job::Build { base, .. } => base.contains_key(repo),
             Job::WriteChecks { .. } => repo == checks_repo,
             Job::Plan
             | Job::TryChecks { .. }

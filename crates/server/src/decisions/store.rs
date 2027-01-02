@@ -20,7 +20,7 @@ use super::{
     questions::{CHECKS_ARE_WRONG, NewQuestion},
 };
 use crate::{
-    columns::{LoginColumn, ProductColumn},
+    columns::{ChoiceColumn, LoginColumn, ProductColumn},
     keys::{Key as _, KeyColumn},
     people::Login,
 };
@@ -97,13 +97,23 @@ pub(crate) struct Words {
     pub(crate) answer: Option<(Choice, Option<AnswerReason>)>,
 }
 
+/// What an earlier run of the same job asked, and what a person said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Earlier {
+    pub question: String,
+    /// What the run that asked had done when it ended. None when core ended it.
+    pub summary: Option<String>,
+    pub answer: Choice,
+    pub reason: Option<String>,
+}
+
 /// One question about an issue or its goal, and what somebody said.
 pub(super) struct AnswerRow {
     pub(super) subject: SubjectColumn,
     pub(super) run: Option<KeyColumn>,
     pub(super) asked: Option<KeyColumn>,
     pub(super) version: String,
-    pub(super) answer: Option<Choice>,
+    pub(super) answer: Option<ChoiceColumn>,
 }
 
 /// A question for a person, with the names that people use.
@@ -122,7 +132,7 @@ pub(super) struct AskedRow {
     pub(super) asked_id: KeyColumn,
     pub(super) asked: String,
     pub(super) asked_at: OffsetDateTime,
-    pub(super) answer: Option<Choice>,
+    pub(super) answer: Option<ChoiceColumn>,
     pub(super) reason: Option<String>,
     pub(super) answered_by: Option<String>,
     pub(super) answered_at: Option<OffsetDateTime>,
@@ -136,6 +146,8 @@ pub(super) struct Asked {
     pub(super) version: Version,
     pub(super) choices: Vec<Choice>,
     pub(super) is_open: bool,
+    /// A run asked it, not core.
+    pub(super) is_from_run: bool,
 }
 
 /// From old to new.
@@ -147,7 +159,7 @@ pub(super) async fn answers(
     sqlx::query_as!(
         AnswerRow,
         r#"select subject as "subject: SubjectColumn", run_id as "run: KeyColumn",
-            asked_id as "asked: KeyColumn", version, answer as "answer: Choice"
+            asked_id as "asked: KeyColumn", version, answer as "answer: ChoiceColumn"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
         issue.map(IssueId::uuid),
@@ -171,7 +183,7 @@ pub(super) async fn asked(
             run.report as "report: Json<RunResult>", run.summary as "summary?", version, question,
             options as "options: Json<Vec<Choice>>", asked_id as "asked_id!: KeyColumn", asked.login as asked,
             uuid_extract_timestamp(decision.id) as "asked_at!",
-            answer as "answer: Choice", reason, answerer.login as "answered_by?", answered_at
+            answer as "answer: ChoiceColumn", reason, answerer.login as "answered_by?", answered_at
         from decision
         join person asked on asked.id = asked_id
         left join person answerer on answerer.id = answered_by
@@ -217,7 +229,7 @@ pub(crate) async fn of_issue(
 ) -> sqlx::Result<BTreeMap<DecisionId, Words>> {
     let rows = sqlx::query!(
         r#"select id as "id: KeyColumn", subject as "subject: SubjectColumn",
-            run_id as "run: KeyColumn", question, answer as "answer: Choice", reason
+            run_id as "run: KeyColumn", question, answer as "answer: ChoiceColumn", reason
         from decision
         where issue_id = $1 or run_id in (select id from run where issue_id = $1)"#,
         issue.uuid(),
@@ -231,11 +243,33 @@ pub(crate) async fn of_issue(
             let reason = row.reason.map(shown);
             let words = Words {
                 question: row.question,
-                answer: row.answer.map(|choice| (choice, reason)),
+                answer: row.answer.map(|choice| (Choice::from(choice), reason)),
             };
             (row.id.into(), words)
         })
         .collect())
+}
+
+/// Counts earlier attempts too, so that nobody is asked the same thing twice.
+///
+/// # Errors
+///
+/// Returns an error when the database fails.
+pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Earlier>> {
+    sqlx::query_as!(
+        Earlier,
+        r#"select question, asker.summary, answer as "answer!: ChoiceColumn",
+            reason
+        from run
+        join run asker on asker.issue_id = run.issue_id and asker.job = run.job
+            and asker.id < run.id
+        join decision on decision.run_id = asker.id and from_run and answer is not null
+        where run.id = $1
+        order by decision.id"#,
+        run.uuid(),
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// What this question about a merge of this issue covers.
@@ -346,14 +380,14 @@ pub(crate) async fn is_paused(
     product: &ProductName,
 ) -> sqlx::Result<bool> {
     let newest = sqlx::query_scalar!(
-        r#"select answer as "answer!: Choice" from decision
+        r#"select answer as "answer!: ChoiceColumn" from decision
         where product = $1 and subject = 'pause' and answer is not null
         order by answered_at desc, id desc limit 1"#,
         product.as_str(),
     )
     .fetch_optional(db)
     .await?;
-    Ok(newest == Some(Choice::yes()))
+    Ok(newest.map(Choice::from) == Some(Choice::yes()))
 }
 
 /// None when this person has the same question already.
@@ -368,8 +402,9 @@ pub(super) async fn insert(
 ) -> sqlx::Result<Option<DecisionId>> {
     let id = sqlx::query_scalar!(
         "insert into decision
-            (product, subject, goal_id, issue_id, run_id, version, question, options, asked_id)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            (product, subject, goal_id, issue_id, run_id, from_run, version, question, options,
+            asked_id)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         on conflict do nothing
         returning id",
         new.product.as_str(),
@@ -377,6 +412,7 @@ pub(super) async fn insert(
         new.about.goal().map(GoalId::uuid),
         new.about.issue().map(IssueId::uuid),
         new.about.run().map(RunId::uuid),
+        new.about.is_from_run(),
         new.version.as_str(),
         new.text,
         Json(&new.choices) as Json<&Vec<Choice>>,
@@ -410,7 +446,7 @@ pub(super) async fn lock(
     let row = sqlx::query!(
         r#"select product as "product: ProductColumn", subject as "subject: SubjectColumn",
             issue_id as "issue: KeyColumn", asked_id as "asked: KeyColumn", version,
-            options as "options: Json<Vec<Choice>>", answer is null as "is_open!"
+            options as "options: Json<Vec<Choice>>", answer is null as "is_open!", from_run
         from decision where id = $1 for no key update"#,
         decision.uuid(),
     )
@@ -424,6 +460,7 @@ pub(super) async fn lock(
         version: Version::new(row.version),
         choices: row.options.0,
         is_open: row.is_open,
+        is_from_run: row.from_run,
     }))
 }
 

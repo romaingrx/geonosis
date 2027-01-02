@@ -7,7 +7,7 @@ use kernel::{
     ids::RunId,
     products::ProductName,
     repos::{Change as CodeChange, Part, Repo},
-    runs::{Cause, Job, Moment, NotAccepted, Outcome, Output, Place, Run},
+    runs::{Job, Moment, NotAccepted, Outcome, Output, Place, Run},
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -114,9 +114,7 @@ impl Runs {
 
     /// Whether the run is still at work for this caller.
     pub(super) fn check_open(&self, locked: &Locked, now: Moment) -> Result<(), NotAccepted> {
-        // Every run can break, so this asks only if the caller may hand in something.
-        let anything = Outcome::Broken(Cause::Unusable);
-        locked.run.hand_in(self.0.caller(), now, &anything)
+        locked.run.check_worker(self.0.caller(), now)
     }
 
     /// Core does not believe a pod. It asks GitHub without a lock, so that a slow answer holds up
@@ -145,10 +143,14 @@ impl Runs {
                 let account = people::account(db, issue.owner(), GitHub::SYSTEM).await?;
                 let account = account.ok_or(HandInError::NoAuthor)?;
                 drop(change);
-                let base = locked.run.start_commits().cloned().unwrap_or_default();
-                let built = CodeChange { base, parts };
+                let built = locked
+                    .run
+                    .job
+                    .change(parts)
+                    .ok_or(NotAccepted::WrongResult)?;
                 let titles = results::titles(handed_in.result())?;
                 timeout(GITHUB_LIMIT, async {
+                    require_start(github, &locked.run, &built).await?;
                     let author = github.author(&account).await?;
                     let words = titles.iter().map(|title| CommitWords {
                         message: issue.commit_message(title.as_ref()),
@@ -238,6 +240,21 @@ impl Runs {
             .await?;
         Ok(())
     }
+}
+
+/// A build that goes on keeps the work that it started from. [`squash`] compares only with the
+/// base.
+async fn require_start(github: &GitHub, run: &Run, built: &CodeChange) -> Result<(), HandInError> {
+    let head = built.head();
+    for (repo, start) in run.start_commits().into_iter().flatten() {
+        if built.base.get(repo) != Some(start) {
+            let head = head
+                .get(repo)
+                .ok_or_else(|| HandInError::OtherHistory(repo.clone()))?;
+            require_on_top(github, repo, head, start).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether the hidden checks are on the branch of this run, on top of those that it started from.

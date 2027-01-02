@@ -3152,7 +3152,7 @@
           },
           "option": {
             "type": "string",
-            "description": "One of the options."
+            "description": "One of the options, or own words for the question of a run."
           },
           "reason": {
             "oneOf": [
@@ -4861,7 +4861,7 @@
             "items": {
               "type": "string"
             },
-            "description": "`yes` and `no` for each approval."
+            "description": "`yes` and `no` for each approval. The question of a run can have none."
           },
           "product": {
             "$ref": "#/components/schemas/ProductName"
@@ -5045,7 +5045,7 @@
                   "null"
                 ],
                 "format": "uuid",
-                "description": "The run that got nowhere. The answer lets its job try again."
+                "description": "The run that asked, or that got nowhere. The answer lets its job try again."
               }
             }
           },
@@ -5882,7 +5882,7 @@
               },
               "option": {
                 "type": "string",
-                "description": "One of the options."
+                "description": "One of the options, or own words for the question of a run."
               },
               "question": {
                 "type": "string"

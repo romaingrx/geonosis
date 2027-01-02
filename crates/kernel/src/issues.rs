@@ -11,7 +11,7 @@ use crate::{
     repos::{Change, Edit, Repo},
     runs::{
         Intent, Job, Landing, Outcome, Place, Purpose, Run, Status, built, failed_landing,
-        landings, of_attempt, reverted_because,
+        is_build, landings, of_attempt, reverted_because,
     },
 };
 
@@ -56,7 +56,7 @@ pub struct Issue {
     pub paused: bool,
     /// A question about this issue waits for a person.
     pub undecided: bool,
-    /// Runs that a person has looked at and wants to try again.
+    /// Runs whose job starts again after an answer. They count as no failure.
     pub retried: BTreeSet<RunId>,
     /// Who was wrong when hidden checks failed, as the owner decided for each run.
     pub faults: BTreeMap<RunId, Fault>,
@@ -167,6 +167,14 @@ impl Issue {
     #[must_use]
     pub fn built(&self) -> Option<Change> {
         built(&self.runs, self.attempt)
+    }
+
+    /// What the newest build that asked a person left for the next one.
+    pub(crate) fn unfinished_build(&self) -> Option<Change> {
+        self.attempt_runs()
+            .rev()
+            .filter(|run| is_build(run) && self.retried.contains(&run.id))
+            .find_map(Run::change)
     }
 
     /// What is left to land for this intent, in order. A revert goes back from the last part

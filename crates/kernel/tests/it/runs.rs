@@ -17,6 +17,7 @@ fn build(status: Status) -> Run {
         attempt: Some(1),
         job: Job::Build {
             base: Commits::from([(repo("poggle"), commit(1))]),
+            start: Commits::from([(repo("poggle"), commit(1))]),
         },
         place: Place::Local(ADA),
         status,
@@ -84,6 +85,7 @@ fn a_merge_names_its_build_and_not_a_combination_of_the_same_commits() {
             1,
             Job::Build {
                 base: change.base.clone(),
+                start: change.base.clone(),
             },
         ),
         run(
@@ -331,6 +333,21 @@ fn only_a_build_is_handed_in_from_a_local_machine() {
     let passed = Outcome::Passed(Output::Nothing);
     let handed_in = run.hand_in(Caller::Geo(ADA), Moment(0), &passed);
     assert_eq!(handed_in, Err(NotAccepted::NotYours));
+}
+
+#[test]
+fn only_a_plan_and_a_build_can_ask() {
+    let asked = every_job().map(|job| {
+        let run = Run {
+            job,
+            place: Place::Pod,
+            ..build(Status::Started)
+        };
+        run.ask(Caller::Run(run.id), Moment(0))
+    });
+    let (first, others) = asked.split_at(2);
+    assert_eq!(first, [Ok(()), Ok(())]);
+    assert_eq!(others, [Err(NotAccepted::MayNotAsk); 7]);
 }
 
 /// The others have to stay independent.

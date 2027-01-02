@@ -54,6 +54,7 @@ use crate::{
     conversations::conversations,
     git_host::{GitHost, TOKEN, Trouble},
     github::{KEY, connect, site},
+    questions::say,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
     work::{REPO, Real, Work, built_at, checks_repo, handed_in, part, repo},
 };
@@ -941,6 +942,41 @@ async fn a_build_lands_as_the_one_commit_that_was_checked_and_approved(pool: PgP
         Some(landing.head.clone())
     });
     assert_eq!(landed.await, checked);
+}
+
+#[sqlx::test]
+async fn a_build_after_an_answer_is_one_commit_on_the_same_base(pool: PgPool) {
+    let mut half = None;
+    let mut pod = Pod::after(pool, async |host, work, base| {
+        let first = work.until_running(is_build).await;
+        let caller = Caller::Run(first);
+        work.ask(caller, first, "Which operators?").await.unwrap();
+        let commit = host.commit(&repo(), &[base], "Half", &[("b", b"half\n")]);
+        work.hand_in(caller, first, built_at(&commit))
+            .await
+            .unwrap();
+        half = Some(commit);
+        say(work, "Both").await.unwrap();
+        work.until_running(is_build).await
+    })
+    .await;
+    let without = pod.push_on_github(&[&pod.base]);
+    let (status, answer) = pod.hand_in(&without).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer.contains("or the start of this run"), "{answer}");
+
+    let newest = pod.push_on_github(&[&half.unwrap()]);
+    assert_eq!(pod.hand_in(&newest).await, TAKEN);
+
+    let Step::Start(Job::Check { change, .. }) = pod.work.run_until(of_checks).await else {
+        panic!("the checks did not start");
+    };
+    let head = change.head().remove(&repo()).unwrap();
+    let parent = format!("{}^", head.as_str());
+    assert_eq!(
+        pod.host.git(&repo(), &["rev-parse", &parent]),
+        pod.base.as_str()
+    );
 }
 
 /// Commits with the content of a file, each on top of the one before.

@@ -5,7 +5,7 @@ use kernel::{
     gates::{Approval, Gap, Unapproved},
     ids::{PersonId, RunId},
     issues::{Builder, Fault, IssueState, OwnerAccess},
-    repos::{Change, Difference, Edit},
+    repos::{Change, Commits, Difference, Edit},
     runs::{Cause, Intent, Job, Landing, Moment, Outcome, Output, Place, Purpose, Run, Status},
     steps::{Blame, NotClaimed, Question, Seen, Setback, Step, can_be_dropped, claim},
 };
@@ -20,6 +20,14 @@ const fn is_back(step: &Step) -> bool {
 
 const fn is_help(step: &Step) -> bool {
     matches!(step, Step::Ask(Question::Help(_)))
+}
+
+const fn is_build(job: &Job) -> bool {
+    matches!(job, Job::Build { .. })
+}
+
+const fn is_start_of_build(step: &Step) -> bool {
+    matches!(step, Step::Start(Job::Build { .. }))
 }
 
 const fn is_who_was_wrong(step: &Step) -> bool {
@@ -530,6 +538,53 @@ fn a_conflict_builds_again_without_blame() {
 }
 
 #[test]
+fn a_build_goes_on_from_the_newest_that_asked() {
+    let mut factory = Factory::new(&["poggle"]);
+    let before = factory.world.main.commits.clone();
+    let left = |number| Commits::from([(repo("poggle"), commit(number))]);
+    let mut build = |start, outcome, asks| {
+        let started = factory.run_until(is_start_of_build);
+        let base = before.clone();
+        assert_eq!(started, Step::Start(Job::Build { base, start }));
+        factory.carry_out(started);
+        factory.run_until(|step| *step == Step::Wait);
+        let id = factory.issue.runs.last().unwrap().id;
+        if asks {
+            factory.save_question(id);
+        }
+        factory.surprises = vec![(is_build, outcome)];
+        factory.run_until(|step| matches!(step, Step::Remove(_)));
+        factory.move_main(repo("poggle"));
+        if asks {
+            let claimed = claim(&factory.issue, &factory.world.main);
+            assert_eq!(claimed, Err(NotClaimed::OnHold));
+            factory.answer();
+        }
+    };
+    let passed =
+        |number| Outcome::Passed(Output::Built(vec![part(repo("poggle"), commit(number))]));
+    build(before.clone(), passed(50), true);
+    build(left(50), Outcome::Broken(Cause::Refused), false);
+    build(left(50), Outcome::Failed, true);
+    build(left(50), passed(51), true);
+    build(left(51), passed(52), false);
+    closed(&mut factory);
+    assert_eq!((factory.issue.failures, factory.issue.returns), (0, 0));
+}
+
+#[test]
+fn an_answer_does_not_disturb_the_run_that_asked() {
+    let mut factory = Factory::new(&["poggle"]);
+    factory.run_until(|step| *step == Step::Wait);
+    let run = factory.issue.runs[0].id;
+    factory.save_question(run);
+    factory.answer();
+    assert_eq!(factory.next(), Step::Wait, "it is still at work");
+    let next = factory.run_until(|step| matches!(step, Step::Start(_)));
+    assert_eq!(next, Step::Start(Job::Plan));
+}
+
+#[test]
 fn a_no_sends_the_change_back_and_is_not_asked_again() {
     let mut factory = Factory::new(&["poggle"]);
     let question = factory.run_until(|step| matches!(step, Step::Ask(_)));
@@ -603,6 +658,7 @@ fn on_hold_only_live_checks_and_reverts_start() {
         Job::TryChecks { checks: commit(3) },
         Job::Build {
             base: change.base.clone(),
+            start: change.base.clone(),
         },
         Job::Check {
             change: change.clone(),
@@ -972,10 +1028,6 @@ fn setbacks_after(surprises: Vec<Surprise>) -> Vec<Setback> {
 fn last(factory: &Factory, is_meant: fn(&Job) -> bool) -> RunId {
     let mut runs = factory.issue.runs.iter().rev();
     runs.find(|run| is_meant(&run.job)).unwrap().id
-}
-
-const fn is_build(job: &Job) -> bool {
-    matches!(job, Job::Build { .. })
 }
 
 const fn is_review(job: &Job) -> bool {

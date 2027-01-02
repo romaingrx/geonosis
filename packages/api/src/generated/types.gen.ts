@@ -20,7 +20,7 @@ export type Answer = {
     at: Timestamp;
     by: Answerer;
     /**
-     * One of the options.
+     * One of the options, or own words for the question of a run.
      */
     option: string;
     reason: AnswerReason | null;
@@ -621,7 +621,7 @@ export type Criterion = {
 export type Decision = {
     id: string;
     /**
-     * `yes` and `no` for each approval.
+     * `yes` and `no` for each approval. The question of a run can have none.
      */
     options: Array<string>;
     product: ProductName;
@@ -669,7 +669,7 @@ export type DecisionSubject = {
     issue: number | null;
     kind: 'question';
     /**
-     * The run that got nowhere. The answer lets its job try again.
+     * The run that asked, or that got nowhere. The answer lets its job try again.
      */
     run: string | null;
 } | {
@@ -948,7 +948,7 @@ export type IssueChange = {
     decision: string;
     kind: 'answered';
     /**
-     * One of the options.
+     * One of the options, or own words for the question of a run.
      */
     option: string;
     question: string;

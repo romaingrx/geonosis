@@ -10,7 +10,7 @@ use sqlx::{
     postgres::{PgHasArrayType, PgTypeInfo, PgValueRef},
 };
 
-use crate::people::Login;
+use crate::{decisions::Choice, people::Login};
 
 macro_rules! texts {
     ($($column:ident: $type:ty),+ $(,)?) => {
@@ -52,6 +52,7 @@ macro_rules! texts {
 
 // Read them in a query as `product as "product: ProductColumn"`.
 texts!(
+    ChoiceColumn: Choice,
     CommitColumn: CommitHash,
     LoginColumn: Login,
     ProductColumn: ProductName,

@@ -41,7 +41,9 @@ pub(crate) use self::{
     planning::Plan,
     routes::{Contract, routes},
     saved::{Saved, current_covers, lock},
-    store::{Planned, find_by_number, forget_failures, in_progress, planned, state_around},
+    store::{
+        Planned, find_by_number, forget_failures, in_progress, open_owner, planned, state_around,
+    },
 };
 
 pub(crate) struct Issue {

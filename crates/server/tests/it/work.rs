@@ -28,7 +28,7 @@ use kernel::{
 use serde_json::json;
 use server::{
     context::Context,
-    decisions::{Choice, Decisions, NewAnswer},
+    decisions::{Choice, Decisions, NewAnswer, RunQuestion},
     documents::{Documents, SaveError, VersionNumber},
     goals::{Goals, InvalidRevision, Words},
     numbers::{GoalNumber, IssueNumber},
@@ -425,6 +425,19 @@ impl Work {
             .await
     }
 
+    pub(crate) async fn ask(
+        &self,
+        caller: Caller,
+        run: RunId,
+        question: &str,
+    ) -> Result<(), HandInError> {
+        let options = ["Both".to_owned(), "Only sums".to_owned()];
+        let question = RunQuestion::parse(question, &options).unwrap();
+        let runs: Runs = service(&self.pool, caller);
+        let product = &self.product.name;
+        runs.ask(product, run, &question, self.now).await
+    }
+
     /// The open questions, each with an answer that chooses its first option.
     pub(crate) async fn open_decisions(&self) -> Vec<(DecisionId, NewAnswer)> {
         let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
@@ -437,7 +450,7 @@ impl Work {
             .map(|(id, version, option)| {
                 let answer = NewAnswer {
                     version: Version::new(version),
-                    choice: Choice::new(&option),
+                    choice: Choice::parse(&option).unwrap(),
                     reason: Some(reason("Good")),
                 };
                 (DecisionId::new(id.as_u128()), answer)
@@ -448,7 +461,7 @@ impl Work {
     pub(crate) async fn answer(&self, option: &str, why: &str) {
         let decisions: Decisions = service(&self.pool, Caller::Web(self.ada));
         for (id, mut answer) in self.open_decisions().await {
-            answer.choice = Choice::new(option);
+            answer.choice = Choice::parse(option).unwrap();
             answer.reason = Some(reason(why));
             decisions.answer(id, &answer).await.unwrap();
         }

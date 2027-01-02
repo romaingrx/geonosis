@@ -39,6 +39,7 @@ pub(crate) struct Factory {
     /// Everything that was started outside.
     pub(crate) launched: Vec<Job>,
     pub(crate) asked: Vec<Question>,
+    pub(crate) unanswered: BTreeSet<RunId>,
     pub(crate) next_commit: u8,
 }
 
@@ -132,6 +133,7 @@ impl Factory {
             fault: Fault::Change,
             launched: Vec::new(),
             asked: Vec::new(),
+            unanswered: BTreeSet::new(),
             next_commit: 100,
         }
     }
@@ -215,6 +217,16 @@ impl Factory {
                 }
             })
             .collect()
+    }
+
+    pub(crate) fn save_question(&mut self, run: RunId) {
+        self.unanswered.insert(run);
+        self.issue.undecided = true;
+    }
+
+    pub(crate) fn answer(&mut self) {
+        self.issue.retried.append(&mut self.unanswered);
+        self.issue.undecided = false;
     }
 
     fn ask(&mut self, question: Question) {
