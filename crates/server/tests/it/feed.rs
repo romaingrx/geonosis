@@ -19,8 +19,8 @@ use kernel::{
 use serde_json::{Value, json};
 use server::{
     claims::Claims,
+    documents::VersionNumber,
     events::{Event, Name},
-    goals::{EditNumber, Goals, Words},
     history::Change,
     issues::Issues,
 };
@@ -233,15 +233,11 @@ async fn a_new_plan_shows_the_one_before(pool: PgPool) {
     let mut work = Work::new(pool.clone()).await;
     work.run_until(|step| *step == Step::Advance(IssueState::Build))
         .await;
-    let new = Words::parse(GoalText {
+    let new = GoalText {
         criteria: vec![criterion(2, "It folds all")],
         ..goal_text()
-    });
-    let goals: Goals = service(&pool, Caller::Web(work.ada));
-    goals
-        .edit(work.goal, EditNumber::FIRST, new.unwrap())
-        .await
-        .unwrap();
+    };
+    work.edit_goal(VersionNumber::FIRST, new).await;
     let second = work.until_running(|job| *job == Job::Plan).await;
     let mut result = serde_json::to_value(planned()).unwrap();
     result["covers"][0]["revision"] = json!(2);

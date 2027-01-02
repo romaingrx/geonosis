@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select description_version as \"number: VersionNumber\" from run where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number: VersionNumber",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "run",
+            "name": "description_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "28579cfb72391cf5e1c205dfa8800a07edb14319b698196c318fba4907427acd"
+}

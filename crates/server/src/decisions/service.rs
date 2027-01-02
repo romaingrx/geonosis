@@ -151,7 +151,7 @@ impl Decisions {
 
 pub(crate) async fn answers(
     db: impl PgExecutor<'_>,
-    issue: IssueId,
+    issue: Option<IssueId>,
     goal: Option<GoalId>,
 ) -> sqlx::Result<Answers> {
     Answers::new(store::answers(db, issue, goal).await?)

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use api::{changes::Covered, maps::MapDifference};
 use kernel::{
-    ids::{GoalId, IssueId, PersonId, RunId},
+    ids::{DocumentId, GoalId, IssueId, PersonId, RunId},
     issues::{Builder, IssueState, Title},
     products::ProductName,
     reasons::Reason,
@@ -74,6 +74,57 @@ pub(super) async fn find(
     )
     .fetch_optional(db)
     .await
+}
+
+/// The issues that put one of these commits on main, and that this person can see.
+pub(super) async fn that_landed(
+    db: impl PgExecutor<'_>,
+    reader: Reader,
+    repo: &Repo,
+    commits: &[&str],
+) -> sqlx::Result<Vec<Issue>> {
+    sqlx::query_as!(
+        Issue,
+        r#"select issue.id as "id: KeyColumn", issue.number as "number: IssueNumber",
+            issue.product as "product: ProductColumn", title as "title: TitleColumn",
+            state as "state: StateColumn", login as "owner: LoginColumn",
+            goal.number as "goal?: GoalNumber"
+        from issue
+        join person on person.id = issue.owner_id
+        left join goal on goal.id = goal_id
+        where role_in($1, issue.product) is not null and issue.id in (
+            select issue_id from run where repo = $2 and landed_commit = any($3)
+        )"#,
+        reader.person().uuid(),
+        repo.as_str(),
+        commits as _,
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub(crate) struct Found {
+    pub(crate) id: IssueId,
+    pub(crate) product: ProductName,
+}
+
+/// For every caller, so check what they may do. Keeps the plan as it is until the end of the
+/// transaction.
+pub(crate) async fn find_by_number(
+    db: impl PgExecutor<'_>,
+    number: IssueNumber,
+) -> sqlx::Result<Option<Found>> {
+    let row = sqlx::query!(
+        r#"select id as "id: KeyColumn", product as "product: ProductColumn"
+        from issue where number = $1 for share"#,
+        number.get(),
+    )
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|row| Found {
+        id: row.id.into(),
+        product: row.product.into(),
+    }))
 }
 
 pub(crate) async fn planned(db: impl PgExecutor<'_>, issue: IssueId) -> sqlx::Result<Planned> {
@@ -163,6 +214,7 @@ pub(super) async fn open_of(
 
 pub(super) async fn insert(
     db: impl PgExecutor<'_>,
+    document: DocumentId,
     product: &ProductName,
     title: &Title,
     owner: PersonId,
@@ -171,8 +223,8 @@ pub(super) async fn insert(
     sqlx::query_as!(
         Issue,
         r#"with created as (
-            insert into issue (product, title, state, owner_id, goal_id)
-            values ($1, $2, 'plan', $3, $4)
+            insert into issue (id, product, title, state, owner_id, goal_id)
+            values ($1, $2, $3, 'plan', $4, $5)
             returning id, number, product, title, state, owner_id, goal_id
         )
         select created.id as "id: KeyColumn", created.number as "number: IssueNumber",
@@ -182,6 +234,7 @@ pub(super) async fn insert(
         from created
         join person on person.id = created.owner_id
         left join goal on goal.id = goal_id"#,
+        document.uuid(),
         product.as_str(),
         title.as_str(),
         owner.uuid(),

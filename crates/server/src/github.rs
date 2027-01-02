@@ -6,10 +6,12 @@
 mod accounts;
 mod api;
 mod app_files;
+mod blame;
 mod combining;
 mod git;
 mod landing;
 mod marks;
+mod reading;
 mod registration;
 mod rights;
 mod routes;
@@ -27,23 +29,27 @@ use kernel::{
     repos::{Commits, Edit, Repo},
     runs::{Job, Landing, Moment, Run},
 };
-use octocrab::Octocrab;
 
 pub(crate) use self::api::CommitWords;
+pub(crate) use self::blame::Blame;
 pub(crate) use self::git::GitService;
 pub(crate) use self::marks::PartNumber;
-use self::{accounts::App, api::Repository, marks::Mark};
 pub use self::{
+    accounts::GitHubApp,
     api::{GitHubError, Refusal},
     app_files::{APP_ID, AppFiles, AppFilesError},
     registration::{AppName, InvalidAppName, Registration},
     rights::Right,
     routes::{RegisterError, register},
 };
+use self::{api::Repository, marks::Mark};
 use crate::reconciler::{CodeHost, OutsideError, Progress};
 
 /// Where people see it.
 const WEB: &str = "https://github.com";
+
+/// So that GitHub does not refuse a build with many parts.
+pub(crate) const CALLS_AT_ONCE: usize = 16;
 
 /// How long a connection may be silent. Core has its own limit for a whole call.
 const SILENCE: Duration = Duration::from_secs(10);
@@ -55,31 +61,14 @@ pub struct GitHub {
 }
 
 impl GitHub {
-    /// Signs in as the app with this id and private key. `api` is `https://api.github.com`, or
-    /// the address of the API of another GitHub.
-    ///
     /// # Errors
     ///
-    /// Returns an error when the key is not the one of the app, or when the app cannot reach
-    /// one of the repos.
-    pub async fn connect(
-        api: &str,
-        app_id: u64,
-        private_key: &str,
-        repos: BTreeSet<Repo>,
-    ) -> Result<Self, GitHubError> {
-        let app = Octocrab::builder()
-            .base_uri(api)?
-            .set_connect_timeout(Some(SILENCE))
-            .set_read_timeout(Some(SILENCE))
-            .app_from_rsa_pem(app_id.into(), private_key)?
-            .build()?;
-        let own = App::of(&app).await?;
-        own.check_rights()?;
-        let bot = own.bot();
+    /// Returns an error when the app cannot reach one of the repos.
+    pub async fn connect(app: &GitHubApp, repos: BTreeSet<Repo>) -> Result<Self, GitHubError> {
+        let bot = app.bot();
         let mut repositories = BTreeMap::new();
         for repo in repos {
-            let repository = Repository::connect(&app, &bot, &repo)
+            let repository = Repository::connect(app.client(), &bot, &repo)
                 .await
                 .map_err(|cause| GitHubError::Unreachable {
                     repo: repo.clone(),

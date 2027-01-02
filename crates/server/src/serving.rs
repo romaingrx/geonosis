@@ -2,7 +2,6 @@
 
 use std::{convert::Infallible, io, sync::Arc};
 
-use kernel::ids::PersonId;
 use sqlx::PgPool;
 use tokio::{
     net::TcpListener,
@@ -14,6 +13,7 @@ use tokio::{
 
 use crate::{
     app::{people_app, pods_app},
+    authentication::SignIn,
     conversations::Conversations,
     github::GitHub,
     http::REQUEST_LIMIT,
@@ -25,9 +25,16 @@ use crate::{
 /// Two addresses, so that the network can keep pods away from the one for people.
 #[derive(Debug)]
 pub struct Listeners {
-    pub people: TcpListener,
+    pub people: ForPeople,
     /// None on a machine without pods.
     pub pods: Option<ForPods>,
+}
+
+#[derive(Debug)]
+pub struct ForPeople {
+    pub listener: TcpListener,
+    pub sign_in: SignIn,
+    pub github: GitHub,
 }
 
 #[derive(Debug)]
@@ -48,12 +55,18 @@ pub struct ForPods {
 pub async fn serve(
     listeners: Listeners,
     pool: PgPool,
-    person: PersonId,
     conversations: Conversations,
     core: impl Future<Output = Infallible>,
 ) -> io::Result<()> {
-    let for_people = people_app(pool.clone(), person, conversations.clone());
-    let people = axum::serve(listeners.people, for_people).with_graceful_shutdown(stop_signal()?);
+    let for_people = listeners.people;
+    let people_app = people_app(
+        pool.clone(),
+        for_people.sign_in,
+        for_people.github,
+        conversations.clone(),
+    );
+    let people =
+        axum::serve(for_people.listener, people_app).with_graceful_shutdown(stop_signal()?);
     let stop_pods = stop_signal()?;
     let pods = async {
         match listeners.pods {

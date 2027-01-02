@@ -6,7 +6,7 @@ use kernel::{
     issues::{Builder, IssueState},
     runs::{Cause, Job, Outcome, Place, Purpose, Status},
 };
-use server::people::System;
+use server::{documents::Kind, people::System};
 use sqlx::{AssertSqlSafe, PgPool};
 
 /// The names of all variants, as Postgres writes them. A variant that is missing here
@@ -38,7 +38,6 @@ fn snake_case(name: &str) -> String {
 async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
     use api::{
         decisions::{DecisionSubject, Topic},
-        goals::Horizon,
         runs as wire,
     };
     let run_job = names!(Job: Plan, WriteChecks, TryChecks, Build, Check,
@@ -59,7 +58,7 @@ async fn postgres_and_the_code_have_the_same_names(pool: PgPool) {
             "issue_state",
             names!(IssueState: Plan, Build, Prove, Ship, Closed),
         ),
-        ("horizon", names!(Horizon: Now, Next, Later)),
+        ("document_kind", names!(Kind: Goal, Description)),
         ("builder", names!(Builder: Factory, Claim)),
         ("purpose", names!(Purpose: Change, Revert)),
         ("place", names!(Place: Pod, Local, Core)),

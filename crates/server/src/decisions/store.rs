@@ -20,8 +20,9 @@ use super::{
     questions::{CHECKS_ARE_WRONG, NewQuestion},
 };
 use crate::{
-    columns::{ChoiceColumn, ProductColumn},
+    columns::{ChoiceColumn, LoginColumn, ProductColumn},
     keys::{Key as _, KeyColumn},
+    people::Login,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sqlx::Type)]
@@ -152,7 +153,7 @@ pub(super) struct Asked {
 /// From old to new.
 pub(super) async fn answers(
     db: impl PgExecutor<'_>,
-    issue: IssueId,
+    issue: Option<IssueId>,
     goal: Option<GoalId>,
 ) -> sqlx::Result<Vec<AnswerRow>> {
     sqlx::query_as!(
@@ -161,7 +162,7 @@ pub(super) async fn answers(
             asked_id as "asked: KeyColumn", version, answer as "answer: ChoiceColumn"
         from decision where issue_id = $1 or (subject = 'goal' and goal_id = $2)
         order by answered_at, id"#,
-        issue.uuid(),
+        issue.map(IssueId::uuid),
         goal.map(GoalId::uuid),
     )
     .fetch_all(db)
@@ -269,6 +270,56 @@ pub async fn earlier(db: impl PgExecutor<'_>, run: RunId) -> sqlx::Result<Vec<Ea
     )
     .fetch_all(db)
     .await
+}
+
+/// What this question about a merge of this issue covers.
+pub(crate) async fn merge_version(
+    db: impl PgExecutor<'_>,
+    issue: IssueId,
+    decision: DecisionId,
+) -> sqlx::Result<Option<Version>> {
+    let version = sqlx::query_scalar!(
+        "select version from decision where id = $1 and issue_id = $2 and subject = 'merge'",
+        decision.uuid(),
+        issue.uuid(),
+    );
+    Ok(version.fetch_optional(db).await?.map(Version::new))
+}
+
+/// Somebody who said yes to a merge.
+pub(crate) struct MergeYes {
+    pub(crate) issue: IssueId,
+    pub(crate) version: Version,
+    pub(crate) person: Login,
+    pub(crate) at: OffsetDateTime,
+}
+
+/// From old to new.
+pub(crate) async fn merge_approvals(
+    db: impl PgExecutor<'_>,
+    issues: &[IssueId],
+) -> sqlx::Result<Vec<MergeYes>> {
+    let issues: Vec<_> = issues.iter().map(|issue| issue.uuid()).collect();
+    let rows = sqlx::query!(
+        r#"select issue_id as "issue!: KeyColumn", version, login as "person: LoginColumn",
+            max(answered_at) as "at!"
+        from decision join person on person.id = answered_by
+        where issue_id = any($1) and subject = 'merge' and answer = 'yes'
+        group by issue_id, version, login
+        order by max(answered_at), login"#,
+        &issues,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| MergeYes {
+            issue: row.issue.into(),
+            version: Version::new(row.version),
+            person: row.person.into(),
+            at: row.at,
+        })
+        .collect())
 }
 
 /// Why somebody said no to the merge of this version.

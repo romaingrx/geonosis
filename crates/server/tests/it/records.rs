@@ -20,8 +20,14 @@ fn rule(result: sqlx::Result<Uuid>) -> String {
 async fn issue(pool: &PgPool, problem: Option<&str>) -> sqlx::Result<Uuid> {
     let owner = key(ada(pool).await);
     sqlx::query_scalar(
-        "insert into issue (product, title, owner_id, state, event_key)
-        values ('poggle', 'Any', $1, 'plan', $2) returning id",
+        r#"with described as (
+            insert into document (kind, product) values ('description', 'poggle') returning id
+        ), written as (
+            insert into document_version (document_id, number, content, saved_by)
+            select id, 1, '{"text": ""}', $1 from described
+        )
+        insert into issue (id, product, title, owner_id, state, event_key)
+        select id, 'poggle', 'Any', $1, 'plan', $2 from described returning id"#,
     )
     .bind(owner)
     .bind(problem)
@@ -213,7 +219,7 @@ async fn only_a_person_can_answer_for_a_person(pool: PgPool) {
 }
 
 /// Rows that break one rule each, and are right in everything else.
-const REFUSED: [(&str, &str); 55] = [
+const REFUSED: [(&str, &str); 57] = [
     // Issues. The one that exists is in Plan.
     (
         "a_drop_closes",
@@ -352,6 +358,15 @@ const REFUSED: [(&str, &str); 55] = [
             reason = 'b', answered_by = (select id from app limit 1),
             answered_by_kind = 'app', answered_at = now()",
     ),
+    // Sessions.
+    (
+        "a_hash_of_sha256",
+        "insert into session (token_hash, person_id) select 'token', id from person",
+    ),
+    (
+        "session_person_id_fkey",
+        "insert into session (token_hash, person_id) select sha256(''), id from app limit 1",
+    ),
     // Maps.
     (
         "map_commit_check",
@@ -404,7 +419,7 @@ const REFUSED: [(&str, &str); 55] = [
     ),
     (
         "goal_owner_id_fkey",
-        "insert into goal (product, owner_id) select 'poggle', id from app limit 1",
+        "insert into goal (id, product, owner_id) select id, 'poggle', id from app limit 1",
     ),
     (
         "person_id_kind_fkey",
@@ -444,15 +459,27 @@ async fn assert_refused(pool: &PgPool, changes: &[(&str, &'static str)]) {
 }
 
 /// Changes to the history, and to what it points to.
-const FINAL: [(&str, &str); 17] = [
+const FINAL: [(&str, &str); 19] = [
     ("the_history_is_final", "update event set type = 'other'"),
     ("the_history_is_final", "delete from event"),
     ("the_history_is_final", "truncate event"),
-    ("an_edit_is_final", "update goal_edit set why = 'Other'"),
-    ("an_edit_is_final", "delete from goal_edit"),
-    ("an_edit_is_final", "truncate goal_edit cascade"),
-    ("a_goal_has_words", "update goal set edit = 2"),
-    ("edits_only_rise", "update goal set edit = 1"),
+    (
+        "a_version_is_final",
+        "update document_version set content = '{}'",
+    ),
+    ("a_version_is_final", "delete from document_version"),
+    ("a_version_is_final", "truncate document_version cascade"),
+    (
+        "a_version_follows_the_last_one",
+        "insert into document_version (document_id, number, content, saved_by)
+        select document_id, 3, content, saved_by from document_version",
+    ),
+    (
+        "a_document_has_its_version",
+        "update document set version = 2",
+    ),
+    ("versions_only_rise", "update document set version = 1"),
+    ("a_goal_is_a_document", "update goal set product = 'other'"),
     ("a_result_is_final", "update run set report = '{}'"),
     ("a_result_is_final", "update run set input = '{\"a\": 1}'"),
     ("a_result_is_final", "delete from run"),
@@ -476,10 +503,13 @@ async fn nobody_can_change_what_happened(pool: PgPool) {
         select 'poggle', 'question', '1', 'Which one?', id, '[]', 'yes', 'Good', id, 'person',
             now() from person;
         with new as (
-            insert into goal (product, owner_id) select 'poggle', id from person returning id
+            insert into document (kind, product) values ('goal', 'poggle') returning id
+        ), words as (
+            insert into document_version (document_id, number, content, saved_by)
+            select new.id, 1, '{}', person.id from new, person
         )
-        insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
-        select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new;",
+        insert into goal (id, product, owner_id)
+        select new.id, 'poggle', person.id from new, person;",
     )
     .execute(&pool)
     .await
@@ -524,11 +554,14 @@ async fn the_goal_of_an_issue_is_of_its_product(pool: PgPool) {
     let id = issue(&pool, None).await.unwrap();
     let assign = async |product: &str| {
         sqlx::query_scalar::<_, Uuid>(
-            "with new as (
-                insert into goal (product, owner_id) select $2, id from person returning id
-            ), words as (
-                insert into goal_edit (goal_id, edit, outcome, why, horizon, interface, criteria)
-                select id, 1, 'Any', 'Any', 'now', '', '[{}]' from new
+            "with words as (
+                insert into document (kind, product) values ('goal', $2) returning id
+            ), version as (
+                insert into document_version (document_id, number, content, saved_by)
+                select words.id, 1, '{}', person.id from words, person
+            ), new as (
+                insert into goal (id, product, owner_id)
+                select words.id, $2, person.id from words, person returning id
             )
             update issue set goal_id = new.id from new where issue.id = $1 returning issue.id",
         )
@@ -589,4 +622,46 @@ async fn an_account_belongs_to_one_person_who_has_no_other_there(pool: PgPool) {
     assert_eq!(rule(link(bob, "7").await), "account_pkey");
     assert_eq!(rule(link(ada, "8").await), "one_account_in_each_system");
     assert_eq!(rule(link(bob, "").await), "account_id_check");
+}
+
+#[sqlx::test]
+async fn a_comment_keeps_its_words_and_names_who_resolved_it(pool: PgPool) {
+    let id = issue(&pool, None).await.unwrap();
+    let person = key(ada(&pool).await);
+    let comment: Uuid = sqlx::query_scalar(
+        "insert into comment (issue_id, about, text, written_by) values ($1, '{}', 'Why?', $2)
+        returning id",
+    )
+    .bind(id)
+    .bind(person)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let change = async |sql: &'static str| {
+        let changed = sqlx::query_scalar(sql).bind(comment).fetch_one(&pool);
+        changed.await
+    };
+    for (sql, refused_by) in [
+        (
+            "update comment set text = 'No' where id = $1 returning id",
+            "a_comment_is_final",
+        ),
+        (
+            "delete from comment where id = $1 returning id",
+            "a_comment_is_final",
+        ),
+        (
+            "update comment set resolved_at = now() where id = $1 returning id",
+            "who_resolved_it_is_named",
+        ),
+    ] {
+        assert_eq!(rule(change(sql).await), refused_by);
+    }
+    let resolve = "update comment set resolved_at = now(), resolved_by = written_by
+        where id = $1 returning id";
+    let reopen = "update comment set resolved_at = null, resolved_by = null
+        where id = $1 returning id";
+    assert_eq!(change(resolve).await.unwrap(), comment);
+    assert_eq!(rule(change(resolve).await), "who_resolved_it_stays");
+    assert_eq!(change(reopen).await.unwrap(), comment);
 }

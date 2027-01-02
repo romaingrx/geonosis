@@ -4,13 +4,19 @@ import {
 	handleGetIssueChange,
 	handleGetIssueHistory,
 } from "@geonosis/api/msw";
+import type { Goal } from "@geonosis/logic/goals";
 import {
 	type ChangeDetails,
 	type Decision,
 	issueChangeQueryOptions,
 	type Run,
 } from "@geonosis/logic/issues";
-import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeCover,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,6 +57,7 @@ const RUN: Run = {
 	conversation: null,
 	model_answered: null,
 	cost_micro_usd: null,
+	description: null,
 	summary: null,
 	created_at: "2026-12-31T10:00:00Z",
 };
@@ -160,7 +167,10 @@ describe("an answer on the page of an issue", () => {
 	});
 
 	it.each([
-		[{ kind: "shown", text: "No credit is left" }, "No credit is left"],
+		[
+			{ kind: "shown", can_be_quoted: true, text: "No credit is left" },
+			"No credit is left",
+		],
 		[{ kind: "hidden" }, "Hidden until this issue is closed."],
 	] as const)(
 		"about a run comes with what it said: %o",
@@ -170,7 +180,11 @@ describe("an answer on the page of an issue", () => {
 					{ ...MERGE, subject: { kind: "question", issue: 7, run: RUN.id } },
 				],
 				runs: [
-					{ ...RUN, id: GOAL.id, summary: { kind: "shown", text: "Earlier" } },
+					{
+						...RUN,
+						id: GOAL.id,
+						summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+					},
 					{ ...RUN, summary },
 				],
 			});
@@ -230,8 +244,10 @@ describe("an answer on the page of an issue", () => {
 		await userEvent.click(option("No"));
 		await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
 		expect(screen.getByRole("status")).toHaveTextContent(
-			/was answered or changed meanwhile.*You wrote:.*Not like this$/,
+			/was answered or changed meanwhile.*You wrote:.*Not like this/,
 		);
+		await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(screen.queryByText(/You wrote/)).toBeNull();
 	});
 
 	it("keeps the reason when it does not arrive", async () => {
@@ -357,12 +373,13 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal,
 			decisions: [GOAL],
-			covers: [first, second].map(({ id, text, check }) => ({
-				id,
-				text,
-				check,
-				is_proven: false,
-			})),
+			covers: [first, second].map(({ id, revision, text, check }) =>
+				makeCover({
+					covered: { kind: "criterion", id, revision },
+					text,
+					check,
+				}),
+			),
 		});
 		openApp("/issues/7");
 		const criteria = await screen.findByRole("list", {
@@ -388,13 +405,24 @@ describe("a question on the page of an issue", () => {
 			decisions: [question],
 			planned_map: planned,
 			runs: [
-				{ ...plan, id: MERGE.id, summary: { kind: "shown", text: "Earlier" } },
-				{ ...plan, summary: { kind: "shown", text: "It adds a command" } },
+				{
+					...plan,
+					id: MERGE.id,
+					summary: { kind: "shown", can_be_quoted: true, text: "Earlier" },
+				},
+				{
+					...plan,
+					summary: {
+						kind: "shown",
+						can_be_quoted: true,
+						text: "It adds a command",
+					},
+				},
 				{
 					...plan,
 					id: GOAL.id,
 					status: "failed",
-					summary: { kind: "shown", text: "Too late" },
+					summary: { kind: "shown", can_be_quoted: true, text: "Too late" },
 				},
 			],
 		});
@@ -432,7 +460,7 @@ describe("a question on the page of an issue", () => {
 		show({
 			goal: makeGoal(),
 			decisions: [GOAL, MERGE],
-			covers: [{ id: "1", text: "It folds", check: null, is_proven: false }],
+			covers: [makeCover()],
 		});
 		openApp("/issues/7");
 		expect(await screen.findByText("Not proven")).toBeVisible();
@@ -554,6 +582,21 @@ describe("a question on the page of an issue", () => {
 		expect(reason()).toHaveValue("New");
 	});
 
+	it("that comes back keeps its draft, also after another page", async () => {
+		const { router, queryClient } = await openQuestion(MERGE);
+		await writeReason("It works");
+		show({});
+		await queryClient.invalidateQueries();
+		await screen.findByText(/You wrote/);
+		show({ decisions: [MERGE] });
+		await queryClient.invalidateQueries();
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+		await router.navigate({ to: "/settings/preferences" });
+		await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+		await router.navigate({ to: "/issues/$number", params: { number: 7 } });
+		expect(await screen.findByRole("textbox")).toHaveValue("It works");
+	});
+
 	it("keeps its draft away from another issue", async () => {
 		record(() => {
 			show({});
@@ -601,5 +644,28 @@ describe("a failed hidden check", () => {
 				expect.objectContaining({ option: "the checks are wrong" }),
 			]),
 		);
+	});
+});
+
+const askAboutGoal = async (approved: Goal["approved"]) => {
+	show({ decisions: [GOAL], goal: makeGoal({ edit: 5, approved }) });
+	openApp("/issues/7");
+	await screen.findByRole("form", { name: GOAL.question });
+	return screen.queryByRole("link", {
+		name: "What changed since ada said yes",
+	});
+};
+
+describe("a question about a goal", () => {
+	it("leads to what changed since the newest yes", async () => {
+		const link = await askAboutGoal([
+			{ edit: 3, version: "the third goal" },
+			{ edit: 1, version: "the first goal" },
+		]);
+		expect(link).toHaveAttribute("href", "/goals/3/versions/5?since=3");
+	});
+
+	it("has no such link without an earlier yes", async () => {
+		expect(await askAboutGoal([])).toBeNull();
 	});
 });

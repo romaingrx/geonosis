@@ -39,3 +39,18 @@ fn only_a_new_meaning_of_a_goal_needs_a_new_yes() {
         assert_ne!(version(&changed).unwrap(), approved);
     }
 }
+
+// The same literal is in `packages/logic/tests/goals/text.test.ts`, because the page says before
+// a save if the goal then needs a new yes.
+#[test]
+fn a_version_is_the_same_on_the_page() {
+    let mut goal = goal();
+    goal.outcome = "A \"fold\"\n— é".to_owned();
+    goal.criteria[0].id = "2".to_owned();
+    goal.criteria[0].revision = 3;
+    goal.criteria[1].id = "10".to_owned();
+    assert_eq!(
+        version(&goal).unwrap(),
+        r#"["A \"fold\"\n— é","poggle build",[["10",1],["2",3]]]"#
+    );
+}

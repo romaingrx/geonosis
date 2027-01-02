@@ -24,3 +24,12 @@ export const OUTCOMES: Readonly<
 	broken: { label: msg`Broken`, stage: "cancelled" },
 	stopped: { label: msg`Stopped`, stage: "pending" },
 };
+
+const HARNESSES: Readonly<Record<string, string>> = {
+	// oxlint-disable-next-line lingui/no-unlocalized-strings -- a name, the same in every language.
+	"claude-code": "Claude Code",
+};
+
+/** The name that people know. A profile can name any harness. */
+export const harnessName = (harness: string): string =>
+	HARNESSES[harness] ?? harness;

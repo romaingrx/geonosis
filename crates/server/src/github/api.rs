@@ -155,7 +155,7 @@ pub(super) struct Repository {
     pub(super) clone_url: String,
     repo: Repo,
     /// How GraphQL calls it.
-    id: String,
+    pub(super) id: String,
     /// The app itself.
     committer: Signature,
 }
@@ -227,7 +227,7 @@ struct HashAnswer {
     sha: CommitHash,
 }
 
-fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Error> {
+pub(super) fn commit_hash<'de, D: Deserializer<'de>>(from: D) -> Result<CommitHash, D::Error> {
     CommitHash::parse(&String::deserialize(from)?).map_err(D::Error::custom)
 }
 
@@ -394,7 +394,7 @@ struct GraphError {
     message: String,
 }
 
-fn empty_answer() -> GitHubError {
+pub(super) fn empty_answer() -> GitHubError {
     GitHubError::Unclear("the answer is empty".to_owned())
 }
 
@@ -468,8 +468,7 @@ impl Repository {
         head: &str,
         commit: &CommitHash,
     ) -> Result<bool, GitHubError> {
-        let path = format!("compare/{}...{head}?per_page=1", commit.as_str());
-        match self.get::<CompareAnswer>(&path).await {
+        match self.compare::<CompareAnswer>(commit, head).await {
             Ok(found) => Ok(match found.status {
                 Position::Ahead | Position::Identical => true,
                 Position::Behind | Position::Diverged => false,
@@ -478,6 +477,17 @@ impl Repository {
             Err(error) if error.is(Refusal::NotFound) => Ok(false),
             Err(error) => Err(error),
         }
+    }
+
+    /// From the first commit that both have in their past to the head.
+    pub(super) async fn compare<T: DeserializeOwned + FromResponse>(
+        &self,
+        base: &CommitHash,
+        head: &str,
+    ) -> Result<T, GitHubError> {
+        // The commits come in pages, but every file is on the first one.
+        let path = format!("compare/{}...{head}?per_page=1", base.as_str());
+        self.get(&path).await
     }
 
     /// All refs that start with this. Unlike a search for one ref, it fails when the app cannot
@@ -653,7 +663,7 @@ impl Repository {
         }
     }
 
-    async fn query<T: DeserializeOwned>(
+    pub(super) async fn query<T: DeserializeOwned>(
         &self,
         query: &str,
         variables: &Value,

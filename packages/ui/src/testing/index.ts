@@ -1,4 +1,5 @@
 export { testCommandId } from "./commands";
+export { codeLine } from "./code-line";
 export {
 	dataTable,
 	getDataTable,
@@ -6,6 +7,7 @@ export {
 	queryRow,
 	rowLink,
 } from "./data-table";
+export { giveElementsSize } from "./element-size";
 export {
 	type FieldChange,
 	pickOption,

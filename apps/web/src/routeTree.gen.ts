@@ -9,100 +9,166 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as MapRouteImport } from './routes/map'
-import { Route as WaitingRouteImport } from './routes/waiting'
-import { Route as GoalsNumberRouteImport } from './routes/goals.$number'
-import { Route as GoalsNewRouteImport } from './routes/goals.new'
-import { Route as IssuesIndexRouteImport } from './routes/issues.index'
-import { Route as IssuesNumberRouteImport } from './routes/issues.$number'
-import { Route as SettingsIndexRouteImport } from './routes/settings/index'
-import { Route as SettingsPreferencesRouteImport } from './routes/settings/preferences'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppSplatRouteImport } from './routes/_app/$'
+import { Route as AppMapRouteImport } from './routes/_app/map'
+import { Route as AppWaitingRouteImport } from './routes/_app/waiting'
+import { Route as AppGoalsNumberRouteImport } from './routes/_app/goals.$number'
+import { Route as AppGoalsNewRouteImport } from './routes/_app/goals.new'
+import { Route as AppIssuesIndexRouteImport } from './routes/_app/issues.index'
+import { Route as AppIssuesNumberRouteImport } from './routes/_app/issues.$number'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settings/preferences'
+import { Route as AppGoalsNumberVersionsVersionRouteImport } from './routes/_app/goals.$number_.versions.$version'
+import { Route as AppIssuesNumberCodeDecisionRouteImport } from './routes/_app/issues.$number_.code.$decision'
+import { Route as AppIssuesNumberDescriptionVersionsVersionRouteImport } from './routes/_app/issues.$number_.description.versions.$version'
+import { Route as AppIssuesNumberRunsRunCodeRouteImport } from './routes/_app/issues.$number_.runs.$run.code'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const MapRoute = MapRouteImport.update({
+const AppSplatRoute = AppSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
   id: '/map',
   path: '/map',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const WaitingRoute = WaitingRouteImport.update({
+const AppWaitingRoute = AppWaitingRouteImport.update({
   id: '/waiting',
   path: '/waiting',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const GoalsNumberRoute = GoalsNumberRouteImport.update({
+const AppGoalsNumberRoute = AppGoalsNumberRouteImport.update({
   id: '/goals/$number',
   path: '/goals/$number',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const GoalsNewRoute = GoalsNewRouteImport.update({
+const AppGoalsNewRoute = AppGoalsNewRouteImport.update({
   id: '/goals/new',
   path: '/goals/new',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const IssuesIndexRoute = IssuesIndexRouteImport.update({
+const AppIssuesIndexRoute = AppIssuesIndexRouteImport.update({
   id: '/issues/',
   path: '/issues/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const IssuesNumberRoute = IssuesNumberRouteImport.update({
+const AppIssuesNumberRoute = AppIssuesNumberRouteImport.update({
   id: '/issues/$number',
   path: '/issues/$number',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const SettingsIndexRoute = SettingsIndexRouteImport.update({
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const SettingsPreferencesRoute = SettingsPreferencesRouteImport.update({
+const AppSettingsPreferencesRoute = AppSettingsPreferencesRouteImport.update({
   id: '/settings/preferences',
   path: '/settings/preferences',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
+const AppGoalsNumberVersionsVersionRoute =
+  AppGoalsNumberVersionsVersionRouteImport.update({
+    id: '/goals/$number_/versions/$version',
+    path: '/goals/$number/versions/$version',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppIssuesNumberCodeDecisionRoute =
+  AppIssuesNumberCodeDecisionRouteImport.update({
+    id: '/issues/$number_/code/$decision',
+    path: '/issues/$number/code/$decision',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppIssuesNumberDescriptionVersionsVersionRoute =
+  AppIssuesNumberDescriptionVersionsVersionRouteImport.update({
+    id: '/issues/$number_/description/versions/$version',
+    path: '/issues/$number/description/versions/$version',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppIssuesNumberRunsRunCodeRoute =
+  AppIssuesNumberRunsRunCodeRouteImport.update({
+    id: '/issues/$number_/runs/$run/code',
+    path: '/issues/$number/runs/$run/code',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/map': typeof MapRoute
-  '/waiting': typeof WaitingRoute
-  '/goals/$number': typeof GoalsNumberRoute
-  '/goals/new': typeof GoalsNewRoute
-  '/issues/$number': typeof IssuesNumberRoute
-  '/settings/preferences': typeof SettingsPreferencesRoute
-  '/issues/': typeof IssuesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
+  '/': typeof AppIndexRoute
+  '/sign-in': typeof SignInRoute
+  '/$': typeof AppSplatRoute
+  '/map': typeof AppMapRoute
+  '/waiting': typeof AppWaitingRoute
+  '/goals/$number': typeof AppGoalsNumberRoute
+  '/goals/new': typeof AppGoalsNewRoute
+  '/issues/$number': typeof AppIssuesNumberRoute
+  '/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/issues/': typeof AppIssuesIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
+  '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
+  '/issues/$number/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/issues/$number/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/map': typeof MapRoute
-  '/waiting': typeof WaitingRoute
-  '/goals/$number': typeof GoalsNumberRoute
-  '/goals/new': typeof GoalsNewRoute
-  '/issues/$number': typeof IssuesNumberRoute
-  '/settings/preferences': typeof SettingsPreferencesRoute
-  '/issues': typeof IssuesIndexRoute
-  '/settings': typeof SettingsIndexRoute
+  '/sign-in': typeof SignInRoute
+  '/$': typeof AppSplatRoute
+  '/map': typeof AppMapRoute
+  '/waiting': typeof AppWaitingRoute
+  '/': typeof AppIndexRoute
+  '/goals/$number': typeof AppGoalsNumberRoute
+  '/goals/new': typeof AppGoalsNewRoute
+  '/issues/$number': typeof AppIssuesNumberRoute
+  '/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/issues': typeof AppIssuesIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
+  '/goals/$number/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
+  '/issues/$number/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
+  '/issues/$number/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/issues/$number/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/map': typeof MapRoute
-  '/waiting': typeof WaitingRoute
-  '/goals/$number': typeof GoalsNumberRoute
-  '/goals/new': typeof GoalsNewRoute
-  '/issues/$number': typeof IssuesNumberRoute
-  '/settings/preferences': typeof SettingsPreferencesRoute
-  '/issues/': typeof IssuesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/sign-in': typeof SignInRoute
+  '/_app/$': typeof AppSplatRoute
+  '/_app/map': typeof AppMapRoute
+  '/_app/waiting': typeof AppWaitingRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/goals/$number': typeof AppGoalsNumberRoute
+  '/_app/goals/new': typeof AppGoalsNewRoute
+  '/_app/issues/$number': typeof AppIssuesNumberRoute
+  '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
+  '/_app/issues/': typeof AppIssuesIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/goals/$number_/versions/$version': typeof AppGoalsNumberVersionsVersionRoute
+  '/_app/issues/$number_/code/$decision': typeof AppIssuesNumberCodeDecisionRoute
+  '/_app/issues/$number_/description/versions/$version': typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  '/_app/issues/$number_/runs/$run/code': typeof AppIssuesNumberRunsRunCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/sign-in'
+    | '/$'
     | '/map'
     | '/waiting'
     | '/goals/$number'
@@ -111,120 +177,209 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/issues/'
     | '/settings/'
+    | '/goals/$number/versions/$version'
+    | '/issues/$number/code/$decision'
+    | '/issues/$number/description/versions/$version'
+    | '/issues/$number/runs/$run/code'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
+    | '/sign-in'
+    | '/$'
     | '/map'
     | '/waiting'
+    | '/'
     | '/goals/$number'
     | '/goals/new'
     | '/issues/$number'
     | '/settings/preferences'
     | '/issues'
     | '/settings'
+    | '/goals/$number/versions/$version'
+    | '/issues/$number/code/$decision'
+    | '/issues/$number/description/versions/$version'
+    | '/issues/$number/runs/$run/code'
   id:
     | '__root__'
-    | '/'
-    | '/map'
-    | '/waiting'
-    | '/goals/$number'
-    | '/goals/new'
-    | '/issues/$number'
-    | '/settings/preferences'
-    | '/issues/'
-    | '/settings/'
+    | '/_app'
+    | '/sign-in'
+    | '/_app/$'
+    | '/_app/map'
+    | '/_app/waiting'
+    | '/_app/'
+    | '/_app/goals/$number'
+    | '/_app/goals/new'
+    | '/_app/issues/$number'
+    | '/_app/settings/preferences'
+    | '/_app/issues/'
+    | '/_app/settings/'
+    | '/_app/goals/$number_/versions/$version'
+    | '/_app/issues/$number_/code/$decision'
+    | '/_app/issues/$number_/description/versions/$version'
+    | '/_app/issues/$number_/runs/$run/code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  MapRoute: typeof MapRoute
-  WaitingRoute: typeof WaitingRoute
-  GoalsNumberRoute: typeof GoalsNumberRoute
-  GoalsNewRoute: typeof GoalsNewRoute
-  IssuesNumberRoute: typeof IssuesNumberRoute
-  SettingsPreferencesRoute: typeof SettingsPreferencesRoute
-  IssuesIndexRoute: typeof IssuesIndexRoute
-  SettingsIndexRoute: typeof SettingsIndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  SignInRoute: typeof SignInRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/map': {
-      id: '/map'
+    '/_app/$': {
+      id: '/_app/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof AppSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
       path: '/map'
       fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppMapRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/waiting': {
-      id: '/waiting'
+    '/_app/waiting': {
+      id: '/_app/waiting'
       path: '/waiting'
       fullPath: '/waiting'
-      preLoaderRoute: typeof WaitingRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppWaitingRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/goals/$number': {
-      id: '/goals/$number'
+    '/_app/goals/$number': {
+      id: '/_app/goals/$number'
       path: '/goals/$number'
       fullPath: '/goals/$number'
-      preLoaderRoute: typeof GoalsNumberRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppGoalsNumberRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/goals/new': {
-      id: '/goals/new'
+    '/_app/goals/new': {
+      id: '/_app/goals/new'
       path: '/goals/new'
       fullPath: '/goals/new'
-      preLoaderRoute: typeof GoalsNewRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppGoalsNewRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/issues/': {
-      id: '/issues/'
+    '/_app/issues/': {
+      id: '/_app/issues/'
       path: '/issues'
       fullPath: '/issues/'
-      preLoaderRoute: typeof IssuesIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIssuesIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/issues/$number': {
-      id: '/issues/$number'
+    '/_app/issues/$number': {
+      id: '/_app/issues/$number'
       path: '/issues/$number'
       fullPath: '/issues/$number'
-      preLoaderRoute: typeof IssuesNumberRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIssuesNumberRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/settings/': {
-      id: '/settings/'
+    '/_app/settings/': {
+      id: '/_app/settings/'
       path: '/settings'
       fullPath: '/settings/'
-      preLoaderRoute: typeof SettingsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/settings/preferences': {
-      id: '/settings/preferences'
+    '/_app/settings/preferences': {
+      id: '/_app/settings/preferences'
       path: '/settings/preferences'
       fullPath: '/settings/preferences'
-      preLoaderRoute: typeof SettingsPreferencesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsPreferencesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/goals/$number_/versions/$version': {
+      id: '/_app/goals/$number_/versions/$version'
+      path: '/goals/$number/versions/$version'
+      fullPath: '/goals/$number/versions/$version'
+      preLoaderRoute: typeof AppGoalsNumberVersionsVersionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/issues/$number_/code/$decision': {
+      id: '/_app/issues/$number_/code/$decision'
+      path: '/issues/$number/code/$decision'
+      fullPath: '/issues/$number/code/$decision'
+      preLoaderRoute: typeof AppIssuesNumberCodeDecisionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/issues/$number_/description/versions/$version': {
+      id: '/_app/issues/$number_/description/versions/$version'
+      path: '/issues/$number/description/versions/$version'
+      fullPath: '/issues/$number/description/versions/$version'
+      preLoaderRoute: typeof AppIssuesNumberDescriptionVersionsVersionRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/issues/$number_/runs/$run/code': {
+      id: '/_app/issues/$number_/runs/$run/code'
+      path: '/issues/$number/runs/$run/code'
+      fullPath: '/issues/$number/runs/$run/code'
+      preLoaderRoute: typeof AppIssuesNumberRunsRunCodeRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppSplatRoute: typeof AppSplatRoute
+  AppMapRoute: typeof AppMapRoute
+  AppWaitingRoute: typeof AppWaitingRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppGoalsNumberRoute: typeof AppGoalsNumberRoute
+  AppGoalsNewRoute: typeof AppGoalsNewRoute
+  AppIssuesNumberRoute: typeof AppIssuesNumberRoute
+  AppSettingsPreferencesRoute: typeof AppSettingsPreferencesRoute
+  AppIssuesIndexRoute: typeof AppIssuesIndexRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppGoalsNumberVersionsVersionRoute: typeof AppGoalsNumberVersionsVersionRoute
+  AppIssuesNumberCodeDecisionRoute: typeof AppIssuesNumberCodeDecisionRoute
+  AppIssuesNumberDescriptionVersionsVersionRoute: typeof AppIssuesNumberDescriptionVersionsVersionRoute
+  AppIssuesNumberRunsRunCodeRoute: typeof AppIssuesNumberRunsRunCodeRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppSplatRoute: AppSplatRoute,
+  AppMapRoute: AppMapRoute,
+  AppWaitingRoute: AppWaitingRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppGoalsNumberRoute: AppGoalsNumberRoute,
+  AppGoalsNewRoute: AppGoalsNewRoute,
+  AppIssuesNumberRoute: AppIssuesNumberRoute,
+  AppSettingsPreferencesRoute: AppSettingsPreferencesRoute,
+  AppIssuesIndexRoute: AppIssuesIndexRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppGoalsNumberVersionsVersionRoute: AppGoalsNumberVersionsVersionRoute,
+  AppIssuesNumberCodeDecisionRoute: AppIssuesNumberCodeDecisionRoute,
+  AppIssuesNumberDescriptionVersionsVersionRoute:
+    AppIssuesNumberDescriptionVersionsVersionRoute,
+  AppIssuesNumberRunsRunCodeRoute: AppIssuesNumberRunsRunCodeRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  MapRoute: MapRoute,
-  WaitingRoute: WaitingRoute,
-  GoalsNumberRoute: GoalsNumberRoute,
-  GoalsNewRoute: GoalsNewRoute,
-  IssuesNumberRoute: IssuesNumberRoute,
-  SettingsPreferencesRoute: SettingsPreferencesRoute,
-  IssuesIndexRoute: IssuesIndexRoute,
-  SettingsIndexRoute: SettingsIndexRoute,
+  AppRoute: AppRouteWithChildren,
+  SignInRoute: SignInRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

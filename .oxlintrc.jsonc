@@ -309,6 +309,7 @@
 		"composition/no-local-date-format": "error",
 		"dom/no-element-search": "error",
 		"effects/no-direct-effect": "error",
+		"package-walls/allowed-imports": "error",
 		"package-walls/no-relative-escape": "error",
 		"assertions/no-escape-assertion": "error",
 		// The rules of eslint-plugin-better-tailwindcss. Five stay off:
@@ -603,93 +604,6 @@
 			"files": ["**/tests/**", "**/src/testing/**"],
 			"rules": { "tailwind-classes/no-unknown-classes": "off" },
 		},
-		// @geonosis/logic — data-layer walls. No rendering, no app imports.
-		{
-			"files": ["packages/logic/src/**"],
-			"rules": {
-				"no-restricted-imports": [
-					"error",
-					{
-						"paths": [
-							{
-								"name": "lucide-react",
-								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
-							},
-							{
-								"name": "react",
-								"message": "@geonosis/logic has no rendering. Use @tanstack/react-query / react-hook-form for hooks.",
-							},
-						],
-						"patterns": [
-							{
-								"group": ["@geonosis/ui", "@geonosis/ui/**"],
-								"message": "@geonosis/logic is the data layer — it must not depend on rendering packages. Dependency direction is logic → api/contracts/i18n only.",
-							},
-							{
-								"group": ["@geonosis/web", "@geonosis/web/**", "@/**"],
-								"message": "@geonosis/logic must not import from any app, and library packages use relative imports only (no path aliases).",
-							},
-						],
-					},
-				],
-			},
-		},
-		// Logic tests exercise query wiring against real fixtures.
-		{
-			"files": ["packages/logic/tests/**"],
-			"rules": {
-				"no-restricted-imports": "off",
-			},
-		},
-		// @geonosis/i18n — framework-free catalogs.
-		{
-			"files": ["packages/i18n/src/**"],
-			"rules": {
-				"no-restricted-imports": [
-					"error",
-					{
-						"paths": [
-							{
-								"name": "lucide-react",
-								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
-							},
-							{
-								"name": "react",
-								"message": "@geonosis/i18n is framework-free. Only @lingui/core belongs here; @lingui/react is consumed by ui and web directly.",
-							},
-							{
-								"name": "@lingui/react",
-								"message": "@geonosis/i18n is framework-free. Only @lingui/core belongs here; @lingui/react is consumed by ui and web directly.",
-							},
-						],
-						"patterns": [],
-					},
-				],
-			},
-		},
-		// @geonosis/contracts — leaf of the dependency graph.
-		{
-			"files": ["packages/contracts/src/**"],
-			"rules": {
-				"no-restricted-imports": [
-					"error",
-					{
-						"paths": [
-							{
-								"name": "lucide-react",
-								"message": "Import icons from @geonosis/ui/icons instead. Aliased exports keep the design-system vocabulary consistent — add a new alias to packages/ui/src/icons/core.ts if one is missing.",
-							},
-						],
-						"patterns": [
-							{
-								"group": ["@geonosis/**", "@/**"],
-								"message": "@geonosis/contracts is the leaf of the dependency graph — it imports no workspace package and uses relative imports only.",
-							},
-						],
-					},
-				],
-			},
-		},
 		{
 			// Only the web app and @geonosis/ui render text.
 			"files": [
@@ -714,6 +628,48 @@
 				"**/errors.ts",
 			],
 			"rules": { "lingui/no-unlocalized-strings": "off" },
+		},
+		{
+			"files": ["packages/auth/src/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@geonosis/api/sdk",
+								"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+							},
+						],
+					},
+				],
+			},
+		},
+		{
+			"files": ["packages/auth/src/components/**"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"paths": [
+							{
+								"name": "@geonosis/api/sdk",
+								"message": "Send requests through @geonosis/logic, which owns the query keys and the errors.",
+							},
+							{
+								"name": "@tanstack/react-router",
+								"message": "Only src/tanstack-router knows the router.",
+							},
+						],
+						"patterns": [
+							{
+								"group": ["**/tanstack-router", "**/tanstack-router/**"],
+								"message": "Only src/tanstack-router knows the router.",
+							},
+						],
+					},
+				],
+			},
 		},
 	],
 }

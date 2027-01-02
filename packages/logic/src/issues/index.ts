@@ -4,10 +4,13 @@ export type {
 	Author,
 	Cause,
 	ChangeDetails,
+	ChangedCode,
+	ChangedFile,
 	Covered,
 	Answerer,
 	Decision,
 	DecisionSubject,
+	Description,
 	FailedChecks,
 	Issue,
 	IssueChange,
@@ -15,10 +18,17 @@ export type {
 	IssuePlan,
 	IssueState,
 	Job,
+	LastBuild,
+	LineOrigins,
 	NewAnswer,
 	NewIssue,
+	NewIssueWithGoal,
 	OpenDecision,
+	Origin,
+	OriginCommit,
+	OriginIssue,
 	Outcome,
+	PartCode,
 	PartDifference,
 	Run,
 	RunStatus,
@@ -26,18 +36,39 @@ export type {
 	Setback,
 	Topic,
 } from "@geonosis/api/types";
+export { answererName } from "./answerer-name";
+export { commitOfLine } from "./line-origin";
+export {
+	codeOf,
+	gitHubCommitUrl,
+	gitHubUrl,
+	openMergeOf,
+	staleCode,
+} from "./merge-code";
+export { hasStarted, isAtWork, isOver } from "./run-status";
+export { askedRunIds, askedRunOf } from "./asked-run-of";
 export { needsReason } from "./needs-reason";
-export { answerDecisionMutation, openIssueMutation } from "./mutations";
+export {
+	answerDecisionMutation,
+	openIssueMutation,
+	openIssueWithGoalMutation,
+} from "./mutations";
 export {
 	issueChangeQueryOptions,
+	issueCodeQueryOptions,
 	issueHistoryQueryOptions,
 	issueListQueryOptions,
 	issueQueryOptions,
+	lineOriginsQueryOptions,
 	openDecisionsQueryOptions,
 } from "./queries";
 export {
 	answerReasonSchema,
+	codeSearchSchema,
+	decisionIdSchema,
 	issueNumberSchema,
+	issueSearchSchema,
 	issueStates,
 	newIssueTitleSchema,
 } from "./schema";
+export { issueKeys, type PartFile } from "./keys";

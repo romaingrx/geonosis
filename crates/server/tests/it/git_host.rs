@@ -20,7 +20,7 @@ use std::{
 };
 
 use axum::{
-    Json, Router,
+    Form, Json, Router,
     body::{Body, Bytes, to_bytes},
     extract::{DefaultBodyLimit, Path as UrlPath, Request, State},
     http::{
@@ -31,17 +31,24 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{any, get, post},
 };
-use base64ct::{Base64, Encoding as _};
+use base64ct::{Base64, Base64UrlUnpadded, Encoding as _};
 use kernel::{
     commits::CommitHash,
     repos::{Commits, Repo},
 };
 use octocrab::jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use reqwest::Url;
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 use tokio::{net::TcpListener, task::JoinHandle, time::sleep};
 use uuid::Uuid;
 
 pub(crate) const TOKEN: &str = "token-of-the-installation";
+
+pub(crate) const CLIENT_ID: &str = "Iv1.geonosis";
+pub(crate) const CLIENT_SECRET: &str = "secret-of-the-client";
+/// The start of each token with which the app can ask about a person.
+pub(crate) const USER_TOKEN: &str = "token-of-user-";
 
 /// GitHub for one test. It stops with the test.
 pub(crate) struct GitHost {
@@ -63,6 +70,15 @@ struct Site {
     moves: usize,
     merge_branches: Vec<String>,
     git_calls: Vec<Vec<u8>>,
+    /// By their code. GitHub takes each one once.
+    grants: BTreeMap<String, Grant>,
+}
+
+/// What a person allowed on the page of GitHub.
+struct Grant {
+    user: u64,
+    callback: String,
+    challenge: String,
 }
 
 #[derive(Clone)]
@@ -146,12 +162,15 @@ impl GitHost {
             moves: 0,
             merge_branches: Vec::new(),
             git_calls: Vec::new(),
+            grants: BTreeMap::new(),
         }));
         let app = Router::new()
             .route("/repos/{owner}/{name}/installation", get(installation))
             .route("/app/installations/7/access_tokens", post(access_token))
             .route("/app-manifests/{code}/conversions", post(conversion))
             .route("/app", get(the_app))
+            .route("/login/oauth/access_token", post(user_token))
+            .route("/user", get(own_user))
             .route("/users/{login}", get(user_with_login))
             .route("/user/{id}", get(user_with_id))
             .route("/repos/{owner}/{name}", get(repository))
@@ -169,6 +188,33 @@ impl GitHost {
             shared,
             server,
         }
+    }
+
+    /// The person with this id says yes on the page to which core sent them. Returns where
+    /// GitHub sends their browser.
+    pub(crate) fn allow(&self, page: &str, user: u64) -> Url {
+        let page = Url::parse(page).unwrap();
+        assert!(
+            page.as_str()
+                .starts_with(&format!("{}/login/oauth/authorize?", self.address))
+        );
+        let asked: BTreeMap<_, _> = page.query_pairs().into_owned().collect();
+        assert_eq!(asked["client_id"], CLIENT_ID);
+        assert_eq!(asked["response_type"], "code");
+        assert_eq!(asked["code_challenge_method"], "S256");
+        let mut callback = Url::parse(&asked["redirect_uri"]).unwrap();
+        let code = Uuid::new_v4().to_string();
+        let grant = Grant {
+            user,
+            callback: callback.to_string(),
+            challenge: asked["code_challenge"].clone(),
+        };
+        lock(&self.shared).grants.insert(code.clone(), grant);
+        callback
+            .query_pairs_mut()
+            .append_pair("code", &code)
+            .append_pair("state", &asked["state"]);
+        callback
     }
 
     /// Begins to count again.
@@ -500,7 +546,7 @@ async fn conversion(State(shared): State<Shared>, UrlPath(code): UrlPath<String>
         // The person changed the name on GitHub.
         "slug": "another-name",
         "pem": pem,
-        "client_secret": "secret-of-the-client",
+        "client_secret": CLIENT_SECRET,
         "webhook_secret": null,
     })))
 }
@@ -520,9 +566,38 @@ async fn the_app(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
         app.clone()
     } else {
         let owner = json!({"login": "ada", "type": "User"});
-        json!({"slug": "geonosis", "owner": owner, "permissions": rights()})
+        json!({"slug": "geonosis", "client_id": CLIENT_ID, "owner": owner, "permissions": rights()})
     };
     Ok(Json(app))
+}
+
+/// GitHub answers 200 also when it refuses.
+async fn user_token(
+    State(shared): State<Shared>,
+    Form(sent): Form<BTreeMap<String, String>>,
+) -> Json<Value> {
+    let refuse = |error: &str| Json(json!({"error": error, "error_description": "No."}));
+    if sent["client_id"] != CLIENT_ID || sent["client_secret"] != CLIENT_SECRET {
+        return refuse("incorrect_client_credentials");
+    }
+    let Some(grant) = lock(&shared).grants.remove(&sent["code"]) else {
+        return refuse("bad_verification_code");
+    };
+    let challenge = Base64UrlUnpadded::encode_string(&Sha256::digest(&sent["code_verifier"]));
+    if challenge != grant.challenge || sent["redirect_uri"] != grant.callback {
+        return refuse("bad_verification_code");
+    }
+    let token = format!("{USER_TOKEN}{}", grant.user);
+    Json(json!({"access_token": token, "token_type": "bearer", "scope": ""}))
+}
+
+async fn own_user(headers: HeaderMap) -> Answer {
+    let (_, id) = authorization(&headers)
+        .split_once(USER_TOKEN)
+        .ok_or_else(|| refuse(StatusCode::UNAUTHORIZED, "Bad credentials"))?;
+    Ok(Json(
+        json!({"id": id.parse::<u64>().unwrap(), "login": "anything", "name": null}),
+    ))
 }
 
 fn users() -> [Value; 2] {
@@ -768,7 +843,52 @@ fn compare(folder: &Path, range: &str) -> Answer {
         ("0", _) => "behind",
         _ => "diverged",
     };
-    Ok(Json(json!({"status": status})))
+    let files = files_between(folder, base, head);
+    Ok(Json(json!({"status": status, "files": files})))
+}
+
+/// GitHub compares no more files.
+const FILES: usize = 300;
+/// A stand-in for the sizes from which GitHub cuts a patch, or gives none.
+const LINES: usize = 1000;
+const NO_LINES: usize = 2000;
+
+fn files_between(folder: &Path, base: &str, head: &str) -> Vec<Value> {
+    let diff = |kind: &str| {
+        let arguments = ["diff", "--find-renames", kind, base, head];
+        line(git(folder, &arguments, b"").unwrap())
+    };
+    let (changes, counts, patches) = (diff("--name-status"), diff("--numstat"), diff("--patch"));
+    let patches = format!("\n{patches}");
+    let patches = patches.split("\ndiff --git ").skip(1);
+    let files = changes.lines().zip(counts.lines()).zip(patches);
+    let files = files.take(FILES).map(|((change, lines), patch)| {
+        let words: Vec<_> = change.split('\t').collect();
+        // git writes `-` for a binary file.
+        let mut numbers = lines.split('\t').map(|count| count.parse().unwrap_or(0));
+        let (added, removed): (usize, usize) = (numbers.next().unwrap(), numbers.next().unwrap());
+        let mut file = json!({
+            "filename": words.last(),
+            "status": match words[0].chars().next() {
+                Some('A') => "added",
+                Some('D') => "removed",
+                Some('R') => "renamed",
+                _ => "modified",
+            },
+            "additions": added,
+            "deletions": removed,
+        });
+        if words.len() > 2 {
+            file["previous_filename"] = json!(words[1]);
+        }
+        let hunks = patch.lines().skip_while(|line| !line.starts_with("@@ "));
+        let hunks: Vec<_> = hunks.take(LINES).collect();
+        if !hunks.is_empty() && added.max(removed) < NO_LINES {
+            file["patch"] = json!(hunks.join("\n"));
+        }
+        file
+    });
+    files.collect()
 }
 
 fn open_pull(shared: &Shared, folder: &Path, body: &Value) -> Answer {
@@ -794,6 +914,9 @@ async fn graph(
     if query.contains("checkSuites") {
         return Ok(check_suites(&shared, &body["variables"]));
     }
+    if query.contains("blame(") {
+        return Ok(blame(&shared, &body["variables"]));
+    }
     if query.starts_with("query") {
         return Ok(pull_state(&shared, &body["variables"]["branch"]));
     }
@@ -812,6 +935,37 @@ fn check_suites(shared: &Shared, variables: &Value) -> Json<Value> {
     };
     let commit = json!({"checkSuites": {"nodes": suites}});
     Json(json!({"data": {"repository": {"commit": commit}}}))
+}
+
+fn blame(shared: &Shared, variables: &Value) -> Json<Value> {
+    let folder = lock(shared).root.join(string(variables, "repository"));
+    let (commit, path) = (string(variables, "commit"), string(variables, "path"));
+    let found = git(&folder, &["blame", "--porcelain", commit, "--", path], b"");
+    let Ok(found) = found.map(line) else {
+        let error = json!({"type": "NOT_FOUND", "message": "Could not resolve the path"});
+        return Json(json!({"data": {"repository": {"commit": null}}, "errors": [error]}));
+    };
+    let ranges = found.lines().filter_map(|header| {
+        let words: Vec<_> = header.split(' ').collect();
+        let [hash, _, first, count] = words[..] else {
+            return None;
+        };
+        let (first, count): (u32, u32) = (first.parse().ok()?, count.parse().ok()?);
+        let show = ["show", "--no-patch", "--format=%an%n%aI%n%s", hash];
+        let shown = line(git(&folder, &show, b"").ok()?);
+        let about: Vec<_> = shown.splitn(3, '\n').collect();
+        Some(json!({
+            "startingLine": first,
+            "endingLine": first.saturating_add(count).saturating_sub(1),
+            "commit": {
+                "oid": hash,
+                "messageHeadline": about[2],
+                "author": {"name": about[0], "date": about[1]},
+            },
+        }))
+    });
+    let ranges: Vec<_> = ranges.collect();
+    Json(json!({"data": {"repository": {"commit": {"blame": {"ranges": ranges}}}}}))
 }
 
 fn pull_state(shared: &Shared, branch: &Value) -> Json<Value> {

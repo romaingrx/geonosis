@@ -1,6 +1,6 @@
 """Answers core like GitHub when it starts. Core then reports each repo that has no main here.
 
-It also gives the key on its input for the code of a new app.
+It also gives the key on its input, and a secret, for the code of a new app.
 """
 
 import json
@@ -24,7 +24,12 @@ class GitHub(BaseHTTPRequestHandler):
             self.answer(200, {"id": 7, "html_url": "", "permissions": RIGHTS})
         elif self.path == "/app":
             owner = {"login": "dev", "type": "User"}
-            app = {"slug": "geonosis", "owner": owner, "permissions": RIGHTS}
+            app = {
+                "slug": "geonosis",
+                "client_id": "Iv1.test",
+                "owner": owner,
+                "permissions": RIGHTS,
+            }
             self.answer(200, app)
         elif self.path.startswith("/users/"):
             login = self.path.removeprefix("/users/")
@@ -37,7 +42,13 @@ class GitHub(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.path == "/app-manifests/code/conversions":
-            self.answer(201, {"id": 1, "slug": "geonosis", "pem": KEY})
+            app = {
+                "id": 1,
+                "slug": "geonosis",
+                "pem": KEY,
+                "client_secret": "of-the-test",
+            }
+            self.answer(201, app)
         else:
             self.answer(201, TOKEN)
 

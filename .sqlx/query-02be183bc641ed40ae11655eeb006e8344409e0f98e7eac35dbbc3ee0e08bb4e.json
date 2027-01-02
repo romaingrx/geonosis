@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select issue.id as \"issue: KeyColumn\", issue.product as \"product: ProductColumn\",\n            owner_id as \"owner: KeyColumn\"\n        from issue join run on run.issue_id = issue.id\n        where run.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "issue: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "product: ProductColumn",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner: KeyColumn",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issue",
+            "name": "owner_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "02be183bc641ed40ae11655eeb006e8344409e0f98e7eac35dbbc3ee0e08bb4e"
+}

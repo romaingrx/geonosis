@@ -3,25 +3,26 @@
 use std::sync::Arc;
 
 use axum::{Router, middleware};
-use kernel::ids::PersonId;
 use sqlx::PgPool;
 use utoipa::{OpenApi, openapi};
 
 use crate::{
+    address::API,
+    authentication::{self, SignIn},
+    comments,
     conversations::Conversations,
     decisions, gateway, git,
     github::GitHub,
     goals,
     http::{self, OpenRequests},
-    issues,
+    issues, messages,
     products::Products,
     reconciler::ProductPods,
     runs, saved_maps,
     state::{People, Pods},
     tokens::Tokens,
+    versions,
 };
-
-const PREFIX: &str = "/api";
 
 #[derive(OpenApi)]
 #[openapi(info(title = "Geonosis", description = "The API of the Geonosis server"))]
@@ -30,11 +31,19 @@ struct Contract;
 /// The routes of every subject for people, each with its part of the contract.
 fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
     vec![
+        (
+            authentication::routes(),
+            authentication::Contract::openapi(),
+        ),
+        (comments::routes(), comments::Contract::openapi()),
         (decisions::routes(), decisions::Contract::openapi()),
         (goals::routes(), goals::Contract::openapi()),
         (issues::routes(), issues::Contract::openapi()),
+        (messages::routes(), messages::Contract::openapi()),
         (runs::people_routes(), runs::PeopleContract::openapi()),
+        (runs::code_routes(), runs::CodeContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
+        (versions::routes(), versions::Contract::openapi()),
     ]
 }
 
@@ -43,17 +52,25 @@ fn pod_subjects() -> Vec<(Router<Pods>, openapi::OpenApi)> {
     vec![
         (runs::routes(), runs::Contract::openapi()),
         (gateway::routes(), gateway::Contract::openapi()),
+        (messages::pod_routes(), messages::PodContract::openapi()),
     ]
 }
 
 /// The API for the web page and for `geo` on a person's own machine.
-pub fn people_app(pool: PgPool, person: PersonId, conversations: Conversations) -> Router {
+pub fn people_app(
+    pool: PgPool,
+    sign_in: SignIn,
+    github: GitHub,
+    conversations: Conversations,
+) -> Router {
     nest(subjects())
         .with_state(People {
             pool,
-            person,
+            sign_in,
+            github,
             conversations,
         })
+        .layer(auth::refuse_foreign_pages(http::foreign_page))
         .layer(middleware::from_fn(http::refuse_foreign_names))
 }
 
@@ -68,7 +85,7 @@ pub fn pods_app(
     conversations: Conversations,
 ) -> Router {
     // git has no place in the contract, and limits of its own.
-    let git = Router::new().nest(PREFIX, git::routes());
+    let git = Router::new().nest(API, git::routes());
     nest(pod_subjects()).merge(git).with_state(Pods {
         pool,
         tokens,
@@ -88,7 +105,7 @@ fn nest<S: Clone + Send + Sync + 'static>(
         .fold(Router::new(), |api, (routes, _)| api.merge(routes))
         .method_not_allowed_fallback(http::method_not_allowed);
     Router::new()
-        .nest(PREFIX, api)
+        .nest(API, api)
         .fallback(http::unknown_path)
         .layer(middleware::from_fn(http::limit_time))
 }
@@ -103,6 +120,6 @@ pub fn openapi() -> serde_json::Result<String> {
     let pods = pod_subjects().into_iter().map(|(_, part)| part);
     people
         .chain(pods)
-        .fold(Contract::openapi(), |all, part| all.nest(PREFIX, part))
+        .fold(Contract::openapi(), |all, part| all.nest(API, part))
         .to_pretty_json()
 }

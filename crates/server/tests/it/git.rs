@@ -20,7 +20,7 @@ use axum::{
 };
 use futures_util::{StreamExt as _, future, stream};
 use geo::{
-    harness::{Ending, Finished, Gateway, Harness, HarnessError, OnEvent, Session, Task},
+    harness::{Ending, Finished, Gateway, Harness, HarnessError, Inbox, OnEvent, Session, Task},
     token::TokenFile,
     work::{Settings, WorkError, work},
 };
@@ -35,7 +35,6 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use server::{
-    github::GitHub,
     people::{self, Login},
     products::Products,
 };
@@ -54,7 +53,7 @@ use crate::{
     client::json_post,
     conversations::conversations,
     git_host::{GitHost, TOKEN, Trouble},
-    github::{KEY, site},
+    github::{KEY, connect, site},
     questions::say,
     tokens::{Known, OF_CORE, OF_THE_GATEWAY, ProductAt},
     work::{REPO, Real, Work, built_at, checks_repo, handed_in, part, repo},
@@ -144,6 +143,7 @@ impl Pod {
         Self::after(pool, async |host, work, base| {
             let start = host.main(&checks_repo());
             work.real = Some(Real {
+                earlier: Vec::new(),
                 head: host.commit(&repo(), &[base], "Change", &[("a", b"three\n")]),
                 checks: host.commit(&checks_repo(), &[&start], "New", &[("check", b"new\n")]),
             });
@@ -170,13 +170,8 @@ impl Pod {
         work.main = Commits::from([(repo(), base.clone()), (checks_repo(), secret)]);
         let run = reach(&host, &mut work, &base).await;
 
-        let github = GitHub::connect(
-            &host.address,
-            42,
-            &KEY,
-            [repo(), site(), checks_repo()].into(),
-        );
-        let github = github.await.unwrap();
+        let repos = [repo(), site(), checks_repo()];
+        let github = connect(&host, repos.into()).await.unwrap();
         let ada = Login::parse("ada").unwrap();
         let account = github.account(&ada).await.unwrap();
         people::enroll_account(&work.pool, &ada, &account)
@@ -440,7 +435,7 @@ async fn a_check_reads_its_change_and_its_checks_and_nothing_else(pool: PgPool) 
     let start = pod.host.main(&checks_repo());
     let later = [("check", &b"later\n"[..])];
     let later = pod.host.commit(&checks_repo(), &[&start], "Later", &later);
-    let Real { head, checks } = pod.work.real.clone().unwrap();
+    let Real { head, checks, .. } = pod.work.real.clone().unwrap();
 
     pod.fetch(&repo(), &pod.newer).await.unwrap_err();
     pod.fetch(&checks_repo(), &later).await.unwrap_err();
@@ -1237,6 +1232,7 @@ impl Harness for Agent {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         commit_file(&task.folder, "built").await;
@@ -1278,6 +1274,7 @@ impl Harness for Author {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert!(task.prompt.contains("\n- `../../ada/poggle`\n"));
@@ -1415,6 +1412,7 @@ impl Harness for Planner {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
@@ -1474,6 +1472,7 @@ impl Harness for Reviewer {
     async fn work(
         &self,
         task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         assert_eq!(fs::read(task.folder.join("a")).unwrap(), b"one\n");
@@ -1549,6 +1548,7 @@ impl Harness for NoCredit {
     async fn work(
         &self,
         _task: &Task,
+        _inbox: &dyn Inbox,
         _on_event: &mut OnEvent<'_>,
     ) -> Result<Finished, HarnessError> {
         Err(HarnessError::Broken("no credit is left".to_owned()))

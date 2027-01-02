@@ -47,7 +47,7 @@ safeguards = [
 purpose = "Rents the machine, keeps the backups and sends the alert"
 
 [systems.github]
-purpose = "Holds the code, and the rules of its main branch"
+purpose = "Holds the code and the rules of its main branch, and signs people in"
 
 [systems.kubernetes]
 purpose = "Runs the pods where agents and checks work"
@@ -81,12 +81,24 @@ uses = []
 text = "The same map change always has the same name, so a yes covers exactly what was shown"
 check = "api::it maps::the_order_of_the_differences_does_not_change_what_was_approved"
 
+[parts.auth]
+purpose = "Proves who is asking"
+owner = "romaingrx"
+group = "Server"
+folders = ["crates/auth"]
+uses = []
+calls = ["github"]
+
+[parts.auth.promises.only-the-asking-browser]
+text = "An answer of GitHub signs in only the browser that asked"
+check = "auth::it github::an_answer_to_another_question_is_refused"
+
 [parts.server]
 purpose = "Keeps the state, and answers people and pods"
 owner = "romaingrx"
 group = "Server"
 folders = ["crates/server"]
-uses = ["api", "geo", "kernel"]
+uses = ["api", "auth", "geo", "kernel"]
 calls = ["github", "kubernetes", "postgres"]
 
 [parts.server.promises.people-only]
@@ -124,6 +136,13 @@ purpose = "The pages that people use"
 owner = "romaingrx"
 group = "Web"
 folders = ["apps/web"]
+uses = ["i18n", "ui", "web-auth", "web-client"]
+
+[parts.web-auth]
+purpose = "Signs people in on any page of ours"
+owner = "romaingrx"
+group = "Web"
+folders = ["packages/auth"]
 uses = ["i18n", "ui", "web-client"]
 
 [parts.web-client]
@@ -151,4 +170,4 @@ group = "Web"
 folders = ["packages/i18n"]
 uses = []
 # Its tool collects the texts to translate from their files.
-calls = ["ui", "web", "web-client"]
+calls = ["ui", "web", "web-auth", "web-client"]

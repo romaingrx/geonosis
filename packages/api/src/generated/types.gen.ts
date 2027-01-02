@@ -46,6 +46,11 @@ export type Answerer = {
     kind: 'core';
 };
 
+export type ApprovedEdit = {
+    edit: number;
+    version: string;
+};
+
 /**
  * What `geo` gets when it asks for the work of its run.
  */
@@ -67,6 +72,237 @@ export type Assignment = {
     run: string;
     work: Work;
 };
+
+/**
+ * A tool, what the agent asked of it, or what came back.
+ */
+export type AtifAction = {
+    action_id: string;
+    arguments?: {
+        [key: string]: unknown;
+    } | null;
+    canonical?: AtifCanonical | null;
+    end_time?: Timestamp | null;
+    errored?: boolean | null;
+    name?: string | null;
+    /**
+     * Comes after the output of the events before it.
+     */
+    output?: Array<AtifContent>;
+    start_time?: Timestamp | null;
+};
+
+export type AtifAgent = {
+    /**
+     * The harness.
+     */
+    name: string;
+    version?: string | null;
+};
+
+/**
+ * What a tool does, whatever its harness calls it.
+ */
+export type AtifCanonical = {
+    shell_command: {
+        command: string;
+    };
+} | {
+    file_read: {
+        path: string;
+    };
+} | {
+    file_write: {
+        operation?: AtifFileWrite | null;
+        path: string;
+    };
+} | {
+    skill_activate: {
+        skill_name: string;
+    };
+};
+
+export type AtifChange = {
+    trajectory: AtifTrajectory;
+} | {
+    step: AtifStep;
+} | {
+    /**
+     * Adds to the action of an earlier step.
+     */
+    action: AtifAction;
+};
+
+/**
+ * The harness made the context shorter.
+ */
+export type AtifCompaction = {
+    /**
+     * What the agent reads instead of what came before.
+     */
+    summary?: string | null;
+    tokens_after?: number | null;
+    tokens_before?: number | null;
+    trigger?: string | null;
+};
+
+export type AtifContent = {
+    text: string;
+} | {
+    reasoning: AtifReasoning;
+} | {
+    /**
+     * What ATIF has no name for.
+     */
+    data: {
+        [key: string]: unknown;
+    };
+} | {
+    source: AtifMedia;
+} | {
+    action_id: string;
+};
+
+export const AtifDocument = { EVENTS: 'events' } as const;
+
+export type AtifDocument = typeof AtifDocument[keyof typeof AtifDocument];
+
+export type AtifEnvironment = {
+    /**
+     * The folder that the agent works in.
+     */
+    cwd: string;
+};
+
+export type AtifEvent = AtifChange & {
+    event_id: string;
+    /**
+     * Events with the same one belong to one answer of the model.
+     */
+    response_id?: string | null;
+    timestamp: Timestamp;
+};
+
+export type AtifExtension = {
+    data: {
+        [key: string]: unknown;
+    };
+    /**
+     * Who says what `data` means.
+     */
+    namespace: string;
+};
+
+export const AtifFileWrite = { EDIT: 'edit' } as const;
+
+export type AtifFileWrite = typeof AtifFileWrite[keyof typeof AtifFileWrite];
+
+export type AtifMedia = {
+    media_type: string;
+    /**
+     * Can hold the whole file, as a `data:` URI.
+     */
+    uri: string;
+};
+
+export type AtifMeta = {
+    document_type: AtifDocument;
+    extensions: {
+        [key: string]: unknown;
+    };
+    schema_version: AtifVersion;
+};
+
+export type AtifMetrics = {
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    /**
+     * With those from and for the cache.
+     */
+    input_tokens: number;
+    output_tokens: number;
+};
+
+export type AtifModel = {
+    name: string;
+};
+
+export type AtifPage = {
+    /**
+     * False when core could not translate all that it has of the conversation.
+     */
+    is_current: boolean;
+    items: Array<AtifRecord>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
+};
+
+/**
+ * The provider can hide the text, and then only signs it.
+ */
+export type AtifReasoning = {
+    signature?: string | null;
+    text?: string | null;
+};
+
+/**
+ * One line of a file.
+ */
+export type AtifRecord = {
+    meta: AtifMeta;
+    type: 'meta';
+} | {
+    event: AtifEvent;
+    /**
+     * An agent of its own, such as one for a skill, has its own.
+     */
+    trajectory_id: string;
+    type: 'event';
+} | {
+    extension: AtifExtension;
+    trajectory_id?: string | null;
+    type: 'extension';
+};
+
+export const AtifSource = {
+    USER: 'user',
+    AGENT: 'agent',
+    SYSTEM: 'system'
+} as const;
+
+export type AtifSource = typeof AtifSource[keyof typeof AtifSource];
+
+export type AtifStep = {
+    /**
+     * Those that `content` names.
+     */
+    actions?: Array<AtifAction>;
+    compaction?: AtifCompaction | null;
+    content?: Array<AtifContent>;
+    metrics?: AtifMetrics | null;
+    model?: AtifModel | null;
+    source: AtifSource;
+    stop_reason?: string | null;
+};
+
+/**
+ * What is known by now about an agent.
+ */
+export type AtifTrajectory = {
+    agent?: AtifAgent | null;
+    environments?: Array<AtifEnvironment>;
+    /**
+     * The tool that started it.
+     */
+    parent_action_id?: string | null;
+    parent_trajectory_id?: string | null;
+};
+
+export const AtifVersion = { ATIF_V2_0: 'ATIF-v2.0' } as const;
+
+export type AtifVersion = typeof AtifVersion[keyof typeof AtifVersion];
 
 export type Author = {
     kind: 'person';
@@ -116,6 +352,10 @@ export type Cause = typeof Cause[keyof typeof Cause];
  */
 export type ChangeDetails = {
     /**
+     * From old to new, also those that are resolved.
+     */
+    comments: Array<Comment>;
+    /**
      * What the issue has to make true.
      */
     covers: Array<Cover>;
@@ -123,6 +363,7 @@ export type ChangeDetails = {
      * Also those about its goal and its runs, from old to new.
      */
     decisions: Array<Decision>;
+    description: Description;
     goal: Goal | null;
     /**
      * Empty when the shape of the product should stay the same.
@@ -146,6 +387,29 @@ export type ChangeProof = {
     map: Array<MapDifference>;
 };
 
+/**
+ * The code that a question about a merge covers.
+ */
+export type ChangedCode = {
+    build: LastBuild;
+    /**
+     * In the order in which they land.
+     */
+    parts: Array<PartCode>;
+};
+
+export type ChangedFile = {
+    added: number;
+    change: FileChange;
+    /**
+     * The hunks as git prints them, without the header of the file. None when the code host gives
+     * none or not all of them: the file is binary or too large, or only its name changed.
+     */
+    patch: string | null;
+    path: string;
+    removed: number;
+};
+
 export const CheckKind = { NEW: 'new', GUARD: 'guard' } as const;
 
 export type CheckKind = typeof CheckKind[keyof typeof CheckKind];
@@ -156,12 +420,119 @@ export type CheckResult = {
 };
 
 /**
+ * What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it
+ * says that nothing changed.
+ */
+export type CodePart = {
+    pieces: Array<CodePiece>;
+    /**
+     * The `next` of the part before, or 0.
+     */
+    position: number;
+};
+
+/**
+ * What an agent changed since its run started, as `geo` saw it.
+ */
+export type CodePiece = {
+    at: Timestamp;
+    file: ChangedFile;
+    kind: 'changed';
+    repo: string;
+} | {
+    at: Timestamp;
+    kind: 'restored';
+    path: string;
+    repo: string;
+} | {
+    kind: 'end';
+};
+
+/**
+ * What a person says about one part of an issue or a document, with everything that people
+ * answered.
+ */
+export type Comment = {
+    about: CommentPart;
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    /**
+     * From old to new.
+     */
+    replies: Array<CommentReply>;
+    resolved?: CommentResolution | null;
+    text: string;
+    /**
+     * What the part said then. A change of the map is JSON, as agents read it.
+     */
+    words: string;
+};
+
+/**
+ * Exactly what the person read. When it changes, the comment still names the earlier one.
+ */
+export type CommentPart = {
+    cover: Covered;
+    kind: 'cover';
+} | {
+    difference: MapDifference;
+    kind: 'map_change';
+} | {
+    kind: 'passage';
+    quote: TextQuote;
+    source: PassageSource;
+};
+
+export type CommentReply = {
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    text: string;
+};
+
+/**
+ * Who resolved a comment.
+ */
+export type CommentResolution = {
+    at: Timestamp;
+    by: string;
+};
+
+/**
+ * From old to new.
+ */
+export type Comments = {
+    items: Array<Comment>;
+};
+
+/**
  * The full hash of a git commit.
  */
 export type CommitHash = string;
 
+/**
+ * What a version holds, with one entry for each kind of document.
+ */
+export type Content = {
+    content: GoalText;
+    kind: 'goal';
+} | {
+    /**
+     * What an issue is about.
+     */
+    content: Markdown;
+    kind: 'description';
+};
+
 export type ConversationPage = {
-    items: Array<ConversationPiece>;
+    items: Array<KeptPiece>;
     /**
      * The cursor of what comes after these, also when nothing did yet.
      */
@@ -202,7 +573,10 @@ export type Cover = {
      * How to see that it is true. None for a promise, which names its test on the map.
      */
     check: string | null;
-    id: string;
+    /**
+     * In the meaning that it has now.
+     */
+    covered: Covered;
     /**
      * Whether the newest commits passed the hidden checks for this meaning.
      */
@@ -310,6 +684,35 @@ export type DecisionSubject = {
 };
 
 /**
+ * What the issue is about. The routes of documents read and save its versions.
+ */
+export type Description = {
+    /**
+     * Its id as a document.
+     */
+    document: string;
+    /**
+     * The newest version.
+     */
+    number: number;
+    text: string;
+};
+
+/**
+ * Which text of a document it is.
+ */
+export const DocumentField = {
+    TEXT: 'text',
+    WHY: 'why',
+    INTERFACE: 'interface'
+} as const;
+
+/**
+ * Which text of a document it is.
+ */
+export type DocumentField = typeof DocumentField[keyof typeof DocumentField];
+
+/**
  * The body of every error that the API returns.
  */
 export type ErrorBody = {
@@ -332,16 +735,22 @@ export const ErrorCode = {
     ISSUE_NOT_FOUND: 'issue_not_found',
     GOAL_NOT_FOUND: 'goal_not_found',
     DECISION_NOT_FOUND: 'decision_not_found',
+    COMMENT_NOT_FOUND: 'comment_not_found',
+    DOCUMENT_NOT_FOUND: 'document_not_found',
+    MESSAGE_NOT_FOUND: 'message_not_found',
     RUN_NOT_FOUND: 'run_not_found',
     MAP_NOT_FOUND: 'map_not_found',
+    CODE_NOT_FOUND: 'code_not_found',
     CONVERSATION_NOT_FOUND: 'conversation_not_found',
     UNKNOWN_TOKEN: 'unknown_token',
+    NOT_SIGNED_IN: 'not_signed_in',
     NOT_ALLOWED: 'not_allowed',
     OUTDATED: 'outdated',
     ALREADY_CLAIMED: 'already_claimed',
     ON_HOLD: 'on_hold',
     NOT_READY: 'not_ready',
     RUN_ENDED: 'run_ended',
+    CODE_HOST_FAILED: 'code_host_failed',
     CONVERSATION_FULL: 'conversation_full',
     INTERNAL: 'internal'
 } as const;
@@ -375,7 +784,26 @@ export type Fate = {
     kind: 'missed';
 };
 
+export type FileChange = {
+    kind: 'added';
+} | {
+    kind: 'modified';
+} | {
+    kind: 'removed';
+} | {
+    from: string;
+    kind: 'renamed';
+};
+
 export type Goal = {
+    /**
+     * The edits whose version has the yes of the owner, from new to old.
+     */
+    approved: Array<ApprovedEdit>;
+    /**
+     * Keeps every edit of the words.
+     */
+    document: string;
     /**
      * Counts the edits, also the small ones. What a person approves is [`version`].
      */
@@ -526,6 +954,19 @@ export type IssueChange = {
     question: string;
     reason: AnswerReason | null;
     topic: Topic;
+} | {
+    comment: NamedComment;
+    kind: 'commented';
+} | {
+    comment: NamedComment;
+    kind: 'comment_replied';
+    reply: CommentReply;
+} | {
+    comment: NamedComment;
+    kind: 'comment_resolved';
+} | {
+    comment: NamedComment;
+    kind: 'comment_reopened';
 };
 
 /**
@@ -584,6 +1025,63 @@ export type Kept = {
      * Where the next part starts.
      */
     next: number;
+};
+
+/**
+ * A [`ConversationPiece`], as people read it.
+ */
+export type KeptPiece = {
+    /**
+     * Its path in the folder of the harness.
+     */
+    file: string;
+    kind: 'text';
+    text: string;
+} | {
+    kind: 'end';
+} | {
+    kind: 'broken';
+};
+
+/**
+ * The last build of a change. Nobody knows which one wrote a line.
+ */
+export type LastBuild = {
+    /**
+     * Its number among all builds of the issue that handed in code, from 1.
+     */
+    number: number;
+    run: string;
+};
+
+/**
+ * Where the lines of a file came from that were there before the change.
+ */
+export type LineOrigins = {
+    /**
+     * The commit in which the lines have these numbers.
+     */
+    base: CommitHash;
+    /**
+     * Each commit that a range names, once.
+     */
+    commits: Array<OriginCommit>;
+    /**
+     * From the first line to the last. Empty for a new file.
+     */
+    ranges: Array<OriginRange>;
+};
+
+export type LiveCodePage = {
+    /**
+     * False when the agent can have changed more than core heard of.
+     */
+    is_current: boolean;
+    items: Array<CodePiece>;
+    /**
+     * The cursor of what comes after these, also when nothing did yet.
+     */
+    next: string;
 };
 
 /**
@@ -671,6 +1169,61 @@ export type MapSystem = {
     purpose: string;
 };
 
+export type Markdown = {
+    text: string;
+};
+
+export type MergeApproval = {
+    at: Timestamp;
+    /**
+     * The login of the person.
+     */
+    person: string;
+};
+
+export type Message = {
+    at: Timestamp;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    /**
+     * Also the id of the event in the conversation where the agent read it.
+     */
+    id: string;
+    read: MessageRead | null;
+    /**
+     * The run that it was written to.
+     */
+    run: string;
+    text: string;
+};
+
+export type MessageRead = {
+    at: Timestamp;
+    /**
+     * A later run of the same job, when the first one ended before its agent read it.
+     */
+    run: string;
+};
+
+/**
+ * A comment as the history names it, without what people answered.
+ */
+export type NamedComment = {
+    about: CommentPart;
+    /**
+     * The login of the person who wrote it.
+     */
+    by: string;
+    id: string;
+    text: string;
+    /**
+     * What the part said then. A change of the map is JSON, as agents read it.
+     */
+    words: string;
+};
+
 export type NewAnswer = {
     option: string;
     /**
@@ -681,6 +1234,27 @@ export type NewAnswer = {
      * The version that the person read. When it changed since, the answer is refused.
      */
     version: string;
+};
+
+export type NewComment = {
+    /**
+     * A part that the issue has now. Another one is refused, and so are words of a document.
+     */
+    about: CommentPart;
+    text: string;
+};
+
+/**
+ * A comment on some words of a document.
+ */
+export type NewDocumentComment = {
+    field: DocumentField;
+    quote: TextQuote;
+    text: string;
+    /**
+     * The one that the caller read, which can be an older one.
+     */
+    version: number;
 };
 
 export type NewGoal = {
@@ -698,6 +1272,38 @@ export type NewIssue = {
      * One line of text. Spaces around it are dropped.
      */
     title: string;
+};
+
+/**
+ * The first issue of a goal that is not saved yet. Its title comes from the outcome.
+ */
+export type NewIssueWithGoal = {
+    goal: GoalText;
+    product: ProductName;
+};
+
+export type NewMessage = {
+    /**
+     * Chosen by who sends it, so that a message sent twice is one message.
+     */
+    id: string;
+    text: string;
+};
+
+export type NewReply = {
+    /**
+     * Whether the comment is then resolved. Without it, the reply opens a resolved one again.
+     */
+    resolve: boolean;
+    text: string;
+};
+
+export type NewVersion = {
+    content: Content;
+    /**
+     * The number that the caller read. The save is refused when there is a newer one.
+     */
+    read: number;
 };
 
 /**
@@ -720,6 +1326,49 @@ export type OpenDecision = {
  */
 export type OpenDecisions = {
     items: Array<OpenDecision>;
+};
+
+export type Origin = {
+    kind: 'this_change';
+} | {
+    /**
+     * Who said yes to the merge. Each person is there once.
+     */
+    approvals: Array<MergeApproval>;
+    build: LastBuild;
+    issue: OriginIssue;
+    kind: 'landed';
+} | {
+    issue: OriginIssue;
+    kind: 'reverted';
+} | {
+    kind: 'commit';
+};
+
+export type OriginCommit = {
+    at: Timestamp | null;
+    author: string | null;
+    commit: CommitHash;
+    origin: Origin;
+    /**
+     * The headline of its message, as GitHub gives it. None for a commit without one.
+     */
+    subject: string | null;
+};
+
+export type OriginIssue = {
+    /**
+     * The number of its goal. None for work that restores a promise.
+     */
+    goal: number | null;
+    number: number;
+    title: string;
+};
+
+export type OriginRange = {
+    commit: CommitHash;
+    first: number;
+    last: number;
 };
 
 /**
@@ -771,6 +1420,18 @@ export type PageMapSummary = {
     next: string | null;
 };
 
+export type PartCode = {
+    /**
+     * The commits on main once the part has landed.
+     */
+    difference: PartDifference;
+    files: Array<ChangedFile>;
+    /**
+     * False when the code host can have left out files.
+     */
+    is_whole: boolean;
+};
+
 /**
  * What one part of a change does in its repo, from `base` to `head`.
  */
@@ -782,6 +1443,19 @@ export type PartDifference = {
      * The title of the issue when there is none.
      */
     title: string | null;
+};
+
+/**
+ * The text that a person quotes.
+ */
+export type PassageSource = {
+    kind: 'run';
+    run: string;
+} | {
+    document: string;
+    field: DocumentField;
+    kind: 'document';
+    version: number;
 };
 
 export type Place = {
@@ -852,6 +1526,10 @@ export type Run = {
      */
     cost_micro_usd: number | null;
     created_at: Timestamp;
+    /**
+     * The version of the description that its agent read. None for an agent that reads none.
+     */
+    description: number | null;
     id: string;
     issue: RunIssue | null;
     job: Job;
@@ -887,6 +1565,17 @@ export type RunIssue = {
      */
     attempt: number;
     number: number;
+};
+
+/**
+ * Everything that was written to a run or read by it, from old to new.
+ */
+export type RunMessages = {
+    /**
+     * Whether whoever asks can write to the agent now.
+     */
+    can_write: boolean;
+    items: Array<Message>;
 };
 
 export type RunResult = {
@@ -950,10 +1639,29 @@ export type RunStatus = typeof RunStatus[keyof typeof RunStatus];
  * What a run did and why it failed.
  */
 export type RunSummary = {
+    /**
+     * Whether a person can comment on some words of it.
+     */
+    can_be_quoted: boolean;
     kind: 'shown';
     text: string;
 } | {
     kind: 'hidden';
+};
+
+export type SavedVersion = {
+    /**
+     * The one that the caller read, when the content is the same.
+     */
+    number: number;
+};
+
+/**
+ * Who is signed in on the web page.
+ */
+export type Session = {
+    login: string;
+    way: SignInWay;
 };
 
 /**
@@ -979,6 +1687,41 @@ export type Setback = {
 } | {
     kind: 'refused';
     version: string;
+};
+
+/**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export const SignInProblem = {
+    NO_ACCESS: 'no_access',
+    CANCELLED: 'cancelled',
+    EXPIRED: 'expired',
+    GITHUB_FAILED: 'github_failed'
+} as const;
+
+/**
+ * Why nobody is signed in after a visit to GitHub.
+ */
+export type SignInProblem = typeof SignInProblem[keyof typeof SignInProblem];
+
+/**
+ * How this person proved who they are.
+ */
+export const SignInWay = { NOTHING: 'nothing', GITHUB: 'github' } as const;
+
+/**
+ * How this person proved who they are.
+ */
+export type SignInWay = typeof SignInWay[keyof typeof SignInWay];
+
+/**
+ * The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds
+ * them again when they come more than once.
+ */
+export type TextQuote = {
+    exact: string;
+    prefix: string;
+    suffix: string;
 };
 
 /**
@@ -1017,6 +1760,21 @@ export type TriedCheck = {
     on_stub: Verdict;
 };
 
+export type UnreadMessage = {
+    id: string;
+    /**
+     * What the agent gets: the words of the person, after a sentence of core about them.
+     */
+    prompt: string;
+};
+
+/**
+ * What the agent of a run has to read next, from old to new.
+ */
+export type UnreadMessages = {
+    items: Array<UnreadMessage>;
+};
+
 export const Verdict = {
     PASSED: 'passed',
     FAILED: 'failed',
@@ -1024,6 +1782,30 @@ export const Verdict = {
 } as const;
 
 export type Verdict = typeof Verdict[keyof typeof Verdict];
+
+/**
+ * It never changes.
+ */
+export type Version = {
+    content: Content;
+    info: VersionInfo;
+};
+
+export type VersionInfo = {
+    at: Timestamp;
+    /**
+     * The login of the person who saved it, or for whom an agent did.
+     */
+    by: string;
+    number: number;
+};
+
+/**
+ * From new to old.
+ */
+export type Versions = {
+    items: Array<VersionInfo>;
+};
 
 export type Work = {
     agent: Agent;
@@ -1044,6 +1826,108 @@ export type WrittenCheck = {
     proves: Array<Covered>;
 };
 
+export type ReopenCommentData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/reopen';
+};
+
+export type ReopenCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ReopenCommentError = ReopenCommentErrors[keyof ReopenCommentErrors];
+
+export type ReopenCommentResponses = {
+    204: void;
+};
+
+export type ReopenCommentResponse = ReopenCommentResponses[keyof ReopenCommentResponses];
+
+export type ReplyToCommentData = {
+    body: NewReply;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/replies';
+};
+
+export type ReplyToCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ReplyToCommentError = ReplyToCommentErrors[keyof ReplyToCommentErrors];
+
+export type ReplyToCommentResponses = {
+    201: CommentReply;
+};
+
+export type ReplyToCommentResponse = ReplyToCommentResponses[keyof ReplyToCommentResponses];
+
+export type ResolveCommentData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/comments/{id}/resolve';
+};
+
+export type ResolveCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ResolveCommentError = ResolveCommentErrors[keyof ResolveCommentErrors];
+
+export type ResolveCommentResponses = {
+    204: void;
+};
+
+export type ResolveCommentResponse = ResolveCommentResponses[keyof ResolveCommentResponses];
+
 export type ListOpenDecisionsData = {
     body?: never;
     path?: never;
@@ -1056,6 +1940,10 @@ export type ListOpenDecisionsErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     /**
      * The server failed.
      */
@@ -1084,6 +1972,10 @@ export type AnswerDecisionErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
     409: ErrorBody;
@@ -1101,6 +1993,176 @@ export type AnswerDecisionResponses = {
 
 export type AnswerDecisionResponse = AnswerDecisionResponses[keyof AnswerDecisionResponses];
 
+export type ListDocumentCommentsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/comments';
+};
+
+export type ListDocumentCommentsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListDocumentCommentsError = ListDocumentCommentsErrors[keyof ListDocumentCommentsErrors];
+
+export type ListDocumentCommentsResponses = {
+    200: Comments;
+};
+
+export type ListDocumentCommentsResponse = ListDocumentCommentsResponses[keyof ListDocumentCommentsResponses];
+
+export type WriteDocumentCommentData = {
+    body: NewDocumentComment;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/comments';
+};
+
+export type WriteDocumentCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteDocumentCommentError = WriteDocumentCommentErrors[keyof WriteDocumentCommentErrors];
+
+export type WriteDocumentCommentResponses = {
+    201: Comment;
+};
+
+export type WriteDocumentCommentResponse = WriteDocumentCommentResponses[keyof WriteDocumentCommentResponses];
+
+export type ListVersionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions';
+};
+
+export type ListVersionsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ListVersionsError = ListVersionsErrors[keyof ListVersionsErrors];
+
+export type ListVersionsResponses = {
+    200: Versions;
+};
+
+export type ListVersionsResponse = ListVersionsResponses[keyof ListVersionsResponses];
+
+export type SaveVersionData = {
+    body: NewVersion;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions';
+};
+
+export type SaveVersionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type SaveVersionError = SaveVersionErrors[keyof SaveVersionErrors];
+
+export type SaveVersionResponses = {
+    200: SavedVersion;
+};
+
+export type SaveVersionResponse = SaveVersionResponses[keyof SaveVersionResponses];
+
+export type GetVersionData = {
+    body?: never;
+    path: {
+        id: string;
+        number: number;
+    };
+    query?: never;
+    url: '/api/documents/{id}/versions/{number}';
+};
+
+export type GetVersionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetVersionError = GetVersionErrors[keyof GetVersionErrors];
+
+export type GetVersionResponses = {
+    200: Version;
+};
+
+export type GetVersionResponse = GetVersionResponses[keyof GetVersionResponses];
+
 export type AllowModelCallData = {
     body?: never;
     path?: never;
@@ -1113,6 +2175,9 @@ export type AllowModelCallErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     /**
@@ -1144,6 +2209,10 @@ export type CreateGoalErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     /**
      * The server failed.
@@ -1173,6 +2242,10 @@ export type GetGoalErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1210,6 +2283,10 @@ export type ListIssuesErrors = {
      */
     400: ErrorBody;
     /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
      * The server failed.
      */
     500: ErrorBody;
@@ -1235,6 +2312,10 @@ export type CreateIssueErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
     /**
@@ -1251,6 +2332,37 @@ export type CreateIssueResponses = {
 
 export type CreateIssueResponse = CreateIssueResponses[keyof CreateIssueResponses];
 
+export type CreateIssueWithGoalData = {
+    body: NewIssueWithGoal;
+    path?: never;
+    query?: never;
+    url: '/api/issues/with-goal';
+};
+
+export type CreateIssueWithGoalErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type CreateIssueWithGoalError = CreateIssueWithGoalErrors[keyof CreateIssueWithGoalErrors];
+
+export type CreateIssueWithGoalResponses = {
+    201: Issue;
+};
+
+export type CreateIssueWithGoalResponse = CreateIssueWithGoalResponses[keyof CreateIssueWithGoalResponses];
+
 export type GetIssueData = {
     body?: never;
     path: {
@@ -1265,6 +2377,10 @@ export type GetIssueErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1294,6 +2410,10 @@ export type GetIssueChangeErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1308,6 +2428,133 @@ export type GetIssueChangeResponses = {
 };
 
 export type GetIssueChangeResponse = GetIssueChangeResponses[keyof GetIssueChangeResponses];
+
+export type GetIssueCodeData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query: {
+        /**
+         * The question about the merge of this code.
+         */
+        decision: string;
+    };
+    url: '/api/issues/{number}/code';
+};
+
+export type GetIssueCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+    /**
+     * The code host did not answer
+     */
+    502: ErrorBody;
+};
+
+export type GetIssueCodeError = GetIssueCodeErrors[keyof GetIssueCodeErrors];
+
+export type GetIssueCodeResponses = {
+    200: ChangedCode;
+};
+
+export type GetIssueCodeResponse = GetIssueCodeResponses[keyof GetIssueCodeResponses];
+
+export type GetIssueCodeOriginsData = {
+    body?: never;
+    path: {
+        number: number;
+    };
+    query: {
+        /**
+         * The question about the merge of this code.
+         */
+        decision: string;
+        /**
+         * The number of the part in the change, from 1.
+         */
+        part: number;
+        /**
+         * The name that the file has after the change.
+         */
+        path: string;
+    };
+    url: '/api/issues/{number}/code/origins';
+};
+
+export type GetIssueCodeOriginsErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+    /**
+     * The code host did not answer
+     */
+    502: ErrorBody;
+};
+
+export type GetIssueCodeOriginsError = GetIssueCodeOriginsErrors[keyof GetIssueCodeOriginsErrors];
+
+export type GetIssueCodeOriginsResponses = {
+    200: LineOrigins;
+};
+
+export type GetIssueCodeOriginsResponse = GetIssueCodeOriginsResponses[keyof GetIssueCodeOriginsResponses];
+
+export type WriteCommentData = {
+    body: NewComment;
+    path: {
+        number: number;
+    };
+    query?: never;
+    url: '/api/issues/{number}/comments';
+};
+
+export type WriteCommentErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteCommentError = WriteCommentErrors[keyof WriteCommentErrors];
+
+export type WriteCommentResponses = {
+    201: Comment;
+};
+
+export type WriteCommentResponse = WriteCommentResponses[keyof WriteCommentResponses];
 
 export type GetIssueHistoryData = {
     body?: never;
@@ -1332,6 +2579,10 @@ export type GetIssueHistoryErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1369,6 +2620,10 @@ export type ListMapsErrors = {
      */
     400: ErrorBody;
     /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
      * The server failed.
      */
     500: ErrorBody;
@@ -1396,6 +2651,10 @@ export type GetMapErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     /**
      * The server failed.
@@ -1423,6 +2682,9 @@ export type GetAssignmentErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
@@ -1441,6 +2703,39 @@ export type GetAssignmentResponses = {
 
 export type GetAssignmentResponse = GetAssignmentResponses[keyof GetAssignmentResponses];
 
+export type AddCodeData = {
+    body: CodePart;
+    path?: never;
+    query?: never;
+    url: '/api/run/code';
+};
+
+export type AddCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type AddCodeError = AddCodeErrors[keyof AddCodeErrors];
+
+export type AddCodeResponses = {
+    200: Kept;
+};
+
+export type AddCodeResponse = AddCodeResponses[keyof AddCodeResponses];
+
 export type AddToConversationData = {
     body: ConversationPart;
     path?: never;
@@ -1453,6 +2748,9 @@ export type AddToConversationErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
@@ -1471,6 +2769,74 @@ export type AddToConversationResponses = {
 
 export type AddToConversationResponse = AddToConversationResponses[keyof AddToConversationResponses];
 
+export type GetUnreadMessagesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/run/messages';
+};
+
+export type GetUnreadMessagesErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetUnreadMessagesError = GetUnreadMessagesErrors[keyof GetUnreadMessagesErrors];
+
+export type GetUnreadMessagesResponses = {
+    200: UnreadMessages;
+};
+
+export type GetUnreadMessagesResponse = GetUnreadMessagesResponses[keyof GetUnreadMessagesResponses];
+
+export type ConfirmMessageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/run/messages/{id}/read';
+};
+
+export type ConfirmMessageErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type ConfirmMessageError = ConfirmMessageErrors[keyof ConfirmMessageErrors];
+
+export type ConfirmMessageResponses = {
+    204: void;
+};
+
+export type ConfirmMessageResponse = ConfirmMessageResponses[keyof ConfirmMessageResponses];
+
 export type HandInData = {
     body: HandIn;
     path?: never;
@@ -1483,6 +2849,9 @@ export type HandInErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
     401: ErrorBody;
     403: ErrorBody;
     404: ErrorBody;
@@ -1508,6 +2877,92 @@ export type HandInResponses = {
 
 export type HandInResponse = HandInResponses[keyof HandInResponses];
 
+export type GetRunAtifData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/atif';
+};
+
+export type GetRunAtifErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunAtifError = GetRunAtifErrors[keyof GetRunAtifErrors];
+
+export type GetRunAtifResponses = {
+    200: AtifPage;
+};
+
+export type GetRunAtifResponse = GetRunAtifResponses[keyof GetRunAtifResponses];
+
+export type GetRunCodeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: {
+        /**
+         * The `next` of the page before. Without it, the list starts at its beginning.
+         */
+        cursor?: string;
+        /**
+         * How many items to return. Without it, 50.
+         */
+        limit?: number;
+    };
+    url: '/api/runs/{id}/code';
+};
+
+export type GetRunCodeErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunCodeError = GetRunCodeErrors[keyof GetRunCodeErrors];
+
+export type GetRunCodeResponses = {
+    200: LiveCodePage;
+};
+
+export type GetRunCodeResponse = GetRunCodeResponses[keyof GetRunCodeResponses];
+
 export type GetRunConversationData = {
     body?: never;
     path: {
@@ -1531,6 +2986,10 @@ export type GetRunConversationErrors = {
      * The request does not match the contract.
      */
     400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
     404: ErrorBody;
     409: ErrorBody;
     /**
@@ -1546,3 +3005,171 @@ export type GetRunConversationResponses = {
 };
 
 export type GetRunConversationResponse = GetRunConversationResponses[keyof GetRunConversationResponses];
+
+export type GetRunMessagesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/runs/{id}/messages';
+};
+
+export type GetRunMessagesErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    404: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetRunMessagesError = GetRunMessagesErrors[keyof GetRunMessagesErrors];
+
+export type GetRunMessagesResponses = {
+    200: RunMessages;
+};
+
+export type GetRunMessagesResponse = GetRunMessagesResponses[keyof GetRunMessagesResponses];
+
+export type WriteMessageData = {
+    body: NewMessage;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/runs/{id}/messages';
+};
+
+export type WriteMessageErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    403: ErrorBody;
+    404: ErrorBody;
+    409: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type WriteMessageError = WriteMessageErrors[keyof WriteMessageErrors];
+
+export type WriteMessageResponses = {
+    201: Message;
+};
+
+export type WriteMessageResponse = WriteMessageResponses[keyof WriteMessageResponses];
+
+export type EndSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session';
+};
+
+export type EndSessionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type EndSessionError = EndSessionErrors[keyof EndSessionErrors];
+
+export type EndSessionResponses = {
+    /**
+     * The session ended
+     */
+    204: void;
+};
+
+export type EndSessionResponse = EndSessionResponses[keyof EndSessionResponses];
+
+export type GetSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session';
+};
+
+export type GetSessionErrors = {
+    /**
+     * The request does not match the contract.
+     */
+    400: ErrorBody;
+    /**
+     * Nobody is signed in, or the token belongs to no run.
+     */
+    401: ErrorBody;
+    /**
+     * The server failed.
+     */
+    500: ErrorBody;
+};
+
+export type GetSessionError = GetSessionErrors[keyof GetSessionErrors];
+
+export type GetSessionResponses = {
+    200: Session;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type AskGithubData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The page to open afterwards, such as `/issues/1`. Without it, the first page.
+         */
+        return_to?: string;
+    };
+    url: '/api/session/github';
+};
+
+export type AskGithubErrors = {
+    400: ErrorBody;
+    500: ErrorBody;
+};
+
+export type AskGithubError = AskGithubErrors[keyof AskGithubErrors];
+
+export type ComeBackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        state?: string;
+        code?: string;
+        error?: string;
+    };
+    url: '/api/session/github/callback';
+};
+
+export type ComeBackErrors = {
+    400: ErrorBody;
+    500: ErrorBody;
+};
+
+export type ComeBackError = ComeBackErrors[keyof ComeBackErrors];

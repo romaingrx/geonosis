@@ -1,7 +1,10 @@
+import { type JSONContent, Mark } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
 import { type ReactNode, useMemo } from "react";
 import { CodeBlock } from "../code";
+import { NotedWords } from "../text-notes";
+import { NOTED_MARK } from "./annotate-document";
 import { createMarkdownManager, markdownSchema } from "./schema";
 
 interface RenderedNodeProps {
@@ -52,15 +55,19 @@ const NODES = {
 
 const manager = createMarkdownManager();
 
+export const readMarkdown = (source: string) => manager.parse(source);
+
+const EXTENSIONS = [...markdownSchema, Mark.create({ name: NOTED_MARK })];
+
+/** Shows a document with the schema of the editor, and the marks of notes. */
+export const renderMarkdown = (content: JSONContent) =>
+	renderToReactElement({
+		content,
+		extensions: EXTENSIONS,
+		options: { nodeMapping: NODES, markMapping: { [NOTED_MARK]: NotedWords } },
+	});
+
 /** The document of a Markdown text, with the schema of the editor. */
 export function MarkdownContent({ source }: { source: string }) {
-	return useMemo(
-		() =>
-			renderToReactElement({
-				content: manager.parse(source),
-				extensions: markdownSchema,
-				options: { nodeMapping: NODES },
-			}),
-		[source],
-	);
+	return useMemo(() => renderMarkdown(readMarkdown(source)), [source]);
 }

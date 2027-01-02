@@ -1,15 +1,20 @@
-use std::net::IpAddr;
+use std::{
+    future,
+    net::{IpAddr, Ipv4Addr},
+};
 
 use api::errors::ErrorCode;
+use auth::Url;
 use axum::{
-    extract::Request,
-    http::{HeaderValue, header::HOST, uri::Authority},
+    extract::{FromRequestParts, Request},
+    http::{HeaderValue, header::HOST, request::Parts, uri::Authority},
     middleware::Next,
     response::Response,
 };
 use thiserror::Error;
 
 use super::Failure;
+use crate::address::SCHEME;
 
 #[derive(Debug, Error)]
 #[error("open this at `localhost` or at an IP address, not at another name")]
@@ -27,6 +32,40 @@ pub(crate) async fn refuse_foreign_names(
         Ok(next.run(request).await)
     } else {
         Err(Failure::new(ErrorCode::InvalidRequest, &ForeignName))
+    }
+}
+
+/// Where the browser reached Geonosis, after [`refuse_foreign_names`].
+pub(crate) struct LocalAddress(Url);
+
+impl LocalAddress {
+    pub(crate) fn url(&self, path: &str) -> Url {
+        let mut url = self.0.clone();
+        url.set_path(path);
+        url
+    }
+
+    /// The same place at `127.0.0.1`, when the browser used `localhost`.
+    pub(crate) fn at_number(&self) -> Option<Self> {
+        let mut url = self.0.clone();
+        let is_name = url.host_str() == Some("localhost");
+        (is_name && url.set_ip_host(Ipv4Addr::LOCALHOST.into()).is_ok()).then_some(Self(url))
+    }
+}
+
+impl<S: Sync> FromRequestParts<S> for LocalAddress {
+    type Rejection = Failure;
+
+    fn from_request_parts(
+        parts: &mut Parts,
+        _state: &S,
+    ) -> impl Future<Output = Result<Self, Failure>> {
+        let host = parts.headers.get(HOST).and_then(|host| host.to_str().ok());
+        let url = host.and_then(|host| Url::parse(&format!("{}://{host}", SCHEME.as_str())).ok());
+        future::ready(
+            url.map(Self)
+                .ok_or_else(|| Failure::new(ErrorCode::InvalidRequest, &ForeignName)),
+        )
     }
 }
 

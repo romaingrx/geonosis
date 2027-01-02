@@ -1,5 +1,6 @@
 //! What people want, and what they approve of it.
 
+mod details;
 mod revisions;
 mod routes;
 mod service;
@@ -9,27 +10,30 @@ mod words;
 use api::goals::{self as wire, Criterion, GoalText};
 use kernel::{
     approvals::Version,
-    ids::{GoalId, PersonId},
+    ids::{DocumentId, GoalId, PersonId},
     products::ProductName,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
+    documents::VersionNumber,
     history::{Entry, FromTo, Message, Subject},
     keys::Key as _,
     numbers::GoalNumber,
     people::Login,
 };
 
+pub(crate) use self::{
+    details::details,
+    routes::{Contract, routes},
+    service::create,
+    store::{find, find_by_number, read},
+};
 pub use self::{
-    revisions::{EditNumber, InvalidRevision},
+    revisions::InvalidRevision,
     service::{GoalError, Goals},
     words::{InvalidWords, Words},
-};
-pub(crate) use self::{
-    routes::{Contract, routes},
-    store::{find, find_by_number, read},
 };
 
 /// A saved goal.
@@ -42,7 +46,7 @@ pub struct Goal {
     pub owner: PersonId,
     pub owner_login: Login,
     /// Rises with each edit.
-    pub edit: EditNumber,
+    pub edit: VersionNumber,
     pub text: GoalText,
 }
 
@@ -52,21 +56,9 @@ impl Goal {
         Entry::new(&self.product, self.number, &created)
     }
 
-    fn edited(&self, from: EditNumber) -> sqlx::Result<Entry> {
-        let edited = GoalFact::Edited {
-            edit: FromTo {
-                from: from.get(),
-                to: self.edit.get(),
-            },
-        };
-        Entry::new(&self.product, self.number, &edited)
-    }
-
     /// Names exactly what its owner approves.
     pub(crate) fn version(&self) -> sqlx::Result<Version> {
-        wire::version(&self.text)
-            .map(Version::new)
-            .map_err(|error| sqlx::Error::Encode(error.into()))
+        version(&self.text)
     }
 
     /// The words that a criterion has now. None when the goal does not have it any more.
@@ -75,12 +67,23 @@ impl Goal {
     }
 }
 
+fn version(text: &GoalText) -> sqlx::Result<Version> {
+    wire::version(text)
+        .map(Version::new)
+        .map_err(|error| sqlx::Error::Encode(error.into()))
+}
+
+/// A goal and its document have one id.
+pub(crate) const fn document(goal: GoalId) -> DocumentId {
+    DocumentId::new(goal.get())
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", content = "data")]
 pub enum GoalFact {
     #[serde(rename = "goal.created")]
     Created { id: Uuid },
-    /// Both can be read in `goal_edit`.
+    /// Older than the documents, which write `document.saved`.
     #[serde(rename = "goal.edited")]
     Edited { edit: FromTo<i32> },
 }

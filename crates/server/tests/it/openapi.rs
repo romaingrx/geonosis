@@ -1,5 +1,10 @@
 use axum::{body::Body, http::Request};
-use kernel::{issues::Title, products::ProductName};
+use kernel::{
+    comments::{CONTEXT_LIMIT, QUOTE_LIMIT, Remark},
+    issues::Title,
+    messages::Words,
+    products::ProductName,
+};
 use serde_json::{Value, json};
 use sqlx::{PgPool, types::Uuid};
 
@@ -36,6 +41,16 @@ fn the_contract_and_the_kernel_agree_on_the_longest_texts() {
     assert_eq!(title["maxLength"], json!(Title::MAX_CHARACTERS));
     let product = &contract()["components"]["schemas"]["ProductName"];
     assert_eq!(product["maxLength"], json!(ProductName::MAX_CHARACTERS));
+    let remark = &contract()["components"]["schemas"]["NewComment"]["properties"]["text"];
+    assert_eq!(remark["maxLength"], json!(Remark::MAX_CHARACTERS));
+    let message = &contract()["components"]["schemas"]["NewMessage"]["properties"]["text"];
+    assert_eq!(message["maxLength"], json!(Words::MAX_CHARACTERS));
+    let quote = &contract()["components"]["schemas"]["TextQuote"]["properties"];
+    let limits = [QUOTE_LIMIT, CONTEXT_LIMIT, CONTEXT_LIMIT].map(|limit| json!(limit));
+    assert_eq!(
+        ["exact", "prefix", "suffix"].map(|field| quote[field]["maxLength"].clone()),
+        limits
+    );
 }
 
 #[test]

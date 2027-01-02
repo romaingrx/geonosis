@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from document where id = $1 and role_in($2, product) is not null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2bb2e856d6554eacd1913527d013d39c7cce762886063e8d1e7e22917374872b"
+}

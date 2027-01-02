@@ -1,13 +1,16 @@
 use std::time::Duration;
 
 use api::{
+    code::{CodePart, CodePiece},
     errors::ErrorBody,
-    runs::{Assignment, ConversationPart, HandIn, Kept},
+    messages::UnreadMessages,
+    runs::{Assignment, ConversationPart, ConversationPiece, HandIn, Kept},
 };
 use backon::Retryable as _;
 use reqwest::{Client, RequestBuilder, StatusCode, redirect::Policy};
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
+use uuid::Uuid;
 
 use crate::{
     patience::PATIENCE,
@@ -20,6 +23,36 @@ pub(crate) struct Core {
     http: Client,
     address: String,
     token: TokenFile,
+}
+
+/// Of what a run tells core while it works.
+pub(crate) trait Part: Serialize + Send + Sync {
+    type Piece: Clone + Serialize + Send + Sync;
+
+    /// Where core takes it.
+    const PATH: &str;
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self;
+}
+
+impl Part for ConversationPart {
+    type Piece = ConversationPiece;
+
+    const PATH: &str = "run/conversation";
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
+        Self { position, pieces }
+    }
+}
+
+impl Part for CodePart {
+    type Piece = CodePiece;
+
+    const PATH: &str = "run/code";
+
+    fn new(position: u64, pieces: Vec<Self::Piece>) -> Self {
+        Self { position, pieces }
+    }
 }
 
 #[derive(Debug, Error)]
@@ -71,12 +104,24 @@ impl Core {
         answer.read()
     }
 
-    /// Keeps a part of the conversation. The same part can come twice.
-    pub(crate) async fn keep(&self, part: &ConversationPart) -> Result<Kept, CoreError> {
+    /// The same part can come twice.
+    pub(crate) async fn keep<P: Part>(&self, part: &P) -> Result<Kept, CoreError> {
         let answer = self
-            .call("run/conversation", |to| self.http.post(to).json(part))
+            .call(P::PATH, |to| self.http.post(to).json(part))
             .await?;
         answer.read()
+    }
+
+    pub(crate) async fn unread_messages(&self) -> Result<UnreadMessages, CoreError> {
+        let answer = self.call("run/messages", |to| self.http.get(to)).await?;
+        answer.read()
+    }
+
+    /// Says that the agent read this message. Saying it again is fine.
+    pub(crate) async fn confirm(&self, message: Uuid) -> Result<(), CoreError> {
+        let path = format!("run/messages/{message}/read");
+        self.call(&path, |to| self.http.post(to)).await?;
+        Ok(())
     }
 
     pub(crate) async fn hand_in(&self, handed_in: &HandIn) -> Result<(), CoreError> {

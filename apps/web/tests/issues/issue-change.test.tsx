@@ -1,6 +1,7 @@
 import {
 	handleGetIssue,
 	handleGetIssueChange,
+	handleGetIssueCode,
 	handleGetIssueHistory,
 	handleGetMap,
 } from "@geonosis/api/msw";
@@ -12,13 +13,20 @@ import type {
 	Run,
 } from "@geonosis/logic/issues";
 import type { MapDifference } from "@geonosis/logic/maps";
-import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
+import {
+	errorResponse,
+	makeCover,
+	makeDescription,
+	makeGoal,
+	makeIssue,
+} from "@geonosis/logic/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setupApp } from "../app";
 import { findFact } from "./facts";
+import { changedCode } from "./merge";
 import { NO_CHANGE } from "./no-change";
 
 const { server, openApp } = setupApp();
@@ -74,7 +82,12 @@ const RUN: Run = {
 	conversation: null,
 	model_answered: null,
 	cost_micro_usd: 410_000,
-	summary: { kind: "shown", text: "Added the part delivery." },
+	description: null,
+	summary: {
+		kind: "shown",
+		can_be_quoted: true,
+		text: "Added the part delivery.",
+	},
 	created_at: AT,
 };
 
@@ -90,13 +103,19 @@ const CHANGE = {
 		},
 	}),
 	covers: [
-		{ id: "date", text: "It shows a date", check: "Open it", is_proven: true },
-		{ id: "late", text: "It shows a delay", check: null, is_proven: false },
+		makeCover({ is_proven: true }),
+		makeCover({
+			covered: { kind: "promise", id: "late", text: "It shows a delay" },
+			text: "It shows a delay",
+			check: null,
+		}),
 	],
 	planned_map: PLANNED,
 	proof: { code: [{ repo: "ada/shop", commit: HEAD }], map: PLANNED },
 	decisions: [GOAL, MERGE],
 	runs: [RUN],
+	comments: [],
+	description: makeDescription(),
 } satisfies ChangeDetails;
 
 function ended({ id, job, status }: Run): IssueEvent[] {
@@ -146,6 +165,7 @@ beforeEach(() => {
 		}),
 		handleGetIssueHistory({ body: { items: [], next: null } }),
 		handleGetMap(() => errorResponse("map_not_found")),
+		handleGetIssueCode({ body: changedCode() }),
 	);
 });
 
@@ -241,12 +261,10 @@ describe("the change on the page of an issue", () => {
 		const user = userEvent.setup();
 		await openChange({
 			covers: [
-				{
-					id: "date",
+				makeCover({
 					text: "`shop date` shows a date",
 					check: "Run `shop date`",
-					is_proven: false,
-				},
+				}),
 			],
 			runs: [
 				{
@@ -254,6 +272,7 @@ describe("the change on the page of an issue", () => {
 					model_answered: "claude-opus-5-6",
 					summary: {
 						kind: "shown",
+						can_be_quoted: true,
 						text: "- **Command:** add `check`\n\n![x](https://a.test/x.png) <img src=x>",
 					},
 				},
@@ -275,7 +294,13 @@ describe("the change on the page of an issue", () => {
 		const user = userEvent.setup();
 		const text = "It does not build.\n\n--> src/__init__.rs\n    ^^^^";
 		await openChange({
-			runs: [{ ...RUN, job: "check", summary: { kind: "shown", text } }],
+			runs: [
+				{
+					...RUN,
+					job: "check",
+					summary: { kind: "shown", can_be_quoted: true, text },
+				},
+			],
 		});
 		await user.click(
 			await screen.findByRole("button", { name: /ended Check/ }),
@@ -363,7 +388,7 @@ describe("the change on the page of an issue", () => {
 
 	it("does not open a run that has nothing to show", async () => {
 		await openChange({
-			runs: [{ ...RUN, summary: null, cost_micro_usd: null }],
+			runs: [{ ...RUN, job: "check", summary: null, cost_micro_usd: null }],
 		});
 		expect(await screen.findByText(/ended/)).toBeVisible();
 		expect(screen.queryByRole("button", { name: /ended Build/ })).toBeNull();

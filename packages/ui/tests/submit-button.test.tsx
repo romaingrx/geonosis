@@ -1,4 +1,5 @@
-import { SubmitButton } from "@geonosis/ui/forms";
+import { SubmitButton, SubmitIconButton } from "@geonosis/ui/forms";
+import { TooltipProvider } from "@geonosis/ui/tooltip";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -88,5 +89,27 @@ describe("<SubmitButton>", () => {
 		await user.keyboard("{Control>}{Enter}{/Control}");
 
 		expect(onSubmit).not.toHaveBeenCalled();
+	});
+});
+
+const SendButton = ({ pending }: { pending: boolean }) => (
+	<TooltipProvider>
+		<SubmitIconButton label="Send" pending={pending}>
+			<svg data-testid="icon" />
+		</SubmitIconButton>
+	</TooltipProvider>
+);
+
+describe("<SubmitIconButton>", () => {
+	it("shows the spinner in the place of the icon", () => {
+		const { rerender } = render(<SendButton pending={false} />);
+		expect(screen.getByTestId("icon")).toBeVisible();
+
+		rerender(<SendButton pending />);
+		expect(screen.queryByTestId("icon")).toBeNull();
+		expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
+			"aria-busy",
+			"true",
+		);
 	});
 });

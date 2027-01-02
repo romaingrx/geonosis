@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use api::{
     changes as changes_wire,
+    code::LastBuild,
     commits::{BuiltPart, CommitHash as WireCommit, PartDifference, RepoCommit},
     feed, issues as wire,
     repos::RepoName,
@@ -15,7 +16,7 @@ use kernel::{
     criteria::Covered,
     issues::IssueState,
     repos::{Change, Commits, Difference, InvalidRepo, Part, Repo},
-    runs::{Cause, Job, Outcome, Role},
+    runs::{Built, Cause, Job, Outcome, Role},
     steps::Setback,
 };
 use thiserror::Error;
@@ -157,20 +158,31 @@ pub(crate) fn differences(
 ) -> Vec<PartDifference> {
     let parts = change.differences().into_iter().zip(titles);
     parts
-        .map(|(Difference { repo, base, head }, title)| PartDifference {
-            repo: repo_name(&repo),
-            base: commit_hash(&base),
-            head: commit_hash(&head),
-            title,
-        })
+        .map(|(difference, title)| part_difference(&difference, title))
         .collect()
+}
+
+pub(crate) fn last_build(built: &Built<'_>) -> LastBuild {
+    LastBuild {
+        run: built.run.id.uuid(),
+        number: built.number,
+    }
+}
+
+pub(crate) fn part_difference(difference: &Difference, title: Option<String>) -> PartDifference {
+    PartDifference {
+        repo: repo_name(&difference.repo),
+        base: commit_hash(&difference.base),
+        head: commit_hash(&difference.head),
+        title,
+    }
 }
 
 fn repo_name(repo: &Repo) -> RepoName {
     RepoName(repo.as_str().to_owned())
 }
 
-fn commit_hash(commit: &CommitHash) -> WireCommit {
+pub(crate) fn commit_hash(commit: &CommitHash) -> WireCommit {
     WireCommit(commit.as_str().to_owned())
 }
 

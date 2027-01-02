@@ -5,8 +5,8 @@ use kernel::ids::PersonId;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-pub use self::service::{EnrollError, enroll, enroll_account, find, make_admin};
-pub(crate) use self::store::{account, names};
+pub use self::service::{EnrollError, enroll, enroll_account, find, make_only_admin};
+pub(crate) use self::store::{account, login, names, of_account};
 use crate::{
     history::{FromTo, Message, Subject},
     keys::Key as _,
@@ -51,6 +51,16 @@ pub struct Account {
     pub id: String,
 }
 
+impl Account {
+    #[must_use]
+    pub fn on_github(id: u64) -> Self {
+        Self {
+            system: System::Github,
+            id: id.to_string(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", content = "data")]
 pub enum PersonFact {
@@ -62,6 +72,8 @@ pub enum PersonFact {
     Renamed,
     #[serde(rename = "person.promoted")]
     Promoted { is_admin: FromTo<bool> },
+    #[serde(rename = "person.demoted")]
+    Demoted { is_admin: FromTo<bool> },
 }
 
 impl PersonFact {
@@ -69,6 +81,12 @@ impl PersonFact {
         is_admin: FromTo {
             from: false,
             to: true,
+        },
+    };
+    const DEMOTED: Self = Self::Demoted {
+        is_admin: FromTo {
+            from: true,
+            to: false,
         },
     };
 }
@@ -88,7 +106,8 @@ impl Subject for PersonId {
             PersonFact::Added
             | PersonFact::Linked { .. }
             | PersonFact::Renamed
-            | PersonFact::Promoted { .. } => None,
+            | PersonFact::Promoted { .. }
+            | PersonFact::Demoted { .. } => None,
         }
     }
 }

@@ -5,3 +5,4 @@ node_modules
 test-reports
 /packages/api/generated-*
 dist
+openapi-ts-error-*.log

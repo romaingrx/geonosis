@@ -1,6 +1,6 @@
-import type { Client } from "@geonosis/api/client";
 import { toDisplayableError } from "@geonosis/logic/errors";
 import {
+	askedRunIds,
 	type ChangeDetails,
 	issueHistoryQueryOptions,
 } from "@geonosis/logic/issues";
@@ -13,6 +13,8 @@ import { Section } from "@geonosis/ui/patterns/section";
 import { useLingui } from "@lingui/react/macro";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useApiClient } from "../../../use-api-client";
+import type { IssueComments } from "../../comments/embeds";
 import { type HistoryItem, historyItems } from "./history-items";
 import { HistoryLine } from "./history-line";
 import { RunLine } from "./run-line";
@@ -20,14 +22,15 @@ import { RunLine } from "./run-line";
 const SHOWN_AT_FIRST = 5;
 
 interface IssueHistoryProps {
-	client: Client;
 	number: number;
 	/** Undefined until it is loaded. */
 	change: ChangeDetails | undefined;
+	comments: IssueComments;
 }
 
 /** What happened to the issue. It loads and fails without the rest of the page. */
-export function IssueHistory({ client, number, change }: IssueHistoryProps) {
+export function IssueHistory({ number, change, comments }: IssueHistoryProps) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const query = useInfiniteQuery(issueHistoryQueryOptions(client, number));
 	const { data, error, isFetchingNextPage, refetch, fetchNextPage } = query;
@@ -49,6 +52,7 @@ export function IssueHistory({ client, number, change }: IssueHistoryProps) {
 				<HistoryTimeline
 					items={shown}
 					change={change}
+					comments={comments}
 					onReadRun={(run) => setReadRuns((runs) => [...runs, run])}
 				/>
 			) : failure ? null : (
@@ -86,14 +90,24 @@ export function IssueHistory({ client, number, change }: IssueHistoryProps) {
 	);
 }
 
-interface HistoryTimelineProps extends Pick<IssueHistoryProps, "change"> {
+interface HistoryTimelineProps extends Pick<
+	IssueHistoryProps,
+	"change" | "comments"
+> {
 	items: ReadonlyArray<HistoryItem>;
 	/** A person opened this run. */
 	onReadRun: (run: string) => void;
 }
 
-function HistoryTimeline({ items, change, onReadRun }: HistoryTimelineProps) {
+function HistoryTimeline({
+	items,
+	change,
+	comments,
+	onReadRun,
+}: HistoryTimelineProps) {
 	const { t } = useLingui();
+	const { runs = [], decisions = [] } = change ?? {};
+	const askedRuns = askedRunIds(decisions, runs);
 	return (
 		<Timeline aria-label={t`Activity`}>
 			{items.map((item) =>
@@ -102,14 +116,18 @@ function HistoryTimeline({ items, change, onReadRun }: HistoryTimelineProps) {
 						key={item.event.change.run}
 						event={item.event}
 						earlier={item.earlier}
-						run={change?.runs.find(({ id }) => id === item.event.change.run)}
+						run={runs.find(({ id }) => id === item.event.change.run)}
+						// The question about this run has its comments.
+						comments={
+							askedRuns.has(item.event.change.run) ? undefined : comments
+						}
 						onRead={() => onReadRun(item.event.change.run)}
 					/>
 				) : (
 					<HistoryLine
 						key={item.event.id}
 						event={item.event}
-						decisions={change?.decisions ?? []}
+						decisions={decisions}
 					/>
 				),
 			)}

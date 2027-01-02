@@ -1,7 +1,10 @@
 mod change;
+mod code;
+mod description;
 mod feed;
 mod messages;
 mod open_decisions;
+mod origins;
 mod planning;
 mod routes;
 mod saved;
@@ -11,7 +14,7 @@ mod store;
 use api::{feed::Setback, issues as wire};
 use kernel::{
     approvals::Version,
-    ids::{IssueId, PersonId, RunId},
+    ids::{GoalId, IssueId, PersonId, RunId},
     issues::{IssueState, Title},
     products::ProductName,
     steps::{self, Blame},
@@ -27,16 +30,20 @@ use crate::{
     wire::{issue_state, setback},
 };
 
+pub use self::{
+    description::{Description, InvalidDescription},
+    planning::InvalidPlan,
+    service::{DropError, Issues},
+};
 pub(crate) use self::{
+    description::{description, description_at, document},
     messages::waiting,
     planning::Plan,
     routes::{Contract, routes},
-    saved::{Saved, lock},
-    store::{Planned, forget_failures, in_progress, open_owner, planned, state_around},
-};
-pub use self::{
-    planning::InvalidPlan,
-    service::{DropError, Issues},
+    saved::{Saved, current_covers, lock},
+    store::{
+        Planned, find_by_number, forget_failures, in_progress, open_owner, planned, state_around,
+    },
 };
 
 pub(crate) struct Issue {
@@ -57,6 +64,10 @@ impl Issue {
 }
 
 impl Planned {
+    pub(crate) fn goal(&self) -> Option<GoalId> {
+        self.goal.map(Into::into)
+    }
+
     pub(crate) fn owner(&self) -> PersonId {
         self.owner.into()
     }

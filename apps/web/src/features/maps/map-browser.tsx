@@ -1,4 +1,3 @@
-import type { Client } from "@geonosis/api/client";
 import { mapQueryOptions } from "@geonosis/logic/maps";
 import { LoadMoreButton } from "@geonosis/ui/components/load-more";
 import { MapIcon } from "@geonosis/ui/icons";
@@ -12,11 +11,11 @@ import {
 } from "@geonosis/ui/select";
 import { useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { useApiClient } from "../../use-api-client";
 import { ProductMap } from "./product-map";
 import { useMappedProducts } from "./use-mapped-products";
 
 interface MapBrowserProps {
-	client: Client;
 	/** None when no product has a map. */
 	product: string | undefined;
 	/** The part that is open. */
@@ -27,7 +26,6 @@ interface MapBrowserProps {
 
 /** The map of one product, and the choice between them. */
 export function MapBrowser({
-	client,
 	product,
 	part,
 	onProductChange,
@@ -45,29 +43,20 @@ export function MapBrowser({
 	}
 	return (
 		<div className="flex flex-col gap-4">
-			<ProductPicker
-				client={client}
-				product={product}
-				onProductChange={onProductChange}
-			/>
-			<MapOfProduct
-				client={client}
-				product={product}
-				part={part}
-				onPartChange={onPartChange}
-			/>
+			<ProductPicker product={product} onProductChange={onProductChange} />
+			<MapOfProduct product={product} part={part} onPartChange={onPartChange} />
 		</div>
 	);
 }
 
 function MapOfProduct({
-	client,
 	product,
 	part,
 	onPartChange,
-}: Pick<MapBrowserProps, "client" | "part" | "onPartChange"> & {
+}: Pick<MapBrowserProps, "part" | "onPartChange"> & {
 	product: string;
 }) {
+	const client = useApiClient();
 	const { t } = useLingui();
 	const { data: map } = useSuspenseQuery(mapQueryOptions(client, product));
 	if (map === null) {
@@ -84,12 +73,11 @@ function MapOfProduct({
 
 /** Only for a person who can choose between products. */
 function ProductPicker({
-	client,
 	product,
 	onProductChange,
-}: Pick<MapBrowserProps, "client" | "onProductChange"> & { product: string }) {
+}: Pick<MapBrowserProps, "onProductChange"> & { product: string }) {
 	const { t } = useLingui();
-	const { products, more } = useMappedProducts(client);
+	const { products, more } = useMappedProducts();
 	if (products.every((one) => one === product)) return null;
 	return (
 		<div className="flex items-center gap-2">

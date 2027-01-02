@@ -1,6 +1,7 @@
 use api::{
     errors::{ErrorBody, ErrorCode},
     feed::Setback,
+    goals::{Goal, GoalText},
     issues::{Issue, IssueState},
     pages::Page,
 };
@@ -17,7 +18,7 @@ use server::{
 use sqlx::{PgPool, types::Uuid};
 
 use crate::{
-    client::{ada, enroll, get, key, post},
+    client::{ada, enroll, get, json_post, key, people_app, post, send},
     work::{goal_text, service},
 };
 
@@ -90,6 +91,80 @@ async fn an_issue_opens_with_a_goal_of_its_product(pool: PgPool) {
     let goal = ours.number.get();
     let (status, issue): (_, Issue) = post(&pool, "/api/issues", &body(goal)).await;
     assert_eq!((status, issue.goal), (StatusCode::CREATED, Some(goal)));
+}
+
+fn with_goal(change: impl FnOnce(&mut GoalText)) -> Value {
+    let mut goal = goal_text();
+    change(&mut goal);
+    json!({"product": "poggle", "goal": goal})
+}
+
+async fn count_goals(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("select count(*) from goal")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn a_goal_and_its_first_issue_are_saved_together(pool: PgPool) {
+    let body = with_goal(|goal| goal.outcome = "Constants\nare folded".to_owned());
+    let (status, issue): (_, Issue) = post(&pool, "/api/issues/with-goal", &body).await;
+    assert_eq!((status, issue.goal), (StatusCode::CREATED, Some(1)));
+    assert_eq!(issue.title, "Constants are folded");
+    assert_eq!(issue.state, IssueState::Plan);
+
+    let (_, found): (_, Issue) = get(&pool, &format!("/api/issues/{}", issue.number)).await;
+    assert_eq!(found, issue);
+    let (_, goal): (_, Goal) = get(&pool, "/api/goals/1").await;
+    assert_eq!(json!(goal.text), body["goal"]);
+    assert_eq!(
+        (goal.owner, issue.owner),
+        ("ada".to_owned(), "ada".to_owned())
+    );
+
+    let facts: Vec<String> =
+        sqlx::query_scalar("select type from event where type like '%.created' order by type")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(facts, ["goal.created", "issue.created"]);
+}
+
+#[sqlx::test]
+async fn a_goal_that_is_refused_opens_no_issue(pool: PgPool) {
+    for body in [
+        with_goal(|goal| goal.outcome = " ".to_owned()),
+        with_goal(|goal| goal.criteria[0].revision = 2),
+    ] {
+        let (status, error): (_, ErrorBody) = post(&pool, "/api/issues/with-goal", &body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(error.code, ErrorCode::InvalidRequest);
+    }
+    assert_eq!((count_goals(&pool).await, count(&pool).await), (0, 0));
+}
+
+#[sqlx::test]
+async fn a_goal_is_not_saved_when_its_first_issue_is_not(pool: PgPool) {
+    ada(&pool).await;
+    sqlx::query("alter table issue add constraint never check (false)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = with_goal(|_| {});
+    let (status, _): (_, ErrorBody) = post(&pool, "/api/issues/with-goal", &body).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(count_goals(&pool).await, 0);
+}
+
+#[sqlx::test]
+async fn a_person_without_a_role_opens_no_goal_with_an_issue(pool: PgPool) {
+    let bob = enroll(&pool, "bob").await;
+    let app = people_app(pool.clone(), bob);
+    let request = json_post("/api/issues/with-goal", &with_goal(|_| {}));
+    let (refused, _): (_, ErrorBody) = send(app, request).await;
+    assert_eq!(refused, StatusCode::FORBIDDEN);
+    assert_eq!((count_goals(&pool).await, count(&pool).await), (0, 0));
 }
 
 #[sqlx::test]
@@ -181,9 +256,15 @@ async fn every_state_can_be_read(pool: PgPool) {
         ("closed", IssueState::Closed),
     ] {
         let number: i32 = sqlx::query_scalar(
-            "insert into issue (product, title, owner_id, state, covers, repos)
-            values ('poggle', 'Any', $1, $2::text::issue_state, '[{}]', '{poggle}')
-            returning number",
+            r#"with described as (
+                insert into document (kind, product) values ('description', 'poggle') returning id
+            ), written as (
+                insert into document_version (document_id, number, content, saved_by)
+                select id, 1, '{"text": ""}', $1 from described
+            )
+            insert into issue (id, product, title, owner_id, state, covers, repos)
+            select id, 'poggle', 'Any', $1, $2::text::issue_state, '[{}]', '{poggle}'
+            from described returning number"#,
         )
         .bind(owner)
         .bind(name)

@@ -17,7 +17,9 @@ use super::{
     store::{self, Words},
 };
 use crate::{
-    conversations::{Conversations, Extent},
+    conversations::Conversations,
+    documents::VersionNumber,
+    journal::Extent,
     keys::Key as _,
     numbers::IssueNumber,
     wire::{run_agent, run_job},
@@ -85,12 +87,16 @@ impl About<'_> {
             cost_micro_usd: words.cost_micro_usd,
             summary: words.summary.map(|text| {
                 if is_shown {
-                    wire::RunSummary::Shown { text }
+                    wire::RunSummary::Shown {
+                        text,
+                        can_be_quoted: run.can_be_quoted(),
+                    }
                 } else {
                     wire::RunSummary::Hidden
                 }
             }),
             conversation: role.map(|_| conversation::summary(extent, is_shown)),
+            description: words.description.map(VersionNumber::get),
             created_at: Timestamp(words.created_at),
         }
     }

@@ -6,7 +6,10 @@
     reason = "helpers of these tests fail them"
 )]
 
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::LazyLock,
+};
 
 use kernel::{
     commits::CommitHash,
@@ -17,7 +20,7 @@ use kernel::{
 };
 use serde_json::{Value, json};
 use server::{
-    github::{GitHub, GitHubError, Refusal},
+    github::{GitHub, GitHubApp, GitHubError, Refusal},
     reconciler::{CodeHost as _, OutsideError, Progress},
 };
 use tokio::join;
@@ -34,6 +37,11 @@ fn new_key() -> String {
     String::from_utf8(openssl(&["genrsa", "2048"], b"").unwrap()).unwrap()
 }
 
+pub(crate) async fn connect(host: &GitHost, repos: BTreeSet<Repo>) -> Result<GitHub, GitHubError> {
+    let app = GitHubApp::connect(&host.address, 42, &KEY).await?;
+    GitHub::connect(&app, repos).await
+}
+
 pub(crate) fn site() -> Repo {
     Repo::parse("ada/poggle-site").unwrap()
 }
@@ -44,7 +52,7 @@ struct GitHubTrial {
     github: GitHub,
 }
 
-type Files<'a> = &'a [(&'a str, &'a [u8])];
+pub(crate) type Files<'a> = &'a [(&'a str, &'a [u8])];
 
 const START: Files<'_> = &[("a", b"one\n"), ("b", b"one\n")];
 
@@ -86,9 +94,7 @@ impl GitHubTrial {
             let first = host.commit(repo, &[], "Start", START);
             host.set_main(repo, &first);
         }
-        let github = GitHub::connect(&host.address, 42, &KEY, repos.into())
-            .await
-            .unwrap();
+        let github = connect(&host, repos.into()).await.unwrap();
         Self { host, github }
     }
 
@@ -715,8 +721,8 @@ async fn a_repo_out_of_reach_is_an_error_and_not_an_unknown_run() {
 async fn a_wrong_app_or_an_unknown_repo_is_an_error_at_the_start() {
     let host = GitHost::new(&[&repo()], &KEY).await;
     let connect = async |app, key, repo: Repo| {
-        let connected = GitHub::connect(&host.address, app, key, [repo].into()).await;
-        connected.map(drop)
+        let app = GitHubApp::connect(&host.address, app, key).await?;
+        GitHub::connect(&app, [repo].into()).await.map(drop)
     };
     connect(42, &KEY, repo()).await.unwrap();
     let other_key = new_key();

@@ -10,6 +10,237 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/comments/{id}/reopen": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Open a resolved comment again, so that the next agents read it.",
+        "operationId": "reopen_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/{id}/replies": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Reply to a comment. The same call can resolve it.",
+        "operationId": "reply_to_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comments/{id}/resolve": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Resolve a comment, so that no later agent reads it.",
+        "operationId": "resolve_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/decisions": {
       "get": {
         "tags": [
@@ -29,6 +260,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -90,6 +331,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "403": {
             "content": {
               "application/json": {
@@ -109,6 +360,418 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}/comments": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "List the comments on the words of a document, from old to new.",
+        "operationId": "list_document_comments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comments"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Comment on some words of a document. The next agents that may read the document read it\ntoo.",
+        "operationId": "write_document_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDocumentComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}/versions": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "List every version of a document, from new to old.",
+        "operationId": "list_versions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Versions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Save a new version of a document. The same content again makes none.",
+        "operationId": "save_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedVersion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/{id}/versions/{number}": {
+      "get": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Read one version of a document.",
+        "operationId": "get_version",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -170,6 +833,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -237,6 +901,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "403": {
             "content": {
               "application/json": {
@@ -290,6 +964,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -370,6 +1054,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -418,6 +1112,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "403": {
             "content": {
               "application/json": {
@@ -428,6 +1132,75 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/with-goal": {
+      "post": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Save a new goal and open its first issue, which takes its title from the outcome. The caller\nowns both. When one cannot be saved, the other is not saved either.",
+        "operationId": "create_issue_with_goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIssueWithGoal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -480,6 +1253,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -549,7 +1332,318 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{number}/code": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get the code that a question about the merge of an issue covers.",
+        "operationId": "get_issue_code",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "description": "The question about the merge of this code.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The code host did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{number}/code/origins": {
+      "get": {
+        "tags": [
+          "issues"
+        ],
+        "summary": "Get why the older lines of a file are there, for a file that the change of an issue touches.",
+        "operationId": "get_issue_code_origins",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "decision",
+            "in": "query",
+            "description": "The question about the merge of this code.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "description": "The number of the part in the change, from 1.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "The name that the file has after the change.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineOrigins"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The code host did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/issues/{number}/comments": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Comment on one part of an issue. The next agents that may read the part read it too.",
+        "operationId": "write_comment",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -631,6 +1725,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -703,6 +1807,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -745,6 +1859,16 @@
           },
           "400": {
             "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -803,6 +1927,94 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run/code": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Add to what core keeps of the code of a build. An empty part says that nothing changed.",
+        "operationId": "add_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodePart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kept"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -889,6 +2101,164 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run/messages": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the messages that the agent of the run that asks has not read.",
+        "operationId": "get_unread_messages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/run/messages/{id}/read": {
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Say that the agent of the run that asks read a message. Saying it again is fine.",
+        "operationId": "confirm_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -972,6 +2342,7 @@
             }
           },
           "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1020,12 +2391,212 @@
         }
       }
     },
+    "/api/runs/{id}/atif": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get the same conversation in ATIF v2.0, whatever the harness.",
+        "operationId": "get_run_atif",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtifPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/code": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get what the agent of a build changed since it started, also while it works.",
+        "operationId": "get_run_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next` of the page before. Without it, the list starts at its beginning.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return. Without it, 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveCodePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/runs/{id}/conversation": {
       "get": {
         "tags": [
           "runs"
         ],
-        "summary": "Get what an agent was told, what it said, and each tool that it used with the result.",
+        "summary": "Get what an agent was told, what it said, and each tool that it used with the result, as its\nharness saved it.",
         "operationId": "get_run_conversation",
         "parameters": [
           {
@@ -1079,6 +2650,16 @@
               }
             }
           },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1099,6 +2680,365 @@
           },
           "500": {
             "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}/messages": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get what people wrote to the agent of a run.",
+        "operationId": "get_run_messages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunMessages"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Write to the agent of a run while it works. It reads the message at its next step.",
+        "operationId": "write_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Get who is signed in.",
+        "operationId": "get_session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Sign out on this browser.",
+        "operationId": "end_session",
+        "responses": {
+          "204": {
+            "description": "The session ended"
+          },
+          "400": {
+            "description": "The request does not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nobody is signed in, or the token belongs to no run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/github": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Begin to sign in: the browser goes to GitHub, which sends it back.",
+        "operationId": "ask_github",
+        "parameters": [
+          {
+            "name": "return_to",
+            "in": "query",
+            "description": "The page to open afterwards, such as `/issues/1`. Without it, the first page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To GitHub, or to the page when there is no sign-in"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/github/callback": {
+      "get": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Come back from GitHub. It signs the person in, or says on the sign-in page what went wrong.",
+        "operationId": "come_back",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "To the page that the person wanted, or to the sign-in page"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1289,6 +3229,24 @@
           }
         ]
       },
+      "ApprovedEdit": {
+        "type": "object",
+        "required": [
+          "edit",
+          "version"
+        ],
+        "properties": {
+          "edit": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Assignment": {
         "type": "object",
         "description": "What `geo` gets when it asks for the work of its run.",
@@ -1343,6 +3301,702 @@
           }
         },
         "additionalProperties": false
+      },
+      "AtifAction": {
+        "type": "object",
+        "description": "A tool, what the agent asked of it, or what came back.",
+        "required": [
+          "action_id"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "canonical": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifCanonical"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "end_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errored": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifContent"
+            },
+            "description": "Comes after the output of the events before it."
+          },
+          "start_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifAgent": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The harness."
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifCanonical": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "shell_command"
+            ],
+            "properties": {
+              "shell_command": {
+                "type": "object",
+                "required": [
+                  "command"
+                ],
+                "properties": {
+                  "command": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "file_read"
+            ],
+            "properties": {
+              "file_read": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "file_write"
+            ],
+            "properties": {
+              "file_write": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "operation": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/AtifFileWrite",
+                        "description": "None when the file could have existed before."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "skill_activate"
+            ],
+            "properties": {
+              "skill_activate": {
+                "type": "object",
+                "required": [
+                  "skill_name"
+                ],
+                "properties": {
+                  "skill_name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "What a tool does, whatever its harness calls it."
+      },
+      "AtifChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "trajectory"
+            ],
+            "properties": {
+              "trajectory": {
+                "$ref": "#/components/schemas/AtifTrajectory"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "step"
+            ],
+            "properties": {
+              "step": {
+                "$ref": "#/components/schemas/AtifStep"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Adds to the action of an earlier step.",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/AtifAction",
+                "description": "Adds to the action of an earlier step."
+              }
+            }
+          }
+        ]
+      },
+      "AtifCompaction": {
+        "type": "object",
+        "description": "The harness made the context shorter.",
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the agent reads instead of what came before."
+          },
+          "tokens_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "tokens_before": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "trigger": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifContent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reasoning"
+            ],
+            "properties": {
+              "reasoning": {
+                "$ref": "#/components/schemas/AtifReasoning"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What ATIF has no name for.",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "object",
+                "description": "What ATIF has no name for."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "$ref": "#/components/schemas/AtifMedia"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action_id"
+            ],
+            "properties": {
+              "action_id": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "AtifDocument": {
+        "type": "string",
+        "enum": [
+          "events"
+        ]
+      },
+      "AtifEnvironment": {
+        "type": "object",
+        "required": [
+          "cwd"
+        ],
+        "properties": {
+          "cwd": {
+            "type": "string",
+            "description": "The folder that the agent works in."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifEvent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AtifChange"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_id",
+              "timestamp"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string"
+              },
+              "response_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Events with the same one belong to one answer of the model."
+              },
+              "timestamp": {
+                "$ref": "#/components/schemas/Timestamp"
+              }
+            }
+          }
+        ]
+      },
+      "AtifExtension": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "Who says what `data` means."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifFileWrite": {
+        "type": "string",
+        "enum": [
+          "edit"
+        ]
+      },
+      "AtifMedia": {
+        "type": "object",
+        "required": [
+          "media_type",
+          "uri"
+        ],
+        "properties": {
+          "media_type": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "description": "Can hold the whole file, as a `data:` URI."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifMeta": {
+        "type": "object",
+        "required": [
+          "schema_version",
+          "document_type",
+          "extensions"
+        ],
+        "properties": {
+          "document_type": {
+            "$ref": "#/components/schemas/AtifDocument"
+          },
+          "extensions": {
+            "type": "object"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/AtifVersion"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifMetrics": {
+        "type": "object",
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "properties": {
+          "cache_read_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "With those from and for the cache.",
+            "minimum": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifModel": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "is_current"
+        ],
+        "properties": {
+          "is_current": {
+            "type": "boolean",
+            "description": "False when core could not translate all that it has of the conversation."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifRecord"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifReasoning": {
+        "type": "object",
+        "description": "The provider can hide the text, and then only signs it.",
+        "properties": {
+          "signature": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifRecord": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The first line.",
+            "required": [
+              "meta",
+              "type"
+            ],
+            "properties": {
+              "meta": {
+                "$ref": "#/components/schemas/AtifMeta"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "meta"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "trajectory_id",
+              "event",
+              "type"
+            ],
+            "properties": {
+              "event": {
+                "$ref": "#/components/schemas/AtifEvent"
+              },
+              "trajectory_id": {
+                "type": "string",
+                "description": "An agent of its own, such as one for a skill, has its own."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "event"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What has no place in an event.",
+            "required": [
+              "extension",
+              "type"
+            ],
+            "properties": {
+              "extension": {
+                "$ref": "#/components/schemas/AtifExtension"
+              },
+              "trajectory_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One line of a file."
+      },
+      "AtifSource": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "system"
+        ]
+      },
+      "AtifStep": {
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifAction"
+            },
+            "description": "Those that `content` names."
+          },
+          "compaction": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifCompaction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifContent"
+            }
+          },
+          "metrics": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifMetrics",
+                "description": "Of the whole answer until now."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/AtifSource"
+          },
+          "stop_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifTrajectory": {
+        "type": "object",
+        "description": "What is known by now about an agent.",
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AtifAgent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AtifEnvironment"
+            }
+          },
+          "parent_action_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The tool that started it."
+          },
+          "parent_trajectory_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AtifVersion": {
+        "type": "string",
+        "enum": [
+          "ATIF-v2.0"
+        ]
       },
       "Author": {
         "oneOf": [
@@ -1433,14 +4087,23 @@
         "type": "object",
         "description": "Everything about the change of one issue that a person needs to decide on it.",
         "required": [
+          "description",
           "goal",
           "covers",
           "planned_map",
           "proof",
           "decisions",
-          "runs"
+          "runs",
+          "comments"
         ],
         "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "description": "From old to new, also those that are resolved."
+          },
           "covers": {
             "type": "array",
             "items": {
@@ -1454,6 +4117,9 @@
               "$ref": "#/components/schemas/Decision"
             },
             "description": "Also those about its goal and its runs, from old to new."
+          },
+          "description": {
+            "$ref": "#/components/schemas/Description"
           },
           "goal": {
             "oneOf": [
@@ -1518,6 +4184,63 @@
         },
         "additionalProperties": false
       },
+      "ChangedCode": {
+        "type": "object",
+        "description": "The code that a question about a merge covers.",
+        "required": [
+          "build",
+          "parts"
+        ],
+        "properties": {
+          "build": {
+            "$ref": "#/components/schemas/LastBuild"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCode"
+            },
+            "description": "In the order in which they land."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangedFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "change",
+          "added",
+          "removed",
+          "patch"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "change": {
+            "$ref": "#/components/schemas/FileChange"
+          },
+          "patch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hunks as git prints them, without the header of the file. None when the code host gives\nnone or not all of them: the file is binary or too large, or only its name changed."
+          },
+          "path": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "CheckKind": {
         "type": "string",
         "enum": [
@@ -1541,10 +4264,328 @@
         },
         "additionalProperties": false
       },
+      "CodePart": {
+        "type": "object",
+        "description": "What `geo` sends while an agent builds. Sending it again changes nothing. Without pieces, it\nsays that nothing changed.",
+        "required": [
+          "position",
+          "pieces"
+        ],
+        "properties": {
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodePiece"
+            }
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The `next` of the part before, or 0.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "CodePiece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The whole difference of this file, so an older one of it does not count any more.",
+            "required": [
+              "at",
+              "repo",
+              "file",
+              "kind"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "file": {
+                "$ref": "#/components/schemas/ChangedFile"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "changed"
+                ]
+              },
+              "repo": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The file is again as it was at the start.",
+            "required": [
+              "at",
+              "repo",
+              "path",
+              "kind"
+            ],
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "restored"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing is missing before it, and nothing comes after it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What an agent changed since its run started, as `geo` saw it."
+      },
+      "Comment": {
+        "type": "object",
+        "description": "What a person says about one part of an issue or a document, with everything that people\nanswered.",
+        "required": [
+          "id",
+          "about",
+          "words",
+          "text",
+          "by",
+          "at",
+          "replies"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentReply"
+            },
+            "description": "From old to new."
+          },
+          "resolved": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CommentResolution",
+                "description": "None while agents read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentPart": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "cover",
+              "kind"
+            ],
+            "properties": {
+              "cover": {
+                "$ref": "#/components/schemas/Covered"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cover"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "difference",
+              "kind"
+            ],
+            "properties": {
+              "difference": {
+                "$ref": "#/components/schemas/MapDifference"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "map_change"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Some words of a text.",
+            "required": [
+              "source",
+              "quote",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "passage"
+                ]
+              },
+              "quote": {
+                "$ref": "#/components/schemas/TextQuote"
+              },
+              "source": {
+                "$ref": "#/components/schemas/PassageSource"
+              }
+            }
+          }
+        ],
+        "description": "Exactly what the person read. When it changes, the comment still names the earlier one."
+      },
+      "CommentReply": {
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CommentResolution": {
+        "type": "object",
+        "description": "Who resolved a comment.",
+        "required": [
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Comments": {
+        "type": "object",
+        "description": "From old to new.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CommitHash": {
         "type": "string",
         "description": "The full hash of a git commit.",
         "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+      },
+      "Content": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "content",
+              "kind"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/GoalText"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "goal"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What an issue is about.",
+            "required": [
+              "content",
+              "kind"
+            ],
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/Markdown",
+                "description": "What an issue is about."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "description"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "What a version holds, with one entry for each kind of document."
       },
       "ConversationPage": {
         "type": "object",
@@ -1556,7 +4597,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ConversationPiece"
+              "$ref": "#/components/schemas/KeptPiece"
             }
           },
           "next": {
@@ -1636,7 +4677,7 @@
         "type": "object",
         "description": "A criterion or a promise, in the words that it has now.",
         "required": [
-          "id",
+          "covered",
           "text",
           "check",
           "is_proven"
@@ -1649,8 +4690,9 @@
             ],
             "description": "How to see that it is true. None for a promise, which names its test on the map."
           },
-          "id": {
-            "type": "string"
+          "covered": {
+            "$ref": "#/components/schemas/Covered",
+            "description": "In the meaning that it has now."
           },
           "is_proven": {
             "type": "boolean",
@@ -2027,6 +5069,41 @@
         ],
         "description": "What the decision is about. Goals and issues are named by their number."
       },
+      "Description": {
+        "type": "object",
+        "description": "What the issue is about. The routes of documents read and save its versions.",
+        "required": [
+          "document",
+          "number",
+          "text"
+        ],
+        "properties": {
+          "document": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id as a document."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The newest version.",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DocumentField": {
+        "type": "string",
+        "description": "Which text of a document it is.",
+        "enum": [
+          "text",
+          "why",
+          "interface"
+        ]
+      },
       "ErrorBody": {
         "type": "object",
         "description": "The body of every error that the API returns.",
@@ -2057,16 +5134,22 @@
           "issue_not_found",
           "goal_not_found",
           "decision_not_found",
+          "comment_not_found",
+          "document_not_found",
+          "message_not_found",
           "run_not_found",
           "map_not_found",
+          "code_not_found",
           "conversation_not_found",
           "unknown_token",
+          "not_signed_in",
           "not_allowed",
           "outdated",
           "already_claimed",
           "on_hold",
           "not_ready",
           "run_ended",
+          "code_host_failed",
           "conversation_full",
           "internal"
         ]
@@ -2151,6 +5234,70 @@
           }
         ]
       },
+      "FileChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "added"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "modified"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "removed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "from",
+              "kind"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "renamed"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "Goal": {
         "type": "object",
         "required": [
@@ -2159,9 +5306,23 @@
           "owner",
           "edit",
           "version",
+          "document",
+          "approved",
           "text"
         ],
         "properties": {
+          "approved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedEdit"
+            },
+            "description": "The edits whose version has the yes of the owner, from new to old."
+          },
+          "document": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Keeps every edit of the words."
+          },
           "edit": {
             "type": "integer",
             "format": "int32",
@@ -2691,6 +5852,82 @@
                 "$ref": "#/components/schemas/Topic"
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "commented"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "reply",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_replied"
+                ]
+              },
+              "reply": {
+                "$ref": "#/components/schemas/CommentReply"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_resolved"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "comment",
+              "kind"
+            ],
+            "properties": {
+              "comment": {
+                "$ref": "#/components/schemas/NamedComment"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "comment_reopened"
+                ]
+              }
+            }
           }
         ],
         "description": "What was different after it. `from` is the value before, and `to` the one after."
@@ -2796,6 +6033,140 @@
             "format": "int64",
             "description": "Where the next part starts.",
             "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "KeptPiece": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "file",
+              "text",
+              "kind"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Its path in the folder of the harness."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Nothing is missing before it, and nothing comes after it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "end"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Core cannot read this one any more.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "broken"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A [`ConversationPiece`], as people read it."
+      },
+      "LastBuild": {
+        "type": "object",
+        "description": "The last build of a change. Nobody knows which one wrote a line.",
+        "required": [
+          "run",
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Its number among all builds of the issue that handed in code, from 1.",
+            "minimum": 0
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "LineOrigins": {
+        "type": "object",
+        "description": "Where the lines of a file came from that were there before the change.",
+        "required": [
+          "base",
+          "ranges",
+          "commits"
+        ],
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/CommitHash",
+            "description": "The commit in which the lines have these numbers."
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OriginCommit"
+            },
+            "description": "Each commit that a range names, once."
+          },
+          "ranges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OriginRange"
+            },
+            "description": "From the first line to the last. Empty for a new file."
+          }
+        },
+        "additionalProperties": false
+      },
+      "LiveCodePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "next",
+          "is_current"
+        ],
+        "properties": {
+          "is_current": {
+            "type": "boolean",
+            "description": "False when the agent can have changed more than core heard of."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodePiece"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "The cursor of what comes after these, also when nothing did yet."
           }
         },
         "additionalProperties": false
@@ -3097,6 +6468,131 @@
         },
         "additionalProperties": false
       },
+      "Markdown": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 50000
+          }
+        },
+        "additionalProperties": false
+      },
+      "MergeApproval": {
+        "type": "object",
+        "required": [
+          "person",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "person": {
+            "type": "string",
+            "description": "The login of the person."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Message": {
+        "type": "object",
+        "required": [
+          "id",
+          "run",
+          "text",
+          "by",
+          "at",
+          "read"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Also the id of the event in the conversation where the agent read it."
+          },
+          "read": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MessageRead",
+                "description": "None until an agent read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The run that it was written to."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MessageRead": {
+        "type": "object",
+        "required": [
+          "run",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "run": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A later run of the same job, when the first one ended before its agent read it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NamedComment": {
+        "type": "object",
+        "description": "A comment as the history names it, without what people answered.",
+        "required": [
+          "id",
+          "about",
+          "words",
+          "text",
+          "by"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who wrote it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "What the part said then. A change of the map is JSON, as agents read it."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewAnswer": {
         "type": "object",
         "required": [
@@ -3119,6 +6615,55 @@
           "version": {
             "type": "string",
             "description": "The version that the person read. When it changed since, the answer is refused."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewComment": {
+        "type": "object",
+        "required": [
+          "about",
+          "text"
+        ],
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/CommentPart",
+            "description": "A part that the issue has now. Another one is refused, and so are words of a document."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewDocumentComment": {
+        "type": "object",
+        "description": "A comment on some words of a document.",
+        "required": [
+          "version",
+          "field",
+          "quote",
+          "text"
+        ],
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/DocumentField"
+          },
+          "quote": {
+            "$ref": "#/components/schemas/TextQuote"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The one that the caller read, which can be an older one.",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -3163,6 +6708,81 @@
             "description": "One line of text. Spaces around it are dropped.",
             "maxLength": 200,
             "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewIssueWithGoal": {
+        "type": "object",
+        "description": "The first issue of a goal that is not saved yet. Its title comes from the outcome.",
+        "required": [
+          "product",
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/GoalText"
+          },
+          "product": {
+            "$ref": "#/components/schemas/ProductName"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chosen by who sends it, so that a message sent twice is one message."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewReply": {
+        "type": "object",
+        "required": [
+          "text",
+          "resolve"
+        ],
+        "properties": {
+          "resolve": {
+            "type": "boolean",
+            "description": "Whether the comment is then resolved. Without it, the reply opens a resolved one again."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewVersion": {
+        "type": "object",
+        "required": [
+          "read",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "read": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number that the caller read. The save is refused when there is a newer one.",
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -3218,6 +6838,181 @@
             "items": {
               "$ref": "#/components/schemas/OpenDecision"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Origin": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "An earlier part of the same change.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "this_change"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "issue",
+              "build",
+              "approvals",
+              "kind"
+            ],
+            "properties": {
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MergeApproval"
+                },
+                "description": "Who said yes to the merge. Each person is there once."
+              },
+              "build": {
+                "$ref": "#/components/schemas/LastBuild"
+              },
+              "issue": {
+                "$ref": "#/components/schemas/OriginIssue"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "landed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The line was there before this issue, and came back when its change was taken out.",
+            "required": [
+              "issue",
+              "kind"
+            ],
+            "properties": {
+              "issue": {
+                "$ref": "#/components/schemas/OriginIssue"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reverted"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No issue that this person can see made it.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "commit"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "OriginCommit": {
+        "type": "object",
+        "required": [
+          "commit",
+          "subject",
+          "author",
+          "at",
+          "origin"
+        ],
+        "properties": {
+          "at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The headline of its message, as GitHub gives it. None for a commit without one."
+          }
+        },
+        "additionalProperties": false
+      },
+      "OriginIssue": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number of its goal. None for work that restores a promise."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OriginRange": {
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/CommitHash"
+          },
+          "first": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "last": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         },
         "additionalProperties": false
@@ -3305,6 +7100,31 @@
         },
         "additionalProperties": false
       },
+      "PartCode": {
+        "type": "object",
+        "required": [
+          "difference",
+          "files",
+          "is_whole"
+        ],
+        "properties": {
+          "difference": {
+            "$ref": "#/components/schemas/PartDifference",
+            "description": "The commits on main once the part has landed."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedFile"
+            }
+          },
+          "is_whole": {
+            "type": "boolean",
+            "description": "False when the code host can have left out files."
+          }
+        },
+        "additionalProperties": false
+      },
       "PartDifference": {
         "type": "object",
         "description": "What one part of a change does in its repo, from `base` to `head`.",
@@ -3333,6 +7153,61 @@
           }
         },
         "additionalProperties": false
+      },
+      "PassageSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "What a run said.",
+            "required": [
+              "run",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "run"
+                ]
+              },
+              "run": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A text that people edit, as it was in this version.",
+            "required": [
+              "document",
+              "version",
+              "field",
+              "kind"
+            ],
+            "properties": {
+              "document": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "field": {
+                "$ref": "#/components/schemas/DocumentField"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "document"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 1
+              }
+            }
+          }
+        ],
+        "description": "The text that a person quotes."
       },
       "Place": {
         "oneOf": [
@@ -3481,6 +7356,7 @@
           "cost_micro_usd",
           "summary",
           "conversation",
+          "description",
           "created_at"
         ],
         "properties": {
@@ -3516,6 +7392,15 @@
           },
           "created_at": {
             "$ref": "#/components/schemas/Timestamp"
+          },
+          "description": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The version of the description that its agent read. None for an agent that reads none.",
+            "minimum": 1
           },
           "id": {
             "type": "string",
@@ -3664,6 +7549,27 @@
             "type": "integer",
             "format": "int32",
             "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "RunMessages": {
+        "type": "object",
+        "description": "Everything that was written to a run or read by it, from old to new.",
+        "required": [
+          "items",
+          "can_write"
+        ],
+        "properties": {
+          "can_write": {
+            "type": "boolean",
+            "description": "Whether whoever asks can write to the agent now."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            }
           }
         },
         "additionalProperties": false
@@ -3917,9 +7823,14 @@
             "type": "object",
             "required": [
               "text",
+              "can_be_quoted",
               "kind"
             ],
             "properties": {
+              "can_be_quoted": {
+                "type": "boolean",
+                "description": "Whether a person can comment on some words of it."
+              },
               "kind": {
                 "type": "string",
                 "enum": [
@@ -3948,6 +7859,38 @@
           }
         ],
         "description": "What a run did and why it failed."
+      },
+      "SavedVersion": {
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The one that the caller read, when the content is the same.",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "Session": {
+        "type": "object",
+        "description": "Who is signed in on the web page.",
+        "required": [
+          "login",
+          "way"
+        ],
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "way": {
+            "$ref": "#/components/schemas/SignInWay"
+          }
+        },
+        "additionalProperties": false
       },
       "Setback": {
         "oneOf": [
@@ -4090,6 +8033,49 @@
         ],
         "description": "What speaks against a build."
       },
+      "SignInProblem": {
+        "type": "string",
+        "description": "Why nobody is signed in after a visit to GitHub.",
+        "enum": [
+          "no_access",
+          "cancelled",
+          "expired",
+          "github_failed"
+        ]
+      },
+      "SignInWay": {
+        "type": "string",
+        "description": "How this person proved who they are.",
+        "enum": [
+          "nothing",
+          "github"
+        ]
+      },
+      "TextQuote": {
+        "type": "object",
+        "description": "The `TextQuoteSelector` of the W3C Web Annotation model. The text around the words finds\nthem again when they come more than once.",
+        "required": [
+          "exact",
+          "prefix",
+          "suffix"
+        ],
+        "properties": {
+          "exact": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "additionalProperties": false
+      },
       "Timestamp": {
         "type": "string",
         "format": "date-time",
@@ -4131,6 +8117,40 @@
         },
         "additionalProperties": false
       },
+      "UnreadMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "What the agent gets: the words of the person, after a sentence of core about them."
+          }
+        },
+        "additionalProperties": false
+      },
+      "UnreadMessages": {
+        "type": "object",
+        "description": "What the agent of a run has to read next, from old to new.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadMessage"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "Verdict": {
         "type": "string",
         "enum": [
@@ -4138,6 +8158,62 @@
           "failed",
           "broken"
         ]
+      },
+      "Version": {
+        "type": "object",
+        "description": "It never changes.",
+        "required": [
+          "info",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          },
+          "info": {
+            "$ref": "#/components/schemas/VersionInfo"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VersionInfo": {
+        "type": "object",
+        "required": [
+          "number",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "by": {
+            "type": "string",
+            "description": "The login of the person who saved it, or for whom an agent did."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "Versions": {
+        "type": "object",
+        "description": "From new to old.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VersionInfo"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "Work": {
         "oneOf": [

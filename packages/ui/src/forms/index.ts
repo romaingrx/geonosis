@@ -44,10 +44,12 @@ export {
 } from "./form-navigation-guard";
 export { blankToNull, LabeledField } from "./labeled-field";
 export { MarkdownField } from "./markdown-field";
+export { MessageComposer } from "./message-composer";
 export type { NavigationBlockerOptions } from "./navigation-blocker";
 export { RowsField } from "./rows-field";
 export { SelectField } from "./select-field";
-export { SubmitButton } from "./submit-button";
+export { SubmitButton, SubmitIconButton } from "./submit-button";
 export { SwitchField } from "./switch-field";
 export { TextareaField } from "./textarea-field";
 export { useZodForm } from "./use-zod-form";
+export { Watch as WatchedFields } from "react-hook-form";

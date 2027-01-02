@@ -1,20 +1,29 @@
 import {
 	handleCreateGoal,
+	handleCreateIssueWithGoal,
+	handleGetIssueChange,
+	handleGetIssueHistory,
+	handleGetSession,
 	handleListIssues,
 	handleListMaps,
+	handleListVersions,
 } from "@geonosis/api/msw";
 import type { NewGoal } from "@geonosis/logic/goals";
-import { errorResponse, makeGoal } from "@geonosis/logic/testing";
+import type { NewIssueWithGoal } from "@geonosis/logic/issues";
+import { errorResponse, makeGoal, makeIssue } from "@geonosis/logic/testing";
 import { openCommandPalette } from "@geonosis/ui/testing";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { HttpResponse } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setupApp } from "../app";
+import { NO_CHANGE } from "../issues/no-change";
 
 const { server, openApp } = setupApp();
+
+beforeEach(() => server.use(handleListVersions({ body: { items: [] } })));
 
 const maps = (...products: string[]) =>
 	handleListMaps({
@@ -39,6 +48,23 @@ function takeGoals(respond: () => Response) {
 	return sent;
 }
 
+/** The same, for a goal that opens its first issue. */
+function takeGoalsWithIssue(respond: () => Response) {
+	const sent: NewIssueWithGoal[] = [];
+	server.use(
+		handleCreateIssueWithGoal(async ({ request }) => {
+			sent.push(await request.json());
+			return respond();
+		}),
+		handleGetIssueChange({ body: NO_CHANGE }),
+		handleGetIssueHistory({ body: { items: [], next: null } }),
+	);
+	return sent;
+}
+
+const withoutIssue = (user: UserEvent) =>
+	user.click(screen.getByRole("switch", { name: "Open the first issue" }));
+
 const field = (name: string) => screen.getByRole("textbox", { name });
 
 async function choose(user: UserEvent, name: string, option: string) {
@@ -51,7 +77,10 @@ async function fillIn(user: UserEvent) {
 		await screen.findByRole("textbox", { name: "Outcome" }),
 		"Constants are folded",
 	);
-	await user.type(field("Why"), "Programs start faster");
+	await user.type(
+		await screen.findByRole("textbox", { name: "Why" }),
+		"Programs start faster",
+	);
 	await choose(user, "Roadmap", "Next");
 	await user.type(field("What must be true"), "It folds sums");
 	await user.type(field("How to check it"), "Run fold_sums");
@@ -61,7 +90,24 @@ const save = (user: UserEvent) =>
 	user.click(screen.getByRole("button", { name: /^Save goal/ }));
 
 describe("the page that writes a goal", () => {
-	it("saves the words of a person and opens the goal", async () => {
+	it("opens the first issue with the same save", async () => {
+		const user = userEvent.setup();
+		server.use(maps("poggle"));
+		const sent = takeGoalsWithIssue(() =>
+			HttpResponse.json(makeIssue({ number: 7, goal: 3 }), { status: 201 }),
+		);
+		const { router } = openApp("/goals/new");
+		await fillIn(user);
+		await save(user);
+		await waitFor(() =>
+			expect(router.state.location.pathname).toBe("/issues/7"),
+		);
+		expect(sent).toMatchObject([
+			{ product: "poggle", goal: { outcome: "Constants are folded" } },
+		]);
+	});
+
+	it("saves only the goal when a person wants no issue yet", async () => {
 		const user = userEvent.setup();
 		server.use(maps("poggle", "shop"));
 		const sent = takeGoals(() =>
@@ -80,6 +126,7 @@ describe("the page that writes a goal", () => {
 			second.getByRole("textbox", { name: "How to check it" }),
 			"Read a trace",
 		);
+		await withoutIssue(user);
 		await expectNoAxeViolations(container);
 		await save(user);
 		expect(
@@ -96,13 +143,13 @@ describe("the page that writes a goal", () => {
 					horizon: "next",
 					criteria: [
 						{
-							id: "1",
+							id: "1.1",
 							revision: 1,
 							text: "It folds sums",
 							check: "Run fold_sums",
 						},
 						{
-							id: "2",
+							id: "1.2",
 							revision: 1,
 							text: "It keeps errors",
 							check: "Read a trace",
@@ -113,14 +160,37 @@ describe("the page that writes a goal", () => {
 		]);
 	});
 
+	it("asks at each save when the session is over, and keeps the words", async () => {
+		const user = userEvent.setup();
+		server.use(maps("poggle"));
+		openApp("/goals/new");
+		await fillIn(user);
+		server.use(
+			handleGetSession(() => errorResponse("not_signed_in")),
+			handleCreateIssueWithGoal(() => errorResponse("not_signed_in")),
+		);
+		const saveAndStay = async () => {
+			await save(user);
+			await user.click(
+				await screen.findByRole("button", { name: "Keep editing" }),
+			);
+			await waitFor(() =>
+				expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+			);
+		};
+		await saveAndStay();
+		await saveAndStay();
+		expect(field("Outcome")).toHaveValue("Constants are folded");
+	});
+
 	it("needs only the keyboard, from the command menu on", async () => {
 		const user = userEvent.setup();
 		server.use(
 			maps("poggle"),
 			handleListIssues({ body: { items: [], next: null } }),
 		);
-		const sent = takeGoals(() =>
-			HttpResponse.json(makeGoal(), { status: 201 }),
+		const sent = takeGoalsWithIssue(() =>
+			HttpResponse.json(makeIssue({ number: 7 }), { status: 201 }),
 		);
 		const { router } = openApp("/issues");
 		await screen.findByRole("main");
@@ -135,13 +205,20 @@ describe("the page that writes a goal", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("combobox", { name: "Roadmap" })).toHaveFocus(),
 		);
-		await user.keyboard("{Tab}{Tab}It folds sums{Tab}Run fold_sums");
+		await user.keyboard("{Tab}{Enter}");
+		await waitFor(() => expect(field("Interface")).toHaveFocus());
+		await user.keyboard("poggle build");
+		const back = "{Shift>}{Tab}{/Shift}";
+		await user.keyboard(back.repeat(3));
+		expect(field("What must be true")).toHaveFocus();
+		await user.keyboard("It folds sums{Tab}Run fold_sums");
 		await user.keyboard("{Control>}{Enter}{/Control}");
 		await waitFor(() =>
-			expect(router.state.location.pathname).toBe("/goals/3"),
+			expect(router.state.location.pathname).toBe("/issues/7"),
 		);
 		expect(sent).toHaveLength(1);
-		expect(sent[0]?.text.criteria).toMatchObject([
+		expect(sent[0]?.goal.interface).toBe("poggle build");
+		expect(sent[0]?.goal.criteria).toMatchObject([
 			{ text: "It folds sums", check: "Run fold_sums" },
 		]);
 	});
@@ -149,14 +226,19 @@ describe("the page that writes a goal", () => {
 	it("says which fields are missing, and sends nothing", async () => {
 		const user = userEvent.setup();
 		server.use(maps("poggle", "shop"));
-		const sent = takeGoals(() => errorResponse("internal"));
+		const sent = takeGoalsWithIssue(() => errorResponse("internal"));
 		openApp("/goals/new");
 		await screen.findByRole("textbox", { name: "Outcome" });
 		await save(user);
-		// Product, outcome, why, roadmap, and both fields of the criterion.
+		// Outcome, why, and both fields of the criterion.
 		expect(await screen.findAllByText("This field is required.")).toHaveLength(
-			6,
+			4,
 		);
+		for (const chip of ["Product", "Roadmap"]) {
+			expect(
+				screen.getByText(`${chip}: This field is required.`),
+			).toBeVisible();
+		}
 		expect(field("Outcome")).toBeInvalid();
 		expect(sent).toEqual([]);
 	});
@@ -175,7 +257,7 @@ describe("the page that writes a goal", () => {
 	])("keeps the words when the server %s", async (_, respond, message) => {
 		const user = userEvent.setup();
 		server.use(maps("poggle"));
-		takeGoals(respond);
+		takeGoalsWithIssue(respond);
 		const { router } = openApp("/goals/new");
 		await fillIn(user);
 		await save(user);
@@ -188,7 +270,7 @@ describe("the page that writes a goal", () => {
 	it("shows a failure when the browser is offline", async () => {
 		const user = userEvent.setup();
 		server.use(maps("poggle"));
-		takeGoals(() => HttpResponse.error());
+		takeGoalsWithIssue(() => HttpResponse.error());
 		openApp("/goals/new");
 		await fillIn(user);
 		onlineManager.setOnline(false);
@@ -209,6 +291,6 @@ describe("the page that writes a goal", () => {
 			await screen.findByRole("button", { name: "Keep editing" }),
 		);
 		expect(router.state.location.pathname).toBe("/goals/new");
-		expect(field("Why")).toHaveValue("Programs start faster");
+		expect(field("Why")).toHaveTextContent("Programs start faster");
 	});
 });

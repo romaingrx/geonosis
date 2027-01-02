@@ -8,7 +8,7 @@ A rule can disappear if its plugin is omitted. A custom plugin needs a behaviora
 Keep unused suppression checks enabled.
 The formatter owns Tailwind class ordering; do not add a second ordering mechanism.
 
-Design-token, composition, tier, and effect plugins live under `packages/ui/oxlint-plugins/`.
+The plugins for design tokens, composition, effects, and imports between packages and folders live under `packages/ui/oxlint-plugins/`.
 Read the matching plugin tests before adding a rule or exception.
 A rule test must fail when its important predicate or visitor is removed.
 Do not claim enforcement merely because the plugin loads.
