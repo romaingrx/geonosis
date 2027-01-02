@@ -47,7 +47,7 @@ pub(crate) async fn finish(request: Request, next: Next) -> Result<Response, Fai
 
 /// `geo` sends its conversation and its code and asks for messages side by side, and tries again
 /// when an answer gets lost.
-const REQUESTS_OF_A_RUN: usize = 4;
+const REQUESTS_OF_A_RUN: usize = 3;
 
 #[derive(Debug, Error)]
 #[error("a run has too many open requests")]
