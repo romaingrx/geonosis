@@ -106,7 +106,7 @@ impl Work {
         )
     }
 
-    async fn say_in_vain(
+    pub(crate) async fn say_in_vain(
         &self,
         run: RunId,
         conversations: Conversations,

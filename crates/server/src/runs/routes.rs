@@ -15,6 +15,7 @@ use kernel::{
     ids::RunId,
     runs::{Moment, NotAccepted, Run},
 };
+use sqlx::PgPool;
 use thiserror::Error;
 use tokio::{sync::OwnedSemaphorePermit, task::JoinError};
 use utoipa::OpenApi;
@@ -158,30 +159,31 @@ async fn add_to_conversation(
 ) -> Result<Json<Kept>, Failure> {
     own.open(moments::now()?).await?;
     let _permit = own.admit()?;
-    let next = pods
+    let kept = pods
         .conversations
         .append(own.run, part.position, &part.pieces)
-        .await
-        .map_err(|error| refusal(own.run, &error))?;
-    let is_first_or_last = part.position == 0 || part.pieces.contains(&ConversationPiece::End);
+        .await;
+    // The issue shows how much core has, also that a first part was refused.
+    if part.position == 0 || part.pieces.contains(&ConversationPiece::End) {
+        tell(&pods.pool, &Signal::Saved).await;
+    }
+    let next = kept.map_err(|error| refusal(own.run, &error))?;
     // `geo` does not wait for it, because it can take long after a restart of core.
     tokio::spawn(async move {
         if let Err(error) = own.runs.translate(own.run, &pods.conversations).await {
             log_behind(own.run, &error);
         }
         let run = own.run.uuid();
-        let mut changed = vec![Signal::Conversation { run }];
-        if is_first_or_last {
-            // The issue shows how much core has.
-            changed.push(Signal::Saved);
-        }
-        for signal in changed {
-            if let Err(error) = signals::send(&pods.pool, &signal).await {
-                report(&error);
-            }
-        }
+        tell(&pods.pool, &Signal::Conversation { run }).await;
     });
     Ok(Json(Kept { next }))
+}
+
+/// What it tells of is kept already, so a failure changes nothing for the caller.
+async fn tell(pool: &PgPool, signal: &Signal) {
+    if let Err(error) = signals::send(pool, signal).await {
+        report(&error);
+    }
 }
 
 /// Add to what core keeps of the code of a build. An empty part says that nothing changed.

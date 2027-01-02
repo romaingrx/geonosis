@@ -58,7 +58,7 @@ async function followOnce(
 		refresh(zSignal.safeParse(data).data ?? ANYTHING);
 	}
 	clearTimeout(timeout);
-	return errors.length === 0 || stop.aborted;
+	return stop.aborted || (errors.length === 0 && !silence.signal.aborted);
 }
 
 async function follow(

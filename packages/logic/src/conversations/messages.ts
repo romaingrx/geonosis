@@ -23,10 +23,7 @@ export const messageTextSchema = z.object({
 });
 
 /** What people wrote to the agent of a run. */
-export function messagesQueryOptions(
-	client: Client,
-	run: Pick<Run, "id" | "status">,
-) {
+export function messagesQueryOptions(client: Client, run: Pick<Run, "id">) {
 	return sdkQuery({
 		queryKey: conversationKeys.messages(run.id),
 		schema: zGetRunMessagesResponse,

@@ -56,7 +56,7 @@ function until(
 class QueryRefresh {
 	readonly #queryClient: QueryClient;
 	#requests: QueryPredicate[] = [];
-	readonly #waiting = new Set<Query>();
+	readonly #waiting = new Map<Query, QueryPredicate[]>();
 
 	constructor(queryClient: QueryClient) {
 		this.#queryClient = queryClient;
@@ -74,14 +74,18 @@ class QueryRefresh {
 		for (const query of this.#queryClient.getQueryCache().findAll({
 			predicate: (one) => requests.some((matches) => matches(one)),
 		})) {
-			void this.#refresh(query);
+			void this.#refresh(query, [...requests]);
 		}
 	}
 
-	async #refresh(query: Query): Promise<void> {
+	async #refresh(query: Query, requests: QueryPredicate[]): Promise<void> {
 		// A refresh that still waits covers this change too.
-		if (this.#waiting.has(query)) return;
-		this.#waiting.add(query);
+		const waiting = this.#waiting.get(query);
+		if (waiting !== undefined) {
+			waiting.push(...requests);
+			return;
+		}
+		this.#waiting.set(query, requests);
 		const queryClient = this.#queryClient;
 		await until(
 			(listener) => {
@@ -97,6 +101,8 @@ class QueryRefresh {
 				query.state.fetchStatus !== "fetching",
 		);
 		this.#waiting.delete(query);
+		// The fetch that it waited for can have changed the answer.
+		if (!requests.some((matches) => matches(query))) return;
 		void queryClient.invalidateQueries({
 			predicate: (one) => one === query,
 			refetchType: focusManager.isFocused() ? "active" : "none",

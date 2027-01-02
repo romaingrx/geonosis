@@ -115,9 +115,10 @@ it.each([
 });
 
 it("does not trust a stream without a sign of life", async () => {
-	const { connect } = await setup();
+	const { connect, reads } = await setup();
 	await wait(MINUTE_MS);
 	expect(connect).toHaveBeenCalledTimes(2);
+	expect(reads()).toEqual([2, 2, 2, 1]);
 });
 
 it("has no stream while the tab is hidden", async () => {
@@ -140,12 +141,21 @@ it("has no stream after it stops", async () => {
 	expect(connect).toHaveBeenCalledOnce();
 });
 
-it("leaves the error of a next page for a person to read", async () => {
+it.each([
+	["fails before", false],
+	["fails after", true],
+])("leaves the error of a next page that %s the signal", async (_, isFirst) => {
 	const { signals, queryClient } = await setup();
 	const read = vi.fn(({ pageParam }: { pageParam: number }) =>
 		pageParam === 0
 			? Promise.resolve("page")
-			: Promise.reject(new Error("no answer")),
+			: new Promise<string>((_resolve, reject) => {
+					setTimeout(
+						reject,
+						1.5 * QUERY_REFRESH_WINDOW_MS,
+						new Error("no answer"),
+					);
+				}),
 	);
 	const pages = new InfiniteQueryObserver(queryClient, {
 		queryKey: ["pages"],
@@ -156,9 +166,11 @@ it("leaves the error of a next page for a person to read", async () => {
 	});
 	onTestFinished(pages.subscribe(() => {}));
 	await wait(0);
-	await pages.fetchNextPage();
-	signals.send({ kind: "saved" });
-	await wait(QUERY_REFRESH_WINDOW_MS);
+	if (isFirst) signals.send({ kind: "saved" });
+	void pages.fetchNextPage();
+	await wait(2 * QUERY_REFRESH_WINDOW_MS);
+	if (!isFirst) signals.send({ kind: "saved" });
+	await wait(3 * QUERY_REFRESH_WINDOW_MS);
 	expect(read).toHaveBeenCalledTimes(2);
 	expect(pages.getCurrentResult().isFetchNextPageError).toBe(true);
 });

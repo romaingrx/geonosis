@@ -4,7 +4,11 @@
 mod routes;
 mod store;
 
-use std::{convert::Infallible, time::Duration};
+use std::{
+    convert::Infallible,
+    io::{self, ErrorKind},
+    time::Duration,
+};
 
 use api::signals::Signal;
 use futures_util::{Stream, StreamExt as _, stream};
@@ -13,7 +17,10 @@ use sqlx::{
     postgres::{PgListener, PgPoolOptions},
 };
 use tokio::{
-    sync::broadcast::{self, error::RecvError},
+    sync::{
+        broadcast::{self, error::RecvError},
+        watch,
+    },
     time::sleep,
 };
 
@@ -30,20 +37,19 @@ const MOST_WAITING: usize = 256;
 
 const BEFORE_NEXT_TRY: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Debug)]
-enum Heard {
-    Signal(Signal),
-    /// The server stops.
-    End,
-}
-
 /// Brings the signals of Postgres to every open page over one connection.
 #[derive(Clone, Debug)]
-pub struct Signals(broadcast::Sender<Heard>);
+pub struct Signals {
+    to_pages: broadcast::Sender<Signal>,
+    is_ended: watch::Sender<bool>,
+}
 
 impl Default for Signals {
     fn default() -> Self {
-        Self(broadcast::Sender::new(MOST_WAITING))
+        Self {
+            to_pages: broadcast::Sender::new(MOST_WAITING),
+            is_ended: watch::Sender::new(false),
+        }
     }
 }
 
@@ -63,37 +69,43 @@ impl Signals {
             .max_connections(1)
             .connect_lazy_with(pool.connect_options().as_ref().clone());
         let mut listener = PgListener::connect_with(&own).await?;
+        // Its own way to connect again has no pause.
+        listener.eager_reconnect(false);
         listener.listen(CHANNEL).await?;
-        self.pass_on(Heard::Signal(Signal::Anything));
+        self.pass_on(Signal::Anything);
         loop {
-            let signal = match listener.try_recv().await? {
-                Some(notification) => serde_json::from_str(notification.payload())
-                    .map_err(|error| sqlx::Error::Decode(error.into()))?,
-                // The connection broke, and is back.
-                None => Signal::Anything,
-            };
-            self.pass_on(Heard::Signal(signal));
+            let notification = listener
+                .try_recv()
+                .await?
+                .ok_or_else(|| io::Error::from(ErrorKind::ConnectionReset))?;
+            let signal = serde_json::from_str(notification.payload())
+                .map_err(|error| sqlx::Error::Decode(error.into()))?;
+            self.pass_on(signal);
         }
     }
 
+    /// Ends every stream, also one that opens later.
     pub(crate) fn end(&self) {
-        self.pass_on(Heard::End);
+        self.is_ended.send_replace(true);
     }
 
-    fn pass_on(&self, heard: Heard) {
+    fn pass_on(&self, signal: Signal) {
         // It fails only when no page is open.
-        drop(self.0.send(heard));
+        drop(self.to_pages.send(signal));
     }
 
     fn follow(&self) -> impl Stream<Item = Signal> + use<> {
-        let heard = stream::unfold(self.0.subscribe(), async |mut signals| {
+        let heard = stream::unfold(self.to_pages.subscribe(), async |mut signals| {
             let signal = match signals.recv().await {
-                Ok(Heard::Signal(signal)) => signal,
+                Ok(signal) => signal,
                 Err(RecvError::Lagged(_)) => Signal::Anything,
-                Ok(Heard::End) | Err(RecvError::Closed) => return None,
+                Err(RecvError::Closed) => return None,
             };
             Some((signal, signals))
         });
-        stream::iter([Signal::Anything]).chain(heard)
+        let mut is_ended = self.is_ended.subscribe();
+        stream::iter([Signal::Anything])
+            .chain(heard)
+            .take_until(async move { drop(is_ended.wait_for(|is_ended| *is_ended).await) })
     }
 }

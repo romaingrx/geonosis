@@ -1,12 +1,14 @@
 //! What an open page hears while others work.
 
 use std::{
+    convert::Infallible,
     fs::File,
     time::{Duration, SystemTime},
 };
 
 use api::{
     code::{CodePart, CodePiece},
+    runs::ConversationPart,
     signals::Signal,
 };
 use axum::{
@@ -17,7 +19,7 @@ use axum::{
 use futures_util::StreamExt as _;
 use kernel::ids::{PersonId, RunId};
 use serde_json::{Value, json};
-use server::{authentication::SignIn, github::GitHub, signals::Signals};
+use server::{authentication::SignIn, conversations::Limits, github::GitHub, signals::Signals};
 use sqlx::{PgPool, types::Uuid};
 use tokio::{
     task::JoinHandle,
@@ -27,16 +29,17 @@ use tower::ServiceExt as _;
 
 use crate::{
     client::{ada, json_post, post, send},
-    conversations::{conversations, folder, is_build, text, with_token},
+    conversations::{conversations, folder, is_build, limited, text, with_token},
     work::Work,
 };
 
-const SOON: Duration = Duration::from_secs(1);
+const SOON: Duration = Duration::from_secs(5);
+const A_WHILE: Duration = Duration::from_secs(1);
 
 /// A server with its relay, which ends with the test.
 pub(crate) struct Listening {
     pub(crate) app: Router,
-    relay: JoinHandle<()>,
+    relay: JoinHandle<Infallible>,
 }
 
 impl Drop for Listening {
@@ -56,7 +59,7 @@ impl Listening {
             signals.clone(),
         );
         let pool = pool.clone();
-        let relay = tokio::spawn(async move { match signals.relay(&pool).await {} });
+        let relay = tokio::spawn(async move { signals.relay(&pool).await });
         Self { app, relay }
     }
 
@@ -95,7 +98,7 @@ impl Page {
     }
 
     async fn hears_nothing(&mut self) {
-        let heard = timeout(SOON, self.0.next()).await;
+        let heard = timeout(A_WHILE, self.0.next()).await;
         assert!(heard.is_err(), "{heard:?}");
     }
 }
@@ -125,9 +128,9 @@ async fn a_page_hears_what_an_agent_says_and_changes(pool: PgPool) {
     let (_server, mut page) = Listening::page(&pool, work.ada).await;
 
     work.say(run, 0, &[text("a/b.jsonl", "{}\n")]).await;
+    assert_eq!(page.next().await, Some(Signal::Saved));
     let words = Some(Signal::Conversation { run: id(run) });
     assert_eq!(page.next().await, words);
-    assert_eq!(page.next().await, Some(Signal::Saved));
 
     let code = Some(Signal::Code { run: id(run) });
     // Core hears of this build for the first time.
@@ -137,6 +140,23 @@ async fn a_page_hears_what_an_agent_says_and_changes(pool: PgPool) {
     page.hears_nothing().await;
     send_code(&work, run, &[CodePiece::End]).await;
     assert_eq!(page.next().await, code);
+}
+
+#[sqlx::test]
+async fn a_page_hears_that_core_refused_the_first_words(pool: PgPool) {
+    let mut work = Work::new(pool.clone()).await;
+    let run = work.until_running(is_build).await;
+    let (_server, mut page) = Listening::page(&pool, work.ada).await;
+    let part = ConversationPart {
+        position: 0,
+        pieces: vec![text("a/b.jsonl", "{}\n")],
+    };
+    let full_disk = Limits {
+        free_disk: u64::MAX,
+        ..Limits::default()
+    };
+    work.say_in_vain(run, limited(full_disk), &part).await;
+    assert_eq!(page.next().await, Some(Signal::Saved));
 }
 
 async fn send_code(work: &Work, run: RunId, pieces: &[CodePiece]) {
