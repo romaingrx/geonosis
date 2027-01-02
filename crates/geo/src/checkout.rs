@@ -10,13 +10,17 @@ use api::{
 };
 use backon::Retryable as _;
 use thiserror::Error;
-use tokio::process::Command;
+use tokio::{io::AsyncReadExt as _, process::Command, try_join};
 use uuid::Uuid;
 
 use crate::{
     patience::PATIENCE,
     token::{Token, TokenError, TokenFile},
 };
+
+mod comparison;
+
+pub(crate) use self::comparison::Comparison;
 
 /// Every repo has it, see `git hash-object -t tree /dev/null`.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -51,6 +55,8 @@ pub enum GitError {
         status: ExitStatus,
         message: String,
     },
+    #[error("the change is too large to follow it")]
+    Large,
 }
 
 impl GitError {
@@ -69,7 +75,7 @@ impl GitError {
             "refusing to allow",
         ];
         match self {
-            Self::Start(_) | Self::Token(_) => false,
+            Self::Start(_) | Self::Token(_) | Self::Large => false,
             Self::Failed { message, .. } => !REFUSALS.iter().any(|one| message.contains(one)),
         }
     }
@@ -244,12 +250,33 @@ fn sign_in(command: &mut Command, remote: &str, token: &Token) {
     }
 }
 
-async fn output(mut command: Command, arguments: &[&str]) -> Result<String, GitError> {
-    let output = command.output().await?;
+async fn output(command: Command, arguments: &[&str]) -> Result<String, GitError> {
+    let bytes = bytes(command, arguments, u64::MAX).await?;
+    Ok(String::from_utf8_lossy(&bytes).trim_end().to_owned())
+}
+
+/// Stops git when it prints more than `most` bytes.
+async fn bytes(mut command: Command, arguments: &[&str], most: u64) -> Result<Vec<u8>, GitError> {
+    let mut git = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    let printed = git.stdout.take();
+    let read = async {
+        let mut bytes = Vec::new();
+        if let Some(printed) = printed {
+            let mut printed = printed.take(most);
+            printed.read_to_end(&mut bytes).await?;
+            if printed.limit() == 0 {
+                return Err(GitError::Large);
+            }
+        }
+        Ok(bytes)
+    };
+    let (bytes, output) = try_join!(read, async { Ok(git.wait_with_output().await?) })?;
     if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout)
-            .trim_end()
-            .to_owned())
+        Ok(bytes)
     } else {
         Err(GitError::Failed {
             command: arguments.first().copied().unwrap_or_default().to_owned(),

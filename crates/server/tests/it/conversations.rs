@@ -87,7 +87,7 @@ pub(crate) fn path_of(run: RunId) -> String {
     format!("/api/runs/{}/conversation", Uuid::from_u128(run.get()))
 }
 
-fn with_token(mut request: Request<Body>) -> Request<Body> {
+pub(crate) fn with_token(mut request: Request<Body>) -> Request<Body> {
     let value = HeaderValue::try_from(format!("Bearer {OF_CORE}")).unwrap();
     request.headers_mut().insert(AUTHORIZATION, value);
     request
@@ -95,7 +95,7 @@ fn with_token(mut request: Request<Body>) -> Request<Body> {
 
 impl Work {
     /// The side for pods, after a start with these conversations.
-    fn core(&self, run: RunId, conversations: Conversations) -> Router {
+    pub(crate) fn core(&self, run: RunId, conversations: Conversations) -> Router {
         server::pods_app(
             self.pool.clone(),
             Arc::new(Known::of(run)),

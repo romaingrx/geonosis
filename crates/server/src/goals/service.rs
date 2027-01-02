@@ -6,7 +6,12 @@ use kernel::{
 use thiserror::Error;
 
 use super::{Goal, InvalidRevision, Words, details, store};
-use crate::{context::Context, documents, numbers::GoalNumber};
+use crate::{
+    context::Context,
+    documents,
+    history::{Authorized, Change, Entry},
+    numbers::GoalNumber,
+};
 
 /// What a caller can do with goals.
 #[derive(Clone, Debug)]
@@ -30,6 +35,19 @@ impl From<Context> for Goals {
     }
 }
 
+/// Whoever creates a goal owns it, and is asked to approve it later.
+pub(crate) async fn create(
+    change: &mut Change<Authorized>,
+    words: &Words,
+) -> Result<(Goal, Entry), GoalError> {
+    let document = documents::create::<_, GoalError>(change, words).await?;
+    let owner = change.person();
+    let product = change.product().clone();
+    let goal = store::insert(change.connection(), document, &product, owner).await?;
+    let created = goal.created()?;
+    Ok((goal, created))
+}
+
 impl Goals {
     pub(super) async fn get(&self, number: GoalNumber) -> Result<wire::Goal, GoalError> {
         let reader = self.0.reader()?;
@@ -40,7 +58,7 @@ impl Goals {
         Ok(details(&mut db, &goal).await?)
     }
 
-    /// Saves a new goal. Whoever creates it owns it, and is asked to approve it later.
+    /// Saves a new goal.
     ///
     /// # Errors
     ///
@@ -51,10 +69,8 @@ impl Goals {
             .authorize(Action::WriteGoal, Resource::product(product))
             .await
             .map_err(|error| error.or_hidden(GoalError::NotAllowed(Denied::Hidden)))?;
-        let owner = change.person();
-        let document = documents::create::<_, GoalError>(&mut change, words).await?;
-        let goal = store::insert(change.connection(), document, product, owner).await?;
-        change.record(goal.created()?).save().await?;
+        let (goal, created) = create(&mut change, words).await?;
+        change.record(created).save().await?;
         Ok(goal)
     }
 }

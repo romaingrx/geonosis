@@ -16,6 +16,7 @@
 		"./issues": "./src/issues/index.ts",
 		"./maps": "./src/maps/index.ts",
 		"./mutations": "./src/mutations/index.ts",
+		"./runs": "./src/runs/index.ts",
 		"./session": "./src/session/index.ts",
 		"./testing": "./src/testing/index.ts"
 	},

@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{changes::Covered, maps::MapDifference, products::ProductName, repos::RepoName};
+use crate::{
+    changes::Covered, goals::GoalText, maps::MapDifference, products::ProductName, repos::RepoName,
+};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +42,14 @@ pub struct NewIssue {
     /// The number of its goal, which stays the same. None for work that restores a promise.
     #[schema(minimum = 1)]
     pub goal: Option<i32>,
+}
+
+/// The first issue of a goal that is not saved yet. Its title comes from the outcome.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NewIssueWithGoal {
+    pub product: ProductName,
+    pub goal: GoalText,
 }
 
 /// The details that a planner gave an issue.

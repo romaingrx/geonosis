@@ -3,9 +3,11 @@ import {
 	type Decision,
 	type DecisionSubject,
 	gitHubUrl,
+	openMergeOf,
 	type PartDifference,
 	staleCode,
 } from "@geonosis/logic/issues";
+import { makeRun } from "@geonosis/logic/testing";
 import { describe, expect, it } from "vitest";
 
 const SHOP: PartDifference = {
@@ -98,5 +100,23 @@ describe("staleCode", () => {
 describe("gitHubUrl", () => {
 	it("compares both commits", () => {
 		expect(gitHubUrl(SHOP)).toBe("https://github.com/ada/shop/compare/a1...b2");
+	});
+});
+
+describe("the open question about what a build made", () => {
+	const older = makeRun({ id: "older", status: "passed" });
+	const newest = makeRun({ id: "newest", status: "passed" });
+	const runs = [older, newest, makeRun({ id: "review", job: "review" })];
+	const open = ask("open", MERGE);
+
+	it("belongs to the newest build only", () => {
+		const change = { runs, decisions: [ask("goal", GOAL), open] };
+		expect(openMergeOf(newest, change)).toBe(open);
+		expect(openMergeOf(older, change)).toBeUndefined();
+	});
+
+	it("is gone after its answer", () => {
+		const decisions = [ask("open", MERGE, ANSWERED)];
+		expect(openMergeOf(newest, { runs, decisions })).toBeUndefined();
 	});
 });

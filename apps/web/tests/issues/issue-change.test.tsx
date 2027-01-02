@@ -387,7 +387,7 @@ describe("the change on the page of an issue", () => {
 
 	it("does not open a run that has nothing to show", async () => {
 		await openChange({
-			runs: [{ ...RUN, summary: null, cost_micro_usd: null }],
+			runs: [{ ...RUN, job: "check", summary: null, cost_micro_usd: null }],
 		});
 		expect(await screen.findByText(/ended/)).toBeVisible();
 		expect(screen.queryByRole("button", { name: /ended Build/ })).toBeNull();

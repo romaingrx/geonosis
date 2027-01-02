@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use super::{ConversationError, log_behind};
 use crate::{
-    conversations::ReadError,
     http::{Failure, Json, Path, Query, UsualErrors},
+    journal::ReadError,
     keys::Key as _,
     pages::Slice,
     runs::Runs,

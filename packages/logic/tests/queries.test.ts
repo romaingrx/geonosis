@@ -9,6 +9,7 @@ import {
 	openDecisionsQueryOptions,
 } from "@geonosis/logic/issues";
 import { mapListQueryOptions, mapQueryOptions } from "@geonosis/logic/maps";
+import { runCodeQueryOptions } from "@geonosis/logic/runs";
 import { createTestQueryClient } from "@geonosis/logic/testing";
 import type { QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
@@ -23,6 +24,8 @@ const QUERIES: Record<
 		queries.query(issueChangeQueryOptions(client, 7)),
 	"code of a question": (queries, client) =>
 		queries.query(issueCodeQueryOptions(client, 7, "decision")),
+	"code of a run": (queries, client) =>
+		queries.query(runCodeQueryOptions(client, "run")),
 	"history of an issue": (queries, client) =>
 		queries.infiniteQuery(issueHistoryQueryOptions(client, 7)),
 	issues: (queries, client) =>

@@ -1,6 +1,7 @@
 import { Button } from "@geonosis/ui/button";
+import { SurfaceTitle } from "@geonosis/ui/components/heading";
 import { ErrorText, SubmitButton, useConfirmDiscard } from "@geonosis/ui/forms";
-import { DetailBody, DetailHeader } from "@geonosis/ui/patterns/detail-layout";
+import { DetailBody } from "@geonosis/ui/patterns/detail-layout";
 import { useLingui } from "@lingui/react/macro";
 import type { ComponentProps, ReactNode } from "react";
 import { catalog } from "../../commands/catalog";
@@ -54,7 +55,15 @@ export function DocumentEditor({
 	};
 	useDetailCommands(SCOPE, { back: () => void cancel() });
 	return (
-		<DetailBody header={<DetailHeader title={title} />} properties={properties}>
+		<DetailBody
+			// The fields show the title of the document, so the page looks as it did.
+			header={
+				<SurfaceTitle size="page" className="sr-only">
+					{title}
+				</SurfaceTitle>
+			}
+			properties={properties}
+		>
 			{isOutdated ? (
 				<NewerVersion
 					document={document}

@@ -17,8 +17,9 @@ use super::{
     store::{self, Words},
 };
 use crate::{
-    conversations::{Conversations, Extent},
+    conversations::Conversations,
     documents::VersionNumber,
+    journal::Extent,
     keys::Key as _,
     numbers::IssueNumber,
     wire::{run_agent, run_job},

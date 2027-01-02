@@ -1,23 +1,14 @@
-import { toDisplayableError } from "@geonosis/logic/errors";
 import {
 	type Decision,
 	type Issue,
 	issueCodeQueryOptions,
 } from "@geonosis/logic/issues";
-import { QueryError } from "@geonosis/ui/patterns/query-error";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { catalog } from "../../../commands/catalog";
-import { useDetailCommands } from "../../../commands/use-detail-commands";
 import { useApiClient } from "../../../use-api-client";
 import { CodeContent } from "./code-content";
-import { CodeHeader } from "./code-header";
+import { CodeFailure } from "./code-failure";
 import { CodeSkeleton } from "./code-skeleton";
-
-const SCOPE = catalog.scope("issues.code", {
-	namespace: "issues.code",
-	context: "entityDetail",
-});
+import { useCodeCommands } from "./use-code-commands";
 
 interface CodePageProps {
 	issue: Issue;
@@ -30,17 +21,10 @@ interface CodePageProps {
 /** Reads what a merge changes, and answers it there. */
 export function CodePage({ issue, decision, part }: CodePageProps) {
 	const client = useApiClient();
-	const navigate = useNavigate();
 	const { data, error, refetch } = useQuery(
 		issueCodeQueryOptions(client, issue.number, decision),
 	);
-	useDetailCommands(SCOPE, {
-		back: () =>
-			void navigate({
-				to: "/issues/$number",
-				params: { number: issue.number },
-			}),
-	});
+	useCodeCommands(issue.number);
 	if (data) {
 		return (
 			<CodeContent
@@ -53,14 +37,7 @@ export function CodePage({ issue, decision, part }: CodePageProps) {
 	}
 	if (error) {
 		return (
-			<>
-				<CodeHeader issue={issue.title} />
-				<QueryError
-					className="m-4 w-auto"
-					error={toDisplayableError(error)}
-					onRetry={() => void refetch()}
-				/>
-			</>
+			<CodeFailure issue={issue} error={error} onRetry={() => void refetch()} />
 		);
 	}
 	return <CodeSkeleton />;
