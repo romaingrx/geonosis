@@ -371,14 +371,25 @@ it("shows, compares and restores a version", async () => {
 	await userEvent.click(
 		within(versions).getByRole("link", { name: "Version 2" }),
 	);
-	expect(await screen.findByText("Fold sums")).toBeVisible();
+	const history = within(
+		await screen.findByRole("dialog", {
+			name: "History of the description of issue 7",
+		}),
+	);
+	expect(await history.findByText("Fold sums")).toBeVisible();
+	await userEvent.click(history.getByRole("link", { name: "Version 3" }));
+	expect(await screen.findByRole("insertion")).toHaveTextContent(
+		"Fold products",
+	);
 	await router.navigate({
 		to: "/issues/$number/description/versions/$version",
-		params: { number: 7, version: 2 },
-		search: { since: 3 },
+		params: { number: 7, version: 3 },
+		search: { since: 2 },
 	});
 	expect(await screen.findByRole("deletion")).toHaveTextContent("sums");
 	expect(screen.getByRole("insertion")).toHaveTextContent("products");
+	router.history.go(-2);
+	await screen.findByText("Fold sums");
 	await userEvent.click(
 		screen.getByRole("button", { name: /^Restore this version/ }),
 	);

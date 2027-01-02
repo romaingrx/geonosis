@@ -17,9 +17,12 @@ export function PageContent({ children }: { children: ReactNode }) {
 }
 
 /** The keys that scroll need the focus in here, because the window itself does
- *  not scroll. A field or a row that took the focus keeps it. */
+ *  not scroll. A field or a row that took the focus keeps it, and so does a
+ *  window over the page. One that has no focus yet gives it back to the page. */
 function takeFocus(content: HTMLElement | null): void {
-	const isCovered = overlayStack.getState().layers.length > 0;
+	const isCovered =
+		overlayStack.getState().layers.length > 0 &&
+		document.activeElement !== document.body;
 	if (content === null || isCovered) return;
 	if (!content.contains(document.activeElement)) {
 		content.focus({ preventScroll: true });

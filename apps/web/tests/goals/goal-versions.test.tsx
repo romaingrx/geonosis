@@ -6,11 +6,13 @@ import {
 } from "@geonosis/api/msw";
 import type { Goal, GoalText } from "@geonosis/logic/goals";
 import { errorResponse, makeGoal } from "@geonosis/logic/testing";
+import { overlayStack } from "@geonosis/ui/overlay-layer";
 import { expectNoAxeViolations } from "@geonosis/ui/testing/axe";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { HttpResponse } from "msw";
-import { beforeAll, describe, expect, it } from "vitest";
+import { delay, HttpResponse } from "msw";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { CONTENT_ID } from "../../src/components/content";
 import { setupApp } from "../app";
 
 const { server, openApp } = setupApp();
@@ -76,6 +78,8 @@ const save = (user: UserEvent) =>
 	user.click(screen.getByRole("button", { name: /^Save goal/ }));
 const marked = (role: "insertion" | "deletion") =>
 	screen.queryAllByRole(role).map(({ textContent }) => textContent);
+const openedHistory = async () =>
+	within(await screen.findByRole("dialog", { name: "History of goal 3" }));
 const NEEDS_YES = "This change needs a yes from ada.";
 
 describe("the editor of a goal", () => {
@@ -274,35 +278,93 @@ describe("the versions of a goal", () => {
 		);
 	});
 
-	it.each([
-		[1, "Constants are folded", "Programs start faster", "It keeps errors"],
-		[2, "Most constants are folded", "Programs start faster", "It warns"],
-	])(
-		"open version %i to read only",
-		async (number, outcome, why, criterion) => {
-			const user = userEvent.setup();
-			keepVersions([FIRST, SECOND, THIRD]);
-			const { container } = openApp(`/goals/3/versions/${number}`);
-			expect(
-				await screen.findByRole("heading", { name: outcome }),
-			).toBeVisible();
-			expect(
-				screen.getByText("This is an older version, so you can only read it."),
-			).toBeVisible();
-			await user.click(screen.getByText(why));
-			await user.click(screen.getByText(criterion));
-			await user.keyboard("e");
-			expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-			await expectNoAxeViolations(container);
-		},
-	);
-
-	it("does not find a version that is not there", async () => {
-		keepVersions([FIRST]);
-		openApp("/goals/3/versions/9");
+	it("open in a window over the goal, which closes again", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND, THIRD]);
+		const { router } = openApp("/goals/3");
+		await user.click(await screen.findByRole("link", { name: "Version 1" }));
+		const history = await openedHistory();
 		expect(
-			await screen.findByRole("heading", { name: "Page not found" }),
+			history.getByRole("heading", { name: "Constants are folded" }),
 		).toBeVisible();
+		expect(history.getByText("This is the first version.")).toBeVisible();
+		await user.keyboard("e");
+		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+		expect(router.state.location.href).toBe("/goals/3");
+		expect(
+			screen.getByRole("heading", { name: "Most constants are folded" }),
+		).toBeVisible();
+	});
+
+	it("give the focus to the page after an address opened the window", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		openApp("/goals/3/versions/2");
+		await openedHistory();
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(document.getElementById(CONTENT_ID)).toContainElement(
+				document.activeElement as HTMLElement,
+			),
+		);
+	});
+
+	it("keep the words that somebody is writing behind the window", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		const { router } = openApp("/goals/3");
+		await screen.findByRole("heading", { name: "Most constants are folded" });
+		await user.keyboard("e");
+		await user.type(await field("Outcome"), " again");
+		await router.navigate({
+			to: "/goals/$number/versions/$version",
+			params: { number: 3, version: 1 },
+		});
+		await openedHistory();
+		await user.keyboard("{Escape}");
+		expect(await field("Outcome")).toHaveValue(
+			"Most constants are folded again",
+		);
+	});
+
+	it("say that one is not there, and lead back to the goal", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST]);
+		const { router } = openApp("/goals/3/versions/9");
+		const problem = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
+		expect(
+			problem.getByRole("heading", { name: "Page not found" }),
+		).toBeVisible();
+		await user.keyboard("{Escape}");
+		await waitFor(() => expect(router.state.location.href).toBe("/goals/3"));
+	});
+
+	it("say in the window that one did not load", async () => {
+		keepVersions([FIRST, SECOND]);
+		server.use(handleGetVersion(() => errorResponse("internal")));
+		openApp("/goals/3/versions/2");
+		const problem = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
+		expect(problem.getByRole("button", { name: "Retry" })).toBeVisible();
+	});
+
+	it("leave the page behind the window where it was", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		openApp("/goals/3");
+		const link = await screen.findByRole("link", { name: "Version 1" });
+		const content = document.getElementById(CONTENT_ID);
+		const scrolled = vi.spyOn(content ?? document.body, "scrollTo");
+		await user.click(link);
+		await openedHistory();
+		expect(scrolled).not.toHaveBeenCalled();
 	});
 
 	it("come back as a new version", async () => {
@@ -319,9 +381,7 @@ describe("the versions of a goal", () => {
 		).toBeVisible();
 		expect(router.state.location.href).toBe("/goals/3");
 		router.history.back();
-		expect(
-			await screen.findByRole("button", { name: /^Restore this version/ }),
-		).toBeVisible();
+		await openedHistory();
 		expect(texts.slice(0, 3)).toEqual([FIRST, SECOND, THIRD]);
 		expect(texts[3]).toEqual({
 			...FIRST,
@@ -330,55 +390,124 @@ describe("the versions of a goal", () => {
 	});
 });
 
-describe("the comparison of two versions", () => {
-	it("shows the words and the criteria that changed", async () => {
+describe("the changes of a version", () => {
+	it("stand in the words and the criteria, next to what stayed", async () => {
 		keepVersions([FIRST, SECOND, THIRD]);
-		const { container } = openApp("/goals/3/versions/3?since=1");
+		openApp("/goals/3/versions/3?since=1");
+		const history = await openedHistory();
 		expect(
-			await screen.findByRole("heading", {
-				name: "What changed from version 1 to version 3",
-			}),
-		).toBeVisible();
-		expect(marked("deletion")).toEqual(["Constants", "Now"]);
-		expect(marked("insertion")).toEqual([
-			"Most",
-			"constants ",
-			"**much** ",
-			"Next",
-			"all ",
+			history.getByRole("switch", { name: "Changes since version 1" }),
+		).toBeChecked();
+		await waitFor(() =>
+			expect(marked("insertion")).toEqual([
+				"Most constants ",
+				"much",
+				" ",
+				"Next",
+				"all ",
+				"It warns",
+				"Read the log",
+			]),
+		);
+		expect(marked("deletion")).toEqual([
+			"Constants ",
+			"Now",
+			"It keeps errors",
+			"Read a trace",
 		]);
 		const criteria = within(
-			screen.getByRole("list", { name: "Criteria of the goal" }),
+			history.getByRole("list", { name: "Criteria of the goal" }),
 		).getAllByRole("listitem");
 		expect(criteria.map(({ textContent }) => textContent)).toEqual([
-			"It folds all sumsRun fold_sumsChanged",
-			"It warnsRead the logNew",
+			"1It folds all sumsRun fold_sums",
+			"2It warnsRead the logNew",
 			"It keeps errorsRead a traceGone",
 		]);
-		await expectNoAxeViolations(container);
+		await expectNoAxeViolations(document.body);
 	});
 
-	it("starts from the page of a version", async () => {
+	it("start from the version before it, and can be hidden", async () => {
 		const user = userEvent.setup();
 		keepVersions([FIRST, SECOND, THIRD]);
-		const { router } = openApp("/goals/3/versions/3");
+		openApp("/goals/3/versions/3");
+		const history = await openedHistory();
+		await waitFor(() => expect(marked("insertion")).toEqual(["much", " "]));
+		expect(history.getByText("1 of 1")).toBeVisible();
 		await user.click(
-			await screen.findByRole("combobox", { name: "Compare with" }),
+			history.getByRole("switch", { name: "Changes since version 2" }),
 		);
-		await user.click(await screen.findByRole("option", { name: "Version 2" }));
+		expect(marked("insertion")).toEqual([]);
+		const other = history.getByRole("link", { name: "Version 2" });
+		await user.click(other);
 		expect(
-			await screen.findByRole("heading", {
-				name: "What changed from version 2 to version 3",
-			}),
-		).toBeVisible();
-		expect(router.state.location.href).toBe("/goals/3/versions/3?since=2");
+			await screen.findByRole("switch", { name: "Changes since version 1" }),
+		).not.toBeChecked();
+		// The window stays, so the list keeps its place too.
+		expect(other).toHaveFocus();
 	});
 
-	it("says that equal versions are equal", async () => {
-		keepVersions([FIRST, FIRST]);
-		openApp("/goals/3/versions/2?since=1");
+	it("go from old to new, whichever version the address names first", async () => {
+		keepVersions([FIRST, SECOND, THIRD]);
+		const { router } = openApp("/goals/3/versions/1?since=3");
+		const history = await openedHistory();
 		expect(
-			await screen.findByText("Both versions have the same words."),
+			history.getByRole("switch", { name: "Changes since version 1" }),
 		).toBeVisible();
+		expect(router.state.location.href).toBe("/goals/3/versions/3?since=1");
+	});
+
+	it("say that a slow version loads, with the goal behind the window", async () => {
+		keepVersions([FIRST, SECOND]);
+		server.use(
+			handleGetVersion(async () => {
+				await delay("infinite");
+				return errorResponse("internal");
+			}),
+		);
+		openApp("/goals/3/versions/2");
+		const loading = within(
+			await screen.findByRole("dialog", { name: "History" }),
+		);
+		expect(loading.getByRole("status")).toHaveTextContent("Loading");
+		expect(
+			screen.getByText("Most constants are folded", {
+				selector: "[data-slot=edit-region] *, [data-slot=edit-region]",
+			}),
+		).toBeInTheDocument();
+	});
+
+	it("dim the page once while the next version loads", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND, THIRD]);
+		openApp("/goals/3/versions/3");
+		const history = await openedHistory();
+		server.use(
+			handleGetVersion(async () => {
+				await delay("infinite");
+				return errorResponse("internal");
+			}),
+		);
+		await user.click(history.getByRole("link", { name: "Version 2" }));
+		await screen.findByRole("dialog", { name: "History" });
+		await waitFor(() => expect(overlayStack.getState().layers).toHaveLength(1));
+	});
+
+	it("follow each other with J and K", async () => {
+		const user = userEvent.setup();
+		keepVersions([FIRST, SECOND]);
+		openApp("/goals/3/versions/2");
+		const history = await openedHistory();
+		const position = await history.findByText(/^\d of \d$/);
+		const first = position.textContent;
+		await user.keyboard("j");
+		expect(position).not.toHaveTextContent(first);
+		await user.keyboard("k");
+		expect(position).toHaveTextContent(first);
+	});
+
+	it("are none between equal versions", async () => {
+		keepVersions([FIRST, FIRST]);
+		openApp("/goals/3/versions/2");
+		expect((await openedHistory()).getByText("No changes")).toBeVisible();
 	});
 });

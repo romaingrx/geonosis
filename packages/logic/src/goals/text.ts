@@ -70,20 +70,37 @@ export function compareCriteria(
 	before: readonly Criterion[],
 	after: readonly Criterion[],
 ): CriterionDifference[] {
-	const gone = before.filter(({ id }) => after.every((one) => one.id !== id));
-	return [
-		...after.flatMap((one): CriterionDifference[] => {
-			const { id } = one;
-			const old = before.find((other) => other.id === id);
+	return pairCriteria(before, after).flatMap(
+		({ id, before: old, after: one }): CriterionDifference[] => {
+			if (one === undefined)
+				return old ? [{ kind: "gone", id, before: old }] : [];
 			if (old === undefined) return [{ kind: "new", id, after: one }];
 			return sameWords(old, one)
 				? []
 				: [{ kind: "changed", id, before: old, after: one }];
-		}),
-		...gone.map((one): CriterionDifference => ({
-			kind: "gone",
+		},
+	);
+}
+
+/** A criterion in one of two versions, or in both. */
+export interface CriterionPair {
+	id: string;
+	before?: Criterion | undefined;
+	after?: Criterion | undefined;
+}
+
+/** All of them: in the order of `after`, then those that are gone. */
+export function pairCriteria(
+	before: readonly Criterion[],
+	after: readonly Criterion[],
+): CriterionPair[] {
+	const gone = before.filter(({ id }) => after.every((one) => one.id !== id));
+	return [
+		...after.map((one) => ({
 			id: one.id,
-			before: one,
+			before: before.find(({ id }) => id === one.id),
+			after: one,
 		})),
+		...gone.map((one) => ({ id: one.id, before: one })),
 	];
 }

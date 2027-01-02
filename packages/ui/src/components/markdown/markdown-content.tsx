@@ -1,14 +1,17 @@
-import { type JSONContent, Mark } from "@tiptap/core";
-import type { Node } from "@tiptap/pm/model";
+import type { Extensions, JSONContent } from "@tiptap/core";
+import type { Mark, Node } from "@tiptap/pm/model";
 import { renderToReactElement } from "@tiptap/static-renderer/pm/react";
 import { type ReactNode, useMemo } from "react";
 import { CodeBlock } from "../code";
-import { NotedWords } from "../text-notes";
-import { NOTED_MARK } from "./annotate-document";
 import { createMarkdownManager, markdownSchema } from "./schema";
 
 interface RenderedNodeProps {
 	node: Node;
+	children?: ReactNode;
+}
+
+interface RenderedMarkProps {
+	mark: Mark;
 	children?: ReactNode;
 }
 
@@ -57,14 +60,22 @@ const manager = createMarkdownManager();
 
 export const readMarkdown = (source: string) => manager.parse(source);
 
-const EXTENSIONS = [...markdownSchema, Mark.create({ name: NOTED_MARK })];
+/** What a document can have that a Markdown text does not. */
+export interface Additions {
+	extensions: Extensions;
+	nodes?: Record<string, (props: RenderedNodeProps) => ReactNode>;
+	marks?: Record<string, (props: RenderedMarkProps) => ReactNode>;
+}
 
-/** Shows a document with the schema of the editor, and the marks of notes. */
-export const renderMarkdown = (content: JSONContent) =>
+/** Shows a document with the schema of the editor. */
+export const renderMarkdown = (content: JSONContent, additions?: Additions) =>
 	renderToReactElement({
 		content,
-		extensions: EXTENSIONS,
-		options: { nodeMapping: NODES, markMapping: { [NOTED_MARK]: NotedWords } },
+		extensions: [...markdownSchema, ...(additions?.extensions ?? [])],
+		options: {
+			nodeMapping: { ...NODES, ...additions?.nodes },
+			markMapping: { ...additions?.marks },
+		},
 	});
 
 /** The document of a Markdown text, with the schema of the editor. */

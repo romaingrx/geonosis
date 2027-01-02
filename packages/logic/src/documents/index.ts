@@ -8,4 +8,4 @@ export {
 	restoreSearchSchema,
 	versionNumberSchema,
 } from "./schema";
-export { type Sitting, sittingsOf } from "./sittings";
+export { type Sitting, sittingsOf, versionBefore } from "./sittings";
