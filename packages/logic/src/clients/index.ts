@@ -1,3 +1,4 @@
+export { isNextPageFailed, SAVED } from "./changes";
 export {
 	sdkGrowingQuery,
 	sdkPagesQuery,

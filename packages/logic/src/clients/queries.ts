@@ -3,17 +3,25 @@ import {
 	infiniteQueryOptions,
 	type QueryKey,
 	queryOptions,
-	type UseInfiniteQueryOptions,
 	type UseQueryOptions,
 } from "@tanstack/react-query";
 import type { z } from "zod";
 import { isInvalidError, isNotFoundError, type RequestError } from "../errors";
+import { type ChangeSignal, refreshedBy } from "./changes";
 import { type SdkResult, unwrapSdk } from "./unwrap";
 
-interface Read<TData, TError, TKey extends QueryKey> extends Pick<
-	UseQueryOptions<TData, RequestError, TData, TKey>,
-	"gcTime" | "refetchInterval" | "staleTime"
-> {
+interface Refreshed {
+	/** What the server says when this is old. */
+	changesWith?: readonly ChangeSignal[];
+}
+
+interface Read<TData, TError, TKey extends QueryKey>
+	extends
+		Refreshed,
+		Pick<
+			UseQueryOptions<TData, RequestError, TData, TKey>,
+			"gcTime" | "staleTime"
+		> {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
 	schema: z.ZodType<NoInfer<TData>>;
@@ -24,10 +32,12 @@ interface Read<TData, TError, TKey extends QueryKey> extends Pick<
 export function sdkQuery<TData, TError, TKey extends QueryKey>({
 	schema,
 	send,
+	changesWith,
 	...options
 }: Read<TData, TError, TKey>) {
 	return queryOptions<TData, RequestError, TData, TKey>({
 		...options,
+		...refreshedBy(changesWith),
 		queryFn: ({ signal }) => unwrapSdk(send(signal), schema),
 	});
 }
@@ -37,8 +47,10 @@ export function sdkQueryOrNull<TData, TError, TKey extends QueryKey>({
 	queryKey,
 	schema,
 	send,
-}: Pick<Read<TData, TError, TKey>, "queryKey" | "schema" | "send">) {
+	changesWith,
+}: Omit<Read<TData, TError, TKey>, "gcTime" | "staleTime">) {
 	return queryOptions<TData | null, RequestError, TData | null, TKey>({
+		...refreshedBy(changesWith),
 		queryKey,
 		queryFn: async ({ signal }) => {
 			try {
@@ -57,16 +69,7 @@ interface ReadPages<
 	TPage extends { next: string | null },
 	TError,
 	TKey extends QueryKey,
-> extends Pick<
-	UseInfiniteQueryOptions<
-		TPage,
-		RequestError,
-		InfiniteData<TPage, Cursor>,
-		TKey,
-		Cursor
-	>,
-	"refetchInterval"
-> {
+> extends Refreshed {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
 	schema: z.ZodType<NoInfer<TPage>>;
@@ -82,7 +85,7 @@ export function sdkPagesQuery<
 	TPage extends { next: string | null },
 	TError,
 	TKey extends QueryKey,
->({ schema, send, ...options }: ReadPages<TPage, TError, TKey>) {
+>({ queryKey, schema, send, changesWith }: ReadPages<TPage, TError, TKey>) {
 	return infiniteQueryOptions<
 		TPage,
 		RequestError,
@@ -90,7 +93,8 @@ export function sdkPagesQuery<
 		TKey,
 		Cursor
 	>({
-		...options,
+		...refreshedBy(changesWith),
+		queryKey,
 		queryFn: ({ pageParam, signal }) =>
 			unwrapSdk(send(pageParam, signal), schema),
 		initialPageParam: undefined,
@@ -103,10 +107,13 @@ interface ReadGrowing<
 	TPage extends { items: ReadonlyArray<unknown> },
 	TError,
 	TKey extends QueryKey,
-> extends Pick<
-	UseQueryOptions<TData, RequestError, TData, TKey>,
-	"refetchInterval" | "structuralSharing"
-> {
+>
+	extends
+		Refreshed,
+		Pick<
+			UseQueryOptions<TData, RequestError, TData, TKey>,
+			"structuralSharing"
+		> {
 	queryKey: TKey;
 	/** The generated schema of the operation. */
 	schema: z.ZodType<NoInfer<TPage>>;
@@ -117,6 +124,7 @@ interface ReadGrowing<
 	/** Before the first page. */
 	start: TData;
 	add: (data: TData, page: TPage) => TData;
+	isBroken?: (data: TData) => boolean;
 }
 
 /** The query of a list that only grows at its end. A refresh asks only for what
@@ -132,10 +140,13 @@ export function sdkGrowingQuery<
 	send,
 	start,
 	add,
+	changesWith,
+	isBroken,
 	...options
 }: ReadGrowing<TData, TPage, TError, TKey>) {
 	return queryOptions<TData, RequestError, TData, TKey>({
 		...options,
+		...refreshedBy(changesWith, isBroken),
 		queryKey,
 		queryFn: async ({ client, signal }) => {
 			const read = async (data: TData): Promise<TData> => {

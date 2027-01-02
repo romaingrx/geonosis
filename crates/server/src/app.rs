@@ -19,6 +19,7 @@ use crate::{
     products::Products,
     reconciler::ProductPods,
     runs, saved_maps,
+    signals::{self, Signals},
     state::{People, Pods},
     tokens::Tokens,
     versions,
@@ -43,6 +44,7 @@ fn subjects() -> Vec<(Router<People>, openapi::OpenApi)> {
         (runs::people_routes(), runs::PeopleContract::openapi()),
         (runs::code_routes(), runs::CodeContract::openapi()),
         (saved_maps::routes(), saved_maps::Contract::openapi()),
+        (signals::routes(), signals::Contract::openapi()),
         (versions::routes(), versions::Contract::openapi()),
     ]
 }
@@ -62,6 +64,7 @@ pub fn people_app(
     sign_in: SignIn,
     github: GitHub,
     conversations: Conversations,
+    signals: Signals,
 ) -> Router {
     nest(subjects())
         .with_state(People {
@@ -69,6 +72,7 @@ pub fn people_app(
             sign_in,
             github,
             conversations,
+            signals,
         })
         .layer(auth::refuse_foreign_pages(http::foreign_page))
         .layer(middleware::from_fn(http::refuse_foreign_names))

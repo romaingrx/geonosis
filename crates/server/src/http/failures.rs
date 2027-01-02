@@ -1,4 +1,4 @@
-use std::{error::Error, fmt::Display, time::SystemTimeError};
+use std::{error::Error, time::SystemTimeError};
 
 use api::errors::{ErrorBody, ErrorCode};
 use axum::{
@@ -8,6 +8,8 @@ use axum::{
 };
 use kernel::products::InvalidProductName;
 use utoipa::IntoResponses;
+
+use crate::reports::report;
 
 /// The errors that every endpoint can return, for the contract.
 #[derive(IntoResponses)]
@@ -22,11 +24,6 @@ pub(crate) enum UsualErrors {
     /// The server failed.
     #[response(status = INTERNAL_SERVER_ERROR)]
     Internal(ErrorBody),
-}
-
-#[expect(clippy::print_stderr, reason = "the operator reads the standard error")]
-pub(crate) fn report(error: &(impl Display + ?Sized)) {
-    eprintln!("{error}");
 }
 
 /// An error on its way to the caller.

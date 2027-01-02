@@ -13,6 +13,7 @@ use server::{
     authentication::SignIn,
     github::GitHub,
     people::{self, Account, Login, System},
+    signals::Signals,
 };
 use sqlx::{PgPool, types::Uuid};
 use tower::ServiceExt as _;
@@ -88,6 +89,7 @@ pub(crate) fn people_app(pool: PgPool, person: PersonId) -> Router {
         SignIn::Off(person),
         GitHub::default(),
         conversations(),
+        Signals::default(),
     )
 }
 

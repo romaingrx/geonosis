@@ -18,6 +18,7 @@ use crate::{
     http::{Bearer, Failure, OpenRequests},
     products::Products,
     reconciler::{OutsideError, ProductPods},
+    signals::Signals,
     tokens::{Audience, Tokens},
 };
 
@@ -28,6 +29,7 @@ pub(crate) struct People {
     pub(crate) sign_in: SignIn,
     pub(crate) github: GitHub,
     pub(crate) conversations: Conversations,
+    pub(crate) signals: Signals,
 }
 
 #[derive(Debug, Error)]

@@ -25,6 +25,7 @@ use server::{
     authentication::SignIn,
     github::{GitHub, GitHubApp},
     people::{self, Login},
+    signals::Signals,
 };
 use sha2::{Digest as _, Sha256};
 use sqlx::{AssertSqlSafe, PgPool};
@@ -75,6 +76,7 @@ impl Site {
                 SignIn::GitHub(Arc::new(sign_in)),
                 GitHub::default(),
                 conversations(),
+                Signals::default(),
             ),
             pool,
         }
@@ -491,6 +493,14 @@ async fn an_old_cookie_opens_nothing_after_a_person_signs_out(pool: PgPool) {
     let mut after = browser.clone();
     after.keep(response.headers());
     assert!(after.cookies.is_empty());
+}
+
+#[sqlx::test]
+async fn only_someone_who_is_signed_in_hears_what_changes(pool: PgPool) {
+    let site = Site::new(pool).await;
+    let (status, error): (_, ErrorBody) = site.browser().send(&Method::GET, "/api/signals").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(error.code, ErrorCode::NotSignedIn);
 }
 
 #[sqlx::test]
