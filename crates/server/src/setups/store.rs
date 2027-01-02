@@ -72,3 +72,22 @@ pub(super) async fn insert(
     .await?;
     Ok(())
 }
+
+/// Agents worked on these issues before there were versions.
+pub(super) async fn give_to_older_issues(
+    db: impl PgExecutor<'_>,
+    product: &ProductName,
+    number: VersionNumber,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update issue set setup_version = $2
+        where product = $1 and setup_version is null
+            and exists(select from run
+                where issue_id = issue.id and place = 'pod' and harness is not null)",
+        product.as_str(),
+        number.get(),
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

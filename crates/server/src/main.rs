@@ -281,7 +281,7 @@ async fn serve() -> Result<(), CommandError> {
             let github = GitHub::connect(&app, chosen.repos().cloned().collect()).await?;
             let account = github.account(&login).await?;
             let person = people::enroll_account(&pool, &login, &account).await?;
-            let products = chosen.save(&pool).await?;
+            let products = chosen.save(&pool, person).await?;
             let core = Reconciler::new(
                 pool.clone(),
                 products.clone(),

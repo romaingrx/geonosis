@@ -222,11 +222,15 @@ struct AtWork {
 
 impl AtWork {
     async fn start(pool: PgPool, host: &GitHost) -> Self {
+        Self::start_with(pool, host, PRODUCT).await
+    }
+
+    async fn start_with(pool: PgPool, host: &GitHost, product: &str) -> Self {
         let database = pool.connect_options().to_url_lossy();
         let mut work = Work::new(pool).await;
         let is_build = |job: &Job| matches!(job, Job::Build { .. });
         let run = work.until_running(is_build).await;
-        let settings = Folder::new(&[("poggle", PRODUCT)]);
+        let settings = Folder::new(&[("poggle", product)]);
         let key = settings.0.join("key.pem");
         fs::write(&key, &*KEY).unwrap();
         let kubeconfig = settings.0.join("kubeconfig.yaml");
@@ -290,6 +294,21 @@ async fn the_token_of_the_app_stays_out_of_the_log(pool: PgPool) {
     let log = String::from_utf8(output.stderr).unwrap();
     assert!(log.contains("GitHub answered 502"), "{log}");
     assert!(!log.contains(TOKEN), "{log}");
+}
+
+#[sqlx::test]
+async fn core_says_which_mistake_it_works_without(pool: PgPool) {
+    let host = host().await;
+    let product = PRODUCT.replace("image", "picture");
+    let mut core = AtWork::start_with(pool, &host, &product).await;
+    // The address is open before core looked at the files.
+    let mut stream = core.ask("GET /api/run/messages").await;
+    stream.read_to_end(&mut Vec::new()).await.unwrap();
+    core.child.start_kill().unwrap();
+    let output = core.child.wait_with_output().await.unwrap();
+    let log = String::from_utf8(output.stderr).unwrap();
+    assert!(log.contains("core goes on with the version 1"), "{log}");
+    assert!(log.contains("unknown field `picture`"), "{log}");
 }
 
 #[sqlx::test]

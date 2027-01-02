@@ -74,10 +74,10 @@ impl Folder {
             .choose(pool, &ada, GitHub::SYSTEM)
             .await?;
         let ignored = chosen.ignored().iter().map(ToString::to_string).collect();
-        people::enroll_account(pool, &ada, &on_github("7"))
+        let person = people::enroll_account(pool, &ada, &on_github("7"))
             .await
             .unwrap();
-        Ok((chosen.save(pool).await?, ignored))
+        Ok((chosen.save(pool, person).await?, ignored))
     }
 
     async fn error(&self, pool: &PgPool) -> String {
@@ -349,18 +349,17 @@ async fn no_product_builds_in_the_hidden_checks_of_another(pool: PgPool) {
     assert_names(&folder.error(&pool).await, &file, "holds hidden checks");
     assert_eq!(versions(&pool, "poggle").await.len(), 0);
 
-    // Now the product with the checks is the one that changed.
-    let open = changed(PRODUCT, "ada/poggle-checks", "ada/old-checks");
-    folder.write("products/poggle/product.toml", &open);
-    folder.start(&pool).await.unwrap();
-    folder.write("products/poggle/product.toml", PRODUCT);
-    let (products, _) = folder.start(&pool).await.unwrap();
-    let checks: Vec<_> = products
-        .iter()
-        .map(|one| one.checks_repo.as_str())
-        .collect();
-    assert_eq!(checks, ["ada/old-checks", "ada/shop-checks"]);
-    assert_eq!(versions(&pool, "poggle").await.len(), 1);
+    // A version that was valid does not help when its repo now holds hidden checks.
+    let alone = Folder::new(&[("shop", &shop)]);
+    alone.start(&pool).await.unwrap();
+    let broken = changed(&shop, "image", "picture");
+    folder.write("products/shop/product.toml", &broken);
+    assert_names(&folder.error(&pool).await, &file, "unknown field");
+    let no_workflow = changed(&shop, "standard", "quick");
+    let hides = changed(&no_workflow, "ada/shop-checks", "ada/poggle");
+    let other = Folder::new(&[("shop", &hides)]);
+    let hiding = other.0.join("products/shop/product.toml");
+    assert_names(&other.error(&pool).await, &hiding, "no workflow `quick`");
 }
 
 #[sqlx::test]
@@ -378,13 +377,27 @@ async fn a_folder_that_holds_no_product_is_a_mistake(pool: PgPool) {
     }
 }
 
-#[test]
-fn a_product_that_cannot_be_read_is_named() {
+#[sqlx::test]
+async fn a_product_that_cannot_be_read_is_named(pool: PgPool) {
     let folder = Folder::new(&[("poggle", PRODUCT)]);
     let shop = folder.0.join("products/shop");
     symlink("nowhere", &shop).unwrap();
-    let error = Factory::read(&folder.0).unwrap_err().to_string();
-    assert_names(&error, &shop, "cannot read it: ");
+    let file = shop.join("product.toml");
+    assert_names(&folder.error(&pool).await, &file, "cannot read it: ");
+}
+
+#[sqlx::test]
+async fn a_new_login_of_the_person_who_starts_core_changes_no_owner(pool: PgPool) {
+    let folder = Folder::new(&[("poggle", PRODUCT)]);
+    folder.start(&pool).await.unwrap();
+    let renamed = Login::parse("lovelace").unwrap();
+    let factory = Factory::read(&folder.0).unwrap();
+    let chosen = factory.choose(&pool, &renamed, GitHub::SYSTEM).await;
+    let account = on_github("7");
+    let ada = people::enroll_account(&pool, &renamed, &account).await;
+    let ada = ada.unwrap();
+    let products = chosen.unwrap().save(&pool, ada).await.unwrap();
+    assert!(products.iter().all(|product| product.owner == ada));
 }
 
 #[sqlx::test]

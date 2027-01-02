@@ -175,6 +175,7 @@ async fn an_issue_from_before_goes_on_with_the_first_setup(pool: PgPool) {
 
     assert_eq!(work.save_setup(&setup()).await, 1);
     assert_eq!(work.change_builder("newer").await, 2);
+    assert_eq!(change(&work).await.setup, Some(on(1, Some(2))));
     work.until_running(is_build).await;
     assert_eq!(newest(&change(&work).await), FIRST);
 }

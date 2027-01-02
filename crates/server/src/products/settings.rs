@@ -8,7 +8,7 @@ use std::{
 };
 
 use api::{checks::FilePath, runs::Role as WireRole};
-use kernel::{products::ProductName, repos::Repo, runs::Role};
+use kernel::{ids::PersonId, products::ProductName, repos::Repo, runs::Role};
 use serde::{Deserialize, de::DeserializeOwned};
 use sqlx::PgPool;
 use thiserror::Error;
@@ -18,8 +18,10 @@ use super::{Product, Products};
 use crate::{
     conversations::Harness,
     documents::Version,
-    people::{self, EnrollError, Login, System},
-    setups::{self, Agent, Agents, NamedAgent, OwnerName, Program, RepoName, Setup},
+    people::{EnrollError, Login, System},
+    setups::{
+        self, Agent, Agents, InvalidSetup, NamedAgent, Owner, OwnerName, Program, RepoName, Setup,
+    },
     wire::run_role,
 };
 
@@ -51,14 +53,8 @@ enum Mistake {
         is: &'static str,
         wanted: &'static str,
     },
-    #[error("`repos` is empty")]
-    NoRepo,
-    #[error("`{}` holds hidden checks, so it cannot be one of the `repos` of a product", .0.as_str())]
-    OpenChecks(Repo),
-    #[error("core does not know the owner `{0}`")]
-    UnknownOwner(String),
-    #[error("core does not know the account of the owner `{0}`. Start it once for this person")]
-    NoAccount(String),
+    #[error(transparent)]
+    Invalid(#[from] InvalidSetup),
     #[error("cannot look for the owner: {0}")]
     Owner(#[from] EnrollError),
     #[error("cannot read or save its versions: {0}")]
@@ -75,15 +71,16 @@ pub enum Ignored {
         #[source]
         mistake: SettingsError,
     },
-    #[error("no product uses this file, which has a mistake. {0}")]
-    Unused(SettingsError),
+    #[error("one more mistake: {0}")]
+    Other(SettingsError),
 }
 
 /// What the files say, before core looks at the database.
 #[derive(Debug)]
 pub struct Factory {
     products: Vec<Found>,
-    unused: Vec<SettingsError>,
+    /// In a file that several products can share. No product has it as its first mistake.
+    others: Vec<SettingsError>,
 }
 
 #[derive(Debug)]
@@ -91,6 +88,8 @@ struct Found {
     /// Its file.
     path: PathBuf,
     name: ProductName,
+    /// Where it wants its hidden checks, also when its setup has a mistake.
+    checks_repo: Option<Repo>,
     setup: Result<Setup, SettingsError>,
 }
 
@@ -106,7 +105,9 @@ struct ChosenProduct {
     path: PathBuf,
     name: ProductName,
     setup: Setup,
-    is_saved: bool,
+    owner: Owner,
+    /// It is a saved version, in place of files with a mistake.
+    is_fallback: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -236,8 +237,7 @@ impl Factory {
         let folder = folder.join("products");
         let mut products = Vec::new();
         for path in entries(&folder)? {
-            let metadata = fs::metadata(&path).map_err(|error| wrong(&path, error))?;
-            if !metadata.is_dir() {
+            if path.is_file() {
                 continue;
             }
             let name = path
@@ -245,13 +245,20 @@ impl Factory {
                 .and_then(|name| ProductName::parse(name.to_str()?).ok())
                 .ok_or_else(|| wrong(&path, Mistake::Name))?;
             let path = path.join("product.toml");
-            let setup = setup(&path, &workflows, &agents);
-            products.push(Found { path, name, setup });
+            let file = read_toml::<ProductFile>(&path);
+            let checks_repo = file.as_ref().ok().map(|file| file.checks_repo.0.clone());
+            let setup = file.and_then(|file| setup(&path, file, &workflows, &agents));
+            products.push(Found {
+                path,
+                name,
+                checks_repo,
+                setup,
+            });
         }
         if products.is_empty() {
             return Err(wrong(&folder, Mistake::Empty));
         }
-        let is_unused = |mistake: &&SettingsError| {
+        let is_other = |mistake: &&SettingsError| {
             let stops = |product: &Found| {
                 let found = product.setup.as_ref().err();
                 found.is_some_and(|found| found.path == mistake.path)
@@ -259,60 +266,80 @@ impl Factory {
             !products.iter().any(stops)
         };
         let shared = agents.mistakes().chain(workflows.mistakes());
-        let unused = shared.filter(is_unused).cloned().collect();
-        Ok(Self { products, unused })
+        let others = shared.filter(is_other).cloned().collect();
+        Ok(Self { products, others })
     }
 
-    /// A product with a mistake goes on with its last version. `starting` is the person who
-    /// starts core, whose account is saved later.
+    /// A product with a mistake goes on with its last version, when that is still valid.
+    /// `starting` is the person who starts core, whose account is saved later.
     ///
     /// # Errors
     ///
-    /// Returns an error when a product with a mistake has no version, or when the database
-    /// fails.
+    /// Returns an error when a product with a mistake has no valid version, when a product
+    /// builds in the hidden checks of another, or when the database fails.
     pub async fn choose(
         self,
         pool: &PgPool,
         starting: &Login,
         code_host: System,
     ) -> Result<Chosen, SettingsError> {
-        let mut chosen = Chosen {
-            products: Vec::new(),
-            ignored: self.unused.into_iter().map(Ignored::Unused).collect(),
-        };
-        for Found { path, name, setup } in self.products {
-            let setup = match setup {
-                Ok(setup) => {
-                    let owner = &setup.settings.owner.0;
-                    let mistake = owner_mistake(pool, owner, starting, code_host).await;
-                    match mistake.map_err(|error| wrong(&path, error))? {
-                        Some(mistake) => Err(wrong(&path, mistake)),
-                        None => Ok(setup),
+        let wanted = self.products.iter();
+        let wanted: Vec<_> = wanted.filter_map(|one| one.checks_repo.clone()).collect();
+        let mut products = Vec::new();
+        let mut ignored: Vec<_> = self.others.into_iter().map(Ignored::Other).collect();
+        for Found {
+            path, name, setup, ..
+        } in self.products
+        {
+            let check = async |content: &Setup| {
+                let checked = content.check(pool, starting, code_host).await;
+                checked.map_err(|error| wrong(&path, error))
+            };
+            let mistake = match setup {
+                Ok(setup) => match check(&setup).await? {
+                    Ok(owner) => {
+                        products.push(ChosenProduct {
+                            path,
+                            name,
+                            setup,
+                            owner,
+                            is_fallback: false,
+                        });
+                        continue;
                     }
-                }
-                Err(mistake) => Err(mistake),
+                    Err(mistake) => wrong(&path, mistake),
+                },
+                Err(mistake) => mistake,
             };
-            let (setup, is_saved) = match setup {
-                Ok(setup) => (setup, false),
-                Err(mistake) => (chosen.last(pool, &name, mistake).await?, true),
+            let last = setups::newest(pool, &name).await;
+            let Some(last) = last.map_err(|error| wrong(&path, error))? else {
+                return Err(mistake);
             };
-            chosen.products.push(ChosenProduct {
+            let Version { number, content } = last;
+            let is_open = content.settings.check_repos(&wanted).is_err();
+            let (false, Ok(owner)) = (is_open, check(&content).await?) else {
+                return Err(mistake);
+            };
+            ignored.push(Ignored::FellBack {
+                product: name.clone(),
+                version: number.get(),
+                mistake,
+            });
+            products.push(ChosenProduct {
                 path,
                 name,
-                setup,
-                is_saved,
+                setup: content,
+                owner,
+                is_fallback: true,
             });
         }
-        while let Some((mut product, repo)) = chosen.take_open_checks() {
-            let mistake = wrong(&product.path, Mistake::OpenChecks(repo));
-            if product.is_saved {
-                return Err(mistake);
-            }
-            product.setup = chosen.last(pool, &product.name, mistake).await?;
-            product.is_saved = true;
-            chosen.products.push(product);
+        // Nobody can tell which of the two products has the mistake, so core stops.
+        for ChosenProduct { path, setup, .. } in &products {
+            let hidden = products.iter().map(|one| &one.setup.settings.checks_repo.0);
+            let checked = setup.settings.check_repos(hidden);
+            checked.map_err(|mistake| wrong(path, mistake))?;
         }
-        Ok(chosen)
+        Ok(Chosen { products, ignored })
     }
 }
 
@@ -328,68 +355,32 @@ impl Chosen {
         products.flat_map(|product| product.setup.settings.every_repo())
     }
 
-    async fn last(
-        &mut self,
-        pool: &PgPool,
-        product: &ProductName,
-        mistake: SettingsError,
-    ) -> Result<Setup, SettingsError> {
-        let last = setups::newest(pool, product).await;
-        let Some(Version { number, content }) =
-            last.map_err(|error| wrong(&mistake.path, error))?
-        else {
-            return Err(mistake);
-        };
-        self.ignored.push(Ignored::FellBack {
-            product: product.clone(),
-            version: number.get(),
-            mistake,
-        });
-        Ok(content)
-    }
-
-    /// Takes out a product that builds in the hidden checks of one, or else the one whose
-    /// checks they are, when only its files can have changed.
-    fn take_open_checks(&mut self) -> Option<(ChosenProduct, Repo)> {
-        // GitHub does not tell capital letters from small ones.
-        let is_same = |one: &Repo, other: &Repo| one.as_str().eq_ignore_ascii_case(other.as_str());
-        let products = &self.products;
-        let (builds, holds, repo) = products.iter().enumerate().find_map(|(builds, product)| {
-            product.setup.settings.repos.iter().find_map(|repo| {
-                let holds = products
-                    .iter()
-                    .position(|one| is_same(&one.setup.settings.checks_repo.0, &repo.0))?;
-                Some((builds, holds, repo.0.clone()))
-            })
-        })?;
-        let is_saved = products.get(builds).is_some_and(|product| product.is_saved);
-        let taken = self.products.remove(if is_saved { holds } else { builds });
-        Some((taken, repo))
-    }
-
     /// Saves what is new as the next version of its product.
     ///
     /// # Errors
     ///
-    /// Returns an error when core does not know an owner, or when the database fails.
-    pub async fn save(self, pool: &PgPool) -> Result<Products, SettingsError> {
+    /// Returns an error when the database fails.
+    pub async fn save(self, pool: &PgPool, starting: PersonId) -> Result<Products, SettingsError> {
         let mut products = Vec::new();
         for ChosenProduct {
-            path, name, setup, ..
+            path,
+            name,
+            setup,
+            owner,
+            is_fallback,
         } in self.products
         {
-            let owner = &setup.settings.owner.0;
-            let owner = people::find(pool, owner)
-                .await
-                .map_err(|error| wrong(&path, error))?
-                .ok_or_else(|| wrong(&path, Mistake::UnknownOwner(owner.as_str().to_owned())))?;
-            setups::save(pool, &name, &setup)
-                .await
-                .map_err(|error| wrong(&path, error))?;
+            if !is_fallback {
+                let saved = setups::save(pool, &name, &setup).await;
+                saved.map_err(|error| wrong(&path, error))?;
+            }
             let settings = setup.settings;
             products.push(Product {
                 name,
-                owner,
+                owner: match owner {
+                    Owner::Starting => starting,
+                    Owner::Known(person) => person,
+                },
                 repos: settings.repos.into_iter().map(|repo| repo.0).collect(),
                 checks_repo: settings.checks_repo.0,
                 image: settings.image,
@@ -397,27 +388,8 @@ impl Chosen {
                 live_address: settings.live_address,
             });
         }
-        products.sort_by(|one, other| one.name.cmp(&other.name));
         Ok(products.into_iter().collect())
     }
-}
-
-/// Their commits need an account on the code host.
-async fn owner_mistake(
-    pool: &PgPool,
-    owner: &Login,
-    starting: &Login,
-    code_host: System,
-) -> Result<Option<Mistake>, EnrollError> {
-    if owner.as_str().eq_ignore_ascii_case(starting.as_str()) {
-        return Ok(None);
-    }
-    let name = || owner.as_str().to_owned();
-    let Some(person) = people::find(pool, owner).await? else {
-        return Ok(Some(Mistake::UnknownOwner(name())));
-    };
-    let account = people::account(pool, person, code_host).await?;
-    Ok(account.is_none().then(|| Mistake::NoAccount(name())))
 }
 
 fn wrong(path: &Path, mistake: impl Into<Mistake>) -> SettingsError {
@@ -451,13 +423,10 @@ fn read_toml<T: DeserializeOwned>(path: &Path) -> Result<T, SettingsError> {
 
 fn setup(
     path: &Path,
+    file: ProductFile,
     workflows: &Shared<WorkflowFile>,
     agents: &Shared<AgentFile>,
 ) -> Result<Setup, SettingsError> {
-    let file: ProductFile = read_toml(path)?;
-    if file.repos.is_empty() {
-        return Err(wrong(path, Mistake::NoRepo));
-    }
     let name = file.workflow.0;
     let Some(shared) = workflows.0.get(&name) else {
         return Err(wrong(path, Mistake::NoWorkflow(name)));

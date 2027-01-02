@@ -26,7 +26,10 @@ pub async fn save(
         Some(Version { number, .. }) => number.next(),
         None => VersionNumber::FIRST,
     };
-    store::insert(db, product, number, setup).await?;
+    store::insert(&mut *db, product, number, setup).await?;
+    if before.is_none() {
+        store::give_to_older_issues(db, product, number).await?;
+    }
     let saved = SetupFact::Saved {
         version: FromTo {
             from: before.map(|before| before.number.get()),

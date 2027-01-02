@@ -59,7 +59,8 @@ Until you do this, core only answers people.
    [this folder](machine/tests/factory). The owner is your GitHub login. A product can
    replace an agent of its workflow: `agents = { builder = "<name>" }`. Core reads the
    folder when it starts. An issue keeps the version that it began with, until its
-   owner moves it on the page.
+   owner moves it on the page. On a machine that has `/etc/geonosis/products`, first
+   copy those values unchanged and start core once, because open issues go on with them.
 4. Import the image of each product, because a pod never downloads one:
    `sudo docker save <image> | sudo k3s ctr images import -`
 5. Run `setup.sh` again. It says when a setting is missing.

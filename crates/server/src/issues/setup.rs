@@ -5,7 +5,6 @@ use kernel::{
     authorization::{Action, Denied, Resource},
     ids::PersonId,
     issues::IssueState,
-    runs::Place,
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -41,18 +40,8 @@ impl Saved {
             let content = setups::at(db, &self.product, number).await?;
             return Ok(Version { number, content });
         }
-        // An issue from before there were versions goes on with the first one, which has the
-        // agents of that time.
-        let mut runs = self.issue.runs.iter();
-        let is_older = runs.any(|run| run.place == Place::Pod && run.job.facts().role.is_some());
-        let setup = if is_older {
-            let number = VersionNumber::FIRST;
-            let content = setups::at(&mut *db, &self.product, number).await?;
-            Version { number, content }
-        } else {
-            let newest = setups::newest(&mut *db, &self.product).await?;
-            newest.ok_or(sqlx::Error::RowNotFound)?
-        };
+        let newest = setups::newest(&mut *db, &self.product).await?;
+        let setup = newest.ok_or(sqlx::Error::RowNotFound)?;
         changed(store::set_setup(db, self.id, None, setup.number).await?)?;
         Ok(setup)
     }

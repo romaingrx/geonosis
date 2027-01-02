@@ -1,6 +1,7 @@
 //! How a product is set up: its settings, and the agents of its workflow. Each version stays
 //! as it was saved, so that an issue can keep its own. Nothing here knows of files.
 
+mod check;
 mod service;
 mod store;
 
@@ -13,6 +14,7 @@ use kernel::{
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
+pub(crate) use self::check::{InvalidSetup, Owner};
 pub use self::service::save;
 pub(crate) use self::store::{at, newest};
 use crate::{
